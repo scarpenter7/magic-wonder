@@ -108,7 +108,7 @@ export function levelFor(fame: number): number {
   return level;
 }
 
-/** Armor and hand limit by level pair (1-2, 3-4, ...). Higher pairs are from recollection; needs checking. */
+/** Armor and hand limit by level pair (1-2, 3-4, ...), as printed on the level tokens. */
 export function levelStats(level: number): { armor: number; handLimit: number } {
   return [
     { armor: 2, handLimit: 5 },

@@ -45,7 +45,6 @@ npm run typecheck
 - Sites (villages, keeps, mage towers, dungeons, cities and so on) are on the map but have no rules; a city space is walkable for now.
 - No units, so all combat damage goes to the hero automatically.
 - No skills, advanced actions, spells or artifacts; levelling up only raises armor and hand limit.
-- Armor and hand-limit values above level 2 are from recollection of the level tokens, not a checked source.
 - Each attack or block spends the whole pool of points gathered so far.
 - After combat the turn can only be ended (no healing or other effects afterwards).
 - A Standard Rest discards every Wound in hand, without choosing how many.
