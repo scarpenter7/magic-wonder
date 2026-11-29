@@ -99,7 +99,7 @@ export const TACTICS: Record<TimeOfDay, TacticDef[]> = {
 };
 
 
-/** Fame needed to reach each level (index 0 = level 1). From recollection of the Fame track; needs checking. */
+/** Fame needed to reach each level (index 0 = level 1), as printed on the Fame track. */
 export const LEVEL_FAME = [0, 3, 8, 15, 24, 35, 48, 63, 80, 99];
 
 export function levelFor(fame: number): number {
@@ -120,3 +120,13 @@ export function levelStats(level: number): { armor: number; handLimit: number } 
 }
 
 export const MAX_REPUTATION = 7;
+
+/**
+ * Influence modifier for each Reputation position from -7 to +7, as printed on the Reputation track.
+ * null is the "X" space, where locals refuse to deal with the hero at all.
+ */
+export const REPUTATION_MODIFIER: (number | null)[] = [null, -5, -3, -2, -1, -1, 0, 0, 0, 1, 1, 2, 2, 3, 5];
+
+export function reputationModifier(reputation: number): number | null {
+  return REPUTATION_MODIFIER[reputation + MAX_REPUTATION];
+}

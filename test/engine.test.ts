@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BASIC_COLORS, CORE_TILES, COUNTRYSIDE_TILES, ENEMIES, Game, START_TILE_A, Rng, applyAction, createGame, currentPlayerId, legalActions, viewFor,
+  BASIC_COLORS, CORE_TILES, COUNTRYSIDE_TILES, ENEMIES, Game, START_TILE_A, Rng, applyAction, createGame, levelFor, reputationModifier, currentPlayerId, legalActions, viewFor,
   type Action, type GameState,
 } from '../src/engine';
 
@@ -368,6 +368,13 @@ describe('combat', () => {
     expect([p.level, p.armor, p.handLimit]).toEqual([3, 3, 5]);
     expect(p.hand.filter((x) => x === 'wound').length).toBe(1);
     expect(p.hand.length).toBe(5);
+  });
+});
+
+describe('tracks', () => {
+  it('matches the printed Fame and Reputation tracks', () => {
+    expect([0, 2, 3, 7, 8, 23, 24, 98, 99, 119].map(levelFor)).toEqual([1, 1, 2, 2, 3, 4, 5, 9, 10, 10]);
+    expect([-7, -6, -1, 0, 1, 2, 7].map(reputationModifier)).toEqual([null, -5, 0, 0, 0, 1, 5]);
   });
 });
 
