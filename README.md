@@ -39,6 +39,12 @@ npm run typecheck
 - Heroes all use the shared basic deck; hero-specific cards come later.
 - A space occupied by another hero (other than the portal) cannot be entered.
 - The game ends after a fixed number of rounds; there is no scoring.
+- Tile placement only checks the wedge shape, not the rule that a new tile must border two others.
+- End of turn draws straight up to the hand limit, without the option to discard cards first.
+- Resting discards one card; discarding Wounds alongside it comes with combat.
+
+Rules were checked against the publisher's Ultimate Edition rulebook. It does not list tile contents,
+so real tile layouts still need a source.
 
 ## Roadmap
 

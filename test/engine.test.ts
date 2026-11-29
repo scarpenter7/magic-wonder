@@ -34,6 +34,8 @@ describe('setup', () => {
       expect(p.deck.length).toBe(11);
     }
     expect(s.source.length).toBe(4);
+    expect(s.tileStack.map((t) => t.kind).filter((k) => k === 'countryside').length).toBe(8);
+    expect(s.tileStack.length).toBe(11);
     const basic = s.source.filter((d) => (BASIC_COLORS as string[]).includes(d.color)).length;
     expect(basic * 2).toBeGreaterThanOrEqual(s.source.length);
     expect(Object.keys(s.hexes).length).toBe(7);
@@ -162,8 +164,9 @@ describe('turn rules', () => {
   it('requires a card to be used before ending the turn', () => {
     const s = intoTurns(twoPlayers());
     expect(legalActions(s)).not.toContainEqual({ type: 'endTurn' });
-    const t = applyAction(s, find(s, (a) => a.type === 'discardCard')).state;
-    expect(legalActions(t)).toContainEqual({ type: 'endTurn' });
+    const t = applyAction(s, find(s, (a) => a.type === 'rest')).state;
+    // Resting ends everything else: no movement or card play afterwards.
+    expect(legalActions(t)).toEqual([{ type: 'endTurn' }]);
   });
 
   it('undo rewinds a turn until hidden information is revealed', () => {
@@ -173,7 +176,7 @@ describe('turn rules', () => {
     expect(g.canUndo()).toBe(true);
     g.undo();
     expect(g.state).toEqual(before);
-    g.act(g.legal().find((a) => a.type === 'discardCard')!);
+    g.act(g.legal().find((a) => a.type === 'rest')!);
     g.act({ type: 'endTurn' });
     expect(g.canUndo()).toBe(false);
   });

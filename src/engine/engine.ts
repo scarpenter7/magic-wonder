@@ -46,7 +46,7 @@ export function createGame(options: SetupOptions): GameState {
       deck: rng.shuffle([...BASIC_DECK]), hand: [], discard: [], playArea: [],
       crystals: zeroColors(), tactic: null,
       tokens: zeroColors(), movePoints: 0, influencePoints: 0,
-      diceUsed: 0, extraDice: 0, cardsUsed: 0, actionsTaken: 0,
+      diceUsed: 0, extraDice: 0, cardsUsed: 0, actionsTaken: 0, rested: false,
     };
     drawCards(player, player.handLimit);
     state.players.push(player);
@@ -58,8 +58,10 @@ export function createGame(options: SetupOptions): GameState {
   rollSource(state, rng);
 
   placeTile(state, START_TILE, 0, 0);
-  const countryside = options.countrysideTiles ?? 8;
-  const core = options.coreTiles ?? 4;
+  // Full Conquest counts: 8/9/11 countryside for 2/3/4 heroes; one city per hero plus one fewer plain core tile.
+  const n = options.players.length;
+  const countryside = options.countrysideTiles ?? (n >= 4 ? 11 : n === 3 ? 9 : 8);
+  const core = options.coreTiles ?? Math.max(1, 2 * n - 1);
   // Top of the stack is the end of the array: countryside comes off first, then core.
   const stack: TileDef[] = [];
   for (let n = core; n >= 1; n--) stack.push(generatePlaceholderTile(rng, 'core', n));
@@ -205,6 +207,7 @@ export function legalActions(state: GameState): Action[] {
   const canAnnounce = freshTurn && p.deck.length === 0 && state.endAnnouncedBy === null;
   // With nothing left to draw or play, ending the round is the only option.
   if (canAnnounce && !playable) return [{ type: 'announceEndOfRound' }];
+  if (p.rested) return [{ type: 'endTurn' }];
   if (canAnnounce) actions.push({ type: 'announceEndOfRound' });
 
   const seen = new Set<string>();
@@ -227,7 +230,7 @@ export function legalActions(state: GameState): Action[] {
         actions.push({ type: 'playCard', handIndex, mode: 'strong', ops: [{ op: 'pay', payment }, ...ops] });
       }
     }
-    if (p.cardsUsed === 0) actions.push({ type: 'discardCard', handIndex });
+    if (freshTurn) actions.push({ type: 'rest', handIndex });
   });
 
   for (const [q, r] of neighbors(p.q, p.r)) {
@@ -304,6 +307,7 @@ function endTurnCleanup(state: GameState, p: Player, rng: Rng): void {
   p.tokens = zeroColors();
   p.movePoints = p.influencePoints = 0;
   p.diceUsed = p.extraDice = p.cardsUsed = p.actionsTaken = 0;
+  p.rested = false;
   // Planning (day tactic 4): one extra card when the hand still holds two or more.
   const bonus = state.time === 'day' && p.tactic === 4 && p.hand.length >= 2 ? 1 : 0;
   drawCards(p, Math.max(0, p.handLimit + bonus - p.hand.length));
@@ -381,8 +385,9 @@ export function applyAction(prev: GameState, action: Action): ApplyResult {
       irreversible = action.ops.some((o) => o.op === 'draw');
       break;
     }
-    case 'discardCard':
+    case 'rest':
       p.discard.push(...p.hand.splice(action.handIndex, 1));
+      p.rested = true;
       p.cardsUsed++;
       p.actionsTaken++;
       break;

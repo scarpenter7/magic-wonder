@@ -66,7 +66,8 @@ export type PlayMode = 'basic' | 'strong' | 'sidewaysMove' | 'sidewaysInfluence'
 export type Action =
   | { type: 'chooseTactic'; tactic: number }
   | { type: 'playCard'; handIndex: number; mode: PlayMode; ops: Op[] }
-  | { type: 'discardCard'; handIndex: number }
+  /** Standard Rest: discard one non-Wound card and do nothing else this turn. */
+  | { type: 'rest'; handIndex: number }
   | { type: 'move'; q: number; r: number }
   | { type: 'explore'; i: number; j: number }
   | { type: 'announceEndOfRound' }
@@ -116,6 +117,7 @@ export interface Player {
   diceUsed: number;
   extraDice: number;
   cardsUsed: number;
+  rested: boolean;
   actionsTaken: number;
 }
 
