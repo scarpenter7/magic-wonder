@@ -34,7 +34,7 @@ npm run typecheck
 
 ## Known gaps and simplifications
 
-- **Map tiles** (`tiles.ts`) are the base-game set, transcribed from images of the tiles. One reading (a Draconum on a lake space of core tile 7) is marked `?` for checking.
+- **Map tiles** (`tiles.ts`) are the base-game set, transcribed from images of the tiles.
 - Sites and rampaging enemies are recorded on the map but have no rules yet. A city space is walkable for now.
 - No combat yet, so attack, block and heal effects are only playable sideways.
 - Concentration's powered effect and most tactic effects are not wired up.

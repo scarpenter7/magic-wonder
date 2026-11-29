@@ -1,7 +1,7 @@
 import type { BasicColor, Site, Terrain, TileDef, TileHex } from './types';
 
 /**
- * Base-game map tiles, transcribed from images of the tiles. Countryside 7, 9, 10 and core 1, 2, 3
+ * Base-game map tiles, transcribed from images of the tiles. Countryside 7, 9, 10 and core 1, 2, 3, 7
  * were confirmed against full-size images; the rest come from thumbnails.
  *
  * Each tile is written in reading order as it appears face up:
@@ -60,6 +60,6 @@ export const CORE_TILES: TileDef[] = [
   tile('core-4', 'core', 'H:mine:blue H  W M!draconum W:keep  W:ruins W'),
   tile('core-5', 'core', 'F:glade S:village  L P:city:green S!orc  F!orc S'),
   tile('core-6', 'core', 'F P:monastery  M!draconum P:city:blue L  H L'),
-  tile('core-7', 'core', 'W:spawningGrounds P  W:keep P:city:white F  L L!draconum?'),
+  tile('core-7', 'core', 'W:spawningGrounds P  W:keep P:city:white F  L L!draconum'),
   tile('core-8', 'core', 'D:ruins H:mine:red  W!draconum P:city:red D  W D!draconum'),
 ];
