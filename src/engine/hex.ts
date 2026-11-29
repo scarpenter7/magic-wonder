@@ -23,7 +23,8 @@ export function adjacent(q1: number, r1: number, q2: number, r2: number): boolea
 
 /**
  * Centre hex of tile slot (i, j). Basis vectors (1,-3) and (3,-2) tile the plane with flowers and
- * point up and up-right, the directions in which the start tile has land.
+ * point up and up-right, the directions in which the start tile has land. This matches the corner
+ * symbols printed on the tiles, which sit where three tiles meet.
  */
 export function slotCenter(i: number, j: number): [number, number] {
   return [i + 3 * j, -3 * i - 2 * j];

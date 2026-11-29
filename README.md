@@ -34,9 +34,8 @@ npm run typecheck
 
 ## Known gaps and simplifications
 
-- **Map tiles** (`tiles.ts`) are the base-game set, transcribed from thumbnail images. Terrain is reliable; sites marked `?` need checking against the physical tiles.
+- **Map tiles** (`tiles.ts`) are the base-game set, transcribed from images of the tiles. One reading (a Draconum on a lake space of core tile 7) is marked `?` for checking.
 - Sites and rampaging enemies are recorded on the map but have no rules yet. A city space is walkable for now.
-- The tile lattice direction (which way neighbouring tiles interlock) is a best guess.
 - No combat yet, so attack, block and heal effects are only playable sideways.
 - Concentration's powered effect and most tactic effects are not wired up.
 - Heroes all use the shared basic deck; hero-specific cards come later.
