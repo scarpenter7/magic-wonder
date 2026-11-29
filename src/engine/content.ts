@@ -98,3 +98,25 @@ export const TACTICS: Record<TimeOfDay, TacticDef[]> = {
   ],
 };
 
+
+/** Fame needed to reach each level (index 0 = level 1). From recollection of the Fame track; needs checking. */
+export const LEVEL_FAME = [0, 3, 8, 15, 24, 35, 48, 63, 80, 99];
+
+export function levelFor(fame: number): number {
+  let level = 1;
+  while (level < LEVEL_FAME.length && fame >= LEVEL_FAME[level]) level++;
+  return level;
+}
+
+/** Armor and hand limit by level pair (1-2, 3-4, ...). Higher pairs are from recollection; needs checking. */
+export function levelStats(level: number): { armor: number; handLimit: number } {
+  return [
+    { armor: 2, handLimit: 5 },
+    { armor: 3, handLimit: 5 },
+    { armor: 3, handLimit: 6 },
+    { armor: 4, handLimit: 6 },
+    { armor: 4, handLimit: 7 },
+  ][Math.floor((level - 1) / 2)];
+}
+
+export const MAX_REPUTATION = 7;

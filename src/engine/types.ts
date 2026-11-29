@@ -1,3 +1,5 @@
+import type { Element, EnemyGroup } from './enemies';
+
 export type BasicColor = 'red' | 'blue' | 'green' | 'white';
 export type ManaColor = BasicColor | 'gold' | 'black';
 export const BASIC_COLORS: BasicColor[] = ['red', 'blue', 'green', 'white'];
@@ -59,9 +61,13 @@ export type Op =
   | { op: 'crystal'; color: BasicColor }
   | { op: 'extraDie' }
   | { op: 'setDie'; index: number; color: BasicColor }
-  | { op: 'discard'; handIndex: number };
+  | { op: 'discard'; handIndex: number }
+  | { op: 'attack'; n: number; kind: AttackKind; element: Element }
+  | { op: 'block'; n: number; element: Element };
 
-export type PlayMode = 'basic' | 'strong' | 'sidewaysMove' | 'sidewaysInfluence';
+export type AttackKind = 'melee' | 'ranged' | 'siege';
+
+export type PlayMode = 'basic' | 'strong' | 'sidewaysMove' | 'sidewaysInfluence' | 'sidewaysAttack' | 'sidewaysBlock';
 
 export type Action =
   | { type: 'chooseTactic'; tactic: number }
@@ -70,6 +76,15 @@ export type Action =
   | { type: 'rest'; handIndex: number }
   | { type: 'move'; q: number; r: number }
   | { type: 'explore'; i: number; j: number }
+  /** Slow Recovery: with only Wounds in hand, discard one of them. */
+  | { type: 'slowRecovery' }
+  /** Fight one or more adjacent rampaging enemies; targets are hex keys. */
+  | { type: 'challenge'; targets: string[] }
+  /** Spend the whole attack pool on these combat enemies (indices). */
+  | { type: 'attack'; targets: number[] }
+  /** Spend the whole block pool on one combat enemy (index). */
+  | { type: 'block'; target: number }
+  | { type: 'endPhase' }
   | { type: 'announceEndOfRound' }
   | { type: 'endTurn' };
 
@@ -88,6 +103,8 @@ export interface Hex {
   /** Mine crystal colour or city colour. */
   color?: BasicColor;
   rampaging?: 'orc' | 'draconum';
+  /** Id of the enemy token standing on this space. */
+  enemy?: string;
 }
 
 export type Site =
@@ -120,6 +137,8 @@ export interface Player {
   r: number;
   fame: number;
   reputation: number;
+  level: number;
+  armor: number;
   handLimit: number;
   deck: string[];
   hand: string[];
@@ -135,10 +154,36 @@ export interface Player {
   extraDice: number;
   cardsUsed: number;
   rested: boolean;
+  /** The turn's one action (so far: combat) has been taken; no more movement. */
+  actionDone: boolean;
   actionsTaken: number;
 }
 
+export interface CombatEnemy {
+  enemyId: string;
+  /** Map space of a rampaging enemy; null for enemies not standing on the map. */
+  hexKey: string | null;
+  defeated: boolean;
+  blocked: boolean;
+  /** Token summoned to attack in this enemy's place during the block and damage phases. */
+  summonedId: string | null;
+}
+
+export type Pool = Record<Element, number>;
+
+export interface Combat {
+  playerId: number;
+  /** Damage is assigned automatically between block and attack while heroes have no units. */
+  phase: 'ranged' | 'block' | 'attack';
+  enemies: CombatEnemy[];
+  points: { melee: Pool; ranged: Pool; siege: Pool; block: Pool };
+  woundsTaken: number;
+  knockedOut: boolean;
+}
+
 export interface GameState {
+  combat: Combat | null;
+  enemyPiles: Record<EnemyGroup, { draw: string[]; discard: string[] }>;
   seed: number;
   rngState: number;
   phase: 'tactics' | 'turns' | 'gameOver';

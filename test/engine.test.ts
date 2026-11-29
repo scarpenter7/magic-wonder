@@ -220,6 +220,157 @@ describe('enemy data', () => {
   });
 });
 
+/** A fight against one rampaging enemy placed east of the portal, with a chosen hand. */
+function fight(enemy: string, hand: string[]): GameState {
+  const s = intoTurns(twoPlayers());
+  const p = s.players[currentPlayerId(s)!];
+  p.hand = hand;
+  s.hexes['1,0'].enemy = enemy;
+  s.hexes['1,0'].rampaging = 'orc';
+  return applyAction(s, { type: 'challenge', targets: ['1,0'] }).state;
+}
+const me = (s: GameState) => s.players[s.combat?.playerId ?? currentPlayerId(s)!];
+const play = (s: GameState, pred: (a: Action) => boolean) => applyAction(s, find(s, pred)).state;
+const card = (hand: number, mode: string) => (a: Action) => a.type === 'playCard' && a.handIndex === hand && a.mode === mode;
+const endPhase = (s: GameState) => applyAction(s, { type: 'endPhase' }).state;
+
+describe('combat', () => {
+  it('a ranged attack defeats an enemy before it strikes, for Fame and Reputation', () => {
+    let s = fight('prowlers', ['swiftness', 'march']);
+    const id = me(s).id;
+    me(s).tokens.white = 1;
+    expect(legalActions(s).some((a) => a.type === 'attack')).toBe(false);
+    s = play(s, card(0, 'strong'));
+    s = applyAction(s, { type: 'attack', targets: [0] }).state;
+    s = endPhase(s);
+    expect(s.combat).toBeNull();
+    expect(s.players[id].fame).toBe(2);
+    expect(s.players[id].reputation).toBe(1);
+    expect(s.hexes['1,0'].enemy).toBeUndefined();
+    expect(s.players[id].hand).toEqual(['march']);
+    // Combat was the action: nothing left but ending the turn.
+    expect(legalActions(s)).toEqual([{ type: 'endTurn' }]);
+  });
+
+  it('blocking in full prevents wounds, then melee finishes the enemy', () => {
+    let s = fight('prowlers', ['determination', 'rage', 'rage', 'march']);
+    const id = me(s).id;
+    me(s).tokens.blue = 1;
+    s = endPhase(s);
+    expect(s.combat!.phase).toBe('block');
+    s = play(s, card(3, 'sidewaysBlock'));
+    expect(legalActions(s).some((a) => a.type === 'block')).toBe(false); // 1 block against attack 4
+    s = play(s, card(0, 'strong'));
+    s = applyAction(s, { type: 'block', target: 0 }).state;
+    s = endPhase(s);
+    expect(s.combat!.phase).toBe('attack');
+    expect(s.players[id].hand).toEqual(['rage', 'rage']);
+    s = play(s, card(0, 'basic'));
+    expect(legalActions(s).some((a) => a.type === 'attack')).toBe(false); // 2 attack against armor 3
+    s = play(s, card(0, 'basic'));
+    s = applyAction(s, { type: 'attack', targets: [0] }).state;
+    s = endPhase(s);
+    expect(s.players[id].fame).toBe(2);
+  });
+
+  it('an unblocked poisonous attack wounds the hand and the discard pile, and the enemy stays', () => {
+    let s = fight('cursed-hags', ['march']);
+    const id = me(s).id;
+    s = endPhase(endPhase(endPhase(s)));
+    expect(s.combat).toBeNull();
+    const p = s.players[id];
+    expect(p.hand.filter((x) => x === 'wound').length).toBe(2); // attack 3 against armor 2
+    expect(p.discard.filter((x) => x === 'wound').length).toBe(2);
+    expect(p.fame).toBe(0);
+    expect(s.hexes['1,0'].enemy).toBe('cursed-hags');
+  });
+
+  it('brutal doubles damage and enough wounds knock the hero out', () => {
+    let s = fight('ironclads', ['march', 'rage']);
+    const id = me(s).id;
+    s = endPhase(endPhase(s));
+    expect(s.players[id].hand).toEqual(['march', 'rage', 'wound', 'wound', 'wound', 'wound']); // 8 damage
+    let k = fight('ironclads', ['march', 'rage']);
+    me(k).armor = 1;
+    const kid = me(k).id;
+    k = endPhase(endPhase(k));
+    expect(k.combat!.knockedOut).toBe(true);
+    expect(k.players[kid].hand.every((x) => x === 'wound')).toBe(true);
+    expect(k.players[kid].discard).toEqual(expect.arrayContaining(['march', 'rage']));
+  });
+
+  it('swift needs double block; resistance halves attacks; fortified ignores ranged attacks', () => {
+    let s = endPhase(fight('wolf-riders', []));
+    s.combat!.points.block.physical = 5;
+    expect(legalActions(s).some((a) => a.type === 'block')).toBe(false);
+    s.combat!.points.block.physical = 6;
+    expect(legalActions(s).some((a) => a.type === 'block')).toBe(true);
+
+    s = endPhase(endPhase(fight('ironclads', [])));
+    s.combat!.points.melee.physical = 5;
+    expect(legalActions(s).some((a) => a.type === 'attack')).toBe(false);
+    s.combat!.points.melee.physical = 4;
+    s.combat!.points.melee.fire = 1;
+    expect(legalActions(s).some((a) => a.type === 'attack')).toBe(true);
+
+    s = fight('diggers', []);
+    s.combat!.points.ranged.physical = 10;
+    expect(legalActions(s).some((a) => a.type === 'attack')).toBe(false);
+    s.combat!.points.siege.physical = 3;
+    expect(legalActions(s).some((a) => a.type === 'attack')).toBe(true);
+  });
+
+  it('summoners fight through a dungeon monster that leaves after the damage phase', () => {
+    let s = fight('orc-summoners', []);
+    const before = s.enemyPiles.dungeon.draw.length;
+    s = endPhase(s);
+    const summoned = s.combat!.enemies[0].summonedId;
+    expect(summoned).not.toBeNull();
+    expect(s.enemyPiles.dungeon.draw.length).toBe(before - 1);
+    s = endPhase(s);
+    expect(s.combat!.enemies[0].summonedId).toBeNull();
+    expect(s.enemyPiles.dungeon.discard).toEqual([summoned]);
+    expect(me(s).hand.filter((x) => x === 'wound').length).toBeGreaterThan(0);
+  });
+
+  it('moving between two spaces next to a rampaging enemy provokes it', () => {
+    const s = intoTurns(twoPlayers());
+    const p = s.players[currentPlayerId(s)!];
+    s.hexes['1,0'].enemy = 'prowlers';
+    Object.assign(p, { q: 1, r: -1, movePoints: 4 });
+    expect(legalActions(s)).not.toContainEqual({ type: 'move', q: 1, r: 0 });
+    const after = applyAction(s, { type: 'move', q: 0, r: 0 }).state;
+    expect(after.combat!.enemies.map((e) => e.hexKey)).toEqual(['1,0']);
+    expect(after.players[p.id].movePoints).toBe(0);
+  });
+
+  it('revealing a tile puts enemy tokens on its rampaging spaces', () => {
+    const s = intoTurns(twoPlayers());
+    const p = s.players[currentPlayerId(s)!];
+    s.tileStack.push(COUNTRYSIDE_TILES[0]);
+    Object.assign(p, { q: 1, r: -1, movePoints: 2 });
+    const after = applyAction(s, { type: 'explore', i: 1, j: 0 }).state;
+    const enemies = Object.values(after.hexes).filter((h) => h.enemy);
+    expect(enemies.length).toBe(1);
+    expect(enemies[0].rampaging).toBe('orc');
+    expect(after.enemyPiles.orc.draw.length).toBe(11);
+    expect((viewFor(after, 0) as any).enemyPiles).toBeUndefined();
+  });
+
+  it('levels up at end of turn and recovers slowly from a hand of wounds', () => {
+    let s = intoTurns(twoPlayers());
+    const id = currentPlayerId(s)!;
+    Object.assign(s.players[id], { fame: 8, hand: ['wound', 'wound'] });
+    expect(legalActions(s)).toEqual([{ type: 'slowRecovery' }]);
+    s = applyAction(s, { type: 'slowRecovery' }).state;
+    s = applyAction(s, { type: 'endTurn' }).state;
+    const p = s.players[id];
+    expect([p.level, p.armor, p.handLimit]).toEqual([3, 3, 5]);
+    expect(p.hand.filter((x) => x === 'wound').length).toBe(1);
+    expect(p.hand.length).toBe(5);
+  });
+});
+
 describe('full game', () => {
   it.each([1, 2, 3, 4])('random players finish a %i-player game with rules intact', (n) => {
     for (let seed = 1; seed <= 5; seed++) {
@@ -235,7 +386,9 @@ describe('full game', () => {
         expect(legal.length).toBeGreaterThan(0);
         s = applyAction(s, bot.pick(legal)).state;
         for (const p of s.players) {
-          expect(p.deck.length + p.hand.length + p.discard.length + p.playArea.length).toBe(16);
+          const all = [...p.deck, ...p.hand, ...p.discard, ...p.playArea];
+          expect(all.filter((card) => card !== 'wound').length).toBe(16);
+          expect(s.hexes[`${p.q},${p.r}`].enemy).toBeUndefined();
           expect(p.movePoints).toBeGreaterThanOrEqual(0);
           expect(s.hexes[`${p.q},${p.r}`]).toBeDefined();
         }

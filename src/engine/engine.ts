@@ -1,18 +1,24 @@
 import {
-  BASE_HAND_LIMIT, BASIC_DECK, CARDS, EXPLORE_COST, MAX_CRYSTALS, WOUND, moveCost,
+  BASE_HAND_LIMIT, BASIC_DECK, CARDS, EXPLORE_COST, MAX_CRYSTALS, MAX_REPUTATION, WOUND,
+  levelFor, levelStats, moveCost,
 } from './content';
-import { CORE_TILES, COUNTRYSIDE_TILES, START_TILE_A } from './tiles';
+import { ENEMIES, type Element, type EnemyDef, type EnemyGroup } from './enemies';
 import { adjacent, key, neighbors, slotHexes, slotInWedge } from './hex';
 import { Rng } from './rng';
+import { CORE_TILES, COUNTRYSIDE_TILES, START_TILE_A } from './tiles';
 import {
   BASIC_COLORS, DIE_FACES,
-  type Action, type BasicColor, type Die, type Effect, type GameState, type Op, type Payment,
-  type Player, type SetupOptions, type TileDef,
+  type Action, type BasicColor, type Combat, type Die, type Effect, type GameState, type Op, type Payment,
+  type Player, type Pool, type SetupOptions, type TileDef,
 } from './types';
 
 const clone = <T>(x: T): T => structuredClone(x);
 const isBasic = (c: string): c is BasicColor => (BASIC_COLORS as string[]).includes(c);
 const zeroColors = (): Record<BasicColor, number> => ({ red: 0, blue: 0, green: 0, white: 0 });
+const zeroPool = (): Pool => ({ physical: 0, fire: 0, ice: 0, coldFire: 0 });
+const ELEMENTS: Element[] = ['physical', 'fire', 'ice', 'coldFire'];
+const ENEMY: Record<string, EnemyDef> = Object.fromEntries(ENEMIES.map((e) => [e.id, e]));
+const GROUPS: EnemyGroup[] = ['orc', 'keep', 'mageTower', 'dungeon', 'city', 'draconum'];
 
 // ---------------------------------------------------------------- setup
 
@@ -36,17 +42,19 @@ export function createGame(options: SetupOptions): GameState {
     hexes: {},
     placedTiles: {},
     tileStack: [],
+    combat: null,
+    enemyPiles: Object.fromEntries(GROUPS.map((g) => [g, { draw: [], discard: [] }])) as unknown as GameState['enemyPiles'],
   };
   const rng = new Rng(state);
 
   options.players.forEach((p, id) => {
     const player: Player = {
       id, name: p.name, hero: p.hero, controller: p.controller,
-      q: 0, r: 0, fame: 0, reputation: 0, handLimit: BASE_HAND_LIMIT,
+      q: 0, r: 0, fame: 0, reputation: 0, level: 1, armor: levelStats(1).armor, handLimit: BASE_HAND_LIMIT,
       deck: rng.shuffle([...BASIC_DECK]), hand: [], discard: [], playArea: [],
       crystals: zeroColors(), tactic: null,
       tokens: zeroColors(), movePoints: 0, influencePoints: 0,
-      diceUsed: 0, extraDice: 0, cardsUsed: 0, actionsTaken: 0, rested: false,
+      diceUsed: 0, extraDice: 0, cardsUsed: 0, actionsTaken: 0, rested: false, actionDone: false,
     };
     drawCards(player, player.handLimit);
     state.players.push(player);
@@ -57,7 +65,11 @@ export function createGame(options: SetupOptions): GameState {
   }));
   rollSource(state, rng);
 
-  placeTile(state, START_TILE_A, 0, 0);
+  for (const g of GROUPS) {
+    state.enemyPiles[g].draw = rng.shuffle(ENEMIES.filter((e) => e.group === g).flatMap((e) => Array(e.copies).fill(e.id)));
+  }
+
+  placeTile(state, START_TILE_A, 0, 0, rng);
   // Full Conquest counts: 8/9/11 countryside for 2/3/4 heroes, one city per hero, one fewer plain core tile.
   const n = options.players.length;
   const countryside = options.countrysideTiles ?? (n >= 4 ? 11 : n === 3 ? 9 : 8);
@@ -93,10 +105,23 @@ function rollSource(state: GameState, rng: Rng): void {
   while (!enough()) for (const d of state.source) if (!isBasic(d.color)) rollDie(d, rng);
 }
 
-function placeTile(state: GameState, tile: TileDef, i: number, j: number): void {
+/** Draw an enemy token, reshuffling the discards when the pile runs out. Null if every token is in play. */
+function drawEnemy(state: GameState, group: EnemyGroup, rng: Rng): string | null {
+  const pile = state.enemyPiles[group];
+  if (pile.draw.length === 0) {
+    pile.draw = rng.shuffle(pile.discard);
+    pile.discard = [];
+  }
+  return pile.draw.pop() ?? null;
+}
+
+function placeTile(state: GameState, tile: TileDef, i: number, j: number, rng: Rng): void {
   slotHexes(i, j).forEach(([q, r], idx) => {
     const { unsure: _unsure, ...h } = tile.hexes[idx];
-    state.hexes[key(q, r)] = { q, r, tileId: tile.id, ...h };
+    const hex = { q, r, tileId: tile.id, ...h };
+    // Rampaging enemies are revealed face up as soon as their tile appears.
+    const enemy = h.rampaging ? drawEnemy(state, h.rampaging, rng) : null;
+    state.hexes[key(q, r)] = enemy ? { ...hex, enemy } : hex;
   });
   state.placedTiles[key(i, j)] = tile.id;
 }
@@ -129,18 +154,24 @@ function paymentOptions(state: GameState, p: Player, color: BasicColor): Payment
 
 /** Every concrete way to resolve an effect right now. An empty list means it cannot be played. */
 function resolutions(state: GameState, p: Player, effect: Effect): Op[][] {
+  const phase = state.combat?.phase ?? null;
   switch (effect.kind) {
-    case 'move': return [[{ op: 'move', n: effect.amount }]];
-    case 'influence': return [[{ op: 'influence', n: effect.amount }]];
+    // Move and Influence do nothing once a fight has started.
+    case 'move': return phase ? [] : [[{ op: 'move', n: effect.amount }]];
+    case 'influence': return phase ? [] : [[{ op: 'influence', n: effect.amount }]];
     case 'draw': return [[{ op: 'draw', n: effect.amount }]];
     case 'reputation': return [[{ op: 'reputation', n: effect.amount }]];
     case 'extraDie': return [[{ op: 'extraDie' }]];
-    case 'heal': return p.hand.includes(WOUND) ? [[{ op: 'heal', n: effect.amount }]] : [];
-    // Combat arrives in milestone 2; until then these can only be played sideways.
+    // No healing during combat.
+    case 'heal': return !phase && p.hand.includes(WOUND) ? [[{ op: 'heal', n: effect.amount }]] : [];
     case 'attack':
-    case 'block':
-    case 'unimplemented':
-      return [];
+      if (effect.ranged) {
+        return phase === 'ranged' || phase === 'attack'
+          ? [[{ op: 'attack', n: effect.amount, kind: 'ranged', element: 'physical' }]] : [];
+      }
+      return phase === 'attack' ? [[{ op: 'attack', n: effect.amount, kind: 'melee', element: 'physical' }]] : [];
+    case 'block': return phase === 'block' ? [[{ op: 'block', n: effect.amount, element: 'physical' }]] : [];
+    case 'unimplemented': return [];
     case 'gainToken': return effect.colors.map((color) => [{ op: 'token', color } as Op]);
     case 'crystallize':
       if (effect.free) return BASIC_COLORS.map((color) => [{ op: 'crystal', color } as Op]);
@@ -160,13 +191,17 @@ function resolutions(state: GameState, p: Player, effect: Effect): Op[][] {
       return out;
     }
     case 'discardFor': {
+      const gains: Op[] =
+        phase === null ? [{ op: 'move', n: effect.amount }, { op: 'influence', n: effect.amount }]
+        : phase === 'attack' ? [{ op: 'attack', n: effect.amount, kind: 'melee', element: 'physical' }]
+        : phase === 'block' ? [{ op: 'block', n: effect.amount, element: 'physical' }]
+        : [];
       const seen = new Set<string>();
       const out: Op[][] = [];
       p.hand.forEach((card, handIndex) => {
         if (card === WOUND || seen.has(card)) return;
         seen.add(card);
-        out.push([{ op: 'discard', handIndex }, { op: 'move', n: effect.amount }]);
-        out.push([{ op: 'discard', handIndex }, { op: 'influence', n: effect.amount }]);
+        for (const gain of gains) out.push([{ op: 'discard', handIndex }, gain]);
       });
       return out;
     }
@@ -182,7 +217,7 @@ function resolutions(state: GameState, p: Player, effect: Effect): Op[][] {
 function exploreTargets(state: GameState, p: Player): [number, number][] {
   if (state.tileStack.length === 0 || p.movePoints < EXPLORE_COST) return [];
   const out: [number, number][] = [];
-  // Any empty slot the hero can touch lies within two slots of an occupied one.
+  // Any empty slot the hero can touch lies next to an occupied one.
   const candidates = new Set<string>();
   for (const slot of Object.keys(state.placedTiles)) {
     const [i, j] = slot.split(',').map(Number);
@@ -197,47 +232,133 @@ function exploreTargets(state: GameState, p: Player): [number, number][] {
   return out.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
 }
 
+/** Hex keys of rampaging enemies next to a space. */
+function adjacentEnemies(state: GameState, q: number, r: number): string[] {
+  return neighbors(q, r).map(([nq, nr]) => key(nq, nr)).filter((k) => state.hexes[k]?.enemy).sort();
+}
+
+function subsets<T>(items: T[]): T[][] {
+  const out: T[][] = [];
+  for (let mask = 1; mask < 1 << items.length; mask++) out.push(items.filter((_, i) => mask & (1 << i)));
+  return out;
+}
+
+function cardActions(state: GameState, p: Player): Action[] {
+  const actions: Action[] = [];
+  const phase = state.combat?.phase ?? null;
+  const seen = new Set<string>();
+  p.hand.forEach((cardId, handIndex) => {
+    if (cardId === WOUND || seen.has(cardId)) return;
+    seen.add(cardId);
+    const card = CARDS[cardId];
+    if (phase === null) {
+      actions.push({ type: 'playCard', handIndex, mode: 'sidewaysMove', ops: [{ op: 'move', n: 1 }] });
+      actions.push({ type: 'playCard', handIndex, mode: 'sidewaysInfluence', ops: [{ op: 'influence', n: 1 }] });
+    } else if (phase === 'attack') {
+      actions.push({ type: 'playCard', handIndex, mode: 'sidewaysAttack', ops: [{ op: 'attack', n: 1, kind: 'melee', element: 'physical' }] });
+    } else if (phase === 'block') {
+      actions.push({ type: 'playCard', handIndex, mode: 'sidewaysBlock', ops: [{ op: 'block', n: 1, element: 'physical' }] });
+    }
+
+    // Resolve against the state as it will be once the card has left the hand.
+    const after = clone(state);
+    const ap = after.players[p.id];
+    ap.hand.splice(handIndex, 1);
+    for (const ops of resolutions(after, ap, card.basic)) actions.push({ type: 'playCard', handIndex, mode: 'basic', ops });
+    for (const payment of paymentOptions(after, ap, card.color!)) {
+      const paid = clone(after);
+      applyOps(paid, paid.players[p.id], [{ op: 'pay', payment }]);
+      for (const ops of resolutions(paid, paid.players[p.id], card.strong)) {
+        actions.push({ type: 'playCard', handIndex, mode: 'strong', ops: [{ op: 'pay', payment }, ...ops] });
+      }
+    }
+    if (phase === null && p.actionsTaken === 0) actions.push({ type: 'rest', handIndex });
+  });
+  return actions;
+}
+
+// ---------------------------------------------------------------- combat maths
+
+/** The token an enemy fights with in the block and damage phases: itself, or what it summoned. */
+function attacker(e: Combat['enemies'][number]): EnemyDef {
+  return ENEMY[e.summonedId ?? e.enemyId];
+}
+
+/** Efficient points count in full; inefficient ones are pooled, halved and rounded down. */
+function effective(pools: Pool[], inefficient: (el: Element) => boolean): number {
+  let full = 0;
+  let halved = 0;
+  for (const pool of pools) for (const el of ELEMENTS) if (inefficient(el)) halved += pool[el]; else full += pool[el];
+  return full + Math.floor(halved / 2);
+}
+
+function canDefeat(c: Combat, targets: number[]): boolean {
+  const defs = targets.map((i) => ENEMY[c.enemies[i].enemyId]);
+  // Before the block phase only ranged and siege attacks count, and fortified enemies need siege.
+  const pools =
+    c.phase === 'attack' ? [c.points.melee, c.points.ranged, c.points.siege]
+    : defs.some((d) => d.abilities.includes('fortified')) ? [c.points.siege]
+    : [c.points.ranged, c.points.siege];
+  const resisted = (el: Element) =>
+    el === 'coldFire'
+      ? defs.some((d) => d.resistances.includes('fire') && d.resistances.includes('ice'))
+      : defs.some((d) => d.resistances.includes(el));
+  const armor = defs.reduce((s, d) => s + d.armor, 0);
+  return effective(pools, resisted) >= armor;
+}
+
+function canBlock(c: Combat, target: number): boolean {
+  const def = attacker(c.enemies[target]);
+  if (!def.attack) return false;
+  const el = def.attack.element;
+  const inefficient = (b: Element) =>
+    el === 'physical' ? false
+    : el === 'fire' ? !(b === 'ice' || b === 'coldFire')
+    : el === 'ice' ? !(b === 'fire' || b === 'coldFire')
+    : b !== 'coldFire';
+  // Swift enemies need twice the block.
+  const needed = def.attack.value * (def.abilities.includes('swift') ? 2 : 1);
+  return effective([c.points.block], inefficient) >= needed;
+}
+
+// ---------------------------------------------------------------- legal actions
+
 export function legalActions(state: GameState): Action[] {
   const pid = currentPlayerId(state);
   if (pid === null) return [];
   const p = state.players[pid];
   if (state.phase === 'tactics') return state.availableTactics.map((tactic) => ({ type: 'chooseTactic', tactic }));
 
-  const actions: Action[] = [];
-  const playable = p.hand.some((c) => c !== WOUND);
+  const c = state.combat;
+  if (c) {
+    const actions = cardActions(state, p);
+    const standing = c.enemies.map((e, i) => (e.defeated ? -1 : i)).filter((i) => i >= 0);
+    if (c.phase === 'block') {
+      for (const i of standing) if (!c.enemies[i].blocked && canBlock(c, i)) actions.push({ type: 'block', target: i });
+    } else {
+      for (const targets of subsets(standing)) if (canDefeat(c, targets)) actions.push({ type: 'attack', targets });
+    }
+    actions.push({ type: 'endPhase' });
+    return actions;
+  }
+
+  if (p.rested || p.actionDone) return [{ type: 'endTurn' }];
+
+  const hasCards = p.hand.length > 0;
+  const playable = p.hand.some((card) => card !== WOUND);
   const freshTurn = p.actionsTaken === 0;
   const canAnnounce = freshTurn && p.deck.length === 0 && state.endAnnouncedBy === null;
-  // With nothing left to draw or play, ending the round is the only option.
-  if (canAnnounce && !playable) return [{ type: 'announceEndOfRound' }];
-  if (p.rested) return [{ type: 'endTurn' }];
-  if (canAnnounce) actions.push({ type: 'announceEndOfRound' });
+  // With nothing left to draw or hold, ending the round is the only option.
+  if (canAnnounce && !hasCards) return [{ type: 'announceEndOfRound' }];
+  const actions: Action[] = canAnnounce ? [{ type: 'announceEndOfRound' }] : [];
+  // A hand of nothing but Wounds can only be slowly recovered.
+  if (hasCards && !playable && freshTurn) return [...actions, { type: 'slowRecovery' }];
 
-  const seen = new Set<string>();
-  p.hand.forEach((cardId, handIndex) => {
-    if (cardId === WOUND || seen.has(cardId)) return;
-    seen.add(cardId);
-    const card = CARDS[cardId];
-    actions.push({ type: 'playCard', handIndex, mode: 'sidewaysMove', ops: [{ op: 'move', n: 1 }] });
-    actions.push({ type: 'playCard', handIndex, mode: 'sidewaysInfluence', ops: [{ op: 'influence', n: 1 }] });
-
-    // Resolve against the state as it will be once the card has left the hand.
-    const after = clone(state);
-    const ap = after.players[pid];
-    ap.hand.splice(handIndex, 1);
-    for (const ops of resolutions(after, ap, card.basic)) actions.push({ type: 'playCard', handIndex, mode: 'basic', ops });
-    for (const payment of paymentOptions(after, ap, card.color!)) {
-      const paid = clone(after);
-      applyOps(paid, paid.players[pid], [{ op: 'pay', payment }]);
-      for (const ops of resolutions(paid, paid.players[pid], card.strong)) {
-        actions.push({ type: 'playCard', handIndex, mode: 'strong', ops: [{ op: 'pay', payment }, ...ops] });
-      }
-    }
-    if (freshTurn) actions.push({ type: 'rest', handIndex });
-  });
+  actions.push(...cardActions(state, p));
 
   for (const [q, r] of neighbors(p.q, p.r)) {
     const hex = state.hexes[key(q, r)];
-    if (!hex) continue;
+    if (!hex || hex.enemy) continue;
     const cost = moveCost(hex.terrain, state.time);
     if (cost === null || cost > p.movePoints) continue;
     // Simplification until hero-versus-hero combat exists: occupied spaces other than the portal are closed.
@@ -246,6 +367,7 @@ export function legalActions(state: GameState): Action[] {
     actions.push({ type: 'move', q, r });
   }
   for (const [i, j] of exploreTargets(state, p)) actions.push({ type: 'explore', i, j });
+  for (const targets of subsets(adjacentEnemies(state, p.q, p.r))) actions.push({ type: 'challenge', targets });
 
   // A turn must use at least one card while the hero still holds a playable one.
   if (p.cardsUsed > 0 || !playable) actions.push({ type: 'endTurn' });
@@ -270,7 +392,7 @@ function applyOps(state: GameState, p: Player, ops: Op[]): void {
       case 'move': p.movePoints += o.n; break;
       case 'influence': p.influencePoints += o.n; break;
       case 'draw': drawCards(p, o.n); break;
-      case 'reputation': p.reputation += o.n; break;
+      case 'reputation': p.reputation = Math.max(-MAX_REPUTATION, Math.min(MAX_REPUTATION, p.reputation + o.n)); break;
       case 'token': p.tokens[o.color]++; break;
       case 'crystal':
         // A fourth crystal of a colour becomes a token instead.
@@ -293,8 +415,70 @@ function applyOps(state: GameState, p: Player, ops: Op[]): void {
         }
         break;
       case 'discard': p.discard.push(...p.hand.splice(o.handIndex, 1)); break;
+      case 'attack': state.combat!.points[o.kind][o.element] += o.n; break;
+      case 'block': state.combat!.points.block[o.element] += o.n; break;
     }
   }
+}
+
+function startCombat(state: GameState, p: Player, hexKeys: string[]): void {
+  // Combat is the turn's action: unspent Move and Influence are lost.
+  p.movePoints = p.influencePoints = 0;
+  state.combat = {
+    playerId: p.id,
+    phase: 'ranged',
+    enemies: hexKeys.map((hexKey) => ({
+      enemyId: state.hexes[hexKey].enemy!, hexKey, defeated: false, blocked: false, summonedId: null,
+    })),
+    points: { melee: zeroPool(), ranged: zeroPool(), siege: zeroPool(), block: zeroPool() },
+    woundsTaken: 0,
+    knockedOut: false,
+  };
+}
+
+const dropNonWounds = (p: Player): void => {
+  p.discard.push(...p.hand.filter((card) => card !== WOUND));
+  p.hand = p.hand.filter((card) => card === WOUND);
+};
+
+/** Unblocked enemies wound the hero. Automatic while heroes have no units to share damage with. */
+function assignDamage(p: Player, c: Combat): void {
+  for (const e of c.enemies) {
+    const def = attacker(e);
+    if (e.defeated || e.blocked || !def.attack) continue;
+    const damage = def.attack.value * (def.abilities.includes('brutal') ? 2 : 1);
+    // One Wound per Armor's worth of damage, rounded up.
+    const wounds = Math.ceil(damage / p.armor);
+    for (let k = 0; k < wounds; k++) {
+      p.hand.push(WOUND);
+      if (def.abilities.includes('poison')) p.discard.push(WOUND);
+    }
+    c.woundsTaken += wounds;
+    if (def.abilities.includes('paralyze')) dropNonWounds(p);
+    if (!c.knockedOut && c.woundsTaken >= p.handLimit) {
+      c.knockedOut = true;
+      dropNonWounds(p);
+    }
+  }
+}
+
+function finishCombat(state: GameState, p: Player, c: Combat): void {
+  for (const e of c.enemies) {
+    if (e.summonedId) state.enemyPiles.dungeon.discard.push(e.summonedId);
+    if (!e.defeated) continue;
+    const def = ENEMY[e.enemyId];
+    p.fame += def.fame;
+    state.enemyPiles[def.group].discard.push(e.enemyId);
+    if (e.hexKey) {
+      // Clearing a rampaging enemy earns Reputation and leaves an ordinary empty space.
+      const gain = def.group === 'draconum' ? 2 : 1;
+      p.reputation = Math.min(MAX_REPUTATION, p.reputation + gain);
+      delete state.hexes[e.hexKey].enemy;
+      delete state.hexes[e.hexKey].rampaging;
+    }
+  }
+  p.actionDone = true;
+  state.combat = null;
 }
 
 function endTurnCleanup(state: GameState, p: Player, rng: Rng): void {
@@ -309,7 +493,10 @@ function endTurnCleanup(state: GameState, p: Player, rng: Rng): void {
   p.tokens = zeroColors();
   p.movePoints = p.influencePoints = 0;
   p.diceUsed = p.extraDice = p.cardsUsed = p.actionsTaken = 0;
-  p.rested = false;
+  p.rested = p.actionDone = false;
+  // Level-ups resolve at end of turn, before drawing.
+  p.level = levelFor(p.fame);
+  ({ armor: p.armor, handLimit: p.handLimit } = levelStats(p.level));
   // Planning (day tactic 4): one extra card when the hand still holds two or more.
   const bonus = state.time === 'day' && p.tactic === 4 && p.hand.length >= 2 ? 1 : 0;
   drawCards(p, Math.max(0, p.handLimit + bonus - p.hand.length));
@@ -362,6 +549,7 @@ export function applyAction(prev: GameState, action: Action): ApplyResult {
   const state = clone(prev);
   const rng = new Rng(state);
   const p = state.players[currentPlayerId(state)!];
+  const c = state.combat;
   let irreversible = false;
 
   switch (action.type) {
@@ -388,24 +576,80 @@ export function applyAction(prev: GameState, action: Action): ApplyResult {
       break;
     }
     case 'rest':
+      // Standard Rest: one non-Wound card goes, and the Wounds in hand with it.
       p.discard.push(...p.hand.splice(action.handIndex, 1));
+      p.discard.push(...p.hand.filter((card) => card === WOUND));
+      p.hand = p.hand.filter((card) => card !== WOUND);
+      p.rested = true;
+      p.cardsUsed++;
+      p.actionsTaken++;
+      break;
+    case 'slowRecovery':
+      p.hand.splice(p.hand.indexOf(WOUND), 1);
+      p.discard.push(WOUND);
       p.rested = true;
       p.cardsUsed++;
       p.actionsTaken++;
       break;
     case 'move': {
+      const before = adjacentEnemies(state, p.q, p.r);
       p.movePoints -= moveCost(state.hexes[key(action.q, action.r)].terrain, state.time)!;
       p.q = action.q;
       p.r = action.r;
       p.actionsTaken++;
+      // Skirting a rampaging enemy (adjacent before and after the step) provokes it and ends movement.
+      const provoked = adjacentEnemies(state, p.q, p.r).filter((k) => before.includes(k));
+      if (provoked.length) startCombat(state, p, provoked);
       break;
     }
     case 'explore':
       p.movePoints -= EXPLORE_COST;
-      placeTile(state, state.tileStack.pop()!, action.i, action.j);
+      placeTile(state, state.tileStack.pop()!, action.i, action.j, rng);
       p.actionsTaken++;
       irreversible = true;
       break;
+    case 'challenge':
+      startCombat(state, p, action.targets);
+      p.actionsTaken++;
+      break;
+    case 'attack':
+      for (const i of action.targets) c!.enemies[i].defeated = true;
+      // An attack's leftover points are wasted.
+      c!.points.ranged = zeroPool();
+      c!.points.siege = zeroPool();
+      if (c!.phase === 'attack') c!.points.melee = zeroPool();
+      break;
+    case 'block':
+      c!.enemies[action.target].blocked = true;
+      c!.points.block = zeroPool();
+      break;
+    case 'endPhase': {
+      irreversible = true;
+      const standing = c!.enemies.filter((e) => !e.defeated);
+      if (c!.phase === 'attack' || standing.length === 0) {
+        finishCombat(state, p, c!);
+        break;
+      }
+      if (c!.phase === 'ranged') {
+        c!.points.ranged = zeroPool();
+        c!.points.siege = zeroPool();
+        // Summoners call a dungeon monster to attack in their place.
+        for (const e of standing) {
+          if (ENEMY[e.enemyId].abilities.includes('summon')) e.summonedId = drawEnemy(state, 'dungeon', rng);
+        }
+        c!.phase = 'block';
+        break;
+      }
+      c!.points.block = zeroPool();
+      assignDamage(p, c!);
+      // Summoned monsters leave once their attack is dealt with; they give no Fame.
+      for (const e of c!.enemies) {
+        if (e.summonedId) state.enemyPiles.dungeon.discard.push(e.summonedId);
+        e.summonedId = null;
+      }
+      c!.phase = 'attack';
+      break;
+    }
     case 'announceEndOfRound':
       state.endAnnouncedBy = p.id;
       state.finalTurnsLeft = state.players.length - 1;
@@ -424,13 +668,14 @@ export function applyAction(prev: GameState, action: Action): ApplyResult {
 
 // ---------------------------------------------------------------- hidden information
 
-/** The state as one player may see it: other hands, all deck orders and the tile stack are hidden. */
+/** The state as one player may see it: other hands, all deck orders, the tile stack and enemy piles are hidden. */
 export function viewFor(state: GameState, playerId: number) {
-  const { rngState: _r, seed: _s, tileStack, players, ...rest } = clone(state);
+  const { rngState: _r, seed: _s, tileStack, players, enemyPiles, ...rest } = clone(state);
   return {
     ...rest,
     tilesRemaining: tileStack.length,
     nextTileKind: tileStack.length ? tileStack[tileStack.length - 1].kind : null,
+    enemyPileCounts: Object.fromEntries(GROUPS.map((g) => [g, enemyPiles[g].draw.length])),
     players: players.map(({ deck, hand, ...p }) => ({
       ...p,
       deckCount: deck.length,
