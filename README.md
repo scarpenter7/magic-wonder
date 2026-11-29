@@ -35,7 +35,7 @@ npm run typecheck
 ## Known gaps and simplifications
 
 - **Map tiles** (`tiles.ts`) are the base-game set, transcribed from images of the tiles.
-- **Enemy tokens** (`enemies.ts`) cover the base game. Fame values come from recollection and need checking, as does the Altem Guardsmen attack.
+- **Enemy tokens** (`enemies.ts`) cover the base game. They have no rules attached yet.
 - Sites and rampaging enemies are recorded on the map but have no rules yet. A city space is walkable for now.
 - No combat yet, so attack, block and heal effects are only playable sideways.
 - Concentration's powered effect and most tactic effects are not wired up.

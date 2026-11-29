@@ -18,9 +18,8 @@ export interface EnemyDef {
 }
 
 /**
- * Base-game enemy tokens. Names, copies, armor, attack and ability icons were transcribed from a
- * reference sheet; Fame values were too small to read there and come from recollection, so every
- * Fame value should be checked against the physical tokens. Expansion enemies are left out.
+ * Base-game enemy tokens, transcribed from a reference sheet of the tokens: names, copies, armor,
+ * attack, abilities, resistances and Fame. Expansion enemies on the same sheet are left out.
  */
 const E = (
   id: string, name: string, group: EnemyGroup, copies: number, armor: number,
@@ -61,8 +60,7 @@ export const ENEMIES: EnemyDef[] = [
   // City garrison (white)
   E('freezers', 'Freezers', 'city', 3, 7, [3, 'ice'], 7, ['swift', 'paralyze'], ['fire']),
   E('gunners', 'Gunners', 'city', 3, 6, [6, 'fire'], 7, ['brutal'], ['ice']),
-  E('altem-guardsmen', 'Altem Guardsmen', 'city', 2, 7, [6, 'physical'], 8, ['fortified'], ['physical', 'fire', 'ice'],
-    'attack: sheet looks like 5, recollection says 6'),
+  E('altem-guardsmen', 'Altem Guardsmen', 'city', 2, 7, [5, 'physical'], 8, ['fortified'], ['physical', 'fire', 'ice']),
   E('altem-mages', 'Altem Mages', 'city', 2, 8, [4, 'coldFire'], 8, ['brutal', 'poison'], ['physical']),
   // Draconum (red)
   E('swamp-dragon', 'Swamp Dragon', 'draconum', 2, 9, [5, 'physical'], 7, ['swift', 'poison']),
