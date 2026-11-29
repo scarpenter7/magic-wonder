@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BASIC_COLORS, CORE_TILES, COUNTRYSIDE_TILES, Game, START_TILE_A, Rng, applyAction, createGame, currentPlayerId, legalActions, viewFor,
+  BASIC_COLORS, CORE_TILES, COUNTRYSIDE_TILES, ENEMIES, Game, START_TILE_A, Rng, applyAction, createGame, currentPlayerId, legalActions, viewFor,
   type Action, type GameState,
 } from '../src/engine';
 
@@ -209,6 +209,14 @@ describe('tile data', () => {
     expect(CORE_TILES.filter((t) => t.city).length).toBe(4);
     for (const t of [START_TILE_A, ...COUNTRYSIDE_TILES, ...CORE_TILES]) expect(t.hexes.length).toBe(7);
     expect(CORE_TILES.filter((t) => t.city).map((t) => t.hexes[0].color).sort()).toEqual(['blue', 'green', 'red', 'white']);
+  });
+});
+
+describe('enemy data', () => {
+  it('has the base-game token counts per group', () => {
+    const count = (g: string) => ENEMIES.filter((e) => e.group === g).reduce((n, e) => n + e.copies, 0);
+    expect(['orc', 'keep', 'mageTower', 'dungeon', 'city', 'draconum'].map(count)).toEqual([12, 10, 10, 10, 10, 8]);
+    for (const e of ENEMIES) expect(e.attack !== null || e.abilities.includes('summon')).toBe(true);
   });
 });
 
