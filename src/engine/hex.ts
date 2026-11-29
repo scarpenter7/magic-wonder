@@ -1,0 +1,35 @@
+/** Axial hex coordinates. Tiles are 7-hex flowers laid on a lattice of "slots". */
+export const DIRS: readonly [number, number][] = [
+  [1, 0],
+  [1, -1],
+  [0, -1],
+  [-1, 0],
+  [-1, 1],
+  [0, 1],
+];
+
+export const key = (q: number, r: number): string => `${q},${r}`;
+
+export function neighbors(q: number, r: number): [number, number][] {
+  return DIRS.map(([dq, dr]) => [q + dq, r + dr]);
+}
+
+export function adjacent(q1: number, r1: number, q2: number, r2: number): boolean {
+  return DIRS.some(([dq, dr]) => q1 + dq === q2 && r1 + dr === r2);
+}
+
+/** Centre hex of tile slot (i, j). Basis vectors (2,1) and (-1,3) tile the plane with flowers. */
+export function slotCenter(i: number, j: number): [number, number] {
+  return [2 * i - j, i + 3 * j];
+}
+
+/** The 7 hexes of a slot: centre first, then DIRS order. */
+export function slotHexes(i: number, j: number): [number, number][] {
+  const [cq, cr] = slotCenter(i, j);
+  return [[cq, cr], ...neighbors(cq, cr)];
+}
+
+/** Wedge map: a 60-degree fan opening from the start tile at slot (0,0). */
+export function slotInWedge(i: number, j: number): boolean {
+  return i >= 0 && j >= 0;
+}

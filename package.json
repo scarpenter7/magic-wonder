@@ -1,0 +1,15 @@
+{
+  "name": "magic-wonder",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Digital implementation of a Mage Knight-style board game: rules engine, AI heroes, pass-and-play.",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  }
+}
