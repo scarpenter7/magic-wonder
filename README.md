@@ -28,12 +28,15 @@ npm run typecheck
 - Mana source dice (re-rolled so half are basic), one die per turn, gold by day, crystals and tokens
 - Card play: basic, powered and sideways, for the cards that work outside combat
 - Movement with day and night terrain costs; exploring new tiles on a wedge map
+- Base-game tile set: start tile A, 11 countryside and 8 core tiles, with Full Conquest tile counts
 - Tactics selection and turn order; Great Start and Planning effects
 - Rounds: end-of-round announcement, final turns, day/night flip, reshuffle
 
 ## Known gaps and simplifications
 
-- **Map tiles are placeholders**, generated from terrain weights. They are not the published layouts and have no sites.
+- **Map tiles** (`tiles.ts`) are the base-game set, transcribed from thumbnail images. Terrain is reliable; sites marked `?` need checking against the physical tiles.
+- Sites and rampaging enemies are recorded on the map but have no rules yet. A city space is walkable for now.
+- The tile lattice direction (which way neighbouring tiles interlock) is a best guess.
 - No combat yet, so attack, block and heal effects are only playable sideways.
 - Concentration's powered effect and most tactic effects are not wired up.
 - Heroes all use the shared basic deck; hero-specific cards come later.
@@ -43,8 +46,7 @@ npm run typecheck
 - End of turn draws straight up to the hand limit, without the option to discard cards first.
 - Resting discards one card; discarding Wounds alongside it comes with combat.
 
-Rules were checked against the publisher's Ultimate Edition rulebook. It does not list tile contents,
-so real tile layouts still need a source.
+Rules were checked against the publisher's Ultimate Edition rulebook.
 
 ## Roadmap
 

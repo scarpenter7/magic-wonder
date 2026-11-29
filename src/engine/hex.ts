@@ -1,4 +1,7 @@
-/** Axial hex coordinates. Tiles are 7-hex flowers laid on a lattice of "slots". */
+/**
+ * Axial hex coordinates for pointy-top hexes, r growing downwards. DIRS runs E, NE, NW, W, SW, SE.
+ * Tiles are 7-hex flowers laid on a lattice of "slots".
+ */
 export const DIRS: readonly [number, number][] = [
   [1, 0],
   [1, -1],
@@ -18,9 +21,12 @@ export function adjacent(q1: number, r1: number, q2: number, r2: number): boolea
   return DIRS.some(([dq, dr]) => q1 + dq === q2 && r1 + dr === r2);
 }
 
-/** Centre hex of tile slot (i, j). Basis vectors (2,1) and (-1,3) tile the plane with flowers. */
+/**
+ * Centre hex of tile slot (i, j). Basis vectors (1,-3) and (3,-2) tile the plane with flowers and
+ * point up and up-right, the directions in which the start tile has land.
+ */
 export function slotCenter(i: number, j: number): [number, number] {
-  return [2 * i - j, i + 3 * j];
+  return [i + 3 * j, -3 * i - 2 * j];
 }
 
 /** The 7 hexes of a slot: centre first, then DIRS order. */

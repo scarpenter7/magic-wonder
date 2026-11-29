@@ -1,7 +1,7 @@
 import {
-  BASE_HAND_LIMIT, BASIC_DECK, CARDS, EXPLORE_COST, MAX_CRYSTALS, START_TILE, WOUND,
-  generatePlaceholderTile, moveCost,
+  BASE_HAND_LIMIT, BASIC_DECK, CARDS, EXPLORE_COST, MAX_CRYSTALS, WOUND, moveCost,
 } from './content';
+import { CORE_TILES, COUNTRYSIDE_TILES, START_TILE_A } from './tiles';
 import { adjacent, key, neighbors, slotHexes, slotInWedge } from './hex';
 import { Rng } from './rng';
 import {
@@ -57,16 +57,18 @@ export function createGame(options: SetupOptions): GameState {
   }));
   rollSource(state, rng);
 
-  placeTile(state, START_TILE, 0, 0);
-  // Full Conquest counts: 8/9/11 countryside for 2/3/4 heroes; one city per hero plus one fewer plain core tile.
+  placeTile(state, START_TILE_A, 0, 0);
+  // Full Conquest counts: 8/9/11 countryside for 2/3/4 heroes, one city per hero, one fewer plain core tile.
   const n = options.players.length;
   const countryside = options.countrysideTiles ?? (n >= 4 ? 11 : n === 3 ? 9 : 8);
-  const core = options.coreTiles ?? Math.max(1, 2 * n - 1);
+  const cities = options.cityTiles ?? n;
+  const nonCities = options.nonCityTiles ?? n - 1;
+  const core = rng.shuffle([
+    ...rng.shuffle(CORE_TILES.filter((t) => t.city)).slice(0, cities),
+    ...rng.shuffle(CORE_TILES.filter((t) => !t.city)).slice(0, nonCities),
+  ]);
   // Top of the stack is the end of the array: countryside comes off first, then core.
-  const stack: TileDef[] = [];
-  for (let n = core; n >= 1; n--) stack.push(generatePlaceholderTile(rng, 'core', n));
-  for (let n = countryside; n >= 1; n--) stack.push(generatePlaceholderTile(rng, 'countryside', n));
-  state.tileStack = stack;
+  state.tileStack = clone([...core, ...rng.shuffle([...COUNTRYSIDE_TILES]).slice(0, countryside).reverse()]);
 
   state.tacticsQueue = rng.shuffle(state.players.map((p) => p.id));
   return state;
@@ -93,8 +95,8 @@ function rollSource(state: GameState, rng: Rng): void {
 
 function placeTile(state: GameState, tile: TileDef, i: number, j: number): void {
   slotHexes(i, j).forEach(([q, r], idx) => {
-    const h = tile.hexes[idx];
-    state.hexes[key(q, r)] = { q, r, terrain: h.terrain, tileId: tile.id, ...(h.site ? { site: h.site } : {}) };
+    const { unsure: _unsure, ...h } = tile.hexes[idx];
+    state.hexes[key(q, r)] = { q, r, tileId: tile.id, ...h };
   });
   state.placedTiles[key(i, j)] = tile.id;
 }

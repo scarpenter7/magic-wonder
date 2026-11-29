@@ -1,5 +1,4 @@
-import type { CardDef, Terrain, TileDef, TimeOfDay } from './types';
-import type { Rng } from './rng';
+import type { CardDef, Terrain, TimeOfDay } from './types';
 
 export const WOUND = 'wound';
 
@@ -99,45 +98,3 @@ export const TACTICS: Record<TimeOfDay, TacticDef[]> = {
   ],
 };
 
-/**
- * PLACEHOLDER MAP TILES. These are not the published tile layouts: the start tile is a stand-in and
- * the rest are generated from terrain weights. Real layouts (with sites and enemies) replace this in milestone 2.
- */
-export const START_TILE: TileDef = {
-  id: 'start-A',
-  kind: 'start',
-  hexes: [
-    { terrain: 'plains', site: 'portal' },
-    { terrain: 'plains' },
-    { terrain: 'lake' },
-    { terrain: 'lake' },
-    { terrain: 'lake' },
-    { terrain: 'plains' },
-    { terrain: 'forest' },
-  ],
-};
-
-const COUNTRYSIDE_WEIGHTS: [Terrain, number][] = [
-  ['plains', 5], ['forest', 3], ['hills', 3], ['swamp', 1], ['desert', 1], ['wasteland', 1], ['lake', 1], ['mountain', 1],
-];
-const CORE_WEIGHTS: [Terrain, number][] = [
-  ['plains', 2], ['forest', 2], ['hills', 3], ['swamp', 2], ['desert', 3], ['wasteland', 3], ['lake', 1], ['mountain', 2],
-];
-
-function weighted(rng: Rng, weights: [Terrain, number][]): Terrain {
-  const total = weights.reduce((s, [, w]) => s + w, 0);
-  let roll = rng.int(total);
-  for (const [t, w] of weights) {
-    if (roll < w) return t;
-    roll -= w;
-  }
-  return weights[0][0];
-}
-
-export function generatePlaceholderTile(rng: Rng, kind: 'countryside' | 'core', n: number): TileDef {
-  const weights = kind === 'countryside' ? COUNTRYSIDE_WEIGHTS : CORE_WEIGHTS;
-  const hexes = Array.from({ length: 7 }, () => ({ terrain: weighted(rng, weights) }));
-  // Keep the centre walkable so a tile is never a dead end by construction.
-  if (TERRAIN_COST[hexes[0].terrain] === null) hexes[0].terrain = 'plains';
-  return { id: `${kind}-${n}`, kind, hexes };
-}

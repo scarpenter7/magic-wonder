@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BASIC_COLORS, Game, Rng, applyAction, createGame, currentPlayerId, legalActions, viewFor,
+  BASIC_COLORS, CORE_TILES, COUNTRYSIDE_TILES, Game, START_TILE_A, Rng, applyAction, createGame, currentPlayerId, legalActions, viewFor,
   type Action, type GameState,
 } from '../src/engine';
 
@@ -40,6 +40,8 @@ describe('setup', () => {
     expect(basic * 2).toBeGreaterThanOrEqual(s.source.length);
     expect(Object.keys(s.hexes).length).toBe(7);
     expect(s.hexes['0,0'].site).toBe('portal');
+    expect(s.tileStack.filter((t) => t.city).length).toBe(2);
+    expect(s.tileStack.slice(0, 3).every((t) => t.kind === 'core')).toBe(true);
   });
 
   it('is deterministic for a seed', () => {
@@ -135,28 +137,36 @@ describe('movement and exploration', () => {
     const s = intoTurns(twoPlayers());
     const p = s.players[currentPlayerId(s)!];
     p.movePoints = 3;
-    expect(legalActions(s)).toContainEqual({ type: 'move', q: 0, r: 1 }); // forest, 3 by day
-    expect(legalActions(s)).not.toContainEqual({ type: 'move', q: 0, r: -1 }); // lake
-    const moved = applyAction(s, { type: 'move', q: 0, r: 1 }).state.players[p.id];
-    expect([moved.q, moved.r, moved.movePoints]).toEqual([0, 1, 0]);
+    expect(legalActions(s)).toContainEqual({ type: 'move', q: 1, r: -1 }); // forest to the NE, 3 by day
+    expect(legalActions(s)).not.toContainEqual({ type: 'move', q: -1, r: 0 }); // sea to the W
+    const moved = applyAction(s, { type: 'move', q: 1, r: -1 }).state.players[p.id];
+    expect([moved.q, moved.r, moved.movePoints]).toEqual([1, -1, 0]);
     s.time = 'night';
-    expect(legalActions(s)).not.toContainEqual({ type: 'move', q: 0, r: 1 });
+    expect(legalActions(s)).not.toContainEqual({ type: 'move', q: 1, r: -1 });
   });
 
   it('exploring costs 2 move and reveals a 7-hex tile inside the wedge', () => {
     const s = intoTurns(twoPlayers());
     const p = s.players[currentPlayerId(s)!];
     p.q = 1;
-    p.r = 0;
+    p.r = -1;
     p.movePoints = 2;
     const explores = legalActions(s).filter((a) => a.type === 'explore');
-    expect(explores).toEqual([{ type: 'explore', i: 1, j: 0 }]);
-    const { state: after, irreversible } = applyAction(s, explores[0]);
+    expect(explores).toEqual([{ type: 'explore', i: 0, j: 1 }, { type: 'explore', i: 1, j: 0 }]);
+    p.q = 0;
+    p.r = 0;
+    expect(legalActions(s).some((a) => a.type === 'explore')).toBe(false);
+    p.q = 1;
+    p.r = -1;
+    const top = s.tileStack[s.tileStack.length - 1];
+    expect(top.kind).toBe('countryside');
+    const { state: after, irreversible } = applyAction(s, explores[1]);
     expect(irreversible).toBe(true);
     expect(Object.keys(after.hexes).length).toBe(14);
     expect(after.tileStack.length).toBe(s.tileStack.length - 1);
     expect(after.players[p.id].movePoints).toBe(0);
-    expect(after.hexes['2,1'].tileId).toBe('countryside-1');
+    expect(after.hexes['1,-3'].tileId).toBe(top.id);
+    expect(after.hexes['1,-3'].terrain).toBe(top.hexes[0].terrain);
   });
 });
 
@@ -189,6 +199,16 @@ describe('turn rules', () => {
     expect(v.players[1].handCount).toBe(5);
     expect(JSON.stringify(v)).not.toContain('rngState');
     expect((v.players[0] as any).deck).toBeUndefined();
+  });
+});
+
+describe('tile data', () => {
+  it('has the base-game set with seven hexes each', () => {
+    expect(COUNTRYSIDE_TILES.length).toBe(11);
+    expect(CORE_TILES.length).toBe(8);
+    expect(CORE_TILES.filter((t) => t.city).length).toBe(4);
+    for (const t of [START_TILE_A, ...COUNTRYSIDE_TILES, ...CORE_TILES]) expect(t.hexes.length).toBe(7);
+    expect(CORE_TILES.filter((t) => t.city).map((t) => t.hexes[0].color).sort()).toEqual(['blue', 'green', 'red', 'white']);
   });
 });
 

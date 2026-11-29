@@ -84,14 +84,31 @@ export interface Hex {
   r: number;
   terrain: Terrain;
   tileId: string;
-  site?: 'portal';
+  site?: Site;
+  /** Mine crystal colour or city colour. */
+  color?: BasicColor;
+  rampaging?: 'orc' | 'draconum';
+}
+
+export type Site =
+  | 'portal' | 'village' | 'monastery' | 'glade' | 'mine' | 'keep' | 'mageTower'
+  | 'den' | 'spawningGrounds' | 'dungeon' | 'tomb' | 'ruins' | 'city';
+
+export interface TileHex {
+  terrain: Terrain;
+  site?: Site;
+  color?: BasicColor;
+  rampaging?: 'orc' | 'draconum';
+  /** Site read from a low-resolution reference image and not yet confirmed. */
+  unsure?: boolean;
 }
 
 export interface TileDef {
   id: string;
   kind: 'start' | 'countryside' | 'core';
-  /** Index 0 is the centre; 1-6 follow DIRS order. */
-  hexes: { terrain: Terrain; site?: 'portal' }[];
+  city?: boolean;
+  /** Index 0 is the centre; 1-6 follow DIRS order (E, NE, NW, W, SW, SE). */
+  hexes: TileHex[];
 }
 
 export interface Player {
@@ -154,5 +171,6 @@ export interface SetupOptions {
   players: PlayerSetup[];
   totalRounds?: number;
   countrysideTiles?: number;
-  coreTiles?: number;
+  cityTiles?: number;
+  nonCityTiles?: number;
 }
