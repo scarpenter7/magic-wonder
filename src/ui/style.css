@@ -22,16 +22,24 @@ h1 { font-size: 22px; margin: 0 0 12px; } h2 { font-size: 13px; text-transform: 
 .die.taken { opacity: .3; }
 .c-red { background: #c9432f; } .c-blue { background: #3b78c4; } .c-green { background: #4a9a4a; } .c-white { background: #f3f0e6; } .c-gold { background: #e2b33a; } .c-black { background: #2a2730; }
 .hand { display: flex; flex-wrap: wrap; gap: 6px; }
-.card { width: 118px; min-height: 64px; padding: 4px 6px; border-radius: 7px; border: 2px solid var(--line); background: var(--panel); font-size: 12px; cursor: pointer; border-top-width: 8px; }
-.card.sel { outline: 2px solid var(--accent); } .card.dead { opacity: .5; cursor: default; }
-.card.k-red { border-top-color: #c9432f; } .card.k-blue { border-top-color: #3b78c4; } .card.k-green { border-top-color: #4a9a4a; } .card.k-white { border-top-color: #cfc9b8; } .card.k-none { border-top-color: #8a7a55; } .card.k-wound { border-top-color: #7a1f1f; background: #7a1f1f22; }
-.card small { color: var(--muted); display: block; }
+.card { position: relative; width: 122px; min-height: 96px; padding: 30px 7px 6px; border-radius: 9px; border: 1px solid #0003; font-size: 12px; cursor: pointer; overflow: hidden; color: #26211a; background: linear-gradient(170deg, var(--tint, #e9e2d0) 0 26px, #fbf7ec 26px 100%); box-shadow: 0 1px 3px #0003; }
+.card b { display: block; line-height: 1.15; margin-bottom: 2px; } .card small { color: #5d5648; display: block; line-height: 1.25; }
+.card .pic { position: absolute; top: 1px; left: 6px; color: var(--ink2, #fff); } .card .pic svg { filter: drop-shadow(0 1px 1px #0006); }
+.card::after { content: ''; position: absolute; top: 5px; right: 7px; width: 14px; height: 14px; border-radius: 50%; background: var(--gem, transparent); border: 1px solid #0005; }
+.card.sel { outline: 3px solid var(--accent); outline-offset: 1px; } .card.dead { opacity: .55; cursor: default; }
+.card.k-red { --tint: #c9432f; --gem: #f08a78; } .card.k-blue { --tint: #3b78c4; --gem: #8fbdf0; } .card.k-green { --tint: #3f9a4d; --gem: #92d69c; } .card.k-white { --tint: #c9c2ad; --gem: #fffdf6; --ink2: #4a4436; }
+.card.t-advanced { border: 2px solid #c9a23a; } .card.t-spell { background: linear-gradient(170deg, var(--tint) 0 26px, #2b2440 26px 100%); color: #efeaff; } .card.t-spell small { color: #c9c0e6; }
+.card.t-artifact { --tint: #8a6a34; --gem: #e2b33a; border: 2px solid #8a6a34; background: linear-gradient(170deg, #8a6a34 0 26px, #f4e7c8 26px 100%); }
+.card.k-wound { --tint: #7a1f1f; background: linear-gradient(170deg, #7a1f1f 0 26px, #f1dcdc 26px 100%); }
 .actions { display: flex; flex-direction: column; gap: 4px; }
 .player { padding: 4px 0; border-top: 1px solid var(--line); } .player:first-of-type { border-top: 0; } .player.cur b { color: var(--accent); }
 .log { max-height: 140px; overflow: auto; font-size: 12px; color: var(--muted); }
 .cover { position: fixed; inset: 0; background: var(--bg); display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 14px; z-index: 5; }
-.hex { stroke: #0004; stroke-width: 1; } .hex.go { stroke: #fff; stroke-width: 3; cursor: pointer; filter: brightness(1.15); }
+.hex { fill: transparent; stroke: #0005; stroke-width: 1; } .hex.go { fill: #fff3; stroke: #fff; stroke-width: 3; cursor: pointer; } .hex.go:hover { fill: #fff6; }
 .ghost { fill: #8884; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 5 4; cursor: pointer; }
 svg text { font: 10px system-ui, sans-serif; text-anchor: middle; pointer-events: none; fill: #111; }
-svg .site { font-size: 15px; } svg .hero { font-weight: 700; fill: #fff; font-size: 11px; }
+svg.art { vertical-align: middle; flex: none; }
+.mapwrap { background: radial-gradient(circle at 30% 20%, #2f4f6b, #1b2a3a); }
+.chip.unit svg, .chip svg { margin-right: 2px; opacity: .8; }
+.chip.k-red { border-color: #c9432f; } .chip.k-blue { border-color: #3b78c4; } .chip.k-green { border-color: #3f9a4d; } .chip.k-white { border-color: #b9b29c; }
 table { border-collapse: collapse; } td, th { padding: 3px 8px; border-bottom: 1px solid var(--line); text-align: right; } td:first-child, th:first-child { text-align: left; }

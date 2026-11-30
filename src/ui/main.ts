@@ -1,6 +1,7 @@
 import { AiHero } from '../ai/ai';
+import { HEX, artDefs, crystalSvg, dieSvg, effectIcon, enemyToken, heroToken, hexArt, iconSvg, inlineSvg, manaColor, siteArt } from './art';
 import {
-  CARDS, ENEMY, Game, HEROES, SKILL, TACTICS, UNIT, UNITS, commandTokens, createGame, currentPlayerId, enemyAbilities,
+  CARDS, ENEMY, Game, HEROES, SKILL, SKILL_EFFECTS, TACTICS, UNIT, UNITS, UNIT_ABILITIES, commandTokens, createGame, currentPlayerId, enemyAbilities,
   RUIN, enemyArmor, enemyAttack, enemyResists, scoreGame, slotHexes,
   type Action, type Effect, type GameState, type Op, type Payment, type Player, type PlayerSetup,
 } from '../engine';
@@ -183,14 +184,12 @@ function actionText(a: Action, s: GameState): string {
 
 // ---------------------------------------------------------------- map
 
-const SIZE = 34;
-const TERRAIN = { plains: '#b9d28a', hills: '#c9b178', forest: '#4f8a4a', wasteland: '#a08060', desert: '#ead99a', swamp: '#7d8a5a', lake: '#7fb3e0', mountain: '#8d8d96' } as const;
-const SITE = { portal: '◎', village: '🏠', monastery: '⛪', glade: '✨', mine: '⛏', keep: '🏰', mageTower: '🗼', den: '🕳', spawningGrounds: '🥚', dungeon: '🚪', tomb: '⚰', ruins: '🏛', city: '🏙' } as const;
-const GROUP = { orc: '#7fb84a', keep: '#9a9a9a', mageTower: '#9a6cc0', dungeon: '#b08a5a', city: '#f2f2f2', draconum: '#c9432f' } as const;
+const SIZE = HEX;
 const HERO_COLOR = ['#c9432f', '#3b78c4', '#2f8f4a', '#8a5cc0'];
 const px = (q: number, r: number): [number, number] => [SIZE * Math.sqrt(3) * (q + r / 2), SIZE * 1.5 * r];
 const corners = (x: number, y: number): string =>
   Array.from({ length: 6 }, (_, i) => { const a = (Math.PI / 180) * (60 * i - 30); return `${(x + SIZE * Math.cos(a)).toFixed(1)},${(y + SIZE * Math.sin(a)).toFixed(1)}`; }).join(' ');
+const tokenLabel = (id: string): string => `${ENEMY[id].attack?.value ?? 'S'}·${ENEMY[id].armor}`;
 
 function mapSvg(s: GameState, legal: Action[], interactive: boolean): string {
   const hexes = Object.values(s.hexes);
@@ -206,43 +205,55 @@ function mapSvg(s: GameState, legal: Action[], interactive: boolean): string {
       for (const [q, r] of slotHexes(e.i, e.j)) { const [x, y] = px(q, r); out += `<polygon class="ghost" data-explore="${k}" points="${corners(x, y)}"><title>Explore here</title></polygon>`; }
     });
   }
+  // Terrain first, then everything standing on it, so that pieces are never hidden by a neighbouring space.
+  for (const h of hexes) {
+    const [x, y] = px(h.q, h.r);
+    out += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">${hexArt(h.terrain)}</g>`;
+  }
   for (const h of hexes) {
     const [x, y] = px(h.q, h.r);
     const k = `${h.q},${h.r}`;
     const go = interactive && moves.has(k);
     const owner = h.owner !== undefined ? ` — held by ${s.players[h.owner].name}` : '';
     const title = `${cap(h.terrain)}${h.site ? `, ${h.site}${h.color ? ` (${h.color})` : ''}` : ''}${owner}`;
-    out += `<polygon class="hex${go ? ' go' : ''}" ${go ? `data-move="${k}"` : ''} points="${corners(x, y)}" fill="${TERRAIN[h.terrain]}"><title>${esc(title)}</title></polygon>`;
-    if (h.site) out += `<text class="site" x="${x}" y="${y - 6}" ${h.burned ? 'opacity=".3"' : ''}>${SITE[h.site]}</text>`;
-    if (h.site === 'mine' || h.site === 'city') out += `<circle cx="${x + 13}" cy="${y - 15}" r="5" class="c-${h.color}" fill="currentColor" style="fill:${{ red: '#c9432f', blue: '#3b78c4', green: '#4a9a4a', white: '#f3f0e6' }[h.color!]}" stroke="#0006"/>`;
-    if (h.owner !== undefined) out += `<rect x="${x - 19}" y="${y - 20}" width="9" height="11" rx="2" fill="${HERO_COLOR[h.owner]}" stroke="#fff"/>`;
+    out += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">`;
+    if (h.site) out += siteArt(h.site, h.color, !!h.burned);
+    if (h.owner !== undefined) out += `<g transform="translate(-19 -17)">${heroToken('', HERO_COLOR[h.owner], 5)}</g>`;
     const tokens = [...(h.enemy ? [{ enemyId: h.enemy, revealed: true }] : []), ...(h.garrison ?? [])];
     tokens.forEach((g, i) => {
       const def = ENEMY[g.enemyId];
-      const tx = x - (tokens.length - 1) * 8 + i * 16;
-      out += `<circle cx="${tx}" cy="${y + 14}" r="10" fill="${g.revealed ? GROUP[def.group] : '#555'}" stroke="#0008"><title>${g.revealed ? `${def.name}: armor ${def.armor}, attack ${def.attack?.value ?? 'summons'}, Fame ${def.fame}` : 'Face-down defender'}</title></circle>`;
-      out += `<text x="${tx}" y="${y + 17}" style="font-size:8px">${g.revealed ? `${def.attack?.value ?? 'S'}/${def.armor}` : '?'}</text>`;
+      const tx = -(tokens.length - 1) * 9 + i * 18;
+      const tip = g.revealed ? `${def.name}: attack ${def.attack?.value ?? 'summons'}, armor ${def.armor}, Fame ${def.fame}${def.abilities.length ? ` — ${def.abilities.join(', ')}` : ''}` : 'Face-down defender';
+      out += `<g transform="translate(${tx} ${h.site ? 16 : 4})">${enemyToken(def.group, h.site ? 10 : 13, g.revealed ? tokenLabel(g.enemyId) : '?', g.revealed)}<title>${esc(tip)}</title></g>`;
     });
-    if (h.ruin) out += `<text x="${x}" y="${y + 20}" style="font-size:8px">${h.ruin.revealed ? esc(RUIN[h.ruin.token].kind === 'altar' ? `altar ${(RUIN[h.ruin.token] as any).color}` : h.ruin.token) : 'hidden'}</text>`;
+    if (h.ruin) {
+      const token = h.ruin.revealed ? RUIN[h.ruin.token] : null;
+      const label = !token ? '?' : token.kind === 'altar' ? `altar` : token.enemies.length + ' foes';
+      out += `<g transform="translate(0 18)"><rect x="-17" y="-7" width="34" height="12" rx="6" fill="${token?.kind === 'altar' ? manaColor(token.color) : '#f1d36a'}" stroke="#0007"/><text y="2.5" style="font-size:8px;font-weight:700;fill:${token?.kind === 'altar' && token.color !== 'white' ? '#fff' : '#222'}">${label}</text><title>${esc(token ? (token.kind === 'altar' ? `Altar: pay 3 ${token.color} mana for 7 Fame` : `Guarded by ${token.enemies.join(' and ')}; reward ${token.rewards.join(' and ')}`) : 'Face-down ruins token')}</title></g>`;
+    }
+    out += `</g><polygon class="hex${go ? ' go' : ''}" ${go ? `data-move="${k}"` : ''} points="${corners(x, y)}"><title>${esc(title)}</title></polygon>`;
   }
   s.players.forEach((p) => {
     const [x, y] = px(p.q, p.r);
-    const dx = (p.id - (s.players.length - 1) / 2) * 13;
-    out += `<circle cx="${x + dx}" cy="${y + 2}" r="9" fill="${HERO_COLOR[p.id]}" stroke="#fff" stroke-width="2"><title>${esc(p.name)}</title></circle><text class="hero" x="${x + dx}" y="${y + 6}">${esc(p.name.charAt(0))}</text>`;
+    const here = s.players.filter((o) => o.q === p.q && o.r === p.r);
+    const dx = (here.indexOf(p) - (here.length - 1) / 2) * 17;
+    out += `<g transform="translate(${(x + dx).toFixed(1)} ${(y - 2).toFixed(1)})" style="pointer-events:none">${heroToken(p.hero, HERO_COLOR[p.id], 11)}</g>`;
   });
   return out + '</svg>';
 }
 
 // ---------------------------------------------------------------- panels
 
-const dice = (s: GameState): string => s.source.map((d) => `<span class="die c-${d.color}${d.takenBy !== null ? ' taken' : ''}" title="${d.color}"></span>`).join(' ');
-const mana = (rec: Record<string, number>): string => Object.entries(rec).filter(([, n]) => n > 0).map(([c, n]) => `<span class="die c-${c}"></span>×${n}`).join(' ') || '—';
+const dice = (s: GameState): string => s.source.map((d) => `<span title="${d.color}${d.takenBy !== null ? ' (taken)' : ''}">${dieSvg(d.color, d.takenBy !== null)}</span>`).join('');
+const mana = (rec: Record<string, number>): string => Object.entries(rec).filter(([, n]) => n > 0).map(([c, n]) => `<span title="${c}">${crystalSvg(c)}×${n}</span>`).join(' ') || '—';
+const unitChip = (id: string, extra = ''): string =>
+  `<span class="chip unit" title="${esc(UNITS.find((x) => x.id === id)!.abilities.join(' | '))} — recruited at ${UNIT[id].recruitAt.join(', ')}">${iconSvg(effectIcon(UNIT_ABILITIES[id][0].effect), 13)} ${esc(UNIT[id].name)}${extra}</span>`;
 
 function playerBox(s: GameState, p: Player, current: boolean): string {
-  const units = p.units.map((u) => `<span class="chip" title="${esc(UNITS.find((x) => x.id === u.id)!.abilities.join(' | '))}">${esc(UNIT[u.id].name)}${u.wounds ? ' ✚' : ''}${u.spent ? ' ·spent' : ''}</span>`).join(' ');
-  const skills = p.skills.map((k) => `<span class="chip" title="${esc(SKILL[k.id].effect)}">${esc(SKILL[k.id].name)}${k.flipped ? ' ·used' : ''}</span>`).join(' ');
+  const units = p.units.map((u) => unitChip(u.id, `${u.wounds ? ' ✚' : ''}${u.spent ? ' ·spent' : ''}`)).join(' ');
+  const skills = p.skills.map((k) => `<span class="chip" title="${esc(SKILL[k.id].effect)}">${iconSvg(effectIcon(SKILL_EFFECTS[k.id]), 13)} ${esc(SKILL[k.id].name)}${k.flipped ? ' ·used' : ''}</span>`).join(' ');
   const wounds = [...p.deck, ...p.hand, ...p.discard].filter((id) => id === 'wound').length;
-  return `<div class="player${current ? ' cur' : ''}"><b style="border-left:10px solid ${HERO_COLOR[p.id]};padding-left:6px">${esc(p.name)}</b> ${esc(p.hero)}${p.controller === 'ai' ? ' (AI)' : ''}
+  return `<div class="player${current ? ' cur' : ''}">${inlineSvg(heroToken(p.hero, HERO_COLOR[p.id], 9), 26, 28)} <b>${esc(p.name)}</b> ${esc(p.hero)}${p.controller === 'ai' ? ' (AI)' : ''}
     <div class="bar"><span class="chip">Fame ${p.fame}</span><span class="chip">Level ${p.level}</span><span class="chip">Rep ${p.reputation}</span><span class="chip">Armor ${p.armor}</span><span class="chip">Hand ${p.hand.length}/${p.handLimit}</span><span class="chip">Deck ${p.deck.length}</span><span class="chip">Wounds ${wounds}</span><span class="chip">Units ${p.units.length}/${commandTokens(p)}</span></div>
     <div class="bar">Crystals ${mana(p.crystals)}</div>${units ? `<div class="bar">${units}</div>` : ''}${skills ? `<div class="bar">${skills}</div>` : ''}</div>`;
 }
@@ -253,7 +264,7 @@ function combatBox(s: GameState): string {
     const def = ENEMY[e.enemyId];
     const attack = enemyAttack(e);
     const state = e.defeated ? 'defeated' : e.blocked ? 'blocked' : e.noAttack ? 'not attacking' : e.dealt ? 'damage dealt' : '';
-    return `<tr><td>${esc(def.name)}${e.summonedId ? ` → ${esc(ENEMY[e.summonedId].name)}` : ''}</td><td>${enemyArmor(e)}</td><td>${attack ? `${ELEMENT[attack.element]}${attack.value}` : '—'}</td><td>${[...enemyAbilities(e), ...(e.siteFortified ? ['walls'] : [])].join(', ')}</td><td>${enemyResists(e).join(', ')}</td><td>${def.fame}</td><td>${state}</td></tr>`;
+    return `<tr><td>${inlineSvg(enemyToken(def.group, 10, ''), 24)} ${esc(def.name)}${e.summonedId ? ` → ${esc(ENEMY[e.summonedId].name)}` : ''}</td><td>${enemyArmor(e)}</td><td>${attack ? `${ELEMENT[attack.element]}${attack.value}` : '—'}</td><td>${[...enemyAbilities(e), ...(e.siteFortified ? ['walls'] : [])].join(', ')}</td><td>${enemyResists(e).join(', ')}</td><td>${def.fame}</td><td>${state}</td></tr>`;
   }).join('');
   const pool = (name: string, rec: Record<string, number>) => { const t = Object.entries(rec).filter(([, n]) => n).map(([el, n]) => `${n}${el === 'physical' ? '' : ' ' + el}`).join(' + '); return t ? `<span class="chip">${name} ${t}</span>` : ''; };
   return `<div class="box"><h2>Combat — ${c.phase} phase${c.nightRules ? ' (night rules)' : ''}</h2><table><tr><th>Enemy</th><th>Armor</th><th>Attack</th><th>Abilities</th><th>Resists</th><th>Fame</th><th></th></tr>${rows}</table>
@@ -268,6 +279,12 @@ function describeFor(a: Action, s: GameState): string {
 
 function render(): void {
   if (aiTimer) clearTimeout(aiTimer);
+  if (!document.getElementById('artdefs')) {
+    const holder = document.createElement('div');
+    holder.id = 'artdefs';
+    holder.innerHTML = artDefs();
+    document.body.prepend(holder);
+  }
   if (!game) return renderSetup();
   const s = game.state;
   if (s.phase === 'gameOver') return renderGameOver(s);
@@ -292,15 +309,15 @@ function render(): void {
     const def = CARDS[id];
     const usable = human && cardActs(i).length > 0;
     const tip = id === 'wound' ? 'Wound' : `${def.type ?? 'basic'} — Basic: ${effectText(def.basic)} — Strong: ${effectText(def.strong)}`;
-    return `<div class="card k-${id === 'wound' ? 'wound' : def.color ?? 'none'}${selectedCard === i ? ' sel' : ''}${usable ? '' : ' dead'}" data-card="${i}" title="${esc(tip)}"><b>${esc(def.name)}</b><small>${id === 'wound' ? '' : esc(effectText(def.basic))}</small></div>`;
+    return `<div class="card k-${id === 'wound' ? 'wound' : def.color ?? 'none'} t-${def.type ?? 'basic'}${selectedCard === i ? ' sel' : ''}${usable ? '' : ' dead'}" data-card="${i}" title="${esc(tip)}"><span class="pic">${iconSvg(id === 'wound' ? 'wound' : effectIcon(def.basic), 26)}</span><b>${esc(def.name)}</b><small>${id === 'wound' ? 'clogs your hand' : esc(effectText(def.basic))}</small></div>`;
   }).join('') : '';
   const selected = human && selectedCard !== null && selectedCard < p.hand.length ? cardActs(selectedCard) : [];
   const others = legal.filter((a) => !['playCard', 'rest', 'move', 'explore'].includes(a.type));
   const button = (a: Action) => `<button data-act="${legal.indexOf(a)}"${a.type === 'endTurn' ? ' class="primary"' : ''}>${esc(describeFor(a, s))}</button>`;
 
-  const offers = `<div class="bar"><b>Units</b> ${s.offers.units.map((id) => `<span class="chip" title="${esc(UNITS.find((x) => x.id === id)!.abilities.join(' | '))} — at ${UNIT[id].recruitAt.join(', ')}">${esc(UNIT[id].name)} ${UNIT[id].cost}</span>`).join(' ') || '—'}</div>
-    <div class="bar"><b>Actions</b> ${s.offers.advanced.map((id) => `<span class="chip">${esc(CARDS[id].name)}</span>`).join(' ')}</div>
-    <div class="bar"><b>Spells</b> ${s.offers.spells.map((id) => `<span class="chip">${esc(CARDS[id].name)}</span>`).join(' ')}</div>`;
+  const offers = `<div class="bar"><b>Units</b> ${s.offers.units.map((id) => unitChip(id, ` ${UNIT[id].cost}`)).join(' ') || '—'}</div>
+    <div class="bar"><b>Actions</b> ${s.offers.advanced.map((id) => `<span class="chip k-${CARDS[id].color}" title="${esc(`Basic: ${effectText(CARDS[id].basic)} — Strong: ${effectText(CARDS[id].strong)}`)}">${iconSvg(effectIcon(CARDS[id].basic), 13)} ${esc(CARDS[id].name)}</span>`).join(' ')}</div>
+    <div class="bar"><b>Spells</b> ${s.offers.spells.map((id) => `<span class="chip k-${CARDS[id].color}" title="${esc(`Basic: ${effectText(CARDS[id].basic)} — Strong: ${effectText(CARDS[id].strong)}`)}">${iconSvg(effectIcon(CARDS[id].basic), 13)} ${esc(CARDS[id].name)}</span>`).join(' ')}</div>`;
   const tactic = p.tactic ? TACTICS[s.time].find((t) => t.number === p.tactic)!.name : '';
   const prompt = !human ? `${esc(p.name)} (AI) is thinking…`
     : s.endOfTurn ? `End of turn: choose your ${p.pending[0].kind === 'levelUp' ? 'level-up' : p.pending[0].kind}`

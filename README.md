@@ -35,6 +35,7 @@ npm run typecheck
 - **Ending:** final turns once every city has fallen (or the last Round ends), standard achievement scoring plus city points
 - **AI hero** (`src/ai`): plans each turn by playing it out many times on a copy of the game in which everything it cannot see has been reshuffled
 - **UI** (`src/ui`): map, hand, combat and offers, with a hand-off cover between human players
+- **Artwork** (`src/ui/art.ts`): original SVG drawings for terrain, sites, enemy tokens, hero emblems, cards, dice and crystals; nothing is copied from the board game's art
 
 Reference material: `docs/site-rules.md`, and the card text summaries in `library.ts` and `skills.ts`.
 
@@ -73,4 +74,4 @@ From recollection or small images, to be checked against the physical game:
 1. Hero-versus-hero combat
 2. The cards and skills listed above
 3. A stronger and faster AI: it explores the whole map, fights and levels up, but ends a six-round game on roughly 10-30 Fame and has not yet taken a city. Its strength grows with the number of playouts, so speeding up `legalActions` is the first lever
-4. Artwork and a friendlier screen
+4. Individual illustrations per card and per enemy (each enemy currently shares its group's token), and a friendlier screen
