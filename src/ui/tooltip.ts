@@ -1,0 +1,128 @@
+import { GLOSSARY, pickTerms, termsIn } from './glossary';
+
+/**
+ * Hover help. Anything on the page can carry a tip:
+ *   data-tip="id"   a prepared panel (see `tip`), with definitions of the terms it uses beside it
+ *   data-kw="key"   one glossary term
+ *   data-terms      no panel of its own, just definitions of the terms in the element's text
+ * A mouse shows the tip while it rests on the element; a finger shows it on touch.
+ */
+
+const registry = new Map<string, string>();
+let counter = 0;
+let last: { x: number; y: number; touch: boolean } | null = null;
+let hideTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** Forget the tips of the previous screen. Call before building a new one. */
+export function resetTips(): void {
+  registry.clear();
+  counter = 0;
+}
+
+/** Register a tip panel and return the attribute that attaches it to an element. */
+export function tip(html: string): string {
+  const id = `t${counter++}`;
+  registry.set(id, html);
+  return `data-tip="${id}"`;
+}
+
+const termBox = (key: string): string => `<div class="tipbox term"><b>${GLOSSARY[key].name}</b>${GLOSSARY[key].text}</div>`;
+
+function contentFor(el: Element): string | null {
+  const host = el.closest('[data-kw], [data-tip], [data-terms]');
+  if (!host) return null;
+  const key = host.getAttribute('data-kw');
+  if (key && GLOSSARY[key]) return termBox(key);
+  const id = host.getAttribute('data-tip');
+  if (id !== null) {
+    const html = registry.get(id);
+    if (!html) return null;
+    // Definitions are offered for the terms the panel itself has marked.
+    const terms = pickTerms([...html.matchAll(/data-kw="(\w+)"/g)].map((m) => m[1]));
+    return `<div class="tipmain${html.includes('class="face') ? ' bare' : ''}">${html}</div>${terms.length ? `<div class="tipterms">${terms.map(termBox).join('')}</div>` : ''}`;
+  }
+  const terms = pickTerms(termsIn(host.textContent ?? '', 12), 4);
+  return terms.length ? `<div class="tipterms">${terms.map(termBox).join('')}</div>` : null;
+}
+
+function box(): HTMLElement {
+  let el = document.getElementById('tip');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'tip';
+    document.body.appendChild(el);
+  }
+  return el;
+}
+
+function hide(): void {
+  const el = document.getElementById('tip');
+  if (el) el.style.display = 'none';
+}
+
+function show(target: Element | null, x: number, y: number): void {
+  const html = target ? contentFor(target) : null;
+  if (!html) return hide();
+  const el = box();
+  if (el.dataset.html !== html) {
+    el.innerHTML = html;
+    el.dataset.html = html;
+  }
+  el.style.display = 'flex';
+  const w = el.offsetWidth;
+  const h = el.offsetHeight;
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const clamp = (v: number, size: number, max: number) => Math.max(6, Math.min(max - size - 6, v));
+  // Sit beside the thing being pointed at, on whichever side has room, so the thing itself stays visible.
+  const host = target!.closest('[data-kw], [data-tip], [data-terms]')!.getBoundingClientRect();
+  const gap = 10;
+  let left = 0;
+  let top = 0;
+  let flip = false;
+  const anchor = target!.closest('[data-kw], [data-tip], [data-terms]')!;
+  const above = () => { left = clamp(host.left + host.width / 2 - w / 2, w, vw); top = host.top - gap - h >= 6 ? host.top - gap - h : clamp(host.bottom + gap, h, vh); };
+  if (anchor.closest('.choices, .topbar, .res')) above();
+  else if (host.width > vw * 0.5 || host.height > vh * 0.5) {
+    left = clamp(x + 18, w, vw);
+    top = clamp(y + 18, h, vh);
+  } else if (host.right + gap + w <= vw - 6) {
+    left = host.right + gap;
+    top = clamp(host.top, h, vh);
+  } else if (host.left - gap - w >= 6) {
+    left = host.left - gap - w;
+    top = clamp(host.top, h, vh);
+    flip = true;
+  } else above();
+  el.style.left = `${left}px`;
+  el.style.top = `${top}px`;
+  el.classList.toggle('flip', flip);
+}
+
+/** After the screen is rebuilt, show the tip for whatever now lies under the pointer. */
+export function refreshTip(): void {
+  if (!last || last.touch || typeof document.elementFromPoint !== 'function') return;
+  show(document.elementFromPoint(last.x, last.y), last.x, last.y);
+}
+
+let installed = false;
+export function installTips(): void {
+  if (installed) return;
+  installed = true;
+  document.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch') return;
+    last = { x: e.clientX, y: e.clientY, touch: false };
+    show(e.target as Element, e.clientX, e.clientY);
+  });
+  document.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch') return;
+    last = { x: e.clientX, y: e.clientY, touch: true };
+    // A finger gets tips for things, not for the words on buttons it is about to press.
+    const target = e.target as Element;
+    show(target.closest('[data-kw], [data-tip], [data-terms]')?.hasAttribute('data-terms') ? null : target, e.clientX, e.clientY);
+    if (hideTimer) clearTimeout(hideTimer);
+    hideTimer = setTimeout(hide, 5000);
+  });
+  document.documentElement.addEventListener('mouseleave', hide);
+  document.addEventListener('scroll', hide, true);
+}

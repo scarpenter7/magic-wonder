@@ -1,0 +1,92 @@
+import { CARDS, ENEMY, SKILL, UNIT, UNITS, UNIT_ABILITIES, type PlayerUnit } from '../engine';
+import { crystalSvg, enemyToken, iconSvg } from './art';
+import { cardArt, unitArt } from './cardart';
+import { GROUP_INFO, kw } from './glossary';
+import { cap, effectText, esc } from './text';
+
+/** The faces of cards and tokens: what a card looks like in the hand, in an offer and in a tooltip. */
+
+const TYPE_NAME: Record<string, string> = { basic: 'Basic Action', advanced: 'Advanced Action', spell: 'Spell', artifact: 'Artifact', wound: 'Wound' };
+const ROMAN = ['', 'I', 'II', 'III', 'IV'];
+const ELEMENT_NAME = { physical: '', fire: 'Fire ', ice: 'Ice ', coldFire: 'Cold Fire ' } as const;
+
+export interface FaceOptions {
+  /** Extra classes: `mini` for offers, `big` for tooltips. */
+  cls?: string;
+  /** Extra attributes, already formatted. */
+  attrs?: string;
+  /** Mark the game's terms in the text so each can be pointed at (tooltips only). */
+  terms?: boolean;
+  /** A price or other note shown in a corner badge. */
+  badge?: string;
+}
+
+/** An Action, Spell, Artifact or Wound card. */
+export function cardFace(id: string, o: FaceOptions = {}): string {
+  const def = CARDS[id];
+  const say = o.terms ? kw : esc;
+  const type = def.type ?? 'basic';
+  const head = `<div class="cart">${cardArt(id)}${o.badge ? `<span class="badge cost">${esc(o.badge)}</span>` : ''}</div><div class="cname">${esc(def.name)}</div>`;
+  if (id === 'wound') {
+    return `<div class="face k-wound t-wound ${o.cls ?? ''}" ${o.attrs ?? ''}>${head}<div class="cfx"><div class="fx">${say('Does nothing. It fills a place in your hand until it is healed or rested away.')}</div></div><div class="ctype">Wound</div></div>`;
+  }
+  const gem = def.color ? crystalSvg(def.color, 13) : '';
+  const basicCost = type === 'spell' ? `<span class="pay">${gem}</span>` : '';
+  const strongCost = type === 'artifact' ? '<span class="pay word">Throw away</span>' : type === 'spell' ? `<span class="pay">${gem}${crystalSvg('black', 13)}</span>` : `<span class="pay">${gem}</span>`;
+  return `<div class="face k-${def.color ?? 'none'} t-${type} ${o.cls ?? ''}" ${o.attrs ?? ''}>${head}
+    <div class="cfx"><div class="fx">${basicCost}${say(effectText(def.basic))}</div><div class="rule">${strongCost}</div><div class="fx strong">${say(effectText(def.strong))}</div></div>
+    <div class="ctype">${TYPE_NAME[type]}</div></div>`;
+}
+
+const SITE_NAME: Record<string, string> = { village: 'Village', monastery: 'Monastery', keep: 'Keep', mageTower: 'Mage tower', city: 'City' };
+
+/** A Unit card: picture with cost, level and Armor, then one line per ability. */
+export function unitFace(id: string, o: FaceOptions & { unit?: PlayerUnit } = {}): string {
+  const def = UNIT[id];
+  const text = UNITS.find((u) => u.id === id)!.abilities;
+  const say = o.terms ? kw : esc;
+  const abilities = text.map((line, i) => {
+    const mana = UNIT_ABILITIES[id]?.length === text.length ? UNIT_ABILITIES[id][i].mana : undefined;
+    return `<div class="fx">${mana ? `<span class="pay">${crystalSvg(mana, 12)}</span>` : ''}${say(line)}</div>`;
+  }).join('');
+  const sites = def.recruitAt.map((s) => `<svg class="art" width="15" height="15" viewBox="-24 -24 48 48"><use href="#s-${s}" x="-24" y="-24" width="48" height="48"/></svg>`).join('');
+  const u = o.unit;
+  const state = u ? `${u.wounds ? `<span class="flag hurt">Wounded${u.wounds > 1 ? ' ×2' : ''}</span>` : ''}${u.spent ? '<span class="flag">Spent</span>' : ''}` : '';
+  const resist = def.resistances.length ? ` · resists ${def.resistances.join(', ')}` : '';
+  return `<div class="face ucard ${def.elite ? 'elite' : 'regular'}${u?.spent ? ' spent' : ''}${u?.wounds ? ' hurt' : ''} ${o.cls ?? ''}" ${o.attrs ?? ''}>
+    <div class="cart">${unitArt(id)}<span class="badge cost">${def.cost}</span><span class="badge lvl">${ROMAN[def.level]}</span><span class="badge arm">${iconSvg('block', 22, '#dfe6ee')}<i>${def.armor}</i></span><span class="sites">${sites}</span>${state}</div>
+    <div class="cname">${esc(def.name)}</div><div class="cfx">${abilities}</div>
+    <div class="ctype">${def.elite ? 'Elite' : 'Regular'} Unit${o.cls?.includes('big') ? esc(resist) : ''}</div></div>`;
+}
+
+/** What a Unit tooltip adds below the card. */
+export function unitNotes(id: string, unit?: PlayerUnit): string {
+  const def = UNIT[id];
+  const lines = [
+    `Level ${ROMAN[def.level]} · costs ${def.cost} Influence · Armor ${def.armor}`,
+    `Recruited at: ${def.recruitAt.map((s) => SITE_NAME[s]).join(', ')}`,
+    ...(def.resistances.length ? [`Resists ${def.resistances.join(' and ')} attacks`] : []),
+    ...(unit ? [unit.spent ? 'Spent until the next Round.' : 'Ready: can use one ability this Round.', ...(unit.wounds ? ['Wounded: cannot act until healed.'] : [])] : []),
+  ];
+  return `<div class="tipnote">${lines.map(kw).join('<br>')}</div>`;
+}
+
+/** Everything about one enemy token, for tooltips. A live combat enemy shows its current numbers. */
+export function enemyCard(id: string, live?: { armor: number; attack: { value: number; element: keyof typeof ELEMENT_NAME } | null; abilities: string[]; resists: string[] }): string {
+  const def = ENEMY[id];
+  const attack = live ? live.attack : def.attack;
+  const abilities = live ? live.abilities : def.abilities;
+  const resists = live ? live.resists : def.resistances;
+  const stat = (icon: string, label: string, value: string) => `<span class="stat">${iconSvg(icon, 15)}<b>${value}</b> ${label}</span>`;
+  return `<div class="ecard"><div class="ehead"><svg class="art" width="54" height="54" viewBox="-11 -11 22 22">${enemyToken(id, 10, true, false)}</svg><div><b class="ttitle">${esc(def.name)}</b><div class="tsub">${kw(GROUP_INFO[def.group])}</div></div></div>
+    <div class="stats">${stat('attack', 'Attack', attack ? `${ELEMENT_NAME[attack.element]}${attack.value}` : 'Summons')}${stat('block', 'Armor', String(live ? live.armor : def.armor))}${stat('special', 'Fame', String(def.fame))}</div>
+    ${abilities.length ? `<div class="tline">Abilities: ${abilities.map((a) => kw(cap(a))).join(', ')}</div>` : ''}
+    ${resists.length ? `<div class="tline">${kw('Resists')}: ${resists.map((r) => esc(cap(r === 'physical' ? 'physical' : r))).join(', ')}</div>` : ''}</div>`;
+}
+
+export function skillTip(id: string, flipped = false): string {
+  const def = SKILL[id];
+  const when = def.frequency === 'turn' ? 'Once a turn' : def.frequency === 'round' ? 'Once a Round' : 'Flip to use';
+  return `<b class="ttitle">${esc(def.name)}</b><div class="tsub">${esc(def.hero)}'s Skill · ${kw(when)}${flipped ? ' · used this Round' : ''}</div><div class="tline">${kw(def.effect)}</div>`;
+}
+

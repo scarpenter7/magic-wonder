@@ -1,9 +1,14 @@
 import { AiHero } from '../ai/ai';
-import { HEX, artDefs, crystalSvg, dieSvg, effectIcon, enemyToken, heroToken, hexArt, iconSvg, inlineSvg, manaColor, siteArt } from './art';
+import { HEX, artDefs, crystalSvg, dieSvg, effectIcon, enemyToken, hexArt, iconSvg, manaColor, shieldMark, siteArt } from './art';
+import { cardFace, enemyCard, skillTip, unitFace, unitNotes } from './cards';
+import { heroPiece, heroPortrait, heroStanding } from './figures';
+import { CITY_INFO, GROUP_INFO, SITE_INFO, TERRAIN_INFO, kw } from './glossary';
+import { ELEMENT, actionText, cap, esc } from './text';
+import { installTips, refreshTip, resetTips, tip } from './tooltip';
 import {
-  CARDS, ENEMY, Game, HEROES, SKILL, SKILL_EFFECTS, TACTICS, UNIT, UNITS, UNIT_ABILITIES, commandTokens, createGame, currentPlayerId, enemyAbilities,
-  RUIN, enemyArmor, enemyAttack, enemyResists, scoreGame, slotHexes,
-  type Action, type Effect, type GameState, type Op, type Payment, type Player, type PlayerSetup,
+  BASIC_DECK, CARDS, ENEMY, Game, HEROES, RUIN, SKILL, SKILL_EFFECTS, TACTICS, commandTokens, createGame, currentPlayerId, deckFor, enemyAbilities,
+  enemyArmor, enemyAttack, enemyResists, scoreGame, slotHexes, terrainCost,
+  type Action, type CombatEnemy, type GameState, type Hex, type Player, type PlayerSetup,
 } from '../engine';
 
 // ---------------------------------------------------------------- session state
@@ -17,193 +22,142 @@ let log: string[] = [];
 let aiTimer: ReturnType<typeof setTimeout> | null = null;
 
 const app = (): HTMLElement => document.getElementById('app')!;
-const esc = (s: string): string => s.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]!);
-const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
-// ---------------------------------------------------------------- describing things in words
-
-const ELEMENT = { physical: '', fire: 'Fire ', ice: 'Ice ', coldFire: 'Cold Fire ' } as const;
-
-function payText(pay: Payment): string {
-  switch (pay.from) {
-    case 'token': return `${pay.color} token`;
-    case 'crystal': return `${pay.color} crystal`;
-    case 'die': return `Source die as ${pay.as}`;
-    case 'stolen': return `stolen die (${pay.as})`;
-    case 'goldToken': return `gold token as ${pay.as}`;
-    case 'blackToken': return 'black token';
-    case 'blackDie': return 'black Source die';
-  }
-}
-
-function opText(o: Op, s: GameState, p: Player): string {
-  switch (o.op) {
-    case 'pay': return `pay ${payText(o.payment)}`;
-    case 'move': return `Move ${o.n}`;
-    case 'influence': return `Influence ${o.n}`;
-    case 'attack': return `${o.kind === 'melee' ? '' : cap(o.kind) + ' '}${ELEMENT[o.element]}Attack ${o.n}`;
-    case 'block': return `${ELEMENT[o.element]}Block ${o.n}`;
-    case 'draw': return `draw ${o.n}`;
-    case 'heal': return `Heal ${o.n}`;
-    case 'reputation': return `Reputation ${o.n > 0 ? '+' : ''}${o.n}`;
-    case 'fame': return `Fame +${o.n}`;
-    case 'token': return `${o.color} mana token`;
-    case 'specialToken': return `${o.color} mana token`;
-    case 'crystal': return `${o.color} crystal`;
-    case 'extraDie': return 'one more Source die this turn';
-    case 'setDie': return `set a Source die to ${o.color} for 2 ${o.color} tokens`;
-    case 'dieCrystal': return `crystal from the ${s.source[o.index].color} die`;
-    case 'discard': return `discard ${CARDS[p.hand[o.handIndex]]?.name ?? 'a card'}`;
-    case 'throwAway': return `throw away ${CARDS[p.hand[o.handIndex]]?.name ?? 'a card'}`;
-    case 'playExtra': return `with ${CARDS[p.hand[o.handIndex]]?.name ?? 'another card'}`;
-    case 'wound': return 'take a Wound';
-    case 'rollWound': return 'roll for a Wound';
-    case 'rollCrystals': return `roll ${o.n} dice for crystals`;
-    case 'woundDraw': return 'discard a Wound, draw a card';
-    case 'readyUnit': return `ready ${UNIT[p.units[o.unit].id].name}`;
-    case 'healUnit': return `heal ${UNIT[p.units[o.unit].id].name}`;
-    case 'terrain': return o.reduce && o.reduce.terrains.length === 1 ? `${o.reduce.terrains[0]} costs ${o.reduce.by} less this turn` : 'easier terrain this turn';
-    case 'featureBlock': return '+1 per enemy feature';
-    case 'blockFlag': return [o.ignoreSwift && 'ignores Swift', o.armor && `blocked enemy Armor ${o.armor}`, o.destroy && 'destroys the blocked enemy', o.fireAttack && `then Fire Attack ${o.fireAttack}`].filter(Boolean).join(', ');
-    case 'enemy': {
-      const name = s.combat ? ENEMY[s.combat.enemies[o.target].enemyId].name : 'enemy';
-      return `${name}: ${[o.noAttack && 'does not attack', o.attack && `attack ${o.attack > 0 ? '+' : ''}${o.attack}`, o.armor && `Armor ${o.armor}`, o.loseFort && 'loses fortification', o.loseRes && 'loses resistances', o.destroy && 'destroyed'].filter(Boolean).join(', ')}`;
-    }
-    case 'enemies': return `all enemies: ${[o.armor && `Armor ${o.armor}`, o.loseFort && 'lose fortification', o.loseRes && 'lose resistances', o.ignoreSiteFort && 'walls ignored'].filter(Boolean).join(', ')}`;
-    case 'unitsResistAll': return 'Units gain all resistances';
-    case 'recruitBonus': return 'bonus for each Unit recruited';
-    case 'courtesy': return 'Fame if you deal with locals';
-    case 'goldAnytime': return 'gold mana works at night';
-    case 'moveBonus': return o.persistent ? '+1 Move from every other Move card' : '+1 Move from the next Move card';
-    case 'harvest': return o.charges > 1 ? 'after each step, may discard a card for a crystal' : 'after one step, may discard a card for a crystal';
-    case 'recruitDiscount': return `next Unit costs ${o.amount} less (Reputation ${o.reputation} if used)`;
-    case 'terrainOnce': return `next space costs ${o.by} less`;
-    case 'noRecruit': return 'no recruiting this turn';
-    case 'sideways': return 'next sideways card is worth more';
-  }
-}
-
-/** A card effect in a few words, for the card faces. */
-function effectText(e: Effect): string {
-  switch (e.kind) {
-    case 'move': return `Move ${e.amount}`;
-    case 'influence': return `Influence ${e.amount}`;
-    case 'attack': return `${e.siege ? 'Siege ' : e.ranged ? 'Ranged ' : ''}${ELEMENT[e.element ?? 'physical']}Attack ${e.amount}`;
-    case 'block': return `${ELEMENT[e.element ?? 'physical']}Block ${e.amount}`;
-    case 'heal': return `Heal ${e.amount}${e.forest ? ` (${e.forest} in forest)` : ''}`;
-    case 'draw': return `draw ${e.amount}`;
-    case 'reputation': return `Reputation ${e.amount}`;
-    case 'fame': return `Fame +${e.amount}`;
-    case 'gainToken': return `${e.colors.join('/')} token`;
-    case 'gainCrystal': return `${e.color} crystal`;
-    case 'specialToken': return `${e.color} token`;
-    case 'tokens': return `${e.count} tokens of any colours`;
-    case 'crystallize': return e.free ? 'crystal of any colour' : 'pay mana for a crystal of its colour';
-    case 'crystalOwned': return 'crystal of a colour you own';
-    case 'extraDie': return 'use one more Source die';
-    case 'setDieForTokens': return 'set a die: 2 tokens of that colour';
-    case 'discardFor': return `discard a card: Move, Influence, Attack or Block ${e.amount}`;
-    case 'boost': return `another Action's strong effect free, +${e.bonus}`;
-    case 'featureBlock': return `Ice Block ${e.amount}, +1 per enemy feature`;
-    case 'courtesy': return `Fame +1${e.reputation ? ', Reputation +1' : ''} if you interact`;
-    case 'byTime': return `${effectText(e.day)} by day, ${effectText(e.night)} at night`;
-    case 'takeWound': return 'take a Wound';
-    case 'terrain': return 'cheaper terrain';
-    case 'payFor': return `pay mana: ${Object.entries(e.options).map(([c, x]) => `${c} ${effectText(x!)}`).join('; ')}`;
-    case 'readyUnit': return `ready a Unit up to level ${e.maxLevel}`;
-    case 'healUnit': return 'heal a Unit';
-    case 'enemy': return `one enemy: ${[e.noAttack && 'no attack', e.attack && `attack ${e.attack > 0 ? '+' : ''}${e.attack}`, e.armor && `Armor ${e.armor}`, e.armorPerResistance && 'Armor -1 per resistance', e.loseFort && 'no fortification', e.loseRes && 'no resistances', e.destroy && 'destroyed'].filter(Boolean).join(', ')}`;
-    case 'enemies': return `all enemies: ${[e.armor && `Armor ${e.armor}`, e.loseFort && 'no fortification', e.loseRes && 'no resistances', e.ignoreSiteFort && 'ignore walls'].filter(Boolean).join(', ')}`;
-    case 'influencePerWound': return `Influence ${e.base}, +${e.per} per Wound`;
-    case 'perEnemy': return `${effectText(e.effect)}, +${e.bonus} per enemy`;
-    case 'rollWound': return 'roll: Wound on red or black';
-    case 'rollCrystals': return `roll ${e.rolls} dice for crystals`;
-    case 'decompose': return e.others ? 'throw away an Action: a crystal of each other colour' : 'throw away an Action: 2 crystals of its colour';
-    case 'dieCrystal': return 'crystal from a Source die';
-    case 'blockFlag': return [e.ignoreSwift && 'ignores Swift', e.armor && `blocked enemy Armor ${e.armor}`, e.destroy && 'destroys the blocked enemy', e.fireAttack && `then Fire Attack ${e.fireAttack}`].filter(Boolean).join(', ');
-    case 'unitsResistAll': return 'Units resist everything';
-    case 'recruitBonus': return `${e.fame ? 'Fame and ' : ''}Reputation per recruit`;
-    case 'moveByUnits': return `Move 1 per ready Unit (max ${e.max})`;
-    case 'influencePerCrystalColor': return 'Influence 1 per crystal colour';
-    case 'woundDraw': return 'discard a Wound, draw';
-    case 'ifLeastFame': return `if last in Fame: ${effectText(e.effect)}`;
-    case 'goldAnytime': return 'gold works at night';
-    case 'moveBonus': return e.persistent ? 'every other Move card gives +1' : 'the next Move card gives +1';
-    case 'harvest': return e.charges > 1 ? 'after each space moved, may discard a card for a crystal of its colour' : 'once, after moving a space, may discard a card for a crystal of its colour';
-    case 'coercion': return 'Influence 6, Reputation -1; may ready level I-II Units for 2 Influence per level';
-    case 'recruitDiscount': return `next Unit costs ${e.amount} less (Reputation ${e.reputation} if used)`;
-    case 'landBlock': return "Block equal to your space's Move cost (Fire by day, Ice at night)";
-    case 'terrainOnce': return `the next space costs ${e.by} less (min ${e.min})`;
-    case 'terrainChoice': return `one terrain type costs ${e.by} less (min ${e.min})`;
-    case 'noRecruit': return 'no recruiting this turn';
-    case 'sideways': return 'next sideways card is worth more';
-    case 'choice': return e.options.map(effectText).join(' or ');
-    case 'all': return e.effects.map(effectText).join(', ');
-    case 'unimplemented': return 'not in the game yet';
-  }
-}
-
-const opsText = (ops: Op[], s: GameState, p: Player): string => ops.map((o) => opText(o, s, p)).filter(Boolean).join(', ') || 'no effect';
-
-const MODE = { basic: 'Basic', strong: 'Strong', sidewaysMove: 'Sideways', sidewaysInfluence: 'Sideways', sidewaysAttack: 'Sideways', sidewaysBlock: 'Sideways' } as const;
-
-function actionText(a: Action, s: GameState): string {
-  const p = s.players[currentPlayerId(s)!];
-  const c = s.combat;
-  const enemyName = (i: number) => ENEMY[c!.enemies[i].enemyId].name;
-  switch (a.type) {
-    case 'chooseTactic': { const t = TACTICS[s.time].find((x) => x.number === a.tactic)!; return `Tactic ${t.number}: ${t.name} — ${t.effect}`; }
-    case 'playCard': return `${MODE[a.mode]}: ${opsText(a.ops, s, { ...p, hand: p.hand.filter((_, i) => i !== a.handIndex) })}`;
-    case 'rest': return `Rest (discard ${CARDS[p.hand[a.handIndex]].name} and all Wounds in hand)`;
-    case 'slowRecovery': return 'Slow recovery (discard one Wound)';
-    case 'move': return `Move to ${a.q},${a.r}`;
-    case 'explore': return 'Explore a new tile';
-    case 'challenge': return `Challenge ${a.targets.map((k) => ENEMY[s.hexes[k].enemy!].name).join(' and ')}`;
-    case 'attack': return `Attack ${a.targets.map(enemyName).join(' and ')}`;
-    case 'block': return `Block ${enemyName(a.target)}`;
-    case 'assignDamage': return a.to < 0 ? `Hero takes the damage (${c!.damage!.remaining})` : `${UNIT[p.units[a.to].id].name} takes damage`;
-    case 'endPhase': return c!.phase === 'attack' ? 'End combat' : `End ${c!.phase} phase`;
-    case 'enterSite': return `Enter the ${s.hexes[`${p.q},${p.r}`].site}`;
-    case 'burnMonastery': return 'Burn the monastery (Reputation -3)';
-    case 'buyHealing': return 'Buy 1 Healing';
-    case 'plunder': return 'Plunder the village (draw 2, Reputation -1)';
-    case 'chooseCrystal': return `Take a ${a.color} crystal`;
-    case 'useUnit': return `${UNIT[p.units[a.unit].id].name}: ${opsText(a.ops, s, p)}`;
-    case 'useSkill': return `${SKILL[a.skill].name}: ${opsText(a.ops, s, p)}`;
-    case 'healUnit': return `Heal ${UNIT[p.units[a.unit].id].name}`;
-    case 'harvest': return `Savage Harvesting: discard ${CARDS[p.hand[a.handIndex]].name} for a ${CARDS[p.hand[a.handIndex]].color} crystal`;
-    case 'recruit': return `Recruit ${UNIT[s.offers.units[a.index]].name} (${UNIT[s.offers.units[a.index]].cost})${a.disband !== undefined ? `, disbanding ${UNIT[p.units[a.disband].id].name}` : ''}`;
-    case 'buy': return a.item === 'artifact' ? 'Buy an Artifact (12)' : a.item === 'spell' ? `Buy ${CARDS[s.offers.spells[a.index!]].name} (7 + ${payText(a.payment!)})` : `Buy ${CARDS[s.offers.advanced[a.index!]].name} (6)`;
-    case 'claim': {
-      const head = p.pending[0];
-      if (a.index < 0 && !a.skill) return 'Take nothing';
-      if (head.kind === 'artifact') return `Keep ${CARDS[head.options![a.index]].name}`;
-      if (head.kind === 'spell') return `Take ${CARDS[s.offers.spells[a.index]].name}`;
-      if (head.kind === 'advancedAction') return `Take ${CARDS[s.offers.advanced[a.index]].name}`;
-      if (head.kind === 'unit') return `Take ${UNIT[s.offers.units[a.index]].name}${a.disband !== undefined ? `, disbanding ${UNIT[p.units[a.disband].id].name}` : ''}`;
-      return `Level up: ${a.skill ? SKILL[a.skill].name : 'no Skill'}${a.index >= 0 ? ` + ${CARDS[s.offers.advanced[a.index]].name}` : ''}`;
-    }
-    case 'rethink': return a.handIndices.length ? `Rethink: swap ${a.handIndices.map((i) => CARDS[p.hand[i]].name).join(', ')}` : 'Rethink: keep this hand';
-    case 'stealDie': return `Steal the ${s.source[a.index].color} die`;
-    case 'prepare': return `Preparation: take ${CARDS[a.card].name}`;
-    case 'rightMoment': return 'The Right Moment: take another turn after this one';
-    case 'longNight': return 'Long Night: 3 random discards become the deck';
-    case 'manaSearch': return `Mana Search: re-roll ${a.dice.map((i) => s.source[i].color).join(' and ')}`;
-    case 'meditate': return `Meditation: swap ${a.handIndices.map((i) => CARDS[p.hand[i]].name).join(', ')}`;
-    case 'sparingPower': return a.choice === 'stash' ? 'Sparing Power: store the top card' : 'Sparing Power: take the stored cards';
-    case 'announceEndOfRound': return 'Announce the end of the Round';
-    case 'endTurn': return 'End turn';
-  }
-}
+/** The part of the map on screen. `auto` follows the game; once the player zooms or drags, it stays where they put it. */
+let view: { auto: boolean; cx: number; cy: number; w: number } = { auto: true, cx: 0, cy: 0, w: 400 };
+let mapBox = { x: 0, y: 0, w: 1, h: 1 };
+let focus: [number, number] = [0, 0];
+let dragged = false;
 
 // ---------------------------------------------------------------- map
 
 const SIZE = HEX;
-const HERO_COLOR = ['#c9432f', '#3b78c4', '#2f8f4a', '#8a5cc0'];
+const HERO_COLOR = ['#d9432f', '#3b86d4', '#2f9f4a', '#9a5cd0'];
 const px = (q: number, r: number): [number, number] => [SIZE * Math.sqrt(3) * (q + r / 2), SIZE * 1.5 * r];
 const corners = (x: number, y: number): string =>
   Array.from({ length: 6 }, (_, i) => { const a = (Math.PI / 180) * (60 * i - 30); return `${(x + SIZE * Math.cos(a)).toFixed(1)},${(y + SIZE * Math.sin(a)).toFixed(1)}`; }).join(' ');
-const tokenLabel = (id: string): string => `${ENEMY[id].attack?.value ?? 'S'}·${ENEMY[id].armor}`;
+const line = (html: string, cls = ''): string => `<div class="tline ${cls}">${html}</div>`;
+const tokenPic = (id: string, size = 28, revealed = true): string => `<svg class="art" width="${size}" height="${size}" viewBox="-11 -11 22 22">${enemyToken(id, 10, revealed, false)}</svg>`;
+
+function enemyRow(id: string): string {
+  const def = ENEMY[id];
+  return `<div class="trow">${tokenPic(id)}<span><b>${esc(def.name)}</b><br>${def.attack ? `Attack ${ELEMENT[def.attack.element]}${def.attack.value}` : 'Summons'} · Armor ${def.armor} · Fame ${def.fame}</span></div>`;
+}
+
+const hiddenTip = (id: string): string =>
+  `<b class="ttitle">Face-down defender</b>${line(kw(GROUP_INFO[ENEMY[id].group]))}${line(kw('Turned face up when a hero stands next to it by day, or when it is attacked.'))}`;
+
+function ruinText(h: Hex): string {
+  const token = h.ruin!.revealed ? RUIN[h.ruin!.token] : null;
+  if (!token) return 'A face-down ruins token: turned over at the next Day, or when a hero enters.';
+  return token.kind === 'altar'
+    ? `Altar: pay 3 ${token.color} mana here for 7 Fame.`
+    : `Guarded by ${token.enemies.map((g) => ({ orc: 'an orc', keep: 'a keep defender', mageTower: 'a mage', dungeon: 'a monster', city: 'a city defender', draconum: 'a Draconum' })[g]).join(' and ')}. Reward: ${token.rewards.join(' and ')}.`;
+}
+
+/** Everything known about one map space. */
+function hexTip(s: GameState, h: Hex): string {
+  const land = TERRAIN_INFO[h.terrain];
+  const pid = currentPlayerId(s);
+  const cost = pid === null ? null : terrainCost(s, s.players[pid], h.terrain);
+  let title = land.name;
+  let out = '';
+  if (h.site) {
+    title = h.site === 'mine' && h.color ? `${cap(h.color)} crystal mine` : h.site === 'city' && h.color ? `${cap(h.color)} city` : SITE_INFO[h.site].name;
+    out += `<div class="tsub">On ${land.name.toLowerCase()}</div>${line(kw(SITE_INFO[h.site].text))}`;
+    if (h.site === 'city' && h.color) out += line(kw(`${CITY_INFO[h.color]} Its level is ${s.cityLevel}.`));
+    if (h.burned) out += line('<i>Burned to the ground. Nothing more can be done here.</i>');
+  } else out += line(kw(land.text));
+  if (h.ruin) out += line(kw(ruinText(h)));
+  if (h.owner !== undefined) out += line(`Held by <b>${esc(s.players[h.owner].name)}</b>.`);
+  const shields = Object.entries(h.shields ?? {}).filter(([, n]) => n > 0);
+  if (shields.length) out += line(`Shields: ${shields.map(([id, n]) => `${esc(s.players[Number(id)].name)} ${n}`).join(', ')}`);
+  if (h.enemy) out += enemyRow(h.enemy);
+  for (const g of h.garrison ?? []) out += g.revealed ? enemyRow(g.enemyId) : `<div class="trow">${tokenPic(g.enemyId, 28, false)}<span>Face-down defender</span></div>`;
+  const here = s.players.filter((p) => p.q === h.q && p.r === h.r);
+  if (here.length) out += line(`Here: ${here.map((p) => `<b>${esc(p.name)}</b>`).join(', ')}`);
+  out += line(cost === null ? 'Cannot be entered.' : kw(`Entering costs ${cost} Move right now.`), 'dim');
+  return `<b class="ttitle">${esc(title)}</b>${out}`;
+}
+
+function heroTip(s: GameState, p: Player): string {
+  const own = deckFor(p.hero).filter((c) => !BASIC_DECK.includes(c)).map((c) => CARDS[c].name);
+  return `<div class="trow top">${heroStanding(p.hero, HERO_COLOR[p.id], 104)}<div><b class="ttitle">${esc(p.name)}</b><div class="tsub">${esc(p.hero)}${p.controller === 'ai' ? ' · computer player' : ''}</div>
+    ${line(kw(`Level ${p.level} · Fame ${p.fame} · Reputation ${p.reputation}`))}${line(kw(`Armor ${p.armor} · hand limit ${p.handLimit} · ${p.units.length} of ${commandTokens(p)} Units`))}
+    ${own.length ? line(`Own cards: ${own.map(esc).join(', ')}`, 'dim') : ''}</div></div>`;
+}
+
+const HEX_W = SIZE * Math.sqrt(3);
+
+/** Point the map's window at the right part of the land, and wire up zooming and dragging. */
+function applyView(): void {
+  const wrap = document.querySelector<HTMLElement>('.mapwrap');
+  const svg = document.getElementById('map');
+  if (!wrap || !svg) return;
+  const aspect = wrap.clientWidth > 0 && wrap.clientHeight > 0 ? wrap.clientWidth / wrap.clientHeight : 1.5;
+  const fitW = Math.max(mapBox.w, mapBox.h * aspect);
+  if (view.auto) {
+    // A small map is shown whole; a large one is shown around the hero whose turn it is.
+    const near = Math.max(11 * HEX_W, (7.5 * SIZE * 1.5) * aspect);
+    if (fitW <= near * 1.25) view = { auto: true, cx: mapBox.x + mapBox.w / 2, cy: mapBox.y + mapBox.h / 2, w: fitW };
+    else view = { auto: true, cx: focus[0], cy: focus[1], w: near };
+  }
+  view.w = Math.max(4 * HEX_W, Math.min(fitW * 1.1, view.w));
+  const h = view.w / aspect;
+  const within = (c: number, lo: number, size: number, span: number) => (span >= size ? lo + size / 2 : Math.max(lo + span / 2, Math.min(lo + size - span / 2, c)));
+  view.cx = within(view.cx, mapBox.x, mapBox.w, view.w);
+  view.cy = within(view.cy, mapBox.y, mapBox.h, h);
+  svg.setAttribute('viewBox', `${(view.cx - view.w / 2).toFixed(1)} ${(view.cy - h / 2).toFixed(1)} ${view.w.toFixed(1)} ${h.toFixed(1)}`);
+}
+
+function zoom(factor: number, at?: { x: number; y: number }): void {
+  const wrap = document.querySelector<HTMLElement>('.mapwrap');
+  if (!wrap) return;
+  const rect = wrap.getBoundingClientRect();
+  const h = view.w * (rect.height / Math.max(1, rect.width));
+  // Keep the point under the pointer where it is while the scale changes.
+  const fx = at ? (at.x - rect.left) / rect.width - 0.5 : 0;
+  const fy = at ? (at.y - rect.top) / rect.height - 0.5 : 0;
+  const before = view.w;
+  view.auto = false;
+  view.w *= factor;
+  applyView();
+  const ratio = 1 - view.w / before;
+  view.cx += fx * before * ratio;
+  view.cy += fy * h * ratio;
+  applyView();
+}
+
+function wireMap(): void {
+  const wrap = document.querySelector<HTMLElement>('.mapwrap');
+  if (!wrap) return;
+  applyView();
+  wrap.addEventListener('wheel', (e) => { e.preventDefault(); zoom(e.deltaY > 0 ? 1.15 : 1 / 1.15, { x: e.clientX, y: e.clientY }); }, { passive: false });
+  let start: { x: number; y: number; cx: number; cy: number } | null = null;
+  wrap.addEventListener('pointerdown', (e) => { if (!(e.target as Element).closest('.mapctl')) { start = { x: e.clientX, y: e.clientY, cx: view.cx, cy: view.cy }; dragged = false; } });
+  wrap.addEventListener('pointermove', (e) => {
+    if (!start || !(e.buttons & 1) && e.pointerType === 'mouse') { start = null; return; }
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    if (!dragged && Math.hypot(dx, dy) < 6) return;
+    dragged = true;
+    const scale = view.w / Math.max(1, wrap.clientWidth);
+    view.auto = false;
+    view.cx = start.cx - dx * scale;
+    view.cy = start.cy - dy * scale;
+    applyView();
+  });
+  const end = () => { start = null; };
+  wrap.addEventListener('pointerup', end);
+  wrap.addEventListener('pointercancel', end);
+  wrap.querySelectorAll<HTMLElement>('[data-zoom]').forEach((b) => (b.onclick = () => {
+    const k = b.dataset.zoom!;
+    if (k === 'in') zoom(1 / 1.3);
+    else if (k === 'out') zoom(1.3);
+    else if (k === 'fit') { view = { auto: false, cx: mapBox.x + mapBox.w / 2, cy: mapBox.y + mapBox.h / 2, w: 1e9 }; applyView(); }
+    else { view.auto = true; applyView(); }
+  }));
+}
 
 function mapSvg(s: GameState, legal: Action[], interactive: boolean): string {
   const hexes = Object.values(s.hexes);
@@ -212,77 +166,108 @@ function mapSvg(s: GameState, legal: Action[], interactive: boolean): string {
   const pts = [...hexes.map((h) => px(h.q, h.r)), ...explores.flatMap((e) => slotHexes(e.i, e.j).map(([q, r]) => px(q, r)))];
   const xs = pts.map((p) => p[0]);
   const ys = pts.map((p) => p[1]);
-  const box = [Math.min(...xs) - SIZE - 4, Math.min(...ys) - SIZE - 4, Math.max(...xs) - Math.min(...xs) + 2 * SIZE + 8, Math.max(...ys) - Math.min(...ys) + 2 * SIZE + 8];
-  let out = `<svg viewBox="${box.map((n) => n.toFixed(0)).join(' ')}" preserveAspectRatio="xMidYMid meet">`;
+  const box = [Math.min(...xs) - SIZE - 4, Math.min(...ys) - SIZE - 10, Math.max(...xs) - Math.min(...xs) + 2 * SIZE + 8, Math.max(...ys) - Math.min(...ys) + 2 * SIZE + 14];
+  const pid = currentPlayerId(s);
+  const night = s.time === 'night';
+  mapBox = { x: box[0], y: box[1], w: box[2], h: box[3] };
+  const lead = s.players[pid ?? viewer ?? 0];
+  focus = px(lead.q, lead.r);
+  let out = `<svg id="map" viewBox="${box.map((n) => n.toFixed(0)).join(' ')}" preserveAspectRatio="xMidYMid meet">`;
   if (interactive) {
+    const unknown = tip(`<b class="ttitle">Unexplored land</b>${line(kw('Click to explore: pay 2 Move and the next map tile is laid here.'))}`);
     explores.forEach((e, k) => {
-      for (const [q, r] of slotHexes(e.i, e.j)) { const [x, y] = px(q, r); out += `<polygon class="ghost" data-explore="${k}" points="${corners(x, y)}"><title>Explore here</title></polygon>`; }
+      for (const [q, r] of slotHexes(e.i, e.j)) { const [x, y] = px(q, r); out += `<polygon class="ghost" data-explore="${k}" ${unknown} points="${corners(x, y)}"/>`; }
     });
   }
-  // Terrain first, then everything standing on it, so that pieces are never hidden by a neighbouring space.
+  // Terrain first, then outlines, then everything standing on the land, so nothing is hidden by a neighbouring space.
   for (const h of hexes) {
     const [x, y] = px(h.q, h.r);
-    out += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">${hexArt(h.terrain)}</g>`;
+    out += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">${hexArt(h.terrain)}${night ? `<polygon points="${corners(0, 0)}" fill="#0a1440" opacity=".34"/>` : ''}</g>`;
   }
+  const about = new Map<string, string>();
   for (const h of hexes) {
     const [x, y] = px(h.q, h.r);
     const k = `${h.q},${h.r}`;
     const go = interactive && moves.has(k);
-    const owner = h.owner !== undefined ? ` — held by ${s.players[h.owner].name}` : '';
-    const title = `${cap(h.terrain)}${h.site ? `, ${h.site}${h.color ? ` (${h.color})` : ''}` : ''}${owner}`;
+    about.set(k, `${tip(hexTip(s, h))}${go ? ` data-move="${k}"` : ''}`);
+    out += `<polygon class="hex${go ? ' go' : ''}" ${about.get(k)} points="${corners(x, y)}"/>`;
+  }
+  for (const h of hexes) {
+    const [x, y] = px(h.q, h.r);
+    const k = `${h.q},${h.r}`;
+    const move = interactive && moves.has(k) ? ` data-move="${k}"` : '';
     out += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">`;
-    if (h.site) out += siteArt(h.site, h.color, !!h.burned);
-    if (h.owner !== undefined) out += `<g transform="translate(-19 -17)">${heroToken('', HERO_COLOR[h.owner], 5)}</g>`;
+    if (h.site) out += `<g ${about.get(k)}>${siteArt(h.site, h.color, !!h.burned)}</g>`;
+    if (h.owner !== undefined) out += `<g transform="translate(-19 -17)" ${tip(`Held by <b>${esc(s.players[h.owner].name)}</b>`)}>${shieldMark(HERO_COLOR[h.owner], 5)}</g>`;
     const tokens = [...(h.enemy ? [{ enemyId: h.enemy, revealed: true }] : []), ...(h.garrison ?? [])];
     tokens.forEach((g, i) => {
-      const def = ENEMY[g.enemyId];
-      const tx = -(tokens.length - 1) * 9 + i * 18;
-      const tip = g.revealed ? `${def.name}: attack ${def.attack?.value ?? 'summons'}, armor ${def.armor}, Fame ${def.fame}${def.abilities.length ? ` — ${def.abilities.join(', ')}` : ''}` : 'Face-down defender';
-      out += `<g transform="translate(${tx} ${h.site ? 16 : 4})">${enemyToken(def.group, h.site ? 10 : 13, g.revealed ? tokenLabel(g.enemyId) : '?', g.revealed)}<title>${esc(tip)}</title></g>`;
+      const r = h.site ? 10 : 13;
+      const tx = -(tokens.length - 1) * (r - 1) + i * (2 * r - 2);
+      out += `<g transform="translate(${tx} ${h.site ? 16 : 3})" ${tip(g.revealed ? enemyCard(g.enemyId) : hiddenTip(g.enemyId))}${move}>${enemyToken(g.enemyId, r, g.revealed)}</g>`;
     });
     if (h.ruin) {
       const token = h.ruin.revealed ? RUIN[h.ruin.token] : null;
-      const label = !token ? '?' : token.kind === 'altar' ? `altar` : token.enemies.length + ' foes';
-      out += `<g transform="translate(0 18)"><rect x="-17" y="-7" width="34" height="12" rx="6" fill="${token?.kind === 'altar' ? manaColor(token.color) : '#f1d36a'}" stroke="#0007"/><text y="2.5" style="font-size:8px;font-weight:700;fill:${token?.kind === 'altar' && token.color !== 'white' ? '#fff' : '#222'}">${label}</text><title>${esc(token ? (token.kind === 'altar' ? `Altar: pay 3 ${token.color} mana for 7 Fame` : `Guarded by ${token.enemies.join(' and ')}; reward ${token.rewards.join(' and ')}`) : 'Face-down ruins token')}</title></g>`;
+      const label = !token ? '?' : token.kind === 'altar' ? 'altar' : `${token.enemies.length} foes`;
+      out += `<g transform="translate(0 18)" ${tip(`<b class="ttitle">Ruins token</b>${line(kw(ruinText(h)))}`)}${move}><rect x="-17" y="-7" width="34" height="12" rx="6" fill="${token?.kind === 'altar' ? manaColor(token.color) : '#f1d36a'}" stroke="#0007"/><text y="2.5" style="font-size:8px;font-weight:700;fill:${token?.kind === 'altar' && token.color !== 'white' ? '#fff' : '#222'}">${label}</text></g>`;
     }
-    out += `</g><polygon class="hex${go ? ' go' : ''}" ${go ? `data-move="${k}"` : ''} points="${corners(x, y)}"><title>${esc(title)}</title></polygon>`;
+    if (move) {
+      const cost = terrainCost(s, s.players[pid!], h.terrain);
+      out += `<g class="mcost" transform="translate(0 ${-SIZE + 11})"><circle r="6"/><text y="2.9">${cost}</text></g>`;
+    }
+    out += '</g>';
   }
   s.players.forEach((p) => {
     const [x, y] = px(p.q, p.r);
     const here = s.players.filter((o) => o.q === p.q && o.r === p.r);
     const dx = (here.indexOf(p) - (here.length - 1) / 2) * 17;
-    out += `<g transform="translate(${(x + dx).toFixed(1)} ${(y - 2).toFixed(1)})" style="pointer-events:none">${heroToken(p.hero, HERO_COLOR[p.id], 11)}</g>`;
+    const k = `${p.q},${p.r}`;
+    const move = interactive && moves.has(k) ? ` data-move="${k}"` : '';
+    out += `<g transform="translate(${(x + dx).toFixed(1)} ${(y + 11).toFixed(1)})" ${tip(heroTip(s, p))}${move}>${p.id === pid ? '<ellipse class="turnring" cy="1" rx="13" ry="5.6"/>' : ''}${heroPiece(p.hero, HERO_COLOR[p.id])}</g>`;
   });
   return out + '</svg>';
 }
 
 // ---------------------------------------------------------------- panels
 
-const dice = (s: GameState): string => s.source.map((d) => `<span title="${d.color}${d.takenBy !== null ? ' (taken)' : ''}">${dieSvg(d.color, d.takenBy !== null)}</span>`).join('');
-const mana = (rec: Record<string, number>): string => Object.entries(rec).filter(([, n]) => n > 0).map(([c, n]) => `<span title="${c}">${crystalSvg(c)}×${n}</span>`).join(' ') || '—';
-const unitChip = (id: string, extra = ''): string =>
-  `<span class="chip unit" title="${esc(UNITS.find((x) => x.id === id)!.abilities.join(' | '))} — recruited at ${UNIT[id].recruitAt.join(', ')}">${iconSvg(effectIcon(UNIT_ABILITIES[id][0].effect), 13)} ${esc(UNIT[id].name)}${extra}</span>`;
+const chip = (icon: string, text: string, term = '', cls = ''): string =>
+  `<span class="chip ${cls}"${term ? ` data-kw="${term}"` : ''}>${icon ? iconSvg(icon, 13) : ''}${text}</span>`;
+const dice = (s: GameState): string =>
+  s.source.map((d) => `<span ${tip(`<b class="ttitle">${cap(d.color)} die</b>${line(kw(`One of the mana dice in the Source. ${d.takenBy !== null ? 'Already taken this turn.' : `Free to use as ${d.color} mana.`}`))}`)}>${dieSvg(d.color, d.takenBy !== null, 22)}</span>`).join('');
+const mana = (rec: Record<string, number>, term: string): string =>
+  Object.entries(rec).filter(([, n]) => n > 0).map(([c, n]) => `<span class="mana" data-kw="${c === 'gold' || c === 'black' ? c : term}">${crystalSvg(c)}×${n}</span>`).join(' ') || '<span class="dim">none</span>';
+
+const unitMini = (id: string, unit?: Player['units'][number]): string =>
+  unitFace(id, { cls: 'mini', unit, attrs: tip(unitFace(id, { cls: 'big', terms: true, unit }) + unitNotes(id, unit)) });
+const cardMini = (id: string, note: string): string =>
+  cardFace(id, { cls: 'mini', attrs: tip(cardFace(id, { cls: 'big', terms: true }) + `<div class="tipnote">${kw(note)}</div>`) });
 
 function playerBox(s: GameState, p: Player, current: boolean): string {
-  const units = p.units.map((u) => unitChip(u.id, `${u.wounds ? ' ✚' : ''}${u.spent ? ' ·spent' : ''}`)).join(' ');
-  const skills = p.skills.map((k) => `<span class="chip" title="${esc(SKILL[k.id].effect)}">${iconSvg(effectIcon(SKILL_EFFECTS[k.id]), 13)} ${esc(SKILL[k.id].name)}${k.flipped ? ' ·used' : ''}</span>`).join(' ');
+  const units = p.units.map((u) => unitMini(u.id, u)).join('');
+  const skills = p.skills.map((k) => `<span class="chip skill${k.flipped ? ' used' : ''}" ${tip(skillTip(k.id, k.flipped))}>${iconSvg(effectIcon(SKILL_EFFECTS[k.id]), 13)}${esc(SKILL[k.id].name)}</span>`).join('');
   const wounds = [...p.deck, ...p.hand, ...p.discard].filter((id) => id === 'wound').length;
-  return `<div class="player${current ? ' cur' : ''}">${inlineSvg(heroToken(p.hero, HERO_COLOR[p.id], 9), 26, 28)} <b>${esc(p.name)}</b> ${esc(p.hero)}${p.controller === 'ai' ? ' (AI)' : ''}
-    <div class="bar"><span class="chip">Fame ${p.fame}</span><span class="chip">Level ${p.level}</span><span class="chip">Rep ${p.reputation}</span><span class="chip">Armor ${p.armor}</span><span class="chip">Hand ${p.hand.length}/${p.handLimit}</span><span class="chip">Deck ${p.deck.length}</span><span class="chip">Wounds ${wounds}</span><span class="chip">Units ${p.units.length}/${commandTokens(p)}</span></div>
-    <div class="bar">Crystals ${mana(p.crystals)}</div>${units ? `<div class="bar">${units}</div>` : ''}${skills ? `<div class="bar">${skills}</div>` : ''}</div>`;
+  const tactic = p.tactic ? TACTICS[s.time].find((t) => t.number === p.tactic) : null;
+  return `<div class="player${current ? ' cur' : ''}"><div class="phead"><span ${tip(heroTip(s, p))}>${heroPortrait(p.hero, HERO_COLOR[p.id], 46)}</span>
+    <div class="pname"><b>${esc(p.name)}</b> <span class="dim">${esc(p.hero)}${p.controller === 'ai' ? ' · AI' : ''}</span>${tactic ? `<span class="chip tac" ${tip(`<b class="ttitle">Tactic ${tactic.number}: ${esc(tactic.name)}</b>${line(kw(tactic.effect))}`)}>${tactic.number} ${esc(tactic.name)}</span>` : ''}
+    <div class="bar">${chip('fame', `${p.fame}`, 'fame')}${chip('level', `Lv ${p.level}`, 'level')}${chip('reputation', `${p.reputation > 0 ? '+' : ''}${p.reputation}`, 'reputation')}${chip('block', `${p.armor}`, 'armor')}${chip('hand', `${p.hand.length}/${p.handLimit}`, 'handLimit')}${chip('deck', `${p.deck.length}`, 'discard')}${wounds ? chip('wound', `${wounds}`, 'wound', 'bad') : ''}${chip('unit', `${p.units.length}/${commandTokens(p)}`, 'command')}</div></div></div>
+    ${Object.values(p.crystals).some((n) => n > 0) ? `<div class="bar"><span class="lbl" style="margin-left:0" data-kw="crystal">Crystals</span> ${mana(p.crystals, 'crystal')}</div>` : ''}${skills ? `<div class="bar">${skills}</div>` : ''}${units ? `<div class="minis">${units}</div>` : ''}</div>`;
 }
+
+const PHASES = [['ranged', 'Ranged & Siege'], ['block', 'Block'], ['damage', 'Damage'], ['attack', 'Attack']] as const;
 
 function combatBox(s: GameState): string {
   const c = s.combat!;
-  const rows = c.enemies.map((e) => {
+  const rows = c.enemies.map((e: CombatEnemy) => {
     const def = ENEMY[e.enemyId];
     const attack = enemyAttack(e);
+    const abilities = [...enemyAbilities(e), ...(e.siteFortified ? ['walls'] : [])];
     const state = e.defeated ? 'defeated' : e.blocked ? 'blocked' : e.noAttack ? 'not attacking' : e.dealt ? 'damage dealt' : '';
-    return `<tr><td>${inlineSvg(enemyToken(def.group, 10, ''), 24)} ${esc(def.name)}${e.summonedId ? ` → ${esc(ENEMY[e.summonedId].name)}` : ''}</td><td>${enemyArmor(e)}</td><td>${attack ? `${ELEMENT[attack.element]}${attack.value}` : '—'}</td><td>${[...enemyAbilities(e), ...(e.siteFortified ? ['walls'] : [])].join(', ')}</td><td>${enemyResists(e).join(', ')}</td><td>${def.fame}</td><td>${state}</td></tr>`;
+    const live = { armor: enemyArmor(e), attack, abilities, resists: enemyResists(e) as string[] };
+    return `<tr class="${e.defeated ? 'gone' : ''}" ${tip(enemyCard(e.enemyId, live))}><td>${tokenPic(e.enemyId, 34)} <b>${esc(def.name)}</b>${e.summonedId ? `<br><span class="dim">calls ${esc(ENEMY[e.summonedId].name)}</span>` : ''}${state ? `<br><span class="state">${state}</span>` : ''}</td><td>${attack ? `${ELEMENT[attack.element]}${attack.value}` : '—'}</td><td>${live.armor}</td><td>${[...abilities, ...live.resists.map((r) => `resists ${r}`)].map((a) => kw(a)).join(', ') || '—'}</td><td>${def.fame}</td></tr>`;
   }).join('');
-  const pool = (name: string, rec: Record<string, number>) => { const t = Object.entries(rec).filter(([, n]) => n).map(([el, n]) => `${n}${el === 'physical' ? '' : ' ' + el}`).join(' + '); return t ? `<span class="chip">${name} ${t}</span>` : ''; };
-  return `<div class="box"><h2>Combat — ${c.phase} phase${c.nightRules ? ' (night rules)' : ''}</h2><table><tr><th>Enemy</th><th>Armor</th><th>Attack</th><th>Abilities</th><th>Resists</th><th>Fame</th><th></th></tr>${rows}</table>
-    <div class="bar" style="margin-top:6px">${pool('Ranged', c.points.ranged)}${pool('Siege', c.points.siege)}${pool('Attack', c.points.melee)}${pool('Block', c.points.block)}${c.damage ? `<span class="chip">Damage to assign ${c.damage.remaining}</span>` : ''}</div></div>`;
+  const pool = (name: string, term: string, rec: Record<string, number>) => { const t = Object.entries(rec).filter(([, n]) => n).map(([el, n]) => `${n}${el === 'physical' ? '' : ' ' + el}`).join(' + '); return t ? chip(term === 'block' ? 'block' : term === 'attack' ? 'attack' : term, `${name} ${t}`, term, 'pool') : ''; };
+  const phases = PHASES.map(([k, name]) => `<span class="phase${c.phase === k ? ' on' : ''}">${name}</span>`).join('<i>›</i>');
+  return `<div class="box combat"><h2>Combat${c.nightRules ? ' · night rules' : ''}</h2><div class="phases">${phases}</div><table><tr><th>Enemy</th><th data-kw="attack">Attack</th><th data-kw="armor">Armor</th><th>Traits</th><th data-kw="fame">Fame</th></tr>${rows}</table>
+    <div class="bar" style="margin-top:6px">${pool('Ranged', 'ranged', c.points.ranged)}${pool('Siege', 'siege', c.points.siege)}${pool('Attack', 'attack', c.points.melee)}${pool('Block', 'block', c.points.block)}${c.damage ? chip('wound', `Damage to assign ${c.damage.remaining}`, 'wound', 'bad') : ''}</div></div>`;
 }
 
 function describeFor(a: Action, s: GameState): string {
@@ -299,6 +284,13 @@ function render(): void {
     holder.innerHTML = artDefs();
     document.body.prepend(holder);
   }
+  installTips();
+  resetTips();
+  draw();
+  refreshTip();
+}
+
+function draw(): void {
   if (!game) return renderSetup();
   const s = game.state;
   if (s.phase === 'gameOver') return renderGameOver(s);
@@ -307,7 +299,7 @@ function render(): void {
   const human = p.controller === 'human';
   const humans = s.players.filter((x) => x.controller === 'human').length;
   if (human && humans > 1 && viewer !== pid) {
-    app().innerHTML = `<div class="cover"><h1>Pass the screen to ${esc(p.name)}</h1><button class="primary" id="ready">I'm ${esc(p.name)} — show my turn</button></div>`;
+    app().innerHTML = `<div class="cover">${heroStanding(p.hero, HERO_COLOR[p.id], 150)}<h1>Pass the screen to ${esc(p.name)}</h1><button class="primary" id="ready">I'm ${esc(p.name)} — show my turn</button></div>`;
     document.getElementById('ready')!.onclick = () => { viewer = pid; render(); };
     return;
   }
@@ -320,43 +312,48 @@ function render(): void {
   shown?.hand.forEach((id, i) => { if (!firstIndex.has(id)) firstIndex.set(id, i); });
   const cardActs = (i: number) => (human ? legal.filter((a) => (a.type === 'playCard' || a.type === 'rest') && a.handIndex === firstIndex.get(p.hand[i])) : []);
   const hand = shown ? shown.hand.map((id, i) => {
-    const def = CARDS[id];
     const usable = human && cardActs(i).length > 0;
-    const tip = id === 'wound' ? 'Wound' : `${def.type ?? 'basic'} — Basic: ${effectText(def.basic)} — Strong: ${effectText(def.strong)}`;
-    return `<div class="card k-${id === 'wound' ? 'wound' : def.color ?? 'none'} t-${def.type ?? 'basic'}${selectedCard === i ? ' sel' : ''}${usable ? '' : ' dead'}" data-card="${i}" title="${esc(tip)}"><span class="pic">${iconSvg(id === 'wound' ? 'wound' : effectIcon(def.basic), 26)}</span><b>${esc(def.name)}</b><small>${id === 'wound' ? 'clogs your hand' : esc(effectText(def.basic))}</small></div>`;
+    const note = !human ? '' : usable ? 'Click the card to choose how to play it.' : id === 'wound' ? '' : 'Nothing to do with this card right now.';
+    return cardFace(id, { cls: `card${selectedCard === i ? ' sel' : ''}${usable ? '' : ' dead'}`, attrs: `data-card="${i}" ${tip(cardFace(id, { cls: 'big', terms: true }) + (note ? `<div class="tipnote">${note}</div>` : ''))}` });
   }).join('') : '';
   const selected = human && selectedCard !== null && selectedCard < p.hand.length ? cardActs(selectedCard) : [];
   const others = legal.filter((a) => !['playCard', 'rest', 'move', 'explore'].includes(a.type));
-  const button = (a: Action) => `<button data-act="${legal.indexOf(a)}"${a.type === 'endTurn' ? ' class="primary"' : ''}>${esc(describeFor(a, s))}</button>`;
+  const button = (a: Action) => `<button data-act="${legal.indexOf(a)}" data-terms${a.type === 'endTurn' ? ' class="primary"' : ''}>${esc(describeFor(a, s))}</button>`;
 
-  const offers = `<div class="bar"><b>Units</b> ${s.offers.units.map((id) => unitChip(id, ` ${UNIT[id].cost}`)).join(' ') || '—'}</div>
-    <div class="bar"><b>Actions</b> ${s.offers.advanced.map((id) => `<span class="chip k-${CARDS[id].color}" title="${esc(`Basic: ${effectText(CARDS[id].basic)} — Strong: ${effectText(CARDS[id].strong)}`)}">${iconSvg(effectIcon(CARDS[id].basic), 13)} ${esc(CARDS[id].name)}</span>`).join(' ')}</div>
-    <div class="bar"><b>Spells</b> ${s.offers.spells.map((id) => `<span class="chip k-${CARDS[id].color}" title="${esc(`Basic: ${effectText(CARDS[id].basic)} — Strong: ${effectText(CARDS[id].strong)}`)}">${iconSvg(effectIcon(CARDS[id].basic), 13)} ${esc(CARDS[id].name)}</span>`).join(' ')}</div>`;
+  const offers = `<h2 data-kw="unit">Units for hire</h2><div class="minis">${s.offers.units.map((id) => unitMini(id)).join('') || '<span class="dim">none</span>'}</div>
+    <h2 data-kw="advanced">Advanced Actions</h2><div class="minis">${s.offers.advanced.map((id) => cardMini(id, 'On offer. Taken when you reach an even Level, or bought in a conquered green city for 6 Influence.')).join('')}</div>
+    <h2 data-kw="spell">Spells</h2><div class="minis">${s.offers.spells.map((id) => cardMini(id, 'On offer. Won by conquering a mage tower, or bought at a conquered tower or blue city for 7 Influence and one mana of its colour.')).join('')}</div>`;
   const tactic = p.tactic ? TACTICS[s.time].find((t) => t.number === p.tactic)!.name : '';
-  const prompt = !human ? `${esc(p.name)} (AI) is thinking…`
+  const prompt = !human ? `${esc(p.name)} is thinking…`
     : s.endOfTurn ? `End of turn: choose your ${p.pending[0].kind === 'levelUp' ? 'level-up' : p.pending[0].kind}`
     : s.phase === 'tactics' ? 'Choose a tactic' : `${esc(p.name)}'s turn${tactic ? ` — ${tactic}` : ''}`;
+  const tokens = { ...p.tokens, gold: p.goldTokens, black: p.blackTokens };
 
-  app().innerHTML = `<div class="layout"><div class="mapwrap">${mapSvg(s, legal, human)}</div><div class="side">
-    <div class="box"><div class="bar"><b>Round ${s.round}/${s.totalRounds}</b><span class="chip">${s.time === 'day' ? '☀ Day' : '☾ Night'}</span><span>Source ${dice(s)}</span><span class="chip">Tiles left ${s.tileStack.length}</span>${s.endAnnouncedBy !== null ? '<span class="chip">Round ending</span>' : ''}${s.finalTurns !== null ? '<span class="chip">Final turns</span>' : ''}</div>${offers}</div>
-    ${s.combat ? combatBox(s) : ''}
-    <div class="box"><h2>${prompt}</h2>
-      ${human ? `<div class="bar"><span class="chip">Move ${p.movePoints}</span><span class="chip">Influence ${p.influencePoints}</span>${p.healPoints ? `<span class="chip">Healing ${p.healPoints}</span>` : ''}<span>Mana ${mana({ ...p.tokens, gold: p.goldTokens, black: p.blackTokens })}</span></div>` : ''}
-      ${shown ? `<h2>${esc(shown.name)}'s hand</h2><div class="hand">${hand || '—'}</div>` : ''}
-      ${selected.length ? `<h2>${esc(CARDS[p.hand[selectedCard!]].name)}</h2><div class="actions">${selected.map(button).join('')}</div>` : ''}
-      ${others.length ? `<h2>Actions</h2><div class="actions">${others.map(button).join('')}</div>` : ''}
-      ${human ? `<div class="bar" style="margin-top:8px"><button id="undo" ${game.canUndo() ? '' : 'disabled'}>Undo</button><small>Click a highlighted space to move, a dashed outline to explore.</small></div>` : ''}
-    </div>
-    <div class="box"><h2>Heroes</h2>${s.players.map((x) => playerBox(s, x, x.id === pid)).join('')}</div>
-    <div class="box"><h2>Log</h2><div class="log">${log.slice(-40).reverse().map(esc).join('<br>')}</div></div>
-  </div></div>`;
+  app().innerHTML = `<div class="layout">
+    <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}<span class="source" data-kw="source">Source</span><span class="dice">${dice(s)}</span>${chip('map', `${s.tileStack.length} tiles left`, 'explore')}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn">${heroPortrait(p.hero, HERO_COLOR[p.id], 26)} ${prompt}</span></div>
+    <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human)}<div class="mapctl"><button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div></div>
+    <div class="tray">${human ? `<div class="res">${chip('move', `Move ${p.movePoints}`, 'move', 'big')}${chip('influence', `Influence ${p.influencePoints}`, 'influence', 'big')}${p.healPoints ? chip('heal', `Healing ${p.healPoints}`, 'heal', 'big') : ''}<span class="lbl" data-kw="token">Mana</span> ${mana(tokens, 'token')}<span class="lbl" data-kw="crystal">Crystals</span> ${mana(p.crystals, 'crystal')}</div>` : ''}
+      ${selected.length ? `<div class="choices"><b>${esc(CARDS[p.hand[selectedCard!]].name)}</b>${selected.map(button).join('')}</div>` : ''}
+      ${shown ? `<div class="hand">${hand || '<span class="dim">No cards in hand.</span>'}</div>` : ''}</div>
+    <div class="side">
+      <div class="box turnbox"><h2>${prompt}</h2>
+        ${others.length ? `<div class="actions">${others.map(button).join('')}</div>` : ''}
+        ${human ? `<div class="bar" style="margin-top:8px"><button id="undo" ${game.canUndo() ? '' : 'disabled'}>Undo</button><small class="dim">Click a glowing space to move, a dashed outline to explore. Point at anything to see what it is.</small></div>` : ''}
+      </div>
+      ${s.combat ? combatBox(s) : ''}
+      <div class="box"><h2>Heroes</h2>${s.players.map((x) => playerBox(s, x, x.id === pid)).join('')}</div>
+      <div class="box offers">${offers}</div>
+      <div class="box"><h2>Log</h2><div class="log">${log.slice(-40).reverse().map(esc).join('<br>')}</div></div>
+    </div></div>`;
 
   const act = (a: Action) => { perform(a); };
   app().querySelectorAll<HTMLElement>('[data-act]').forEach((el) => (el.onclick = () => act(legal[Number(el.dataset.act)])));
   app().querySelectorAll<HTMLElement>('[data-card]').forEach((el) => (el.onclick = () => { selectedCard = selectedCard === Number(el.dataset.card) ? null : Number(el.dataset.card); render(); }));
-  app().querySelectorAll<SVGElement>('[data-move]').forEach((el) => (el.onclick = () => act(legal.find((a) => a.type === 'move' && `${a.q},${a.r}` === el.dataset.move)!)));
+  // A click that ends a drag of the map is not a move.
+  app().querySelectorAll<SVGElement>('[data-move]').forEach((el) => (el.onclick = () => { if (!dragged) act(legal.find((a) => a.type === 'move' && `${a.q},${a.r}` === el.dataset.move)!); }));
   const explores = legal.filter((a) => a.type === 'explore');
-  app().querySelectorAll<SVGElement>('[data-explore]').forEach((el) => (el.onclick = () => act(explores[Number(el.dataset.explore)])));
+  app().querySelectorAll<SVGElement>('[data-explore]').forEach((el) => (el.onclick = () => { if (!dragged) act(explores[Number(el.dataset.explore)]); }));
+  wireMap();
   const undo = document.getElementById('undo');
   if (undo) undo.onclick = () => { game!.undo(); selectedCard = null; render(); };
 
@@ -384,19 +381,33 @@ function aiStep(): void {
 
 function renderGameOver(s: GameState): void {
   const scores = scoreGame(s).sort((a, b) => b.total - a.total);
-  const rows = scores.map((x) => `<tr><td>${esc(s.players[x.playerId].name)}</td><td>${x.fame}</td><td>${x.knowledge}</td><td>${x.loot}</td><td>${x.leader}</td><td>${x.conqueror}</td><td>${x.adventurer}</td><td>${x.beating}</td><td>${x.cities}</td><td>${x.titles}</td><td><b>${x.total}</b></td></tr>`).join('');
-  app().innerHTML = `<div class="setup"><h1>${esc(s.players[scores[0].playerId].name)} wins</h1><table><tr><th>Hero</th><th>Fame</th><th>Knowledge</th><th>Loot</th><th>Leader</th><th>Conqueror</th><th>Adventurer</th><th>Beating</th><th>Cities</th><th>Titles</th><th>Total</th></tr>${rows}</table><p><button class="primary" id="again">New game</button></p></div>`;
+  const rows = scores.map((x) => { const p = s.players[x.playerId]; return `<tr><td>${heroPortrait(p.hero, HERO_COLOR[p.id], 30)} ${esc(p.name)}</td><td>${x.fame}</td><td>${x.knowledge}</td><td>${x.loot}</td><td>${x.leader}</td><td>${x.conqueror}</td><td>${x.adventurer}</td><td>${x.beating}</td><td>${x.cities}</td><td>${x.titles}</td><td><b>${x.total}</b></td></tr>`; }).join('');
+  const winner = s.players[scores[0].playerId];
+  app().innerHTML = `<div class="setup wide">${heroStanding(winner.hero, HERO_COLOR[winner.id], 150)}<h1>${esc(winner.name)} wins</h1><table><tr><th>Hero</th><th>Fame</th><th>Knowledge</th><th>Loot</th><th>Leader</th><th>Conqueror</th><th>Adventurer</th><th>Beating</th><th>Cities</th><th>Titles</th><th>Total</th></tr>${rows}</table><p><button class="primary" id="again">New game</button></p></div>`;
   document.getElementById('again')!.onclick = () => { game = null; render(); };
 }
 
+function heroBlurb(hero: string): string {
+  const own = deckFor(hero).filter((c) => !BASIC_DECK.includes(c));
+  return `<b class="ttitle">${esc(hero)}</b>${line(`Starts with the usual sixteen cards, except for ${own.length === 1 ? 'one' : 'two'} of their own:`)}${own.map((c) => line(`<b>${esc(CARDS[c].name)}</b>`)).join('')}`;
+}
+
 function renderSetup(): void {
-  const row = (i: number) => `<div class="row" data-row="${i}"><input value="${i === 0 ? 'Player 1' : `Rival ${i}`}" size="12"><select class="hero">${HEROES.map((h, k) => `<option${k === i ? ' selected' : ''}>${h}</option>`).join('')}</select><select class="ctl"><option value="human"${i === 0 ? ' selected' : ''}>Human</option><option value="ai"${i > 0 ? ' selected' : ''}>AI</option></select></div>`;
-  app().innerHTML = `<div class="setup"><h1>Magic Wonder</h1><p>A personal-use digital take on Mage Knight: competitive conquest against AI heroes, or pass-and-play on one screen.</p>
+  const row = (i: number, hero = HEROES[i]) => `<div class="row" data-row="${i}"><span class="fig" ${tip(heroBlurb(hero))}>${heroStanding(hero, HERO_COLOR[i], 78)}</span><input value="${i === 0 ? 'Player 1' : `Rival ${i}`}" size="12"><select class="hero">${HEROES.map((h) => `<option${h === hero ? ' selected' : ''}>${h}</option>`).join('')}</select><select class="ctl"><option value="human"${i === 0 ? ' selected' : ''}>Human</option><option value="ai"${i > 0 ? ' selected' : ''}>AI</option></select></div>`;
+  app().innerHTML = `<div class="setup"><h1>Magic Wonder</h1><p class="dim">A personal-use digital take on Mage Knight: competitive conquest against AI heroes, or pass-and-play on one screen.</p>
     <div class="row">Heroes <select id="count"><option>2</option><option>3</option><option>4</option></select> Rounds <select id="rounds"><option>6</option><option>4</option><option>2</option></select> Seed <input id="seed" size="8" value="${Math.floor(Math.random() * 1e6)}"></div>
     <div class="row">AI <select id="strength"><option value="120">Quick (weaker)</option><option value="320" selected>Thoughtful (a few seconds a turn)</option></select></div>
     <div id="rows">${row(0)}${row(1)}</div><p><button class="primary" id="start">Start game</button></p></div>`;
   const count = document.getElementById('count') as HTMLSelectElement;
-  count.onchange = () => { document.getElementById('rows')!.innerHTML = Array.from({ length: Number(count.value) }, (_, i) => row(i)).join(''); };
+  const rows = document.getElementById('rows')!;
+  count.onchange = () => { rows.innerHTML = Array.from({ length: Number(count.value) }, (_, i) => row(i)).join(''); };
+  // Choosing a different hero swaps the figure standing beside the row.
+  rows.addEventListener('change', (e) => {
+    const sel = e.target as HTMLSelectElement;
+    if (!sel.classList.contains('hero')) return;
+    const el = sel.closest<HTMLElement>('[data-row]')!;
+    el.querySelector('.fig')!.outerHTML = `<span class="fig" ${tip(heroBlurb(sel.value))}>${heroStanding(sel.value, HERO_COLOR[Number(el.dataset.row)], 78)}</span>`;
+  });
   document.getElementById('start')!.onclick = () => {
     const players: PlayerSetup[] = [...document.querySelectorAll<HTMLElement>('[data-row]')].map((el) => ({
       name: el.querySelector('input')!.value || 'Hero',
@@ -413,6 +424,7 @@ export function startGame(players: PlayerSetup[], seed: number, totalRounds = 6,
   const options = { playouts, maxMs: playouts > 200 ? 3000 : 800 };
   ais = Object.fromEntries(players.map((p, i) => [i, p.controller === 'ai' ? new AiHero(options) : null]).filter(([, v]) => v)) as Record<number, AiHero>;
   viewer = null;
+  view.auto = true;
   selectedCard = null;
   log = [];
   render();

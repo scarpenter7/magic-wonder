@@ -1,8 +1,11 @@
-import type { Effect, EnemyGroup, Site, Terrain } from '../engine';
+import { ENEMY, type Effect, type EnemyGroup, type Site, type Terrain } from '../engine';
+import { cardArtDefs } from './cardart';
+import { enemyBust } from './figures';
 
 /**
  * All of the game's artwork, drawn as SVG. Everything here is original: stylised terrain, site and
- * enemy icons, heraldic hero emblems and card symbols. Nothing is copied from the board game's art.
+ * enemy tokens and card symbols. Characters are in figures.ts and card pictures in cardart.ts.
+ * Nothing is copied from the board game's art.
  */
 
 export const HEX = 34;
@@ -16,20 +19,21 @@ const hexPoints = (r: number): string =>
 
 const tree = (x: number, y: number, s = 1): string =>
   `<g transform="translate(${x} ${y}) scale(${s})"><rect x="-1" y="6" width="2" height="4" fill="#5a3d24"/><path d="M0-9 6 0H-6Z" fill="#2f6a38"/><path d="M0-4 7 6H-7Z" fill="#2a5e33"/><path d="M0-9 2-5H-2Z" fill="#6fb574" opacity=".7"/></g>`;
+const bush = (x: number, y: number): string => `<circle cx="${x}" cy="${y}" r="5" fill="#3d7a45"/><circle cx="${x + 4}" cy="${y + 2}" r="4" fill="#356f3c"/><circle cx="${x - 1.5}" cy="${y - 1.5}" r="1.6" fill="#6fb574" opacity=".7"/>`;
 const tuft = (x: number, y: number): string => `<path d="M${x} ${y}l-2-5M${x} ${y}l0-7M${x} ${y}l2-5" stroke="#6f9d43" stroke-width="1.2" stroke-linecap="round" fill="none"/>`;
 const peak = (x: number, y: number, s: number): string =>
   `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0-16 14 10H-14Z" fill="#70737d"/><path d="M0-16 14 10H2Z" fill="#5a5d67"/><path d="M0-16 5-7 2-9 0-5-3-9-5-7Z" fill="#f4f6f9"/></g>`;
 const reed = (x: number, y: number): string => `<path d="M${x} ${y}v-9M${x + 3} ${y}v-7" stroke="#3d4a2c" stroke-width="1.2" stroke-linecap="round"/><ellipse cx="${x}" cy="${y - 10}" rx="1.2" ry="2.4" fill="#5a3d24"/>`;
 
 const TERRAIN_ART: Record<Terrain, { base: string; art: string }> = {
-  plains: { base: 'url(#g-plains)', art: [[-16, 2], [10, -12], [14, 14], [-6, 20], [-20, -16], [0, -22]].map(([x, y]) => tuft(x, y)).join('') + '<circle cx="6" cy="2" r="1.2" fill="#f7e27a"/><circle cx="-12" cy="-6" r="1.2" fill="#f4f1ea"/><circle cx="18" cy="-2" r="1.2" fill="#e99"/>' },
-  hills: { base: 'url(#g-hills)', art: '<path d="M-34 14Q-18-14-2 14Z" fill="#c2a565" stroke="#9c8247" stroke-width="1"/><path d="M-6 20Q12-12 34 20Z" fill="#b89a58" stroke="#93793f" stroke-width="1"/><path d="M-20-8Q-8-26 6-8Z" fill="#cdb273" stroke="#a48a4e" stroke-width="1"/><path d="M-22 8q4-6 9-7M8 12q5-8 11-8M-12-12q3-5 7-6" stroke="#f0dfa8" stroke-width="1.2" fill="none" stroke-linecap="round"/>' },
-  forest: { base: 'url(#g-forest)', art: tree(-16, -12, 1.1) + tree(4, -18, 1) + tree(18, -6, 1.15) + tree(-20, 10, 1) + tree(-2, 2, 1.3) + tree(14, 16, 1.05) + tree(-8, 22, 0.9) },
-  wasteland: { base: 'url(#g-waste)', art: '<path d="M-26-10l10 6 6-8 9 10 12-4M-22 14l12-6 8 8 14-10 8 6M-4-24l4 10-6 8" stroke="#6b4f38" stroke-width="1.2" fill="none" stroke-linejoin="round"/><ellipse cx="-12" cy="4" rx="5" ry="3" fill="#7d6149"/><ellipse cx="14" cy="-12" rx="4" ry="2.5" fill="#7d6149"/><ellipse cx="8" cy="18" rx="3.5" ry="2" fill="#86694f"/>' },
-  desert: { base: 'url(#g-desert)', art: '<path d="M-34-12q12-10 24 0t24 0t24 0M-34 4q12-10 24 0t24 0t24 0M-34 20q12-10 24 0t24 0t24 0" stroke="#d2b860" stroke-width="1.6" fill="none"/><path d="M-34-4q12-8 24 0t24 0t24 0M-34 12q12-8 24 0t24 0t24 0" stroke="#f7ecb8" stroke-width="1" fill="none"/>' },
-  swamp: { base: 'url(#g-swamp)', art: '<ellipse cx="-10" cy="-10" rx="12" ry="6" fill="#4f7780" opacity=".75"/><ellipse cx="12" cy="10" rx="14" ry="7" fill="#4f7780" opacity=".75"/><ellipse cx="-16" cy="16" rx="8" ry="4" fill="#4f7780" opacity=".6"/><path d="M-16-11h10M6 9h12" stroke="#a9c9c9" stroke-width=".8" opacity=".7"/>' + reed(8, -8) + reed(-20, 4) + reed(22, 22) + reed(-2, 24) },
-  lake: { base: 'url(#g-lake)', art: '<path d="M-22-12q5-4 10 0t10 0M-4 2q5-4 10 0t10 0M-24 14q5-4 10 0t10 0M4-22q4-3 8 0t8 0M2 22q4-3 8 0t8 0" stroke="#e8f4fb" stroke-width="1.4" fill="none" stroke-linecap="round" opacity=".75"/>' },
-  mountain: { base: 'url(#g-mount)', art: peak(-14, 2, 1.05) + peak(13, 4, 0.95) + peak(0, 8, 1.6) },
+  plains: { base: 'url(#g-plains)', art: '<ellipse cx="-12" cy="10" rx="13" ry="6" fill="#b9d985" opacity=".7"/><ellipse cx="14" cy="-8" rx="12" ry="5" fill="#d3e7a0" opacity=".6"/><path d="M-30 22Q-8 10 4 16T32 6" stroke="#cdb98a" stroke-width="2.4" fill="none" opacity=".55" stroke-linecap="round"/>' + [[-16, 2], [10, -12], [14, 14], [-6, 20], [-20, -16], [0, -22]].map(([x, y]) => tuft(x, y)).join('') + '<circle cx="6" cy="2" r="1.2" fill="#f7e27a"/><circle cx="-12" cy="-6" r="1.2" fill="#f4f1ea"/><circle cx="18" cy="-2" r="1.2" fill="#e99"/>' },
+  hills: { base: 'url(#g-hills)', art: '<path d="M-34 14Q-18-14-2 14Z" fill="#c2a565" stroke="#9c8247" stroke-width="1"/><path d="M-6 20Q12-12 34 20Z" fill="#b89a58" stroke="#93793f" stroke-width="1"/><path d="M-20-8Q-8-26 6-8Z" fill="#cdb273" stroke="#a48a4e" stroke-width="1"/><path d="M-22 8q4-6 9-7M8 12q5-8 11-8M-12-12q3-5 7-6" stroke="#f0dfa8" stroke-width="1.2" fill="none" stroke-linecap="round"/><path d="M-30 20Q-20 8-8 20ZM10 26Q20 14 30 24Z" fill="#b08f4e" opacity=".6"/>' + tuft(-24, -14) + tuft(22, -14) + tuft(2, 24) },
+  forest: { base: 'url(#g-forest)', art: '<ellipse cx="-4" cy="14" rx="20" ry="8" fill="#2a5a30" opacity=".6"/>' + bush(-26, -2) + bush(24, 10) + bush(8, -26) + tree(-16, -12, 1.1) + tree(4, -18, 1) + tree(18, -6, 1.15) + tree(-20, 10, 1) + tree(-2, 2, 1.3) + tree(14, 16, 1.05) + tree(-8, 22, 0.9) },
+  wasteland: { base: 'url(#g-waste)', art: '<path d="M-26-10l10 6 6-8 9 10 12-4M-22 14l12-6 8 8 14-10 8 6M-4-24l4 10-6 8" stroke="#6b4f38" stroke-width="1.2" fill="none" stroke-linejoin="round"/><ellipse cx="-12" cy="4" rx="5" ry="3" fill="#7d6149"/><ellipse cx="14" cy="-12" rx="4" ry="2.5" fill="#7d6149"/><ellipse cx="8" cy="18" rx="3.5" ry="2" fill="#86694f"/><path d="M18 12V0M18 4l-5-5M18 2l5-4M18 7l4-2" stroke="#4a3626" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M-20-16l3-3 4 2 1 4-5 2Z" fill="#9a7d62" stroke="#6b4f38" stroke-width=".7"/>' },
+  desert: { base: 'url(#g-desert)', art: '<path d="M-34-12q12-10 24 0t24 0t24 0M-34 4q12-10 24 0t24 0t24 0M-34 20q12-10 24 0t24 0t24 0" stroke="#d2b860" stroke-width="1.6" fill="none"/><path d="M-34-4q12-8 24 0t24 0t24 0M-34 12q12-8 24 0t24 0t24 0" stroke="#f7ecb8" stroke-width="1" fill="none"/><path d="M12 6v-12M12-1h-4v-4M12-3h4v-3" stroke="#5f8a4a" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="-14" cy="14" rx="5" ry="2.4" fill="#cdb46a"/><ellipse cx="-13" cy="13.2" rx="3.4" ry="1.6" fill="#e9d79a"/>' },
+  swamp: { base: 'url(#g-swamp)', art: '<ellipse cx="-10" cy="-10" rx="12" ry="6" fill="#4f7780" opacity=".75"/><ellipse cx="12" cy="10" rx="14" ry="7" fill="#4f7780" opacity=".75"/><ellipse cx="-16" cy="16" rx="8" ry="4" fill="#4f7780" opacity=".6"/><path d="M-16-11h10M6 9h12" stroke="#a9c9c9" stroke-width=".8" opacity=".7"/><ellipse cx="16" cy="12" rx="3.4" ry="1.8" fill="#6fa05a"/><ellipse cx="-6" cy="-9" rx="2.8" ry="1.5" fill="#6fa05a"/><path d="M-22-18v-9M-22-23l-4-3M-22-21l4-3" stroke="#3a3324" stroke-width="1.5" fill="none" stroke-linecap="round"/>' + reed(8, -8) + reed(-20, 4) + reed(22, 22) + reed(-2, 24) },
+  lake: { base: 'url(#g-lake)', art: '<ellipse cx="0" cy="0" rx="24" ry="20" fill="#3f84c4" opacity=".45"/><ellipse cx="-6" cy="-6" rx="12" ry="7" fill="#a9d8f5" opacity=".35"/><path d="M-22-12q5-4 10 0t10 0M-4 2q5-4 10 0t10 0M-24 14q5-4 10 0t10 0M4-22q4-3 8 0t8 0M2 22q4-3 8 0t8 0" stroke="#e8f4fb" stroke-width="1.4" fill="none" stroke-linecap="round" opacity=".75"/>' },
+  mountain: { base: 'url(#g-mount)', art: '<path d="M-34 24Q-20 10-6 22T34 18V34H-34Z" fill="#676a74"/>' + peak(-14, 2, 1.05) + peak(13, 4, 0.95) + peak(0, 8, 1.6) },
 };
 
 // ---------------------------------------------------------------- sites
@@ -67,19 +71,6 @@ const ENEMY_ART: Record<EnemyGroup, string> = {
   draconum: '<path d="M0 8Q-7 3-5-4L-8-9-2-6Q0-8 2-6L8-9 5-4Q7 3 0 8Z"/><circle cx="-2.4" cy="-1" r="1" fill="#fff"/><circle cx="2.4" cy="-1" r="1" fill="#fff"/>',
 };
 
-/** Original heraldic emblems, one per hero. */
-const EMBLEM: Record<string, string> = {
-  Arythea: '<path d="M0-6Q5-1 3 3Q5 2 5 0Q7 5 0 7Q-7 5-5 0Q-5 2-3 3Q-5-1 0-6Z"/>',
-  Tovak: '<path d="M-6-1 0-6 6-1 6 2 0-3-6 2ZM-6 5 0 0 6 5 6 8 0 3-6 8Z"/>',
-  Goldyx: '<path d="M-6 5Q-6-5 6-6Q1-3 2 0Q-1 0-1 3Q-4 2-6 5Z"/>',
-  Norowas: '<path d="M0-7Q6-2 0 7Q-6-2 0-7Z"/><path d="M0-5V6" stroke="var(--bg,#333)" stroke-width="1" fill="none"/>',
-  // A hawk in flight, a horned skull mask, and a bear's paw.
-  Wolfhawk: '<path d="M0-3Q-4-7-8-5Q-5-3-4 0Q-2-1 0 2Q2-1 4 0Q5-3 8-5Q4-7 0-3ZM-1.5 3H1.5L0 7Z"/>',
-  Krang: '<path d="M-7-7Q-6-2-3-2V-4Q-5-4-7-7ZM7-7Q6-2 3-2V-4Q5-4 7-7ZM-4-3H4Q5 2 2 4V7H-2V4Q-5 2-4-3Z"/><path d="M-2.6-.8H-.8V1H-2.6ZM.8-.8H2.6V1H.8Z" fill="var(--bg,#333)"/>',
-  Braevalar: '<circle cx="-4.6" cy="-2.2" r="1.7"/><circle cx="-1.6" cy="-5" r="1.8"/><circle cx="1.9" cy="-5" r="1.8"/><circle cx="4.8" cy="-2.2" r="1.7"/><path d="M0-1.5Q5-1 5 3.5Q5 7 2 6.2Q0 5.6-2 6.2Q-5 7-5 3.5Q-5-1 0-1.5Z"/>',
-};
-const STAR = '<path d="M0-7 2-2 7-2 3 1 4.5 6 0 3-4.5 6-3 1-7-2-2-2Z"/>';
-
 const ICONS: Record<string, string> = {
   move: '<path d="M8 3v11q0 3-3 3H4q-1 3 2 3h12q3 0 3-2.5T16 14l-2-1V3Z"/>',
   attack: '<path d="M19 3 9.5 12.5 11.5 14.5 21 5 21 3ZM7.5 11l5.5 5.5-1.5 1.5-2-2-4 4-2-2 4-4-2-2Z"/>',
@@ -93,6 +84,14 @@ const ICONS: Record<string, string> = {
   wound: '<path d="M12 2Q20 13 12 22 4 13 12 2Z"/>',
   special: '<path d="M12 2 14.5 9 22 9.5 16 14 18 21.5 12 17 6 21.5 8 14 2 9.5 9.5 9Z"/>',
   reputation: '<path d="M4 14V8l5-5 2 2-1 4h8q2 0 2 2l-2 8q0 2-2 2H9Z"/><path d="M2 9h3v11H2Z"/>',
+  fame: '<path d="M12 2 14.6 8.6 22 9.2 16.4 14 18.2 21.2 12 17.4 5.8 21.2 7.6 14 2 9.2 9.4 8.6Z"/>',
+  level: '<path d="M12 3 21 12h-5v9H8v-9H3Z"/>',
+  hand: '<rect x="3" y="7" width="9" height="13" rx="1.6" transform="rotate(-12 7 14)"/><rect x="9" y="5" width="9" height="13" rx="1.6"/><rect x="14" y="7" width="9" height="13" rx="1.6" transform="rotate(12 18 14)" opacity=".8"/>',
+  deck: '<rect x="5" y="3" width="13" height="17" rx="2" opacity=".5"/><rect x="7" y="5" width="13" height="17" rx="2"/>',
+  unit: '<circle cx="12" cy="7" r="4"/><path d="M4 21q0-9 8-9t8 9Z"/>',
+  day: '<circle cx="12" cy="12" r="5"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4M4.2 4.2 7 7M17 17l2.8 2.8M4.2 19.8 7 17M17 7l2.8-2.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  night: '<path d="M15 2A10 10 0 1 0 22 16 8 8 0 1 1 15 2Z"/>',
+  map: '<path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2ZM9 3v16M15 5v16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',
 };
 
 /** Which symbol best stands for a card or ability effect. */
@@ -127,10 +126,11 @@ export function artDefs(): string {
     (Object.keys(TERRAIN_ART) as Terrain[]).map((t) => `<symbol id="t-${t}" viewBox="-34 -34 68 68" overflow="visible">${TERRAIN_ART[t].art}</symbol>`).join('') +
     (Object.keys(SITE_ART) as Site[]).map((s) => `<symbol id="s-${s}" viewBox="-24 -24 48 48" overflow="visible"><g stroke-width="1.1" stroke-linejoin="round">${SITE_ART[s]}</g></symbol>`).join('') +
     (Object.keys(ENEMY_ART) as EnemyGroup[]).map((g) => `<symbol id="e-${g}" viewBox="-10 -10 20 20">${ENEMY_ART[g]}</symbol>`).join('') +
-    Object.entries(ICONS).map(([k, d]) => `<symbol id="i-${k}" viewBox="0 0 24 24">${d}</symbol>`).join('') +
-    [...Object.entries(EMBLEM), ['star', STAR]].map(([k, d]) => `<symbol id="h-${k}" viewBox="-9 -9 18 18">${d}</symbol>`).join('');
+    Object.entries(ICONS).map(([k, d]) => `<symbol id="i-${k}" viewBox="0 0 24 24">${d}</symbol>`).join('');
   return `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-    <clipPath id="hexclip"><polygon points="${hexPoints(HEX)}"/></clipPath>
+    <clipPath id="hexclip"><polygon points="${hexPoints(HEX)}"/></clipPath><clipPath id="tokclip"><circle r="9.3"/></clipPath>
+    <radialGradient id="g-vig"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></radialGradient>
+    ${cardArtDefs()}
     ${grad('g-plains', '#c9e094', '#a6c96f')}${grad('g-hills', '#dcc88e', '#c4aa6a')}${grad('g-forest', '#4f9255', '#356f3c')}
     ${grad('g-waste', '#a98868', '#8b6c50')}${grad('g-desert', '#f3e3a2', '#e3cc7a')}${grad('g-swamp', '#7c8c5c', '#5f6f47')}
     ${grad('g-lake', '#84bfea', '#4f93cf')}${grad('g-mount', '#9a9da6', '#7a7d87')}
@@ -143,7 +143,7 @@ export function artDefs(): string {
 
 /** One map space: textured terrain clipped to the hex. */
 export function hexArt(terrain: Terrain): string {
-  return `<polygon points="${hexPoints(HEX)}" fill="${TERRAIN_ART[terrain].base}"/><g clip-path="url(#hexclip)"><use href="#t-${terrain}" x="-34" y="-34" width="68" height="68"/></g>`;
+  return `<polygon points="${hexPoints(HEX)}" fill="${TERRAIN_ART[terrain].base}"/><g clip-path="url(#hexclip)"><use href="#t-${terrain}" x="-34" y="-34" width="68" height="68"/></g><polygon points="${hexPoints(HEX)}" fill="url(#g-vig)"/>`;
 }
 
 export function siteArt(site: Site, color?: string, faded = false): string {
@@ -156,20 +156,29 @@ const GROUP_COLOR: Record<EnemyGroup, [string, string]> = {
   dungeon: ['#c09a66', '#46321a'], city: ['#f4f4f0', '#3a3a3a'], draconum: ['#d9523c', '#4d140c'],
 };
 
-/** A round enemy token of radius r centred on (0,0). Face-down tokens show only their colour ring. */
-export function enemyToken(group: EnemyGroup, r: number, label: string, revealed = true): string {
-  const [fill, ink] = GROUP_COLOR[group];
-  const body = revealed
-    ? `<circle r="${r}" fill="${fill}"/><circle r="${r}" fill="url(#g-token)"/><use href="#e-${group}" x="${-r * 0.8}" y="${-r * 0.95}" width="${r * 1.6}" height="${r * 1.6}" fill="${ink}" color="${ink}" opacity="${label ? 0.32 : 0.9}"/>`
-    : `<circle r="${r}" fill="#4b4d55"/><circle r="${r * 0.55}" fill="none" stroke="${fill}" stroke-width="${r * 0.22}"/>`;
-  const text = label ? `<text y="${r * 0.36}" style="font:700 ${r * 0.82}px system-ui;fill:${revealed ? ink : '#fff'};stroke:${revealed ? '#fff' : 'none'};stroke-width:.6px;paint-order:stroke">${label}</text>` : '';
-  return `<g filter="url(#soft)">${body}<circle r="${r}" fill="none" stroke="${ink}" stroke-width="1.4"/>${text}</g>`;
+const ATTACK_COLOR = { physical: ['#efe8d6', '#221c14'], fire: ['#d9432f', '#fff'], ice: ['#3b86d4', '#fff'], coldFire: ['#8a54c8', '#fff'] } as const;
+
+/**
+ * A round enemy token of radius r centred on (0,0): the creature's portrait ringed in its group's
+ * colour, with its attack (left) and Armor (right) on the rim. Face-down tokens show only the colour.
+ */
+export function enemyToken(id: string, r: number, revealed = true, stats = true): string {
+  const def = ENEMY[id];
+  const [fill, ink] = GROUP_COLOR[def.group];
+  if (!revealed) {
+    return `<g transform="scale(${r / 10})" filter="url(#soft)"><circle r="10" fill="#3d3f47" stroke="${ink}" stroke-width="1"/><circle r="6.6" fill="none" stroke="${fill}" stroke-width="2.2"/><text y="2.6" style="font:700 7.5px system-ui;fill:${fill}">?</text></g>`;
+  }
+  const [bg, fg] = ATTACK_COLOR[def.attack?.element ?? 'physical'];
+  const badges = stats
+    ? `<circle cx="-6.6" cy="6.4" r="3.7" fill="${bg}" stroke="${ink}" stroke-width=".7"/><text x="-6.6" y="8.1" style="font:700 4.8px system-ui;fill:${fg}">${def.attack?.value ?? 'S'}</text>` +
+      `<path d="M3.2 3h6.8v3.6q0 3-3.4 4.4-3.4-1.4-3.4-4.4Z" fill="#dfe6ee" stroke="${ink}" stroke-width=".7"/><text x="6.6" y="8.3" style="font:700 4.8px system-ui;fill:#1b1410">${def.armor}</text>`
+    : '';
+  return `<g transform="scale(${r / 10})" filter="url(#soft)"><circle r="10" fill="${fill}"/><circle r="10" fill="url(#g-token)"/><g clip-path="url(#tokclip)"><g transform="translate(0 ${stats ? 36.6 : 39}) scale(.96)">${enemyBust(id)}</g></g><circle r="9.3" fill="none" stroke="${fill}" stroke-width="1.4"/><circle r="10" fill="none" stroke="${ink}" stroke-width="1"/>${badges}</g>`;
 }
 
-/** A hero's playing piece: a shield in the player's colour bearing the hero's emblem. */
-export function heroToken(hero: string, color: string, r: number): string {
-  const s = r / 10;
-  return `<g transform="scale(${s})" filter="url(#soft)"><path d="M-9-10H9V1Q9 9 0 13Q-9 9-9 1Z" fill="${color}" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/><path d="M-9-10H9V-5H-9Z" fill="#fff" opacity=".22"/><use href="#h-${EMBLEM[hero] ? hero : 'star'}" x="-7.5" y="-7.5" width="15" height="15" fill="#fff" style="--bg:${color}"/></g>`;
+/** A small Shield marker showing who holds a site. */
+export function shieldMark(color: string, r = 5): string {
+  return `<g transform="scale(${r / 10})" filter="url(#soft)"><path d="M-9-10H9V1Q9 9 0 13Q-9 9-9 1Z" fill="${color}" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M-9-10H9V-5H-9Z" fill="#fff" opacity=".25"/></g>`;
 }
 
 /** A small standalone SVG, for use in the HTML panels. */

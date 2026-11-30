@@ -35,7 +35,9 @@ npm run typecheck
 - **Ending:** final turns once every city has fallen (or the last Round ends), standard achievement scoring plus city points
 - **AI hero** (`src/ai`): plans each turn by playing it out many times on a copy of the game in which everything it cannot see has been reshuffled
 - **UI** (`src/ui`): map, hand, combat and offers, with a hand-off cover between human players
-- **Artwork** (`src/ui/art.ts`): original SVG drawings for terrain, sites, enemy tokens, hero emblems, cards, dice and crystals; nothing is copied from the board game's art
+- **Artwork** (`src/ui`): all original SVG, laid out like the real components but with none of the board game's art copied. `figures.ts` builds every hero, Unit and enemy from one paper-doll description (skin, clothes, headgear, weapon); `cardart.ts` gives each Action, Spell, Artifact and Unit card its own picture; `art.ts` draws terrain, sites and enemy tokens that show attack and Armor on the rim
+- **Help on hover** (`tooltip.ts`, `glossary.ts`): point at any map space, token, hero, card, Unit, Skill, die or number to see what it is. Game terms have definitions that appear beside whatever uses them. On a phone, a tap does the same
+- **Map view:** wheel or buttons to zoom, drag to pan; a large map follows the hero whose turn it is
 
 Reference material: `docs/site-rules.md`, and the card text summaries in `library.ts` and `skills.ts`.
 
