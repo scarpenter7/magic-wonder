@@ -513,6 +513,7 @@ describe('reference data', () => {
     expect(SKILLS.filter((s) => s.hero === 'Tovak').length).toBe(10);
     expect(SKILLS.filter((s) => s.hero === 'Norowas').length).toBe(10);
     expect(new Set(SKILLS.map((s) => s.id)).size).toBe(SKILLS.length);
+    expect(SKILLS.length).toBe(70);
   });
 });
 

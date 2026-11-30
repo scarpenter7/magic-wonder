@@ -61,6 +61,18 @@ export const SKILLS: SkillDef[] = [
   S('Goldyx', 'Green Crystal Craft', 'round', 'Gain a blue crystal and a green mana token.'),
   S('Goldyx', 'Red Crystal Craft', 'round', 'Gain a blue crystal and a red mana token.'),
   S('Goldyx', 'Glittering Fortune', 'turn', 'During interaction: Influence 1 for each different colour of crystal in the Inventory. Usable only for that interaction.'),
+  // Braevalar is an expansion hero, recorded for later.
+  S('Braevalar', 'Elemental Resistance', 'turn', 'Ignore the next 2 damage assigned to the hero from one Fire or Ice attack, or 1 damage from any other attack.'),
+  S('Braevalar', 'Feral Allies', 'turn', 'Attack 1, or reduce one enemy attack by 1. Exploring always costs 1 Move less.'),
+  S('Braevalar', 'Thunderstorm', 'round', 'Gain a green or blue mana token and a green or white mana token.'),
+  S('Braevalar', 'Lightning Storm', 'round', 'Gain a blue or green mana token and a blue or red mana token.'),
+  S('Braevalar', 'Beguile', 'turn', 'Influence 3; Influence 2 at a fortified site; Influence 4 at a magical glade.'),
+  S('Braevalar', 'Forked Lightning', 'turn', 'Ranged Cold Fire Attack 1 against each of up to 3 different enemies.'),
+  S('Braevalar', 'Shapeshift', 'turn', 'One Basic Action card giving a fixed amount of Move, Attack or Block gives the same amount of one of the other two instead, keeping any element.'),
+  S('Braevalar', 'Secret Ways', 'turn', 'Move 1. Mountains can be entered for 5 Move and count as safe. By paying a blue mana, lakes can be entered for 2 Move this turn and count as safe at its end.'),
+  S('Braevalar', 'Regenerate', 'turn', 'Pay one mana of any colour to throw away a Wound from hand. Also draw a card if the mana was green, you have the lowest Fame (not tied), or you are playing solo.'),
+  S('Braevalar', "Nature's Vengeance", 'round', 'Reduce one enemy attack by 1 and give that enemy Cumbersome this turn. Until your next turn, every other enemy\'s attack is 1 higher in the Block phase.', true),
+
   // Krang is an expansion hero, recorded for later.
   S('Krang', 'Spirit Guides', 'turn', 'Move 1, and optionally +1 to a Block of any type in the Block phase.'),
   S('Krang', 'Battle Hardened', 'turn', 'Ignore the next 2 damage assigned to the hero from one physical attack, or 1 damage from a non-physical one.'),

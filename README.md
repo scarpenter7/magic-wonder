@@ -40,7 +40,7 @@ npm run typecheck
 - Wounds, knock-out, Standard Rest and Slow Recovery
 - Fame and Reputation from defeated enemies; level, armor and hand limit rise with Fame
 - All twelve tactic cards, day and night
-- Reference data not yet used by the rules: hero skills (`skills.ts`: all four base-game heroes), city garrisons by level, Reputation modifiers
+- Reference data not yet used by the rules: hero skills (`skills.ts`: all seven heroes; the three expansion heroes are stored for later), city garrisons by level, Reputation modifiers
 
 ## Known gaps and simplifications
 
