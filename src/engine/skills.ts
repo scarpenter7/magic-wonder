@@ -61,6 +61,18 @@ export const SKILLS: SkillDef[] = [
   S('Goldyx', 'Green Crystal Craft', 'round', 'Gain a blue crystal and a green mana token.'),
   S('Goldyx', 'Red Crystal Craft', 'round', 'Gain a blue crystal and a red mana token.'),
   S('Goldyx', 'Glittering Fortune', 'turn', 'During interaction: Influence 1 for each different colour of crystal in the Inventory. Usable only for that interaction.'),
+  // Krang is an expansion hero, recorded for later.
+  S('Krang', 'Spirit Guides', 'turn', 'Move 1, and optionally +1 to a Block of any type in the Block phase.'),
+  S('Krang', 'Battle Hardened', 'turn', 'Ignore the next 2 damage assigned to the hero from one physical attack, or 1 damage from a non-physical one.'),
+  S('Krang', 'Battle Frenzy', 'turn', 'Attack 2. May be flipped for Attack 4 instead this turn; it flips back after a turn spent resting.'),
+  S('Krang', 'Shamanic Ritual', 'passive', 'Flip to gain a mana token of any colour. Flipping it back takes the turn\'s action.'),
+  S('Krang', 'Regenerate', 'turn', 'Pay one mana of any colour to throw away a Wound from hand. Also draw a card if the mana was red or you have the lowest Fame (not tied).'),
+  S('Krang', 'Arcane Disguise', 'turn', 'Influence 2. Or flip it to ignore your Reputation position this turn; flip it back on any turn by paying a green mana.'),
+  S('Krang', 'Puppet Master', 'turn', 'Keep one enemy token defeated this turn, or discard a kept token for Attack equal to half its attack (same element) or Block equal to half its Armor, rounded up. Fire or Ice Resistance on the token makes the Block the opposite element.'),
+  S('Krang', 'Master of Chaos', 'turn', 'A marker starts on a rolled mana colour. Move it one colour clockwise to gain: blue Block 3, green Move 1, black Cold Fire Ranged Attack 1, white Influence 2, red Attack 2, gold your choice. If unused on your turn, it may be advanced once before your next turn.'),
+  S('Krang', 'Curse', 'turn', 'Reduce one enemy attack by 1, or one enemy\'s Armor by 1 (minimum 1). Not on a fortified enemy in the Ranged and Siege phase.'),
+  S('Krang', 'Mana Suppression', 'round', 'Until your next turn, each player\'s first use of basic mana on their turn costs one extra mana of that colour, placed on this skill. On your next turn gain a crystal matching one of those tokens, or any colour if there are none.', true),
+
   // Wolfhawk is an expansion hero, recorded for later.
   S('Wolfhawk', 'Refreshing Bath', 'round', 'Outside combat: Heal 1 and gain a blue crystal.'),
   S('Wolfhawk', 'Refreshing Breeze', 'round', 'Outside combat: Heal 1 and gain a white crystal.'),
