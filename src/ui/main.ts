@@ -62,18 +62,23 @@ function opText(o: Op, s: GameState, p: Player): string {
     case 'woundDraw': return 'discard a Wound, draw a card';
     case 'readyUnit': return `ready ${UNIT[p.units[o.unit].id].name}`;
     case 'healUnit': return `heal ${UNIT[p.units[o.unit].id].name}`;
-    case 'terrain': return 'easier terrain this turn';
+    case 'terrain': return o.reduce && o.reduce.terrains.length === 1 ? `${o.reduce.terrains[0]} costs ${o.reduce.by} less this turn` : 'easier terrain this turn';
     case 'featureBlock': return '+1 per enemy feature';
     case 'blockFlag': return [o.ignoreSwift && 'ignores Swift', o.armor && `blocked enemy Armor ${o.armor}`, o.destroy && 'destroys the blocked enemy', o.fireAttack && `then Fire Attack ${o.fireAttack}`].filter(Boolean).join(', ');
     case 'enemy': {
       const name = s.combat ? ENEMY[s.combat.enemies[o.target].enemyId].name : 'enemy';
-      return `${name}: ${[o.noAttack && 'does not attack', o.armor && `Armor ${o.armor}`, o.loseFort && 'loses fortification', o.loseRes && 'loses resistances', o.destroy && 'destroyed'].filter(Boolean).join(', ')}`;
+      return `${name}: ${[o.noAttack && 'does not attack', o.attack && `attack ${o.attack > 0 ? '+' : ''}${o.attack}`, o.armor && `Armor ${o.armor}`, o.loseFort && 'loses fortification', o.loseRes && 'loses resistances', o.destroy && 'destroyed'].filter(Boolean).join(', ')}`;
     }
     case 'enemies': return `all enemies: ${[o.armor && `Armor ${o.armor}`, o.loseFort && 'lose fortification', o.loseRes && 'lose resistances', o.ignoreSiteFort && 'walls ignored'].filter(Boolean).join(', ')}`;
     case 'unitsResistAll': return 'Units gain all resistances';
     case 'recruitBonus': return 'bonus for each Unit recruited';
     case 'courtesy': return 'Fame if you deal with locals';
     case 'goldAnytime': return 'gold mana works at night';
+    case 'moveBonus': return o.persistent ? '+1 Move from every other Move card' : '+1 Move from the next Move card';
+    case 'harvest': return o.charges > 1 ? 'after each step, may discard a card for a crystal' : 'after one step, may discard a card for a crystal';
+    case 'recruitDiscount': return `next Unit costs ${o.amount} less (Reputation ${o.reputation} if used)`;
+    case 'terrainOnce': return `next space costs ${o.by} less`;
+    case 'noRecruit': return 'no recruiting this turn';
     case 'sideways': return 'next sideways card is worth more';
   }
 }
@@ -107,7 +112,7 @@ function effectText(e: Effect): string {
     case 'payFor': return `pay mana: ${Object.entries(e.options).map(([c, x]) => `${c} ${effectText(x!)}`).join('; ')}`;
     case 'readyUnit': return `ready a Unit up to level ${e.maxLevel}`;
     case 'healUnit': return 'heal a Unit';
-    case 'enemy': return `one enemy: ${[e.noAttack && 'no attack', e.armor && `Armor ${e.armor}`, e.armorPerResistance && 'Armor -1 per resistance', e.loseFort && 'no fortification', e.loseRes && 'no resistances', e.destroy && 'destroyed'].filter(Boolean).join(', ')}`;
+    case 'enemy': return `one enemy: ${[e.noAttack && 'no attack', e.attack && `attack ${e.attack > 0 ? '+' : ''}${e.attack}`, e.armor && `Armor ${e.armor}`, e.armorPerResistance && 'Armor -1 per resistance', e.loseFort && 'no fortification', e.loseRes && 'no resistances', e.destroy && 'destroyed'].filter(Boolean).join(', ')}`;
     case 'enemies': return `all enemies: ${[e.armor && `Armor ${e.armor}`, e.loseFort && 'no fortification', e.loseRes && 'no resistances', e.ignoreSiteFort && 'ignore walls'].filter(Boolean).join(', ')}`;
     case 'influencePerWound': return `Influence ${e.base}, +${e.per} per Wound`;
     case 'perEnemy': return `${effectText(e.effect)}, +${e.bonus} per enemy`;
@@ -123,6 +128,14 @@ function effectText(e: Effect): string {
     case 'woundDraw': return 'discard a Wound, draw';
     case 'ifLeastFame': return `if last in Fame: ${effectText(e.effect)}`;
     case 'goldAnytime': return 'gold works at night';
+    case 'moveBonus': return e.persistent ? 'every other Move card gives +1' : 'the next Move card gives +1';
+    case 'harvest': return e.charges > 1 ? 'after each space moved, may discard a card for a crystal of its colour' : 'once, after moving a space, may discard a card for a crystal of its colour';
+    case 'coercion': return 'Influence 6, Reputation -1; may ready level I-II Units for 2 Influence per level';
+    case 'recruitDiscount': return `next Unit costs ${e.amount} less (Reputation ${e.reputation} if used)`;
+    case 'landBlock': return "Block equal to your space's Move cost (Fire by day, Ice at night)";
+    case 'terrainOnce': return `the next space costs ${e.by} less (min ${e.min})`;
+    case 'terrainChoice': return `one terrain type costs ${e.by} less (min ${e.min})`;
+    case 'noRecruit': return 'no recruiting this turn';
     case 'sideways': return 'next sideways card is worth more';
     case 'choice': return e.options.map(effectText).join(' or ');
     case 'all': return e.effects.map(effectText).join(', ');
@@ -158,6 +171,7 @@ function actionText(a: Action, s: GameState): string {
     case 'useUnit': return `${UNIT[p.units[a.unit].id].name}: ${opsText(a.ops, s, p)}`;
     case 'useSkill': return `${SKILL[a.skill].name}: ${opsText(a.ops, s, p)}`;
     case 'healUnit': return `Heal ${UNIT[p.units[a.unit].id].name}`;
+    case 'harvest': return `Savage Harvesting: discard ${CARDS[p.hand[a.handIndex]].name} for a ${CARDS[p.hand[a.handIndex]].color} crystal`;
     case 'recruit': return `Recruit ${UNIT[s.offers.units[a.index]].name} (${UNIT[s.offers.units[a.index]].cost})${a.disband !== undefined ? `, disbanding ${UNIT[p.units[a.disband].id].name}` : ''}`;
     case 'buy': return a.item === 'artifact' ? 'Buy an Artifact (12)' : a.item === 'spell' ? `Buy ${CARDS[s.offers.spells[a.index!]].name} (7 + ${payText(a.payment!)})` : `Buy ${CARDS[s.offers.advanced[a.index!]].name} (6)`;
     case 'claim': {

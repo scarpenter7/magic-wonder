@@ -154,12 +154,13 @@ function interactionActions(state: GameState, p: Player, hex: Hex): Action[] {
   const hurt = p.hand.includes(WOUND) || p.units.some((u) => u.wounds > 0);
   if (healing !== null && hurt && influence >= healing) actions.push({ type: 'buyHealing' });
 
-  const icon = recruitSite(hex, p);
+  const icon = p.noRecruit ? null : recruitSite(hex, p);
+  const discount = p.recruitDiscount?.amount ?? 0;
   if (icon) {
     const seen = new Set<string>();
     state.offers.units.forEach((id, index) => {
       const unit = UNIT[id];
-      if (seen.has(id) || unit.cost > influence) return;
+      if (seen.has(id) || Math.max(0, unit.cost - discount) > influence) return;
       if (icon !== 'any' && !unit.recruitAt.includes(icon as never)) return;
       seen.add(id);
       if (p.units.length < commandTokens(p)) actions.push({ type: 'recruit', index });
@@ -441,6 +442,15 @@ export function legalActions(state: GameState): Action[] {
     actions.push({ type: 'move', q, r });
   }
   for (const [i, j] of exploreTargets(state, p)) actions.push({ type: 'explore', i, j });
+  // Savage Harvesting: straight after a step, a coloured card may be traded for a crystal.
+  if (p.harvest > 0 && p.harvestReady) {
+    const seen = new Set<string>();
+    p.hand.forEach((cardId, handIndex) => {
+      if (!CARDS[cardId].color || seen.has(cardId)) return;
+      seen.add(cardId);
+      actions.push({ type: 'harvest', handIndex });
+    });
+  }
   for (const targets of subsets(adjacentEnemies(state, p.q, p.r))) actions.push({ type: 'challenge', targets });
 
   if (mayEnd) actions.push({ type: 'endTurn' });
@@ -717,6 +727,9 @@ function beginEndOfTurn(state: GameState, p: Player, rng: Rng): void {
   p.diceUsed = p.extraDice = p.cardsUsed = p.actionsTaken = 0;
   p.rested = p.actionDone = p.interacted = p.plundered = false;
   p.terrain = { set: {}, reduce: [] };
+  p.moveBonus = p.recruitDiscount = null;
+  p.harvest = 0;
+  p.harvestReady = p.noRecruit = false;
   p.unitsResistAll = p.diceLocked = p.goldAnytime = false;
   p.recruitFame = p.recruitReputation = 0;
   p.sidewaysBoost = null;
@@ -932,10 +945,23 @@ export function applyAction(prev: GameState, action: Action): ApplyResult {
         if (p.sidewaysBoost.noDiceValue && p.diceUsed === 0) p.diceLocked = true;
         p.sidewaysBoost = null;
       }
+      // Tirelessness: a later card that gives Move gives 1 more.
+      if (p.moveBonus && action.ops.some((o) => o.op === 'move')) {
+        p.movePoints++;
+        if (!p.moveBonus.persistent) p.moveBonus = null;
+      }
       applyOps(state, p, action.ops);
       p.cardsUsed++;
       p.actionsTaken++;
       irreversible = action.ops.some((o) => RANDOM_OPS.has(o.op));
+      break;
+    }
+    case 'harvest': {
+      const [cardId] = p.hand.splice(action.handIndex, 1);
+      p.discard.push(cardId);
+      applyOps(state, p, [{ op: 'crystal', color: CARDS[cardId].color! }]);
+      p.harvest--;
+      p.harvestReady = false;
       break;
     }
     case 'useUnit': {
@@ -949,7 +975,7 @@ export function applyAction(prev: GameState, action: Action): ApplyResult {
     }
     case 'useSkill': {
       const s = p.skills.find((x) => x.id === action.skill)!;
-      if (SKILL[s.id].frequency === 'round') s.flipped = true;
+      if (SKILL[s.id].frequency !== 'turn') s.flipped = true;
       s.usedThisTurn = true;
       applyOps(state, p, action.ops);
       irreversible = action.ops.some((o) => RANDOM_OPS.has(o.op));
@@ -979,6 +1005,8 @@ export function applyAction(prev: GameState, action: Action): ApplyResult {
       const before = adjacentEnemies(state, p.q, p.r);
       const [fromQ, fromR] = [p.q, p.r];
       p.movePoints -= terrainCost(state, p, state.hexes[key(action.q, action.r)].terrain)!;
+      p.terrain.once = null;
+      p.harvestReady = p.harvest > 0;
       p.q = action.q;
       p.r = action.r;
       p.actionsTaken++;
@@ -1069,7 +1097,10 @@ export function applyAction(prev: GameState, action: Action): ApplyResult {
     case 'recruit': {
       const hex = state.hexes[key(p.q, p.r)];
       const [id] = state.offers.units.splice(action.index, 1);
-      interact(p, hex, UNIT[id].cost);
+      // Ruthless Coercion: the first recruit is cheaper, at a cost in Reputation.
+      interact(p, hex, Math.max(0, UNIT[id].cost - (p.recruitDiscount?.amount ?? 0)));
+      if (p.recruitDiscount) changeReputation(p, p.recruitDiscount.reputation);
+      p.recruitDiscount = null;
       if (action.disband !== undefined) p.units.splice(action.disband, 1);
       p.units.push({ id, spent: false, wounds: 0, damaged: false });
       // Heroic Tale: Fame and Reputation for each Unit recruited this turn.

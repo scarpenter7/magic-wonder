@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ADVANCED_ACTIONS, ARTIFACTS, BASIC_COLORS, CITY_GARRISON, RUIN_TOKENS, SPELLS, UNITS, CORE_TILES, SKILLS, COUNTRYSIDE_TILES, ENEMIES, Game, START_TILE_A, Rng, applyAction, commandTokens, createGame, deckFor, scoreGame, BASIC_DECK, levelFor, reputationModifier, currentPlayerId, legalActions, viewFor,
+  ADVANCED_ACTIONS, ARTIFACTS, HEROES, SKILL_EFFECTS, enemyAttack, BASIC_COLORS, CITY_GARRISON, RUIN_TOKENS, SPELLS, UNITS, CORE_TILES, SKILLS, COUNTRYSIDE_TILES, ENEMIES, Game, START_TILE_A, Rng, applyAction, commandTokens, createGame, deckFor, scoreGame, BASIC_DECK, levelFor, reputationModifier, currentPlayerId, legalActions, viewFor,
   type Action, type GameState,
 } from '../src/engine';
 
@@ -658,7 +658,7 @@ describe('sites', () => {
 });
 
 describe('hero cards', () => {
-  it('each hero swaps one basic card for their own', () => {
+  it('each base hero swaps one basic card for their own', () => {
     expect(deckFor('Tovak').sort()).toEqual([...BASIC_DECK.filter((c) => c !== 'determination'), 'cold-toughness'].sort());
     expect(deckFor('Arythea').filter((c) => c === 'rage').length).toBe(1);
     expect(deckFor('Goldyx')).toContain('will-focus');
@@ -712,6 +712,153 @@ describe('hero cards', () => {
     s = applyAction(s, { type: 'buyHealing' }).state;
     s = applyAction(s, { type: 'endTurn' }).state;
     expect(s.players[id].fame).toBe(1);
+  });
+});
+
+describe('expansion heroes', () => {
+  const three = (seed = 7): GameState =>
+    createGame({ seed, players: ['Wolfhawk', 'Krang', 'Braevalar'].map((hero) => ({ name: hero, hero, controller: 'ai' as const })) });
+  const solo = (hand: string[]) => {
+    const s = intoTurns(twoPlayers());
+    const p = s.players[currentPlayerId(s)!];
+    p.hand = hand;
+    s.source.forEach((d) => (d.color = 'black'));
+    return { s, id: p.id };
+  };
+
+  it('all seven heroes can be chosen, and the three newcomers swap two basic cards each', () => {
+    expect(HEROES).toEqual(['Arythea', 'Tovak', 'Goldyx', 'Norowas', 'Wolfhawk', 'Krang', 'Braevalar']);
+    const swaps: Record<string, [string[], string[]]> = {
+      Wolfhawk: [['swiftness', 'stamina'], ['swift-reflexes', 'tirelessness']],
+      Krang: [['march', 'threaten'], ['savage-harvesting', 'ruthless-coercion']],
+      Braevalar: [['march', 'stamina'], ['one-with-the-land', 'druidic-paths']],
+    };
+    for (const [hero, [out, into]] of Object.entries(swaps)) {
+      const deck = deckFor(hero);
+      expect(deck.length).toBe(16);
+      for (const c of into) expect(deck.filter((x) => x === c).length).toBe(1);
+      for (const c of out) expect(deck.filter((x) => x === c).length).toBe(BASIC_DECK.filter((x) => x === c).length - 1);
+      expect(SKILLS.filter((k) => k.hero === hero && SKILL_EFFECTS[k.id]).length).toBeGreaterThanOrEqual(6);
+    }
+    for (const p of three().players) expect([...p.deck, ...p.hand].sort()).toEqual(deckFor(p.hero).sort());
+  });
+
+  it('Swift Reflexes can weaken an enemy attack instead of moving or shooting', () => {
+    let s = fight('prowlers', ['swift-reflexes']);
+    expect(legalActions(s).some((a) => a.type === 'playCard' && a.ops.some((o) => o.op === 'attack' && o.kind === 'ranged' && o.n === 1))).toBe(true);
+    s = skipTo(s, 'block');
+    const before = enemyAttack(s.combat!.enemies[0])!.value;
+    s = play(s, (a) => a.type === 'playCard' && a.ops.some((o) => o.op === 'enemy' && o.attack === -1));
+    expect(enemyAttack(s.combat!.enemies[0])!.value).toBe(before - 1);
+  });
+
+  it('Tirelessness adds 1 to the next Move card, or to every other one when powered', () => {
+    let { s, id } = solo(['tirelessness', 'march', 'stamina']);
+    s = play(s, card(0, 'basic'));
+    s = play(s, card(0, 'basic'));
+    expect(s.players[id].movePoints).toBe(5);
+    s = play(s, card(0, 'basic'));
+    expect(s.players[id].movePoints).toBe(7);
+
+    ({ s, id } = solo(['tirelessness', 'march', 'stamina', 'rage']));
+    s.players[id].tokens.blue = 1;
+    s = play(s, card(0, 'strong'));
+    s = play(s, card(0, 'basic'));
+    s = play(s, card(0, 'basic'));
+    expect(s.players[id].movePoints).toBe(10);
+    s = play(s, card(0, 'sidewaysMove'));
+    expect(s.players[id].movePoints).toBe(12);
+  });
+
+  it('Savage Harvesting trades a card for a crystal of its colour after a step', () => {
+    let { s, id } = solo(['savage-harvesting', 'rage', 'wound']);
+    s = play(s, card(0, 'basic'));
+    expect(legalActions(s).some((a) => a.type === 'harvest')).toBe(false);
+    s = play(s, (a) => a.type === 'move');
+    expect(legalActions(s).filter((a) => a.type === 'harvest')).toEqual([{ type: 'harvest', handIndex: 0 }]);
+    s = applyAction(s, { type: 'harvest', handIndex: 0 }).state;
+    expect(s.players[id].crystals.red).toBe(1);
+    expect(s.players[id].hand).toEqual(['wound']);
+    expect(s.players[id].discard).toContain('rage');
+    expect(legalActions(s).some((a) => a.type === 'harvest')).toBe(false);
+  });
+
+  it('Ruthless Coercion makes a recruit cheaper at a cost in Reputation, or readies Units', () => {
+    let { s, id } = atSite({ site: 'village' }, true);
+    s.offers.units = ['peasants'];
+    s.players[id].hand = ['ruthless-coercion'];
+    expect(legalActions(s).some((a) => a.type === 'recruit')).toBe(false);
+    s = play(s, card(0, 'basic'));
+    s = applyAction(s, { type: 'recruit', index: 0 }).state;
+    expect([s.players[id].influencePoints, s.players[id].reputation]).toEqual([0, -1]);
+
+    ({ s, id } = atSite({ site: 'village' }, true));
+    Object.assign(s.players[id], { hand: ['ruthless-coercion'], units: [{ id: 'peasants', spent: true, wounds: 0, damaged: false }] });
+    s.players[id].tokens.red = 1;
+    s.source.forEach((d) => (d.color = 'black'));
+    const strong = legalActions(s).filter(card(0, 'strong')) as any[];
+    expect(strong.length).toBe(2);
+    s = applyAction(s, strong.find((a) => a.ops.some((o: any) => o.op === 'readyUnit'))).state;
+    expect([s.players[id].influencePoints, s.players[id].reputation, s.players[id].units[0].spent]).toEqual([4, -1, false]);
+  });
+
+  it('One With the Land blocks with the Move cost of the ground underfoot', () => {
+    let s = fight('prowlers', ['one-with-the-land']);
+    s.hexes[`${me(s).q},${me(s).r}`].terrain = 'hills';
+    me(s).tokens.green = 1;
+    s.source.forEach((d) => (d.color = 'black'));
+    s = skipTo(s, 'block');
+    expect(legalActions(s).some((a) => a.type === 'playCard' && a.mode === 'basic' && a.ops.some((o) => o.op === 'block' && o.n === 2))).toBe(true);
+    s = play(s, card(0, 'strong'));
+    expect(s.combat!.points.block.fire).toBe(3);
+  });
+
+  it('Druidic Paths makes the next space, or one kind of terrain, cheaper', () => {
+    let { s, id } = solo(['druidic-paths']);
+    Object.assign(s.hexes['1,0'], { terrain: 'forest', site: undefined });
+    s = play(s, card(0, 'basic'));
+    s = applyAction(s, { type: 'move', q: 1, r: 0 }).state;
+    expect(s.players[id].movePoints).toBe(0);
+    expect(s.players[id].terrain.once).toBeNull();
+
+    ({ s, id } = solo(['druidic-paths']));
+    Object.assign(s.hexes['1,0'], { terrain: 'forest', site: undefined });
+    s.players[id].tokens.blue = 1;
+    expect(legalActions(s).filter(card(0, 'strong')).length).toBe(6);
+    s = play(s, (a) => card(0, 'strong')(a) && a.type === 'playCard' && a.ops.some((o) => o.op === 'terrain' && o.reduce?.terrains[0] === 'forest'));
+    s = applyAction(s, { type: 'move', q: 1, r: 0 }).state;
+    expect(s.players[id].movePoints).toBe(2);
+  });
+
+  it('their skills run: a taunt, a curse and a storm of mana', () => {
+    let s = skipTo(fight('prowlers', []), 'block');
+    me(s).skills = ['wolfhawk-taunt', 'krang-curse', 'braevalar-thunderstorm'].map((id) => ({ id, flipped: false, usedThisTurn: false }));
+    const base = enemyAttack(s.combat!.enemies[0])!.value;
+    s = play(s, (a) => a.type === 'useSkill' && a.skill === 'wolfhawk-taunt' && a.ops.some((o) => o.op === 'enemy' && o.attack === 2));
+    expect(enemyAttack(s.combat!.enemies[0])!.value).toBe(base + 2);
+    s = play(s, (a) => a.type === 'useSkill' && a.skill === 'krang-curse' && a.ops.some((o) => o.op === 'enemy' && o.attack === -1));
+    expect(enemyAttack(s.combat!.enemies[0])!.value).toBe(base + 1);
+    s = play(s, (a) => a.type === 'useSkill' && a.skill === 'braevalar-thunderstorm' && a.ops.filter((o) => o.op === 'token' && o.color === 'green').length === 2);
+    expect(me(s).tokens.green).toBe(2);
+  });
+
+  it('random players finish games as the new heroes with rules intact', () => {
+    for (let seed = 1; seed <= 6; seed++) {
+      let s = three(seed);
+      const bot = new Rng({ rngState: seed * 77 });
+      let steps = 0;
+      while (s.phase !== 'gameOver') {
+        const legal = legalActions(s);
+        expect(legal.length).toBeGreaterThan(0);
+        s = applyAction(s, bot.pick(legal)).state;
+        for (const p of s.players) {
+          expect(p.movePoints).toBeGreaterThanOrEqual(0);
+          expect(Object.values(p.crystals).every((n) => n >= 0 && n <= 3)).toBe(true);
+        }
+        if (++steps > 200000) throw new Error('game did not terminate');
+      }
+      expect(scoreGame(s).length).toBe(3);
+    }
   });
 });
 

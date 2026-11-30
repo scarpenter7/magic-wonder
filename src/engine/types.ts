@@ -41,7 +41,7 @@ export type Effect =
   | { kind: 'readyUnit'; maxLevel: number }
   | { kind: 'healUnit' }
   /** Affect one enemy in the current fight. */
-  | { kind: 'enemy'; noAttack?: boolean; armor?: number; fortifiedArmor?: number; armorPerResistance?: boolean; loseFort?: boolean; loseRes?: boolean; destroy?: boolean; unfortifiedOnly?: boolean }
+  | { kind: 'enemy'; noAttack?: boolean; attack?: number; armor?: number; fortifiedArmor?: number; armorPerResistance?: boolean; loseFort?: boolean; loseRes?: boolean; destroy?: boolean; unfortifiedOnly?: boolean }
   | { kind: 'enemies'; armor?: number; fortifiedArmor?: number; loseFort?: boolean; loseRes?: boolean; ignoreSiteFort?: boolean }
   | { kind: 'influencePerWound'; base: number; per: number }
   /** An attack or block that grows by `bonus` for each enemy faced. */
@@ -61,6 +61,19 @@ export type Effect =
   | { kind: 'woundDraw' }
   | { kind: 'ifLeastFame'; effect: Effect }
   | { kind: 'goldAnytime' }
+  /** The next card that gives Move (or every other one, if persistent) gives 1 more. */
+  | { kind: 'moveBonus'; persistent: boolean }
+  /** After moving a space, a card may be discarded for a crystal of its colour: once, or after every step. */
+  | { kind: 'harvest'; charges: number }
+  /** Influence 6 and Reputation -1; level I and II Units may be readied at once for 2 Influence per level. */
+  | { kind: 'coercion' }
+  | { kind: 'recruitDiscount'; amount: number; reputation: number }
+  /** Block equal to the move cost of the hero's space: Fire by day, Ice at night. */
+  | { kind: 'landBlock' }
+  /** The next space entered costs less, or (chosen) every space of one terrain type does. */
+  | { kind: 'terrainOnce'; by: number; min: number }
+  | { kind: 'terrainChoice'; by: number; min: number }
+  | { kind: 'noRecruit' }
   /** The next card played sideways is worth more. */
   | { kind: 'sideways'; value: number; advancedValue?: number; noDiceValue?: number }
   | { kind: 'heal'; amount: number; forest?: number; optional?: boolean }
@@ -124,7 +137,7 @@ export type Op =
   | { op: 'terrain'; set?: Partial<Record<Terrain, number>>; reduce?: { terrains: Terrain[]; by: number; min: number } }
   | { op: 'readyUnit'; unit: number }
   | { op: 'healUnit'; unit: number }
-  | { op: 'enemy'; target: number; noAttack?: boolean; armor?: number; loseFort?: boolean; loseRes?: boolean; destroy?: boolean }
+  | { op: 'enemy'; target: number; noAttack?: boolean; attack?: number; armor?: number; loseFort?: boolean; loseRes?: boolean; destroy?: boolean }
   | { op: 'enemies'; armor?: number; fortifiedArmor?: number; loseFort?: boolean; loseRes?: boolean; ignoreSiteFort?: boolean }
   | { op: 'fame'; n: number }
   | { op: 'rollWound' }
@@ -136,6 +149,11 @@ export type Op =
   | { op: 'recruitBonus'; fame: number; reputation: number }
   | { op: 'woundDraw' }
   | { op: 'goldAnytime' }
+  | { op: 'moveBonus'; persistent: boolean }
+  | { op: 'harvest'; charges: number }
+  | { op: 'recruitDiscount'; amount: number; reputation: number }
+  | { op: 'terrainOnce'; by: number; min: number }
+  | { op: 'noRecruit' }
   | { op: 'sideways'; value: number; advancedValue?: number; noDiceValue?: number };
 
 export type AttackKind = 'melee' | 'ranged' | 'siege';
@@ -171,6 +189,8 @@ export type Action =
   | { type: 'useSkill'; skill: string; ops: Op[] }
   /** Spend banked Healing points on a wounded Unit. */
   | { type: 'healUnit'; unit: number }
+  /** Savage Harvesting: discard a card just after moving for a crystal of its colour. */
+  | { type: 'harvest'; handIndex: number }
   /** Recruit from the Unit offer, disbanding a Unit first when at the command limit. */
   | { type: 'recruit'; index: number; disband?: number }
   | { type: 'buy'; item: 'spell' | 'advancedAction' | 'artifact'; index?: number; payment?: Payment }
@@ -297,7 +317,12 @@ export interface Player {
   /** Healing left over after Wounds in hand, spendable on Units this turn. */
   healPoints: number;
   /** This turn's changes to terrain costs. */
-  terrain: { set: Partial<Record<Terrain, number>>; reduce: { terrains: Terrain[]; by: number; min: number }[] };
+  terrain: { set: Partial<Record<Terrain, number>>; reduce: { terrains: Terrain[]; by: number; min: number }[]; once?: { by: number; min: number } | null };
+  moveBonus: { persistent: boolean } | null;
+  harvest: number;
+  harvestReady: boolean;
+  recruitDiscount: { amount: number; reputation: number } | null;
+  noRecruit: boolean;
   unitsResistAll: boolean;
   /** Fame and Reputation gained for each Unit recruited this turn. */
   recruitFame: number;

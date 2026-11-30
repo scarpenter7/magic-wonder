@@ -64,6 +64,37 @@ export const CARDS: Record<string, CardDef> = Object.fromEntries(
         basic: { kind: 'all', effects: [{ kind: 'influence', amount: 2 }, { kind: 'courtesy', reputation: false }] },
         strong: { kind: 'all', effects: [{ kind: 'influence', amount: 4 }, { kind: 'courtesy', reputation: true }] },
       },
+      // Expansion heroes' cards.
+      {
+        id: 'swift-reflexes', name: 'Swift Reflexes', color: 'white',
+        basic: { kind: 'choice', options: [{ kind: 'move', amount: 2 }, { kind: 'attack', amount: 1, ranged: true }, { kind: 'enemy', attack: -1 }] },
+        strong: { kind: 'choice', options: [{ kind: 'move', amount: 4 }, { kind: 'attack', amount: 3, ranged: true }, { kind: 'enemy', attack: -2 }] },
+      },
+      {
+        id: 'tirelessness', name: 'Tirelessness', color: 'blue',
+        basic: { kind: 'all', effects: [{ kind: 'move', amount: 2 }, { kind: 'moveBonus', persistent: false }] },
+        strong: { kind: 'all', effects: [{ kind: 'move', amount: 4 }, { kind: 'moveBonus', persistent: true }] },
+      },
+      {
+        id: 'savage-harvesting', name: 'Savage Harvesting', color: 'green',
+        basic: { kind: 'all', effects: [{ kind: 'move', amount: 2 }, { kind: 'harvest', charges: 1 }] },
+        strong: { kind: 'all', effects: [{ kind: 'move', amount: 4 }, { kind: 'harvest', charges: 99 }] },
+      },
+      {
+        id: 'ruthless-coercion', name: 'Ruthless Coercion', color: 'red',
+        basic: { kind: 'all', effects: [{ kind: 'influence', amount: 2 }, { kind: 'recruitDiscount', amount: 2, reputation: -1 }] },
+        strong: { kind: 'coercion' },
+      },
+      {
+        id: 'one-with-the-land', name: 'One With the Land', color: 'green',
+        basic: { kind: 'choice', options: [{ kind: 'move', amount: 2 }, { kind: 'heal', amount: 1 }, { kind: 'block', amount: 2 }] },
+        strong: { kind: 'choice', options: [{ kind: 'move', amount: 4 }, { kind: 'heal', amount: 2 }, { kind: 'landBlock' }] },
+      },
+      {
+        id: 'druidic-paths', name: 'Druidic Paths', color: 'blue',
+        basic: { kind: 'all', effects: [{ kind: 'move', amount: 2 }, { kind: 'terrainOnce', by: 1, min: 2 }] },
+        strong: { kind: 'all', effects: [{ kind: 'move', amount: 4 }, { kind: 'terrainChoice', by: 1, min: 2 }] },
+      },
       { id: WOUND, name: 'Wound', color: null, basic: { kind: 'unimplemented', note: 'wound' }, strong: { kind: 'unimplemented', note: 'wound' } },
     ] as CardDef[]
   ).concat(EXTRA_CARDS).map((c) => [c.id, c]),
@@ -75,20 +106,23 @@ export const BASIC_DECK: string[] = [
   'tranquility', 'promise', 'threaten', 'crystallize', 'mana-draw', 'concentration', 'improvisation',
 ];
 
-export const HEROES = ['Arythea', 'Tovak', 'Goldyx', 'Norowas'];
+/** The four base-game heroes, then the three from the expansions. */
+export const HEROES = ['Arythea', 'Tovak', 'Goldyx', 'Norowas', 'Wolfhawk', 'Krang', 'Braevalar'];
 
-/** Each hero swaps one basic card for a card of their own: [replaced, replacement]. */
-export const HERO_CARD: Record<string, [string, string]> = {
-  Arythea: ['rage', 'battle-versatility'],
-  Tovak: ['determination', 'cold-toughness'],
-  Goldyx: ['concentration', 'will-focus'],
-  Norowas: ['promise', 'noble-manners'],
+/** Each hero swaps basic cards for cards of their own: [replaced, replacement] pairs. */
+export const HERO_CARDS: Record<string, [string, string][]> = {
+  Arythea: [['rage', 'battle-versatility']],
+  Tovak: [['determination', 'cold-toughness']],
+  Goldyx: [['concentration', 'will-focus']],
+  Norowas: [['promise', 'noble-manners']],
+  Wolfhawk: [['swiftness', 'swift-reflexes'], ['stamina', 'tirelessness']],
+  Krang: [['march', 'savage-harvesting'], ['threaten', 'ruthless-coercion']],
+  Braevalar: [['march', 'one-with-the-land'], ['stamina', 'druidic-paths']],
 };
 
 export function deckFor(hero: string): string[] {
   const deck = [...BASIC_DECK];
-  const swap = HERO_CARD[hero];
-  if (swap) deck[deck.indexOf(swap[0])] = swap[1];
+  for (const [from, to] of HERO_CARDS[hero] ?? []) deck[deck.indexOf(from)] = to;
   return deck;
 }
 

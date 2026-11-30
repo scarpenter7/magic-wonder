@@ -1,4 +1,4 @@
-import { CARDS, MAX_CRYSTALS, WOUND } from './content';
+import { CARDS, MAX_CRYSTALS, WOUND, moveCost } from './content';
 import type { Element, EnemyAbility, EnemyDef } from './enemies';
 import { key } from './hex';
 import { Rng } from './rng';
@@ -20,7 +20,7 @@ export const enemyResists = (e: CombatEnemy): EnemyDef['resistances'] => (e.lose
 export const enemyAbilities = (e: CombatEnemy): EnemyAbility[] => [...attackerDef(e).abilities, ...e.extraAbilities];
 export function enemyAttack(e: CombatEnemy): { value: number; element: Element } | null {
   const a = attackerDef(e).attack;
-  return a ? { value: a.value + e.attackBonus, element: a.element } : null;
+  return a ? { value: Math.max(0, a.value + e.attackBonus), element: a.element } : null;
 }
 /** Walls and a fortified enemy each count as one layer of fortification. */
 export function fortLayers(c: Combat, e: CombatEnemy): number {
@@ -172,6 +172,32 @@ export function resolutions(state: GameState, p: Player, effect: Effect): Op[][]
     case 'rollCrystals': return [[{ op: 'rollCrystals', n: effect.rolls }]];
     case 'unitsResistAll': return [[{ op: 'unitsResistAll' }]];
     case 'goldAnytime': return [[{ op: 'goldAnytime' }]];
+    case 'moveBonus': return phase ? [] : [[{ op: 'moveBonus', persistent: effect.persistent }]];
+    case 'harvest': return phase ? [] : [[{ op: 'harvest', charges: effect.charges }]];
+    case 'recruitDiscount': return [[{ op: 'recruitDiscount', amount: effect.amount, reputation: effect.reputation }]];
+    case 'noRecruit': return [[{ op: 'noRecruit' }]];
+    case 'terrainOnce': return phase ? [] : [[{ op: 'terrainOnce', by: effect.by, min: effect.min }]];
+    case 'terrainChoice':
+      return phase ? [] : (['plains', 'hills', 'forest', 'wasteland', 'desert', 'swamp'] as const).map((t) => [{ op: 'terrain', reduce: { terrains: [t], by: effect.by, min: effect.min } } as Op]);
+    case 'landBlock': {
+      if (phase !== 'block') return [];
+      const terrain = state.hexes[key(p.q, p.r)].terrain;
+      const n = terrain === 'mountain' ? 5 : terrain === 'lake' ? 2 : moveCost(terrain, state.time)!;
+      return [[{ op: 'block', n, element: state.time === 'day' ? 'fire' : 'ice' }]];
+    }
+    case 'coercion': {
+      if (phase) return [];
+      // Ready any set of spent level I and II Units that 6 Influence covers, at 2 per level.
+      const spent = p.units.map((u, i) => ({ i, level: UNIT[u.id].level, spent: u.spent })).filter((u) => u.spent && u.level <= 2);
+      const out: Op[][] = [];
+      for (let mask = 0; mask < 1 << spent.length; mask++) {
+        const chosen = spent.filter((_, k) => mask & (1 << k));
+        const cost = chosen.reduce((n, u) => n + 2 * u.level, 0);
+        if (cost > 6) continue;
+        out.push([{ op: 'influence', n: 6 - cost }, { op: 'reputation', n: -1 }, ...chosen.map((u) => ({ op: 'readyUnit', unit: u.i }) as Op)]);
+      }
+      return out;
+    }
     case 'recruitBonus': return [[{ op: 'recruitBonus', fame: effect.fame, reputation: effect.reputation }]];
     case 'terrain': return phase ? [] : [[{ op: 'terrain', ...(effect.set ? { set: effect.set } : {}), ...(effect.reduce ? { reduce: effect.reduce } : {}) }]];
     case 'sideways': {
@@ -221,18 +247,18 @@ export function resolutions(state: GameState, p: Player, effect: Effect): Op[][]
     case 'enemy': {
       if (!c || phase === 'damage') return [];
       if (effect.destroy && phase !== 'attack') return [];
-      if (effect.noAttack && phase === 'attack') return [];
+      if ((effect.noAttack || effect.attack) && phase === 'attack') return [];
       const out: Op[][] = [];
       for (const target of standing(c)) {
         const e = c.enemies[target];
         const fortified = fortLayers(c, e) > 0;
         if (effect.unfortifiedOnly && fortified) continue;
-        if (effect.noAttack && (!enemyAttack(e) || e.noAttack || e.blocked)) continue;
+        if ((effect.noAttack || effect.attack) && (!enemyAttack(e) || e.noAttack || e.blocked)) continue;
         const armor = effect.armorPerResistance ? -enemyResists(e).length : fortified && effect.fortifiedArmor ? effect.fortifiedArmor : effect.armor;
         if (effect.armorPerResistance && !armor) continue;
         out.push([{
           op: 'enemy', target,
-          ...(effect.noAttack ? { noAttack: true } : {}), ...(armor ? { armor } : {}),
+          ...(effect.noAttack ? { noAttack: true } : {}), ...(effect.attack ? { attack: effect.attack } : {}), ...(armor ? { armor } : {}),
           ...(effect.loseFort ? { loseFort: true } : {}), ...(effect.loseRes ? { loseRes: true } : {}),
           ...(effect.destroy ? { destroy: true } : {}),
         }]);
@@ -448,6 +474,11 @@ export function applyOps(state: GameState, p: Player, ops: Op[], preview = false
         break;
       case 'unitsResistAll': p.unitsResistAll = true; break;
       case 'goldAnytime': p.goldAnytime = true; break;
+      case 'moveBonus': p.moveBonus = { persistent: o.persistent }; break;
+      case 'harvest': p.harvest = o.charges; break;
+      case 'recruitDiscount': p.recruitDiscount = { amount: o.amount, reputation: o.reputation }; break;
+      case 'noRecruit': p.noRecruit = true; break;
+      case 'terrainOnce': p.terrain.once = { by: o.by, min: o.min }; break;
       case 'recruitBonus':
         p.recruitFame += o.fame;
         p.recruitReputation += o.reputation;
@@ -477,6 +508,7 @@ export function applyOps(state: GameState, p: Player, ops: Op[], preview = false
         if (o.loseRes) e.loseRes = true;
         if (o.destroy) e.defeated = true;
         e.armorMod += o.armor ?? 0;
+        e.attackBonus += o.attack ?? 0;
         break;
       }
       case 'enemies':

@@ -179,4 +179,35 @@ export const SKILL_EFFECTS: Record<string, Effect> = {
   'norowas-leaves-in-the-wind': all(crystal('green'), token('white')),
   'norowas-whispers-in-the-treetops': all(crystal('white'), token('green')),
   'norowas-motivation': motivation('white'),
+  // Expansion heroes. PARTIAL marks a skill with only its main clause.
+  'wolfhawk-refreshing-bath': all({ kind: 'heal', amount: 1, optional: true }, crystal('blue')),
+  'wolfhawk-refreshing-breeze': all({ kind: 'heal', amount: 1, optional: true }, crystal('white')),
+  'wolfhawk-hawk-eyes': move(1), // PARTIAL: no cheaper exploring or far-sighted reveals
+  'wolfhawk-on-her-own': choice(inf(1), all(inf(3), { kind: 'noRecruit' })),
+  'wolfhawk-taunt': choice({ kind: 'enemy', attack: -1 }, { kind: 'enemy', attack: 2, armor: -2 }),
+  'wolfhawk-motivation': all({ kind: 'draw', amount: 2 }, { kind: 'ifLeastFame', effect: { kind: 'fame', amount: 1 } }),
+  'wolfhawk-wolf-s-howl': { kind: 'sideways', value: 4 }, // PARTIAL: no bonus for empty Command tokens, no penalty to rivals' Units
+  'krang-spirit-guides': choice(move(1), blk(1)),
+  'krang-battle-frenzy': atk(2), // PARTIAL: cannot be flipped for Attack 4
+  'krang-shamanic-ritual': anyToken, // PARTIAL: comes back each Round instead of costing an action
+  'krang-regenerate': { kind: 'payFor', options: {
+    red: all({ kind: 'heal', amount: 1 }, { kind: 'draw', amount: 1 }),
+    blue: all({ kind: 'heal', amount: 1 }, { kind: 'ifLeastFame', effect: { kind: 'draw', amount: 1 } }),
+    green: all({ kind: 'heal', amount: 1 }, { kind: 'ifLeastFame', effect: { kind: 'draw', amount: 1 } }),
+    white: all({ kind: 'heal', amount: 1 }, { kind: 'ifLeastFame', effect: { kind: 'draw', amount: 1 } }),
+  } },
+  'krang-arcane-disguise': inf(2), // PARTIAL: cannot be flipped to ignore Reputation
+  'krang-curse': choice({ kind: 'enemy', attack: -1 }, { kind: 'enemy', armor: -1 }),
+  'braevalar-feral-allies': choice(atk(1), { kind: 'enemy', attack: -1 }), // PARTIAL: exploring is not cheaper
+  'braevalar-thunderstorm': all(token('green', 'blue'), token('green', 'white')),
+  'braevalar-lightning-storm': all(token('blue', 'green'), token('blue', 'red')),
+  'braevalar-beguile': inf(3), // PARTIAL: always 3, wherever the hero stands
+  'braevalar-forked-lightning': atk(1, { ranged: true, element: 'coldFire' }), // PARTIAL: one attack, not up to three
+  'braevalar-secret-ways': move(1), // PARTIAL: mountains and lakes stay closed
+  'braevalar-regenerate': { kind: 'payFor', options: {
+    green: all({ kind: 'heal', amount: 1 }, { kind: 'draw', amount: 1 }),
+    red: all({ kind: 'heal', amount: 1 }, { kind: 'ifLeastFame', effect: { kind: 'draw', amount: 1 } }),
+    blue: all({ kind: 'heal', amount: 1 }, { kind: 'ifLeastFame', effect: { kind: 'draw', amount: 1 } }),
+    white: all({ kind: 'heal', amount: 1 }, { kind: 'ifLeastFame', effect: { kind: 'draw', amount: 1 } }),
+  } },
 };

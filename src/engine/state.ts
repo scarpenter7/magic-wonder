@@ -41,6 +41,9 @@ export function terrainCost(state: GameState, p: Player, terrain: Terrain): numb
   let cost = p.terrain.set[terrain] ?? moveCost(terrain, state.time);
   if (cost === null) return null;
   for (const r of p.terrain.reduce) if (r.terrains.includes(terrain)) cost = Math.min(cost, Math.max(r.min, cost - r.by));
+  // Druidic Paths: the next space entered is cheaper.
+  const once = p.terrain.once;
+  if (once) cost = Math.min(cost, Math.max(once.min, cost - once.by));
   return cost;
 }
 
@@ -177,6 +180,7 @@ export function createGame(options: SetupOptions): GameState {
       interacted: false, plundered: false, pendingCrystals: 0, rewards: [],
       goldTokens: 0, blackTokens: 0, courtesyFame: 0, courtesyReputation: 0,
       units: [], healPoints: 0, terrain: { set: {}, reduce: [] }, unitsResistAll: false,
+      moveBonus: null, harvest: 0, harvestReady: false, recruitDiscount: null, noRecruit: false,
       recruitFame: 0, recruitReputation: 0, sidewaysBoost: null, diceLocked: false, goldAnytime: false,
       skills: [],
       // Only the skills the engine can run are dealt; the rest stay out of the game for now.

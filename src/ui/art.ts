@@ -73,6 +73,10 @@ const EMBLEM: Record<string, string> = {
   Tovak: '<path d="M-6-1 0-6 6-1 6 2 0-3-6 2ZM-6 5 0 0 6 5 6 8 0 3-6 8Z"/>',
   Goldyx: '<path d="M-6 5Q-6-5 6-6Q1-3 2 0Q-1 0-1 3Q-4 2-6 5Z"/>',
   Norowas: '<path d="M0-7Q6-2 0 7Q-6-2 0-7Z"/><path d="M0-5V6" stroke="var(--bg,#333)" stroke-width="1" fill="none"/>',
+  // A hawk in flight, a horned skull mask, and a bear's paw.
+  Wolfhawk: '<path d="M0-3Q-4-7-8-5Q-5-3-4 0Q-2-1 0 2Q2-1 4 0Q5-3 8-5Q4-7 0-3ZM-1.5 3H1.5L0 7Z"/>',
+  Krang: '<path d="M-7-7Q-6-2-3-2V-4Q-5-4-7-7ZM7-7Q6-2 3-2V-4Q5-4 7-7ZM-4-3H4Q5 2 2 4V7H-2V4Q-5 2-4-3Z"/><path d="M-2.6-.8H-.8V1H-2.6ZM.8-.8H2.6V1H.8Z" fill="var(--bg,#333)"/>',
+  Braevalar: '<circle cx="-4.6" cy="-2.2" r="1.7"/><circle cx="-1.6" cy="-5" r="1.8"/><circle cx="1.9" cy="-5" r="1.8"/><circle cx="4.8" cy="-2.2" r="1.7"/><path d="M0-1.5Q5-1 5 3.5Q5 7 2 6.2Q0 5.6-2 6.2Q-5 7-5 3.5Q-5-1 0-1.5Z"/>',
 };
 const STAR = '<path d="M0-7 2-2 7-2 3 1 4.5 6 0 3-4.5 6-3 1-7-2-2-2Z"/>';
 

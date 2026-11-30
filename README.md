@@ -27,7 +27,7 @@ npm run typecheck
 
 ## What is in the game
 
-- **Core:** setup for 1-4 heroes, deed decks with each hero's own starting card, mana source and crystals, day and night, all twelve tactics, rounds and turn order, undo, per-player hidden-information views
+- **Core:** setup for 1-4 heroes chosen from all seven (Arythea, Tovak, Goldyx, Norowas, plus Wolfhawk, Krang and Braevalar from the expansions), deed decks with each hero's own starting cards, mana source and crystals, day and night, all twelve tactics, rounds and turn order, undo, per-player hidden-information views
 - **Map:** the base-game tiles on a wedge map, movement with terrain costs and card effects that change them, exploring
 - **Combat:** ranged and siege, block, damage assignment and attack phases; enemy abilities and resistances; Wounds, knock-out, resting
 - **Sites:** rampaging enemies, keeps, mage towers, monster dens, spawning grounds, dungeons, tombs, ancient ruins, monasteries, villages, magical glades, crystal mines and cities
@@ -45,9 +45,9 @@ Not in the game yet:
 
 - Hero-versus-hero combat. A space another hero occupies cannot be entered, except the portal and conquered cities.
 - Cards left out of the decks because their effects are not modelled: 4 Advanced Actions (Into the Heat, Maximal Effect, Magic Talent, Training), 5 Spells (Space Bending, Wings of Wind, Call to Arms, Underground Travel, Meditation), 6 Artifacts (the four Banners, Sword of Justice, Book of Wisdom).
-- Skills left out of the Skill decks: the interactive ones and those needing rules above (for example Power of Pain, Polarization, Flight, Universal Power, Leadership, Bonds of Loyalty).
+- Skills left out of the Skill decks: the interactive ones and those needing rules above (for example Power of Pain, Polarization, Flight, Universal Power, Leadership, Bonds of Loyalty). Of the expansion heroes' skills, Wolfhawk has 7 of 10 in her deck, Krang 6 and Braevalar 7; the rest (Deadly Aim, Know Your Prey, Dueling, Battle Hardened, Puppet Master, Master of Chaos, Mana Suppression, Elemental Resistance, Shapeshift, Nature's Vengeance) wait for rules the engine lacks.
 - Advanced Actions sold at monasteries; adding an elite Unit to the offer at the White city.
-- Cooperative city assaults, the expansions, and scenarios other than Full Conquest.
+- Cooperative city assaults, the rest of the expansions (only their three heroes are in), and scenarios other than Full Conquest.
 
 Simplified:
 
@@ -61,6 +61,8 @@ Simplified:
 - Tile placement only checks the wedge shape, not the rule that a new tile must border two others.
 - End of turn draws straight up to the hand limit, without the option to discard cards first.
 - Rampaging enemies provoked by an assault join the fight; choosing to challenge extra ones is not offered.
+- Savage Harvesting's crystal is offered right after a step and lapses with the next one; an Artifact cannot be discarded for it.
+- Krang's Shamanic Ritual comes back each Round instead of costing an action to flip back.
 - Motivation skills can only be used on your own turn. The Right Moment is blocked once the end of the Round is announced.
 
 From recollection or small images, to be checked against the physical game:
@@ -68,6 +70,7 @@ From recollection or small images, to be checked against the physical game:
 - The colour of each Advanced Action and Spell, and which Unit abilities cost mana.
 - The reward on each ancient ruins token.
 - The Full Conquest city level (4).
+- Ruthless Coercion's numbers (basic: Influence 2, one Unit 2 cheaper for Reputation -1; strong: Influence 6, Reputation -1, ready level I-II Units for 2 Influence per level). The other five expansion hero cards come from web sources rather than the cards themselves.
 
 ## Next
 
