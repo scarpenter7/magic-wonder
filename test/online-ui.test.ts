@@ -1,0 +1,153 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { currentPlayerId } from '../src/engine';
+import { connect } from '../src/net/platform';
+import type { Entry } from '../src/net/protocol';
+import { Session } from '../src/net/session';
+import { Hub } from './fakeclaude';
+
+const click = (el: Element | null | undefined) => el!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+const choose = (el: Element | null, value: string) => { (el as HTMLSelectElement).value = value; el!.dispatchEvent(new Event('change', { bubbles: true })); };
+const text = () => document.getElementById('app')!.textContent!;
+
+describe('online play on screen', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '<div id="app"></div>';
+    vi.useFakeTimers();
+    vi.resetModules();
+    localStorage.clear();
+  });
+
+  /** A guest somewhere else, without a screen. */
+  async function elsewhere(hub: Hub, id: string) {
+    const net = (await connect(hub.viewer({ id, guest: true })))!;
+    const page = { net, session: null as Session | null, games: [] as import('../src/net/protocol').GameInfo[] };
+    net.watchGames((g) => { page.games = g; });
+    const hooks = { load() {}, changed() {}, apply(e: Entry) { const g = page.session!.game!; if (e.type === 'undo') g.undo(); else g.act(e); return 0; } };
+    return { page, hooks };
+  }
+
+  it('hosts a game from the setup screen, seats a guest, and plays their moves as they arrive', async () => {
+    const hub = new Hub();
+    (globalThis as { claude?: unknown }).claude = hub.viewer({ id: 'u_owner', level: 'admin' });
+    await import('../src/ui/main');
+    await vi.advanceTimersByTimeAsync(50);
+    expect(text()).toContain('To host a game');
+    // Two heroes: this screen's, and one for someone elsewhere.
+    choose(document.querySelector('[data-row="1"] .ctl'), 'remote');
+    choose(document.getElementById('rounds'), '2');
+    click(document.getElementById('start'));
+    await vi.advanceTimersByTimeAsync(100);
+    expect(text()).toContain('Online game');
+    expect(text()).toContain('open seat');
+
+    const { page, hooks } = await elsewhere(hub, 'u_friend');
+    await vi.advanceTimersByTimeAsync(100);
+    expect(page.games).toHaveLength(1);
+    page.session = Session.join(page.net, hooks, page.games[0], 'Robin');
+    page.session.take(1);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(text()).toContain('Robin');
+    expect(text()).toContain('2 here');
+
+    click(document.getElementById('go'));
+    await vi.advanceTimersByTimeAsync(300);
+    expect(document.querySelector('.onlinegame')).not.toBeNull();
+    const guest = page.session;
+    expect(guest.game).not.toBeNull();
+
+    // Both sides play: the host by clicking, the guest by sending actions. Each page must follow the other.
+    let seed = 3;
+    const rand = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+    let mine = 0;
+    let theirs = 0;
+    for (let step = 0; step < 4000 && !document.querySelector('#again'); step++) {
+      const g = guest.game!;
+      const pid = currentPlayerId(g.state);
+      if (pid !== null && guest.control(pid) === 'local' && guest.mayAct()) {
+        const legal = g.legal();
+        const rest = legal.filter((a) => a.type !== 'endTurn');
+        const a = (rest.length && rand(5) ? rest : legal)[rand((rest.length && rand(5) ? rest : legal).length)] ?? legal[0];
+        g.act(a);
+        guest.local(a);
+        theirs++;
+      } else {
+        const buttons = [...document.querySelectorAll<HTMLElement>('[data-act], [data-move], [data-explore]')];
+        const cards = [...document.querySelectorAll<HTMLElement>('.card:not(.dead)')];
+        const targets = [...buttons, ...(buttons.length < 3 ? cards : [])];
+        if (targets.length) { click(targets[rand(targets.length)]); mine++; }
+      }
+      await vi.advanceTimersByTimeAsync(120);
+    }
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(mine).toBeGreaterThan(20);
+    expect(theirs).toBeGreaterThan(20);
+    expect(document.querySelector('#again')).not.toBeNull();
+    expect(guest.game!.state.phase).toBe('gameOver');
+    expect(hub.errors).toEqual([]);
+    // Finishing as the host removes the game for everyone.
+    click(document.getElementById('again'));
+    await vi.advanceTimersByTimeAsync(500);
+    expect([...hub.docs.keys()]).toEqual([]);
+    expect(text()).toContain('No online games');
+  }, 120000);
+
+  it('shows a guest the games on offer, seats them, and lets them play their own hero only', async () => {
+    const hub = new Hub();
+    // The host is elsewhere this time, played without a screen.
+    const hostPage = hub.viewer({ id: 'u_owner', level: 'admin' });
+    const hostNet = (await connect(hostPage))!;
+    let host!: Session;
+    const hostHooks = { load() {}, changed() {}, apply(e: Entry) { if (e.type === 'undo') host.game!.undo(); else host.game!.act(e); return 0; } };
+    host = Session.host(hostNet, hostHooks, { seats: [{ hero: 'Krang', kind: 'local', who: null, name: '' }, { hero: 'Wolfhawk', kind: 'remote', who: null, name: '' }], seed: 4, rounds: 2 }, 'Sam');
+
+    (globalThis as { claude?: unknown }).claude = hub.viewer({ id: 'u_friend', guest: true });
+    await import('../src/ui/main');
+    await vi.advanceTimersByTimeAsync(200);
+    expect(text()).toContain("Sam's game");
+    expect(text()).toContain('When the owner of this page hosts a game');
+    expect(document.querySelector('option[value="remote"]')).toBeNull();
+    click([...document.querySelectorAll('button')].find((b) => b.textContent === 'Join as Wolfhawk'));
+    await vi.advanceTimersByTimeAsync(200);
+    expect(text()).toContain('You have a seat');
+    expect(host.info.seats[1].who).toBe('u_friend');
+    host.start();
+    await vi.advanceTimersByTimeAsync(300);
+    expect(document.querySelector('.onlinegame')).not.toBeNull();
+
+    const hostStep = () => {
+      const g = host.game!;
+      const pid = currentPlayerId(g.state);
+      if (pid === null || host.control(pid) !== 'local') return false;
+      const legal = g.legal();
+      const a = legal.find((x) => x.type !== 'endTurn') ?? legal[0];
+      g.act(a);
+      host.local(a);
+      return true;
+    };
+    // Until it is the guest's turn nothing on screen can be clicked; then their own hero's choices appear.
+    let waited = 0;
+    for (let i = 0; i < 300 && !document.querySelector('[data-act]'); i++) {
+      expect(document.querySelectorAll('[data-act], [data-move], [data-explore]').length).toBe(0);
+      if (hostStep()) waited++;
+      await vi.advanceTimersByTimeAsync(700);
+    }
+    expect(document.querySelectorAll('[data-act]').length).toBeGreaterThan(0);
+    expect(document.querySelector('.turn')!.textContent).toMatch(/Wolfhawk|Choose a tactic/);
+    const before = host.log.length;
+    click(document.querySelector('[data-act]'));
+    await vi.advanceTimersByTimeAsync(600);
+    expect(host.log.length).toBe(before + 1);
+    // The host leaves: the guest is told, and cannot act until they are back.
+    host.leave();
+    hub.close(hostPage);
+    await vi.advanceTimersByTimeAsync(600);
+    expect(document.querySelector('.onlinegame')!.textContent).toContain('The host is away');
+    expect(document.querySelectorAll('[data-act], [data-move], [data-explore]').length).toBe(0);
+    click(document.getElementById('quit'));
+    expect(text()).toContain('Rejoin as Wolfhawk');
+    expect(text()).toContain('host away');
+    expect(waited).toBeGreaterThan(0);
+    expect(hub.errors).toEqual([]);
+  }, 60000);
+});

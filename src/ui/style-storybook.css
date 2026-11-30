@@ -159,3 +159,10 @@ polygon.hex.spot { stroke: #fff; stroke-width: 4; outline: none; } .mapwrap g.sp
 @keyframes spotg { 0%, 100% { filter: drop-shadow(0 0 2px #ffd76a); } 50% { filter: drop-shadow(0 0 7px #fff) drop-shadow(0 0 3px #ffd76a); } }
 .coach { background: var(--grain), linear-gradient(#3a2c1df7, #261c12f7); border: 1px solid var(--accent); box-shadow: var(--frame), 0 8px 24px #000c; color: var(--ink); } .coach h3 { font-family: var(--serif); color: #f6e2ae; } .coach .do { color: var(--accent); }
 #tutorial { padding: 5px 11px; }
+
+/* Online play */
+.onlinebox { margin-top: 14px; padding-top: 10px; border-top: 1px solid #4d3b22; } .onlinebox h2 { margin: 0 0 4px; }
+.gamerow { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin: 7px 0; padding: 7px 10px; background: linear-gradient(90deg, #00000055, #00000022); border: 1px solid #4d3b22; border-radius: 8px; }
+.warn { color: #ffb9a8; border-left: 3px solid #b0452f; padding-left: 8px; margin: 8px 0; }
+.lobby .seatname { min-width: 150px; flex: 1; line-height: 1.35; } .lobby #rows .row { padding-right: 10px; }
+.onlinegame .seatrow { justify-content: space-between; margin-top: 4px; } .onlinegame select { font: inherit; font-size: 12.5px; padding: 2px 6px; border: 1px solid #9a7a40; border-radius: 4px; background: #17110b; color: var(--ink); max-width: 150px; }

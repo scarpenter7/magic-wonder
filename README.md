@@ -5,12 +5,13 @@ computer-controlled heroes, plus pass-and-play on one screen.
 
 ## Status
 
-Playable: a full competitive game for 2-4 heroes on one screen, any mix of human and AI players.
+Playable: a full competitive game for 2-4 heroes, any mix of human and AI players, on one screen or
+online between people who can open the hosted page.
 
 ```
 npm install
 npm run build     # writes dist/index.html, a single self-contained file: open it in a browser
-npm test          # engine, AI and UI tests
+npm test          # engine, AI, online and UI tests
 npm run typecheck
 ```
 
@@ -23,6 +24,7 @@ npm run typecheck
 - **Seeded randomness.** The RNG state lives in the game state, so a seed plus an action list replays a game exactly.
 - **Undo.** `Game` keeps a history and allows take-backs until hidden information is revealed.
 - **Hidden information.** `viewFor(state, playerId)` hides other hands, deck orders and the tile stack.
+- **Online play is a record, not a server** (`src/net`). One page hosts: it keeps the seed, the seats and the list of every action taken. Every other page rebuilds the same game from that list, which the deterministic engine makes exact. See "Playing online" below.
 - **Content as data.** Cards, Units, Skills, enemies and tiles are data files (`content.ts`, `playable.ts`, `enemies.ts`, `tiles.ts`), separate from the rules.
 
 ## What is in the game
@@ -35,6 +37,7 @@ npm run typecheck
 - **Ending:** final turns once every city has fallen (or the last Round ends), standard achievement scoring plus city points
 - **AI hero** (`src/ai`): plans each turn by playing it out many times on a copy of the game in which everything it cannot see has been reshuffled
 - **UI** (`src/ui`): map, hand, combat and offers, with a hand-off cover between human players
+- **Online play** (`src/net`): host a game from the setup screen, others join from theirs; any mix of people at the host's screen, people elsewhere and AI heroes; watching; take-backs; coming back after closing the page
 - **Artwork:** painted pictures from [The Battle for Wesnoth](https://www.wesnoth.org) (GPL v2+ / CC BY-SA 4.0, see `CREDITS.md`): portraits for every hero, Unit, enemy and card, and painted terrain and buildings on a map of flat-topped spaces. `scripts/art/build_art.py` chooses, crops and embeds them as `src/ui/artdata.ts`; `painted.ts` shows them. The interface around them is styled as a storybook: wood, parchment and gold
 - **Visuals are a choice** (`theme.ts`): a menu in the top bar switches the look at any moment, mid-turn included, without touching the game. Each theme names a set of pictures, a map layout and a stylesheet. Today there are two: *Painted (Wesnoth)* and *Hand-drawn (original)*, the earlier vector look with pointy-topped spaces and the darker interface. The choice is remembered
 - **Your own art:** every folder under `art/` that holds pictures becomes one more theme (see `art/README.md`). File names say what each picture is, for example `hero-Arythea.png`, `card-rage.png`, `terrain-plains.png`; anything missing keeps its Wesnoth picture. `docs/art-prompts.md` has a prompt and a file name for all 148 pictures, for use with an image generator
@@ -44,6 +47,39 @@ npm run typecheck
 - **Motion** (`animate.ts`): every action is animated. The screen is rebuilt after each action; the module compares it with the one before, so pieces walk, tiles and tokens arrive, defeated enemies burst, played cards fly out of the hand, changed numbers jump and show the difference, and ribbons mark combat, turns and rounds. A button in the top bar turns it off, and it respects the system's reduced-motion setting
 - **Replay:** each hero's panel has a Replay button that plays their last finished turn again, step by step with the same motion, with pause, single-step, speed and restart. It shows the cards they played but never a hand, and it does not touch the game in progress
 - **Tutorial** (`tutorial.ts`): "Play the tutorial" on the start screen is a guided playthrough of two short turns on a prepared position: moving, mana, a village, recruiting a Unit and a whole combat. A coach panel explains each step and lights up what to click; while a step asks for an action, that action is the only one offered
+
+## Playing online
+
+Where the game is hosted as a Claude artifact, people who can open the page can play each other. On the
+setup screen the host sets one or more heroes to **Online player** and starts; the game then appears under
+**Play online** for everyone else, who take the open seats (or watch). Seats nobody takes go to the AI.
+During the game the host can hand any seat to the AI, to their own screen, or reopen it.
+
+How it works:
+
+- **The host's page is the game.** It checks every action a guest sends against the rules (is it this
+  player's hero, is it a legal action now) before adding it to the record, and it runs the AI heroes. While
+  the host's page is closed the others wait; the host comes back to the game from the setup screen
+  ("Resume hosting"), and it is rebuilt from the saved record. Browsers slow a page in a background tab, so
+  the host should keep theirs in view.
+- **What travels** (`protocol.ts`, `session.ts`). Each page keeps a small note about itself that the others
+  see (the platform's "presence"): a guest's holds the seat it wants and the actions it has taken that the
+  host has not yet recorded; the host's holds the length of the record, a running checksum and its newest
+  lines. A guest plays its own actions at once and squares up when the host confirms them. A page whose copy
+  of the record differs from the host's anywhere drops it and takes the host's again.
+- **What is kept** (`platform.ts`). The host saves the game's description and the record, in parts of 100
+  lines, to the artifact's shared store. Late arrivals and returning players read it there; a page that
+  cannot reads it from the host directly, a slice at a time.
+- **Who can do what.** Hosting needs permission to write the artifact's shared data: the owner, or people the
+  owner has given edit (or, inside an organization, contributor) rights. Invited guests cannot write shared
+  data at all, which is why their moves travel through their presence note instead.
+- **Trust.** This is for friends. Every page holds the whole game, hidden hands included; the screen simply
+  does not show them. A guest the platform does not vouch for is known by a key their own browser made up,
+  which a determined guest could copy.
+
+`test/fakeclaude.ts` is a stand-in for the platform's store and room, as strict about sizes and permissions
+as the real ones; `test/net.test.ts` plays whole games across it, including late arrivals, a lossy room, a
+host who leaves and returns, and guests who send what they should not.
 
 Reference material: `docs/site-rules.md`, and the card text summaries in `library.ts` and `skills.ts`.
 

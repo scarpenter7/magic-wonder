@@ -9,6 +9,9 @@ import { THEMES, applyTheme, setTheme, theme } from './theme';
 import { TUTORIAL, tutorialGame } from './tutorial';
 import { ELEMENT, actionText, cap, esc } from './text';
 import { installTips, refreshTip, resetTips, tip } from './tooltip';
+import { connect } from '../net/platform';
+import { type Entry, type GameInfo, type Net, type Seat } from '../net/protocol';
+import { Session, type Hooks } from '../net/session';
 import {
   BASIC_DECK, CARDS, ENEMY, Game, HEROES, RUIN, SKILL, SKILL_EFFECTS, TACTICS, commandTokens, createGame, currentPlayerId, deckFor, enemyAbilities,
   enemyArmor, enemyAttack, enemyResists, scoreGame, slotHexes, terrainCost,
@@ -49,6 +52,21 @@ let caption: { pid: number; text: string } | null = null;
 let handOf: number | null = null;
 /** The guided playthrough, when it is running: which step it has reached. */
 let tutorial: { i: number } | null = null;
+
+/** Online play. `net` is the connection to the others who have the page open, once it is known whether there is one. */
+let net: Net | null = null;
+let netChecked = false;
+let online: Session | null = null;
+/** The games on record in the shared store. */
+let games: GameInfo[] = [];
+let listShown = '';
+let aiOptions = { playouts: 120, maxMs: 800 };
+const kept = (key: string): string => { try { return localStorage.getItem(key) ?? ''; } catch { return ''; } };
+let nick = kept('mw-nick');
+
+/** Who decides for this hero from where this screen sits: this screen, an AI run here, or someone elsewhere. */
+const control = (pid: number): 'local' | 'ai' | 'remote' =>
+  (online ? online.control(pid) : game!.state.players[pid].controller === 'ai' ? 'ai' : 'local');
 
 // ---------------------------------------------------------------- map
 
@@ -317,6 +335,16 @@ const unitMini = (id: string, key: string, unit?: Player['units'][number]): stri
 const cardMini = (id: string, key: string, note: string): string =>
   cardFace(id, { cls: 'mini', attrs: `data-key="${key}" ${tip(cardFace(id, { cls: 'big', terms: true }) + `<div class="tipnote">${kw(note)}</div>`)}` });
 
+/** Under a hero's name: who is playing them. */
+function whoPlays(p: Player): string {
+  if (!online) return `${esc(p.hero)}${p.controller === 'ai' ? ' · AI' : ''}`;
+  const seat = online.info.seats[p.id];
+  if (seat.kind === 'ai') return 'AI';
+  if (seat.kind === 'local') return `${esc(seat.name)} · host`;
+  if (seat.who === null) return 'open seat';
+  return `${esc(seat.name)}${online.present().has(seat.who) ? '' : ' · away'}`;
+}
+
 function playerBox(s: GameState, p: Player, current: boolean): string {
   const units = p.units.map((u, i) => unitMini(u.id, `unit-${p.id}-${i}-${u.id}`, u)).join('');
   const w = (name: string, value: number, flag = '') => watch(`p${p.id}-${name}`, value, flag);
@@ -325,7 +353,7 @@ function playerBox(s: GameState, p: Player, current: boolean): string {
   const wounds = [...p.deck, ...p.hand, ...p.discard].filter((id) => id === 'wound').length;
   const tactic = p.tactic ? TACTICS[s.time].find((t) => t.number === p.tactic) : null;
   return `<div class="player${current ? ' cur' : ''}"><div class="phead"><span data-key="portrait-${p.id}" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, HERO_COLOR[p.id], 46)}</span>
-    <div class="pname"><b>${esc(p.name)}</b> <span class="dim">${esc(p.hero)}${p.controller === 'ai' ? ' · AI' : ''}</span>${tactic ? `<span class="chip tac" ${tip(`<b class="ttitle">Tactic ${tactic.number}: ${esc(tactic.name)}</b>${line(kw(tactic.effect))}`)}>${tactic.number} ${esc(tactic.name)}</span>` : ''}
+    <div class="pname"><b>${esc(p.name)}</b> <span class="dim">${whoPlays(p)}</span>${tactic ? `<span class="chip tac" ${tip(`<b class="ttitle">Tactic ${tactic.number}: ${esc(tactic.name)}</b>${line(kw(tactic.effect))}`)}>${tactic.number} ${esc(tactic.name)}</span>` : ''}
     <div class="bar">${chip('fame', `${p.fame}`, 'fame', '', w('fame', p.fame))}${chip('level', `Lv ${p.level}`, 'level', '', w('level', p.level))}${chip('reputation', `${p.reputation > 0 ? '+' : ''}${p.reputation}`, 'reputation', '', w('rep', p.reputation))}${chip('block', `${p.armor}`, 'armor', '', w('armor', p.armor))}${chip('hand', `${p.hand.length}/${p.handLimit}`, 'handLimit', '', w('hand', p.hand.length))}${chip('deck', `${p.deck.length}`, 'discard', '', w('deck', p.deck.length))}${wounds ? chip('wound', `${wounds}`, 'wound', 'bad', w('wounds', wounds, 'bad')) : ''}${chip('unit', `${p.units.length}/${commandTokens(p)}`, 'command', '', w('units', p.units.length))}</div></div>
     <button class="rp" data-replay="${p.id}" ${record && !replay ? '' : 'disabled'} title="${record ? `Watch ${esc(p.name)}'s last turn again` : 'No finished turn to replay yet'}">▶ Replay</button></div>
     ${Object.values(p.crystals).some((n) => n > 0) ? `<div class="bar"><span class="lbl" style="margin-left:0" data-kw="crystal">Crystals</span> ${mana(p.crystals, 'crystal', `c${p.id}`)}</div>` : ''}${skills ? `<div class="bar">${skills}</div>` : ''}${units ? `<div class="minis">${units}</div>` : ''}</div>`;
@@ -376,29 +404,33 @@ function scheduleAi(delay: number): void {
   if (aiTimer) clearTimeout(aiTimer);
   if (!game || replay || game.state.phase === 'gameOver') return;
   const pid = currentPlayerId(game.state);
-  if (pid !== null && game.state.players[pid].controller === 'ai') aiTimer = setTimeout(aiStep, delay);
+  // In an online game only the host runs the AI heroes; everyone else hears what they did.
+  if (online && online.role !== 'host') return;
+  if (pid !== null && control(pid) === 'ai') aiTimer = setTimeout(aiStep, delay);
 }
 
 function draw(): void {
-  if (!game) return renderSetup();
+  if (!game) return online ? renderLobby() : renderSetup();
   // A replay shows the turn as it was; otherwise the screen shows the game as it stands.
   const s = replay ? (replay.k === 0 ? replay.rec.start : replay.rec.steps[replay.k - 1].state) : game.state;
   if (!replay && s.phase === 'gameOver') return renderGameOver(s);
   const pid = replay ? replay.rec.pid : currentPlayerId(s)!;
   const p = s.players[pid];
-  const human = !replay && p.controller === 'human';
-  const humans = s.players.filter((x) => x.controller === 'human').length;
-  if (human && humans > 1 && viewer !== pid) {
+  // Mine: a hero played at this screen. Human: mine, and free to act right now.
+  const mine = !replay && control(pid) === 'local';
+  const human = mine && (!online || online.mayAct());
+  const humans = s.players.filter((x) => control(x.id) === 'local').length;
+  if (mine && humans > 1 && viewer !== pid) {
     app().innerHTML = `<div class="cover">${heroStanding(p.hero, HERO_COLOR[p.id], 150)}<h1>Pass the screen to ${esc(p.name)}</h1><button class="primary" id="ready">I'm ${esc(p.name)} — show my turn</button></div>`;
     document.getElementById('ready')!.onclick = () => { viewer = pid; render(); };
     return;
   }
-  if (human) viewer = pid;
+  if (mine) viewer = pid;
   // In the tutorial a step that asks for an action offers only that action; a step that explains offers none.
   const step = tutorial && !replay ? TUTORIAL[tutorial.i] : null;
   const legal = human ? game.legal().filter((a) => !step || (step.want ? step.want(a, s) : false)) : [];
   // Whose hand is on screen: the acting human, or the last human to look while an AI moves. Nobody's during a replay.
-  const shown = replay ? null : human ? p : viewer !== null ? s.players[viewer] : null;
+  const shown = replay ? null : mine ? p : viewer !== null ? s.players[viewer] : null;
   handOf = shown?.id ?? null;
 
   const firstIndex = new Map<string, number>();
@@ -419,7 +451,8 @@ function draw(): void {
     <h2 data-kw="spell">Spells</h2><div class="minis">${s.offers.spells.map((id) => cardMini(id, `offer-${id}`, 'On offer. Won by conquering a mage tower, or bought at a conquered tower or blue city for 7 Influence and one mana of its colour.')).join('')}</div>`;
   const tactic = p.tactic ? TACTICS[s.time].find((t) => t.number === p.tactic)!.name : '';
   const prompt = replay ? `Replay: ${esc(p.name)}'s last turn`
-    : !human ? `${esc(p.name)} is thinking…`
+    : mine && !human ? esc(online!.status())
+    : !human ? (control(pid) === 'ai' || !online ? `${esc(p.name)} is thinking…` : online.info.seats[pid].kind === 'remote' && online.info.seats[pid].who === null ? `${esc(p.name)}'s seat is open — waiting for a player` : `Waiting for ${esc(p.name)}`)
     : s.endOfTurn ? `End of turn: choose your ${p.pending[0].kind === 'levelUp' ? 'level-up' : p.pending[0].kind}`
     : s.phase === 'tactics' ? 'Choose a tactic' : `${esc(p.name)}'s turn${tactic ? ` — ${tactic}` : ''}`;
   const tokens = { ...p.tokens, gold: p.goldTokens, black: p.blackTokens };
@@ -453,6 +486,7 @@ function draw(): void {
         ${replay ? '<small class="dim">The turn plays back step by step. The game itself has not changed.</small>' : ''}
       </div>
       ${s.combat ? combatBox(s) : ''}
+      ${online && !replay ? onlineBox() : ''}
       <div class="box"><h2>Heroes</h2>${s.players.map((x) => playerBox(s, x, x.id === pid)).join('')}</div>
       <div class="box offers">${offers}</div>
       <div class="box"><h2>${replay ? 'This turn so far' : 'Log'}</h2><div class="log">${steps.map(esc).join('<br>')}</div></div>
@@ -473,8 +507,10 @@ function draw(): void {
   wireMap();
   if (step) wireCoach();
   const undo = document.getElementById('undo');
+  if (online) wireOnline();
   if (undo) undo.onclick = () => {
     game!.undo();
+    online?.local({ type: 'undo' });
     // The step that was taken back is no longer part of the turn.
     if (recording?.steps.length) recording.steps.pop();
     selectedCard = null;
@@ -482,16 +518,19 @@ function draw(): void {
   };
 }
 
-function perform(a: Action): void {
-  if (!game || replay) return;
+/** Take an action in the game and show it. `heard` marks one that came from another player's page. Returns how long its motion lasts. */
+function perform(a: Action, heard = false): number {
+  if (!game || replay) return 0;
   const before = game.state;
   const pid = currentPlayerId(before)!;
+  if (online && !heard && (control(pid) === 'remote' || !online.mayAct())) return 0;
   const text = describeFor(a, before);
   const cardId = 'handIndex' in a ? before.players[pid].hand[a.handIndex] : undefined;
   const fromHand = handOf === pid;
   const snap = capture();
   log.push(`${before.players[pid].name}: ${text}`);
   game.act(a);
+  if (!heard) online?.local(a);
   const after = game.state;
   // Undo history is empty exactly when the action just taken was irreversible.
   ais[pid]?.observe(!game.canUndo());
@@ -512,6 +551,7 @@ function perform(a: Action): void {
   const ms = play(snap, { prev: before, next: game.state, action: a, actor: pid, cardId, fromHand, colors: HERO_COLOR });
   // The next hero waits for the motion to finish; planning a turn would otherwise freeze it half way.
   scheduleAi(Math.max(350, ms));
+  return ms;
 }
 
 /** Keep the step as part of the acting player's turn, and file the turn once it is over. */
@@ -530,8 +570,8 @@ function remember(before: GameState, action: Action, after: GameState, pid: numb
 function aiStep(): void {
   if (!game || replay || game.state.phase === 'gameOver') return;
   const pid = currentPlayerId(game.state)!;
-  if (game.state.players[pid].controller !== 'ai') return;
-  perform(ais[pid].choose(game.state));
+  if (control(pid) !== 'ai') return;
+  perform((ais[pid] ??= new AiHero(aiOptions)).choose(game.state));
 }
 
 // ---------------------------------------------------------------- the tutorial
@@ -637,7 +677,7 @@ function renderGameOver(s: GameState): void {
   const rows = scores.map((x) => { const p = s.players[x.playerId]; return `<tr><td>${heroPortrait(p.hero, HERO_COLOR[p.id], 30)} ${esc(p.name)}</td><td>${x.fame}</td><td>${x.knowledge}</td><td>${x.loot}</td><td>${x.leader}</td><td>${x.conqueror}</td><td>${x.adventurer}</td><td>${x.beating}</td><td>${x.cities}</td><td>${x.titles}</td><td><b>${x.total}</b></td></tr>`; }).join('');
   const winner = s.players[scores[0].playerId];
   app().innerHTML = `<div class="setup wide">${heroStanding(winner.hero, HERO_COLOR[winner.id], 150)}<h1>${esc(winner.name)} wins</h1><table><tr><th>Hero</th><th>Fame</th><th>Knowledge</th><th>Loot</th><th>Leader</th><th>Conqueror</th><th>Adventurer</th><th>Beating</th><th>Cities</th><th>Titles</th><th>Total</th></tr>${rows}</table><p><button class="primary" id="again">New game</button></p></div>`;
-  document.getElementById('again')!.onclick = () => { game = null; render(); };
+  document.getElementById('again')!.onclick = () => { if (online) return leaveOnline(online.role === 'host'); game = null; render(); };
 }
 
 function heroBlurb(hero: string): string {
@@ -665,12 +705,20 @@ function wireVisuals(): void {
 }
 
 function renderSetup(): void {
-  const row = (i: number, hero = HEROES[i]) => `<div class="row" data-row="${i}"><span class="fig" ${tip(heroBlurb(hero))}>${heroStanding(hero, HERO_COLOR[i], 78)}</span><input value="${i === 0 ? 'Player 1' : `Rival ${i}`}" size="12"><select class="hero">${HEROES.map((h) => `<option${h === hero ? ' selected' : ''}>${h}</option>`).join('')}</select><select class="ctl"><option value="human"${i === 0 ? ' selected' : ''}>Human</option><option value="ai"${i > 0 ? ' selected' : ''}>AI</option></select></div>`;
+  const row = (i: number, hero = HEROES[i]) => `<div class="row" data-row="${i}"><span class="fig" ${tip(heroBlurb(hero))}>${heroStanding(hero, HERO_COLOR[i], 78)}</span><input value="${i === 0 ? 'Player 1' : `Rival ${i}`}" size="12"><select class="hero">${HEROES.map((h) => `<option${h === hero ? ' selected' : ''}>${h}</option>`).join('')}</select><select class="ctl"><option value="human"${i === 0 ? ' selected' : ''}>Human</option><option value="ai"${i > 0 ? ' selected' : ''}>AI</option>${net?.mayHost() ? '<option value="remote">Online player</option>' : ''}</select></div>`;
   app().innerHTML = `<div class="setup"><h1>Magic Wonder</h1><p class="dim">A personal-use digital take on Mage Knight: competitive conquest against AI heroes, or pass-and-play on one screen.</p>
     <div class="row">Heroes <select id="count"><option>2</option><option>3</option><option>4</option></select> Rounds <select id="rounds"><option>6</option><option>4</option><option>2</option></select> Seed <input id="seed" size="8" value="${Math.floor(Math.random() * 1e6)}"></div>
     <div class="row">AI <select id="strength"><option value="120">Quick (weaker)</option><option value="320" selected>Thoughtful (a few seconds a turn)</option></select></div>
-    <div id="rows">${row(0)}${row(1)}</div><p><button class="primary" id="start">Start game</button> <button id="tutorial">Play the tutorial</button> ${visualsMenu()}</p>${credit()}</div>`;
+    <div id="rows">${row(0)}${row(1)}</div><p><button class="primary" id="start">Start game</button> <button id="tutorial">Play the tutorial</button> ${visualsMenu()}</p>
+    <div class="onlinebox"><h2>Play online</h2>${!netChecked ? '<p class="dim">Looking for the other players…</p>' : !net ? '<p class="dim">Online play needs the shared page this game is hosted on. Opened on its own like this, the game is for one screen.</p>'
+      : `<p class="dim" id="hosthint">${hostHint()}</p>
+        <div class="row">Your name <input id="nick" size="14" maxlength="20" placeholder="shown to the others" value="${esc(nick)}"></div><div id="gamelist"></div>`}</div>
+    ${credit()}</div>`;
   wireVisuals();
+  listShown = '';
+  drawGameList();
+  const name = document.getElementById('nick') as HTMLInputElement | null;
+  if (name) name.oninput = () => { nick = name.value; try { localStorage.setItem('mw-nick', nick); } catch { /* not kept */ } };
   document.getElementById('tutorial')!.onclick = startTutorial;
   const count = document.getElementById('count') as HTMLSelectElement;
   const rows = document.getElementById('rows')!;
@@ -683,20 +731,39 @@ function renderSetup(): void {
     el.querySelector('.fig')!.outerHTML = `<span class="fig" ${tip(heroBlurb(sel.value))}>${heroStanding(sel.value, HERO_COLOR[Number(el.dataset.row)], 78)}</span>`;
   });
   document.getElementById('start')!.onclick = () => {
-    const players: PlayerSetup[] = [...document.querySelectorAll<HTMLElement>('[data-row]')].map((el) => ({
+    const rows = [...document.querySelectorAll<HTMLElement>('[data-row]')];
+    const kinds = rows.map((el) => (el.querySelector('.ctl') as HTMLSelectElement).value);
+    const players: PlayerSetup[] = rows.map((el, i) => ({
       name: el.querySelector('input')!.value || 'Hero',
       hero: (el.querySelector('.hero') as HTMLSelectElement).value,
-      controller: (el.querySelector('.ctl') as HTMLSelectElement).value as 'human' | 'ai',
+      controller: kinds[i] === 'ai' ? 'ai' : 'human',
     }));
+    const seed = Number((document.getElementById('seed') as HTMLInputElement).value) || 1;
+    const playouts = Number((document.getElementById('strength') as HTMLSelectElement).value);
+    if (net && kinds.includes('remote')) {
+      // With a seat for someone elsewhere, the game is hosted from this screen and begins in a lobby.
+      aiOptions = { playouts, maxMs: playouts > 200 ? 3000 : 800 };
+      const seats: Seat[] = players.map((p, i) => ({ hero: p.hero, kind: kinds[i] === 'remote' ? 'remote' : kinds[i] === 'ai' ? 'ai' : 'local', who: null, name: '' }));
+      return enterOnline(Session.host(net, hooks, { seats, seed, rounds: Number((document.getElementById('rounds') as HTMLSelectElement).value) }, nick));
+    }
     startGame(players, Number((document.getElementById('seed') as HTMLInputElement).value) || 1, Number((document.getElementById('rounds') as HTMLSelectElement).value), Number((document.getElementById('strength') as HTMLSelectElement).value));
   };
 }
 
 export function startGame(players: PlayerSetup[], seed: number, totalRounds = 6, playouts = 120): void {
-  game = new Game(createGame({ seed, players, totalRounds }));
   // More playouts make a stronger rival; the time cap keeps a single plan from freezing the page for long.
-  const options = { playouts, maxMs: playouts > 200 ? 3000 : 800 };
-  ais = Object.fromEntries(players.map((p, i) => [i, p.controller === 'ai' ? new AiHero(options) : null]).filter(([, v]) => v)) as Record<number, AiHero>;
+  aiOptions = { playouts, maxMs: playouts > 200 ? 3000 : 800 };
+  if (online) leaveOnline(false, false);
+  show(new Game(createGame({ seed, players, totalRounds })));
+  render();
+}
+
+/** Put a game on screen from scratch: nothing of an earlier one is left over. */
+function show(g: Game): void {
+  if (aiTimer) clearTimeout(aiTimer);
+  if (replayTimer) clearTimeout(replayTimer);
+  game = g;
+  ais = {};
   viewer = null;
   tutorial = null;
   view.auto = true;
@@ -707,7 +774,195 @@ export function startGame(players: PlayerSetup[], seed: number, totalRounds = 6,
   caption = null;
   selectedCard = null;
   log = [];
-  render();
 }
+
+// ---------------------------------------------------------------- playing online
+
+/** The hero whose cards this screen shows in an online game: a guest's own, or the host's if only one hero is played here. */
+function seatViewer(): void {
+  if (!online || !game) return;
+  if (online.role === 'guest') { viewer = online.mySeat() >= 0 ? online.mySeat() : null; return; }
+  const here = online.info.seats.map((s, i) => (s.kind === 'local' ? i : -1)).filter((i) => i >= 0);
+  if (here.length === 1) viewer = here[0];
+  else if (viewer !== null && !here.includes(viewer)) viewer = null;
+}
+
+/** What the session asks of the screen. */
+const hooks: Hooks = {
+  load(g: Game) {
+    show(g);
+    seatViewer();
+    render();
+  },
+  apply(entry: Entry): number {
+    if (entry.type === 'undo') {
+      game!.undo();
+      if (recording?.steps.length) recording.steps.pop();
+      selectedCard = null;
+      if (!replay) render();
+      return 0;
+    }
+    if (!replay) return perform(entry, true);
+    // While a replay is being watched the game goes on behind it, to be found as it stands when the replay ends.
+    const before = game!.state;
+    const pid = currentPlayerId(before)!;
+    const text = describeFor(entry, before);
+    log.push(`${before.players[pid].name}: ${text}`);
+    game!.act(entry);
+    remember(before, entry, game!.state, pid, text, 'handIndex' in entry ? before.players[pid].hand[entry.handIndex] : undefined);
+    return 0;
+  },
+  changed() {
+    if (!online) return drawGameList();
+    seatViewer();
+    if (!replay) render();
+  },
+};
+
+/** Go into an online game: its lobby, or the game itself if it has begun. */
+function enterOnline(session: Session): void {
+  online = session;
+  game = null;
+  if (session.game) hooks.load(session.game);
+  else render();
+}
+
+/** Leave the online game for the setup screen. A host may also remove the game for everyone. */
+function leaveOnline(remove = false, redraw = true): void {
+  const was = online;
+  online = null;
+  game = null;
+  if (aiTimer) clearTimeout(aiTimer);
+  if (was) { if (remove) void was.end(); else was.leave(); }
+  if (redraw) render();
+}
+
+/** Every game this page knows of: those on record, and those whose host is here now and says so. */
+function listed(): GameInfo[] {
+  const all = new Map(games.map((g) => [g.id, g]));
+  for (const p of net?.peers() ?? []) {
+    const info = p.beacon?.host !== undefined ? p.beacon.info : undefined;
+    if (info && info.host === p.key && (all.get(info.id)?.rev ?? -1) < info.rev) all.set(info.id, info);
+  }
+  return [...all.values()].sort((a, b) => b.created - a.created).slice(0, 6);
+}
+
+const hostName = (g: GameInfo): string => g.seats.find((s) => s.kind === 'local')?.name ?? 'Someone';
+
+const hostHint = (): string => `${net!.mayHost() ? 'To host a game, set one or more heroes above to <b>Online player</b> and start. Anyone else who can open this page can then take those seats.' : 'When the owner of this page hosts a game, it appears here for you to join.'}${net!.live ? '' : ' This page cannot reach the other players right now, so games can only be watched.'}`;
+
+/** The games that can be joined, on the setup screen. Redrawn only when the list itself changes. */
+function drawGameList(): void {
+  const el = document.getElementById('gamelist');
+  if (!el || !net) return;
+  // Whether this viewer may host can become known a moment after the screen is first drawn.
+  const may = net.mayHost();
+  document.querySelectorAll<HTMLSelectElement>('#rows select.ctl').forEach((sel) => {
+    const option = sel.querySelector('option[value="remote"]');
+    if (may && !option) sel.insertAdjacentHTML('beforeend', '<option value="remote">Online player</option>');
+    else if (!may && option) { if (sel.value === 'remote') sel.value = 'human'; option.remove(); }
+  });
+  const hint = document.getElementById('hosthint');
+  if (hint && hint.innerHTML !== hostHint()) hint.innerHTML = hostHint();
+  const here = new Set(net.peers().filter((p) => p.beacon?.host !== undefined && !(p.me && p.sameTab)).map((p) => p.beacon!.g));
+  const rows = listed().map((g) => {
+    const own = g.host === net!.key;
+    const seat = g.seats.findIndex((s) => s.kind === 'remote' && s.who === net!.key);
+    const open = g.seats.map((s, i) => (s.kind === 'remote' && s.who === null ? i : -1)).filter((i) => i >= 0);
+    const state = g.status === 'lobby' ? 'gathering players' : g.status === 'playing' ? 'in play' : 'finished';
+    const buttons = own
+      ? `<button class="primary" data-game="${g.id}" data-do="resume"${here.has(g.id) ? ' disabled title="Already being hosted from another tab or window"' : ''}>${g.status === 'lobby' ? 'Back to the lobby' : 'Resume hosting'}</button><button data-game="${g.id}" data-do="remove">Remove</button>`
+      : `${seat >= 0 ? `<button class="primary" data-game="${g.id}" data-do="join">Rejoin as ${esc(g.seats[seat].hero)}</button>` : ''}${g.status !== 'over' && seat < 0 && net!.live ? open.map((i) => `<button class="primary" data-game="${g.id}" data-do="join" data-seat="${i}">Join as ${esc(g.seats[i].hero)}</button>`).join('') : ''}${seat < 0 ? `<button data-game="${g.id}" data-do="join">Watch</button>` : ''}`;
+    return `<div class="gamerow"><div><b>${own ? 'Your game' : `${esc(hostName(g))}'s game`}</b> <span class="dim">· ${state}${own || here.has(g.id) ? '' : ' · host away'}</span><br><span class="dim">${g.seats.map((s) => `${esc(s.hero)} (${s.kind === 'ai' ? 'AI' : s.kind === 'remote' && s.who === null ? 'open' : esc(s.name)})`).join(', ')}</span></div><div class="bar">${buttons}</div></div>`;
+  }).join('') || '<p class="dim">No online games at the moment.</p>';
+  if (rows === listShown) return;
+  listShown = rows;
+  el.innerHTML = rows;
+  el.querySelectorAll<HTMLElement>('[data-game]').forEach((b) => {
+    const go = () => {
+    const g = listed().find((x) => x.id === b.dataset.game);
+    if (!g || !net) return;
+    if (b.dataset.do === 'remove') { void net.removeGame(g.id).catch(() => {}); return; }
+    if (b.dataset.do === 'resume') {
+      b.setAttribute('disabled', '');
+      void Session.resume(net, hooks, g).then((s) => { s.setNick(nick); if (!online && !game) enterOnline(s); else s.leave(); });
+      return;
+    }
+    const session = Session.join(net, hooks, g, nick);
+    if (b.dataset.seat !== undefined) session.take(Number(b.dataset.seat), nick);
+    enterOnline(session);
+    };
+    if (b.dataset.do === 'remove') twice(b, go);
+    else b.onclick = go;
+  });
+}
+
+/** Before an online game begins: who has which seat. */
+function renderLobby(): void {
+  const s = online!;
+  const host = s.role === 'host';
+  const here = s.present();
+  const mySeat = s.mySeat();
+  const rows = s.info.seats.map((seat, i) => {
+    const who = seat.kind === 'ai' ? '<span class="dim">AI</span>' : seat.kind === 'local' ? `<b>${esc(seat.name)}</b> <span class="dim">· host</span>`
+      : seat.who === null ? '<span class="dim">open seat</span>' : `<b>${esc(seat.name)}</b>${seat.who === net!.key ? ' <span class="dim">· you</span>' : here.has(seat.who) ? '' : ' <span class="dim">· away</span>'}`;
+    const act = host ? `<select data-seat="${i}"><option value="remote"${seat.kind === 'remote' ? ' selected' : ''}>Online player</option><option value="ai"${seat.kind === 'ai' ? ' selected' : ''}>AI</option><option value="local"${seat.kind === 'local' ? ' selected' : ''}>This screen</option></select>`
+      : seat.kind === 'remote' && seat.who === null && net!.live ? `<button class="primary" data-take="${i}">Take this seat</button>` : i === mySeat ? '<button data-take="-1">Give it up</button>' : '';
+    return `<div class="row"><span class="fig">${heroStanding(seat.hero, HERO_COLOR[i], 78)}</span><span class="seatname"><b>${esc(seat.hero)}</b><br>${who}</span>${act}</div>`;
+  }).join('');
+  const trouble = host && s.saveTrouble ? '<p class="warn">This game cannot be saved to the shared page, so nobody else can see it. Only the page\'s owner, or someone they have let edit it, can host. Ask them to host, and join their game.</p>' : '';
+  app().innerHTML = `<div class="setup lobby"><h1>Online game</h1><p class="dim">${host ? 'Anyone else who can open this page will find this game under <b>Play online</b> and can take an open seat. Seats nobody has taken when you start are played by the AI.' : s.gone ? 'The host has closed this game.' : mySeat >= 0 ? 'You have a seat. The game begins when the host starts it.' : 'Take an open seat to play, or stay to watch.'}</p>
+    ${trouble}${s.note ? `<p class="warn">${esc(s.note)}</p>` : ''}<div id="rows">${rows}</div>
+    <p>${host ? `<button class="primary" id="go"${trouble ? ' disabled' : ''}>Start the game</button> <button id="cancel">Cancel the game</button>` : '<button id="quit">Leave</button>'} <span class="dim">${esc(s.status())} · ${here.size} here</span></p></div>`;
+  app().querySelectorAll<HTMLSelectElement>('select[data-seat]').forEach((el) => (el.onchange = () => s.setSeat(Number(el.dataset.seat), el.value as Seat['kind'])));
+  app().querySelectorAll<HTMLElement>('[data-take]').forEach((el) => (el.onclick = () => s.take(Number(el.dataset.take), nick)));
+  const on = (id: string, fn: () => void) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+  on('go', () => s.start());
+  on('cancel', () => leaveOnline(true));
+  on('quit', () => leaveOnline());
+}
+
+/** For a button that cannot be taken back: the first click asks, the second within a few seconds does it. */
+function twice(el: HTMLElement, fn: () => void): void {
+  el.onclick = () => {
+    if (el.dataset.sure) return fn();
+    const was = el.textContent;
+    el.dataset.sure = '1';
+    el.textContent = 'Click again to confirm';
+    setTimeout(() => { if (el.isConnected) { delete el.dataset.sure; el.textContent = was; } }, 4000);
+  };
+}
+
+/** During an online game: how the connection stands, who is here, and the host's say over the seats. */
+function onlineBox(): string {
+  const s = online!;
+  const host = s.role === 'host';
+  const seats = host ? s.info.seats.map((seat, i) => `<div class="bar seatrow"><span>${esc(game!.state.players[i].name)}</span><select data-seat="${i}" title="Who plays this hero"><option value="remote"${seat.kind === 'remote' ? ' selected' : ''}>${seat.kind === 'remote' && seat.who ? esc(seat.name) : 'Open seat'}</option><option value="ai"${seat.kind === 'ai' ? ' selected' : ''}>AI</option><option value="local"${seat.kind === 'local' ? ' selected' : ''}>This screen</option></select></div>`).join('') : '';
+  return `<div class="box onlinegame"><h2>Online game</h2><div class="bar"><span class="chip${s.healthy() ? '' : ' bad'}">${esc(s.status())}</span><span class="dim">${s.present().size} here</span></div>
+    ${s.note ? `<p class="warn">${esc(s.note)}</p>` : ''}${seats}
+    <div class="bar" style="margin-top:6px"><button id="quit">Leave</button>${host ? '<button id="endgame" title="Remove the game for everyone">End it for everyone</button>' : ''}</div>
+    ${host ? '<small class="dim">The game lives on this screen: while it is closed, the others wait. You can come back to it from the setup screen.</small>' : ''}</div>`;
+}
+
+function wireOnline(): void {
+  const s = online!;
+  app().querySelectorAll<HTMLSelectElement>('select[data-seat]').forEach((el) => (el.onchange = () => s.setSeat(Number(el.dataset.seat), el.value as Seat['kind'])));
+  const on = (id: string, fn: () => void) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+  on('quit', () => leaveOnline());
+  const end = document.getElementById('endgame');
+  if (end) twice(end, () => leaveOnline(true));
+}
+
+// Find out whether there is anyone to play with. Until the answer comes, and if it is no, the game is as it always was.
+void connect((globalThis as { claude?: unknown }).claude).then((found) => {
+  net = found;
+  netChecked = true;
+  if (net) {
+    net.watchGames((list) => { games = list; if (!online) drawGameList(); });
+    net.onPeers(() => { if (!online) drawGameList(); });
+  }
+  if (!game && !online) render();
+});
+
 
 render();
