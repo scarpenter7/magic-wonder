@@ -1,13 +1,13 @@
 /**
  * Hero skills, transcribed from the skill description cards and reworded. Data only for now:
- * nothing here is wired into the rules yet. Goldyx is incomplete and Norowas is missing.
+ * nothing here is wired into the rules yet. Goldyx is incomplete.
  */
 export interface SkillDef {
   id: string;
   hero: string;
   name: string;
   /** How often it can be used. Interactive skills also affect other players. */
-  frequency: 'turn' | 'round';
+  frequency: 'turn' | 'round' | 'passive';
   interactive?: boolean;
   effect: string;
 }
@@ -43,6 +43,17 @@ export const SKILLS: SkillDef[] = [
   S('Tovak', 'Who Needs Magic?', 'turn', 'One card played sideways gives +2 instead of +1, or +3 if no Source die is used this turn.'),
   motivation('Tovak', 'blue'),
   S('Tovak', 'Mana Exploit', 'round', 'Gain a mana token of any colour but gold. Until your next turn, other players take a Wound when they use mana of a different colour, at most one Wound per colour each.', true),
+
+  S('Norowas', 'Forward March', 'turn', 'Move 1 for each ready, unwounded Unit you control, up to Move 3.'),
+  S('Norowas', 'Day Sharpshooting', 'turn', 'Ranged Attack 2 by day or Ranged Attack 1 at night.'),
+  S('Norowas', 'Inspiration', 'round', 'Outside combat: ready or heal one Unit.'),
+  S('Norowas', 'Bright Negotiation', 'turn', 'Influence 3 by day or Influence 2 at night.'),
+  S('Norowas', 'Leaves in the Wind', 'round', 'Gain a green crystal and a white mana token.'),
+  S('Norowas', 'Whispers in the Treetops', 'round', 'Gain a white crystal and a green mana token.'),
+  S('Norowas', 'Leadership', 'turn', 'When activating a Unit, add +3 to its Block, +2 to its Attack or +1 to its Ranged (not Siege) Attack, whatever its element.'),
+  S('Norowas', 'Bonds of Loyalty', 'passive', 'When gained, two Regular Units join the offer. Acts as an extra Command token: a Unit recruited under it costs 5 less Influence, can be used where Units normally cannot, and cannot be disbanded.'),
+  motivation('Norowas', 'white'),
+  S('Norowas', 'Prayer of Weather', 'round', 'Until your next turn, all terrain costs you 2 less Move (minimum 1) and every other player 1 more (maximum 5).', true),
 
   S('Goldyx', 'Flight', 'round', 'Move to an adjacent space for free, or two spaces for 2 Move. Must end on a safe space; does not provoke rampaging enemies.'),
   S('Goldyx', 'Universal Power', 'turn', 'Add one mana to a card played sideways: it gives +3 instead of +1, or +4 if it is an Action or Spell of that mana\'s colour.'),

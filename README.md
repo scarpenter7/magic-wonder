@@ -39,7 +39,7 @@ npm run typecheck
 - Combat phases: ranged and siege, block, damage, attack; resistances, fortified, swift, brutal, poison, paralyze, summon
 - Wounds, knock-out, Standard Rest and Slow Recovery
 - Fame and Reputation from defeated enemies; level, armor and hand limit rise with Fame
-- Reference data not yet used by the rules: hero skills (`skills.ts`: Arythea and Tovak complete, Goldyx partial, Norowas missing), all twelve tactic effects, city garrisons by level, Reputation modifiers
+- Reference data not yet used by the rules: hero skills (`skills.ts`: Arythea, Tovak and Norowas complete, Goldyx partial), all twelve tactic effects, city garrisons by level, Reputation modifiers
 
 ## Known gaps and simplifications
 
