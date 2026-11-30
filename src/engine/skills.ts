@@ -61,6 +61,18 @@ export const SKILLS: SkillDef[] = [
   S('Goldyx', 'Green Crystal Craft', 'round', 'Gain a blue crystal and a green mana token.'),
   S('Goldyx', 'Red Crystal Craft', 'round', 'Gain a blue crystal and a red mana token.'),
   S('Goldyx', 'Glittering Fortune', 'turn', 'During interaction: Influence 1 for each different colour of crystal in the Inventory. Usable only for that interaction.'),
+  // Wolfhawk is an expansion hero, recorded for later.
+  S('Wolfhawk', 'Refreshing Bath', 'round', 'Outside combat: Heal 1 and gain a blue crystal.'),
+  S('Wolfhawk', 'Refreshing Breeze', 'round', 'Outside combat: Heal 1 and gain a white crystal.'),
+  S('Wolfhawk', 'Hawk Eyes', 'turn', 'Move 1. Also, at night exploring costs 1 Move less, and by day garrisons of fortified sites can be revealed from 2 spaces away.'),
+  S('Wolfhawk', 'On Her Own', 'turn', 'Influence 1, or Influence 3 if no Unit is recruited for Influence this turn.'),
+  S('Wolfhawk', 'Deadly Aim', 'turn', 'Add +1 to a card giving any Attack in the Ranged and Siege phase, or +2 to one giving any Attack (sideways included) in the Attack phase.'),
+  S('Wolfhawk', 'Know Your Prey', 'round', 'In combat: ignore one offensive or defensive ability of an enemy, or strip one element from an enemy attack (Fire or Ice becomes physical; Cold Fire becomes Fire or Ice). Not against arcane-immune enemies.'),
+  S('Wolfhawk', 'Taunt', 'turn', 'In the Block phase: reduce one enemy attack by 1, or raise it by 2 and lower that enemy\'s Armor by 2 (minimum 1). No Armor reduction if the enemy is prevented from attacking.'),
+  S('Wolfhawk', 'Dueling', 'turn', 'In the Block phase: Block 1, then Attack 1 against the same enemy in the Attack phase. +1 Fame for defeating it if no Unit blocked, attacked, affected it or took damage. No bonus if it falls in the Ranged phase.'),
+  S('Wolfhawk', 'Motivation', 'round', "Usable on any player's turn: draw 2 cards; with the lowest Fame (not tied) also gain Fame 1. No other Motivation skill until the end of your next turn."),
+  S('Wolfhawk', "Wolf's Howl", 'round', 'Outside interaction: one card played sideways gives +4 instead of +1, plus 1 per Command token with no Unit. Until your next turn, other players\' Units get -1 to all Attacks and Blocks.', true),
+
   S('Goldyx', 'Flight', 'round', 'Move to an adjacent space for free, or two spaces for 2 Move. Must end on a safe space; does not provoke rampaging enemies.'),
   S('Goldyx', 'Universal Power', 'turn', 'Add one mana to a card played sideways: it gives +3 instead of +1, or +4 if it is an Action or Spell of that mana\'s colour.'),
   motivation('Goldyx', 'green'),
