@@ -1,0 +1,51 @@
+/**
+ * Hero skills, transcribed from the skill description cards and reworded. Data only for now:
+ * nothing here is wired into the rules yet. Goldyx is incomplete and Norowas is missing.
+ */
+export interface SkillDef {
+  id: string;
+  hero: string;
+  name: string;
+  /** How often it can be used. Interactive skills also affect other players. */
+  frequency: 'turn' | 'round';
+  interactive?: boolean;
+  effect: string;
+}
+
+const S = (hero: string, name: string, frequency: SkillDef['frequency'], effect: string, interactive = false): SkillDef => ({
+  id: `${hero.toLowerCase()}-${name.toLowerCase().replace(/[^a-z]+/g, '-').replace(/-$/, '')}`,
+  hero, name, frequency, effect, ...(interactive ? { interactive } : {}),
+});
+
+const motivation = (hero: string, color: string) =>
+  S(hero, 'Motivation', 'round',
+    `Usable on any player's turn: draw 2 cards; with the lowest Fame (not tied) also gain a ${color} mana token. No other Motivation skill until the end of your next turn.`);
+
+export const SKILLS: SkillDef[] = [
+  S('Arythea', 'Dark Paths', 'turn', 'Move 1 by day or Move 2 at night.'),
+  S('Arythea', 'Burning Power', 'turn', 'Siege Attack 1 or Fire Siege Attack 1.'),
+  S('Arythea', 'Hot Swordsmanship', 'turn', 'Attack 2 or Fire Attack 2.'),
+  S('Arythea', 'Dark Negotiation', 'turn', 'Influence 2 by day or Influence 3 at night.'),
+  S('Arythea', 'Dark Fire Magic', 'round', 'Gain a red crystal, and a red or black mana token.'),
+  S('Arythea', 'Power of Pain', 'turn', 'Play one Wound sideways as if it were a normal card, for +2 instead of +1. It goes to the discard pile at end of turn.'),
+  S('Arythea', 'Invocation', 'turn', 'Discard a Wound for a red or black mana token, or a non-Wound card for a white or green one. The token must be spent at once.'),
+  S('Arythea', 'Polarization', 'turn', 'Use one mana as its opposite colour (red/blue, green/white, gold/black). By day black can be any colour but cannot power a Spell\'s strong effect; at night gold can be black only for that purpose.'),
+  motivation('Arythea', 'red'),
+  S('Arythea', 'Healing Ritual', 'round', 'Outside combat: remove up to two Wounds from hand. One of them goes to the nearest hero\'s hand instead of the Wound pile.', true),
+
+  S('Tovak', 'Double Time', 'turn', 'Move 2 by day or Move 1 at night.'),
+  S('Tovak', 'Night Sharpshooting', 'turn', 'Ranged Attack 1 by day or Ranged Attack 2 at night.'),
+  S('Tovak', 'Cold Swordsmanship', 'turn', 'Attack 2 or Ice Attack 2.'),
+  S('Tovak', 'Shield Mastery', 'turn', 'Block 3, Fire Block 2 or Ice Block 2.'),
+  S('Tovak', 'Resistance Break', 'turn', 'One enemy gets Armor -1 for each resistance it has, to a minimum of 1.'),
+  S('Tovak', 'I Feel No Pain', 'turn', 'Outside combat: discard a Wound from hand and draw a card.'),
+  S('Tovak', "I Don't Give a Damn", 'turn', 'One card played sideways gives +2 instead of +1, or +3 if it is an Advanced Action, Spell or Artifact.'),
+  S('Tovak', 'Who Needs Magic?', 'turn', 'One card played sideways gives +2 instead of +1, or +3 if no Source die is used this turn.'),
+  motivation('Tovak', 'blue'),
+  S('Tovak', 'Mana Exploit', 'round', 'Gain a mana token of any colour but gold. Until your next turn, other players take a Wound when they use mana of a different colour, at most one Wound per colour each.', true),
+
+  S('Goldyx', 'Flight', 'round', 'Move to an adjacent space for free, or two spaces for 2 Move. Must end on a safe space; does not provoke rampaging enemies.'),
+  S('Goldyx', 'Universal Power', 'turn', 'Add one mana to a card played sideways: it gives +3 instead of +1, or +4 if it is an Action or Spell of that mana\'s colour.'),
+  motivation('Goldyx', 'green'),
+  S('Goldyx', 'Source Freeze', 'round', 'Other players cannot take their usual Source die until your next turn. Then gain a crystal of any basic colour showing in the Source.', true),
+];

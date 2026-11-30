@@ -1,4 +1,4 @@
-import type { CardDef, Terrain, TimeOfDay } from './types';
+import type { BasicColor, CardDef, Terrain, TimeOfDay } from './types';
 
 export const WOUND = 'wound';
 
@@ -75,26 +75,27 @@ export const BASE_HAND_LIMIT = 5;
 export interface TacticDef {
   number: number;
   name: string;
+  effect: string;
   implemented: boolean;
 }
 
-/** Tactic numbers set turn order. Only some effects are wired up so far. */
+/** Tactic numbers set turn order. Effects are from the tactic cards, reworded; only some are wired up so far. */
 export const TACTICS: Record<TimeOfDay, TacticDef[]> = {
   day: [
-    { number: 1, name: 'Early Bird', implemented: true },
-    { number: 2, name: 'Rethink', implemented: false },
-    { number: 3, name: 'Mana Steal', implemented: false },
-    { number: 4, name: 'Planning', implemented: true },
-    { number: 5, name: 'Great Start', implemented: true },
-    { number: 6, name: 'The Right Moment', implemented: false },
+    { number: 1, name: 'Early Bird', effect: 'None.', implemented: true },
+    { number: 2, name: 'Rethink', effect: 'When taken: discard up to 3 cards (Wounds allowed), draw as many, then shuffle the discard pile into the deck.', implemented: false },
+    { number: 3, name: 'Mana Steal', effect: 'When taken: set aside a basic-colour Source die. Use its mana on one turn this day, then re-roll and return it.', implemented: false },
+    { number: 4, name: 'Planning', effect: 'At end of turn, with 2 or more cards in hand before drawing, draw as if the hand limit were 1 higher.', implemented: true },
+    { number: 5, name: 'Great Start', effect: 'When taken: draw 2 cards.', implemented: true },
+    { number: 6, name: 'The Right Moment', effect: 'Once this day, during a turn: take another turn straight after this one.', implemented: false },
   ],
   night: [
-    { number: 1, name: 'From the Dusk', implemented: true },
-    { number: 2, name: 'Long Night', implemented: false },
-    { number: 3, name: 'Mana Search', implemented: false },
-    { number: 4, name: 'Midnight Meditation', implemented: false },
-    { number: 5, name: 'Preparation', implemented: false },
-    { number: 6, name: 'Sparing Power', implemented: false },
+    { number: 1, name: 'From the Dusk', effect: 'None.', implemented: true },
+    { number: 2, name: 'Long Night', effect: 'Once this night, with an empty deck: shuffle the discard pile and put 3 random cards from it back as the deck.', implemented: false },
+    { number: 3, name: 'Mana Search', effect: 'Once a turn, before using Source mana: re-roll up to 2 Source dice. Gold (depleted) dice must be chosen first.', implemented: false },
+    { number: 4, name: 'Midnight Meditation', effect: 'Once this night, before a turn: shuffle up to 5 hand cards (Wounds allowed) into the deck and draw as many.', implemented: false },
+    { number: 5, name: 'Preparation', effect: 'When taken: search the deck for any one card and take it; shuffle the deck.', implemented: false },
+    { number: 6, name: 'Sparing Power', effect: 'Before each turn: either put the top deck card under this tactic, or flip it and take every card stored there.', implemented: false },
   ],
 };
 
@@ -130,3 +131,18 @@ export const REPUTATION_MODIFIER: (number | null)[] = [null, -5, -3, -2, -1, -1,
 export function reputationModifier(reputation: number): number | null {
   return REPUTATION_MODIFIER[reputation + MAX_REPUTATION];
 }
+
+/**
+ * City garrisons by city colour and level (1-11), as shown on the city cards. Each entry is the
+ * pile one defender is drawn from.
+ */
+const garrison = (rows: string): import('./enemies').EnemyGroup[][] =>
+  rows.trim().split(/\s*\|\s*/).map((row) =>
+    [...row].map((ch) => ({ K: 'keep', M: 'mageTower', C: 'city', D: 'dungeon' } as const)[ch as 'K' | 'M' | 'C' | 'D']));
+
+export const CITY_GARRISON: Record<BasicColor, import('./enemies').EnemyGroup[][]> = {
+  blue: garrison('KM | MM | MC | KMC | MMC | MCC | KMMC | MMCC | MCCC | KMMCC | MMCCC'),
+  white: garrison('C | KC | CC | KKC | KCC | KKKC | KKCC | KCCC | KKKCC | KKCCC | KCCCC'),
+  green: garrison('KD | DD | KKD | KDC | DDC | KKDC | KDDC | DDCC | KDDDC | KDDCC | DDCCC'),
+  red: garrison('C | DM | DC | DMM | DMC | DDMM | DMMC | DMCC | DDMMC | DDMCC | DMCCC'),
+};
