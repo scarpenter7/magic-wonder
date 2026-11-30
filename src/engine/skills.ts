@@ -1,6 +1,6 @@
 /**
  * Hero skills, transcribed from the skill description cards and reworded. Data only for now:
- * nothing here is wired into the rules yet. Goldyx is incomplete.
+ * nothing here is wired into the rules yet.
  */
 export interface SkillDef {
   id: string;
@@ -55,6 +55,12 @@ export const SKILLS: SkillDef[] = [
   motivation('Norowas', 'white'),
   S('Norowas', 'Prayer of Weather', 'round', 'Until your next turn, all terrain costs you 2 less Move (minimum 1) and every other player 1 more (maximum 5).', true),
 
+  S('Goldyx', 'Freezing Power', 'turn', 'Siege Attack 1 or Ice Siege Attack 1.'),
+  S('Goldyx', 'Potion Making', 'round', 'Outside combat: Heal 2.'),
+  S('Goldyx', 'White Crystal Craft', 'round', 'Gain a blue crystal and a white mana token.'),
+  S('Goldyx', 'Green Crystal Craft', 'round', 'Gain a blue crystal and a green mana token.'),
+  S('Goldyx', 'Red Crystal Craft', 'round', 'Gain a blue crystal and a red mana token.'),
+  S('Goldyx', 'Glittering Fortune', 'turn', 'During interaction: Influence 1 for each different colour of crystal in the Inventory. Usable only for that interaction.'),
   S('Goldyx', 'Flight', 'round', 'Move to an adjacent space for free, or two spaces for 2 Move. Must end on a safe space; does not provoke rampaging enemies.'),
   S('Goldyx', 'Universal Power', 'turn', 'Add one mana to a card played sideways: it gives +3 instead of +1, or +4 if it is an Action or Spell of that mana\'s colour.'),
   motivation('Goldyx', 'green'),

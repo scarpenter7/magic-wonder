@@ -39,7 +39,8 @@ npm run typecheck
 - Combat phases: ranged and siege, block, damage, attack; resistances, fortified, swift, brutal, poison, paralyze, summon
 - Wounds, knock-out, Standard Rest and Slow Recovery
 - Fame and Reputation from defeated enemies; level, armor and hand limit rise with Fame
-- Reference data not yet used by the rules: hero skills (`skills.ts`: Arythea, Tovak and Norowas complete, Goldyx partial), all twelve tactic effects, city garrisons by level, Reputation modifiers
+- All twelve tactic cards, day and night
+- Reference data not yet used by the rules: hero skills (`skills.ts`: all four base-game heroes), city garrisons by level, Reputation modifiers
 
 ## Known gaps and simplifications
 
@@ -49,7 +50,7 @@ npm run typecheck
 - Each attack or block spends the whole pool of points gathered so far.
 - After combat the turn can only be ended (no healing or other effects afterwards).
 - A Standard Rest discards every Wound in hand, without choosing how many.
-- Concentration's powered effect and most tactic effects are not wired up.
+- Concentration's powered effect is not wired up.
 - Heroes all use the shared basic deck; hero-specific cards come later.
 - A space occupied by another hero (other than the portal) cannot be entered.
 - Tile placement only checks the wedge shape, not the rule that a new tile must border two others.

@@ -47,7 +47,9 @@ export interface CardDef {
 export type Payment =
   | { from: 'token'; color: BasicColor }
   | { from: 'crystal'; color: BasicColor }
-  | { from: 'die'; index: number; as: BasicColor };
+  | { from: 'die'; index: number; as: BasicColor }
+  /** The die set aside with the Mana Steal tactic. */
+  | { from: 'stolen'; index: number; as: BasicColor };
 
 /** A fully resolved step of a card effect. Actions carry these, so nothing is left to choose at apply time. */
 export type Op =
@@ -85,6 +87,15 @@ export type Action =
   /** Spend the whole block pool on one combat enemy (index). */
   | { type: 'block'; target: number }
   | { type: 'endPhase' }
+  // Tactic decisions and abilities.
+  | { type: 'rethink'; handIndices: number[] }
+  | { type: 'stealDie'; index: number }
+  | { type: 'prepare'; card: string }
+  | { type: 'rightMoment' }
+  | { type: 'longNight' }
+  | { type: 'manaSearch'; dice: number[] }
+  | { type: 'meditate'; handIndices: number[] }
+  | { type: 'sparingPower'; choice: 'stash' | 'take' }
   | { type: 'announceEndOfRound' }
   | { type: 'endTurn' };
 
@@ -146,6 +157,17 @@ export interface Player {
   playArea: string[];
   crystals: Record<BasicColor, number>;
   tactic: number | null;
+  /** A once-per-round tactic ability has been spent. */
+  tacticFlipped: boolean;
+  /** Cards held face down under Sparing Power. */
+  tacticStore: string[];
+  /** Source die index held by Mana Steal, and whether its mana was used this turn. */
+  stolenDie: number | null;
+  stolenUsed: boolean;
+  /** The Right Moment: take another turn after this one. */
+  extraTurn: boolean;
+  manaSearchUsed: boolean;
+  sparingDone: boolean;
   // Per-turn state, cleared at end of turn.
   tokens: Record<BasicColor, number>;
   movePoints: number;
@@ -183,6 +205,8 @@ export interface Combat {
 
 export interface GameState {
   combat: Combat | null;
+  /** A choice a player owes straight after picking a tactic. */
+  pendingTactic: { playerId: number; kind: 'rethink' | 'manaSteal' | 'preparation' } | null;
   enemyPiles: Record<EnemyGroup, { draw: string[]; discard: string[] }>;
   seed: number;
   rngState: number;

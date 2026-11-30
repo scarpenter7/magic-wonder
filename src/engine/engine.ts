@@ -43,6 +43,7 @@ export function createGame(options: SetupOptions): GameState {
     placedTiles: {},
     tileStack: [],
     combat: null,
+    pendingTactic: null,
     enemyPiles: Object.fromEntries(GROUPS.map((g) => [g, { draw: [], discard: [] }])) as unknown as GameState['enemyPiles'],
   };
   const rng = new Rng(state);
@@ -52,7 +53,8 @@ export function createGame(options: SetupOptions): GameState {
       id, name: p.name, hero: p.hero, controller: p.controller,
       q: 0, r: 0, fame: 0, reputation: 0, level: 1, armor: levelStats(1).armor, handLimit: BASE_HAND_LIMIT,
       deck: rng.shuffle([...BASIC_DECK]), hand: [], discard: [], playArea: [],
-      crystals: zeroColors(), tactic: null,
+      crystals: zeroColors(), tactic: null, tacticFlipped: false, tacticStore: [],
+      stolenDie: null, stolenUsed: false, extraTurn: false, manaSearchUsed: false, sparingDone: false,
       tokens: zeroColors(), movePoints: 0, influencePoints: 0,
       diceUsed: 0, extraDice: 0, cardsUsed: 0, actionsTaken: 0, rested: false, actionDone: false,
     };
@@ -129,6 +131,7 @@ function placeTile(state: GameState, tile: TileDef, i: number, j: number, rng: R
 // ---------------------------------------------------------------- queries
 
 export function currentPlayerId(state: GameState): number | null {
+  if (state.pendingTactic) return state.pendingTactic.playerId;
   if (state.phase === 'tactics') return state.tacticsQueue[0] ?? null;
   if (state.phase === 'turns') return state.turnOrder[state.turnIndex];
   return null;
@@ -138,6 +141,9 @@ function paymentOptions(state: GameState, p: Player, color: BasicColor): Payment
   const out: Payment[] = [];
   if (p.tokens[color] > 0) out.push({ from: 'token', color });
   if (p.crystals[color] > 0) out.push({ from: 'crystal', color });
+  if (p.stolenDie !== null && !p.stolenUsed && state.source[p.stolenDie].color === color) {
+    out.push({ from: 'stolen', index: p.stolenDie, as: color });
+  }
   if (p.diceUsed < 1 + p.extraDice) {
     const seen = new Set<string>();
     state.source.forEach((d, index) => {
@@ -243,6 +249,35 @@ function subsets<T>(items: T[]): T[][] {
   return out;
 }
 
+/** Index sets picking between min and max hand cards, one per distinct combination of cards. */
+function cardSubsets(hand: string[], min: number, max: number): number[][] {
+  const seen = new Set<string>();
+  const out: number[][] = min === 0 ? [[]] : [];
+  for (const idx of subsets(hand.map((_, i) => i))) {
+    if (idx.length < min || idx.length > max) continue;
+    const sig = idx.map((i) => hand[i]).sort().join();
+    if (!seen.has(sig)) seen.add(sig), out.push(idx);
+  }
+  return out;
+}
+
+function pendingTacticActions(state: GameState, p: Player): Action[] {
+  switch (state.pendingTactic!.kind) {
+    case 'rethink': return cardSubsets(p.hand, 0, 3).map((handIndices) => ({ type: 'rethink', handIndices }));
+    case 'manaSteal': {
+      const seen = new Set<string>();
+      const out: Action[] = [];
+      state.source.forEach((d, index) => {
+        if (d.takenBy !== null || !isBasic(d.color) || seen.has(d.color)) return;
+        seen.add(d.color);
+        out.push({ type: 'stealDie', index });
+      });
+      return out;
+    }
+    case 'preparation': return [...new Set(p.deck)].sort().map((card) => ({ type: 'prepare', card }));
+  }
+}
+
 function cardActions(state: GameState, p: Player): Action[] {
   const actions: Action[] = [];
   const phase = state.combat?.phase ?? null;
@@ -327,6 +362,7 @@ export function legalActions(state: GameState): Action[] {
   const pid = currentPlayerId(state);
   if (pid === null) return [];
   const p = state.players[pid];
+  if (state.pendingTactic) return pendingTacticActions(state, p);
   if (state.phase === 'tactics') return state.availableTactics.map((tactic) => ({ type: 'chooseTactic', tactic }));
 
   const c = state.combat;
@@ -342,19 +378,51 @@ export function legalActions(state: GameState): Action[] {
     return actions;
   }
 
-  if (p.rested || p.actionDone) return [{ type: 'endTurn' }];
+  const night = state.time === 'night';
+  const unused = !p.tacticFlipped;
+  // The Right Moment (day 6): once a day, book another turn straight after this one.
+  const rightMoment: Action[] =
+    !night && p.tactic === 6 && unused && state.endAnnouncedBy === null ? [{ type: 'rightMoment' }] : [];
+  if (p.rested || p.actionDone) return [...rightMoment, { type: 'endTurn' }];
+
+  // Sparing Power (night 6): a choice owed before each turn begins.
+  if (night && p.tactic === 6 && unused && !p.sparingDone && p.actionsTaken === 0) {
+    const options: Action[] = [{ type: 'sparingPower', choice: 'take' }];
+    if (p.deck.length > 0) options.unshift({ type: 'sparingPower', choice: 'stash' });
+    return options;
+  }
+  // Long Night (night 2): once a night, an empty deck gets 3 random cards back from the discard pile.
+  const longNight: Action[] =
+    night && p.tactic === 2 && unused && p.deck.length === 0 && p.discard.length > 0 ? [{ type: 'longNight' }] : [];
 
   const hasCards = p.hand.length > 0;
   const playable = p.hand.some((card) => card !== WOUND);
   const freshTurn = p.actionsTaken === 0;
   const canAnnounce = freshTurn && p.deck.length === 0 && state.endAnnouncedBy === null;
   // With nothing left to draw or hold, ending the round is the only option.
-  if (canAnnounce && !hasCards) return [{ type: 'announceEndOfRound' }];
-  const actions: Action[] = canAnnounce ? [{ type: 'announceEndOfRound' }] : [];
+  if (canAnnounce && !hasCards) return [{ type: 'announceEndOfRound' }, ...longNight];
+  const actions: Action[] = [...(canAnnounce ? [{ type: 'announceEndOfRound' } as Action] : []), ...longNight, ...rightMoment];
   // A hand of nothing but Wounds can only be slowly recovered.
   if (hasCards && !playable && freshTurn) return [...actions, { type: 'slowRecovery' }];
 
   actions.push(...cardActions(state, p));
+
+  // Midnight Meditation (night 4): once a night, before a turn, swap up to 5 hand cards for fresh ones.
+  if (night && p.tactic === 4 && unused && freshTurn) {
+    for (const handIndices of cardSubsets(p.hand, 1, 5)) actions.push({ type: 'meditate', handIndices });
+  }
+  // Mana Search (night 3): once a turn, before taking Source mana, re-roll up to 2 dice, depleted gold first.
+  if (night && p.tactic === 3 && !p.manaSearchUsed && p.diceUsed === 0) {
+    const free = state.source.map((d, i) => (d.takenBy === null ? i : -1)).filter((i) => i >= 0);
+    const gold = free.filter((i) => state.source[i].color === 'gold').length;
+    const seen = new Set<string>();
+    for (const dice of subsets(free)) {
+      if (dice.length > 2) continue;
+      if (dice.filter((i) => state.source[i].color === 'gold').length !== Math.min(dice.length, gold)) continue;
+      const sig = dice.map((i) => state.source[i].color).sort().join();
+      if (!seen.has(sig)) seen.add(sig), actions.push({ type: 'manaSearch', dice });
+    }
+  }
 
   for (const [q, r] of neighbors(p.q, p.r)) {
     const hex = state.hexes[key(q, r)];
@@ -383,6 +451,7 @@ function applyOps(state: GameState, p: Player, ops: Op[]): void {
         const pay = o.payment;
         if (pay.from === 'token') p.tokens[pay.color]--;
         else if (pay.from === 'crystal') p.crystals[pay.color]--;
+        else if (pay.from === 'stolen') p.stolenUsed = true;
         else {
           state.source[pay.index].takenBy = p.id;
           p.diceUsed++;
@@ -484,12 +553,16 @@ function finishCombat(state: GameState, p: Player, c: Combat): void {
 function endTurnCleanup(state: GameState, p: Player, rng: Rng): void {
   p.discard.push(...p.playArea);
   p.playArea = [];
-  for (const d of state.source) {
-    if (d.takenBy !== p.id) continue;
+  state.source.forEach((d, index) => {
+    if (d.takenBy !== p.id) return;
+    // A stolen die stays set aside until its mana has been used.
+    if (index === p.stolenDie && !p.stolenUsed) return;
+    if (index === p.stolenDie) p.stolenDie = null;
     if (!d.noReroll) rollDie(d, rng);
     d.takenBy = null;
     d.noReroll = false;
-  }
+  });
+  p.stolenUsed = p.manaSearchUsed = p.sparingDone = false;
   p.tokens = zeroColors();
   p.movePoints = p.influencePoints = 0;
   p.diceUsed = p.extraDice = p.cardsUsed = p.actionsTaken = 0;
@@ -513,7 +586,10 @@ function endRound(state: GameState, rng: Rng): void {
   }
   state.time = state.time === 'day' ? 'night' : 'day';
   for (const p of state.players) {
-    p.deck = rng.shuffle([...p.deck, ...p.hand, ...p.discard, ...p.playArea]);
+    p.deck = rng.shuffle([...p.deck, ...p.hand, ...p.discard, ...p.playArea, ...p.tacticStore]);
+    p.tacticStore = [];
+    p.tacticFlipped = p.stolenUsed = p.extraTurn = p.manaSearchUsed = p.sparingDone = false;
+    p.stolenDie = null;
     p.hand = [];
     p.discard = [];
     p.playArea = [];
@@ -535,6 +611,13 @@ function advanceTurn(state: GameState, rng: Rng): void {
     if (state.finalTurnsLeft <= 0) return endRound(state, rng);
   }
   state.turnIndex = (state.turnIndex + 1) % state.turnOrder.length;
+}
+
+function beginTurnsIfReady(state: GameState): void {
+  if (state.tacticsQueue.length > 0 || state.pendingTactic) return;
+  state.turnOrder = state.players.map((x) => x.id).sort((a, b) => state.players[a].tactic! - state.players[b].tactic!);
+  state.turnIndex = 0;
+  state.phase = 'turns';
 }
 
 export interface ApplyResult {
@@ -559,14 +642,76 @@ export function applyAction(prev: GameState, action: Action): ApplyResult {
       state.tacticsQueue.shift();
       // Great Start (day tactic 5): draw two cards straight away.
       if (state.time === 'day' && action.tactic === 5) drawCards(p, 2);
-      if (state.tacticsQueue.length === 0) {
-        state.turnOrder = state.players.map((x) => x.id).sort((a, b) => state.players[a].tactic! - state.players[b].tactic!);
-        state.turnIndex = 0;
-        state.phase = 'turns';
-      }
+      // Rethink, Mana Steal and Preparation each need a choice before play moves on.
+      const kind =
+        state.time === 'day' ? (action.tactic === 2 ? 'rethink' : action.tactic === 3 ? 'manaSteal' : null)
+        : action.tactic === 5 && p.deck.length > 0 ? 'preparation' : null;
+      if (kind) state.pendingTactic = { playerId: p.id, kind };
+      else beginTurnsIfReady(state);
       irreversible = true;
       break;
     }
+    case 'rethink': {
+      const chosen = new Set(action.handIndices);
+      p.discard.push(...p.hand.filter((_, i) => chosen.has(i)));
+      p.hand = p.hand.filter((_, i) => !chosen.has(i));
+      drawCards(p, chosen.size);
+      p.deck = rng.shuffle([...p.deck, ...p.discard]);
+      p.discard = [];
+      state.pendingTactic = null;
+      beginTurnsIfReady(state);
+      irreversible = true;
+      break;
+    }
+    case 'stealDie':
+      state.source[action.index].takenBy = p.id;
+      p.stolenDie = action.index;
+      state.pendingTactic = null;
+      beginTurnsIfReady(state);
+      break;
+    case 'prepare':
+      p.deck.splice(p.deck.indexOf(action.card), 1);
+      p.hand.push(action.card);
+      rng.shuffle(p.deck);
+      state.pendingTactic = null;
+      beginTurnsIfReady(state);
+      irreversible = true;
+      break;
+    case 'rightMoment':
+      p.tacticFlipped = true;
+      p.extraTurn = true;
+      break;
+    case 'longNight':
+      rng.shuffle(p.discard);
+      p.deck = p.discard.splice(0, 3);
+      p.tacticFlipped = true;
+      irreversible = true;
+      break;
+    case 'manaSearch':
+      for (const i of action.dice) rollDie(state.source[i], rng);
+      p.manaSearchUsed = true;
+      irreversible = true;
+      break;
+    case 'meditate': {
+      const chosen = new Set(action.handIndices);
+      p.deck.push(...p.hand.filter((_, i) => chosen.has(i)));
+      p.hand = p.hand.filter((_, i) => !chosen.has(i));
+      rng.shuffle(p.deck);
+      drawCards(p, chosen.size);
+      p.tacticFlipped = true;
+      irreversible = true;
+      break;
+    }
+    case 'sparingPower':
+      if (action.choice === 'stash') p.tacticStore.push(p.deck.pop()!);
+      else {
+        p.hand.push(...p.tacticStore);
+        p.tacticStore = [];
+        p.tacticFlipped = true;
+      }
+      p.sparingDone = true;
+      irreversible = true;
+      break;
     case 'playCard': {
       p.playArea.push(...p.hand.splice(action.handIndex, 1));
       applyOps(state, p, action.ops);
@@ -657,11 +802,14 @@ export function applyAction(prev: GameState, action: Action): ApplyResult {
       else state.turnIndex = (state.turnIndex + 1) % state.turnOrder.length;
       irreversible = true;
       break;
-    case 'endTurn':
+    case 'endTurn': {
+      const again = p.extraTurn;
+      p.extraTurn = false;
       endTurnCleanup(state, p, rng);
-      advanceTurn(state, rng);
+      if (!again) advanceTurn(state, rng);
       irreversible = true;
       break;
+    }
   }
   return { state, irreversible };
 }
@@ -676,8 +824,9 @@ export function viewFor(state: GameState, playerId: number) {
     tilesRemaining: tileStack.length,
     nextTileKind: tileStack.length ? tileStack[tileStack.length - 1].kind : null,
     enemyPileCounts: Object.fromEntries(GROUPS.map((g) => [g, enemyPiles[g].draw.length])),
-    players: players.map(({ deck, hand, ...p }) => ({
+    players: players.map(({ deck, hand, tacticStore, ...p }) => ({
       ...p,
+      tacticStoreCount: tacticStore.length,
       deckCount: deck.length,
       handCount: hand.length,
       hand: p.id === playerId ? hand : null,

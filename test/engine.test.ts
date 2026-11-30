@@ -56,7 +56,7 @@ describe('tactics', () => {
     const first = currentPlayerId(s)!;
     s = applyAction(s, { type: 'chooseTactic', tactic: 6 }).state;
     expect(legalActions(s)).not.toContainEqual({ type: 'chooseTactic', tactic: 6 });
-    s = applyAction(s, { type: 'chooseTactic', tactic: 2 }).state;
+    s = applyAction(s, { type: 'chooseTactic', tactic: 4 }).state;
     expect(s.phase).toBe('turns');
     expect(s.turnOrder[1]).toBe(first);
   });
@@ -66,6 +66,129 @@ describe('tactics', () => {
     const pid = currentPlayerId(s)!;
     s = applyAction(s, { type: 'chooseTactic', tactic: 5 }).state;
     expect(s.players[pid].hand.length).toBe(7);
+  });
+});
+
+/** Both players pick tactics (the first to choose takes `mine`), resolving any follow-up choice simply. */
+function withTactic(mine: number, time: 'day' | 'night' = 'day'): { s: GameState; id: number } {
+  let s = twoPlayers();
+  s.time = time;
+  const id = currentPlayerId(s)!;
+  s = applyAction(s, { type: 'chooseTactic', tactic: mine }).state;
+  return { s, id };
+}
+/** Finish tactic selection and hand the turn to player `id`. */
+function toTurnOf(s: GameState, id: number): GameState {
+  while (s.phase === 'tactics') {
+    const legal = legalActions(s);
+    s = applyAction(s, legal.find((a) => a.type === 'chooseTactic' && a.tactic === 1) ?? legal[0]).state;
+  }
+  while (currentPlayerId(s) !== id) {
+    s = applyAction(s, find(s, (a) => a.type === 'rest')).state;
+    s = applyAction(s, { type: 'endTurn' }).state;
+  }
+  return s;
+}
+
+describe('tactic effects', () => {
+  it('Rethink swaps up to three cards and reshuffles', () => {
+    let { s, id } = withTactic(2);
+    expect(currentPlayerId(s)).toBe(id);
+    expect(legalActions(s).every((a) => a.type === 'rethink' && a.handIndices.length <= 3)).toBe(true);
+    s = applyAction(s, find(s, (a) => a.type === 'rethink' && a.handIndices.length === 3)).state;
+    const p = s.players[id];
+    expect([p.hand.length, p.deck.length, p.discard.length]).toEqual([5, 11, 0]);
+    expect(currentPlayerId(s)).not.toBe(id);
+  });
+
+  it('Mana Steal keeps a die for one later use on top of the usual die', () => {
+    let { s, id } = withTactic(3);
+    s = applyAction(s, legalActions(s)[0]).state;
+    const die = s.players[id].stolenDie!;
+    const color = s.source[die].color as 'red';
+    s = toTurnOf(s, id);
+    expect(s.source[die].takenBy).toBe(id);
+    const card = { red: 'rage', blue: 'stamina', green: 'march', white: 'promise' }[color];
+    s.players[id].hand = [card, 'crystallize'];
+    s.players[id].diceUsed = 1; // usual die already spent
+    const stolen = (a: Action) => a.type === 'playCard' && a.ops.some((o) => o.op === 'pay' && o.payment.from === 'stolen');
+    // Unused, it survives the end of a turn.
+    let kept = applyAction(applyAction(s, find(s, (a) => a.type === 'rest')).state, { type: 'endTurn' }).state;
+    expect(kept.players[id].stolenDie).toBe(die);
+    s = applyAction(s, find(s, stolen)).state;
+    expect(legalActions(s).some(stolen)).toBe(false);
+    s = applyAction(s, { type: 'endTurn' }).state;
+    expect(s.players[id].stolenDie).toBeNull();
+    expect(s.source[die].takenBy).toBeNull();
+  });
+
+  it('The Right Moment grants a second turn in a row, once', () => {
+    let { s, id } = withTactic(6);
+    s = toTurnOf(s, id);
+    s = applyAction(s, { type: 'rightMoment' }).state;
+    s = applyAction(s, find(s, (a) => a.type === 'rest')).state;
+    s = applyAction(s, { type: 'endTurn' }).state;
+    expect(currentPlayerId(s)).toBe(id);
+    expect(legalActions(s)).not.toContainEqual({ type: 'rightMoment' });
+    s = applyAction(s, find(s, (a) => a.type === 'rest')).state;
+    s = applyAction(s, { type: 'endTurn' }).state;
+    expect(currentPlayerId(s)).not.toBe(id);
+  });
+
+  it('Preparation fetches a chosen card from the deck', () => {
+    let { s, id } = withTactic(5, 'night');
+    const want = s.players[id].deck[0];
+    const had = s.players[id].hand.filter((x) => x === want).length;
+    s = applyAction(s, { type: 'prepare', card: want }).state;
+    const p = s.players[id];
+    expect([p.hand.length, p.deck.length]).toEqual([6, 10]);
+    expect(p.hand.filter((x) => x === want).length).toBe(had + 1);
+  });
+
+  it('Sparing Power stores a card before each turn until it is cashed in', () => {
+    let { s, id } = withTactic(6, 'night');
+    s = toTurnOf(s, id);
+    expect(legalActions(s)).toEqual([{ type: 'sparingPower', choice: 'stash' }, { type: 'sparingPower', choice: 'take' }]);
+    s = applyAction(s, { type: 'sparingPower', choice: 'stash' }).state;
+    expect([s.players[id].tacticStore.length, s.players[id].deck.length]).toEqual([1, 10]);
+    expect((viewFor(s, id).players[id] as any).tacticStore).toBeUndefined();
+    s = applyAction(s, find(s, (a) => a.type === 'rest')).state;
+    s = toTurnOf(applyAction(s, { type: 'endTurn' }).state, id);
+    const hand = s.players[id].hand.length;
+    s = applyAction(s, { type: 'sparingPower', choice: 'take' }).state;
+    expect(s.players[id].hand.length).toBe(hand + 1);
+    expect(legalActions(s).some((a) => a.type === 'sparingPower')).toBe(false);
+  });
+
+  it('Long Night refills an empty deck with three discards', () => {
+    let { s, id } = withTactic(2, 'night');
+    s = toTurnOf(s, id);
+    const p = s.players[id];
+    p.discard = [...p.deck];
+    p.deck = [];
+    s = applyAction(s, { type: 'longNight' }).state;
+    expect([s.players[id].deck.length, s.players[id].discard.length]).toEqual([3, 8]);
+    expect(legalActions(s)).not.toContainEqual({ type: 'longNight' });
+  });
+
+  it('Mana Search re-rolls up to two dice, depleted gold ones first', () => {
+    let { s, id } = withTactic(3, 'night');
+    s = toTurnOf(s, id);
+    ['gold', 'red', 'blue', 'green'].forEach((c, i) => (s.source[i].color = c as any));
+    const searches = legalActions(s).filter((a) => a.type === 'manaSearch') as { dice: number[] }[];
+    expect(searches.length).toBe(4);
+    expect(searches.every((a) => a.dice.includes(0))).toBe(true);
+    s = applyAction(s, { type: 'manaSearch', dice: [0] }).state;
+    expect(legalActions(s).some((a) => a.type === 'manaSearch')).toBe(false);
+  });
+
+  it('Midnight Meditation swaps hand cards before a turn, once a night', () => {
+    let { s, id } = withTactic(4, 'night');
+    s = toTurnOf(s, id);
+    s = applyAction(s, find(s, (a) => a.type === 'meditate' && a.handIndices.length === 5)).state;
+    const p = s.players[id];
+    expect([p.hand.length, p.deck.length, p.tacticFlipped]).toEqual([5, 11, true]);
+    expect(legalActions(s).some((a) => a.type === 'meditate')).toBe(false);
   });
 });
 
@@ -408,7 +531,7 @@ describe('full game', () => {
         expect(legal.length).toBeGreaterThan(0);
         s = applyAction(s, bot.pick(legal)).state;
         for (const p of s.players) {
-          const all = [...p.deck, ...p.hand, ...p.discard, ...p.playArea];
+          const all = [...p.deck, ...p.hand, ...p.discard, ...p.playArea, ...p.tacticStore];
           expect(all.filter((card) => card !== 'wound').length).toBe(16);
           expect(s.hexes[`${p.q},${p.r}`].enemy).toBeUndefined();
           expect(p.movePoints).toBeGreaterThanOrEqual(0);
