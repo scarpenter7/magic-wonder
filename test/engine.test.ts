@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BASIC_COLORS, CITY_GARRISON, CORE_TILES, SKILLS, COUNTRYSIDE_TILES, ENEMIES, Game, START_TILE_A, Rng, applyAction, createGame, deckFor, BASIC_DECK, levelFor, reputationModifier, currentPlayerId, legalActions, viewFor,
+  ADVANCED_ACTIONS, ARTIFACTS, BASIC_COLORS, CITY_GARRISON, RUIN_TOKENS, SPELLS, UNITS, CORE_TILES, SKILLS, COUNTRYSIDE_TILES, ENEMIES, Game, START_TILE_A, Rng, applyAction, createGame, deckFor, BASIC_DECK, levelFor, reputationModifier, currentPlayerId, legalActions, viewFor,
   type Action, type GameState,
 } from '../src/engine';
 
@@ -813,6 +813,15 @@ describe('reference data', () => {
     expect(SKILLS.filter((s) => s.hero === 'Norowas').length).toBe(10);
     expect(new Set(SKILLS.map((s) => s.id)).size).toBe(SKILLS.length);
     expect(SKILLS.length).toBe(70);
+    // Base-game card library: 20 regular and 20 elite Unit cards, 28 Advanced Actions (7 a colour), 16 Spells (4 a colour), 16 Artifacts.
+    const copies = (elite: boolean) => UNITS.filter((u) => u.elite === elite).reduce((n, u) => n + u.copies, 0);
+    expect([copies(false), copies(true)]).toEqual([20, 20]);
+    for (const color of BASIC_COLORS) {
+      expect(ADVANCED_ACTIONS.filter((c) => c.color === color).length).toBe(7);
+      expect(SPELLS.filter((c) => c.color === color).length).toBe(4);
+    }
+    expect(ARTIFACTS.length).toBe(16);
+    expect(RUIN_TOKENS.length).toBe(12);
   });
 });
 

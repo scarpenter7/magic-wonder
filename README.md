@@ -42,13 +42,19 @@ npm run typecheck
 - All twelve tactic cards, day and night
 - Sites: keeps and mage towers (hidden garrisons, fortified assaults, withdrawal, ownership, keep hand-limit bonus),
   monster dens, dungeons (night rules), monasteries (healing, burning), villages (healing, plundering), glades and mines
-- Spell and Artifact rewards are banked on the player (`rewards`) until those cards exist
+- Spawning grounds, tombs and ancient ruins (altars and guarded treasure); glades also give mana at the start of a turn
+- Hero-specific starting cards, Concentration's strong effect, elemental and siege attacks from cards, gold mana tokens
+- Rewards of cards and Units are banked on the player (`rewards`) until those can be gained
+- Card library as data (`library.ts`): base-game Units, Advanced Actions, Spells and Artifacts; site rules in `docs/site-rules.md`
 - Reference data not yet used by the rules: hero skills (`skills.ts`: all seven heroes; the three expansion heroes are stored for later), city garrisons by level, Reputation modifiers
 
 ## Known gaps and simplifications
 
-- Not built yet: cities (their spaces cannot be entered), ancient ruins, tombs and spawning grounds (plain spaces for now).
-- No recruiting or buying cards at sites, since Units, Spells, Advanced Actions and Artifacts are not in the game.
+- Not built yet: cities (their spaces cannot be entered).
+- No recruiting or buying cards at sites: Units, Spells, Advanced Actions and Artifacts exist only as reference data.
+- Card colours, Unit ability mana costs and ruins token rewards are partly from recollection or small images; see the notes in `library.ts` and `ruins.ts`.
+- Turning over a face-down altar uses the turn's action; paying its tribute takes a later visit.
+- Black mana tokens are counted but have no use until Spells exist.
 - Villages are plundered at the start of your own turn, not during another player's.
 - A glade heals a Wound from hand before one from the discard pile, without asking.
 - Rampaging enemies provoked by an assault join the fight; choosing to challenge extra ones during an assault is not offered.
@@ -57,8 +63,6 @@ npm run typecheck
 - Each attack or block spends the whole pool of points gathered so far.
 - After combat the turn can only be ended (no healing or other effects afterwards).
 - A Standard Rest discards every Wound in hand, without choosing how many.
-- Concentration's powered effect is not wired up.
-- Heroes all use the shared basic deck; hero-specific cards come later.
 - A space occupied by another hero (other than the portal) cannot be entered.
 - Tile placement only checks the wedge shape, not the rule that a new tile must border two others.
 - End of turn draws straight up to the hand limit, without the option to discard cards first.
