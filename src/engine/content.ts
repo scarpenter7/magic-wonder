@@ -51,7 +51,7 @@ export const BASIC_DECK: string[] = [
 
 export const HEROES = ['Arythea', 'Tovak', 'Goldyx', 'Norowas'];
 
-/** Move cost by terrain as [day, night]; null means impassable. */
+/** Move cost by terrain as [day, night]; null means impassable. Checked against the terrain reference pages. */
 export const TERRAIN_COST: Record<Terrain, [number, number] | null> = {
   plains: [2, 2],
   hills: [3, 3],
