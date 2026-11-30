@@ -86,6 +86,114 @@ describe('UI', () => {
     expect(document.getElementById('tip')!.style.display).toBe('none');
   });
 
+  it('replays a hero\'s last turn step by step and then returns to the game', async () => {
+    const ui = await import('../src/ui/main');
+    ui.startGame([
+      { name: 'Sam', hero: 'Tovak', controller: 'human' },
+      { name: 'Bot', hero: 'Arythea', controller: 'ai' },
+    ], 4, 2);
+    const buttons = () => [...document.querySelectorAll<HTMLButtonElement>('[data-act]')];
+    const replayOf = (id: number) => document.querySelector<HTMLButtonElement>(`[data-replay="${id}"]`)!;
+    // Nothing to replay until somebody has finished a turn.
+    for (let i = 0; i < 40 && !document.querySelector('.hand .card:not(.dead)'); i++) {
+      const tactic = buttons().find((b) => b.textContent!.startsWith('Tactic'));
+      if (tactic) tactic.click();
+      else vi.advanceTimersByTime(400);
+    }
+    // Take turns until both heroes have one behind them.
+    for (let i = 0; i < 400 && (!replayOf(0) || replayOf(0).disabled || replayOf(1).disabled); i++) {
+      const mine = buttons();
+      const card = document.querySelector<HTMLElement>('.hand .card:not(.dead)');
+      const end = mine.find((b) => b.textContent!.startsWith('End turn')) ?? mine.find((b) => !b.closest('.choices'));
+      // A turn can only end once a card has been played, so play one if there is no other way on.
+      if (end) end.click();
+      else if (mine.length) mine[0].click();
+      else if (card) card.click();
+      else vi.advanceTimersByTime(400);
+    }
+    expect(replayOf(0).disabled).toBe(false);
+    expect(replayOf(1).disabled).toBe(false);
+    const liveLog = document.querySelector('.log')!.textContent;
+
+    replayOf(1).click();
+    expect(document.querySelector('.replaybar')!.textContent).toContain('Bot');
+    expect(document.querySelector('.replaybar')!.textContent).toMatch(/Step 0 of \d+/);
+    // While a replay runs there is nothing to play and nothing else to replay.
+    expect(buttons().length).toBe(0);
+    expect(document.querySelector('.hand .card:not(.dead)')).toBeNull();
+    expect(replayOf(0).disabled).toBe(true);
+    const total = Number(document.querySelector('.replaybar')!.textContent!.match(/of (\d+)/)![1]);
+    expect(total).toBeGreaterThan(0);
+    // It runs by itself to the end and stays on the last step.
+    vi.advanceTimersByTime(total * 1200 + 2000);
+    expect(document.querySelector('.replaybar')!.textContent).toContain(`Step ${total} of ${total}`);
+    expect(document.querySelector('.caption')!.textContent).toContain('Bot');
+    // It can be run again one step at a time.
+    document.querySelector<HTMLElement>('[data-rp="again"]')!.click();
+    document.querySelector<HTMLElement>('[data-rp="next"]')!.click();
+    expect(document.querySelector('.replaybar')!.textContent).toContain(`Step 1 of ${total}`);
+    vi.advanceTimersByTime(5000);
+    expect(document.querySelector('.replaybar')!.textContent).toContain(`Step 1 of ${total}`);
+    // Leaving the replay shows the game exactly as it was.
+    document.querySelector<HTMLElement>('[data-rp="stop"]')!.click();
+    expect(document.querySelector('.replaybar')).toBeNull();
+    expect(document.querySelector('.log')!.textContent).toBe(liveLog);
+    expect(replayOf(1).disabled).toBe(false);
+  });
+
+  it('animates the step from one screen to the next', async () => {
+    // jsdom has no animation engine; a stand-in lets the motion code run and shows what it asked for.
+    const asked: Keyframe[][] = [];
+    (Element.prototype as any).animate = function (frames: Keyframe[]) { asked.push(frames); return {}; };
+    // Nor does it lay anything out, so every element is given a place on screen.
+    const realRect = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = () => ({ left: 10, top: 10, right: 110, bottom: 50, width: 100, height: 40, x: 10, y: 10, toJSON: () => ({}) });
+    try {
+      const ui = await import('../src/ui/main');
+      ui.startGame([
+        { name: 'Sam', hero: 'Tovak', controller: 'human' },
+        { name: 'Bot', hero: 'Arythea', controller: 'ai' },
+      ], 4, 2);
+      for (let i = 0; i < 40 && !document.querySelector('.hand .card:not(.dead)'); i++) {
+        const tactic = [...document.querySelectorAll<HTMLElement>('[data-act]')].find((b) => b.textContent!.startsWith('Tactic'));
+        if (tactic) tactic.click();
+        else vi.advanceTimersByTime(400);
+      }
+      asked.length = 0;
+      document.getElementById('fx')?.replaceChildren();
+      // Playing a card for Move: the card flies out of the hand and the Move counter jumps.
+      const move = () => document.querySelector<HTMLElement>('[data-watch$="-move"]')!;
+      const before = Number(move().dataset.v);
+      document.querySelector<HTMLElement>('.hand .card:not(.dead)')!.click();
+      [...document.querySelectorAll<HTMLElement>('.choices button')].find((b) => b.textContent!.includes('Sideways: Move'))!.click();
+      expect(Number(move().dataset.v)).toBe(before + 1);
+      expect(document.querySelector('#fx .flycard .face')).not.toBeNull();
+      expect(document.querySelector('#fx .floater')!.textContent).toBe('+1');
+      expect(asked.length).toBeGreaterThan(2);
+      // Walking: the piece starts from where it stood and ends in place.
+      for (let i = 0; i < 2; i++) {
+        document.querySelector<HTMLElement>('.hand .card:not(.dead)')!.click();
+        [...document.querySelectorAll<HTMLElement>('.choices button')].find((b) => b.textContent!.includes('Sideways: Move'))!.click();
+      }
+      asked.length = 0;
+      document.querySelector<SVGElement>('polygon[data-move]')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      const walk = asked.find((f) => String(f[f.length - 1].transform) === 'translate(0px, 0px)');
+      expect(walk).toBeDefined();
+      expect(String(walk![0].transform)).not.toBe('translate(0px, 0px)');
+      // Switched off, nothing moves.
+      document.getElementById('anim')!.click();
+      expect(document.getElementById('anim')!.textContent).toContain('off');
+      asked.length = 0;
+      const next = document.querySelector<SVGElement>('polygon[data-move]');
+      if (next) next.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      expect(asked.length).toBe(0);
+      document.getElementById('anim')!.click();
+    } finally {
+      delete (Element.prototype as any).animate;
+      Element.prototype.getBoundingClientRect = realRect;
+    }
+  });
+
   it('has a picture and a definition for everything in the game', async () => {
     const { CARDS, ENEMIES, UNITS, HEROES } = await import('../src/engine');
     const { hasCardArt, unitArt, cardArt } = await import('../src/ui/cardart');

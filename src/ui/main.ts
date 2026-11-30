@@ -1,4 +1,5 @@
 import { AiHero } from '../ai/ai';
+import { animationsOn, announce, canAnimate, capture, play, setAnimations } from './animate';
 import { HEX, artDefs, crystalSvg, dieSvg, effectIcon, enemyToken, hexArt, iconSvg, manaColor, shieldMark, siteArt } from './art';
 import { cardFace, enemyCard, skillTip, unitFace, unitNotes } from './cards';
 import { heroPiece, heroPortrait, heroStanding } from './figures';
@@ -28,6 +29,21 @@ let view: { auto: boolean; cx: number; cy: number; w: number } = { auto: true, c
 let mapBox = { x: 0, y: 0, w: 1, h: 1 };
 let focus: [number, number] = [0, 0];
 let dragged = false;
+/** The window currently showing, kept so the camera can glide to its next place instead of jumping. */
+let shownBox: number[] | null = null;
+let camRun = 0;
+
+/** One step of a turn, kept so the turn can be watched again. */
+interface TurnStep { action: Action; state: GameState; text: string; cardId?: string }
+interface TurnRecord { pid: number; round: number; start: GameState; steps: TurnStep[]; ended: boolean }
+let recording: TurnRecord | null = null;
+let lastTurn: Record<number, TurnRecord> = {};
+let replay: { rec: TurnRecord; k: number; paused: boolean; speed: number; saved: typeof view } | null = null;
+let replayTimer: ReturnType<typeof setTimeout> | null = null;
+/** The latest action by someone other than the person at the screen, shown under the map. */
+let caption: { pid: number; text: string } | null = null;
+/** Whose hand is on screen, so a played card can fly out of it. */
+let handOf: number | null = null;
 
 // ---------------------------------------------------------------- map
 
@@ -90,7 +106,7 @@ function heroTip(s: GameState, p: Player): string {
 const HEX_W = SIZE * Math.sqrt(3);
 
 /** Point the map's window at the right part of the land, and wire up zooming and dragging. */
-function applyView(): void {
+function applyView(smooth = false): void {
   const wrap = document.querySelector<HTMLElement>('.mapwrap');
   const svg = document.getElementById('map');
   if (!wrap || !svg) return;
@@ -107,7 +123,23 @@ function applyView(): void {
   const within = (c: number, lo: number, size: number, span: number) => (span >= size ? lo + size / 2 : Math.max(lo + span / 2, Math.min(lo + size - span / 2, c)));
   view.cx = within(view.cx, mapBox.x, mapBox.w, view.w);
   view.cy = within(view.cy, mapBox.y, mapBox.h, h);
-  svg.setAttribute('viewBox', `${(view.cx - view.w / 2).toFixed(1)} ${(view.cy - h / 2).toFixed(1)} ${view.w.toFixed(1)} ${h.toFixed(1)}`);
+  const target = [view.cx - view.w / 2, view.cy - h / 2, view.w, h];
+  const show = (el: Element, b: number[]) => { el.setAttribute('viewBox', b.map((n) => n.toFixed(1)).join(' ')); shownBox = b; };
+  const run = ++camRun;
+  const from = shownBox;
+  if (!smooth || !from || !canAnimate() || typeof requestAnimationFrame !== 'function' || from.every((v, i) => Math.abs(v - target[i]) < 0.5)) return show(svg, target);
+  // Glide from the window that was showing to the new one.
+  show(svg, from);
+  const began = performance.now();
+  const frame = (t: number) => {
+    const el = document.getElementById('map');
+    if (run !== camRun || !el) return;
+    const k = Math.min(1, (t - began) / 340);
+    const e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+    show(el, from.map((v, i) => v + (target[i] - v) * e));
+    if (k < 1) requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
 }
 
 function zoom(factor: number, at?: { x: number; y: number }): void {
@@ -131,7 +163,7 @@ function zoom(factor: number, at?: { x: number; y: number }): void {
 function wireMap(): void {
   const wrap = document.querySelector<HTMLElement>('.mapwrap');
   if (!wrap) return;
-  applyView();
+  applyView(true);
   wrap.addEventListener('wheel', (e) => { e.preventDefault(); zoom(e.deltaY > 0 ? 1.15 : 1 / 1.15, { x: e.clientX, y: e.clientY }); }, { passive: false });
   let start: { x: number; y: number; cx: number; cy: number } | null = null;
   wrap.addEventListener('pointerdown', (e) => { if (!(e.target as Element).closest('.mapctl')) { start = { x: e.clientX, y: e.clientY, cx: view.cx, cy: view.cy }; dragged = false; } });
@@ -159,7 +191,7 @@ function wireMap(): void {
   }));
 }
 
-function mapSvg(s: GameState, legal: Action[], interactive: boolean): string {
+function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead: number | null): string {
   const hexes = Object.values(s.hexes);
   const moves = new Map(legal.filter((a) => a.type === 'move').map((a: any) => [`${a.q},${a.r}`, a]));
   const explores = legal.filter((a) => a.type === 'explore') as Extract<Action, { type: 'explore' }>[];
@@ -170,8 +202,8 @@ function mapSvg(s: GameState, legal: Action[], interactive: boolean): string {
   const pid = currentPlayerId(s);
   const night = s.time === 'night';
   mapBox = { x: box[0], y: box[1], w: box[2], h: box[3] };
-  const lead = s.players[pid ?? viewer ?? 0];
-  focus = px(lead.q, lead.r);
+  const centre = s.players[lead ?? pid ?? viewer ?? 0];
+  focus = px(centre.q, centre.r);
   let out = `<svg id="map" viewBox="${box.map((n) => n.toFixed(0)).join(' ')}" preserveAspectRatio="xMidYMid meet">`;
   if (interactive) {
     const unknown = tip(`<b class="ttitle">Unexplored land</b>${line(kw('Click to explore: pay 2 Move and the next map tile is laid here.'))}`);
@@ -182,7 +214,7 @@ function mapSvg(s: GameState, legal: Action[], interactive: boolean): string {
   // Terrain first, then outlines, then everything standing on the land, so nothing is hidden by a neighbouring space.
   for (const h of hexes) {
     const [x, y] = px(h.q, h.r);
-    out += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">${hexArt(h.terrain)}${night ? `<polygon points="${corners(0, 0)}" fill="#0a1440" opacity=".34"/>` : ''}</g>`;
+    out += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><g class="in" data-key="hex-${h.q},${h.r}">${hexArt(h.terrain)}${night ? `<polygon points="${corners(0, 0)}" fill="#0a1440" opacity=".34"/>` : ''}</g></g>`;
   }
   const about = new Map<string, string>();
   for (const h of hexes) {
@@ -198,17 +230,19 @@ function mapSvg(s: GameState, legal: Action[], interactive: boolean): string {
     const move = interactive && moves.has(k) ? ` data-move="${k}"` : '';
     out += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">`;
     if (h.site) out += `<g ${about.get(k)}>${siteArt(h.site, h.color, !!h.burned)}</g>`;
-    if (h.owner !== undefined) out += `<g transform="translate(-19 -17)" ${tip(`Held by <b>${esc(s.players[h.owner].name)}</b>`)}>${shieldMark(HERO_COLOR[h.owner], 5)}</g>`;
+    if (h.owner !== undefined) out += `<g transform="translate(-19 -17)" data-key="own-${k}-${h.owner}" ${tip(`Held by <b>${esc(s.players[h.owner].name)}</b>`)}><g class="in">${shieldMark(HERO_COLOR[h.owner], 5)}</g></g>`;
     const tokens = [...(h.enemy ? [{ enemyId: h.enemy, revealed: true }] : []), ...(h.garrison ?? [])];
     tokens.forEach((g, i) => {
       const r = h.site ? 10 : 13;
       const tx = -(tokens.length - 1) * (r - 1) + i * (2 * r - 2);
-      out += `<g transform="translate(${tx} ${h.site ? 16 : 3})" ${tip(g.revealed ? enemyCard(g.enemyId) : hiddenTip(g.enemyId))}${move}>${enemyToken(g.enemyId, r, g.revealed)}</g>`;
+      // Keyed by which copy of the enemy it is, so a token keeps its identity when a neighbour falls.
+      const nth = tokens.slice(0, i).filter((o) => o.enemyId === g.enemyId).length;
+      out += `<g transform="translate(${tx} ${h.site ? 16 : 3})" data-key="tok-${k}-${g.enemyId}-${nth}" data-enemy="${g.enemyId}" data-state="${g.revealed ? 'up' : 'down'}" ${tip(g.revealed ? enemyCard(g.enemyId) : hiddenTip(g.enemyId))}${move}><g class="in">${enemyToken(g.enemyId, r, g.revealed)}</g></g>`;
     });
     if (h.ruin) {
       const token = h.ruin.revealed ? RUIN[h.ruin.token] : null;
       const label = !token ? '?' : token.kind === 'altar' ? 'altar' : `${token.enemies.length} foes`;
-      out += `<g transform="translate(0 18)" ${tip(`<b class="ttitle">Ruins token</b>${line(kw(ruinText(h)))}`)}${move}><rect x="-17" y="-7" width="34" height="12" rx="6" fill="${token?.kind === 'altar' ? manaColor(token.color) : '#f1d36a'}" stroke="#0007"/><text y="2.5" style="font-size:8px;font-weight:700;fill:${token?.kind === 'altar' && token.color !== 'white' ? '#fff' : '#222'}">${label}</text></g>`;
+      out += `<g transform="translate(0 18)" data-key="ruin-${k}" data-state="${h.ruin.revealed ? 'up' : 'down'}" ${tip(`<b class="ttitle">Ruins token</b>${line(kw(ruinText(h)))}`)}${move}><rect x="-17" y="-7" width="34" height="12" rx="6" fill="${token?.kind === 'altar' ? manaColor(token.color) : '#f1d36a'}" stroke="#0007"/><text y="2.5" style="font-size:8px;font-weight:700;fill:${token?.kind === 'altar' && token.color !== 'white' ? '#fff' : '#222'}">${label}</text></g>`;
     }
     if (move) {
       const cost = terrainCost(s, s.players[pid!], h.terrain);
@@ -222,34 +256,41 @@ function mapSvg(s: GameState, legal: Action[], interactive: boolean): string {
     const dx = (here.indexOf(p) - (here.length - 1) / 2) * 17;
     const k = `${p.q},${p.r}`;
     const move = interactive && moves.has(k) ? ` data-move="${k}"` : '';
-    out += `<g transform="translate(${(x + dx).toFixed(1)} ${(y + 11).toFixed(1)})" ${tip(heroTip(s, p))}${move}>${p.id === pid ? '<ellipse class="turnring" cy="1" rx="13" ry="5.6"/>' : ''}${heroPiece(p.hero, HERO_COLOR[p.id])}</g>`;
+    out += `<g transform="translate(${(x + dx).toFixed(1)} ${(y + 11).toFixed(1)})" data-key="hero-${p.id}" data-state="${(x + dx).toFixed(1)},${(y + 11).toFixed(1)}" ${tip(heroTip(s, p))}${move}><g class="in">${p.id === (lead ?? pid) ? '<ellipse class="turnring" cy="1" rx="13" ry="5.6"/>' : ''}${heroPiece(p.hero, HERO_COLOR[p.id])}</g></g>`;
   });
   return out + '</svg>';
 }
 
 // ---------------------------------------------------------------- panels
 
-const chip = (icon: string, text: string, term = '', cls = ''): string =>
-  `<span class="chip ${cls}"${term ? ` data-kw="${term}"` : ''}>${icon ? iconSvg(icon, 13) : ''}${text}</span>`;
+const chip = (icon: string, text: string, term = '', cls = '', attrs = ''): string =>
+  `<span class="chip ${cls}"${term ? ` data-kw="${term}"` : ''}${attrs}>${icon ? iconSvg(icon, 13) : ''}${text}</span>`;
+/** Marks a number so that a change in it is animated. `bad` means a rise is bad news; `pop` means it may appear from nothing. */
+const watch = (key: string, value: number, flag = ''): string => ` data-watch="${key}" data-v="${value}"${flag ? ` data-${flag}="1"` : ''}`;
+/** Keys for a list that may hold the same thing twice: the name plus which copy it is. */
+const copies = (ids: string[]): string[] => ids.map((id, i) => `${id}-${ids.slice(0, i).filter((o) => o === id).length}`);
 const dice = (s: GameState): string =>
-  s.source.map((d) => `<span ${tip(`<b class="ttitle">${cap(d.color)} die</b>${line(kw(`One of the mana dice in the Source. ${d.takenBy !== null ? 'Already taken this turn.' : `Free to use as ${d.color} mana.`}`))}`)}>${dieSvg(d.color, d.takenBy !== null, 22)}</span>`).join('');
-const mana = (rec: Record<string, number>, term: string): string =>
-  Object.entries(rec).filter(([, n]) => n > 0).map(([c, n]) => `<span class="mana" data-kw="${c === 'gold' || c === 'black' ? c : term}">${crystalSvg(c)}×${n}</span>`).join(' ') || '<span class="dim">none</span>';
+  s.source.map((d, i) => `<span data-key="die-${i}" data-state="${d.color}-${d.takenBy !== null}" ${tip(`<b class="ttitle">${cap(d.color)} die</b>${line(kw(`One of the mana dice in the Source. ${d.takenBy !== null ? 'Already taken this turn.' : `Free to use as ${d.color} mana.`}`))}`)}>${dieSvg(d.color, d.takenBy !== null, 22)}</span>`).join('');
+const mana = (rec: Record<string, number>, term: string, key: string): string =>
+  Object.entries(rec).filter(([, n]) => n > 0).map(([c, n]) => `<span class="mana" data-kw="${c === 'gold' || c === 'black' ? c : term}"${watch(`${key}-${c}`, n, 'pop')}>${crystalSvg(c)}×${n}</span>`).join(' ') || '<span class="dim">none</span>';
 
-const unitMini = (id: string, unit?: Player['units'][number]): string =>
-  unitFace(id, { cls: 'mini', unit, attrs: tip(unitFace(id, { cls: 'big', terms: true, unit }) + unitNotes(id, unit)) });
-const cardMini = (id: string, note: string): string =>
-  cardFace(id, { cls: 'mini', attrs: tip(cardFace(id, { cls: 'big', terms: true }) + `<div class="tipnote">${kw(note)}</div>`) });
+const unitMini = (id: string, key: string, unit?: Player['units'][number]): string =>
+  unitFace(id, { cls: 'mini', unit, attrs: `data-key="${key}"${unit ? ` data-state="${unit.spent}-${unit.wounds}"` : ''} ${tip(unitFace(id, { cls: 'big', terms: true, unit }) + unitNotes(id, unit))}` });
+const cardMini = (id: string, key: string, note: string): string =>
+  cardFace(id, { cls: 'mini', attrs: `data-key="${key}" ${tip(cardFace(id, { cls: 'big', terms: true }) + `<div class="tipnote">${kw(note)}</div>`)}` });
 
 function playerBox(s: GameState, p: Player, current: boolean): string {
-  const units = p.units.map((u) => unitMini(u.id, u)).join('');
-  const skills = p.skills.map((k) => `<span class="chip skill${k.flipped ? ' used' : ''}" ${tip(skillTip(k.id, k.flipped))}>${iconSvg(effectIcon(SKILL_EFFECTS[k.id]), 13)}${esc(SKILL[k.id].name)}</span>`).join('');
+  const units = p.units.map((u, i) => unitMini(u.id, `unit-${p.id}-${i}-${u.id}`, u)).join('');
+  const w = (name: string, value: number, flag = '') => watch(`p${p.id}-${name}`, value, flag);
+  const record = lastTurn[p.id];
+  const skills = p.skills.map((k) => `<span class="chip skill${k.flipped ? ' used' : ''}" data-key="skill-${p.id}-${k.id}" data-state="${k.flipped}" ${tip(skillTip(k.id, k.flipped))}>${iconSvg(effectIcon(SKILL_EFFECTS[k.id]), 13)}${esc(SKILL[k.id].name)}</span>`).join('');
   const wounds = [...p.deck, ...p.hand, ...p.discard].filter((id) => id === 'wound').length;
   const tactic = p.tactic ? TACTICS[s.time].find((t) => t.number === p.tactic) : null;
-  return `<div class="player${current ? ' cur' : ''}"><div class="phead"><span ${tip(heroTip(s, p))}>${heroPortrait(p.hero, HERO_COLOR[p.id], 46)}</span>
+  return `<div class="player${current ? ' cur' : ''}"><div class="phead"><span data-key="portrait-${p.id}" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, HERO_COLOR[p.id], 46)}</span>
     <div class="pname"><b>${esc(p.name)}</b> <span class="dim">${esc(p.hero)}${p.controller === 'ai' ? ' · AI' : ''}</span>${tactic ? `<span class="chip tac" ${tip(`<b class="ttitle">Tactic ${tactic.number}: ${esc(tactic.name)}</b>${line(kw(tactic.effect))}`)}>${tactic.number} ${esc(tactic.name)}</span>` : ''}
-    <div class="bar">${chip('fame', `${p.fame}`, 'fame')}${chip('level', `Lv ${p.level}`, 'level')}${chip('reputation', `${p.reputation > 0 ? '+' : ''}${p.reputation}`, 'reputation')}${chip('block', `${p.armor}`, 'armor')}${chip('hand', `${p.hand.length}/${p.handLimit}`, 'handLimit')}${chip('deck', `${p.deck.length}`, 'discard')}${wounds ? chip('wound', `${wounds}`, 'wound', 'bad') : ''}${chip('unit', `${p.units.length}/${commandTokens(p)}`, 'command')}</div></div></div>
-    ${Object.values(p.crystals).some((n) => n > 0) ? `<div class="bar"><span class="lbl" style="margin-left:0" data-kw="crystal">Crystals</span> ${mana(p.crystals, 'crystal')}</div>` : ''}${skills ? `<div class="bar">${skills}</div>` : ''}${units ? `<div class="minis">${units}</div>` : ''}</div>`;
+    <div class="bar">${chip('fame', `${p.fame}`, 'fame', '', w('fame', p.fame))}${chip('level', `Lv ${p.level}`, 'level', '', w('level', p.level))}${chip('reputation', `${p.reputation > 0 ? '+' : ''}${p.reputation}`, 'reputation', '', w('rep', p.reputation))}${chip('block', `${p.armor}`, 'armor', '', w('armor', p.armor))}${chip('hand', `${p.hand.length}/${p.handLimit}`, 'handLimit', '', w('hand', p.hand.length))}${chip('deck', `${p.deck.length}`, 'discard', '', w('deck', p.deck.length))}${wounds ? chip('wound', `${wounds}`, 'wound', 'bad', w('wounds', wounds, 'bad')) : ''}${chip('unit', `${p.units.length}/${commandTokens(p)}`, 'command', '', w('units', p.units.length))}</div></div>
+    <button class="rp" data-replay="${p.id}" ${record && !replay ? '' : 'disabled'} title="${record ? `Watch ${esc(p.name)}'s last turn again` : 'No finished turn to replay yet'}">▶ Replay</button></div>
+    ${Object.values(p.crystals).some((n) => n > 0) ? `<div class="bar"><span class="lbl" style="margin-left:0" data-kw="crystal">Crystals</span> ${mana(p.crystals, 'crystal', `c${p.id}`)}</div>` : ''}${skills ? `<div class="bar">${skills}</div>` : ''}${units ? `<div class="minis">${units}</div>` : ''}</div>`;
 }
 
 const PHASES = [['ranged', 'Ranged & Siege'], ['block', 'Block'], ['damage', 'Damage'], ['attack', 'Attack']] as const;
@@ -262,11 +303,11 @@ function combatBox(s: GameState): string {
     const abilities = [...enemyAbilities(e), ...(e.siteFortified ? ['walls'] : [])];
     const state = e.defeated ? 'defeated' : e.blocked ? 'blocked' : e.noAttack ? 'not attacking' : e.dealt ? 'damage dealt' : '';
     const live = { armor: enemyArmor(e), attack, abilities, resists: enemyResists(e) as string[] };
-    return `<tr class="${e.defeated ? 'gone' : ''}" ${tip(enemyCard(e.enemyId, live))}><td>${tokenPic(e.enemyId, 34)} <b>${esc(def.name)}</b>${e.summonedId ? `<br><span class="dim">calls ${esc(ENEMY[e.summonedId].name)}</span>` : ''}${state ? `<br><span class="state">${state}</span>` : ''}</td><td>${attack ? `${ELEMENT[attack.element]}${attack.value}` : '—'}</td><td>${live.armor}</td><td>${[...abilities, ...live.resists.map((r) => `resists ${r}`)].map((a) => kw(a)).join(', ') || '—'}</td><td>${def.fame}</td></tr>`;
+    return `<tr class="${e.defeated ? 'gone' : ''}" data-key="cmb-${c.enemies.indexOf(e)}" data-state="${state}" ${tip(enemyCard(e.enemyId, live))}><td>${tokenPic(e.enemyId, 34)} <b>${esc(def.name)}</b>${e.summonedId ? `<br><span class="dim">calls ${esc(ENEMY[e.summonedId].name)}</span>` : ''}${state ? `<br><span class="state">${state}</span>` : ''}</td><td>${attack ? `${ELEMENT[attack.element]}${attack.value}` : '—'}</td><td>${live.armor}</td><td>${[...abilities, ...live.resists.map((r) => `resists ${r}`)].map((a) => kw(a)).join(', ') || '—'}</td><td>${def.fame}</td></tr>`;
   }).join('');
-  const pool = (name: string, term: string, rec: Record<string, number>) => { const t = Object.entries(rec).filter(([, n]) => n).map(([el, n]) => `${n}${el === 'physical' ? '' : ' ' + el}`).join(' + '); return t ? chip(term === 'block' ? 'block' : term === 'attack' ? 'attack' : term, `${name} ${t}`, term, 'pool') : ''; };
-  const phases = PHASES.map(([k, name]) => `<span class="phase${c.phase === k ? ' on' : ''}">${name}</span>`).join('<i>›</i>');
-  return `<div class="box combat"><h2>Combat${c.nightRules ? ' · night rules' : ''}</h2><div class="phases">${phases}</div><table><tr><th>Enemy</th><th data-kw="attack">Attack</th><th data-kw="armor">Armor</th><th>Traits</th><th data-kw="fame">Fame</th></tr>${rows}</table>
+  const pool = (name: string, term: string, rec: Record<string, number>) => { const t = Object.entries(rec).filter(([, n]) => n).map(([el, n]) => `${n}${el === 'physical' ? '' : ' ' + el}`).join(' + '); return t ? chip(term === 'block' ? 'block' : term === 'attack' ? 'attack' : term, `${name} ${t}`, term, 'pool', watch(`pool-${term}`, Object.values(rec).reduce((a, b) => a + b, 0), 'pop')) : ''; };
+  const phases = PHASES.map(([k, name]) => `<span class="phase${c.phase === k ? ' on' : ''}"${c.phase === k ? ` data-key="phase-${k}"` : ''}>${name}</span>`).join('<i>›</i>');
+  return `<div class="box combat" data-key="combat-box"><h2>Combat${c.nightRules ? ' · night rules' : ''}</h2><div class="phases">${phases}</div><table><tr><th>Enemy</th><th data-kw="attack">Attack</th><th data-kw="armor">Armor</th><th>Traits</th><th data-kw="fame">Fame</th></tr>${rows}</table>
     <div class="bar" style="margin-top:6px">${pool('Ranged', 'ranged', c.points.ranged)}${pool('Siege', 'siege', c.points.siege)}${pool('Attack', 'attack', c.points.melee)}${pool('Block', 'block', c.points.block)}${c.damage ? chip('wound', `Damage to assign ${c.damage.remaining}`, 'wound', 'bad') : ''}</div></div>`;
 }
 
@@ -276,7 +317,8 @@ function describeFor(a: Action, s: GameState): string {
 
 // ---------------------------------------------------------------- rendering
 
-function render(): void {
+/** Rebuild the screen. Afterwards an AI hero, if it is its turn, acts once `aiDelay` has passed (null: the caller arranges that). */
+function render(aiDelay: number | null = 350): void {
   if (aiTimer) clearTimeout(aiTimer);
   if (!document.getElementById('artdefs')) {
     const holder = document.createElement('div');
@@ -288,15 +330,24 @@ function render(): void {
   resetTips();
   draw();
   refreshTip();
+  if (aiDelay !== null) scheduleAi(aiDelay);
+}
+
+function scheduleAi(delay: number): void {
+  if (aiTimer) clearTimeout(aiTimer);
+  if (!game || replay || game.state.phase === 'gameOver') return;
+  const pid = currentPlayerId(game.state);
+  if (pid !== null && game.state.players[pid].controller === 'ai') aiTimer = setTimeout(aiStep, delay);
 }
 
 function draw(): void {
   if (!game) return renderSetup();
-  const s = game.state;
-  if (s.phase === 'gameOver') return renderGameOver(s);
-  const pid = currentPlayerId(s)!;
+  // A replay shows the turn as it was; otherwise the screen shows the game as it stands.
+  const s = replay ? (replay.k === 0 ? replay.rec.start : replay.rec.steps[replay.k - 1].state) : game.state;
+  if (!replay && s.phase === 'gameOver') return renderGameOver(s);
+  const pid = replay ? replay.rec.pid : currentPlayerId(s)!;
   const p = s.players[pid];
-  const human = p.controller === 'human';
+  const human = !replay && p.controller === 'human';
   const humans = s.players.filter((x) => x.controller === 'human').length;
   if (human && humans > 1 && viewer !== pid) {
     app().innerHTML = `<div class="cover">${heroStanding(p.hero, HERO_COLOR[p.id], 150)}<h1>Pass the screen to ${esc(p.name)}</h1><button class="primary" id="ready">I'm ${esc(p.name)} — show my turn</button></div>`;
@@ -305,8 +356,9 @@ function draw(): void {
   }
   if (human) viewer = pid;
   const legal = human ? game.legal() : [];
-  // Whose hand is on screen: the acting human, or the last human to look while an AI moves.
-  const shown = human ? p : viewer !== null ? s.players[viewer] : null;
+  // Whose hand is on screen: the acting human, or the last human to look while an AI moves. Nobody's during a replay.
+  const shown = replay ? null : human ? p : viewer !== null ? s.players[viewer] : null;
+  handOf = shown?.id ?? null;
 
   const firstIndex = new Map<string, number>();
   shown?.hand.forEach((id, i) => { if (!firstIndex.has(id)) firstIndex.set(id, i); });
@@ -314,36 +366,55 @@ function draw(): void {
   const hand = shown ? shown.hand.map((id, i) => {
     const usable = human && cardActs(i).length > 0;
     const note = !human ? '' : usable ? 'Click the card to choose how to play it.' : id === 'wound' ? '' : 'Nothing to do with this card right now.';
-    return cardFace(id, { cls: `card${selectedCard === i ? ' sel' : ''}${usable ? '' : ' dead'}`, attrs: `data-card="${i}" ${tip(cardFace(id, { cls: 'big', terms: true }) + (note ? `<div class="tipnote">${note}</div>` : ''))}` });
+    return cardFace(id, { cls: `card${selectedCard === i ? ' sel' : ''}${usable ? '' : ' dead'}`, attrs: `data-card="${i}" data-key="card-${i}" ${tip(cardFace(id, { cls: 'big', terms: true }) + (note ? `<div class="tipnote">${note}</div>` : ''))}` });
   }).join('') : '';
   const selected = human && selectedCard !== null && selectedCard < p.hand.length ? cardActs(selectedCard) : [];
   const others = legal.filter((a) => !['playCard', 'rest', 'move', 'explore'].includes(a.type));
   const button = (a: Action) => `<button data-act="${legal.indexOf(a)}" data-terms${a.type === 'endTurn' ? ' class="primary"' : ''}>${esc(describeFor(a, s))}</button>`;
 
-  const offers = `<h2 data-kw="unit">Units for hire</h2><div class="minis">${s.offers.units.map((id) => unitMini(id)).join('') || '<span class="dim">none</span>'}</div>
-    <h2 data-kw="advanced">Advanced Actions</h2><div class="minis">${s.offers.advanced.map((id) => cardMini(id, 'On offer. Taken when you reach an even Level, or bought in a conquered green city for 6 Influence.')).join('')}</div>
-    <h2 data-kw="spell">Spells</h2><div class="minis">${s.offers.spells.map((id) => cardMini(id, 'On offer. Won by conquering a mage tower, or bought at a conquered tower or blue city for 7 Influence and one mana of its colour.')).join('')}</div>`;
+  const unitKeys = copies(s.offers.units);
+  const offers = `<h2 data-kw="unit">Units for hire</h2><div class="minis">${s.offers.units.map((id, i) => unitMini(id, `offer-${unitKeys[i]}`)).join('') || '<span class="dim">none</span>'}</div>
+    <h2 data-kw="advanced">Advanced Actions</h2><div class="minis">${s.offers.advanced.map((id) => cardMini(id, `offer-${id}`, 'On offer. Taken when you reach an even Level, or bought in a conquered green city for 6 Influence.')).join('')}</div>
+    <h2 data-kw="spell">Spells</h2><div class="minis">${s.offers.spells.map((id) => cardMini(id, `offer-${id}`, 'On offer. Won by conquering a mage tower, or bought at a conquered tower or blue city for 7 Influence and one mana of its colour.')).join('')}</div>`;
   const tactic = p.tactic ? TACTICS[s.time].find((t) => t.number === p.tactic)!.name : '';
-  const prompt = !human ? `${esc(p.name)} is thinking…`
+  const prompt = replay ? `Replay: ${esc(p.name)}'s last turn`
+    : !human ? `${esc(p.name)} is thinking…`
     : s.endOfTurn ? `End of turn: choose your ${p.pending[0].kind === 'levelUp' ? 'level-up' : p.pending[0].kind}`
     : s.phase === 'tactics' ? 'Choose a tactic' : `${esc(p.name)}'s turn${tactic ? ` — ${tactic}` : ''}`;
   const tokens = { ...p.tokens, gold: p.goldTokens, black: p.blackTokens };
+  const res = (name: string, value: number, flag = '') => watch(`res-${p.id}-${name}`, value, flag);
 
-  app().innerHTML = `<div class="layout">
-    <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}<span class="source" data-kw="source">Source</span><span class="dice">${dice(s)}</span>${chip('map', `${s.tileStack.length} tiles left`, 'explore')}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn">${heroPortrait(p.hero, HERO_COLOR[p.id], 26)} ${prompt}</span></div>
-    <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human)}<div class="mapctl"><button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div></div>
-    <div class="tray">${human ? `<div class="res">${chip('move', `Move ${p.movePoints}`, 'move', 'big')}${chip('influence', `Influence ${p.influencePoints}`, 'influence', 'big')}${p.healPoints ? chip('heal', `Healing ${p.healPoints}`, 'heal', 'big') : ''}<span class="lbl" data-kw="token">Mana</span> ${mana(tokens, 'token')}<span class="lbl" data-kw="crystal">Crystals</span> ${mana(p.crystals, 'crystal')}</div>` : ''}
+  // During a replay the tray holds the controls and the cards played so far, in place of anyone's hand.
+  let tray: string;
+  if (replay) {
+    const { rec, k } = replay;
+    const played = rec.steps.slice(0, k).filter((x) => x.cardId).map((x, i, all) => cardFace(x.cardId!, { cls: `card dead${i === all.length - 1 && rec.steps[k - 1]?.cardId ? ' latest' : ''}`, attrs: tip(cardFace(x.cardId!, { cls: 'big', terms: true }) + `<div class="tipnote">${esc(x.text)}</div>`) })).join('');
+    const done = k >= rec.steps.length;
+    tray = `<div class="res replaybar"><b>Replay</b><span class="chip big">${heroPortrait(p.hero, HERO_COLOR[p.id], 22)} ${esc(p.name)} · Round ${rec.round}</span><span class="chip big">Step ${Math.min(k, rec.steps.length)} of ${rec.steps.length}</span>
+      <button data-rp="pause"${done ? ' disabled' : ''}>${replay.paused ? '▶ Resume' : '❚❚ Pause'}</button><button data-rp="next"${done ? ' disabled' : ''}>Next step ▸</button><button data-rp="speed">Speed ${replay.speed}×</button><button data-rp="again">↺ From the start</button><button data-rp="stop" class="primary">Back to the game</button></div>
+      <div class="hand played">${played || '<span class="dim">Cards played this turn will gather here.</span>'}</div>`;
+  } else {
+    tray = `${human ? `<div class="res">${chip('move', `Move ${p.movePoints}`, 'move', 'big', res('move', p.movePoints))}${chip('influence', `Influence ${p.influencePoints}`, 'influence', 'big', res('influence', p.influencePoints))}${p.healPoints ? chip('heal', `Healing ${p.healPoints}`, 'heal', 'big', res('heal', p.healPoints, 'pop')) : ''}<span class="lbl" data-kw="token">Mana</span> ${mana(tokens, 'token', `t${p.id}`)}<span class="lbl" data-kw="crystal">Crystals</span> ${mana(p.crystals, 'crystal', `tc${p.id}`)}</div>` : ''}
       ${selected.length ? `<div class="choices"><b>${esc(CARDS[p.hand[selectedCard!]].name)}</b>${selected.map(button).join('')}</div>` : ''}
-      ${shown ? `<div class="hand">${hand || '<span class="dim">No cards in hand.</span>'}</div>` : ''}</div>
+      ${shown ? `<div class="hand">${hand || '<span class="dim">No cards in hand.</span>'}</div>` : ''}`;
+  }
+  const said = caption && (replay || !human) ? `<div class="caption">${heroPortrait(s.players[caption.pid].hero, HERO_COLOR[caption.pid], 24)}<b>${esc(s.players[caption.pid].name)}</b> ${esc(caption.text)}</div>` : '';
+  const steps = replay ? replay.rec.steps.slice(0, replay.k).map((x) => x.text).reverse() : log.slice(-40).reverse();
+
+  app().innerHTML = `<div class="layout${replay ? ' replaying' : ''}">
+    <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}<span class="source" data-kw="source">Source</span><span class="dice">${dice(s)}</span>${chip('map', `${s.tileStack.length} tiles left`, 'explore', '', watch('tiles', s.tileStack.length))}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn">${heroPortrait(p.hero, HERO_COLOR[p.id], 26)} ${prompt}</span><button id="anim" title="Turn the animations on or off">Animations: ${animationsOn() ? 'on' : 'off'}</button></div>
+    <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}<div class="mapctl"><button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}</div>
+    <div class="tray">${tray}</div>
     <div class="side">
       <div class="box turnbox"><h2>${prompt}</h2>
         ${others.length ? `<div class="actions">${others.map(button).join('')}</div>` : ''}
         ${human ? `<div class="bar" style="margin-top:8px"><button id="undo" ${game.canUndo() ? '' : 'disabled'}>Undo</button><small class="dim">Click a glowing space to move, a dashed outline to explore. Point at anything to see what it is.</small></div>` : ''}
+        ${replay ? '<small class="dim">The turn plays back step by step. The game itself has not changed.</small>' : ''}
       </div>
       ${s.combat ? combatBox(s) : ''}
       <div class="box"><h2>Heroes</h2>${s.players.map((x) => playerBox(s, x, x.id === pid)).join('')}</div>
       <div class="box offers">${offers}</div>
-      <div class="box"><h2>Log</h2><div class="log">${log.slice(-40).reverse().map(esc).join('<br>')}</div></div>
+      <div class="box"><h2>${replay ? 'This turn so far' : 'Log'}</h2><div class="log">${steps.map(esc).join('<br>')}</div></div>
     </div></div>`;
 
   const act = (a: Action) => { perform(a); };
@@ -353,30 +424,109 @@ function draw(): void {
   app().querySelectorAll<SVGElement>('[data-move]').forEach((el) => (el.onclick = () => { if (!dragged) act(legal.find((a) => a.type === 'move' && `${a.q},${a.r}` === el.dataset.move)!); }));
   const explores = legal.filter((a) => a.type === 'explore');
   app().querySelectorAll<SVGElement>('[data-explore]').forEach((el) => (el.onclick = () => { if (!dragged) act(explores[Number(el.dataset.explore)]); }));
+  app().querySelectorAll<HTMLElement>('[data-replay]').forEach((el) => (el.onclick = () => startReplay(Number(el.dataset.replay))));
+  app().querySelectorAll<HTMLElement>('[data-rp]').forEach((el) => (el.onclick = () => replayControl(el.dataset.rp!)));
+  document.getElementById('anim')!.onclick = () => { setAnimations(!animationsOn()); render(); };
   wireMap();
   const undo = document.getElementById('undo');
-  if (undo) undo.onclick = () => { game!.undo(); selectedCard = null; render(); };
-
-  if (!human) aiTimer = setTimeout(aiStep, 350);
+  if (undo) undo.onclick = () => {
+    game!.undo();
+    // The step that was taken back is no longer part of the turn.
+    if (recording?.steps.length) recording.steps.pop();
+    selectedCard = null;
+    render();
+  };
 }
 
 function perform(a: Action): void {
-  if (!game) return;
-  const s = game.state;
-  const pid = currentPlayerId(s)!;
-  log.push(`${s.players[pid].name}: ${describeFor(a, s)}`);
+  if (!game || replay) return;
+  const before = game.state;
+  const pid = currentPlayerId(before)!;
+  const text = describeFor(a, before);
+  const cardId = 'handIndex' in a ? before.players[pid].hand[a.handIndex] : undefined;
+  const fromHand = handOf === pid;
+  const snap = capture();
+  log.push(`${before.players[pid].name}: ${text}`);
   game.act(a);
+  const after = game.state;
   // Undo history is empty exactly when the action just taken was irreversible.
   ais[pid]?.observe(!game.canUndo());
+  remember(before, a, after, pid, text, cardId);
+  caption = { pid, text };
   selectedCard = null;
-  render();
+  render(null);
+  const ms = play(snap, { prev: before, next: after, action: a, actor: pid, cardId, fromHand, colors: HERO_COLOR });
+  // The next hero waits for the motion to finish; planning a turn would otherwise freeze it half way.
+  scheduleAi(Math.max(350, ms));
+}
+
+/** Keep the step as part of the acting player's turn, and file the turn once it is over. */
+function remember(before: GameState, action: Action, after: GameState, pid: number, text: string, cardId?: string): void {
+  if (before.phase !== 'turns') return;
+  if (!recording || recording.pid !== pid) recording = { pid, round: before.round, start: before, steps: [], ended: false };
+  recording.steps.push({ action, state: after, text, cardId });
+  if (action.type === 'endTurn') recording.ended = true;
+  const over = !after.endOfTurn && (recording.ended || after.phase !== 'turns' || currentPlayerId(after) !== pid);
+  if (over) {
+    lastTurn[pid] = recording;
+    recording = null;
+  }
 }
 
 function aiStep(): void {
-  if (!game || game.state.phase === 'gameOver') return;
+  if (!game || replay || game.state.phase === 'gameOver') return;
   const pid = currentPlayerId(game.state)!;
   if (game.state.players[pid].controller !== 'ai') return;
   perform(ais[pid].choose(game.state));
+}
+
+// ---------------------------------------------------------------- replaying a turn
+
+function startReplay(pid: number): void {
+  const rec = lastTurn[pid];
+  if (!game || !rec || replay) return;
+  if (aiTimer) clearTimeout(aiTimer);
+  replay = { rec, k: 0, paused: false, speed: 1, saved: { ...view } };
+  view.auto = true;
+  caption = null;
+  selectedCard = null;
+  render(null);
+  const p = rec.start.players[pid];
+  const ms = announce(`${heroPortrait(p.hero, HERO_COLOR[pid], 34)} Replay: ${esc(p.name)}'s last turn`, 700);
+  replayTimer = setTimeout(replayStep, Math.max(700, ms));
+}
+
+/** Show the next step of the turn being replayed, then wait for its motion before the one after. */
+function replayStep(): void {
+  if (replayTimer) clearTimeout(replayTimer);
+  if (!replay) return;
+  const { rec } = replay;
+  if (replay.k >= rec.steps.length) return;
+  const prev = replay.k === 0 ? rec.start : rec.steps[replay.k - 1].state;
+  const step = rec.steps[replay.k];
+  const snap = capture();
+  replay.k++;
+  caption = { pid: rec.pid, text: step.text };
+  render(null);
+  const ms = play(snap, { prev, next: step.state, action: step.action, actor: rec.pid, cardId: step.cardId, fromHand: false, colors: HERO_COLOR, replay: true });
+  if (!replay.paused && replay.k < rec.steps.length) replayTimer = setTimeout(replayStep, Math.max(800, ms + 200) / replay.speed);
+}
+
+function replayControl(what: string): void {
+  if (!replay) return;
+  if (replayTimer) clearTimeout(replayTimer);
+  if (what === 'stop') {
+    view = replay.saved;
+    replay = null;
+    caption = null;
+    return render();
+  }
+  if (what === 'next') { replay.paused = true; return replayStep(); }
+  if (what === 'again') { replay.k = 0; replay.paused = false; caption = null; }
+  if (what === 'pause') replay.paused = !replay.paused;
+  if (what === 'speed') replay.speed = replay.speed === 1 ? 2 : replay.speed === 2 ? 0.5 : 1;
+  render(null);
+  if (!replay.paused) replayTimer = setTimeout(replayStep, what === 'again' ? 600 : 300);
 }
 
 function renderGameOver(s: GameState): void {
@@ -425,6 +575,11 @@ export function startGame(players: PlayerSetup[], seed: number, totalRounds = 6,
   ais = Object.fromEntries(players.map((p, i) => [i, p.controller === 'ai' ? new AiHero(options) : null]).filter(([, v]) => v)) as Record<number, AiHero>;
   viewer = null;
   view.auto = true;
+  shownBox = null;
+  recording = null;
+  lastTurn = {};
+  replay = null;
+  caption = null;
   selectedCard = null;
   log = [];
   render();
