@@ -476,6 +476,12 @@ describe('combat', () => {
     const enemies = Object.values(after.hexes).filter((h) => h.enemy);
     expect(enemies.length).toBe(1);
     expect(enemies[0].rampaging).toBe('orc');
+    const keepTile = intoTurns(twoPlayers());
+    keepTile.tileStack.push(COUNTRYSIDE_TILES[2]);
+    Object.assign(keepTile.players[currentPlayerId(keepTile)!], { q: 1, r: -1, movePoints: 2 });
+    const k = applyAction(keepTile, { type: 'explore', i: 1, j: 0 }).state;
+    expect(Object.values(k.hexes).filter((h) => h.garrison).map((h) => h.site)).toEqual(['keep']);
+    expect(k.enemyPiles.keep.draw.length).toBe(9);
     expect(after.enemyPiles.orc.draw.length).toBe(11);
     expect((viewFor(after, 0) as any).enemyPiles).toBeUndefined();
   });
@@ -491,6 +497,152 @@ describe('combat', () => {
     expect([p.level, p.armor, p.handLimit]).toEqual([3, 3, 5]);
     expect(p.hand.filter((x) => x === 'wound').length).toBe(1);
     expect(p.hand.length).toBe(5);
+  });
+});
+
+/** A turn for the first player with a site placed east of the portal (or under the hero). */
+function atSite(site: Record<string, unknown>, standingOn = false): { s: GameState; id: number } {
+  const s = intoTurns(twoPlayers());
+  const id = currentPlayerId(s)!;
+  Object.assign(s.hexes['1,0'], site);
+  if (standingOn) Object.assign(s.players[id], { q: 1, r: 0 });
+  return { s, id };
+}
+const skipTo = (s: GameState, phase: string) => {
+  while (s.combat && s.combat.phase !== phase) s = endPhase(s);
+  return s;
+};
+
+describe('sites', () => {
+  it('a keep garrison is hidden until a hero stands next to it by day', () => {
+    const { s, id } = atSite({ site: 'keep', garrison: [{ enemyId: 'swordsmen', revealed: false }] });
+    // Start two spaces away from the keep, on a space made walkable for the test.
+    Object.assign(s.players[id], { q: 0, r: -1 });
+    s.hexes['0,-1'].terrain = 'plains';
+    expect(viewFor(s, id).hexes['1,0'].garrison).toEqual([{ enemyId: 'hidden', revealed: false }]);
+    s.players[id].movePoints = 2;
+    const after = applyAction(s, { type: 'move', q: 0, r: 0 }).state;
+    expect(after.hexes['1,0'].garrison![0].revealed).toBe(true);
+  });
+
+  it('assaulting a keep costs Reputation, needs siege before melee, and conquers it on a win', () => {
+    let { s, id } = atSite({ site: 'keep', garrison: [{ enemyId: 'swordsmen', revealed: false }] });
+    s.players[id].movePoints = 2;
+    s = applyAction(s, { type: 'move', q: 1, r: 0 }).state;
+    expect(s.players[id].reputation).toBe(-1);
+    expect(s.combat!.enemies[0].siteFortified).toBe(true);
+    s.combat!.points.ranged.physical = 9;
+    expect(legalActions(s).some((a) => a.type === 'attack')).toBe(false);
+    s.combat!.points.siege.physical = 5;
+    s = applyAction(s, { type: 'attack', targets: [0] }).state;
+    s = endPhase(s);
+    expect(s.hexes['1,0'].owner).toBe(id);
+    expect(s.hexes['1,0'].garrison).toBeUndefined();
+    expect(s.players[id].fame).toBe(4);
+    // Ending the turn on an owned keep raises the hand limit by one per keep.
+    s.players[id].hand = [];
+    s = applyAction(s, { type: 'endTurn' }).state;
+    expect(s.players[id].hand.length).toBe(6);
+  });
+
+  it('a fortified enemy behind walls cannot be hit before the attack phase, and a failed assault withdraws', () => {
+    let { s, id } = atSite({ site: 'mageTower', garrison: [{ enemyId: 'monks', revealed: true }] });
+    s.players[id].movePoints = 2;
+    s = applyAction(s, { type: 'move', q: 1, r: 0 }).state;
+    s.combat!.enemies[0].enemyId = 'guardsmen';
+    s.combat!.points.siege.physical = 20;
+    expect(legalActions(s).some((a) => a.type === 'attack')).toBe(false);
+    s = skipTo(s, 'attack');
+    s = endPhase(s);
+    const p = s.players[id];
+    expect([p.q, p.r]).toEqual([0, 0]);
+    expect(s.hexes['1,0'].owner).toBeUndefined();
+    expect(s.hexes['1,0'].garrison).toEqual([{ enemyId: 'guardsmen', revealed: true }]);
+  });
+
+  it('conquering a mage tower banks a Spell reward and opens the space', () => {
+    let { s, id } = atSite({ site: 'mageTower', garrison: [{ enemyId: 'monks', revealed: true }] });
+    s.players[id].movePoints = 2;
+    s = skipTo(applyAction(s, { type: 'move', q: 1, r: 0 }).state, 'attack');
+    s.combat!.points.melee.physical = 5;
+    s = endPhase(applyAction(s, { type: 'attack', targets: [0] }).state);
+    expect(s.players[id].rewards).toEqual(['spell']);
+    expect(s.hexes['1,0'].owner).toBe(id);
+  });
+
+  it('a monster den pays two die rolls of crystals, Fame or free choices', () => {
+    let { s, id } = atSite({ site: 'den', garrison: [{ enemyId: 'minotaur', revealed: false }] }, true);
+    s = skipTo(applyAction(s, { type: 'enterSite' }).state, 'attack');
+    s.combat!.points.melee.physical = 5;
+    s = endPhase(applyAction(s, { type: 'attack', targets: [0] }).state);
+    const p = s.players[id];
+    const crystals = Object.values(p.crystals).reduce((a, b) => a + b, 0);
+    expect(crystals + p.pendingCrystals + (p.fame - 4)).toBe(2);
+    expect(s.hexes['1,0'].owner).toBe(id);
+    expect(legalActions(s).some((a) => a.type === 'enterSite')).toBe(false);
+    if (p.pendingCrystals) expect(legalActions(s).every((a) => a.type === 'chooseCrystal')).toBe(true);
+  });
+
+  it('a dungeon is fought under night rules and banks a reward once', () => {
+    let { s, id } = atSite({ site: 'dungeon' }, true);
+    s.players[id].hand = ['march'];
+    s.source.forEach((d) => (d.color = 'gold'));
+    expect(legalActions(s).some((a) => a.type === 'playCard' && a.mode === 'strong')).toBe(true);
+    s = applyAction(s, { type: 'enterSite' }).state;
+    expect(s.combat!.nightRules).toBe(true);
+    s = skipTo(s, 'attack');
+    s.players[id].hand = ['rage'];
+    s.players[id].tokens.red = 0;
+    expect(legalActions(s).some((a) => a.type === 'playCard' && a.mode === 'strong')).toBe(false); // gold is dead in the dark
+    s.combat!.points.melee.physical = 20;
+    s.combat!.points.melee.fire = 20;
+    s = endPhase(applyAction(s, { type: 'attack', targets: [0] }).state);
+    expect(s.players[id].rewards.length).toBe(1);
+    expect(s.hexes['1,0'].owner).toBe(id);
+  });
+
+  it('burning a monastery costs 3 Reputation and wins an Artifact', () => {
+    let { s, id } = atSite({ site: 'monastery' }, true);
+    s = applyAction(s, { type: 'burnMonastery' }).state;
+    expect(s.players[id].reputation).toBe(-3);
+    expect(ENEMIES.find((e) => e.id === s.combat!.enemies[0].enemyId)!.group).toBe('mageTower');
+    s = skipTo(s, 'attack');
+    s.combat!.points.melee.physical = 20;
+    s.combat!.points.melee.fire = 20;
+    s.combat!.points.melee.ice = 20;
+    s = endPhase(applyAction(s, { type: 'attack', targets: [0] }).state);
+    expect(s.players[id].rewards).toEqual(['artifact']);
+    expect(s.hexes['1,0'].burned).toBe(true);
+  });
+
+  it('villages sell healing for Influence, adjusted by Reputation, and can be plundered', () => {
+    let { s, id } = atSite({ site: 'village' }, true);
+    Object.assign(s.players[id], { hand: ['wound', 'wound', 'march'], influencePoints: 5, reputation: 2 });
+    s = applyAction(s, { type: 'buyHealing' }).state; // 5 + 1 for Reputation, less 3
+    expect(s.players[id].influencePoints).toBe(3);
+    expect(legalActions(s).some((a) => a.type === 'move')).toBe(false);
+    s = applyAction(s, { type: 'buyHealing' }).state;
+    expect(s.players[id].hand).toEqual(['march']);
+    expect(s.players[id].influencePoints).toBe(0);
+
+    const v = atSite({ site: 'village' }, true);
+    v.s.players[v.id].reputation = -7; // the X space: no dealings at all
+    Object.assign(v.s.players[v.id], { hand: ['wound', 'march'], influencePoints: 9 });
+    expect(legalActions(v.s).some((a) => a.type === 'buyHealing')).toBe(false);
+    const plundered = applyAction(v.s, { type: 'plunder' }).state;
+    expect(plundered.players[v.id].hand.length).toBe(4);
+    expect(legalActions(plundered).some((a) => a.type === 'plunder')).toBe(false);
+  });
+
+  it('a glade removes a Wound and a mine gives its crystal at end of turn', () => {
+    let { s, id } = atSite({ site: 'glade' }, true);
+    Object.assign(s.players[id], { hand: ['wound', 'march'], cardsUsed: 1 });
+    s = applyAction(s, { type: 'endTurn' }).state;
+    expect(s.players[id].hand.includes('wound')).toBe(false);
+
+    const m = atSite({ site: 'mine', color: 'green' }, true);
+    m.s.players[m.id].cardsUsed = 1;
+    expect(applyAction(m.s, { type: 'endTurn' }).state.players[m.id].crystals.green).toBe(1);
   });
 });
 

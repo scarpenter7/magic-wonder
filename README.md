@@ -40,11 +40,18 @@ npm run typecheck
 - Wounds, knock-out, Standard Rest and Slow Recovery
 - Fame and Reputation from defeated enemies; level, armor and hand limit rise with Fame
 - All twelve tactic cards, day and night
+- Sites: keeps and mage towers (hidden garrisons, fortified assaults, withdrawal, ownership, keep hand-limit bonus),
+  monster dens, dungeons (night rules), monasteries (healing, burning), villages (healing, plundering), glades and mines
+- Spell and Artifact rewards are banked on the player (`rewards`) until those cards exist
 - Reference data not yet used by the rules: hero skills (`skills.ts`: all seven heroes; the three expansion heroes are stored for later), city garrisons by level, Reputation modifiers
 
 ## Known gaps and simplifications
 
-- Sites (villages, keeps, mage towers, dungeons, cities and so on) are on the map but have no rules; a city space is walkable for now.
+- Not built yet: cities (their spaces cannot be entered), ancient ruins, tombs and spawning grounds (plain spaces for now).
+- No recruiting or buying cards at sites, since Units, Spells, Advanced Actions and Artifacts are not in the game.
+- Villages are plundered at the start of your own turn, not during another player's.
+- A glade heals a Wound from hand before one from the discard pile, without asking.
+- Rampaging enemies provoked by an assault join the fight; choosing to challenge extra ones during an assault is not offered.
 - No units, so all combat damage goes to the hero automatically.
 - No skills, advanced actions, spells or artifacts; levelling up only raises armor and hand limit.
 - Each attack or block spends the whole pool of points gathered so far.

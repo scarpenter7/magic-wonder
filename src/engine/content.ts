@@ -146,3 +146,5 @@ export const CITY_GARRISON: Record<BasicColor, import('./enemies').EnemyGroup[][
   green: garrison('KD | DD | KKD | KDC | DDC | KKDC | KDDC | DDCC | KDDDC | KDDCC | DDCCC'),
   red: garrison('C | DM | DC | DMM | DMC | DDMM | DMMC | DMCC | DDMMC | DDMCC | DMCCC'),
 };
+
+export const HEALING_COST = { village: 3, monastery: 2 } as const;

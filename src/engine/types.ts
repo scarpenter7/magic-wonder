@@ -87,6 +87,14 @@ export type Action =
   /** Spend the whole block pool on one combat enemy (index). */
   | { type: 'block'; target: number }
   | { type: 'endPhase' }
+  /** Enter the adventure site the hero stands on (monster den or dungeon) and fight. */
+  | { type: 'enterSite' }
+  | { type: 'burnMonastery' }
+  /** Spend Influence at a village or monastery to remove one Wound from hand. */
+  | { type: 'buyHealing' }
+  | { type: 'plunder' }
+  /** Pick the colour for a reward crystal when the die came up gold. */
+  | { type: 'chooseCrystal'; color: BasicColor }
   // Tactic decisions and abilities.
   | { type: 'rethink'; handIndices: number[] }
   | { type: 'stealDie'; index: number }
@@ -116,6 +124,12 @@ export interface Hex {
   rampaging?: 'orc' | 'draconum';
   /** Id of the enemy token standing on this space. */
   enemy?: string;
+  /** Enemy tokens defending the site here; face down until revealed. */
+  garrison?: { enemyId: string; revealed: boolean }[];
+  /** Player whose Shield marks this site as conquered (and, for a keep, owned). */
+  owner?: number;
+  /** A monastery that has been burned down. */
+  burned?: boolean;
 }
 
 export type Site =
@@ -178,6 +192,13 @@ export interface Player {
   rested: boolean;
   /** The turn's one action (so far: combat) has been taken; no more movement. */
   actionDone: boolean;
+  /** Interacting with locals this turn: movement is over and the Reputation modifier has been applied. */
+  interacted: boolean;
+  plundered: boolean;
+  /** Reward crystals still to be given a colour. */
+  pendingCrystals: number;
+  /** Rewards earned but not yet claimable because those card types are not in the game yet. */
+  rewards: ('spell' | 'artifact')[];
   actionsTaken: number;
 }
 
@@ -189,6 +210,13 @@ export interface CombatEnemy {
   blocked: boolean;
   /** Token summoned to attack in this enemy's place during the block and damage phases. */
   summonedId: string | null;
+  /** Defends the site being fought over, as opposed to a rampaging enemy that joined in. */
+  fromGarrison: boolean;
+  /** Protected by the walls of a fortified site. */
+  siteFortified: boolean;
+  /** Drawn just for this fight; discarded afterwards even if it survives. */
+  temp: boolean;
+  halfFame: boolean;
 }
 
 export type Pool = Record<Element, number>;
@@ -201,6 +229,11 @@ export interface Combat {
   points: { melee: Pool; ranged: Pool; siege: Pool; block: Pool };
   woundsTaken: number;
   knockedOut: boolean;
+  site: { hexKey: string; kind: Site } | null;
+  /** Space to fall back to after a failed assault. */
+  from: { q: number; r: number } | null;
+  /** Dungeons are fought under night rules whatever the time. */
+  nightRules: boolean;
 }
 
 export interface GameState {

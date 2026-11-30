@@ -1,6 +1,6 @@
 import {
-  BASE_HAND_LIMIT, BASIC_DECK, CARDS, EXPLORE_COST, MAX_CRYSTALS, MAX_REPUTATION, WOUND,
-  levelFor, levelStats, moveCost,
+  BASE_HAND_LIMIT, BASIC_DECK, CARDS, EXPLORE_COST, HEALING_COST, MAX_CRYSTALS, MAX_REPUTATION, WOUND,
+  levelFor, levelStats, moveCost, reputationModifier,
 } from './content';
 import { ENEMIES, type Element, type EnemyDef, type EnemyGroup } from './enemies';
 import { adjacent, key, neighbors, slotHexes, slotInWedge } from './hex';
@@ -8,7 +8,7 @@ import { Rng } from './rng';
 import { CORE_TILES, COUNTRYSIDE_TILES, START_TILE_A } from './tiles';
 import {
   BASIC_COLORS, DIE_FACES,
-  type Action, type BasicColor, type Combat, type Die, type Effect, type GameState, type Op, type Payment,
+  type Action, type BasicColor, type Combat, type CombatEnemy, type Die, type Hex, type Effect, type GameState, type Op, type Payment,
   type Player, type Pool, type SetupOptions, type TileDef,
 } from './types';
 
@@ -19,6 +19,11 @@ const zeroPool = (): Pool => ({ physical: 0, fire: 0, ice: 0, coldFire: 0 });
 const ELEMENTS: Element[] = ['physical', 'fire', 'ice', 'coldFire'];
 const ENEMY: Record<string, EnemyDef> = Object.fromEntries(ENEMIES.map((e) => [e.id, e]));
 const GROUPS: EnemyGroup[] = ['orc', 'keep', 'mageTower', 'dungeon', 'city', 'draconum'];
+
+const GARRISON_GROUP: Partial<Record<NonNullable<Hex['site']>, EnemyGroup>> = { keep: 'keep', mageTower: 'mageTower', den: 'dungeon' };
+const changeReputation = (p: Player, by: number): void => {
+  p.reputation = Math.max(-MAX_REPUTATION, Math.min(MAX_REPUTATION, p.reputation + by));
+};
 
 // ---------------------------------------------------------------- setup
 
@@ -57,6 +62,7 @@ export function createGame(options: SetupOptions): GameState {
       stolenDie: null, stolenUsed: false, extraTurn: false, manaSearchUsed: false, sparingDone: false,
       tokens: zeroColors(), movePoints: 0, influencePoints: 0,
       diceUsed: 0, extraDice: 0, cardsUsed: 0, actionsTaken: 0, rested: false, actionDone: false,
+      interacted: false, plundered: false, pendingCrystals: 0, rewards: [],
     };
     drawCards(player, player.handLimit);
     state.players.push(player);
@@ -123,7 +129,14 @@ function placeTile(state: GameState, tile: TileDef, i: number, j: number, rng: R
     const hex = { q, r, tileId: tile.id, ...h };
     // Rampaging enemies are revealed face up as soon as their tile appears.
     const enemy = h.rampaging ? drawEnemy(state, h.rampaging, rng) : null;
-    state.hexes[key(q, r)] = enemy ? { ...hex, enemy } : hex;
+    // Keeps, mage towers and monster dens get a face-down defender.
+    const group = h.site ? GARRISON_GROUP[h.site] : undefined;
+    const defender = group ? drawEnemy(state, group, rng) : null;
+    state.hexes[key(q, r)] = {
+      ...hex,
+      ...(enemy ? { enemy } : {}),
+      ...(defender ? { garrison: [{ enemyId: defender, revealed: false }] } : {}),
+    };
   });
   state.placedTiles[key(i, j)] = tile.id;
 }
@@ -149,7 +162,7 @@ function paymentOptions(state: GameState, p: Player, color: BasicColor): Payment
     state.source.forEach((d, index) => {
       if (d.takenBy !== null || seen.has(d.color)) return;
       // Gold stands in for any basic colour by day and is depleted at night.
-      if (d.color === color || (d.color === 'gold' && state.time === 'day')) {
+      if (d.color === color || (d.color === 'gold' && state.time === 'day' && !state.combat?.nightRules)) {
         seen.add(d.color);
         out.push({ from: 'die', index, as: color });
       }
@@ -330,9 +343,12 @@ function effective(pools: Pool[], inefficient: (el: Element) => boolean): number
 function canDefeat(c: Combat, targets: number[]): boolean {
   const defs = targets.map((i) => ENEMY[c.enemies[i].enemyId]);
   // Before the block phase only ranged and siege attacks count, and fortified enemies need siege.
+  // Walls and a fortified enemy each count once: one layer needs siege, two cannot be hit before the attack phase.
+  const layers = targets.map((i) => (c.enemies[i].siteFortified ? 1 : 0) + (defs[targets.indexOf(i)].abilities.includes('fortified') ? 1 : 0));
+  if (c.phase !== 'attack' && layers.some((n) => n >= 2)) return false;
   const pools =
     c.phase === 'attack' ? [c.points.melee, c.points.ranged, c.points.siege]
-    : defs.some((d) => d.abilities.includes('fortified')) ? [c.points.siege]
+    : layers.some((n) => n >= 1) ? [c.points.siege]
     : [c.points.ranged, c.points.siege];
   const resisted = (el: Element) =>
     el === 'coldFire'
@@ -378,6 +394,7 @@ export function legalActions(state: GameState): Action[] {
     return actions;
   }
 
+  if (p.pendingCrystals > 0) return BASIC_COLORS.map((color) => ({ type: 'chooseCrystal', color }));
   const night = state.time === 'night';
   const unused = !p.tacticFlipped;
   // The Right Moment (day 6): once a day, book another turn straight after this one.
@@ -407,6 +424,23 @@ export function legalActions(state: GameState): Action[] {
 
   actions.push(...cardActions(state, p));
 
+  const here = state.hexes[key(p.q, p.r)];
+  const healingCost = here.site === 'village' ? HEALING_COST.village : here.site === 'monastery' && !here.burned ? HEALING_COST.monastery : null;
+  // The Reputation modifier is applied once, when the hero first interacts this turn.
+  const modifier = p.interacted ? 0 : reputationModifier(p.reputation);
+  if (healingCost !== null && modifier !== null && p.hand.includes(WOUND) && p.influencePoints + modifier >= healingCost) {
+    actions.push({ type: 'buyHealing' });
+  }
+  if (p.interacted) {
+    if (p.cardsUsed > 0 || !playable) actions.push({ type: 'endTurn' });
+    return actions;
+  }
+  if (here.site === 'village' && freshTurn && !p.plundered) actions.push({ type: 'plunder' });
+  if (here.site === 'monastery' && !here.burned) actions.push({ type: 'burnMonastery' });
+  if (here.site === 'dungeon' || (here.site === 'den' && here.owner === undefined && here.garrison?.length)) {
+    actions.push({ type: 'enterSite' });
+  }
+
   // Midnight Meditation (night 4): once a night, before a turn, swap up to 5 hand cards for fresh ones.
   if (night && p.tactic === 4 && unused && freshTurn) {
     for (const handIndices of cardSubsets(p.hand, 1, 5)) actions.push({ type: 'meditate', handIndices });
@@ -426,7 +460,8 @@ export function legalActions(state: GameState): Action[] {
 
   for (const [q, r] of neighbors(p.q, p.r)) {
     const hex = state.hexes[key(q, r)];
-    if (!hex || hex.enemy) continue;
+    // Cities cannot be entered until city assaults are built.
+    if (!hex || hex.enemy || hex.site === 'city') continue;
     const cost = moveCost(hex.terrain, state.time);
     if (cost === null || cost > p.movePoints) continue;
     // Simplification until hero-versus-hero combat exists: occupied spaces other than the portal are closed.
@@ -461,7 +496,7 @@ function applyOps(state: GameState, p: Player, ops: Op[]): void {
       case 'move': p.movePoints += o.n; break;
       case 'influence': p.influencePoints += o.n; break;
       case 'draw': drawCards(p, o.n); break;
-      case 'reputation': p.reputation = Math.max(-MAX_REPUTATION, Math.min(MAX_REPUTATION, p.reputation + o.n)); break;
+      case 'reputation': changeReputation(p, o.n); break;
       case 'token': p.tokens[o.color]++; break;
       case 'crystal':
         // A fourth crystal of a colour becomes a token instead.
@@ -490,19 +525,44 @@ function applyOps(state: GameState, p: Player, ops: Op[]): void {
   }
 }
 
-function startCombat(state: GameState, p: Player, hexKeys: string[]): void {
+const combatant = (enemyId: string, extra: Partial<CombatEnemy> = {}): CombatEnemy => ({
+  enemyId, hexKey: null, defeated: false, blocked: false, summonedId: null,
+  fromGarrison: false, siteFortified: false, temp: false, halfFame: false, ...extra,
+});
+
+function startCombat(
+  state: GameState, p: Player, enemies: CombatEnemy[],
+  opts: Partial<Pick<Combat, 'site' | 'from' | 'nightRules'>> = {},
+): void {
   // Combat is the turn's action: unspent Move and Influence are lost.
   p.movePoints = p.influencePoints = 0;
   state.combat = {
     playerId: p.id,
     phase: 'ranged',
-    enemies: hexKeys.map((hexKey) => ({
-      enemyId: state.hexes[hexKey].enemy!, hexKey, defeated: false, blocked: false, summonedId: null,
-    })),
+    enemies,
     points: { melee: zeroPool(), ranged: zeroPool(), siege: zeroPool(), block: zeroPool() },
     woundsTaken: 0,
     knockedOut: false,
+    site: null, from: null, nightRules: false, ...opts,
   };
+}
+
+const rampagers = (state: GameState, hexKeys: string[]): CombatEnemy[] =>
+  hexKeys.map((hexKey) => combatant(state.hexes[hexKey].enemy!, { hexKey }));
+
+/** Moving onto another's keep, or any unconquered keep or mage tower, is an assault. */
+function isAssault(hex: Hex, p: Player): boolean {
+  if (hex.site === 'keep') return hex.owner !== p.id;
+  return hex.site === 'mageTower' && hex.owner === undefined;
+}
+
+/** By day, a hero next to a fortified site sees its garrison. */
+function revealNearby(state: GameState, p: Player): void {
+  if (state.time !== 'day') return;
+  for (const [q, r] of neighbors(p.q, p.r)) {
+    const hex = state.hexes[key(q, r)];
+    if (hex && (hex.site === 'keep' || hex.site === 'mageTower')) hex.garrison?.forEach((g) => (g.revealed = true));
+  }
 }
 
 const dropNonWounds = (p: Player): void => {
@@ -531,19 +591,67 @@ function assignDamage(p: Player, c: Combat): void {
   }
 }
 
-function finishCombat(state: GameState, p: Player, c: Combat): void {
+function finishCombat(state: GameState, p: Player, c: Combat, rng: Rng): void {
   for (const e of c.enemies) {
     if (e.summonedId) state.enemyPiles.dungeon.discard.push(e.summonedId);
-    if (!e.defeated) continue;
     const def = ENEMY[e.enemyId];
-    p.fame += def.fame;
+    if (!e.defeated) {
+      if (e.temp) state.enemyPiles[def.group].discard.push(e.enemyId);
+      continue;
+    }
+    // Retaking another player's keep is worth half Fame, rounded up.
+    p.fame += e.halfFame ? Math.ceil(def.fame / 2) : def.fame;
     state.enemyPiles[def.group].discard.push(e.enemyId);
     if (e.hexKey) {
       // Clearing a rampaging enemy earns Reputation and leaves an ordinary empty space.
-      const gain = def.group === 'draconum' ? 2 : 1;
-      p.reputation = Math.min(MAX_REPUTATION, p.reputation + gain);
+      changeReputation(p, def.group === 'draconum' ? 2 : 1);
       delete state.hexes[e.hexKey].enemy;
       delete state.hexes[e.hexKey].rampaging;
+    }
+  }
+  if (c.site) {
+    const hex = state.hexes[c.site.hexKey];
+    const defenders = c.enemies.filter((e) => e.fromGarrison);
+    const won = defenders.every((e) => e.defeated);
+    // Survivors that live at the site stay there, face up.
+    const staying = defenders.filter((e) => !e.defeated && !e.temp).map((e) => ({ enemyId: e.enemyId, revealed: true }));
+    if (staying.length) hex.garrison = staying; else delete hex.garrison;
+    const first = hex.owner === undefined;
+    if (won) {
+      switch (c.site.kind) {
+        case 'keep': hex.owner = p.id; break;
+        case 'mageTower':
+          hex.owner = p.id;
+          p.rewards.push('spell');
+          break;
+        case 'den':
+          hex.owner = p.id;
+          // Two rolls of a mana die: a basic colour is a crystal, gold a free choice, black 1 Fame.
+          for (let k = 0; k < 2; k++) {
+            const roll = rng.pick(DIE_FACES);
+            if (roll === 'gold') p.pendingCrystals++;
+            else if (roll === 'black') p.fame++;
+            else applyOps(state, p, [{ op: 'crystal', color: roll }]);
+          }
+          break;
+        case 'dungeon':
+          // A conquered dungeon can be fought again for Fame only.
+          if (first) {
+            hex.owner = p.id;
+            const roll = rng.pick(DIE_FACES);
+            p.rewards.push(roll === 'gold' || roll === 'black' ? 'spell' : 'artifact');
+          }
+          break;
+        case 'monastery':
+          hex.owner = p.id;
+          hex.burned = true;
+          p.rewards.push('artifact');
+          break;
+      }
+    } else if (c.from) {
+      // A failed assault falls back to where it came from.
+      p.q = c.from.q;
+      p.r = c.from.r;
     }
   }
   p.actionDone = true;
@@ -566,13 +674,24 @@ function endTurnCleanup(state: GameState, p: Player, rng: Rng): void {
   p.tokens = zeroColors();
   p.movePoints = p.influencePoints = 0;
   p.diceUsed = p.extraDice = p.cardsUsed = p.actionsTaken = 0;
-  p.rested = p.actionDone = false;
+  p.rested = p.actionDone = p.interacted = p.plundered = false;
+  // End-of-turn benefit of the space: a glade soothes one Wound, a mine yields a crystal.
+  const here = state.hexes[key(p.q, p.r)];
+  if (here.site === 'glade') {
+    const pile = p.hand.includes(WOUND) ? p.hand : p.discard;
+    if (pile.includes(WOUND)) pile.splice(pile.indexOf(WOUND), 1);
+  }
+  if (here.site === 'mine' && here.color) applyOps(state, p, [{ op: 'crystal', color: here.color }]);
   // Level-ups resolve at end of turn, before drawing.
   p.level = levelFor(p.fame);
   ({ armor: p.armor, handLimit: p.handLimit } = levelStats(p.level));
   // Planning (day tactic 4): one extra card when the hand still holds two or more.
   const bonus = state.time === 'day' && p.tactic === 4 && p.hand.length >= 2 ? 1 : 0;
-  drawCards(p, Math.max(0, p.handLimit + bonus - p.hand.length));
+  // On or beside a keep you own: +1 hand limit for every keep you own.
+  const owned = (h?: Hex) => h?.site === 'keep' && h.owner === p.id;
+  const nearKeep = owned(here) || neighbors(p.q, p.r).some(([q, r]) => owned(state.hexes[key(q, r)]));
+  const keeps = nearKeep ? Object.values(state.hexes).filter(owned).length : 0;
+  drawCards(p, Math.max(0, p.handLimit + bonus + keeps - p.hand.length));
 }
 
 function endRound(state: GameState, rng: Rng): void {
@@ -738,13 +857,29 @@ export function applyAction(prev: GameState, action: Action): ApplyResult {
       break;
     case 'move': {
       const before = adjacentEnemies(state, p.q, p.r);
+      const [fromQ, fromR] = [p.q, p.r];
       p.movePoints -= moveCost(state.hexes[key(action.q, action.r)].terrain, state.time)!;
       p.q = action.q;
       p.r = action.r;
       p.actionsTaken++;
       // Skirting a rampaging enemy (adjacent before and after the step) provokes it and ends movement.
-      const provoked = adjacentEnemies(state, p.q, p.r).filter((k) => before.includes(k));
-      if (provoked.length) startCombat(state, p, provoked);
+      const provoked = rampagers(state, adjacentEnemies(state, p.q, p.r).filter((k) => before.includes(k)));
+      const dest = state.hexes[key(p.q, p.r)];
+      if (isAssault(dest, p)) {
+        // Every assault costs Reputation. Provoked rampaging enemies join in, outside the walls.
+        changeReputation(p, -1);
+        let garrison = (dest.garrison ?? []).map((g) => combatant(g.enemyId, { fromGarrison: true, siteFortified: true }));
+        if (dest.site === 'keep' && dest.owner !== undefined) {
+          // An absent owner's keep is held by a random garrison, worth half Fame.
+          const id = drawEnemy(state, 'keep', rng);
+          garrison = id ? [combatant(id, { fromGarrison: true, siteFortified: true, temp: true, halfFame: true })] : [];
+          irreversible = true;
+        }
+        if (dest.garrison?.some((g) => !g.revealed)) irreversible = true;
+        startCombat(state, p, [...garrison, ...provoked], {
+          site: { hexKey: key(p.q, p.r), kind: dest.site! }, from: { q: fromQ, r: fromR },
+        });
+      } else if (provoked.length) startCombat(state, p, provoked);
       break;
     }
     case 'explore':
@@ -754,8 +889,51 @@ export function applyAction(prev: GameState, action: Action): ApplyResult {
       irreversible = true;
       break;
     case 'challenge':
-      startCombat(state, p, action.targets);
+      startCombat(state, p, rampagers(state, action.targets));
       p.actionsTaken++;
+      break;
+    case 'enterSite': {
+      const hex = state.hexes[key(p.q, p.r)];
+      // A den's monster waits there; a dungeon's is drawn fresh each visit.
+      const id = hex.site === 'den' ? hex.garrison![0].enemyId : drawEnemy(state, 'dungeon', rng);
+      startCombat(state, p, id ? [combatant(id, { fromGarrison: true, temp: hex.site === 'dungeon' })] : [], {
+        site: { hexKey: key(p.q, p.r), kind: hex.site! }, nightRules: hex.site === 'dungeon',
+      });
+      p.actionsTaken++;
+      irreversible = true;
+      break;
+    }
+    case 'burnMonastery': {
+      changeReputation(p, -3);
+      const id = drawEnemy(state, 'mageTower', rng);
+      startCombat(state, p, id ? [combatant(id, { fromGarrison: true, temp: true })] : [], {
+        site: { hexKey: key(p.q, p.r), kind: 'monastery' },
+      });
+      p.actionsTaken++;
+      irreversible = true;
+      break;
+    }
+    case 'buyHealing': {
+      const hex = state.hexes[key(p.q, p.r)];
+      if (!p.interacted) {
+        p.influencePoints += reputationModifier(p.reputation)!;
+        p.interacted = true;
+        p.movePoints = 0;
+      }
+      p.influencePoints -= hex.site === 'village' ? HEALING_COST.village : HEALING_COST.monastery;
+      p.hand.splice(p.hand.indexOf(WOUND), 1);
+      p.actionsTaken++;
+      break;
+    }
+    case 'plunder':
+      drawCards(p, 2);
+      changeReputation(p, -1);
+      p.plundered = true;
+      irreversible = true;
+      break;
+    case 'chooseCrystal':
+      applyOps(state, p, [{ op: 'crystal', color: action.color }]);
+      p.pendingCrystals--;
       break;
     case 'attack':
       for (const i of action.targets) c!.enemies[i].defeated = true;
@@ -772,7 +950,7 @@ export function applyAction(prev: GameState, action: Action): ApplyResult {
       irreversible = true;
       const standing = c!.enemies.filter((e) => !e.defeated);
       if (c!.phase === 'attack' || standing.length === 0) {
-        finishCombat(state, p, c!);
+        finishCombat(state, p, c!, rng);
         break;
       }
       if (c!.phase === 'ranged') {
@@ -811,6 +989,13 @@ export function applyAction(prev: GameState, action: Action): ApplyResult {
       break;
     }
   }
+  // By day, garrisons next to the hero who just acted are turned face up.
+  if (state.phase === 'turns') {
+    const hidden = () => JSON.stringify(Object.values(state.hexes).map((h) => h.garrison));
+    const beforeReveal = hidden();
+    revealNearby(state, state.players[p.id]);
+    if (hidden() !== beforeReveal) irreversible = true;
+  }
   return { state, irreversible };
 }
 
@@ -818,9 +1003,14 @@ export function applyAction(prev: GameState, action: Action): ApplyResult {
 
 /** The state as one player may see it: other hands, all deck orders, the tile stack and enemy piles are hidden. */
 export function viewFor(state: GameState, playerId: number) {
-  const { rngState: _r, seed: _s, tileStack, players, enemyPiles, ...rest } = clone(state);
+  const { rngState: _r, seed: _s, tileStack, players, enemyPiles, hexes, ...rest } = clone(state);
+  for (const hex of Object.values(hexes)) {
+    hex.garrison = hex.garrison?.map((g) => (g.revealed ? g : { enemyId: 'hidden', revealed: false }));
+    if (!hex.garrison) delete hex.garrison;
+  }
   return {
     ...rest,
+    hexes,
     tilesRemaining: tileStack.length,
     nextTileKind: tileStack.length ? tileStack[tileStack.length - 1].kind : null,
     enemyPileCounts: Object.fromEntries(GROUPS.map((g) => [g, enemyPiles[g].draw.length])),
