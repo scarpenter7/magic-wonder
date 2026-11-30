@@ -35,9 +35,34 @@ export const CARDS: Record<string, CardDef> = Object.fromEntries(
       {
         id: 'concentration', name: 'Concentration', color: 'green',
         basic: { kind: 'gainToken', colors: ['blue', 'white', 'red'] },
-        strong: { kind: 'unimplemented', note: 'boosted strong effect of another card' },
+        strong: { kind: 'boost', bonus: 2 },
       },
       { id: 'improvisation', name: 'Improvisation', color: 'red', basic: { kind: 'discardFor', amount: 3 }, strong: { kind: 'discardFor', amount: 5 } },
+      // Hero-specific cards, each replacing one basic card in that hero's deck.
+      {
+        id: 'battle-versatility', name: 'Battle Versatility', color: 'red',
+        basic: { kind: 'choice', options: [{ kind: 'attack', amount: 2 }, { kind: 'block', amount: 2 }, { kind: 'attack', amount: 1, ranged: true }] },
+        strong: { kind: 'choice', options: [
+          { kind: 'attack', amount: 4 }, { kind: 'block', amount: 4 },
+          { kind: 'attack', amount: 3, element: 'fire' }, { kind: 'block', amount: 3, element: 'fire' },
+          { kind: 'attack', amount: 3, ranged: true }, { kind: 'attack', amount: 2, siege: true },
+        ] },
+      },
+      {
+        id: 'cold-toughness', name: 'Cold Toughness', color: 'blue',
+        basic: { kind: 'choice', options: [{ kind: 'attack', amount: 2, element: 'ice' }, { kind: 'block', amount: 3, element: 'ice' }] },
+        strong: { kind: 'featureBlock', amount: 5 },
+      },
+      {
+        id: 'will-focus', name: 'Will Focus', color: 'green',
+        basic: { kind: 'choice', options: [{ kind: 'gainToken', colors: ['blue', 'white', 'red'] }, { kind: 'gainCrystal', color: 'green' }] },
+        strong: { kind: 'boost', bonus: 3 },
+      },
+      {
+        id: 'noble-manners', name: 'Noble Manners', color: 'white',
+        basic: { kind: 'all', effects: [{ kind: 'influence', amount: 2 }, { kind: 'courtesy', reputation: false }] },
+        strong: { kind: 'all', effects: [{ kind: 'influence', amount: 4 }, { kind: 'courtesy', reputation: true }] },
+      },
       { id: WOUND, name: 'Wound', color: null, basic: { kind: 'unimplemented', note: 'wound' }, strong: { kind: 'unimplemented', note: 'wound' } },
     ] as CardDef[]
   ).map((c) => [c.id, c]),
@@ -50,6 +75,21 @@ export const BASIC_DECK: string[] = [
 ];
 
 export const HEROES = ['Arythea', 'Tovak', 'Goldyx', 'Norowas'];
+
+/** Each hero swaps one basic card for a card of their own: [replaced, replacement]. */
+export const HERO_CARD: Record<string, [string, string]> = {
+  Arythea: ['rage', 'battle-versatility'],
+  Tovak: ['determination', 'cold-toughness'],
+  Goldyx: ['concentration', 'will-focus'],
+  Norowas: ['promise', 'noble-manners'],
+};
+
+export function deckFor(hero: string): string[] {
+  const deck = [...BASIC_DECK];
+  const swap = HERO_CARD[hero];
+  if (swap) deck[deck.indexOf(swap[0])] = swap[1];
+  return deck;
+}
 
 /** Move cost by terrain as [day, night]; null means impassable. Checked against the terrain reference pages. */
 export const TERRAIN_COST: Record<Terrain, [number, number] | null> = {

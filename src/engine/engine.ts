@@ -1,10 +1,11 @@
 import {
-  BASE_HAND_LIMIT, BASIC_DECK, CARDS, EXPLORE_COST, HEALING_COST, MAX_CRYSTALS, MAX_REPUTATION, WOUND,
+  BASE_HAND_LIMIT, CARDS, deckFor, EXPLORE_COST, HEALING_COST, MAX_CRYSTALS, MAX_REPUTATION, WOUND,
   levelFor, levelStats, moveCost, reputationModifier,
 } from './content';
 import { ENEMIES, type Element, type EnemyDef, type EnemyGroup } from './enemies';
 import { adjacent, key, neighbors, slotHexes, slotInWedge } from './hex';
 import { Rng } from './rng';
+import { ALTAR_COST, ALTAR_FAME, RUIN_TOKENS, type RuinToken } from './ruins';
 import { CORE_TILES, COUNTRYSIDE_TILES, START_TILE_A } from './tiles';
 import {
   BASIC_COLORS, DIE_FACES,
@@ -18,6 +19,7 @@ const zeroColors = (): Record<BasicColor, number> => ({ red: 0, blue: 0, green: 
 const zeroPool = (): Pool => ({ physical: 0, fire: 0, ice: 0, coldFire: 0 });
 const ELEMENTS: Element[] = ['physical', 'fire', 'ice', 'coldFire'];
 const ENEMY: Record<string, EnemyDef> = Object.fromEntries(ENEMIES.map((e) => [e.id, e]));
+const RUIN: Record<string, RuinToken> = Object.fromEntries(RUIN_TOKENS.map((t) => [t.id, t]));
 const GROUPS: EnemyGroup[] = ['orc', 'keep', 'mageTower', 'dungeon', 'city', 'draconum'];
 
 const GARRISON_GROUP: Partial<Record<NonNullable<Hex['site']>, EnemyGroup>> = { keep: 'keep', mageTower: 'mageTower', den: 'dungeon' };
@@ -49,6 +51,7 @@ export function createGame(options: SetupOptions): GameState {
     tileStack: [],
     combat: null,
     pendingTactic: null,
+    ruinPile: [],
     enemyPiles: Object.fromEntries(GROUPS.map((g) => [g, { draw: [], discard: [] }])) as unknown as GameState['enemyPiles'],
   };
   const rng = new Rng(state);
@@ -57,12 +60,13 @@ export function createGame(options: SetupOptions): GameState {
     const player: Player = {
       id, name: p.name, hero: p.hero, controller: p.controller,
       q: 0, r: 0, fame: 0, reputation: 0, level: 1, armor: levelStats(1).armor, handLimit: BASE_HAND_LIMIT,
-      deck: rng.shuffle([...BASIC_DECK]), hand: [], discard: [], playArea: [],
+      deck: rng.shuffle(deckFor(p.hero)), hand: [], discard: [], playArea: [],
       crystals: zeroColors(), tactic: null, tacticFlipped: false, tacticStore: [],
       stolenDie: null, stolenUsed: false, extraTurn: false, manaSearchUsed: false, sparingDone: false,
       tokens: zeroColors(), movePoints: 0, influencePoints: 0,
       diceUsed: 0, extraDice: 0, cardsUsed: 0, actionsTaken: 0, rested: false, actionDone: false,
       interacted: false, plundered: false, pendingCrystals: 0, rewards: [],
+      goldTokens: 0, blackTokens: 0, courtesyFame: 0, courtesyReputation: 0,
     };
     drawCards(player, player.handLimit);
     state.players.push(player);
@@ -77,6 +81,7 @@ export function createGame(options: SetupOptions): GameState {
     state.enemyPiles[g].draw = rng.shuffle(ENEMIES.filter((e) => e.group === g).flatMap((e) => Array(e.copies).fill(e.id)));
   }
 
+  state.ruinPile = rng.shuffle(RUIN_TOKENS.map((t) => t.id));
   placeTile(state, START_TILE_A, 0, 0, rng);
   // Full Conquest counts: 8/9/11 countryside for 2/3/4 heroes, one city per hero, one fewer plain core tile.
   const n = options.players.length;
@@ -132,10 +137,13 @@ function placeTile(state: GameState, tile: TileDef, i: number, j: number, rng: R
     // Keeps, mage towers and monster dens get a face-down defender.
     const group = h.site ? GARRISON_GROUP[h.site] : undefined;
     const defender = group ? drawEnemy(state, group, rng) : null;
+    // Ruins tokens lie face up by day and face down at night.
+    const ruinToken = h.site === 'ruins' ? state.ruinPile.pop() : undefined;
     state.hexes[key(q, r)] = {
       ...hex,
       ...(enemy ? { enemy } : {}),
       ...(defender ? { garrison: [{ enemyId: defender, revealed: false }] } : {}),
+      ...(ruinToken ? { ruin: { token: ruinToken, revealed: state.time === 'day' } } : {}),
     };
   });
   state.placedTiles[key(i, j)] = tile.id;
@@ -153,6 +161,7 @@ export function currentPlayerId(state: GameState): number | null {
 function paymentOptions(state: GameState, p: Player, color: BasicColor): Payment[] {
   const out: Payment[] = [];
   if (p.tokens[color] > 0) out.push({ from: 'token', color });
+  if (p.goldTokens > 0 && state.time === 'day' && !state.combat?.nightRules) out.push({ from: 'goldToken', as: color });
   if (p.crystals[color] > 0) out.push({ from: 'crystal', color });
   if (p.stolenDie !== null && !p.stolenUsed && state.source[p.stolenDie].color === color) {
     out.push({ from: 'stolen', index: p.stolenDie, as: color });
@@ -183,13 +192,36 @@ function resolutions(state: GameState, p: Player, effect: Effect): Op[][] {
     case 'extraDie': return [[{ op: 'extraDie' }]];
     // No healing during combat.
     case 'heal': return !phase && p.hand.includes(WOUND) ? [[{ op: 'heal', n: effect.amount }]] : [];
-    case 'attack':
-      if (effect.ranged) {
-        return phase === 'ranged' || phase === 'attack'
-          ? [[{ op: 'attack', n: effect.amount, kind: 'ranged', element: 'physical' }]] : [];
-      }
-      return phase === 'attack' ? [[{ op: 'attack', n: effect.amount, kind: 'melee', element: 'physical' }]] : [];
-    case 'block': return phase === 'block' ? [[{ op: 'block', n: effect.amount, element: 'physical' }]] : [];
+    case 'attack': {
+      const kind = effect.siege ? 'siege' : effect.ranged ? 'ranged' : 'melee';
+      // Melee waits for the attack phase; ranged and siege can also strike first.
+      const usable = phase === 'attack' || (phase === 'ranged' && kind !== 'melee');
+      return usable ? [[{ op: 'attack', n: effect.amount, kind, element: effect.element ?? 'physical' }]] : [];
+    }
+    case 'block': return phase === 'block' ? [[{ op: 'block', n: effect.amount, element: effect.element ?? 'physical' }]] : [];
+    case 'featureBlock':
+      return phase === 'block' ? [[{ op: 'block', n: effect.amount, element: 'ice' }, { op: 'featureBlock' }]] : [];
+    case 'courtesy': return [[{ op: 'courtesy', reputation: effect.reputation }]];
+    case 'gainCrystal': return [[{ op: 'crystal', color: effect.color }]];
+    case 'boost': {
+      // Pair with another Action card: its strong effect for free, plus the bonus on its first Move, Influence, Attack or Block.
+      const seen = new Set<string>();
+      const out: Op[][] = [];
+      p.hand.forEach((cardId, handIndex) => {
+        const strong = CARDS[cardId].strong;
+        if (cardId === WOUND || seen.has(cardId) || strong.kind === 'boost') return;
+        seen.add(cardId);
+        const after = clone(state);
+        const ap = after.players[p.id];
+        ap.hand.splice(handIndex, 1);
+        for (const ops of resolutions(after, ap, strong)) {
+          const at = ops.findIndex((o) => o.op === 'move' || o.op === 'influence' || o.op === 'attack' || o.op === 'block');
+          const boosted = ops.map((o, i) => (i === at ? { ...o, n: (o as { n: number }).n + effect.bonus } : o)) as Op[];
+          out.push([{ op: 'playExtra', handIndex }, ...boosted]);
+        }
+      });
+      return out;
+    }
     case 'unimplemented': return [];
     case 'gainToken': return effect.colors.map((color) => [{ op: 'token', color } as Op]);
     case 'crystallize':
@@ -369,7 +401,10 @@ function canBlock(c: Combat, target: number): boolean {
     : b !== 'coldFire';
   // Swift enemies need twice the block.
   const needed = def.attack.value * (def.abilities.includes('swift') ? 2 : 1);
-  return effective([c.points.block], inefficient) >= needed;
+  // Cold Toughness: one extra Ice Block per ability, resistance and attack element of this enemy.
+  const features = def.abilities.length + def.resistances.length + (el === 'coldFire' ? 2 : el === 'physical' ? 0 : 1);
+  const pool = c.featureBlock ? { ...c.points.block, ice: c.points.block.ice + features } : c.points.block;
+  return effective([pool], inefficient) >= needed;
 }
 
 // ---------------------------------------------------------------- legal actions
@@ -437,9 +472,7 @@ export function legalActions(state: GameState): Action[] {
   }
   if (here.site === 'village' && freshTurn && !p.plundered) actions.push({ type: 'plunder' });
   if (here.site === 'monastery' && !here.burned) actions.push({ type: 'burnMonastery' });
-  if (here.site === 'dungeon' || (here.site === 'den' && here.owner === undefined && here.garrison?.length)) {
-    actions.push({ type: 'enterSite' });
-  }
+  if (canEnterSite(state, p, here)) actions.push({ type: 'enterSite' });
 
   // Midnight Meditation (night 4): once a night, before a turn, swap up to 5 hand cards for fresh ones.
   if (night && p.tactic === 4 && unused && freshTurn) {
@@ -487,6 +520,7 @@ function applyOps(state: GameState, p: Player, ops: Op[]): void {
         if (pay.from === 'token') p.tokens[pay.color]--;
         else if (pay.from === 'crystal') p.crystals[pay.color]--;
         else if (pay.from === 'stolen') p.stolenUsed = true;
+        else if (pay.from === 'goldToken') p.goldTokens--;
         else {
           state.source[pay.index].takenBy = p.id;
           p.diceUsed++;
@@ -519,6 +553,12 @@ function applyOps(state: GameState, p: Player, ops: Op[]): void {
         }
         break;
       case 'discard': p.discard.push(...p.hand.splice(o.handIndex, 1)); break;
+      case 'playExtra': p.playArea.push(...p.hand.splice(o.handIndex, 1)); break;
+      case 'featureBlock': state.combat!.featureBlock = true; break;
+      case 'courtesy':
+        p.courtesyFame++;
+        if (o.reputation) p.courtesyReputation++;
+        break;
       case 'attack': state.combat!.points[o.kind][o.element] += o.n; break;
       case 'block': state.combat!.points.block[o.element] += o.n; break;
     }
@@ -543,6 +583,7 @@ function startCombat(
     points: { melee: zeroPool(), ranged: zeroPool(), siege: zeroPool(), block: zeroPool() },
     woundsTaken: 0,
     knockedOut: false,
+    featureBlock: false,
     site: null, from: null, nightRules: false, ...opts,
   };
 }
@@ -591,6 +632,44 @@ function assignDamage(p: Player, c: Combat): void {
   }
 }
 
+/** Reward rolls of a mana die: a basic colour is a crystal, gold a free choice, black 1 Fame. */
+function rollCrystals(state: GameState, p: Player, rolls: number, rng: Rng): void {
+  for (let k = 0; k < rolls; k++) {
+    const roll = rng.pick(DIE_FACES);
+    if (roll === 'gold') p.pendingCrystals++;
+    else if (roll === 'black') p.fame++;
+    else applyOps(state, p, [{ op: 'crystal', color: roll }]);
+  }
+}
+
+/** How to pay an altar's tribute: tokens first, then a Source die, then crystals. Null if it cannot be met. */
+function altarPayment(state: GameState, p: Player, color: BasicColor): Payment[] | null {
+  const pays: Payment[] = [];
+  const add = (n: number, pay: Payment) => { for (let k = 0; k < n && pays.length < ALTAR_COST; k++) pays.push(pay); };
+  add(p.tokens[color], { from: 'token', color });
+  if (state.time === 'day') add(p.goldTokens, { from: 'goldToken', as: color });
+  const die = paymentOptions(state, p, color).find((x) => x.from === 'die' || x.from === 'stolen');
+  if (die) add(1, die);
+  add(p.crystals[color], { from: 'crystal', color });
+  return pays.length === ALTAR_COST ? pays : null;
+}
+
+function canEnterSite(state: GameState, p: Player, hex: Hex): boolean {
+  switch (hex.site) {
+    case 'dungeon':
+    case 'tomb': return true;
+    case 'den': return hex.owner === undefined && !!hex.garrison?.length;
+    case 'spawningGrounds': return hex.owner === undefined;
+    case 'ruins': {
+      if (!hex.ruin) return false;
+      const token = RUIN[hex.ruin.token];
+      // A face-down token can always be turned over; a visible altar needs its tribute in hand.
+      return !hex.ruin.revealed || token.kind === 'enemies' || altarPayment(state, p, token.color) !== null;
+    }
+    default: return false;
+  }
+}
+
 function finishCombat(state: GameState, p: Player, c: Combat, rng: Rng): void {
   for (const e of c.enemies) {
     if (e.summonedId) state.enemyPiles.dungeon.discard.push(e.summonedId);
@@ -615,6 +694,13 @@ function finishCombat(state: GameState, p: Player, c: Combat, rng: Rng): void {
     const won = defenders.every((e) => e.defeated);
     // Survivors that live at the site stay there, face up.
     const staying = defenders.filter((e) => !e.defeated && !e.temp).map((e) => ({ enemyId: e.enemyId, revealed: true }));
+    if (c.site.kind === 'spawningGrounds' && !won) {
+      // Fallen monsters are replaced by fresh face-down ones for the next visitor.
+      for (const e of defenders.filter((d) => d.defeated)) {
+        const id = drawEnemy(state, 'dungeon', rng);
+        if (id) staying.push({ enemyId: id, revealed: false });
+      }
+    }
     if (staying.length) hex.garrison = staying; else delete hex.garrison;
     const first = hex.owner === undefined;
     if (won) {
@@ -626,14 +712,30 @@ function finishCombat(state: GameState, p: Player, c: Combat, rng: Rng): void {
           break;
         case 'den':
           hex.owner = p.id;
-          // Two rolls of a mana die: a basic colour is a crystal, gold a free choice, black 1 Fame.
-          for (let k = 0; k < 2; k++) {
-            const roll = rng.pick(DIE_FACES);
-            if (roll === 'gold') p.pendingCrystals++;
-            else if (roll === 'black') p.fame++;
-            else applyOps(state, p, [{ op: 'crystal', color: roll }]);
+          rollCrystals(state, p, 2, rng);
+          break;
+        case 'spawningGrounds':
+          hex.owner = p.id;
+          p.rewards.push('artifact');
+          rollCrystals(state, p, 3, rng);
+          break;
+        case 'tomb':
+          if (first) {
+            hex.owner = p.id;
+            p.rewards.push('spell', 'artifact');
           }
           break;
+        case 'ruins': {
+          const token = RUIN[hex.ruin!.token];
+          hex.owner = p.id;
+          delete hex.ruin;
+          if (token.kind !== 'enemies') break;
+          for (const reward of token.rewards) {
+            if (reward === 'crystals4') applyOps(state, p, BASIC_COLORS.map((color) => ({ op: 'crystal', color })));
+            else p.rewards.push(reward);
+          }
+          break;
+        }
         case 'dungeon':
           // A conquered dungeon can be fought again for Fame only.
           if (first) {
@@ -672,6 +774,13 @@ function endTurnCleanup(state: GameState, p: Player, rng: Rng): void {
   });
   p.stolenUsed = p.manaSearchUsed = p.sparingDone = false;
   p.tokens = zeroColors();
+  p.goldTokens = p.blackTokens = 0;
+  // Noble Manners pays off only if the hero dealt with locals this turn.
+  if (p.interacted) {
+    p.fame += p.courtesyFame;
+    changeReputation(p, p.courtesyReputation);
+  }
+  p.courtesyFame = p.courtesyReputation = 0;
   p.movePoints = p.influencePoints = 0;
   p.diceUsed = p.extraDice = p.cardsUsed = p.actionsTaken = 0;
   p.rested = p.actionDone = p.interacted = p.plundered = false;
@@ -704,6 +813,8 @@ function endRound(state: GameState, rng: Rng): void {
     return;
   }
   state.time = state.time === 'day' ? 'night' : 'day';
+  // Daylight shows what lies in every ruin.
+  if (state.time === 'day') for (const hex of Object.values(state.hexes)) if (hex.ruin) hex.ruin.revealed = true;
   for (const p of state.players) {
     p.deck = rng.shuffle([...p.deck, ...p.hand, ...p.discard, ...p.playArea, ...p.tacticStore]);
     p.tacticStore = [];
@@ -730,6 +841,15 @@ function advanceTurn(state: GameState, rng: Rng): void {
     if (state.finalTurnsLeft <= 0) return endRound(state, rng);
   }
   state.turnIndex = (state.turnIndex + 1) % state.turnOrder.length;
+  beginTurn(state);
+}
+
+/** Start-of-turn effects for the player about to act: a magical glade grants gold mana by day, black at night. */
+function beginTurn(state: GameState): void {
+  const p = state.players[state.turnOrder[state.turnIndex]];
+  if (state.hexes[key(p.q, p.r)].site !== 'glade') return;
+  if (state.time === 'day') p.goldTokens++;
+  else p.blackTokens++;
 }
 
 function beginTurnsIfReady(state: GameState): void {
@@ -737,6 +857,7 @@ function beginTurnsIfReady(state: GameState): void {
   state.turnOrder = state.players.map((x) => x.id).sort((a, b) => state.players[a].tactic! - state.players[b].tactic!);
   state.turnIndex = 0;
   state.phase = 'turns';
+  beginTurn(state);
 }
 
 export interface ApplyResult {
@@ -894,13 +1015,38 @@ export function applyAction(prev: GameState, action: Action): ApplyResult {
       break;
     case 'enterSite': {
       const hex = state.hexes[key(p.q, p.r)];
-      // A den's monster waits there; a dungeon's is drawn fresh each visit.
-      const id = hex.site === 'den' ? hex.garrison![0].enemyId : drawEnemy(state, 'dungeon', rng);
-      startCombat(state, p, id ? [combatant(id, { fromGarrison: true, temp: hex.site === 'dungeon' })] : [], {
-        site: { hexKey: key(p.q, p.r), kind: hex.site! }, nightRules: hex.site === 'dungeon',
-      });
       p.actionsTaken++;
       irreversible = true;
+      const site = { hexKey: key(p.q, p.r), kind: hex.site! };
+      const drawn = (groups: EnemyGroup[]) =>
+        groups.map((g) => drawEnemy(state, g, rng)).filter((id): id is string => id !== null);
+      if (hex.site === 'dungeon' || hex.site === 'tomb') {
+        // A fresh monster each visit, fought in the dark: brown in a dungeon, a Draconum in a tomb.
+        const ids = drawn([hex.site === 'tomb' ? 'draconum' : 'dungeon']);
+        startCombat(state, p, ids.map((id) => combatant(id, { fromGarrison: true, temp: true })), { site, nightRules: true });
+        break;
+      }
+      if (hex.site === 'ruins') {
+        const wasHidden = !hex.ruin!.revealed;
+        hex.ruin!.revealed = true;
+        const token = RUIN[hex.ruin!.token];
+        if (token.kind === 'altar') {
+          // Turning over a hidden altar uses the action; a visible one takes its tribute for Fame.
+          if (!wasHidden) {
+            applyOps(state, p, altarPayment(state, p, token.color)!.map((payment) => ({ op: 'pay', payment })));
+            p.fame += ALTAR_FAME;
+            hex.owner = p.id;
+            delete hex.ruin;
+          }
+          p.movePoints = p.influencePoints = 0;
+          p.actionDone = true;
+          break;
+        }
+        hex.garrison ??= drawn(token.enemies).map((enemyId) => ({ enemyId, revealed: true }));
+      }
+      // Spawning grounds hold two monsters; those already waiting are fought first.
+      if (hex.site === 'spawningGrounds') hex.garrison ??= drawn(['dungeon', 'dungeon']).map((enemyId) => ({ enemyId, revealed: true }));
+      startCombat(state, p, (hex.garrison ?? []).map((g) => combatant(g.enemyId, { fromGarrison: true })), { site });
       break;
     }
     case 'burnMonastery': {
@@ -945,6 +1091,7 @@ export function applyAction(prev: GameState, action: Action): ApplyResult {
     case 'block':
       c!.enemies[action.target].blocked = true;
       c!.points.block = zeroPool();
+      c!.featureBlock = false;
       break;
     case 'endPhase': {
       irreversible = true;
@@ -964,6 +1111,7 @@ export function applyAction(prev: GameState, action: Action): ApplyResult {
         break;
       }
       c!.points.block = zeroPool();
+      c!.featureBlock = false;
       assignDamage(p, c!);
       // Summoned monsters leave once their attack is dealt with; they give no Fame.
       for (const e of c!.enemies) {
@@ -977,7 +1125,10 @@ export function applyAction(prev: GameState, action: Action): ApplyResult {
       state.endAnnouncedBy = p.id;
       state.finalTurnsLeft = state.players.length - 1;
       if (state.finalTurnsLeft === 0) endRound(state, rng);
-      else state.turnIndex = (state.turnIndex + 1) % state.turnOrder.length;
+      else {
+        state.turnIndex = (state.turnIndex + 1) % state.turnOrder.length;
+        beginTurn(state);
+      }
       irreversible = true;
       break;
     case 'endTurn': {
@@ -985,6 +1136,7 @@ export function applyAction(prev: GameState, action: Action): ApplyResult {
       p.extraTurn = false;
       endTurnCleanup(state, p, rng);
       if (!again) advanceTurn(state, rng);
+      else beginTurn(state);
       irreversible = true;
       break;
     }
@@ -1007,6 +1159,7 @@ export function viewFor(state: GameState, playerId: number) {
   for (const hex of Object.values(hexes)) {
     hex.garrison = hex.garrison?.map((g) => (g.revealed ? g : { enemyId: 'hidden', revealed: false }));
     if (!hex.garrison) delete hex.garrison;
+    if (hex.ruin && !hex.ruin.revealed) hex.ruin.token = 'hidden';
   }
   return {
     ...rest,

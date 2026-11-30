@@ -21,12 +21,19 @@ export type TimeOfDay = 'day' | 'night';
 export type Effect =
   | { kind: 'move'; amount: number }
   | { kind: 'influence'; amount: number }
-  | { kind: 'attack'; amount: number; ranged?: boolean }
-  | { kind: 'block'; amount: number }
+  | { kind: 'attack'; amount: number; ranged?: boolean; siege?: boolean; element?: Element }
+  | { kind: 'block'; amount: number; element?: Element }
+  /** Play another Action card's strong effect for free, with a bonus to its Move, Influence, Attack or Block. */
+  | { kind: 'boost'; bonus: number }
+  /** Ice Block 5, plus 1 for each ability, resistance and attack element of the enemy blocked. */
+  | { kind: 'featureBlock'; amount: number }
+  /** Fame (and optionally Reputation) at end of turn if the hero interacted with locals. */
+  | { kind: 'courtesy'; reputation: boolean }
   | { kind: 'heal'; amount: number }
   | { kind: 'draw'; amount: number }
   | { kind: 'reputation'; amount: number }
   | { kind: 'gainToken'; colors: BasicColor[] }
+  | { kind: 'gainCrystal'; color: BasicColor }
   | { kind: 'crystallize'; free: boolean }
   | { kind: 'extraDie' }
   | { kind: 'setDieForTokens' }
@@ -49,7 +56,9 @@ export type Payment =
   | { from: 'crystal'; color: BasicColor }
   | { from: 'die'; index: number; as: BasicColor }
   /** The die set aside with the Mana Steal tactic. */
-  | { from: 'stolen'; index: number; as: BasicColor };
+  | { from: 'stolen'; index: number; as: BasicColor }
+  /** A gold mana token, usable as any basic colour by day. */
+  | { from: 'goldToken'; as: BasicColor };
 
 /** A fully resolved step of a card effect. Actions carry these, so nothing is left to choose at apply time. */
 export type Op =
@@ -65,7 +74,11 @@ export type Op =
   | { op: 'setDie'; index: number; color: BasicColor }
   | { op: 'discard'; handIndex: number }
   | { op: 'attack'; n: number; kind: AttackKind; element: Element }
-  | { op: 'block'; n: number; element: Element };
+  | { op: 'block'; n: number; element: Element }
+  /** Move another hand card into play alongside the card being played. */
+  | { op: 'playExtra'; handIndex: number }
+  | { op: 'featureBlock' }
+  | { op: 'courtesy'; reputation: boolean };
 
 export type AttackKind = 'melee' | 'ranged' | 'siege';
 
@@ -130,6 +143,8 @@ export interface Hex {
   owner?: number;
   /** A monastery that has been burned down. */
   burned?: boolean;
+  /** The ancient ruins token here; face down when found at night. */
+  ruin?: { token: string; revealed: boolean };
 }
 
 export type Site =
@@ -198,7 +213,13 @@ export interface Player {
   /** Reward crystals still to be given a colour. */
   pendingCrystals: number;
   /** Rewards earned but not yet claimable because those card types are not in the game yet. */
-  rewards: ('spell' | 'artifact')[];
+  rewards: ('spell' | 'artifact' | 'advancedAction' | 'unit')[];
+  /** Gold and black mana tokens; like other tokens they vanish at end of turn. */
+  goldTokens: number;
+  blackTokens: number;
+  /** End-of-turn Fame and Reputation owed if the hero interacted this turn. */
+  courtesyFame: number;
+  courtesyReputation: number;
   actionsTaken: number;
 }
 
@@ -234,10 +255,14 @@ export interface Combat {
   from: { q: number; r: number } | null;
   /** Dungeons are fought under night rules whatever the time. */
   nightRules: boolean;
+  /** The block pool gains 1 Ice Block per feature of the enemy it is used on. */
+  featureBlock: boolean;
 }
 
 export interface GameState {
   combat: Combat | null;
+  /** Face-down pile of ancient ruins tokens. */
+  ruinPile: string[];
   /** A choice a player owes straight after picking a tactic. */
   pendingTactic: { playerId: number; kind: 'rethink' | 'manaSteal' | 'preparation' } | null;
   enemyPiles: Record<EnemyGroup, { draw: string[]; discard: string[] }>;

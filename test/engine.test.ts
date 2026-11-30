@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BASIC_COLORS, CITY_GARRISON, CORE_TILES, SKILLS, COUNTRYSIDE_TILES, ENEMIES, Game, START_TILE_A, Rng, applyAction, createGame, levelFor, reputationModifier, currentPlayerId, legalActions, viewFor,
+  BASIC_COLORS, CITY_GARRISON, CORE_TILES, SKILLS, COUNTRYSIDE_TILES, ENEMIES, Game, START_TILE_A, Rng, applyAction, createGame, deckFor, BASIC_DECK, levelFor, reputationModifier, currentPlayerId, legalActions, viewFor,
   type Action, type GameState,
 } from '../src/engine';
 
@@ -643,6 +643,153 @@ describe('sites', () => {
     const m = atSite({ site: 'mine', color: 'green' }, true);
     m.s.players[m.id].cardsUsed = 1;
     expect(applyAction(m.s, { type: 'endTurn' }).state.players[m.id].crystals.green).toBe(1);
+  });
+});
+
+describe('hero cards', () => {
+  it('each hero swaps one basic card for their own', () => {
+    expect(deckFor('Tovak').sort()).toEqual([...BASIC_DECK.filter((c) => c !== 'determination'), 'cold-toughness'].sort());
+    expect(deckFor('Arythea').filter((c) => c === 'rage').length).toBe(1);
+    expect(deckFor('Goldyx')).toContain('will-focus');
+    expect(deckFor('Norowas')).not.toContain('promise');
+    const s = twoPlayers();
+    for (const p of s.players) expect([...p.deck, ...p.hand].length).toBe(16);
+  });
+
+  it('Battle Versatility offers ranged and siege attacks before the block phase', () => {
+    let s = fight('prowlers', ['battle-versatility']);
+    me(s).tokens.red = 1;
+    s.source.forEach((d) => (d.color = 'black'));
+    const kinds = legalActions(s).filter((a) => a.type === 'playCard').map((a: any) => `${a.mode}:${a.ops.at(-1).kind}:${a.ops.at(-1).n}`);
+    expect(kinds.sort()).toEqual(['basic:ranged:1', 'strong:ranged:3', 'strong:siege:2']);
+    s = skipTo(s, 'attack');
+    expect(legalActions(s).some((a) => a.type === 'playCard' && a.ops.some((o) => o.op === 'attack' && o.element === 'fire' && o.n === 3))).toBe(true);
+  });
+
+  it('Cold Toughness grows by one for each feature of the blocked enemy', () => {
+    let s = skipTo(fight('wolf-riders', ['cold-toughness']), 'block'); // swift: needs 6
+    me(s).tokens.blue = 1;
+    s = play(s, card(0, 'strong'));
+    expect(s.combat!.points.block.ice).toBe(5);
+    s = applyAction(s, { type: 'block', target: 0 }).state;
+    expect(s.combat!.featureBlock).toBe(false);
+  });
+
+  it('Concentration plays another card at full strength for free, plus 2', () => {
+    const s = intoTurns(twoPlayers());
+    const p = s.players[currentPlayerId(s)!];
+    p.hand = ['concentration', 'march', 'threaten'];
+    p.tokens.green = 1;
+    s.source.forEach((d) => (d.color = 'black'));
+    const boosted = legalActions(s).filter((a) => a.type === 'playCard' && a.handIndex === 0 && a.mode === 'strong') as any[];
+    expect(boosted.length).toBe(2);
+    const march = applyAction(s, boosted.find((a) => a.ops.some((o: any) => o.op === 'move'))).state.players[p.id];
+    expect(march.movePoints).toBe(6);
+    expect(march.hand).toEqual(['threaten']);
+    expect(march.playArea.sort()).toEqual(['concentration', 'march']);
+    const threat = applyAction(s, boosted.find((a) => a.ops.some((o: any) => o.op === 'influence'))).state.players[p.id];
+    expect([threat.influencePoints, threat.reputation]).toEqual([7, -1]);
+  });
+
+  it('Noble Manners earns Fame only when used while dealing with locals', () => {
+    let { s, id } = atSite({ site: 'village' }, true);
+    Object.assign(s.players[id], { hand: ['noble-manners', 'promise', 'wound'] });
+    s = play(s, card(0, 'basic'));
+    s = play(s, card(0, 'basic'));
+    const idle = applyAction(s, { type: 'endTurn' }).state;
+    expect(idle.players[id].fame).toBe(0);
+    s = applyAction(s, { type: 'buyHealing' }).state;
+    s = applyAction(s, { type: 'endTurn' }).state;
+    expect(s.players[id].fame).toBe(1);
+  });
+});
+
+describe('more sites', () => {
+  it('a magical glade gives gold mana at the start of a turn by day', () => {
+    let s = intoTurns(twoPlayers());
+    const first = currentPlayerId(s)!;
+    const other = 1 - first;
+    s.hexes['1,0'].site = 'glade';
+    Object.assign(s.players[other], { q: 1, r: 0 });
+    s = applyAction(applyAction(s, find(s, (a) => a.type === 'rest')).state, { type: 'endTurn' }).state;
+    expect(s.players[other].goldTokens).toBe(1);
+    s.players[other].hand = ['march'];
+    s.source.forEach((d) => (d.color = 'black'));
+    s = applyAction(s, find(s, (a) => a.type === 'playCard' && a.mode === 'strong')).state;
+    expect([s.players[other].movePoints, s.players[other].goldTokens]).toEqual([4, 0]);
+  });
+
+  it('spawning grounds hold two monsters, refilled after a partial win', () => {
+    let { s, id } = atSite({ site: 'spawningGrounds' }, true);
+    s = skipTo(applyAction(s, { type: 'enterSite' }).state, 'attack');
+    expect(s.combat!.enemies.length).toBe(2);
+    const survivor = s.combat!.enemies[1].enemyId;
+    s.combat!.points.melee = { physical: 30, fire: 30, ice: 30, coldFire: 0 };
+    s = endPhase(applyAction(s, { type: 'attack', targets: [0] }).state);
+    expect(s.hexes['1,0'].owner).toBeUndefined();
+    expect(s.hexes['1,0'].garrison!.map((g) => g.revealed)).toEqual([true, false]);
+    expect(s.hexes['1,0'].garrison![0].enemyId).toBe(survivor);
+
+    const again = atSite({ site: 'spawningGrounds' }, true);
+    let t = skipTo(applyAction(again.s, { type: 'enterSite' }).state, 'attack');
+    t.combat!.points.melee = { physical: 60, fire: 60, ice: 60, coldFire: 0 };
+    t = endPhase(applyAction(t, { type: 'attack', targets: [0, 1] }).state);
+    const p = t.players[again.id];
+    expect(p.rewards).toEqual(['artifact']);
+    expect(t.hexes['1,0'].owner).toBe(again.id);
+    expect(legalActions(t).some((a) => a.type === 'enterSite')).toBe(false);
+  });
+
+  it('a tomb pits the hero against a Draconum in the dark for a Spell and an Artifact', () => {
+    let { s, id } = atSite({ site: 'tomb' }, true);
+    s = applyAction(s, { type: 'enterSite' }).state;
+    expect(ENEMIES.find((e) => e.id === s.combat!.enemies[0].enemyId)!.group).toBe('draconum');
+    expect(s.combat!.nightRules).toBe(true);
+    s = skipTo(s, 'attack');
+    s.combat!.points.melee = { physical: 30, fire: 30, ice: 30, coldFire: 30 };
+    s = endPhase(applyAction(s, { type: 'attack', targets: [0] }).state);
+    expect(s.players[id].rewards).toEqual(['spell', 'artifact']);
+    expect(s.players[id].reputation).toBe(0); // no Reputation for a Draconum met in a tomb
+  });
+
+  it('an altar in the ruins trades three mana of its colour for 7 Fame', () => {
+    let { s, id } = atSite({ site: 'ruins', ruin: { token: 'altar-blue', revealed: true } }, true);
+    s.source.forEach((d) => (d.color = 'red'));
+    expect(legalActions(s).some((a) => a.type === 'enterSite')).toBe(false);
+    Object.assign(s.players[id].tokens, { blue: 2 });
+    s.players[id].crystals.blue = 2;
+    s = applyAction(s, { type: 'enterSite' }).state;
+    const p = s.players[id];
+    expect([p.fame, p.tokens.blue, p.crystals.blue]).toEqual([7, 0, 1]);
+    expect(s.hexes['1,0'].ruin).toBeUndefined();
+    expect(s.hexes['1,0'].owner).toBe(id);
+    expect(legalActions(s)).toEqual([{ type: 'endTurn' }]);
+  });
+
+  it('enemies in the ruins guard a reward, and a hidden token is turned over on entry', () => {
+    let { s, id } = atSite({ site: 'ruins', ruin: { token: 'brown-purple', revealed: false } }, true);
+    expect(viewFor(s, id).hexes['1,0'].ruin).toEqual({ token: 'hidden', revealed: false });
+    s = applyAction(s, { type: 'enterSite' }).state;
+    const groups = s.combat!.enemies.map((e) => ENEMIES.find((d) => d.id === e.enemyId)!.group);
+    expect(groups).toEqual(['dungeon', 'mageTower']);
+    s = skipTo(s, 'attack');
+    s.combat!.points.melee = { physical: 60, fire: 60, ice: 60, coldFire: 0 };
+    s = endPhase(applyAction(s, { type: 'attack', targets: [0, 1] }).state);
+    const p = s.players[id];
+    expect(p.rewards).toEqual(['spell']);
+    expect(Object.values(p.crystals)).toEqual([1, 1, 1, 1]);
+    expect(s.hexes['1,0'].owner).toBe(id);
+  });
+
+  it('revealing a ruins tile places a token, face up by day', () => {
+    const s = intoTurns(twoPlayers());
+    s.tileStack.push(COUNTRYSIDE_TILES[7]);
+    Object.assign(s.players[currentPlayerId(s)!], { q: 1, r: -1, movePoints: 2 });
+    const after = applyAction(s, { type: 'explore', i: 1, j: 0 }).state;
+    const ruins = Object.values(after.hexes).filter((h) => h.ruin);
+    expect(ruins.length).toBe(1);
+    expect(ruins[0].ruin!.revealed).toBe(true);
+    expect(after.ruinPile.length).toBe(11);
   });
 });
 
