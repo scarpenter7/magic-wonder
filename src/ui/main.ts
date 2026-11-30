@@ -6,6 +6,7 @@ import { heroPiece, heroPortrait, heroStanding } from './figures';
 import { CITY_INFO, GROUP_INFO, SITE_INFO, TERRAIN_INFO, kw } from './glossary';
 import { growthArt, siteFillsSpace } from './painted';
 import { THEMES, applyTheme, setTheme, theme } from './theme';
+import { TUTORIAL, tutorialGame } from './tutorial';
 import { ELEMENT, actionText, cap, esc } from './text';
 import { installTips, refreshTip, resetTips, tip } from './tooltip';
 import {
@@ -46,6 +47,8 @@ let replayTimer: ReturnType<typeof setTimeout> | null = null;
 let caption: { pid: number; text: string } | null = null;
 /** Whose hand is on screen, so a played card can fly out of it. */
 let handOf: number | null = null;
+/** The guided playthrough, when it is running: which step it has reached. */
+let tutorial: { i: number } | null = null;
 
 // ---------------------------------------------------------------- map
 
@@ -391,7 +394,9 @@ function draw(): void {
     return;
   }
   if (human) viewer = pid;
-  const legal = human ? game.legal() : [];
+  // In the tutorial a step that asks for an action offers only that action; a step that explains offers none.
+  const step = tutorial && !replay ? TUTORIAL[tutorial.i] : null;
+  const legal = human ? game.legal().filter((a) => !step || (step.want ? step.want(a, s) : false)) : [];
   // Whose hand is on screen: the acting human, or the last human to look while an AI moves. Nobody's during a replay.
   const shown = replay ? null : human ? p : viewer !== null ? s.players[viewer] : null;
   handOf = shown?.id ?? null;
@@ -402,7 +407,7 @@ function draw(): void {
   const hand = shown ? shown.hand.map((id, i) => {
     const usable = human && cardActs(i).length > 0;
     const note = !human ? '' : usable ? 'Click the card to choose how to play it.' : id === 'wound' ? '' : 'Nothing to do with this card right now.';
-    return cardFace(id, { cls: `card${selectedCard === i ? ' sel' : ''}${usable ? '' : ' dead'}`, attrs: `data-card="${i}" data-key="card-${i}" ${tip(cardFace(id, { cls: 'big', terms: true }) + (note ? `<div class="tipnote">${note}</div>` : ''))}` });
+    return cardFace(id, { cls: `card${selectedCard === i ? ' sel' : ''}${usable ? '' : ' dead'}`, attrs: `data-card="${i}" data-cardid="${id}" data-key="card-${i}" ${tip(cardFace(id, { cls: 'big', terms: true }) + (note ? `<div class="tipnote">${note}</div>` : ''))}` });
   }).join('') : '';
   const selected = human && selectedCard !== null && selectedCard < p.hand.length ? cardActs(selectedCard) : [];
   const others = legal.filter((a) => !['playCard', 'rest', 'move', 'explore'].includes(a.type));
@@ -439,12 +444,12 @@ function draw(): void {
 
   app().innerHTML = `<div class="layout${replay ? ' replaying' : ''}">
     <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}<span class="source" data-kw="source">Source</span><span class="dice">${dice(s)}</span>${chip('map', `${s.tileStack.length} tiles left`, 'explore', '', watch('tiles', s.tileStack.length))}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn">${heroPortrait(p.hero, HERO_COLOR[p.id], 26)} ${prompt}</span>${visualsMenu()}<button id="anim" title="Turn the animations on or off">Animations: ${animationsOn() ? 'on' : 'off'}</button></div>
-    <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}<div class="mapctl"><button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}</div>
+    <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}<div class="mapctl"><button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${step ? coach() : ''}</div>
     <div class="tray">${tray}</div>
     <div class="side">
       <div class="box turnbox"><h2>${prompt}</h2>
         ${others.length ? `<div class="actions">${others.map(button).join('')}</div>` : ''}
-        ${human ? `<div class="bar" style="margin-top:8px"><button id="undo" ${game.canUndo() ? '' : 'disabled'}>Undo</button><small class="dim">Click a glowing space to move, a dashed outline to explore. Point at anything to see what it is.</small></div>` : ''}
+        ${human && !tutorial ? `<div class="bar" style="margin-top:8px"><button id="undo" ${game.canUndo() ? '' : 'disabled'}>Undo</button><small class="dim">Click a glowing space to move, a dashed outline to explore. Point at anything to see what it is.</small></div>` : ''}
         ${replay ? '<small class="dim">The turn plays back step by step. The game itself has not changed.</small>' : ''}
       </div>
       ${s.combat ? combatBox(s) : ''}
@@ -466,6 +471,7 @@ function draw(): void {
   document.getElementById('anim')!.onclick = () => { setAnimations(!animationsOn()); render(replay ? null : 350); };
   wireVisuals();
   wireMap();
+  if (step) wireCoach();
   const undo = document.getElementById('undo');
   if (undo) undo.onclick = () => {
     game!.undo();
@@ -490,10 +496,20 @@ function perform(a: Action): void {
   // Undo history is empty exactly when the action just taken was irreversible.
   ais[pid]?.observe(!game.canUndo());
   remember(before, a, after, pid, text, cardId);
+  if (tutorial) {
+    // The step is done. Some steps then arrange the game for the next one.
+    const done = TUTORIAL[tutorial.i];
+    if (done.after) {
+      const arranged = structuredClone(game.state);
+      done.after(arranged);
+      game = new Game(arranged);
+    }
+    tutorial.i = Math.min(tutorial.i + 1, TUTORIAL.length - 1);
+  }
   caption = { pid, text };
   selectedCard = null;
   render(null);
-  const ms = play(snap, { prev: before, next: after, action: a, actor: pid, cardId, fromHand, colors: HERO_COLOR });
+  const ms = play(snap, { prev: before, next: game.state, action: a, actor: pid, cardId, fromHand, colors: HERO_COLOR });
   // The next hero waits for the motion to finish; planning a turn would otherwise freeze it half way.
   scheduleAi(Math.max(350, ms));
 }
@@ -516,6 +532,55 @@ function aiStep(): void {
   const pid = currentPlayerId(game.state)!;
   if (game.state.players[pid].controller !== 'ai') return;
   perform(ais[pid].choose(game.state));
+}
+
+// ---------------------------------------------------------------- the tutorial
+
+/** The coach's panel: what this step teaches, and either a Next button or the thing to do. */
+function coach(): string {
+  const i = tutorial!.i;
+  const step = TUTORIAL[i];
+  const last = i === TUTORIAL.length - 1;
+  return `<div class="coach"><span class="n">Tutorial · ${i + 1} of ${TUTORIAL.length}</span><h3>${esc(step.title)}</h3><p>${kw(step.text)}</p>
+    <div class="bar">${step.want ? '<span class="do">Do it to go on.</span>' : `<button class="primary" data-tut="next">${last ? 'Finish' : 'Next'}</button>`}${i > 0 && !step.want ? '<button data-tut="back">Back</button>' : ''}<button data-tut="exit">Leave the tutorial</button></div></div>`;
+}
+
+/** Light up whatever the step is about, and wire the coach's buttons. */
+function wireCoach(): void {
+  const step = TUTORIAL[tutorial!.i];
+  const lit: Element[] = [];
+  if (step.spot) lit.push(...document.querySelectorAll(step.spot));
+  if (step.button) lit.push(...[...document.querySelectorAll('[data-act]')].filter((b) => b.textContent!.includes(step.button!)));
+  if (step.card) {
+    const card = document.querySelector(`.hand .card[data-cardid="${step.card}"]`);
+    // Once the card is picked up, the choice of how to play it is what matters.
+    const choices = document.querySelector('.choices');
+    if (choices) lit.push(choices);
+    else if (card) lit.push(card);
+  }
+  lit.forEach((el) => el.classList.add('spot'));
+  app().querySelectorAll<HTMLElement>('[data-tut]').forEach((el) => (el.onclick = () => {
+    const what = el.dataset.tut;
+    if (what === 'exit' || (what === 'next' && tutorial!.i === TUTORIAL.length - 1)) {
+      tutorial = null;
+      game = null;
+      return render();
+    }
+    // Back only steps over explanations; an action already taken stays taken.
+    if (what === 'back') { if (!TUTORIAL[tutorial!.i - 1].want) tutorial!.i--; }
+    else tutorial!.i++;
+    selectedCard = null;
+    render();
+  }));
+}
+
+/** Begin the guided playthrough: one hero, a prepared position, and the coach at step one. */
+export function startTutorial(): void {
+  startGame([{ name: 'Goldyx', hero: 'Goldyx', controller: 'human' }], 5);
+  game = new Game(tutorialGame());
+  tutorial = { i: 0 };
+  viewer = 0;
+  render();
 }
 
 // ---------------------------------------------------------------- replaying a turn
@@ -604,8 +669,9 @@ function renderSetup(): void {
   app().innerHTML = `<div class="setup"><h1>Magic Wonder</h1><p class="dim">A personal-use digital take on Mage Knight: competitive conquest against AI heroes, or pass-and-play on one screen.</p>
     <div class="row">Heroes <select id="count"><option>2</option><option>3</option><option>4</option></select> Rounds <select id="rounds"><option>6</option><option>4</option><option>2</option></select> Seed <input id="seed" size="8" value="${Math.floor(Math.random() * 1e6)}"></div>
     <div class="row">AI <select id="strength"><option value="120">Quick (weaker)</option><option value="320" selected>Thoughtful (a few seconds a turn)</option></select></div>
-    <div id="rows">${row(0)}${row(1)}</div><p><button class="primary" id="start">Start game</button> ${visualsMenu()}</p>${credit()}</div>`;
+    <div id="rows">${row(0)}${row(1)}</div><p><button class="primary" id="start">Start game</button> <button id="tutorial">Play the tutorial</button> ${visualsMenu()}</p>${credit()}</div>`;
   wireVisuals();
+  document.getElementById('tutorial')!.onclick = startTutorial;
   const count = document.getElementById('count') as HTMLSelectElement;
   const rows = document.getElementById('rows')!;
   count.onchange = () => { rows.innerHTML = Array.from({ length: Number(count.value) }, (_, i) => row(i)).join(''); };
@@ -632,6 +698,7 @@ export function startGame(players: PlayerSetup[], seed: number, totalRounds = 6,
   const options = { playouts, maxMs: playouts > 200 ? 3000 : 800 };
   ais = Object.fromEntries(players.map((p, i) => [i, p.controller === 'ai' ? new AiHero(options) : null]).filter(([, v]) => v)) as Record<number, AiHero>;
   viewer = null;
+  tutorial = null;
   view.auto = true;
   shownBox = null;
   recording = null;

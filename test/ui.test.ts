@@ -255,6 +255,57 @@ describe('UI', () => {
     expect(localStorage.getItem('mw-visuals')).toBe('wesnoth');
   });
 
+  it('has a tutorial whose every step can be taken, in the rules and on the screen', async () => {
+    const { applyAction, legalActions } = await import('../src/engine');
+    const { TUTORIAL, tutorialGame } = await import('../src/ui/tutorial');
+    // By the rules: each step that asks for an action finds exactly that action legal.
+    let s = tutorialGame();
+    for (const step of TUTORIAL) {
+      if (!step.want) continue;
+      const action = legalActions(s).find((a) => step.want!(a, s));
+      expect(action, step.title).toBeDefined();
+      s = structuredClone(applyAction(s, action!).state);
+      step.after?.(s);
+    }
+    expect([s.players[0].fame, s.players[0].units.map((u) => u.id), s.hexes['2,-1'].enemy]).toEqual([2, ['peasants'], undefined]);
+    expect(s.players[0].reputation).toBe(1);
+
+    // On the screen: follow the coach from the first step to the last, doing only what is lit up.
+    document.getElementById('app')!.innerHTML = '';
+    const ui = await import('../src/ui/main');
+    ui.startTutorial();
+    const coach = () => document.querySelector('.coach');
+    const seen: string[] = [];
+    for (let i = 0; i < 200 && coach(); i++) {
+      const title = coach()!.querySelector('h3')!.textContent!;
+      if (seen[seen.length - 1] !== title) seen.push(title);
+      const next = document.querySelector<HTMLElement>('[data-tut="next"]');
+      const offered = [...document.querySelectorAll<HTMLElement>('[data-act]')];
+      const lit = [...document.querySelectorAll<HTMLElement>('.spot')];
+      if (next) {
+        // A step that explains offers nothing to do.
+        expect(offered.length, title).toBe(0);
+        expect(document.querySelector('polygon[data-move]'), title).toBeNull();
+        next.click();
+      } else if (offered.length) {
+        // A step that asks for an action offers that action alone, and it is lit.
+        expect(offered.length, title).toBe(1);
+        expect(lit.some((el) => el === offered[0] || el.contains(offered[0])), title).toBe(true);
+        offered[0].click();
+      } else {
+        const target = lit.find((el) => el.matches('.card, polygon[data-move]'));
+        expect(target, title).toBeDefined();
+        target!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      }
+    }
+    expect(seen.length).toBe(new Set(TUTORIAL.map((t) => t.title)).size);
+    expect(seen[0]).toBe('Welcome');
+    expect(seen[seen.length - 1]).toBe('Handy things');
+    // Finishing returns to the start screen, where the tutorial can be begun again.
+    expect(coach()).toBeNull();
+    expect(document.getElementById('tutorial')).not.toBeNull();
+  });
+
   it('has a picture and a definition for everything in the game', async () => {
     const { CARDS, ENEMIES, UNITS, HEROES } = await import('../src/engine');
     const { hasCardArt, unitArt, cardArt } = await import('../src/ui/cardart');

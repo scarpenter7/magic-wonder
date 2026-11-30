@@ -43,6 +43,7 @@ npm run typecheck
 - **Map view:** wheel or buttons to zoom, drag to pan; a large map follows the hero whose turn it is
 - **Motion** (`animate.ts`): every action is animated. The screen is rebuilt after each action; the module compares it with the one before, so pieces walk, tiles and tokens arrive, defeated enemies burst, played cards fly out of the hand, changed numbers jump and show the difference, and ribbons mark combat, turns and rounds. A button in the top bar turns it off, and it respects the system's reduced-motion setting
 - **Replay:** each hero's panel has a Replay button that plays their last finished turn again, step by step with the same motion, with pause, single-step, speed and restart. It shows the cards they played but never a hand, and it does not touch the game in progress
+- **Tutorial** (`tutorial.ts`): "Play the tutorial" on the start screen is a guided playthrough of two short turns on a prepared position: moving, mana, a village, recruiting a Unit and a whole combat. A coach panel explains each step and lights up what to click; while a step asks for an action, that action is the only one offered
 
 Reference material: `docs/site-rules.md`, and the card text summaries in `library.ts` and `skills.ts`.
 
