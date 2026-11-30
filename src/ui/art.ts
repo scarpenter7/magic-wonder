@@ -1,6 +1,7 @@
 import { ENEMY, type Effect, type EnemyGroup, type Site, type Terrain } from '../engine';
 import { cardArtDefs } from './cardart';
 import { faceOf, groundArt, picture, pictureDefs, sitePicture } from './painted';
+import { artSet, theme } from './theme';
 import { enemyBust } from './figures';
 
 /**
@@ -9,8 +10,12 @@ import { enemyBust } from './figures';
  * Nothing is copied from the board game's art.
  */
 
-/** Half the width of a map space. Spaces are flat-topped, 72 wide and 72 tall, to suit the painted tiles. */
-export const HEX = 36;
+/** The size of a drawn, pointy-topped map space: centre to corner. Painted spaces are flat-topped, 72 wide and 72 tall. */
+const POINTY = 34;
+const pointyPoints = (r: number): string =>
+  Array.from({ length: 6 }, (_, i) => { const a = (Math.PI / 180) * (60 * i - 30); return `${(r * Math.cos(a)).toFixed(1)},${(r * Math.sin(a)).toFixed(1)}`; }).join(' ');
+/** The outline of a map space in the layout of the theme in use, centred on (0,0). */
+export const spaceOutline = (): string => (theme().layout === 'flat' ? hexPoints(36) : pointyPoints(POINTY));
 const MANA = { red: '#c9432f', blue: '#3b78c4', green: '#3f9a4d', white: '#f5f1e4', gold: '#e2b33a', black: '#2a2730' } as const;
 export const manaColor = (c: string): string => MANA[c as keyof typeof MANA] ?? '#888';
 
@@ -129,7 +134,7 @@ export function artDefs(): string {
     (Object.keys(ENEMY_ART) as EnemyGroup[]).map((g) => `<symbol id="e-${g}" viewBox="-10 -10 20 20">${ENEMY_ART[g]}</symbol>`).join('') +
     Object.entries(ICONS).map(([k, d]) => `<symbol id="i-${k}" viewBox="0 0 24 24">${d}</symbol>`).join('');
   return `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-    <clipPath id="hexclip"><polygon points="${hexPoints(HEX)}"/></clipPath><clipPath id="tokclip"><circle r="9.3"/></clipPath>
+    <clipPath id="hexclip"><polygon points="${pointyPoints(POINTY)}"/></clipPath><clipPath id="tokclip"><circle r="9.3"/></clipPath>
     <radialGradient id="g-vig"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></radialGradient>
     <radialGradient id="g-tokbg"><stop offset="0" stop-color="#4a4038"/><stop offset="1" stop-color="#17120e"/></radialGradient>
     <linearGradient id="g-rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></linearGradient>
@@ -149,11 +154,16 @@ export function artDefs(): string {
 /** One map space: textured terrain clipped to the hex. */
 /** The painted ground of a space, with a little shading towards its edge. */
 export function hexArt(terrain: Terrain, q = 0, r = 0): string {
-  return `${groundArt(terrain, q, r)}<polygon points="${hexPoints(HEX)}" fill="url(#g-vig)"/>`;
+  if (!artSet()) return `<polygon points="${pointyPoints(POINTY)}" fill="${TERRAIN_ART[terrain].base}"/><g clip-path="url(#hexclip)"><use href="#t-${terrain}" x="-34" y="-34" width="68" height="68"/></g><polygon points="${pointyPoints(POINTY)}" fill="url(#g-vig)"/>`;
+  return `${groundArt(terrain, q, r)}<polygon points="${hexPoints(36)}" fill="url(#g-vig)"/>`;
 }
 
 /** The painted building or landmark of a site. Mines carry a crystal of their colour and cities a banner. */
 export function siteArt(site: Site, color?: string, faded = false, q = 0, r = 0): string {
+  if (!artSet()) {
+    const big = site === 'city' ? 46 : 38;
+    return `<use href="#s-${site}" x="${-big / 2}" y="${-big / 2 - 7}" width="${big}" height="${big}" filter="url(#soft)" ${faded ? 'opacity=".35"' : ''} style="--c:${color ? manaColor(color) : '#bbb'}"/>`;
+  }
   const mark = !color ? ''
     : site === 'mine' ? `<g transform="translate(15 -14)" filter="url(#soft)"><path d="M0-8 5-2 0 8-5-2Z" fill="${manaColor(color)}" stroke="#1b1410" stroke-width=".8"/><path d="M0-8-2-2 0 8 2-2Z" fill="#fff" opacity=".35"/></g>`
     : site === 'city' ? `<g transform="translate(0 -31)" filter="url(#soft)"><path d="M0 0V-13" stroke="#3a2a16" stroke-width="1.2"/><path d="M0-13h11l-3 3.5 3 3.5H0Z" fill="${manaColor(color)}" stroke="#1b1410" stroke-width=".7"/></g>`
@@ -184,6 +194,8 @@ export function enemyToken(id: string, r: number, revealed = true, stats = true)
       `<path d="M3.2 3h6.8v3.6q0 3-3.4 4.4-3.4-1.4-3.4-4.4Z" fill="#dfe6ee" stroke="${ink}" stroke-width=".7"/><text x="6.6" y="8.3" style="font:700 4.8px system-ui;fill:#1b1410">${def.armor}</text>`
     : '';
   const face = faceOf('enemy', id);
+  // The drawn look: a drawn bust on a token of the group's colour.
+  if (!face) return `<g transform="scale(${r / 10})" filter="url(#soft)"><circle r="10" fill="${fill}"/><circle r="10" fill="url(#g-token)"/><g clip-path="url(#tokclip)"><g transform="translate(0 ${stats ? 36.6 : 39}) scale(.96)">${enemyBust(id)}</g></g><circle r="9.3" fill="none" stroke="${fill}" stroke-width="1.4"/><circle r="10" fill="none" stroke="${ink}" stroke-width="1"/>${badges}</g>`;
   // A painted face in a metal ring of the group's colour; the drawn bust stands in where there is no painting.
   const inside = face
     ? `<circle r="9.3" fill="url(#g-tokbg)"/><g clip-path="url(#tokclip)">${picture(face, -9.6, stats ? -10.6 : -9.6, 19.2, 19.2)}</g>`

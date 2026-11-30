@@ -11,14 +11,15 @@ const result = await build({
   write: false,
 });
 const js = result.outputFiles[0].text.replace(/<\/script/g, '<\\/script');
-const css = readFileSync('src/ui/style.css', 'utf8');
+// Both stylesheets are included; the game switches on the one that belongs to the visuals in use.
+const styles = ['classic', 'storybook'].map((name) => `<style data-css="${name}">${readFileSync(`src/ui/style-${name}.css`, 'utf8')}</style>`).join('\n');
 const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Magic Wonder</title>
-<style>${css}</style>
+${styles}
 </head>
 <body>
 <div id="app"></div>

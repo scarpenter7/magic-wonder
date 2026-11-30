@@ -194,6 +194,67 @@ describe('UI', () => {
     }
   });
 
+  it('changes its visuals at any moment without touching the game', async () => {
+    const ui = await import('../src/ui/main');
+    const { THEMES, theme, setTheme } = await import('../src/ui/theme');
+    // Two looks today; a folder of your own pictures under art/ adds another when the art is rebuilt.
+    expect(THEMES.map((t) => [t.id, t.layout, t.css])).toEqual([['wesnoth', 'flat', 'storybook'], ['drawn', 'pointy', 'classic']]);
+    setTheme('wesnoth');
+    ui.startGame([
+      { name: 'Sam', hero: 'Goldyx', controller: 'human' },
+      { name: 'Bot', hero: 'Norowas', controller: 'ai' },
+    ], 9, 2);
+    for (let i = 0; i < 40 && !document.querySelector('.hand .card:not(.dead)'); i++) {
+      const tactic = [...document.querySelectorAll<HTMLElement>('[data-act]')].find((b) => b.textContent!.startsWith('Tactic'));
+      if (tactic) tactic.click();
+      else vi.advanceTimersByTime(400);
+    }
+    // Part-way through a turn: a card has been played.
+    document.querySelector<HTMLElement>('.hand .card:not(.dead)')!.click();
+    [...document.querySelectorAll<HTMLElement>('.choices button')].find((b) => b.textContent!.includes('Sideways: Move'))!.click();
+    const menu = () => document.querySelector<HTMLSelectElement>('select.visuals')!;
+    const painted = (sel: string) => document.querySelectorAll(`#app ${sel} use[href^="#a-"]`).length;
+    const snapshot = () => ({
+      hand: [...document.querySelectorAll('.hand .card .cname')].map((e) => e.textContent),
+      move: document.querySelector<HTMLElement>('[data-watch$="-move"]')!.dataset.v,
+      actions: [...document.querySelectorAll('[data-act]')].map((e) => e.textContent),
+      spaces: document.querySelectorAll('polygon.hex').length,
+      log: document.querySelector('.log')!.textContent,
+    });
+    const choose = (id: string) => { menu().value = id; menu().dispatchEvent(new Event('change')); };
+
+    expect(menu().value).toBe('wesnoth');
+    expect(painted('.mapwrap')).toBeGreaterThanOrEqual(21);
+    expect(painted('.hand')).toBeGreaterThan(0);
+    expect(document.body.dataset.css).toBe('storybook');
+    const game = snapshot();
+    const flatSpace = document.querySelector('polygon.hex')!.getAttribute('points');
+
+    choose('drawn');
+    expect(theme().id).toBe('drawn');
+    expect(menu().value).toBe('drawn');
+    expect(document.body.dataset.css).toBe('classic');
+    // Nothing painted is left on screen; the drawn terrain and figures are back, on pointy-topped spaces.
+    expect(painted('')).toBe(0);
+    expect(document.querySelectorAll('.mapwrap use[href^="#t-"]').length).toBe(21);
+    expect(document.querySelector('polygon.hex')!.getAttribute('points')).not.toBe(flatSpace);
+    expect(document.querySelector('.credits')!.textContent).not.toContain('Wesnoth');
+    expect(snapshot()).toEqual(game);
+
+    // Play on in this look, then switch back: the game carries straight on.
+    const step = document.querySelector<SVGElement>('polygon[data-move]');
+    [...document.querySelectorAll<HTMLElement>('.hand .card:not(.dead)')][0].click();
+    [...document.querySelectorAll<HTMLElement>('.choices button')].find((b) => b.textContent!.includes('Sideways: Move'))!.click();
+    expect(step).toBeNull();
+    const later = snapshot();
+    expect(later.move).toBe('2');
+    choose('wesnoth');
+    expect(painted('.mapwrap')).toBeGreaterThanOrEqual(21);
+    expect(document.querySelector('.credits')!.textContent).toContain('Wesnoth');
+    expect(snapshot()).toEqual(later);
+    expect(localStorage.getItem('mw-visuals')).toBe('wesnoth');
+  });
+
   it('has a picture and a definition for everything in the game', async () => {
     const { CARDS, ENEMIES, UNITS, HEROES } = await import('../src/engine');
     const { hasCardArt, unitArt, cardArt } = await import('../src/ui/cardart');

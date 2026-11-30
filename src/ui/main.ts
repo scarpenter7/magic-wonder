@@ -1,10 +1,11 @@
 import { AiHero } from '../ai/ai';
 import { animationsOn, announce, canAnimate, capture, play, setAnimations } from './animate';
-import { HEX, artDefs, crystalSvg, dieSvg, effectIcon, enemyToken, hexArt, iconSvg, manaColor, shieldMark, siteArt } from './art';
+import { artDefs, crystalSvg, dieSvg, effectIcon, enemyToken, hexArt, iconSvg, manaColor, shieldMark, siteArt } from './art';
 import { cardFace, enemyCard, skillTip, unitFace, unitNotes } from './cards';
 import { heroPiece, heroPortrait, heroStanding } from './figures';
 import { CITY_INFO, GROUP_INFO, SITE_INFO, TERRAIN_INFO, kw } from './glossary';
 import { growthArt, siteFillsSpace } from './painted';
+import { THEMES, applyTheme, setTheme, theme } from './theme';
 import { ELEMENT, actionText, cap, esc } from './text';
 import { installTips, refreshTip, resetTips, tip } from './tooltip';
 import {
@@ -48,16 +49,42 @@ let handOf: number | null = null;
 
 // ---------------------------------------------------------------- map
 
-const SIZE = HEX;
 const HERO_COLOR = ['#d9432f', '#3b86d4', '#2f9f4a', '#9a5cd0'];
+
 /**
- * Where a space is drawn. The rules use pointy-topped axial coordinates; the map is shown turned a quarter
- * so that spaces are flat-topped, 72 wide and 72 tall with columns 54 apart, which is the shape the painted
- * tiles were made for. The wedge of land therefore opens to the right.
+ * How the map is laid out on screen. The rules use pointy-topped axial coordinates. The drawn look shows
+ * them as they are. The painted look turns the map a quarter so that spaces are flat-topped, 72 wide and
+ * 72 tall with columns 54 apart, the shape the painted tiles were made for; its land opens to the right.
  */
-const px = (q: number, r: number): [number, number] => [-54 * r, 72 * (q + r / 2)];
-const corners = (x: number, y: number): string =>
-  [[36, 0], [18, 36], [-18, 36], [-36, 0], [-18, -36], [18, -36]].map(([dx, dy]) => `${(x + dx).toFixed(1)},${(y + dy).toFixed(1)}`).join(' ');
+interface Layout {
+  px: (q: number, r: number) => [number, number];
+  /** The corners of a space, as offsets from its centre. */
+  shape: [number, number][];
+  /** Spare room around the map: left, top, right, bottom. */
+  margin: [number, number, number, number];
+  /** The distance between neighbouring columns, and how tall the close-up view is. */
+  column: number; closeUp: number;
+  /** Where things sit on a space: the hero's feet, the gap between heroes sharing it, the ring under the active hero, the owner's shield, the move cost. */
+  heroY: number; heroGap: number; ring: [number, number, number]; shield: [number, number]; costY: number;
+}
+const R3 = Math.sqrt(3);
+const LAYOUTS: Record<'pointy' | 'flat', Layout> = {
+  pointy: {
+    px: (q, r) => [34 * R3 * (q + r / 2), 51 * r],
+    shape: Array.from({ length: 6 }, (_, i) => { const a = (Math.PI / 180) * (60 * i - 30); return [34 * Math.cos(a), 34 * Math.sin(a)] as [number, number]; }),
+    margin: [38, 44, 38, 38], column: 34 * R3, closeUp: 7.5 * 51,
+    heroY: 11, heroGap: 17, ring: [1, 13, 5.6], shield: [-19, -17], costY: -23,
+  },
+  flat: {
+    px: (q, r) => [-54 * r, 72 * (q + r / 2)],
+    shape: [[36, 0], [18, 36], [-18, 36], [-36, 0], [-18, -36], [18, -36]],
+    margin: [42, 66, 42, 46], column: 54, closeUp: 6.2 * 72,
+    heroY: 15, heroGap: 24, ring: [1.5, 15, 6.6], shield: [-21, -21], costY: -25,
+  },
+};
+const geo = (): Layout => LAYOUTS[theme().layout];
+const px = (q: number, r: number): [number, number] => geo().px(q, r);
+const corners = (x: number, y: number): string => geo().shape.map(([dx, dy]) => `${(x + dx).toFixed(1)},${(y + dy).toFixed(1)}`).join(' ');
 const line = (html: string, cls = ''): string => `<div class="tline ${cls}">${html}</div>`;
 const tokenPic = (id: string, size = 28, revealed = true): string => `<svg class="art" width="${size}" height="${size}" viewBox="-11 -11 22 22">${enemyToken(id, 10, revealed, false)}</svg>`;
 
@@ -109,7 +136,6 @@ function heroTip(s: GameState, p: Player): string {
     ${own.length ? line(`Own cards: ${own.map(esc).join(', ')}`, 'dim') : ''}</div></div>`;
 }
 
-const HEX_W = 54;
 
 /** Point the map's window at the right part of the land, and wire up zooming and dragging. */
 function applyView(smooth = false): void {
@@ -120,11 +146,11 @@ function applyView(smooth = false): void {
   const fitW = Math.max(mapBox.w, mapBox.h * aspect);
   if (view.auto) {
     // A small map is shown whole; a large one is shown around the hero whose turn it is.
-    const near = Math.max(11 * HEX_W, 6.2 * 72 * aspect);
+    const near = Math.max(11 * geo().column, geo().closeUp * aspect);
     if (fitW <= near * 1.25) view = { auto: true, cx: mapBox.x + mapBox.w / 2, cy: mapBox.y + mapBox.h / 2, w: fitW };
     else view = { auto: true, cx: focus[0], cy: focus[1], w: near };
   }
-  view.w = Math.max(4 * HEX_W, Math.min(fitW * 1.1, view.w));
+  view.w = Math.max(4 * geo().column, Math.min(fitW * 1.1, view.w));
   const h = view.w / aspect;
   const within = (c: number, lo: number, size: number, span: number) => (span >= size ? lo + size / 2 : Math.max(lo + span / 2, Math.min(lo + size - span / 2, c)));
   view.cx = within(view.cx, mapBox.x, mapBox.w, view.w);
@@ -204,7 +230,8 @@ function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead: numbe
   const pts = [...hexes.map((h) => px(h.q, h.r)), ...explores.flatMap((e) => slotHexes(e.i, e.j).map(([q, r]) => px(q, r)))];
   const xs = pts.map((p) => p[0]);
   const ys = pts.map((p) => p[1]);
-  const box = [Math.min(...xs) - SIZE - 6, Math.min(...ys) - SIZE - 30, Math.max(...xs) - Math.min(...xs) + 2 * SIZE + 12, Math.max(...ys) - Math.min(...ys) + 2 * SIZE + 40];
+  const g = geo();
+  const box = [Math.min(...xs) - g.margin[0], Math.min(...ys) - g.margin[1], Math.max(...xs) - Math.min(...xs) + g.margin[0] + g.margin[2], Math.max(...ys) - Math.min(...ys) + g.margin[1] + g.margin[3]];
   const pid = currentPlayerId(s);
   const night = s.time === 'night';
   mapBox = { x: box[0], y: box[1], w: box[2], h: box[3] };
@@ -237,8 +264,8 @@ function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead: numbe
     const move = interactive && moves.has(k) ? ` data-move="${k}"` : '';
     out += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">`;
     if (h.site) out += `<g ${about.get(k)}>${siteArt(h.site, h.color, !!h.burned, h.q, h.r)}</g>`;
-    else out += `<g pointer-events="none">${growthArt(h.terrain, h.q, h.r)}</g>`;
-    if (h.owner !== undefined) out += `<g transform="translate(-21 -21)" data-key="own-${k}-${h.owner}" ${tip(`Held by <b>${esc(s.players[h.owner].name)}</b>`)}><g class="in">${shieldMark(HERO_COLOR[h.owner], 5)}</g></g>`;
+    else if (theme().set) out += `<g pointer-events="none">${growthArt(h.terrain, h.q, h.r)}</g>`;
+    if (h.owner !== undefined) out += `<g transform="translate(${g.shield[0]} ${g.shield[1]})" data-key="own-${k}-${h.owner}" ${tip(`Held by <b>${esc(s.players[h.owner].name)}</b>`)}><g class="in">${shieldMark(HERO_COLOR[h.owner], 5)}</g></g>`;
     const tokens = [...(h.enemy ? [{ enemyId: h.enemy, revealed: true }] : []), ...(h.garrison ?? [])];
     tokens.forEach((g, i) => {
       const r = h.site ? 10 : 13;
@@ -254,17 +281,17 @@ function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead: numbe
     }
     if (move) {
       const cost = terrainCost(s, s.players[pid!], h.terrain);
-      out += `<g class="mcost" transform="translate(0 ${-SIZE + 11})"><circle r="6"/><text y="2.9">${cost}</text></g>`;
+      out += `<g class="mcost" transform="translate(0 ${g.costY})"><circle r="6"/><text y="2.9">${cost}</text></g>`;
     }
     out += '</g>';
   }
   s.players.forEach((p) => {
     const [x, y] = px(p.q, p.r);
     const here = s.players.filter((o) => o.q === p.q && o.r === p.r);
-    const dx = (here.indexOf(p) - (here.length - 1) / 2) * 24;
+    const dx = (here.indexOf(p) - (here.length - 1) / 2) * g.heroGap;
     const k = `${p.q},${p.r}`;
     const move = interactive && moves.has(k) ? ` data-move="${k}"` : '';
-    out += `<g transform="translate(${(x + dx).toFixed(1)} ${(y + 15).toFixed(1)})" data-key="hero-${p.id}" data-state="${(x + dx).toFixed(1)},${(y + 15).toFixed(1)}" ${tip(heroTip(s, p))}${move}><g class="in">${p.id === (lead ?? pid) ? '<ellipse class="turnring" cy="1.5" rx="15" ry="6.6"/>' : ''}${heroPiece(p.hero, HERO_COLOR[p.id])}</g></g>`;
+    out += `<g transform="translate(${(x + dx).toFixed(1)} ${(y + g.heroY).toFixed(1)})" data-key="hero-${p.id}" data-state="${(x + dx).toFixed(1)},${(y + g.heroY).toFixed(1)}" ${tip(heroTip(s, p))}${move}><g class="in">${p.id === (lead ?? pid) ? `<ellipse class="turnring" cy="${g.ring[0]}" rx="${g.ring[1]}" ry="${g.ring[2]}"/>` : ''}${heroPiece(p.hero, HERO_COLOR[p.id])}</g></g>`;
   });
   return out + '</svg>';
 }
@@ -336,6 +363,7 @@ function render(aiDelay: number | null = 350): void {
   }
   installTips();
   resetTips();
+  applyTheme();
   draw();
   refreshTip();
   if (aiDelay !== null) scheduleAi(aiDelay);
@@ -410,7 +438,7 @@ function draw(): void {
   const steps = replay ? replay.rec.steps.slice(0, replay.k).map((x) => x.text).reverse() : log.slice(-40).reverse();
 
   app().innerHTML = `<div class="layout${replay ? ' replaying' : ''}">
-    <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}<span class="source" data-kw="source">Source</span><span class="dice">${dice(s)}</span>${chip('map', `${s.tileStack.length} tiles left`, 'explore', '', watch('tiles', s.tileStack.length))}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn">${heroPortrait(p.hero, HERO_COLOR[p.id], 26)} ${prompt}</span><button id="anim" title="Turn the animations on or off">Animations: ${animationsOn() ? 'on' : 'off'}</button></div>
+    <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}<span class="source" data-kw="source">Source</span><span class="dice">${dice(s)}</span>${chip('map', `${s.tileStack.length} tiles left`, 'explore', '', watch('tiles', s.tileStack.length))}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn">${heroPortrait(p.hero, HERO_COLOR[p.id], 26)} ${prompt}</span>${visualsMenu()}<button id="anim" title="Turn the animations on or off">Animations: ${animationsOn() ? 'on' : 'off'}</button></div>
     <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}<div class="mapctl"><button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}</div>
     <div class="tray">${tray}</div>
     <div class="side">
@@ -423,7 +451,7 @@ function draw(): void {
       <div class="box"><h2>Heroes</h2>${s.players.map((x) => playerBox(s, x, x.id === pid)).join('')}</div>
       <div class="box offers">${offers}</div>
       <div class="box"><h2>${replay ? 'This turn so far' : 'Log'}</h2><div class="log">${steps.map(esc).join('<br>')}</div></div>
-      ${CREDIT}
+      ${credit()}
     </div></div>`;
 
   const act = (a: Action) => { perform(a); };
@@ -435,7 +463,8 @@ function draw(): void {
   app().querySelectorAll<SVGElement>('[data-explore]').forEach((el) => (el.onclick = () => { if (!dragged) act(explores[Number(el.dataset.explore)]); }));
   app().querySelectorAll<HTMLElement>('[data-replay]').forEach((el) => (el.onclick = () => startReplay(Number(el.dataset.replay))));
   app().querySelectorAll<HTMLElement>('[data-rp]').forEach((el) => (el.onclick = () => replayControl(el.dataset.rp!)));
-  document.getElementById('anim')!.onclick = () => { setAnimations(!animationsOn()); render(); };
+  document.getElementById('anim')!.onclick = () => { setAnimations(!animationsOn()); render(replay ? null : 350); };
+  wireVisuals();
   wireMap();
   const undo = document.getElementById('undo');
   if (undo) undo.onclick = () => {
@@ -551,15 +580,32 @@ function heroBlurb(hero: string): string {
   return `<b class="ttitle">${esc(hero)}</b>${line(`Starts with the usual sixteen cards, except for ${own.length === 1 ? 'one' : 'two'} of their own:`)}${own.map((c) => line(`<b>${esc(CARDS[c].name)}</b>`)).join('')}`;
 }
 
-/** Where the painted pictures come from; shown wherever the game is shown. */
-const CREDIT = '<p class="credits">Painted artwork from <a href="https://www.wesnoth.org" target="_blank" rel="noopener">The Battle for Wesnoth</a> by its contributors, under GPL v2+ / CC BY-SA 4.0. An unofficial fan project.</p>';
+/** Where the painted pictures come from; shown wherever they are. */
+const credit = (): string => (theme().set
+  ? '<p class="credits">Painted artwork from <a href="https://www.wesnoth.org" target="_blank" rel="noopener">The Battle for Wesnoth</a> by its contributors, under GPL v2+ / CC BY-SA 4.0. An unofficial fan project.</p>'
+  : '<p class="credits">An unofficial fan project.</p>');
+
+/** The menu that changes the visuals. It can be used at any moment; nothing about the game changes. */
+const visualsMenu = (): string =>
+  `<select class="visuals" title="Change how the game looks">${THEMES.map((t) => `<option value="${t.id}"${t.id === theme().id ? ' selected' : ''}>Visuals: ${esc(t.name)}</option>`).join('')}</select>`;
+
+function wireVisuals(): void {
+  document.querySelectorAll<HTMLSelectElement>('select.visuals').forEach((el) => (el.onchange = () => {
+    setTheme(el.value);
+    // The map is laid out differently in each look, so the view starts afresh.
+    view.auto = true;
+    shownBox = null;
+    render(replay ? null : 350);
+  }));
+}
 
 function renderSetup(): void {
   const row = (i: number, hero = HEROES[i]) => `<div class="row" data-row="${i}"><span class="fig" ${tip(heroBlurb(hero))}>${heroStanding(hero, HERO_COLOR[i], 78)}</span><input value="${i === 0 ? 'Player 1' : `Rival ${i}`}" size="12"><select class="hero">${HEROES.map((h) => `<option${h === hero ? ' selected' : ''}>${h}</option>`).join('')}</select><select class="ctl"><option value="human"${i === 0 ? ' selected' : ''}>Human</option><option value="ai"${i > 0 ? ' selected' : ''}>AI</option></select></div>`;
   app().innerHTML = `<div class="setup"><h1>Magic Wonder</h1><p class="dim">A personal-use digital take on Mage Knight: competitive conquest against AI heroes, or pass-and-play on one screen.</p>
     <div class="row">Heroes <select id="count"><option>2</option><option>3</option><option>4</option></select> Rounds <select id="rounds"><option>6</option><option>4</option><option>2</option></select> Seed <input id="seed" size="8" value="${Math.floor(Math.random() * 1e6)}"></div>
     <div class="row">AI <select id="strength"><option value="120">Quick (weaker)</option><option value="320" selected>Thoughtful (a few seconds a turn)</option></select></div>
-    <div id="rows">${row(0)}${row(1)}</div><p><button class="primary" id="start">Start game</button></p>${CREDIT}</div>`;
+    <div id="rows">${row(0)}${row(1)}</div><p><button class="primary" id="start">Start game</button> ${visualsMenu()}</p>${credit()}</div>`;
+  wireVisuals();
   const count = document.getElementById('count') as HTMLSelectElement;
   const rows = document.getElementById('rows')!;
   count.onchange = () => { rows.innerHTML = Array.from({ length: Number(count.value) }, (_, i) => row(i)).join(''); };

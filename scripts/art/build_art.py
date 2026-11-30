@@ -9,8 +9,9 @@ Unit, enemy, card, terrain and site, shrinks and crops it, and writes the lot in
 Usage:  python3 scripts/art/build_art.py /path/to/wesnoth/data/core/images [/path/to/extra/terrain]
 The terrain folder may be flattened (grass__green.png) or the original tree (terrain/grass/green.png).
 
-Your own pictures take the place of these, one at a time. Put an image in art/custom/ named after
-what it shows and run this script again:
+Your own pictures make further sets of visuals, selectable in the game beside this one. Make a folder
+under art/ (art/midjourney/, say; its name appears in the game's Visuals menu), put images in it named
+after what they show, and run this script again. Anything the folder lacks keeps its picture from here:
     hero-Arythea.png   enemy-prowlers.png     square; a figure from the waist up, head near the top
     card-rage.png      unit-peasants.png      wide (16:9); the whole picture is shown on the card
     terrain-plains.png (or -1, -2 ... for variety)   square, seen from above; it is cut to the space's shape
@@ -23,7 +24,7 @@ from PIL import Image
 ROOT = sys.argv[1].rstrip('/') + '/'
 FLAT = (sys.argv[2].rstrip('/') + '/') if len(sys.argv) > 2 else None
 OUT = os.path.join(os.path.dirname(__file__), '..', '..', 'src', 'ui', 'artdata.ts')
-CUSTOM = os.path.join(os.path.dirname(__file__), '..', '..', 'art', 'custom')
+ARTDIR = os.path.join(os.path.dirname(__file__), '..', '..', 'art')
 
 HEROES = {
     'Arythea': 'humans/dark-adept+female', 'Tovak': 'humans/royal-guard', 'Goldyx': 'drakes/glider', 'Norowas': 'elves/high-lord',
@@ -155,15 +156,16 @@ def face_box(rel, im):
 
 
 art = {}
-flat = []   # pictures with no see-through background: shown whole, not as a cut-out figure
-pic = {'hero': {}, 'unit': {}, 'enemy': {}, 'card': {}}
+key = lambda rel: rel.replace('/', '-').replace('+', '_').replace('.', '_')
+IMAGES = ('png', 'jpg', 'jpeg', 'webp')
 
 
-def custom(name):
-    """Your own picture for this name, if there is one."""
-    for ext in ('png', 'jpg', 'jpeg', 'webp'):
-        hits = glob.glob(os.path.join(CUSTOM, f'{name}.{ext}'))
-        if hits: return Image.open(hits[0]).convert('RGBA')
+def custom(folder, name):
+    """A picture of your own for this name in the given folder, if there is one."""
+    if not folder: return None
+    for ext in IMAGES:
+        path = os.path.join(ARTDIR, folder, f'{name}.{ext}')
+        if os.path.exists(path): return Image.open(path).convert('RGBA')
     return None
 
 
@@ -180,22 +182,9 @@ def opaque(im):
     return im.getchannel('A').getextrema()[0] > 200
 
 
-def own(group, name):
-    """Use your own picture for a hero, Unit, enemy or card. Returns its key, or None."""
-    im = custom(f'{group}-{name}')
-    if im is None: return None
-    k = f'own-{group}-{name}'
-    if group in ('card', 'unit'):
-        art['c-' + k] = (uri(cover(im, 480, 272, 0.25), 80), 480, 272)
-    size = 320 if group == 'hero' else 256
-    art['p-' + k] = (uri(cover(im, size, size, 0.1)), size, size)
-    if opaque(im): flat.append('p-' + k)
-    if group in ('hero', 'enemy'):
-        side = int(min(im.size) * 0.5)
-        x, y = (im.width - side) // 2, int(im.height * 0.06)
-        art['f-' + k] = (uri(im.crop((x, y, x + side, y + side)).resize((112, 112), Image.LANCZOS), 80), 112, 112)
-    return k
-key = lambda rel: rel.replace('/', '-').replace('+', '_').replace('.', '_')
+def space_shape(size=144):
+    return Image.open(find('terrain/grass/green')).convert('RGBA').resize((size, size), Image.LANCZOS).getchannel('A')
+
 
 def portrait(rel, size=256):
     k = 'p-' + key(rel)
@@ -203,6 +192,7 @@ def portrait(rel, size=256):
         im = Image.open(find('portraits/' + rel)).convert('RGBA')
         art[k] = (uri(im.resize((size, size), Image.LANCZOS)), size, size)
     return key(rel)
+
 
 def face(rel):
     k = 'f-' + key(rel)
@@ -214,27 +204,7 @@ def face(rel):
         pad.paste(im.crop((max(0, x0), max(0, y0), min(im.width, x1), min(im.height, y1))), (max(0, -x0), max(0, -y0)))
         art[k] = (uri(pad.resize((112, 112), Image.LANCZOS), 80), 112, 112)
 
-used = []
-for group, table in (('hero', HEROES), ('unit', UNITS), ('enemy', ENEMIES), ('card', CARDS)):
-    for name, rel in table.items():
-        mine = own(group, name)
-        if mine:
-            pic[group][name] = mine
-            continue
-        pic[group][name] = portrait(rel, 320 if group == 'hero' else 256)
-        used.append('portraits/' + rel)
-        if group in ('hero', 'enemy'): face(rel)
 
-for name, (rel, hue) in OBJECTS.items():
-    im = Image.open(find(rel)).convert('RGBA')
-    if hue is not None: im = recolour(im, hue)
-    box = im.getchannel('A').getbbox()
-    im = im.crop(box) if box else im
-    scale = 200 / max(im.size)
-    im = im.resize((max(1, round(im.width * scale)), max(1, round(im.height * scale))), Image.LANCZOS)
-    art['o-' + name] = (uri(im, 86), im.width, im.height)
-
-tiles = {}
 def tile(rel, hue=None):
     k = 't-' + key(rel) + ('' if hue is None else '-h')
     if k not in art:
@@ -245,50 +215,96 @@ def tile(rel, hue=None):
         art[k] = (uri(im, 88), im.width // 2, im.height // 2)
     return k
 
-def own_tiles(name):
-    """Your own ground for a terrain: any of terrain-NAME.png, terrain-NAME-1.png, ... cut to the shape of a space."""
-    keys = []
-    for path in sorted(glob.glob(os.path.join(CUSTOM, f'terrain-{name}*.*'))):
-        im = cover(Image.open(path).convert('RGBA'), 144, 144)
-        mask = Image.open(find('terrain/grass/green')).convert('RGBA').resize((144, 144), Image.LANCZOS).getchannel('A')
-        im.putalpha(mask)
-        k = f't-own-{name}-{len(keys)}'
-        art[k] = (uri(im, 86), 72, 72)
-        keys.append(k)
-    return keys
 
-terrain = {name: own_tiles(name) or [tile(r) for r in rels] for name, rels in TERRAIN.items()}
-overlay = {name: [tile(r) if r else '' for r in rels] for name, rels in OVERLAY.items()}
-sites = {name: tile(*v) if isinstance(v, tuple) else tile(v) for name, v in SITES.items()}
-for name in list(sites):
-    im = custom(f'site-{name}')
-    if im is not None:
+for name, (rel, hue) in OBJECTS.items():
+    im = Image.open(find(rel)).convert('RGBA')
+    if hue is not None: im = recolour(im, hue)
+    box = im.getchannel('A').getbbox()
+    im = im.crop(box) if box else im
+    scale = 200 / max(im.size)
+    im = im.resize((max(1, round(im.width * scale)), max(1, round(im.height * scale))), Image.LANCZOS)
+    art['o-' + name] = (uri(im, 86), im.width, im.height)
+
+
+def make_set(folder):
+    """One set of visuals: the Wesnoth pictures, with those from a folder of your own (if given) in their place."""
+    flat = []   # pictures with no see-through background: shown whole, not as a cut-out figure
+    pic = {'hero': {}, 'unit': {}, 'enemy': {}, 'card': {}}
+    for group, table in (('hero', HEROES), ('unit', UNITS), ('enemy', ENEMIES), ('card', CARDS), ('card', {k: None for k in OBJECTS})):
+        for name, rel in table.items():
+            im = custom(folder, f'{group}-{name}')
+            if im is not None:
+                k = f'{folder}-{group}-{name}'
+                if group in ('card', 'unit'): art['c-' + k] = (uri(cover(im, 480, 272, 0.25), 80), 480, 272)
+                size = 320 if group == 'hero' else 256
+                art['p-' + k] = (uri(cover(im, size, size, 0.1)), size, size)
+                if opaque(im): flat.append('p-' + k)
+                if group in ('hero', 'enemy'):
+                    side = int(min(im.size) * 0.5)
+                    x, y = (im.width - side) // 2, int(im.height * 0.06)
+                    art['f-' + k] = (uri(im.crop((x, y, x + side, y + side)).resize((112, 112), Image.LANCZOS), 80), 112, 112)
+                pic[group][name] = k
+            elif rel:
+                pic[group][name] = portrait(rel, 320 if group == 'hero' else 256)
+                if group in ('hero', 'enemy'): face(rel)
+
+    terrain, overlay = {}, {}
+    for name, rels in TERRAIN.items():
+        mine = sorted(p for ext in IMAGES for p in glob.glob(os.path.join(ARTDIR, folder, f'terrain-{name}*.{ext}'))) if folder else []
+        if mine:
+            # Your own ground is cut to the shape of a space, and nothing is planted on top of it.
+            terrain[name] = []
+            for path in mine:
+                im = cover(Image.open(path).convert('RGBA'), 144, 144)
+                im.putalpha(space_shape())
+                k = f't-{folder}-{name}-{len(terrain[name])}'
+                art[k] = (uri(im, 86), 72, 72)
+                terrain[name].append(k)
+        else:
+            terrain[name] = [tile(r) for r in rels]
+            if name in OVERLAY: overlay[name] = [tile(r) if r else '' for r in OVERLAY[name]]
+
+    sites = {name: tile(*v) if isinstance(v, tuple) else tile(v) for name, v in SITES.items()}
+    for name in list(sites):
+        im = custom(folder, f'site-{name}')
+        if im is None: continue
         # A picture with its own background becomes a whole space, cut to shape; a cut-out stands on the ground as it is.
         if opaque(im):
             im = cover(im, 144, 144)
-            im.putalpha(Image.open(find('terrain/grass/green')).convert('RGBA').resize((144, 144), Image.LANCZOS).getchannel('A'))
+            im.putalpha(space_shape())
         else:
             im.thumbnail((192, 192), Image.LANCZOS)
-        art[f't-own-site-{name}'] = (uri(im, 86), im.width // 2, im.height // 2)
-        sites[name] = f't-own-site-{name}'
-if custom('site-village') is not None: sites['village2'] = sites['village3'] = sites['village']
+        art[f't-{folder}-site-{name}'] = (uri(im, 86), im.width // 2, im.height // 2)
+        sites[name] = f't-{folder}-site-{name}'
+    if custom(folder, 'site-village') is not None: sites['village2'] = sites['village3'] = sites['village']
+    return {'pic': pic, 'terrain': terrain, 'overlay': overlay, 'sites': sites, 'flat': flat}
 
+
+# The Wesnoth set always; then one more for each folder under art/ that holds pictures.
+sets = {'wesnoth': dict(make_set(None), name='Painted (Wesnoth)')}
+for folder in sorted(os.listdir(ARTDIR)) if os.path.isdir(ARTDIR) else []:
+    full = os.path.join(ARTDIR, folder)
+    if not os.path.isdir(full) or not any(f.lower().endswith(IMAGES) for f in os.listdir(full)): continue
+    label = os.path.join(full, 'name.txt')
+    sets[folder] = dict(make_set(folder), name=open(label).read().strip() if os.path.exists(label) else folder.replace('-', ' ').title())
+
+js = lambda v: repr(v).replace("'", '"')
 with open(OUT, 'w') as f:
     f.write('// Generated by scripts/art/build_art.py. Do not edit by hand.\n')
     f.write('// Artwork from The Battle for Wesnoth, GPL v2+ / CC BY-SA 4.0. See CREDITS.md.\n\n')
-    f.write('/** Which picture each hero, Unit, enemy and card uses. */\n')
-    f.write('export const PIC: Record<string, Record<string, string>> = ' + repr(pic).replace("'", '"') + ';\n\n')
-    f.write('export const TERRAIN_PIC: Record<string, string[]> = ' + repr(terrain).replace("'", '"') + ';\n')
-    f.write('export const OVERLAY_PIC: Record<string, string[]> = ' + repr(overlay).replace("'", '"') + ';\n')
-    f.write('export const SITE_PIC: Record<string, string> = ' + repr(sites).replace("'", '"') + ';\n\n')
-    f.write('/** Pictures that fill their frame, with no see-through background. */\n')
-    f.write('export const FLAT: string[] = ' + repr(flat).replace("'", '"') + ';\n\n')
+    f.write('/** One set of visuals: which picture shows each thing. */\n')
+    f.write('export interface ArtSet {\n  name: string;\n  /** The picture for each hero, Unit, enemy and card. */\n  pic: Record<string, Record<string, string>>;\n')
+    f.write('  terrain: Record<string, string[]>;\n  overlay: Record<string, string[]>;\n  sites: Record<string, string>;\n')
+    f.write('  /** Pictures that fill their frame, with no see-through background. */\n  flat: string[];\n}\n\n')
+    f.write('export const SETS: Record<string, ArtSet> = {\n')
+    for name, data in sets.items():
+        f.write(f'  "{name}": {{ name: {js(data["name"])}, pic: {js(data["pic"])},\n    terrain: {js(data["terrain"])},\n    overlay: {js(data["overlay"])},\n    sites: {js(data["sites"])},\n    flat: {js(data["flat"])} }},\n')
+    f.write('};\n\n')
     f.write('/** Every picture: [data, width, height]. */\n')
     f.write('export const ART: Record<string, [string, number, number]> = {\n')
     for k in sorted(art):
         d, w, h = art[k]
         f.write(f'  "{k}": ["{d}", {w}, {h}],\n')
     f.write('};\n')
-print('\n'.join(sorted(set(used))), file=open('/tmp/art-used.txt', 'w'))
 total = sum(len(v[0]) for v in art.values())
-print(len(art), 'pictures,', round(total / 1e6, 2), 'MB')
+print(len(art), 'pictures,', round(total / 1e6, 2), 'MB; sets:', ', '.join(sets))
