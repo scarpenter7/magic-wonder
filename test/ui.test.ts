@@ -60,15 +60,15 @@ describe('UI', () => {
     const point = (el: Element) => el.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 10, clientY: 10 }));
     const tipText = () => document.getElementById('tip')!.textContent!;
     // A map space says what terrain it is and what entering costs.
+    // The start tile and the two tiles revealed beside it: 21 spaces, each with something to say.
     const hexes = [...document.querySelectorAll('polygon.hex')];
-    expect(hexes.length).toBe(7);
+    expect(hexes.length).toBe(21);
     expect(hexes.every((h) => h.hasAttribute('data-tip'))).toBe(true);
-    point(hexes[0]);
+    const said = hexes.map((h) => { point(h); return tipText(); });
     expect(document.getElementById('tip')!.style.display).toBe('flex');
-    expect(tipText()).toContain('Magic portal');
-    expect(tipText()).toContain('Entering costs 2 Move');
-    const names = hexes.map((h) => { point(h); return tipText().match(/^(Magic portal|Plains|Forest|Lake)/)?.[0]; });
-    expect(names.sort()).toEqual(['Forest', 'Lake', 'Lake', 'Lake', 'Magic portal', 'Plains', 'Plains']);
+    expect(said.every((t) => /Entering costs \d Move|Cannot be entered/.test(t))).toBe(true);
+    expect(said.filter((t) => t.startsWith('Magic portal')).length).toBe(1);
+    expect(said.filter((t) => /^(Plains|Forest|Hills|Lake|Swamp|Wasteland|Desert|Mountain)/.test(t)).length).toBeGreaterThan(8);
     // A hero's piece names the player; a status chip defines its term.
     point(document.querySelector('.mapwrap .turnring')!);
     expect(tipText()).toContain('Sam');

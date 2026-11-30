@@ -222,6 +222,11 @@ export function createGame(options: SetupOptions): GameState {
   // Top of the stack is the end of the array: countryside comes off first, then core.
   state.tileStack = clone([...core, ...rng.shuffle([...COUNTRYSIDE_TILES]).slice(0, countryside).reverse()]);
 
+  // The game opens with the two tiles on top of the stack already face up beside the start tile.
+  for (const [i, j] of [[1, 0], [0, 1]].slice(0, options.revealedTiles ?? 2)) {
+    if (state.tileStack.length) placeTile(state, state.tileStack.pop()!, i, j, rng);
+  }
+
   state.tacticsQueue = rng.shuffle(state.players.map((p) => p.id));
   return state;
 }

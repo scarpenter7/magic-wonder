@@ -457,6 +457,8 @@ export interface SetupOptions {
   players: PlayerSetup[];
   totalRounds?: number;
   countrysideTiles?: number;
+  /** Tiles laid face up beside the start tile during setup, taken from the top of the stack (default 2). */
+  revealedTiles?: number;
   cityLevel?: number;
   cityTiles?: number;
   nonCityTiles?: number;

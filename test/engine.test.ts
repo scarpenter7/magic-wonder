@@ -4,14 +4,17 @@ import {
   type Action, type GameState,
 } from '../src/engine';
 
-const twoPlayers = (seed = 7): GameState =>
+const twoPlayers = (seed = 7, revealedTiles = 2): GameState =>
   createGame({
     seed,
+    revealedTiles,
     players: [
       { name: 'Sam', hero: 'Tovak', controller: 'human' },
       { name: 'Bot', hero: 'Arythea', controller: 'ai' },
     ],
   });
+/** A game with only the start tile on the table, for tests that lay the next tile themselves. */
+const startTileOnly = (): GameState => twoPlayers(7, 0);
 
 /** Skip the tactics phase and return a state where `first` is the active player. */
 function intoTurns(state: GameState): GameState {
@@ -34,11 +37,18 @@ describe('setup', () => {
       expect(p.deck.length).toBe(11);
     }
     expect(s.source.length).toBe(4);
-    expect(s.tileStack.map((t) => t.kind).filter((k) => k === 'countryside').length).toBe(8);
-    expect(s.tileStack.length).toBe(11);
+    // Eight countryside tiles for two heroes: two start face up beside the start tile, six wait in the stack.
+    expect(s.tileStack.map((t) => t.kind).filter((k) => k === 'countryside').length).toBe(6);
+    expect(s.tileStack.length).toBe(9);
+    expect(Object.keys(s.placedTiles).sort()).toEqual(['0,0', '0,1', '1,0']);
+    const laid = ['1,0', '0,1'].map((slot) => s.placedTiles[slot]);
+    expect(laid.every((id) => COUNTRYSIDE_TILES.some((t) => t.id === id))).toBe(true);
+    expect(new Set([...laid, ...s.tileStack.map((t) => t.id)]).size).toBe(11);
+    expect(Object.keys(startTileOnly().hexes).length).toBe(7);
+    expect(startTileOnly().tileStack.length).toBe(11);
     const basic = s.source.filter((d) => (BASIC_COLORS as string[]).includes(d.color)).length;
     expect(basic * 2).toBeGreaterThanOrEqual(s.source.length);
-    expect(Object.keys(s.hexes).length).toBe(7);
+    expect(Object.keys(s.hexes).length).toBe(21);
     expect(s.hexes['0,0'].site).toBe('portal');
     expect(s.tileStack.filter((t) => t.city).length).toBe(2);
     expect(s.tileStack.slice(0, 3).every((t) => t.kind === 'core')).toBe(true);
@@ -269,7 +279,12 @@ describe('movement and exploration', () => {
   });
 
   it('exploring costs 2 move and reveals a 7-hex tile inside the wedge', () => {
-    const s = intoTurns(twoPlayers());
+    // From the usual opening, the next free slots lie beyond the two tiles already laid.
+    const opening = intoTurns(twoPlayers());
+    Object.assign(opening.players[currentPlayerId(opening)!], { q: 2, r: -4, movePoints: 2 });
+    expect(legalActions(opening).filter((a) => a.type === 'explore').every((a) => a.type === 'explore' && a.i + a.j === 2)).toBe(true);
+    expect(legalActions(opening).some((a) => a.type === 'explore')).toBe(true);
+    const s = intoTurns(startTileOnly());
     const p = s.players[currentPlayerId(s)!];
     p.q = 1;
     p.r = -1;
@@ -468,7 +483,7 @@ describe('combat', () => {
   });
 
   it('revealing a tile puts enemy tokens on its rampaging spaces', () => {
-    const s = intoTurns(twoPlayers());
+    const s = intoTurns(startTileOnly());
     const p = s.players[currentPlayerId(s)!];
     s.tileStack.push(COUNTRYSIDE_TILES[0]);
     Object.assign(p, { q: 1, r: -1, movePoints: 2 });
@@ -476,7 +491,7 @@ describe('combat', () => {
     const enemies = Object.values(after.hexes).filter((h) => h.enemy);
     expect(enemies.length).toBe(1);
     expect(enemies[0].rampaging).toBe('orc');
-    const keepTile = intoTurns(twoPlayers());
+    const keepTile = intoTurns(startTileOnly());
     keepTile.tileStack.push(COUNTRYSIDE_TILES[2]);
     Object.assign(keepTile.players[currentPlayerId(keepTile)!], { q: 1, r: -1, movePoints: 2 });
     const k = applyAction(keepTile, { type: 'explore', i: 1, j: 0 }).state;
@@ -940,7 +955,7 @@ describe('more sites', () => {
   });
 
   it('revealing a ruins tile places a token, face up by day', () => {
-    const s = intoTurns(twoPlayers());
+    const s = intoTurns(startTileOnly());
     s.tileStack.push(COUNTRYSIDE_TILES[7]);
     Object.assign(s.players[currentPlayerId(s)!], { q: 1, r: -1, movePoints: 2 });
     const after = applyAction(s, { type: 'explore', i: 1, j: 0 }).state;
