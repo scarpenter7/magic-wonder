@@ -5,75 +5,72 @@ computer-controlled heroes, plus pass-and-play on one screen.
 
 ## Status
 
-Milestone 1 is in place and milestone 2 (combat and progression) is under way. There is no UI yet.
+Playable: a full competitive game for 2-4 heroes on one screen, any mix of human and AI players.
 
 ```
 npm install
-npm test          # engine tests, including full random-play games
+npm run build     # writes dist/index.html, a single self-contained file: open it in a browser
+npm test          # engine, AI and UI tests
 npm run typecheck
 ```
 
+`dist/index.html` is committed, so the game can be opened straight from a checkout.
+
 ## Design
 
-- **Pure rules engine** (`src/engine`). `applyAction(state, action)` returns a new state; nothing is mutated.
+- **Pure rules engine** (`src/engine`: `state.ts`, `effects.ts`, `engine.ts`). `applyAction(state, action)` returns a new state; nothing is mutated.
 - **One action interface for humans and AI.** `legalActions(state)` lists every legal move, fully resolved.
 - **Seeded randomness.** The RNG state lives in the game state, so a seed plus an action list replays a game exactly.
 - **Undo.** `Game` keeps a history and allows take-backs until hidden information is revealed.
 - **Hidden information.** `viewFor(state, playerId)` hides other hands, deck orders and the tile stack.
-- **Content as data.** Cards, terrain costs and tiles live in `content.ts`, separate from the rules.
+- **Content as data.** Cards, Units, Skills, enemies and tiles are data files (`content.ts`, `playable.ts`, `enemies.ts`, `tiles.ts`), separate from the rules.
 
-## What milestone 1 covers
+## What is in the game
 
-- Setup for 1-4 heroes, 16-card deed decks, hands and hand limit
-- Mana source dice (re-rolled so half are basic), one die per turn, gold by day, crystals and tokens
-- Card play: basic, powered and sideways, for the cards that work outside combat
-- Movement with day and night terrain costs; exploring new tiles on a wedge map
-- Base-game tile set: start tile A, 11 countryside and 8 core tiles, with Full Conquest tile counts
-- Tactics selection and turn order; Great Start and Planning effects
-- Rounds: end-of-round announcement, final turns, day/night flip, reshuffle
+- **Core:** setup for 1-4 heroes, deed decks with each hero's own starting card, mana source and crystals, day and night, all twelve tactics, rounds and turn order, undo, per-player hidden-information views
+- **Map:** the base-game tiles on a wedge map, movement with terrain costs and card effects that change them, exploring
+- **Combat:** ranged and siege, block, damage assignment and attack phases; enemy abilities and resistances; Wounds, knock-out, resting
+- **Sites:** rampaging enemies, keeps, mage towers, monster dens, spawning grounds, dungeons, tombs, ancient ruins, monasteries, villages, magical glades, crystal mines and cities
+- **Growth:** Fame and levels, Skills, Units (offer, recruiting, abilities, damage, healing), Advanced Actions, Spells and Artifacts with their offers and end-of-turn rewards
+- **Ending:** final turns once every city has fallen (or the last Round ends), standard achievement scoring plus city points
+- **AI hero** (`src/ai`): plans each turn by playing it out many times on a copy of the game in which everything it cannot see has been reshuffled
+- **UI** (`src/ui`): map, hand, combat and offers, with a hand-off cover between human players
 
-## Milestone 2 so far
-
-- Base-game map tiles and enemy tokens as checked data (`tiles.ts`, `enemies.ts`)
-- Rampaging enemies: placed when a tile is revealed, block their space, can be challenged, and are provoked by skirting them
-- Combat phases: ranged and siege, block, damage, attack; resistances, fortified, swift, brutal, poison, paralyze, summon
-- Wounds, knock-out, Standard Rest and Slow Recovery
-- Fame and Reputation from defeated enemies; level, armor and hand limit rise with Fame
-- All twelve tactic cards, day and night
-- Sites: keeps and mage towers (hidden garrisons, fortified assaults, withdrawal, ownership, keep hand-limit bonus),
-  monster dens, dungeons (night rules), monasteries (healing, burning), villages (healing, plundering), glades and mines
-- Spawning grounds, tombs and ancient ruins (altars and guarded treasure); glades also give mana at the start of a turn
-- Hero-specific starting cards, Concentration's strong effect, elemental and siege attacks from cards, gold mana tokens
-- Rewards of cards and Units are banked on the player (`rewards`) until those can be gained
-- Card library as data (`library.ts`): base-game Units, Advanced Actions, Spells and Artifacts; site rules in `docs/site-rules.md`
-- Reference data not yet used by the rules: hero skills (`skills.ts`: all seven heroes; the three expansion heroes are stored for later), city garrisons by level, Reputation modifiers
+Reference material: `docs/site-rules.md`, and the card text summaries in `library.ts` and `skills.ts`.
 
 ## Known gaps and simplifications
 
-- Not built yet: cities (their spaces cannot be entered).
-- No recruiting or buying cards at sites: Units, Spells, Advanced Actions and Artifacts exist only as reference data.
-- Card colours, Unit ability mana costs and ruins token rewards are partly from recollection or small images; see the notes in `library.ts` and `ruins.ts`.
-- Turning over a face-down altar uses the turn's action; paying its tribute takes a later visit.
-- Black mana tokens are counted but have no use until Spells exist.
-- Villages are plundered at the start of your own turn, not during another player's.
-- A glade heals a Wound from hand before one from the discard pile, without asking.
-- Rampaging enemies provoked by an assault join the fight; choosing to challenge extra ones during an assault is not offered.
-- No units, so all combat damage goes to the hero automatically.
-- No skills, advanced actions, spells or artifacts; levelling up only raises armor and hand limit.
+Not in the game yet:
+
+- Hero-versus-hero combat. A space another hero occupies cannot be entered, except the portal and conquered cities.
+- Cards left out of the decks because their effects are not modelled: 4 Advanced Actions (Into the Heat, Maximal Effect, Magic Talent, Training), 5 Spells (Space Bending, Wings of Wind, Call to Arms, Underground Travel, Meditation), 6 Artifacts (the four Banners, Sword of Justice, Book of Wisdom).
+- Skills left out of the Skill decks: the interactive ones and those needing rules above (for example Power of Pain, Polarization, Flight, Universal Power, Leadership, Bonds of Loyalty).
+- Advanced Actions sold at monasteries; adding an elite Unit to the offer at the White city.
+- Cooperative city assaults, the expansions, and scenarios other than Full Conquest.
+
+Simplified:
+
+- Cards marked PARTIAL in `playable.ts` have their main effect only (for example Agility gives Move but cannot turn it into Attack).
 - Each attack or block spends the whole pool of points gathered so far.
-- After combat the turn can only be ended (no healing or other effects afterwards).
-- A Standard Rest discards every Wound in hand, without choosing how many.
-- A space occupied by another hero (other than the portal) cannot be entered.
+- After combat only healing Units and ending the turn are possible.
+- Healing goes to Wounds in hand first; only what is left can be spent on Units.
+- A Standard Rest discards every Wound in hand; a glade heals a Wound from hand before one from the discard pile.
+- Villages are plundered at the start of your own turn, not during another player's.
+- Turning over a face-down altar uses the turn's action; paying its tribute takes a later visit.
 - Tile placement only checks the wedge shape, not the rule that a new tile must border two others.
 - End of turn draws straight up to the hand limit, without the option to discard cards first.
-- The game ends after a fixed number of rounds; there is no scoring.
+- Rampaging enemies provoked by an assault join the fight; choosing to challenge extra ones is not offered.
+- Motivation skills can only be used on your own turn. The Right Moment is blocked once the end of the Round is announced.
 
-Rules were checked against the publisher's Ultimate Edition rulebook.
+From recollection or small images, to be checked against the physical game:
 
-## Roadmap
+- The colour of each Advanced Action and Spell, and which Unit abilities cost mana.
+- The reward on each ancient ruins token.
+- The Full Conquest city level (4).
 
-1. Engine core (done)
-2. Combat and progression: combat, wounds and levels are done; sites, units, rewards and level-up choices remain
-3. UI and pass-and-play
-4. AI hero v1, cities and end-game scoring
-5. Full base card set, hero-versus-hero combat, stronger AI
+## Next
+
+1. Hero-versus-hero combat
+2. The cards and skills listed above
+3. A stronger AI: it explores, fights and levels up, but plays cautiously and seldom takes a city
+4. Artwork and a friendlier screen
