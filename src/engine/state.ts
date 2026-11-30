@@ -1,0 +1,223 @@
+import {
+  BASE_HAND_LIMIT, CITY_GARRISON, MAX_REPUTATION, deckFor, levelStats, moveCost,
+} from './content';
+import { ENEMIES, type Element, type EnemyDef, type EnemyGroup } from './enemies';
+import { key, slotHexes } from './hex';
+import { UNITS, type UnitDef } from './library';
+import { ADVANCED_CARDS, ARTIFACT_CARDS, SKILL_EFFECTS, SPELL_CARDS } from './playable';
+import { Rng } from './rng';
+import { RUIN_TOKENS, type RuinToken } from './ruins';
+import { SKILLS, type SkillDef } from './skills';
+import { CORE_TILES, COUNTRYSIDE_TILES, START_TILE_A } from './tiles';
+import {
+  BASIC_COLORS, DIE_FACES,
+  type BasicColor, type Die, type GameState, type Hex, type Player, type Pool, type SetupOptions, type Terrain, type TileDef,
+} from './types';
+
+export const clone = <T>(x: T): T => structuredClone(x);
+export const isBasic = (c: string): c is BasicColor => (BASIC_COLORS as string[]).includes(c);
+export const zeroColors = (): Record<BasicColor, number> => ({ red: 0, blue: 0, green: 0, white: 0 });
+export const zeroPool = (): Pool => ({ physical: 0, fire: 0, ice: 0, coldFire: 0 });
+export const ELEMENTS: Element[] = ['physical', 'fire', 'ice', 'coldFire'];
+export const ENEMY: Record<string, EnemyDef> = Object.fromEntries(ENEMIES.map((e) => [e.id, e]));
+export const RUIN: Record<string, RuinToken> = Object.fromEntries(RUIN_TOKENS.map((t) => [t.id, t]));
+export const UNIT: Record<string, UnitDef> = Object.fromEntries(UNITS.map((u) => [u.id, u]));
+export const SKILL: Record<string, SkillDef> = Object.fromEntries(SKILLS.map((s) => [s.id, s]));
+export const GROUPS: EnemyGroup[] = ['orc', 'keep', 'mageTower', 'dungeon', 'city', 'draconum'];
+const GARRISON_GROUP: Partial<Record<NonNullable<Hex['site']>, EnemyGroup>> = { keep: 'keep', mageTower: 'mageTower', den: 'dungeon' };
+
+export const changeReputation = (p: Player, by: number): void => {
+  p.reputation = Math.max(-MAX_REPUTATION, Math.min(MAX_REPUTATION, p.reputation + by));
+};
+
+/** One Command token to start with, and one more at each odd level. */
+export const commandTokens = (p: Player): number => 1 + Math.floor((p.level - 1) / 2);
+
+/** Night rules: at night, or anywhere fought in the dark. */
+export const isNight = (state: GameState): boolean => state.time === 'night' || !!state.combat?.nightRules;
+
+/** Move cost of a terrain for this player right now, after this turn's card effects. Null is impassable. */
+export function terrainCost(state: GameState, p: Player, terrain: Terrain): number | null {
+  let cost = p.terrain.set[terrain] ?? moveCost(terrain, state.time);
+  if (cost === null) return null;
+  for (const r of p.terrain.reduce) if (r.terrains.includes(terrain)) cost = Math.min(cost, Math.max(r.min, cost - r.by));
+  return cost;
+}
+
+export function currentPlayerId(state: GameState): number | null {
+  if (state.phase === 'gameOver') return null;
+  if (state.endOfTurn) return state.endOfTurn.playerId;
+  if (state.pendingTactic) return state.pendingTactic.playerId;
+  if (state.phase === 'tactics') return state.tacticsQueue[0] ?? null;
+  return state.turnOrder[state.turnIndex];
+}
+
+export function drawCards(player: Player, n: number): void {
+  for (let k = 0; k < n && player.deck.length > 0; k++) player.hand.push(player.deck.pop()!);
+}
+
+export function rollDie(die: Die, rng: Rng): void {
+  die.color = rng.pick(DIE_FACES);
+}
+
+/** Roll every die, then re-roll gold and black ones until at least half show a basic colour. */
+export function rollSource(state: GameState, rng: Rng): void {
+  for (const d of state.source) {
+    d.takenBy = null;
+    d.noReroll = false;
+    rollDie(d, rng);
+  }
+  const enough = () => state.source.filter((d) => isBasic(d.color)).length * 2 >= state.source.length;
+  while (!enough()) for (const d of state.source) if (!isBasic(d.color)) rollDie(d, rng);
+}
+
+/** Draw an enemy token, reshuffling the discards when the pile runs out. Null if every token is in play. */
+export function drawEnemy(state: GameState, group: EnemyGroup, rng: Rng): string | null {
+  const pile = state.enemyPiles[group];
+  if (pile.draw.length === 0) {
+    pile.draw = rng.shuffle(pile.discard);
+    pile.discard = [];
+  }
+  return pile.draw.pop() ?? null;
+}
+
+export function placeTile(state: GameState, tile: TileDef, i: number, j: number, rng: Rng): void {
+  if (tile.kind === 'core') state.coreRevealed = true;
+  slotHexes(i, j).forEach(([q, r], idx) => {
+    const { unsure: _unsure, ...h } = tile.hexes[idx];
+    const hex: Hex = { q, r, tileId: tile.id, ...h };
+    // Rampaging enemies are revealed face up as soon as their tile appears.
+    const enemy = h.rampaging ? drawEnemy(state, h.rampaging, rng) : null;
+    if (enemy) hex.enemy = enemy;
+    // Keeps, mage towers and monster dens get one face-down defender; a city gets its whole garrison.
+    const groups = h.site === 'city' ? CITY_GARRISON[h.color!][state.cityLevel - 1] : h.site && GARRISON_GROUP[h.site] ? [GARRISON_GROUP[h.site]!] : [];
+    const garrison = groups.map((g) => drawEnemy(state, g, rng)).filter((id): id is string => id !== null);
+    if (garrison.length) hex.garrison = garrison.map((enemyId) => ({ enemyId, revealed: false }));
+    if (h.site === 'city') {
+      hex.shields = {};
+      hex.shieldOrder = [];
+    }
+    // Ruins tokens lie face up by day and face down at night.
+    const ruinToken = h.site === 'ruins' ? state.ruinPile.pop() : undefined;
+    if (ruinToken) hex.ruin = { token: ruinToken, revealed: state.time === 'day' };
+    state.hexes[key(q, r)] = hex;
+  });
+  state.placedTiles[key(i, j)] = tile.id;
+}
+
+/** Deal a fresh Unit offer: players + 2 cards, alternating elite and regular once a core tile has been seen. */
+export function dealUnitOffer(state: GameState): void {
+  for (const id of state.offers.units) (UNIT[id].elite ? state.decks.elite : state.decks.regular).unshift(id);
+  state.offers.units = [];
+  for (let k = 0; k < state.players.length + 2; k++) {
+    const elite = state.coreRevealed && k % 2 === 0;
+    const id = (elite ? state.decks.elite : state.decks.regular).pop() ?? (elite ? state.decks.regular : state.decks.elite).pop();
+    if (id) state.offers.units.push(id);
+  }
+}
+
+/** Take a card out of an offer; the rest shift down and a new card enters the top slot. */
+export function takeFromOffer(state: GameState, which: 'advanced' | 'spells', index: number): string {
+  const [id] = state.offers[which].splice(index, 1);
+  const next = state.decks[which].pop();
+  if (next) state.offers[which].push(next);
+  return id;
+}
+
+/** New cards go on top of the Deed deck. */
+export const gainCard = (p: Player, id: string): void => {
+  p.deck.push(id);
+};
+
+export function createGame(options: SetupOptions): GameState {
+  if (options.players.length < 1 || options.players.length > 4) throw new Error('1-4 players');
+  const n = options.players.length;
+  const state: GameState = {
+    seed: options.seed,
+    rngState: options.seed | 0,
+    phase: 'tactics',
+    round: 1,
+    totalRounds: options.totalRounds ?? 6,
+    time: 'day',
+    players: [],
+    tacticsQueue: [],
+    availableTactics: [1, 2, 3, 4, 5, 6],
+    turnOrder: [],
+    turnIndex: 0,
+    endAnnouncedBy: null,
+    finalTurnsLeft: 0,
+    source: [],
+    hexes: {},
+    placedTiles: {},
+    tileStack: [],
+    combat: null,
+    pendingTactic: null,
+    ruinPile: [],
+    decks: { advanced: [], spells: [], artifacts: [], regular: [], elite: [] },
+    offers: { advanced: [], spells: [], units: [] },
+    commonSkills: [],
+    endOfTurn: null,
+    coreRevealed: false,
+    cityLevel: options.cityLevel ?? 4,
+    cityCount: 0,
+    finalTurns: null,
+    enemyPiles: Object.fromEntries(GROUPS.map((g) => [g, { draw: [], discard: [] }])) as unknown as GameState['enemyPiles'],
+  };
+  const rng = new Rng(state);
+
+  options.players.forEach((p, id) => {
+    const player: Player = {
+      id, name: p.name, hero: p.hero, controller: p.controller,
+      q: 0, r: 0, fame: 0, reputation: 0, level: 1, armor: levelStats(1).armor, handLimit: BASE_HAND_LIMIT,
+      deck: rng.shuffle(deckFor(p.hero)), hand: [], discard: [], playArea: [],
+      crystals: zeroColors(), tactic: null, tacticFlipped: false, tacticStore: [],
+      stolenDie: null, stolenUsed: false, extraTurn: false, manaSearchUsed: false, sparingDone: false,
+      tokens: zeroColors(), movePoints: 0, influencePoints: 0,
+      diceUsed: 0, extraDice: 0, cardsUsed: 0, actionsTaken: 0, rested: false, actionDone: false,
+      interacted: false, plundered: false, pendingCrystals: 0, rewards: [],
+      goldTokens: 0, blackTokens: 0, courtesyFame: 0, courtesyReputation: 0,
+      units: [], healPoints: 0, terrain: { set: {}, reduce: [] }, unitsResistAll: false,
+      recruitFame: 0, recruitReputation: 0, sidewaysBoost: null, diceLocked: false, goldAnytime: false,
+      skills: [],
+      // Only the skills the engine can run are dealt; the rest stay out of the game for now.
+      skillDeck: rng.shuffle(SKILLS.filter((s) => s.hero === p.hero && SKILL_EFFECTS[s.id]).map((s) => s.id)),
+      pending: [],
+    };
+    drawCards(player, player.handLimit);
+    state.players.push(player);
+  });
+
+  state.source = Array.from({ length: n + 2 }, () => ({ color: 'red' as const, takenBy: null, noReroll: false }));
+  rollSource(state, rng);
+
+  for (const g of GROUPS) {
+    state.enemyPiles[g].draw = rng.shuffle(ENEMIES.filter((e) => e.group === g).flatMap((e) => Array(e.copies).fill(e.id)));
+  }
+  state.ruinPile = rng.shuffle(RUIN_TOKENS.map((t) => t.id));
+
+  state.decks.advanced = rng.shuffle(ADVANCED_CARDS.map((c) => c.id));
+  state.decks.spells = rng.shuffle(SPELL_CARDS.map((c) => c.id));
+  state.decks.artifacts = rng.shuffle(ARTIFACT_CARDS.map((c) => c.id));
+  const unitDeck = (elite: boolean) => rng.shuffle(UNITS.filter((u) => u.elite === elite).flatMap((u) => Array(u.copies).fill(u.id)));
+  state.decks.regular = unitDeck(false);
+  state.decks.elite = unitDeck(true);
+  for (let k = 0; k < 3; k++) {
+    state.offers.advanced.push(state.decks.advanced.pop()!);
+    state.offers.spells.push(state.decks.spells.pop()!);
+  }
+  dealUnitOffer(state);
+
+  placeTile(state, START_TILE_A, 0, 0, rng);
+  // Full Conquest counts: 8/9/11 countryside for 2/3/4 heroes, one city per hero, one fewer plain core tile.
+  const countryside = options.countrysideTiles ?? (n >= 4 ? 11 : n === 3 ? 9 : 8);
+  const cities = options.cityTiles ?? n;
+  const nonCities = options.nonCityTiles ?? n - 1;
+  const cityTiles = rng.shuffle(CORE_TILES.filter((t) => t.city)).slice(0, cities);
+  state.cityCount = cityTiles.length;
+  const core = rng.shuffle([...cityTiles, ...rng.shuffle(CORE_TILES.filter((t) => !t.city)).slice(0, nonCities)]);
+  // Top of the stack is the end of the array: countryside comes off first, then core.
+  state.tileStack = clone([...core, ...rng.shuffle([...COUNTRYSIDE_TILES]).slice(0, countryside).reverse()]);
+
+  state.tacticsQueue = rng.shuffle(state.players.map((p) => p.id));
+  return state;
+}

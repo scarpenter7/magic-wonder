@@ -6,5 +6,10 @@ export * from './enemies';
 export * from './skills';
 export * from './ruins';
 export * from './library';
+export * from './playable';
 export { Rng } from './rng';
-export { Game, applyAction, createGame, currentPlayerId, legalActions, viewFor, type ApplyResult } from './engine';
+export { commandTokens, terrainCost, isNight, UNIT, ENEMY, SKILL, RUIN } from './state';
+export { enemyArmor, enemyAttack, enemyAbilities, enemyResists, fortLayers } from './effects';
+export {
+  Game, applyAction, createGame, currentPlayerId, legalActions, scoreGame, viewFor, type ApplyResult, type Score,
+} from './engine';

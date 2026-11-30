@@ -1,4 +1,4 @@
-import type { Element, EnemyGroup } from './enemies';
+import type { Element, EnemyAbility, EnemyGroup } from './enemies';
 
 export type BasicColor = 'red' | 'blue' | 'green' | 'white';
 export type ManaColor = BasicColor | 'gold' | 'black';
@@ -29,7 +29,41 @@ export type Effect =
   | { kind: 'featureBlock'; amount: number }
   /** Fame (and optionally Reputation) at end of turn if the hero interacted with locals. */
   | { kind: 'courtesy'; reputation: boolean }
-  | { kind: 'heal'; amount: number }
+  | { kind: 'byTime'; day: Effect; night: Effect }
+  | { kind: 'takeWound' }
+  | { kind: 'specialToken'; color: 'gold' | 'black' }
+  /** Gain this many mana tokens of any basic colours. */
+  | { kind: 'tokens'; count: number }
+  | { kind: 'crystalOwned' }
+  | { kind: 'terrain'; set?: Partial<Record<Terrain, number>>; reduce?: { terrains: Terrain[]; by: number; min: number } }
+  /** Pay one mana of any basic colour; the effect depends on the colour paid. */
+  | { kind: 'payFor'; options: Partial<Record<BasicColor, Effect>> }
+  | { kind: 'readyUnit'; maxLevel: number }
+  | { kind: 'healUnit' }
+  /** Affect one enemy in the current fight. */
+  | { kind: 'enemy'; noAttack?: boolean; armor?: number; fortifiedArmor?: number; armorPerResistance?: boolean; loseFort?: boolean; loseRes?: boolean; destroy?: boolean; unfortifiedOnly?: boolean }
+  | { kind: 'enemies'; armor?: number; fortifiedArmor?: number; loseFort?: boolean; loseRes?: boolean; ignoreSiteFort?: boolean }
+  | { kind: 'influencePerWound'; base: number; per: number }
+  /** An attack or block that grows by `bonus` for each enemy faced. */
+  | { kind: 'perEnemy'; effect: Effect; bonus: number }
+  | { kind: 'fame'; amount: number }
+  | { kind: 'rollWound' }
+  | { kind: 'rollCrystals'; rolls: number }
+  /** Throw away an Action card from hand for crystals: two of its colour, or one of each other colour. */
+  | { kind: 'decompose'; others: boolean }
+  | { kind: 'dieCrystal' }
+  /** Modifies the block being built: it ignores Swift, weakens or destroys the enemy blocked, or leaves an attack behind. */
+  | { kind: 'blockFlag'; ignoreSwift?: boolean; armor?: number; destroy?: boolean; fireAttack?: number }
+  | { kind: 'unitsResistAll' }
+  | { kind: 'recruitBonus'; fame: number; reputation: number }
+  | { kind: 'moveByUnits'; max: number }
+  | { kind: 'influencePerCrystalColor' }
+  | { kind: 'woundDraw' }
+  | { kind: 'ifLeastFame'; effect: Effect }
+  | { kind: 'goldAnytime' }
+  /** The next card played sideways is worth more. */
+  | { kind: 'sideways'; value: number; advancedValue?: number; noDiceValue?: number }
+  | { kind: 'heal'; amount: number; forest?: number; optional?: boolean }
   | { kind: 'draw'; amount: number }
   | { kind: 'reputation'; amount: number }
   | { kind: 'gainToken'; colors: BasicColor[] }
@@ -42,10 +76,14 @@ export type Effect =
   | { kind: 'all'; effects: Effect[] }
   | { kind: 'unimplemented'; note: string };
 
+export type CardType = 'basic' | 'advanced' | 'spell' | 'artifact' | 'wound';
+
 export interface CardDef {
   id: string;
   name: string;
-  /** null for wounds. */
+  /** Defaults to a basic Action card. Spells cost mana for either effect; an Artifact's strong effect throws it away. */
+  type?: CardType;
+  /** null for wounds and artifacts. */
   color: BasicColor | null;
   basic: Effect;
   strong: Effect;
@@ -58,7 +96,9 @@ export type Payment =
   /** The die set aside with the Mana Steal tactic. */
   | { from: 'stolen'; index: number; as: BasicColor }
   /** A gold mana token, usable as any basic colour by day. */
-  | { from: 'goldToken'; as: BasicColor };
+  | { from: 'goldToken'; as: BasicColor }
+  | { from: 'blackToken' }
+  | { from: 'blackDie'; index: number };
 
 /** A fully resolved step of a card effect. Actions carry these, so nothing is left to choose at apply time. */
 export type Op =
@@ -78,7 +118,25 @@ export type Op =
   /** Move another hand card into play alongside the card being played. */
   | { op: 'playExtra'; handIndex: number }
   | { op: 'featureBlock' }
-  | { op: 'courtesy'; reputation: boolean };
+  | { op: 'courtesy'; reputation: boolean }
+  | { op: 'wound' }
+  | { op: 'specialToken'; color: 'gold' | 'black' }
+  | { op: 'terrain'; set?: Partial<Record<Terrain, number>>; reduce?: { terrains: Terrain[]; by: number; min: number } }
+  | { op: 'readyUnit'; unit: number }
+  | { op: 'healUnit'; unit: number }
+  | { op: 'enemy'; target: number; noAttack?: boolean; armor?: number; loseFort?: boolean; loseRes?: boolean; destroy?: boolean }
+  | { op: 'enemies'; armor?: number; fortifiedArmor?: number; loseFort?: boolean; loseRes?: boolean; ignoreSiteFort?: boolean }
+  | { op: 'fame'; n: number }
+  | { op: 'rollWound' }
+  | { op: 'rollCrystals'; n: number }
+  | { op: 'throwAway'; handIndex: number }
+  | { op: 'dieCrystal'; index: number }
+  | { op: 'blockFlag'; ignoreSwift?: boolean; armor?: number; destroy?: boolean; fireAttack?: number }
+  | { op: 'unitsResistAll' }
+  | { op: 'recruitBonus'; fame: number; reputation: number }
+  | { op: 'woundDraw' }
+  | { op: 'goldAnytime' }
+  | { op: 'sideways'; value: number; advancedValue?: number; noDiceValue?: number };
 
 export type AttackKind = 'melee' | 'ranged' | 'siege';
 
@@ -108,6 +166,18 @@ export type Action =
   | { type: 'plunder' }
   /** Pick the colour for a reward crystal when the die came up gold. */
   | { type: 'chooseCrystal'; color: BasicColor }
+  /** Activate a ready Unit's ability (index into its ability list). */
+  | { type: 'useUnit'; unit: number; ability: number; ops: Op[] }
+  | { type: 'useSkill'; skill: string; ops: Op[] }
+  /** Spend banked Healing points on a wounded Unit. */
+  | { type: 'healUnit'; unit: number }
+  /** Recruit from the Unit offer, disbanding a Unit first when at the command limit. */
+  | { type: 'recruit'; index: number; disband?: number }
+  | { type: 'buy'; item: 'spell' | 'advancedAction' | 'artifact'; index?: number; payment?: Payment }
+  /** Take unblocked damage on a Unit (index), or -1 for the hero to take the rest. */
+  | { type: 'assignDamage'; to: number }
+  /** End-of-turn pick: a reward card or Unit, or a level-up Skill with its Advanced Action. -1 passes. */
+  | { type: 'claim'; index: number; skill?: string; disband?: number }
   // Tactic decisions and abilities.
   | { type: 'rethink'; handIndices: number[] }
   | { type: 'stealDie'; index: number }
@@ -145,6 +215,9 @@ export interface Hex {
   burned?: boolean;
   /** The ancient ruins token here; face down when found at night. */
   ruin?: { token: string; revealed: boolean };
+  /** City only: Shield tokens per player id, and the order in which players first placed one. */
+  shields?: Record<number, number>;
+  shieldOrder?: number[];
 }
 
 export type Site =
@@ -220,8 +293,39 @@ export interface Player {
   /** End-of-turn Fame and Reputation owed if the hero interacted this turn. */
   courtesyFame: number;
   courtesyReputation: number;
+  units: PlayerUnit[];
+  /** Healing left over after Wounds in hand, spendable on Units this turn. */
+  healPoints: number;
+  /** This turn's changes to terrain costs. */
+  terrain: { set: Partial<Record<Terrain, number>>; reduce: { terrains: Terrain[]; by: number; min: number }[] };
+  unitsResistAll: boolean;
+  /** Fame and Reputation gained for each Unit recruited this turn. */
+  recruitFame: number;
+  recruitReputation: number;
+  sidewaysBoost: { value: number; advancedValue?: number; noDiceValue?: number } | null;
+  /** No Source dice for the rest of this turn. */
+  diceLocked: boolean;
+  goldAnytime: boolean;
+  skills: { id: string; flipped: boolean; usedThisTurn: boolean }[];
+  skillDeck: string[];
+  /** End-of-turn choices still to make. */
+  pending: PendingChoice[];
   actionsTaken: number;
 }
+
+export interface PlayerUnit {
+  id: string;
+  spent: boolean;
+  /** 0, 1, or 2 when poisoned. */
+  wounds: number;
+  /** Already took damage in the current combat. */
+  damaged: boolean;
+}
+
+export type PendingChoice =
+  | { kind: 'spell' | 'advancedAction' | 'unit' }
+  | { kind: 'artifact'; options?: string[] }
+  | { kind: 'levelUp'; skills?: string[] };
 
 export interface CombatEnemy {
   enemyId: string;
@@ -238,6 +342,15 @@ export interface CombatEnemy {
   /** Drawn just for this fight; discarded afterwards even if it survives. */
   temp: boolean;
   halfFame: boolean;
+  noAttack: boolean;
+  /** Changes from card effects and city bonuses. */
+  armorMod: number;
+  attackBonus: number;
+  extraAbilities: EnemyAbility[];
+  loseFort: boolean;
+  loseRes: boolean;
+  /** Its unblocked damage has been assigned. */
+  dealt: boolean;
 }
 
 export type Pool = Record<Element, number>;
@@ -245,7 +358,7 @@ export type Pool = Record<Element, number>;
 export interface Combat {
   playerId: number;
   /** Damage is assigned automatically between block and attack while heroes have no units. */
-  phase: 'ranged' | 'block' | 'attack';
+  phase: 'ranged' | 'block' | 'damage' | 'attack';
   enemies: CombatEnemy[];
   points: { melee: Pool; ranged: Pool; siege: Pool; block: Pool };
   woundsTaken: number;
@@ -257,12 +370,33 @@ export interface Combat {
   nightRules: boolean;
   /** The block pool gains 1 Ice Block per feature of the enemy it is used on. */
   featureBlock: boolean;
+  blockIgnoresSwift: boolean;
+  /** Applied to the enemy the current block is used on. */
+  blockArmor: number;
+  blockDestroys: boolean;
+  blockFireAttack: number;
+  ignoreSiteFort: boolean;
+  /** Dungeons, tombs and monastery burnings are fought alone. */
+  noUnits: boolean;
+  /** The unblocked attack currently being assigned. */
+  damage: { enemy: number; remaining: number } | null;
 }
 
 export interface GameState {
   combat: Combat | null;
   /** Face-down pile of ancient ruins tokens. */
   ruinPile: string[];
+  decks: { advanced: string[]; spells: string[]; artifacts: string[]; regular: string[]; elite: string[] };
+  /** Offers; index 0 is the lowest (oldest) slot. */
+  offers: { advanced: string[]; spells: string[]; units: string[] };
+  commonSkills: string[];
+  /** The player whose turn is ending while they make end-of-turn choices. */
+  endOfTurn: { playerId: number; again: boolean } | null;
+  coreRevealed: boolean;
+  cityLevel: number;
+  cityCount: number;
+  /** Turn ends left once every city has fallen; null until then. */
+  finalTurns: number | null;
   /** A choice a player owes straight after picking a tactic. */
   pendingTactic: { playerId: number; kind: 'rethink' | 'manaSteal' | 'preparation' } | null;
   enemyPiles: Record<EnemyGroup, { draw: string[]; discard: string[] }>;
@@ -298,6 +432,7 @@ export interface SetupOptions {
   players: PlayerSetup[];
   totalRounds?: number;
   countrysideTiles?: number;
+  cityLevel?: number;
   cityTiles?: number;
   nonCityTiles?: number;
 }

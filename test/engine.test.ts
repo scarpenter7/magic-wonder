@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ADVANCED_ACTIONS, ARTIFACTS, BASIC_COLORS, CITY_GARRISON, RUIN_TOKENS, SPELLS, UNITS, CORE_TILES, SKILLS, COUNTRYSIDE_TILES, ENEMIES, Game, START_TILE_A, Rng, applyAction, createGame, deckFor, BASIC_DECK, levelFor, reputationModifier, currentPlayerId, legalActions, viewFor,
+  ADVANCED_ACTIONS, ARTIFACTS, BASIC_COLORS, CITY_GARRISON, RUIN_TOKENS, SPELLS, UNITS, CORE_TILES, SKILLS, COUNTRYSIDE_TILES, ENEMIES, Game, START_TILE_A, Rng, applyAction, commandTokens, createGame, deckFor, scoreGame, BASIC_DECK, levelFor, reputationModifier, currentPlayerId, legalActions, viewFor,
   type Action, type GameState,
 } from '../src/engine';
 
@@ -493,10 +493,20 @@ describe('combat', () => {
     expect(legalActions(s)).toEqual([{ type: 'slowRecovery' }]);
     s = applyAction(s, { type: 'slowRecovery' }).state;
     s = applyAction(s, { type: 'endTurn' }).state;
+    // Reaching level 2 on the way brings a Skill and an Advanced Action to choose.
+    expect(currentPlayerId(s)).toBe(id);
+    const offered = s.offers.advanced[1];
+    const pick = find(s, (a) => a.type === 'claim' && a.index === 1 && !!a.skill) as any;
+    s = applyAction(s, pick).state;
+    expect(s.players[id].skills.map((x) => x.id)).toEqual([pick.skill]);
+    expect(s.commonSkills.length).toBe(1);
+    expect(s.offers.advanced.length).toBe(3);
+    expect([...s.players[id].hand, ...s.players[id].deck]).toContain(offered);
     const p = s.players[id];
     expect([p.level, p.armor, p.handLimit]).toEqual([3, 3, 5]);
     expect(p.hand.filter((x) => x === 'wound').length).toBe(1);
     expect(p.hand.length).toBe(5);
+    expect(commandTokens(p)).toBe(2);
   });
 });
 
@@ -542,6 +552,7 @@ describe('sites', () => {
     // Ending the turn on an owned keep raises the hand limit by one per keep.
     s.players[id].hand = [];
     s = applyAction(s, { type: 'endTurn' }).state;
+    while (s.endOfTurn) s = applyAction(s, legalActions(s)[0]).state; // the level-up from 4 Fame
     expect(s.players[id].hand.length).toBe(6);
   });
 
@@ -793,6 +804,174 @@ describe('more sites', () => {
   });
 });
 
+/** A turn for the first player with the given Units, at a village east of the portal unless told otherwise. */
+function withUnits(ids: string[], site: Record<string, unknown> = { site: 'village' }) {
+  const { s, id } = atSite(site, true);
+  s.players[id].units = ids.map((u) => ({ id: u, spent: false, wounds: 0, damaged: false }));
+  return { s, id };
+}
+
+describe('units', () => {
+  it('are recruited with Influence where their icon matches, up to the command limit', () => {
+    let { s, id } = atSite({ site: 'village' }, true);
+    s.offers.units = ['peasants', 'utem-swordsmen', 'foresters'];
+    s.players[id].influencePoints = 5;
+    const recruits = legalActions(s).filter((a) => a.type === 'recruit') as any[];
+    expect(recruits.map((a) => a.index)).toEqual([0, 2]); // Swordsmen need a keep
+    s = applyAction(s, { type: 'recruit', index: 0 }).state;
+    expect(s.players[id].units.map((u) => u.id)).toEqual(['peasants']);
+    expect(s.players[id].influencePoints).toBe(1);
+    expect(s.offers.units).toEqual(['utem-swordsmen', 'foresters']);
+    // One Command token at level 1: a second Unit means disbanding the first.
+    s.players[id].influencePoints = 5;
+    expect(legalActions(s)).toContainEqual({ type: 'recruit', index: 1, disband: 0 });
+  });
+
+  it('add their abilities to a fight and are spent until the next Round', () => {
+    let { s, id } = withUnits(['utem-crossbowmen']);
+    s.hexes['1,-1'].enemy = 'prowlers';
+    s = applyAction(s, { type: 'challenge', targets: ['1,-1'] }).state;
+    s = applyAction(s, find(s, (a) => a.type === 'useUnit' && a.ability === 1)).state; // Ranged Attack 2
+    expect(s.combat!.points.ranged.physical).toBe(2);
+    expect(s.players[id].units[0].spent).toBe(true);
+    expect(legalActions(s).some((a) => a.type === 'useUnit')).toBe(false);
+  });
+
+  it('can take damage in place of the hero', () => {
+    let { s, id } = withUnits(['peasants']); // armor 3
+    s.hexes['1,-1'].enemy = 'ironclads'; // attack 4, brutal: 8 damage
+    s = skipTo(applyAction(s, { type: 'challenge', targets: ['1,-1'] }).state, 'damage');
+    expect(s.combat!.damage).toEqual({ enemy: 0, remaining: 8 });
+    s = applyAction(s, { type: 'assignDamage', to: 0 }).state;
+    // The Unit is Wounded and soaks 3; the hero (armor 2) takes the other 5 as three Wounds.
+    expect(s.players[id].units[0].wounds).toBe(1);
+    expect(s.combat!.phase).toBe('attack');
+    expect(s.players[id].hand.filter((x) => x === 'wound').length).toBe(3);
+  });
+
+  it('paid abilities need mana, and healing a Unit costs its level', () => {
+    let { s, id } = withUnits(['red-cape-monks', 'herbalists']);
+    s.source.forEach((d) => (d.color = 'black'));
+    s.players[id].units[0].wounds = 1;
+    expect(legalActions(s).some((a) => a.type === 'useUnit' && a.unit === 0)).toBe(false); // wounded
+    expect(legalActions(s).some((a) => a.type === 'useUnit' && a.unit === 1 && a.ability === 0)).toBe(false); // no green mana
+    s.players[id].tokens.green = 1;
+    s = applyAction(s, find(s, (a) => a.type === 'useUnit' && a.unit === 1 && a.ability === 0)).state; // Heal 2
+    expect(s.players[id].healPoints).toBe(2);
+    s = applyAction(s, { type: 'healUnit', unit: 0 }).state; // level II
+    expect([s.players[id].units[0].wounds, s.players[id].healPoints]).toEqual([0, 0]);
+  });
+
+  it('cannot follow the hero into a dungeon', () => {
+    let { s } = withUnits(['peasants'], { site: 'dungeon' });
+    s = skipTo(applyAction(s, { type: 'enterSite' }).state, 'attack');
+    expect(legalActions(s).some((a) => a.type === 'useUnit')).toBe(false);
+  });
+});
+
+describe('skills and gained cards', () => {
+  it('a once-a-turn skill works every turn; a once-a-Round skill flips', () => {
+    let s = intoTurns(twoPlayers());
+    const id = currentPlayerId(s)!;
+    s.players[id].skills = [
+      { id: 'tovak-double-time', flipped: false, usedThisTurn: false },
+      { id: 'goldyx-white-crystal-craft', flipped: false, usedThisTurn: false },
+    ];
+    s = applyAction(s, find(s, (a) => a.type === 'useSkill' && a.skill === 'tovak-double-time')).state;
+    expect(s.players[id].movePoints).toBe(2);
+    s = applyAction(s, find(s, (a) => a.type === 'useSkill' && a.skill === 'goldyx-white-crystal-craft')).state;
+    expect([s.players[id].crystals.blue, s.players[id].tokens.white]).toEqual([1, 1]);
+    expect(legalActions(s).some((a) => a.type === 'useSkill')).toBe(false);
+    s = toTurnOf(applyAction(applyAction(s, find(s, (a) => a.type === 'rest')).state, { type: 'endTurn' }).state, id);
+    expect(legalActions(s).filter((a) => a.type === 'useSkill').map((a: any) => a.skill)).toEqual(['tovak-double-time']);
+  });
+
+  it('a Spell costs mana for its basic effect and black mana at night for its strong one', () => {
+    let s = fight('prowlers', ['fireball']);
+    const id = me(s).id;
+    s.source.forEach((d) => (d.color = 'green'));
+    expect(legalActions(s).some((a) => a.type === 'playCard')).toBe(false);
+    me(s).tokens.red = 1;
+    expect(legalActions(s).filter((a) => a.type === 'playCard').map((a: any) => a.mode)).toEqual(['basic']);
+    s.time = 'night';
+    me(s).blackTokens = 1;
+    const strong = find(s, (a) => a.type === 'playCard' && a.mode === 'strong');
+    s = applyAction(s, strong).state;
+    expect(s.combat!.points.siege.fire).toBe(8);
+    expect(s.players[id].hand).toEqual(['wound']);
+  });
+
+  it('enemy-targeting effects can stop an attack or cut Armor', () => {
+    let s = skipTo(fight('ironclads', ['whirlwind', 'tremor']), 'block');
+    Object.assign(me(s).tokens, { white: 1, green: 1 });
+    s = applyAction(s, find(s, (a) => a.type === 'playCard' && a.ops.some((o) => o.op === 'enemy' && !!o.noAttack))).state;
+    s = applyAction(s, find(s, (a) => a.type === 'playCard' && a.ops.some((o) => o.op === 'enemy' && o.armor === -3))).state;
+    s = skipTo(s, 'attack');
+    expect(me(s).hand.includes('wound')).toBe(false);
+    s.combat!.points.melee.fire = 1; // armor 3 - 3, floor of 1
+    expect(legalActions(s)).toContainEqual({ type: 'attack', targets: [0] });
+  });
+
+  it('an Artifact reward is a choice of two at end of turn, placed on top of the deck', () => {
+    let s = intoTurns(twoPlayers());
+    const id = currentPlayerId(s)!;
+    Object.assign(s.players[id], { rewards: ['artifact'], cardsUsed: 1 });
+    const top = s.decks.artifacts.slice(-2).reverse();
+    s = applyAction(s, { type: 'endTurn' }).state;
+    expect(s.players[id].pending[0]).toEqual({ kind: 'artifact', options: top });
+    s = applyAction(s, { type: 'claim', index: 1 }).state;
+    expect(s.players[id].deck.at(-1)).toBe(top[1]);
+    expect(s.decks.artifacts[0]).toBe(top[0]);
+    expect(s.endOfTurn).toBeNull();
+  });
+});
+
+describe('cities and scoring', () => {
+  function cityState() {
+    const { s, id } = atSite({ site: 'city', color: 'white', garrison: [{ enemyId: 'guardsmen', revealed: true }, { enemyId: 'freezers', revealed: true }], shields: {}, shieldOrder: [] });
+    s.cityCount = 1;
+    s.players[id].movePoints = 2;
+    return { s: applyAction(s, { type: 'move', q: 1, r: 0 }).state, id };
+  }
+
+  it('a White city adds 1 Armor to its defenders and a partial win leaves Shields but no city', () => {
+    let { s, id } = cityState();
+    expect(s.players[id].reputation).toBe(-1);
+    s = skipTo(s, 'attack');
+    s.combat!.points.melee = { physical: 7, fire: 0, ice: 0, coldFire: 0 };
+    expect(legalActions(s).some((a) => a.type === 'attack')).toBe(false); // Guardsmen armor 7 + 1
+    s.combat!.points.melee.physical = 8;
+    s = endPhase(applyAction(s, { type: 'attack', targets: [0] }).state);
+    expect(s.hexes['1,0'].shields).toEqual({ [id]: 1 });
+    expect(s.hexes['1,0'].owner).toBeUndefined();
+    expect([s.players[id].q, s.players[id].r]).toEqual([0, 0]);
+    expect(s.hexes['1,0'].garrison!.map((g) => g.enemyId)).toEqual(['freezers']);
+  });
+
+  it('taking the last city starts the final turns, and scoring counts achievements', () => {
+    let { s, id } = cityState();
+    s = skipTo(s, 'attack');
+    s.combat!.points.melee = { physical: 100, fire: 0, ice: 0, coldFire: 0 };
+    s = endPhase(applyAction(s, { type: 'attack', targets: [0, 1] }).state);
+    expect(s.hexes['1,0'].owner).toBe(id);
+    expect(s.finalTurns).toBe(3);
+    s.players[id].crystals.red = 3;
+    s.players[id].deck.push('fireball', 'fire-bolt', 'ruby-ring');
+    const mine = scoreGame(s).find((x) => x.playerId === id)!;
+    expect([mine.knowledge, mine.loot, mine.cities]).toEqual([3, 3, 7]);
+    expect(mine.titles).toBeGreaterThanOrEqual(3 + 3 + 5);
+    // One turn each for both players after this one, then the game is over.
+    let turns = 0;
+    while (s.phase !== 'gameOver') {
+      const legal = legalActions(s);
+      const end = legal.find((a) => a.type === 'endTurn');
+      if (end) turns++;
+      s = applyAction(s, end ?? legal.find((a) => a.type === 'rest' || a.type === 'slowRecovery' || a.type === 'claim') ?? legal[0]).state;
+    }
+    expect(turns).toBe(3);
+  });
+});
+
 describe('tracks', () => {
   it('matches the printed Fame and Reputation tracks', () => {
     expect([0, 2, 3, 7, 8, 23, 24, 98, 99, 119].map(levelFor)).toEqual([1, 1, 2, 2, 3, 4, 5, 9, 10, 10]);
@@ -840,8 +1019,7 @@ describe('full game', () => {
         expect(legal.length).toBeGreaterThan(0);
         s = applyAction(s, bot.pick(legal)).state;
         for (const p of s.players) {
-          const all = [...p.deck, ...p.hand, ...p.discard, ...p.playArea, ...p.tacticStore];
-          expect(all.filter((card) => card !== 'wound').length).toBe(16);
+          expect(p.units.length).toBeLessThanOrEqual(commandTokens(p));
           expect(s.hexes[`${p.q},${p.r}`].enemy).toBeUndefined();
           expect(p.movePoints).toBeGreaterThanOrEqual(0);
           expect(s.hexes[`${p.q},${p.r}`]).toBeDefined();
@@ -852,7 +1030,8 @@ describe('full game', () => {
         }
         if (++steps > 200000) throw new Error('game did not terminate');
       }
-      expect(s.round).toBe(7);
+      expect(s.round).toBeLessThanOrEqual(7);
+      expect(scoreGame(s).length).toBe(n);
     }
   });
 });

@@ -1,3 +1,4 @@
+import { EXTRA_CARDS } from './playable';
 import type { BasicColor, CardDef, Terrain, TimeOfDay } from './types';
 
 export const WOUND = 'wound';
@@ -65,7 +66,7 @@ export const CARDS: Record<string, CardDef> = Object.fromEntries(
       },
       { id: WOUND, name: 'Wound', color: null, basic: { kind: 'unimplemented', note: 'wound' }, strong: { kind: 'unimplemented', note: 'wound' } },
     ] as CardDef[]
-  ).map((c) => [c.id, c]),
+  ).concat(EXTRA_CARDS).map((c) => [c.id, c]),
 );
 
 /** Starting deed deck. Hero-specific replacement cards arrive with the full card set. */
