@@ -362,6 +362,7 @@ function renderSetup(): void {
   const row = (i: number) => `<div class="row" data-row="${i}"><input value="${i === 0 ? 'Player 1' : `Rival ${i}`}" size="12"><select class="hero">${HEROES.map((h, k) => `<option${k === i ? ' selected' : ''}>${h}</option>`).join('')}</select><select class="ctl"><option value="human"${i === 0 ? ' selected' : ''}>Human</option><option value="ai"${i > 0 ? ' selected' : ''}>AI</option></select></div>`;
   app().innerHTML = `<div class="setup"><h1>Magic Wonder</h1><p>A personal-use digital take on Mage Knight: competitive conquest against AI heroes, or pass-and-play on one screen.</p>
     <div class="row">Heroes <select id="count"><option>2</option><option>3</option><option>4</option></select> Rounds <select id="rounds"><option>6</option><option>4</option><option>2</option></select> Seed <input id="seed" size="8" value="${Math.floor(Math.random() * 1e6)}"></div>
+    <div class="row">AI <select id="strength"><option value="120">Quick (weaker)</option><option value="320" selected>Thoughtful (a few seconds a turn)</option></select></div>
     <div id="rows">${row(0)}${row(1)}</div><p><button class="primary" id="start">Start game</button></p></div>`;
   const count = document.getElementById('count') as HTMLSelectElement;
   count.onchange = () => { document.getElementById('rows')!.innerHTML = Array.from({ length: Number(count.value) }, (_, i) => row(i)).join(''); };
@@ -371,13 +372,15 @@ function renderSetup(): void {
       hero: (el.querySelector('.hero') as HTMLSelectElement).value,
       controller: (el.querySelector('.ctl') as HTMLSelectElement).value as 'human' | 'ai',
     }));
-    startGame(players, Number((document.getElementById('seed') as HTMLInputElement).value) || 1, Number((document.getElementById('rounds') as HTMLSelectElement).value));
+    startGame(players, Number((document.getElementById('seed') as HTMLInputElement).value) || 1, Number((document.getElementById('rounds') as HTMLSelectElement).value), Number((document.getElementById('strength') as HTMLSelectElement).value));
   };
 }
 
-export function startGame(players: PlayerSetup[], seed: number, totalRounds = 6): void {
+export function startGame(players: PlayerSetup[], seed: number, totalRounds = 6, playouts = 120): void {
   game = new Game(createGame({ seed, players, totalRounds }));
-  ais = Object.fromEntries(players.map((p, i) => [i, p.controller === 'ai' ? new AiHero({ playouts: 120, maxMs: 700 }) : null]).filter(([, v]) => v)) as Record<number, AiHero>;
+  // More playouts make a stronger rival; the time cap keeps a single plan from freezing the page for long.
+  const options = { playouts, maxMs: playouts > 200 ? 3000 : 800 };
+  ais = Object.fromEntries(players.map((p, i) => [i, p.controller === 'ai' ? new AiHero(options) : null]).filter(([, v]) => v)) as Record<number, AiHero>;
   viewer = null;
   selectedCard = null;
   log = [];

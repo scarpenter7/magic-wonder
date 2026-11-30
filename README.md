@@ -72,5 +72,5 @@ From recollection or small images, to be checked against the physical game:
 
 1. Hero-versus-hero combat
 2. The cards and skills listed above
-3. A stronger AI: it explores, fights and levels up, but plays cautiously and seldom takes a city
+3. A stronger and faster AI: it explores the whole map, fights and levels up, but ends a six-round game on roughly 10-30 Fame and has not yet taken a city. Its strength grows with the number of playouts, so speeding up `legalActions` is the first lever
 4. Artwork and a friendlier screen
