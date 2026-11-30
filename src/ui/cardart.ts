@@ -1,5 +1,6 @@
 import { CARDS, UNIT } from '../engine';
 import { UNIT_LOOK, figure } from './figures';
+import { objectOf, picture, portraitOf, sceneOf, size } from './painted';
 
 /**
  * Card illustrations. Each picture is a painted backdrop for the card's colour or kind, with one or
@@ -95,15 +96,38 @@ const BACK: Record<string, (accent: string) => string> = {
   city: () => `<rect width="120" height="68" fill="url(#bd-city)"/>${rays(60, 76, '#fff')}<path d="M0 68V34h10v-4h5v4h10V20h4l4-9 4 9h4v14h12v-4h5v4h10V16h4l5-10 5 10h4v18h10v-4h5v4h10V68Z" fill="#efe9d6"/><path d="M29 20l4-9 4 9ZM79 16l5-10 5 10Z" fill="#c9a23a"/><path d="M0 46h120M0 58h120" stroke="#cfc6a8" stroke-width=".8"/><path d="M52 68V54a8 8 0 0 1 16 0v14Z" fill="#6a5636"/>`,
 };
 
+/** Washes of colour behind the painted figures: top, bottom, a light and a dark. */
+const WASH: Record<string, [string, string, string, string]> = {
+  red: ['#2a0d10', '#8a2a1c', '#f08a4a', '#1a0508'], blue: ['#0d1f3d', '#2c5f9e', '#a9d8f8', '#081428'], green: ['#0f2a18', '#3a7a40', '#c9e89a', '#07180c'],
+  white: ['#4a4a52', '#b9ad90', '#fff6dc', '#3a3a48'], spell: ['#120c2a', '#3a2a6a', '#b9a0ff', '#080418'], artifact: ['#2a1c0c', '#7a5a24', '#ffe9a0', '#140c04'],
+  wound: ['#1a0406', '#6a1414', '#d9433a', '#0a0102'], village: ['#5a7a8a', '#8aa86a', '#f3f0c0', '#2a4a2a'], keep: ['#3a404c', '#8a8f99', '#d9dde4', '#1c2028'],
+  monastery: ['#5a4028', '#c9a870', '#fff0c0', '#2a1c10'], mageTower: ['#1c1438', '#5a3f8f', '#c9a0ff', '#0c0820'], city: ['#6a6450', '#e0d4a8', '#ffffff', '#3a3628'],
+};
+
+/** A soft, painted-looking backdrop: a gradient with a few blurred patches of light and shade, placed by the card's name. */
+function wash(theme: string, seed: string): string {
+  const [, , light, dark] = WASH[theme] ?? WASH.white;
+  let h = 7;
+  for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const n = (k: number, lo: number, hi: number) => lo + ((h >>> (k * 5)) % 100) / 100 * (hi - lo);
+  return `<rect width="120" height="68" fill="url(#bw-${WASH[theme] ? theme : 'white'})"/><g filter="url(#paint)">` +
+    `<ellipse cx="${n(0, 20, 100).toFixed(0)}" cy="${n(1, 8, 30).toFixed(0)}" rx="34" ry="16" fill="${light}" opacity=".5"/>` +
+    `<ellipse cx="${n(2, 10, 110).toFixed(0)}" cy="${n(3, 30, 60).toFixed(0)}" rx="26" ry="14" fill="${light}" opacity=".28"/>` +
+    `<ellipse cx="${n(4, 0, 40).toFixed(0)}" cy="${n(5, 40, 70).toFixed(0)}" rx="30" ry="18" fill="${dark}" opacity=".6"/>` +
+    `<ellipse cx="${n(1, 80, 120).toFixed(0)}" cy="${n(3, 45, 72).toFixed(0)}" rx="32" ry="18" fill="${dark}" opacity=".55"/></g>` +
+    `<ellipse cx="60" cy="30" rx="34" ry="30" fill="url(#g-halo)" opacity=".5"/>`;
+}
+
 /** Shared gradients for the backdrops, added once to the page's definitions. */
 export function cardArtDefs(): string {
   const v = (id: string, stops: [number, string][]) => `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">${stops.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join('')}</linearGradient>`;
-  return v('bd-red', [[0, '#2a0a14'], [0.55, '#a02a22'], [0.8, '#f0a050']]) + v('bd-blue', [[0, '#0b1f3f'], [0.6, '#2f6fb8'], [1, '#cfeaf8']]) +
+  return Object.entries(WASH).map(([k, [top, bottom]]) => v(`bw-${k}`, [[0, top], [1, bottom]])).join('') + v('bd-red', [[0, '#2a0a14'], [0.55, '#a02a22'], [0.8, '#f0a050']]) + v('bd-blue', [[0, '#0b1f3f'], [0.6, '#2f6fb8'], [1, '#cfeaf8']]) +
     v('bd-green', [[0, '#0e2a18'], [0.6, '#2f7a40'], [1, '#bfe08a']]) + v('bd-white', [[0, '#4a5a80'], [0.55, '#c9b9a0'], [0.9, '#fff3d0']]) +
     v('bd-spell', [[0, '#0c0820'], [1, '#33226a']]) + v('bd-art', [[0, '#1c1208'], [1, '#6a4a1c']]) + v('bd-wound', [[0, '#3a0a0e'], [1, '#8a1c1c']]) +
     v('bd-village', [[0, '#7fb6e6'], [0.7, '#e9f2d0']]) + v('bd-keep', [[0, '#5a6a80'], [1, '#b9c2cc']]) + v('bd-monastery', [[0, '#e9c98a'], [1, '#f6e9c0']]) +
     v('bd-city', [[0, '#8fb0d6'], [0.6, '#f3e6b0'], [1, '#fff6d6']]) +
     `<radialGradient id="g-gold"><stop offset="0" stop-color="#ffe9a0" stop-opacity=".85"/><stop offset="1" stop-color="#ffe9a0" stop-opacity="0"/></radialGradient>` +
+    `<radialGradient id="g-cardvig" r=".75"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".5"/></radialGradient>` +
     `<radialGradient id="g-halo"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset=".6" stop-color="#fff" stop-opacity=".18"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>`;
 }
 
@@ -183,9 +207,11 @@ const SCENES: Record<string, Part[]> = {
 };
 
 /** Whether a card has a picture of its own, not the fallback star. */
-export const hasCardArt = (id: string): boolean => id in SCENES;
+export const hasCardArt = (id: string): boolean => !!portraitOf('card', id) || !!objectOf(id) || id in SCENES;
 
 const frame = (inner: string, cls = ''): string => `<svg class="pic ${cls}" viewBox="0 0 120 68" preserveAspectRatio="xMidYMid slice">${inner}</svg>`;
+/** A darkening towards the edges, as on a painted card. */
+const VIGNETTE = '<rect width="120" height="68" fill="url(#g-cardvig)"/>';
 
 function parts(list: Part[]): string {
   return `<g transform="translate(60 35) scale(1.32)" stroke="#1b1410" stroke-width="1.1" stroke-linejoin="round" filter="url(#soft)">${list.map(([name, c, s, x, y, rot]) => at((OBJ[name] ?? OBJ.star)(c || '#fff'), x ?? 0, y ?? 0, s ?? 1, rot ?? 0)).join('')}</g>`;
@@ -196,12 +222,28 @@ export function cardArt(id: string): string {
   const def = CARDS[id];
   const accent = { red: RED, blue: '#5fa0ff', green: '#6fd07a', white: '#fff6d6' }[def?.color as string] ?? GOLDC;
   const back = id === 'wound' ? 'wound' : def?.type === 'spell' ? 'spell' : def?.type === 'artifact' ? 'artifact' : (def?.color ?? 'white');
+  const painted = portraitOf('card', id);
+  const object = objectOf(id);
+  const scene = sceneOf('card', id);
+  if (scene) return frame(`${picture(scene, 0, 0, 120, 68)}${VIGNETTE}`);
+  // A Spell keeps its circle of runes behind the figure, in the Spell's colour.
+  const runes = def?.type === 'spell' ? `<g fill="none" stroke="${accent}" opacity=".7"><circle cx="60" cy="34" r="30" stroke-width="1"/><circle cx="60" cy="34" r="26" stroke-width=".5" stroke-dasharray="3 2.4"/></g><circle cx="60" cy="34" r="26" fill="${accent}" opacity=".16"/>` : '';
+  if (painted) return frame(`${wash(back, id)}${runes}${picture(painted, 11, -4, 98, 98)}${VIGNETTE}`);
+  if (object) {
+    const [w, h] = size(object);
+    const k = Math.min(60 / h, 84 / w);
+    return frame(`${wash(back, id)}<circle cx="60" cy="34" r="30" fill="url(#g-gold)"/>${picture(object, 60 - (w * k) / 2, 35 - (h * k) / 2, w * k, h * k, 'filter="url(#soft)"')}${VIGNETTE}`);
+  }
   return frame(`${BACK[back](accent)}<circle cx="60" cy="35" r="30" fill="url(#g-halo)"/>${parts(SCENES[id] ?? [['star', accent]])}`);
 }
 
-/** The illustration for a Unit card: two of them standing where they are recruited. */
+/** The illustration for a Unit card: the painted Unit against the colours of where it is recruited. */
 export function unitArt(id: string): string {
   const def = UNIT[id];
+  const painted = portraitOf('unit', id);
+  const scene = sceneOf('unit', id);
+  if (scene) return frame(`${picture(scene, 0, 0, 120, 68)}${VIGNETTE}`);
+  if (painted) return frame(`${wash(def.recruitAt[0], id)}${picture(painted, 11, -4, 98, 98)}${VIGNETTE}`);
   const back = BACK[def.recruitAt[0]]('');
   if (id === 'catapults') {
     return frame(`${back}<g transform="translate(50 44) scale(1.7)" stroke="#1b1410" stroke-width=".8" stroke-linejoin="round" filter="url(#soft)">${OBJ.catapult('')}</g><g transform="translate(96 66) scale(1.05)">${figure({ head: 'kettle', body: '#7a6a52', right: 'mace' })}</g>`);

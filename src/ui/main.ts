@@ -4,6 +4,7 @@ import { HEX, artDefs, crystalSvg, dieSvg, effectIcon, enemyToken, hexArt, iconS
 import { cardFace, enemyCard, skillTip, unitFace, unitNotes } from './cards';
 import { heroPiece, heroPortrait, heroStanding } from './figures';
 import { CITY_INFO, GROUP_INFO, SITE_INFO, TERRAIN_INFO, kw } from './glossary';
+import { growthArt, siteFillsSpace } from './painted';
 import { ELEMENT, actionText, cap, esc } from './text';
 import { installTips, refreshTip, resetTips, tip } from './tooltip';
 import {
@@ -49,9 +50,14 @@ let handOf: number | null = null;
 
 const SIZE = HEX;
 const HERO_COLOR = ['#d9432f', '#3b86d4', '#2f9f4a', '#9a5cd0'];
-const px = (q: number, r: number): [number, number] => [SIZE * Math.sqrt(3) * (q + r / 2), SIZE * 1.5 * r];
+/**
+ * Where a space is drawn. The rules use pointy-topped axial coordinates; the map is shown turned a quarter
+ * so that spaces are flat-topped, 72 wide and 72 tall with columns 54 apart, which is the shape the painted
+ * tiles were made for. The wedge of land therefore opens to the right.
+ */
+const px = (q: number, r: number): [number, number] => [-54 * r, 72 * (q + r / 2)];
 const corners = (x: number, y: number): string =>
-  Array.from({ length: 6 }, (_, i) => { const a = (Math.PI / 180) * (60 * i - 30); return `${(x + SIZE * Math.cos(a)).toFixed(1)},${(y + SIZE * Math.sin(a)).toFixed(1)}`; }).join(' ');
+  [[36, 0], [18, 36], [-18, 36], [-36, 0], [-18, -36], [18, -36]].map(([dx, dy]) => `${(x + dx).toFixed(1)},${(y + dy).toFixed(1)}`).join(' ');
 const line = (html: string, cls = ''): string => `<div class="tline ${cls}">${html}</div>`;
 const tokenPic = (id: string, size = 28, revealed = true): string => `<svg class="art" width="${size}" height="${size}" viewBox="-11 -11 22 22">${enemyToken(id, 10, revealed, false)}</svg>`;
 
@@ -103,7 +109,7 @@ function heroTip(s: GameState, p: Player): string {
     ${own.length ? line(`Own cards: ${own.map(esc).join(', ')}`, 'dim') : ''}</div></div>`;
 }
 
-const HEX_W = SIZE * Math.sqrt(3);
+const HEX_W = 54;
 
 /** Point the map's window at the right part of the land, and wire up zooming and dragging. */
 function applyView(smooth = false): void {
@@ -114,7 +120,7 @@ function applyView(smooth = false): void {
   const fitW = Math.max(mapBox.w, mapBox.h * aspect);
   if (view.auto) {
     // A small map is shown whole; a large one is shown around the hero whose turn it is.
-    const near = Math.max(11 * HEX_W, (7.5 * SIZE * 1.5) * aspect);
+    const near = Math.max(11 * HEX_W, 6.2 * 72 * aspect);
     if (fitW <= near * 1.25) view = { auto: true, cx: mapBox.x + mapBox.w / 2, cy: mapBox.y + mapBox.h / 2, w: fitW };
     else view = { auto: true, cx: focus[0], cy: focus[1], w: near };
   }
@@ -198,7 +204,7 @@ function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead: numbe
   const pts = [...hexes.map((h) => px(h.q, h.r)), ...explores.flatMap((e) => slotHexes(e.i, e.j).map(([q, r]) => px(q, r)))];
   const xs = pts.map((p) => p[0]);
   const ys = pts.map((p) => p[1]);
-  const box = [Math.min(...xs) - SIZE - 4, Math.min(...ys) - SIZE - 10, Math.max(...xs) - Math.min(...xs) + 2 * SIZE + 8, Math.max(...ys) - Math.min(...ys) + 2 * SIZE + 14];
+  const box = [Math.min(...xs) - SIZE - 6, Math.min(...ys) - SIZE - 30, Math.max(...xs) - Math.min(...xs) + 2 * SIZE + 12, Math.max(...ys) - Math.min(...ys) + 2 * SIZE + 40];
   const pid = currentPlayerId(s);
   const night = s.time === 'night';
   mapBox = { x: box[0], y: box[1], w: box[2], h: box[3] };
@@ -214,7 +220,7 @@ function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead: numbe
   // Terrain first, then outlines, then everything standing on the land, so nothing is hidden by a neighbouring space.
   for (const h of hexes) {
     const [x, y] = px(h.q, h.r);
-    out += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><g class="in" data-key="hex-${h.q},${h.r}">${hexArt(h.terrain)}${night ? `<polygon points="${corners(0, 0)}" fill="#0a1440" opacity=".34"/>` : ''}</g></g>`;
+    out += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><g class="in" data-key="hex-${h.q},${h.r}">${h.site && siteFillsSpace(h.site) ? '' : hexArt(h.terrain, h.q, h.r)}${night ? `<polygon points="${corners(0, 0)}" fill="#0a1440" opacity=".34"/>` : ''}</g></g>`;
   }
   const about = new Map<string, string>();
   for (const h of hexes) {
@@ -224,13 +230,15 @@ function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead: numbe
     about.set(k, `${tip(hexTip(s, h))}${go ? ` data-move="${k}"` : ''}`);
     out += `<polygon class="hex${go ? ' go' : ''}" ${about.get(k)} points="${corners(x, y)}"/>`;
   }
-  for (const h of hexes) {
+  // From the back of the map to the front, so that trees and towers overlap the spaces behind them.
+  for (const h of [...hexes].sort((a, b) => px(a.q, a.r)[1] - px(b.q, b.r)[1])) {
     const [x, y] = px(h.q, h.r);
     const k = `${h.q},${h.r}`;
     const move = interactive && moves.has(k) ? ` data-move="${k}"` : '';
     out += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">`;
-    if (h.site) out += `<g ${about.get(k)}>${siteArt(h.site, h.color, !!h.burned)}</g>`;
-    if (h.owner !== undefined) out += `<g transform="translate(-19 -17)" data-key="own-${k}-${h.owner}" ${tip(`Held by <b>${esc(s.players[h.owner].name)}</b>`)}><g class="in">${shieldMark(HERO_COLOR[h.owner], 5)}</g></g>`;
+    if (h.site) out += `<g ${about.get(k)}>${siteArt(h.site, h.color, !!h.burned, h.q, h.r)}</g>`;
+    else out += `<g pointer-events="none">${growthArt(h.terrain, h.q, h.r)}</g>`;
+    if (h.owner !== undefined) out += `<g transform="translate(-21 -21)" data-key="own-${k}-${h.owner}" ${tip(`Held by <b>${esc(s.players[h.owner].name)}</b>`)}><g class="in">${shieldMark(HERO_COLOR[h.owner], 5)}</g></g>`;
     const tokens = [...(h.enemy ? [{ enemyId: h.enemy, revealed: true }] : []), ...(h.garrison ?? [])];
     tokens.forEach((g, i) => {
       const r = h.site ? 10 : 13;
@@ -253,10 +261,10 @@ function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead: numbe
   s.players.forEach((p) => {
     const [x, y] = px(p.q, p.r);
     const here = s.players.filter((o) => o.q === p.q && o.r === p.r);
-    const dx = (here.indexOf(p) - (here.length - 1) / 2) * 17;
+    const dx = (here.indexOf(p) - (here.length - 1) / 2) * 24;
     const k = `${p.q},${p.r}`;
     const move = interactive && moves.has(k) ? ` data-move="${k}"` : '';
-    out += `<g transform="translate(${(x + dx).toFixed(1)} ${(y + 11).toFixed(1)})" data-key="hero-${p.id}" data-state="${(x + dx).toFixed(1)},${(y + 11).toFixed(1)}" ${tip(heroTip(s, p))}${move}><g class="in">${p.id === (lead ?? pid) ? '<ellipse class="turnring" cy="1" rx="13" ry="5.6"/>' : ''}${heroPiece(p.hero, HERO_COLOR[p.id])}</g></g>`;
+    out += `<g transform="translate(${(x + dx).toFixed(1)} ${(y + 15).toFixed(1)})" data-key="hero-${p.id}" data-state="${(x + dx).toFixed(1)},${(y + 15).toFixed(1)}" ${tip(heroTip(s, p))}${move}><g class="in">${p.id === (lead ?? pid) ? '<ellipse class="turnring" cy="1.5" rx="15" ry="6.6"/>' : ''}${heroPiece(p.hero, HERO_COLOR[p.id])}</g></g>`;
   });
   return out + '</svg>';
 }
@@ -415,6 +423,7 @@ function draw(): void {
       <div class="box"><h2>Heroes</h2>${s.players.map((x) => playerBox(s, x, x.id === pid)).join('')}</div>
       <div class="box offers">${offers}</div>
       <div class="box"><h2>${replay ? 'This turn so far' : 'Log'}</h2><div class="log">${steps.map(esc).join('<br>')}</div></div>
+      ${CREDIT}
     </div></div>`;
 
   const act = (a: Action) => { perform(a); };
@@ -542,12 +551,15 @@ function heroBlurb(hero: string): string {
   return `<b class="ttitle">${esc(hero)}</b>${line(`Starts with the usual sixteen cards, except for ${own.length === 1 ? 'one' : 'two'} of their own:`)}${own.map((c) => line(`<b>${esc(CARDS[c].name)}</b>`)).join('')}`;
 }
 
+/** Where the painted pictures come from; shown wherever the game is shown. */
+const CREDIT = '<p class="credits">Painted artwork from <a href="https://www.wesnoth.org" target="_blank" rel="noopener">The Battle for Wesnoth</a> by its contributors, under GPL v2+ / CC BY-SA 4.0. An unofficial fan project.</p>';
+
 function renderSetup(): void {
   const row = (i: number, hero = HEROES[i]) => `<div class="row" data-row="${i}"><span class="fig" ${tip(heroBlurb(hero))}>${heroStanding(hero, HERO_COLOR[i], 78)}</span><input value="${i === 0 ? 'Player 1' : `Rival ${i}`}" size="12"><select class="hero">${HEROES.map((h) => `<option${h === hero ? ' selected' : ''}>${h}</option>`).join('')}</select><select class="ctl"><option value="human"${i === 0 ? ' selected' : ''}>Human</option><option value="ai"${i > 0 ? ' selected' : ''}>AI</option></select></div>`;
   app().innerHTML = `<div class="setup"><h1>Magic Wonder</h1><p class="dim">A personal-use digital take on Mage Knight: competitive conquest against AI heroes, or pass-and-play on one screen.</p>
     <div class="row">Heroes <select id="count"><option>2</option><option>3</option><option>4</option></select> Rounds <select id="rounds"><option>6</option><option>4</option><option>2</option></select> Seed <input id="seed" size="8" value="${Math.floor(Math.random() * 1e6)}"></div>
     <div class="row">AI <select id="strength"><option value="120">Quick (weaker)</option><option value="320" selected>Thoughtful (a few seconds a turn)</option></select></div>
-    <div id="rows">${row(0)}${row(1)}</div><p><button class="primary" id="start">Start game</button></p></div>`;
+    <div id="rows">${row(0)}${row(1)}</div><p><button class="primary" id="start">Start game</button></p>${CREDIT}</div>`;
   const count = document.getElementById('count') as HTMLSelectElement;
   const rows = document.getElementById('rows')!;
   count.onchange = () => { rows.innerHTML = Array.from({ length: Number(count.value) }, (_, i) => row(i)).join(''); };

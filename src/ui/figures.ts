@@ -4,6 +4,8 @@
  * The designs are our own fantasy archetypes; none is copied from the board game's illustrations.
  */
 
+import { faceOf, isFlat, picture, portraitOf } from './painted';
+
 export type Held = 'sword' | 'greatsword' | 'dagger' | 'staff' | 'skullstaff' | 'spear' | 'pitchfork' | 'bow' | 'crossbow' | 'shield' | 'axe' | 'mace' | 'flask' | 'orb';
 
 export interface Look {
@@ -161,19 +163,28 @@ const STRANGER: Look = { head: 'hood', headColor: '#555b66', body: '#555b66', cl
 
 export const heroLook = (hero: string): Look => HERO_LOOK[hero] ?? STRANGER;
 
-/** A hero's playing piece: the figure standing on a base in the player's colour. */
+/** A hero's playing piece: a painted standee on a base in the player's colour (or the drawn figure, without a painting). */
 export function heroPiece(hero: string, color: string, scale = 0.6): string {
-  return `<g filter="url(#soft)"><ellipse cy="1" rx="10.5" ry="4.2" fill="${color}" stroke="#fff" stroke-width="1.3"/><ellipse cy="1" rx="6.5" ry="2.2" fill="#000" opacity=".25"/><g transform="scale(${scale})">${figure(heroLook(hero))}</g></g>`;
+  const p = portraitOf('hero', hero);
+  if (!p) return `<g filter="url(#soft)"><ellipse cy="1" rx="10.5" ry="4.2" fill="${color}" stroke="#fff" stroke-width="1.3"/><ellipse cy="1" rx="6.5" ry="2.2" fill="#000" opacity=".25"/><g transform="scale(${scale})">${figure(heroLook(hero))}</g></g>`;
+  const f = faceOf('hero', hero);
+  // A picture with a painted background cannot stand as a cut-out, so it becomes a medallion on a stem.
+  if (isFlat(p) && f) return `<g filter="url(#soft)"><ellipse cy="1.5" rx="10" ry="4" fill="${color}" stroke="#fff" stroke-width="1"/><path d="M-1.6 1V-9h3.2V1Z" fill="${shade(color, 0.6)}"/><clipPath id="hm-${hero}"><circle cy="-22" r="13"/></clipPath><circle cy="-22" r="14.5" fill="${color}" stroke="#1b1410" stroke-width=".8"/><g clip-path="url(#hm-${hero})">${picture(f, -13, -35, 26, 26)}</g><circle cy="-22" r="13.6" fill="none" stroke="url(#g-rim)" stroke-width="1.8"/></g>`;
+  return `<g filter="url(#soft)"><ellipse cy="1.5" rx="12.5" ry="5" fill="${shade(color, 0.55)}" stroke="#000" stroke-width=".5"/>${picture(p, -20, -38, 40, 40)}<path d="M-12.5 1.5A12.5 5 0 0 0 12.5 1.5Z" fill="${color}" stroke="#fff" stroke-width="1.1" stroke-linejoin="round"/></g>`;
 }
 
-/** Head and shoulders in a round frame, as an inline picture for the panels. */
+/** The hero's face in a round frame, as an inline picture for the panels. */
 export function heroPortrait(hero: string, color: string, size = 40): string {
-  return `<svg class="art portrait" width="${size}" height="${size}" viewBox="-12 -51 24 24"><circle cy="-39" r="11.2" fill="${shade(color, 0.55)}"/><clipPath id="pc-${hero}"><circle cy="-39" r="11.2"/></clipPath><g clip-path="url(#pc-${hero})">${figure(heroLook(hero))}</g><circle cy="-39" r="11.2" fill="none" stroke="${color}" stroke-width="1.6"/></svg>`;
+  const f = faceOf('hero', hero);
+  if (!f) return `<svg class="art portrait" width="${size}" height="${size}" viewBox="-12 -51 24 24"><circle cy="-39" r="11.2" fill="${shade(color, 0.55)}"/><clipPath id="pc-${hero}"><circle cy="-39" r="11.2"/></clipPath><g clip-path="url(#pc-${hero})">${figure(heroLook(hero))}</g><circle cy="-39" r="11.2" fill="none" stroke="${color}" stroke-width="1.6"/></svg>`;
+  return `<svg class="art portrait" width="${size}" height="${size}" viewBox="0 0 112 112"><circle cx="56" cy="56" r="53" fill="url(#g-tokbg)"/><clipPath id="pc-${hero}"><circle cx="56" cy="56" r="50"/></clipPath><g clip-path="url(#pc-${hero})">${picture(f, 0, 0, 112, 112)}</g><circle cx="56" cy="56" r="50" fill="none" stroke="${color}" stroke-width="8"/><circle cx="56" cy="56" r="50" fill="none" stroke="url(#g-rim)" stroke-width="8"/><circle cx="56" cy="56" r="54.5" fill="none" stroke="#1b1410" stroke-width="2"/></svg>`;
 }
 
 /** The whole figure as an inline picture. */
 export function heroStanding(hero: string, color: string, height = 96): string {
-  return `<svg class="art" width="${(height * 0.8).toFixed(0)}" height="${height}" viewBox="-24 -58 48 62"><ellipse cy="0" rx="16" ry="4" fill="${color}" opacity=".85"/>${figure(heroLook(hero))}</svg>`;
+  const p = portraitOf('hero', hero);
+  if (!p) return `<svg class="art" width="${(height * 0.8).toFixed(0)}" height="${height}" viewBox="-24 -58 48 62"><ellipse cy="0" rx="16" ry="4" fill="${color}" opacity=".85"/>${figure(heroLook(hero))}</svg>`;
+  return `<svg class="art" width="${height}" height="${height}" viewBox="0 0 320 320"><ellipse cx="160" cy="304" rx="130" ry="14" fill="${color}" opacity=".75"/>${picture(p, 0, 0, 320, 320)}</svg>`;
 }
 
 // ---------------------------------------------------------------- units

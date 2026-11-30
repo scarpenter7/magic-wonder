@@ -206,6 +206,15 @@ describe('UI', () => {
       for (const ability of e.abilities) expect(termsIn(ability), ability).toHaveLength(1);
     }
     for (const hero of HEROES) expect(hero in HERO_LOOK, hero).toBe(true);
+    // The painted artwork covers everything too: a portrait or an object for every card, a portrait for every
+    // Unit, and a portrait and a face for every hero and enemy.
+    const { faceOf, objectOf, portraitOf, groundArt, sitePicture } = await import('../src/ui/painted');
+    for (const id of Object.keys(CARDS)) expect(!!portraitOf('card', id) || !!objectOf(id), id).toBe(true);
+    for (const u of UNITS) expect(portraitOf('unit', u.id), u.id).not.toBeNull();
+    for (const e of ENEMIES) { expect(portraitOf('enemy', e.id), e.id).not.toBeNull(); expect(faceOf('enemy', e.id), e.id).not.toBeNull(); }
+    for (const hero of HEROES) { expect(portraitOf('hero', hero), hero).not.toBeNull(); expect(faceOf('hero', hero), hero).not.toBeNull(); }
+    for (const terrain of Object.keys(TERRAIN_INFO)) expect(groundArt(terrain, 1, -2), terrain).toContain('href="#a-t-');
+    for (const site of Object.keys(SITE_INFO)) expect(sitePicture(site, site === 'city' ? 'blue' : undefined, false, 0, 0), site).toContain('href="#a-t-');
     expect(Object.keys(SITE_INFO).length).toBe(13);
     expect(Object.keys(TERRAIN_INFO).length).toBe(8);
     expect(termsIn('Ranged Cold Fire Attack 4 against a Fortified enemy')).toEqual(['fortified', 'coldFire', 'ranged', 'attack']);
