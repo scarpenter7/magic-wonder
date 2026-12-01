@@ -10,6 +10,7 @@ import { TUTORIAL, tutorialGame } from './tutorial';
 import { ELEMENT, actionText, cap, esc } from './text';
 import { installTips, refreshTip, resetTips, tip } from './tooltip';
 import { reachable, type Reach } from './reach';
+import { FAMILIES, decisionPath, setView, treeView, type Family, type Leaf } from './choices';
 import { connect } from '../net/platform';
 import { type Entry, type GameInfo, type Net, type Seat } from '../net/protocol';
 import { Session, type Hooks } from '../net/session';
@@ -49,6 +50,12 @@ let replay: { rec: TurnRecord; k: number; paused: boolean; speed: number; saved:
 let replayTimer: ReturnType<typeof setTimeout> | null = null;
 /** The latest action by someone other than the person at the screen, shown under the map. */
 let caption: { pid: number; text: string } | null = null;
+/** Decisions taken so far in a long list of choices: which list, and the way through it. */
+let picks: { scope: string; path: string[] } | null = null;
+/** What each step button on screen leads to. */
+let pickTargets: { scope: string; path: string[] }[] = [];
+/** Things ticked where an action picks out several: cards to swap, enemies to strike. */
+let ticks: { family: Family; chosen: (string | number)[] } | null = null;
 /** The map space whose contents are listed in a panel, as "q,r"; chosen by clicking the space. */
 let inspect: string | null = null;
 /** Whose hand is on screen, so a played card can fly out of it. */
@@ -556,7 +563,16 @@ function draw(): void {
   }).join('') : '';
   const selected = human && selectedCard !== null && selectedCard < p.hand.length ? cardActs(selectedCard) : [];
   const others = legal.filter((a) => !['playCard', 'rest', 'move', 'explore'].includes(a.type));
-  const button = (a: Action) => `<button data-act="${legal.indexOf(a)}" data-terms${a.type === 'endTurn' ? ' class="primary"' : ''}>${esc(describeFor(a, s))}</button>`;
+  // A long list of choices is offered a decision at a time; a list of combinations as things to tick.
+  const leaf = (a: Action): Leaf => ({ a, index: legal.indexOf(a), text: describeFor(a, s), path: decisionPath(a, s) });
+  pickTargets = [];
+  const tree = (acts: Action[], scope: string, heading = ''): string => {
+    const view = treeView(acts.map(leaf), picks?.scope === scope ? picks.path : [], heading, pickTargets.length);
+    view.targets.forEach((path) => pickTargets.push({ scope, path }));
+    return view.html;
+  };
+  const combos = FAMILIES.map((family) => ({ family, acts: others.filter((a) => a.type === family) })).filter((c) => c.acts.length > 3);
+  const plain = others.filter((a) => !combos.some((c) => c.family === a.type));
 
   const unitKeys = copies(s.offers.units);
   const offers = `<h2 data-kw="unit">Units for hire</h2><div class="minis">${s.offers.units.map((id, i) => unitMini(id, `offer-${unitKeys[i]}`)).join('') || '<span class="dim">none</span>'}</div>
@@ -582,7 +598,7 @@ function draw(): void {
       <div class="hand played">${played || '<span class="dim">Cards played this turn will gather here.</span>'}</div>`;
   } else {
     tray = `${human ? `<div class="res">${chip('move', `Move ${p.movePoints}`, 'move', 'big', res('move', p.movePoints))}${chip('influence', `Influence ${p.influencePoints}`, 'influence', 'big', res('influence', p.influencePoints))}${p.healPoints ? chip('heal', `Healing ${p.healPoints}`, 'heal', 'big', res('heal', p.healPoints, 'pop')) : ''}<span class="lbl" data-kw="token">Mana</span> ${mana(tokens, 'token', `t${p.id}`)}<span class="lbl" data-kw="crystal">Crystals</span> ${mana(p.crystals, 'crystal', `tc${p.id}`)}</div>` : ''}
-      ${selected.length ? `<div class="choices"><b>${esc(CARDS[p.hand[selectedCard!]].name)}</b>${selected.map(button).join('')}</div>` : ''}
+      ${selected.length ? `<div class="choices">${tree(selected, `card-${selectedCard}`, `<b>${esc(CARDS[p.hand[selectedCard!]].name)}</b>`)}</div>` : ''}
       ${shown ? `<div class="hand">${hand || '<span class="dim">No cards in hand.</span>'}</div>` : ''}`;
   }
   const said = caption && (replay || !human) ? `<div class="caption">${heroPortrait(s.players[caption.pid].hero, HERO_COLOR[caption.pid], 24)}<b>${esc(s.players[caption.pid].name)}</b> ${esc(caption.text)}</div>` : '';
@@ -594,7 +610,8 @@ function draw(): void {
     <div class="tray">${tray}</div>
     <div class="side">
       <div class="box turnbox"><h2>${prompt}</h2>
-        ${others.length ? `<div class="actions">${others.map(button).join('')}</div>` : ''}
+        ${combos.map((c) => setView(c.family, c.acts.map(leaf), ticks?.family === c.family ? ticks.chosen : [], s)).join('')}
+        ${plain.length ? `<div class="actions">${tree(plain, 'side')}</div>` : ''}
         ${human && !tutorial ? `<div class="bar" style="margin-top:8px"><button id="undo" ${game.canUndo() ? '' : 'disabled'}>Undo</button><small class="dim">Click a glowing space to move; the dashed ones are further off and are walked to step by step. Click a bright dashed outline at the edge of the land to explore. Point at anything to see what it is.</small></div>` : ''}
         ${replay ? '<small class="dim">The turn plays back step by step. The game itself has not changed.</small>' : ''}
       </div>
@@ -608,7 +625,20 @@ function draw(): void {
 
   const act = (a: Action) => { perform(a); };
   app().querySelectorAll<HTMLElement>('[data-act]').forEach((el) => (el.onclick = () => act(legal[Number(el.dataset.act)])));
-  app().querySelectorAll<HTMLElement>('[data-card]').forEach((el) => (el.onclick = () => { selectedCard = selectedCard === Number(el.dataset.card) ? null : Number(el.dataset.card); render(); }));
+  app().querySelectorAll<HTMLElement>('[data-card]').forEach((el) => (el.onclick = () => { selectedCard = selectedCard === Number(el.dataset.card) ? null : Number(el.dataset.card); picks = null; render(); }));
+  app().querySelectorAll<HTMLElement>('[data-pick]').forEach((el) => (el.onclick = () => {
+    const to = pickTargets[Number(el.dataset.pick)];
+    picks = to && to.path.length ? to : null;
+    render();
+  }));
+  app().querySelectorAll<HTMLElement>('[data-tick]').forEach((el) => (el.onclick = () => {
+    const family = el.closest<HTMLElement>('.pickset')!.dataset.family as Family;
+    const item = family === 'challenge' ? el.dataset.tick! : Number(el.dataset.tick);
+    if (ticks && ticks.family !== family) ticks = null;
+    const chosen = ticks?.family === family ? ticks.chosen : [];
+    ticks = { family, chosen: chosen.includes(item) ? chosen.filter((x) => x !== item) : [...chosen, item] };
+    render();
+  }));
   // A click on a space lists what is on it. Where a click means "move here", the right button (or the panel's own
   // Move button) does the listing instead. A click that ends a drag of the map is neither.
   const look = (k: string | null) => { inspect = k; render(replay ? null : 350); };
@@ -671,6 +701,8 @@ function perform(a: Action, heard = false): number {
   const snap = capture();
   log.push(`${before.players[pid].name}: ${text}`);
   game.act(a);
+  picks = null;
+  ticks = null;
   if (!heard) online?.local(a);
   const after = game.state;
   // Undo history is empty exactly when the action just taken was irreversible.
@@ -905,6 +937,8 @@ function show(g: Game): void {
   if (replayTimer) clearTimeout(replayTimer);
   game = g;
   inspect = null;
+  picks = null;
+  ticks = null;
   ais = {};
   viewer = null;
   tutorial = null;

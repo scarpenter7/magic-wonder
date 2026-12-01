@@ -522,4 +522,41 @@ describe('UI', () => {
     document.querySelector('#map polygon.maybe')!.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 10, clientY: 10 }));
     expect(document.getElementById('tip')!.textContent).toContain('Room for a map tile');
   });
+  it('offers a card with many ways to play it one decision at a time', async () => {
+    const ui = await import('../src/ui/main');
+    const click = (el: Element | null | undefined) => el!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    // Deal hands until Improvisation, which has more ways to be played than any other basic card, is in one.
+    let card: Element | null = null;
+    for (let seed = 1; seed < 40 && !card; seed++) {
+      ui.startGame([{ name: 'Sam', hero: 'Tovak', controller: 'human' }, { name: 'Ann', hero: 'Goldyx', controller: 'human' }], seed, 2);
+      for (let i = 0; i < 12; i++) {
+        const next = document.getElementById('ready') ?? (/tactic/i.test(document.querySelector('.turn')?.textContent ?? '') ? document.querySelector('[data-act]') : null);
+        if (!next) break;
+        click(next);
+      }
+      card = document.querySelector('.hand .card[data-cardid="improvisation"]:not(.dead)');
+    }
+    expect(card).not.toBeNull();
+    click(card);
+    const buttons = () => [...document.querySelectorAll('.choices button')].map((b) => b.textContent!.trim());
+    expect(buttons().length).toBeLessThanOrEqual(6);
+    expect(buttons()).toContain('Basic ▸');
+    click([...document.querySelectorAll('.choices button.branch')].find((b) => b.textContent!.startsWith('Basic')));
+    expect(document.querySelector('.choices .crumbs')!.textContent).toContain('Basic');
+    expect(document.querySelector('.choices .ask')!.textContent).toBe('Discard');
+    const discards = document.querySelectorAll('.choices button.branch').length;
+    expect(discards).toBeGreaterThanOrEqual(2);
+    click(document.querySelector('.choices button.branch'));
+    // The last step holds the actions themselves; taking one plays the card.
+    const last = [...document.querySelectorAll('.choices button[data-act]')];
+    expect(last.map((b) => b.textContent)).toEqual(['Move 3', 'Influence 3']);
+    click(document.querySelector('.choices .back'));
+    expect(document.querySelectorAll('.choices button.branch').length).toBe(discards);
+    click(document.querySelector('.choices button.branch'));
+    const hand = document.querySelectorAll('.hand .card').length;
+    click(document.querySelector('.choices button[data-act]'));
+    expect(document.querySelectorAll('.hand .card').length).toBe(hand - 2);
+    expect(document.querySelector<HTMLElement>('[data-watch$="-move"]')!.dataset.v).toBe('3');
+    expect(document.querySelector('.choices')).toBeNull();
+  });
 });
