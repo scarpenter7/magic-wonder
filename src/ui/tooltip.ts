@@ -12,9 +12,9 @@ import { GLOSSARY, kw } from './glossary';
  * something else shows that instead, except while the pointer is heading for the tip, when it waits a moment
  * in case it is only passing over on the way.
  *
- * A term's definition goes towards a corner of the map (or of the screen), where it covers least, stacking
- * down from the corner as more are followed; the word it explains stays lit while it is up. Only when no corner
- * has room does it sit beside the tip it came from.
+ * While the map is on screen, every tip is shown in a corner of the map panel: the bottom right one, unless the
+ * thing explained lies under it. A definition followed from a tip stacks on that tip, and the word it explains
+ * stays lit while it is up. Without the map (the first screen, the encyclopedia) a tip sits beside its thing.
  *
  * A card marked `data-peek` (cards in hand and in a pile being looked through) is only magnified while the
  * pointer is on it: the big card goes the moment the pointer leaves, and never stays.
@@ -30,7 +30,7 @@ let last: { x: number; y: number; touch: boolean } | null = null;
 let lastTarget: Element | null = null;
 
 /** While the pointer heads for a tip, how long it must rest on something else before that is shown instead. */
-const DWELL_MS = 300;
+const DWELL_MS = 220;
 /** How long the pointer must rest on a tip for it to stay put. Until then it lets the pointer through to what is under it. */
 const HOLD_MS = 250;
 
@@ -71,8 +71,8 @@ interface Layer {
   /** How far the pointer was from the tip last time, to tell whether it is heading there. */
   dist: number;
   holdTimer: ReturnType<typeof setTimeout> | null;
-  /** Set when the tip was put in a corner: which side of the map it keeps to. */
-  docked: 'left' | 'right' | null;
+  /** Set when the tip was put in a corner of the map panel: which one. */
+  docked: Corner | null;
 }
 const stack: Layer[] = [];
 let pending: { level: number; anchor: Element; timer: ReturnType<typeof setTimeout> } | null = null;
@@ -119,10 +119,8 @@ function open(level: number, anchor: Element, x: number, y: number): void {
   box.style.display = 'flex';
   const layer: Layer = { anchor, box, held: false, dist: Infinity, holdTimer: null, docked: null };
   stack.push(layer);
-  if (anchor.hasAttribute('data-kw')) {
-    anchor.classList.add('tip-src');
-    layer.docked = dock(level);
-  }
+  if (anchor.hasAttribute('data-kw')) anchor.classList.add('tip-src');
+  layer.docked = dock(level);
   if (!layer.docked) place(box, level, anchor, x, y);
   layer.dist = distance(box, x, y);
 }
@@ -140,79 +138,69 @@ const clamp = (v: number, size: number, max: number) => Math.max(6, Math.min(max
 type Box = { left: number; top: number; right: number; bottom: number };
 const overlaps = (a: Box, b: Box): boolean => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
-/** The space definitions are tucked into the corners of: the map, when it is on screen, else the whole window. */
-function region(): Box {
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
-  const map = document.getElementById('encyclopedia') ? null : document.querySelector('.mapwrap');
-  const r = map?.getBoundingClientRect();
-  return r && r.width > 260 && r.height > 200 ? { left: Math.max(0, r.left), top: Math.max(0, r.top), right: Math.min(vw, r.right), bottom: Math.min(vh, r.bottom) } : { left: 0, top: 0, right: vw, bottom: vh };
+type Corner = 'br' | 'bl' | 'tr' | 'tl';
+
+/** The map panel, whose corners the tips are shown in; null when it is not on screen or something covers it. */
+function region(): Box | null {
+  if (document.getElementById('encyclopedia')) return null;
+  const r = document.querySelector('.mapwrap')?.getBoundingClientRect();
+  if (!r || r.width < 260 || r.height < 160) return null;
+  return { left: Math.max(0, r.left), top: Math.max(0, r.top), right: Math.min(window.innerWidth, r.right), bottom: Math.min(window.innerHeight, r.bottom) };
 }
 
 /**
- * Put a definition in a corner: below the definition it was followed from if there is room, else in a fresh column
- * beside that one. The first goes to the map's edge on the side away from what it explains, as near a corner as
- * it can: it starts at the top (then the bottom) corner and slides along the edge past anything in its way. Failing
- * the map's edges, the window's are tried. Nothing it belongs to is covered: not the word, not the tips before it,
- * not the open space panel.
+ * Put a tip in a corner of the map panel. The first tip goes to the bottom right corner; only when the thing it
+ * explains lies under that corner (or the open space panel does) is another corner used: bottom left, then the top
+ * ones. A definition followed from a tip stacks on the tip it came from, away from the corner (above a tip at the
+ * bottom); when the stack reaches the far edge of the map, a new column starts beside it. Tips already up never
+ * move, so the word being pointed at stays under the pointer.
  */
-function dock(level: number): 'left' | 'right' | null {
+function dock(level: number): Corner | null {
   const { box, anchor } = stack[level];
   const w = box.offsetWidth;
   const h = box.offsetHeight;
-  if (!w || !h) return null;
+  const R = region();
+  if (!R || !w || !h) return null;
   const vw = window.innerWidth;
   const vh = window.innerHeight;
   const pad = 8;
   const gap = 8;
-  const avoid: Box[] = [anchor.getBoundingClientRect(), ...stack.slice(0, level).map((l) => l.box.getBoundingClientRect())];
-  const panel = document.querySelector('.inspect');
-  if (panel) avoid.push(panel.getBoundingClientRect());
-  const free = (b: Box): boolean => b.left >= 4 && b.top >= 4 && b.right <= vw - 4 && b.bottom <= vh - 4 && !avoid.some((a) => overlaps(a, b));
-  const put = (b: Box, side: 'left' | 'right'): 'left' | 'right' => {
-    box.style.left = `${b.left}px`;
-    box.style.top = `${b.top}px`;
-    return side;
+  const put = (left: number, top: number, corner: Corner): Corner => {
+    box.style.left = `${left}px`;
+    box.style.top = `${top}px`;
+    return corner;
   };
-  /** Along one edge of a region, from one end: the first free place, sliding past whatever is in the way. */
-  const along = (R: Box, side: 'left' | 'right', from: 'top' | 'bottom', x?: number): Box | null => {
-    const left = x ?? (side === 'right' ? R.right - pad - w : R.left + pad);
-    let top = from === 'top' ? R.top + pad : R.bottom - pad - h;
-    for (let n = 0; n < 16; n++) {
-      if (top < R.top + pad - 1 || top + h > R.bottom - pad + 1) return null;
-      const b = { left, top, right: left + w, bottom: top + h };
-      if (left < 4 || b.right > vw - 4) return null;
-      const hit = avoid.filter((a) => overlaps(a, b));
-      if (!hit.length) return free(b) ? b : null;
-      top = from === 'top' ? Math.max(...hit.map((a) => a.bottom)) + gap : Math.min(...hit.map((a) => a.top)) - gap - h;
-    }
-    return null;
-  };
-  const map = region();
-  const screen = { left: 0, top: 0, right: vw, bottom: vh };
   const prev = level > 0 ? stack[level - 1] : null;
-  if (prev?.docked) {
-    const p = prev.box.getBoundingClientRect();
-    const side = prev.docked;
-    const R = p.left >= map.left - 1 && p.right <= map.right + 1 ? map : screen;
-    const below = { left: side === 'right' ? p.right - w : p.left, top: p.bottom + gap, right: 0, bottom: 0 };
-    below.right = below.left + w;
-    below.bottom = below.top + h;
-    if (below.bottom <= R.bottom - pad && free(below)) return put(below, side);
-    const column = along(R, side, 'top', side === 'right' ? p.left - gap - w : p.right + gap);
-    if (column) return put(column, side);
-  }
-  const ref = prev ? prev.box.getBoundingClientRect() : anchor.getBoundingClientRect();
-  const away: 'left' | 'right' = (ref.left + ref.right) / 2 < (map.left + map.right) / 2 ? 'right' : 'left';
-  const sides = [away, away === 'right' ? 'left' : 'right'] as const;
-  for (const R of [map, screen]) {
-    for (const side of sides) {
-      for (const from of ['top', 'bottom'] as const) {
-        const b = along(R, side, from);
-        if (b) return put(b, side);
-      }
+  if (!prev) {
+    if (w > R.right - R.left - 2 * pad) return null;
+    const avoid: Box[] = [anchor.getBoundingClientRect()];
+    const panel = document.querySelector('.inspect');
+    if (panel) avoid.push(panel.getBoundingClientRect());
+    const at = (corner: Corner): [number, number] => [
+      corner[1] === 'r' ? R.right - pad - w : R.left + pad,
+      // A tip taller than the map keeps its corner and runs past the far edge, as far as the window allows.
+      corner[0] === 'b' ? Math.max(4, R.bottom - pad - h) : Math.min(R.top + pad, Math.max(4, vh - 4 - h)),
+    ];
+    for (const corner of ['br', 'bl', 'tr', 'tl'] as Corner[]) {
+      const [left, top] = at(corner);
+      if (!avoid.some((a) => a.right > a.left && overlaps(a, { left, top, right: left + w, bottom: top + h }))) return put(left, top, corner);
     }
+    return put(...at('br'), 'br');
   }
+  const corner = prev.docked;
+  if (!corner) return null;
+  const p = prev.box.getBoundingClientRect();
+  const right = corner[1] === 'r';
+  const bottom = corner[0] === 'b';
+  // On the tip it came from, in the same column.
+  const left = right ? p.right - w : p.left;
+  const top = bottom ? p.top - gap - h : p.bottom + gap;
+  if (left >= 4 && left + w <= vw - 4 && (bottom ? top >= Math.max(4, R.top + pad) : top + h <= Math.min(vh - 4, R.bottom - pad))) return put(left, top, corner);
+  // No room left in the column: a new one beside every tip that is up, starting from the corner's edge again.
+  const boxes = stack.slice(0, level).map((l) => l.box.getBoundingClientRect());
+  const colLeft = right ? Math.min(...boxes.map((b) => b.left)) - gap - w : Math.max(...boxes.map((b) => b.right)) + gap;
+  const colTop = bottom ? Math.max(4, R.bottom - pad - h) : Math.min(R.top + pad, Math.max(4, vh - 4 - h));
+  if (colLeft >= 4 && colLeft + w <= vw - 4) return put(colLeft, colTop, corner);
   return null;
 }
 
