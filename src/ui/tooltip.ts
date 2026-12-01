@@ -1,4 +1,4 @@
-import { GLOSSARY, pickTerms, termsIn } from './glossary';
+import { GLOSSARY, TOKEN_TERMS, pickTerms, termsIn } from './glossary';
 
 /**
  * Hover help. Anything on the page can carry a tip:
@@ -27,6 +27,20 @@ export function tip(html: string): string {
 }
 
 const termBox = (key: string): string => `<div class="tipbox term"><b>${GLOSSARY[key].name}</b>${GLOSSARY[key].text}</div>`;
+
+/**
+ * The definitions to show beside a tip that uses these terms. A tip is not given the definition of the thing it
+ * is itself about. And where a definition speaks of a kind of enemy token ("one brown monster"), that kind is
+ * defined too: a newcomer cannot be expected to know the colours.
+ */
+function withTokens(keys: string[], title = ''): string[] {
+  const about = title.trim().toLowerCase();
+  const own = (k: string): boolean => !!about && GLOSSARY[k].name.toLowerCase().replace(/ \(.*$/, '') === about;
+  const out = pickTerms(keys).filter((k) => !own(k));
+  const texts = [...out.map((k) => GLOSSARY[k].text), ...keys.filter(own).map((k) => GLOSSARY[k].text)];
+  for (const text of texts) for (const k of termsIn(text, 40)) if (TOKEN_TERMS.has(k) && !out.includes(k) && !own(k) && out.length < 15) out.push(k);
+  return out;
+}
 /** The definitions beside a tip, side by side in as many columns as it takes to keep them on the screen. */
 const termBoxes = (terms: string[]): string =>
   (terms.length ? `<div class="tipterms c${terms.length <= 4 ? 1 : terms.length <= 10 ? 2 : 3}">${terms.map(termBox).join('')}</div>` : '');
@@ -35,16 +49,17 @@ function contentFor(el: Element): string | null {
   const host = el.closest('[data-kw], [data-tip], [data-terms]');
   if (!host) return null;
   const key = host.getAttribute('data-kw');
-  if (key && GLOSSARY[key]) return termBox(key);
+  // A single term pointed at: its definition, and that of any kind of enemy token it speaks of.
+  if (key && GLOSSARY[key]) return [key, ...withTokens([key]).filter((k) => k !== key)].map(termBox).join('');
   const id = host.getAttribute('data-tip');
   if (id !== null) {
     const html = registry.get(id);
     if (!html) return null;
     // Definitions are offered for the terms the panel itself has marked.
-    const terms = pickTerms([...html.matchAll(/data-kw="(\w+)"/g)].map((m) => m[1]));
+    const terms = withTokens([...html.matchAll(/data-kw="(\w+)"/g)].map((m) => m[1]), html.match(/class="ttitle">([^<]*)</)?.[1]);
     return `<div class="tipmain${html.includes('class="face') ? ' bare' : ''}">${html}</div>${termBoxes(terms)}`;
   }
-  const terms = pickTerms(termsIn(host.textContent ?? '', 12));
+  const terms = withTokens(termsIn(host.textContent ?? '', 12));
   return terms.length ? termBoxes(terms) : null;
 }
 

@@ -3,7 +3,7 @@ import { animationsOn, announce, canAnimate, capture, play, setAnimations } from
 import { artDefs, crystalSvg, dieSvg, effectIcon, enemyToken, hexArt, iconSvg, manaColor, shieldMark, siteArt } from './art';
 import { cardFace, enemyCard, skillTip, unitFace, unitNotes } from './cards';
 import { heroPiece, heroPortrait, heroStanding } from './figures';
-import { CITY_INFO, GROUP_INFO, SITE_INFO, TERRAIN_INFO, kw } from './glossary';
+import { CITY_INFO, GROUP_INFO, GROUP_NAME, SITE_INFO, TERRAIN_INFO, kw } from './glossary';
 import { growthArt, siteFillsSpace } from './painted';
 import { THEMES, applyTheme, setTheme, theme } from './theme';
 import { TUTORIAL, tutorialGame } from './tutorial';
@@ -125,14 +125,14 @@ function enemyRow(id: string): string {
 }
 
 const hiddenTip = (id: string): string =>
-  `<b class="ttitle">Face-down defender</b>${line(kw(GROUP_INFO[ENEMY[id].group]))}${line(kw('Turned face up when a hero stands next to it by day, or when it is attacked.'))}`;
+  `<b class="ttitle">Face-down enemy token</b>${line(kw(GROUP_INFO[ENEMY[id].group]))}${line(kw(`Which one it is stays hidden. ${ENEMY[id].group === 'dungeon' ? 'It is turned face up when a hero enters to fight it.' : ENEMY[id].group === 'city' ? 'It is turned face up when a hero stands next to the city.' : 'It is turned face up when a hero stands next to it by day, or assaults it.'}`))}`;
 
 function ruinText(h: Hex): string {
   const token = h.ruin!.revealed ? RUIN[h.ruin!.token] : null;
   if (!token) return 'A face-down ruins token: turned over at the next Day, or when a hero enters.';
   return token.kind === 'altar'
     ? `Altar: pay 3 ${token.color} mana here for 7 Fame.`
-    : `Guarded by ${token.enemies.map((g) => ({ orc: 'an orc', keep: 'a keep defender', mageTower: 'a mage', dungeon: 'a monster', city: 'a city defender', draconum: 'a Draconum' })[g]).join(' and ')}. Reward: ${token.rewards.join(' and ')}.`;
+    : `Guarded by ${token.enemies.map((g) => ({ orc: 'an orc', keep: 'a keep defender', mageTower: 'a mage tower defender', dungeon: 'a brown monster', city: 'a city defender', draconum: 'a Draconum' })[g]).join(' and ')}. Reward: ${token.rewards.join(' and ')}.`;
 }
 
 /** Everything known about one map space. */
@@ -153,7 +153,7 @@ function hexTip(s: GameState, h: Hex): string {
   const shields = Object.entries(h.shields ?? {}).filter(([, n]) => n > 0);
   if (shields.length) out += line(`Shields: ${shields.map(([id, n]) => `${esc(s.players[Number(id)].name)} ${n}`).join(', ')}`);
   if (h.enemy) out += enemyRow(h.enemy);
-  for (const g of h.garrison ?? []) out += g.revealed ? enemyRow(g.enemyId) : `<div class="trow">${tokenPic(g.enemyId, 28, false)}<span>Face-down defender</span></div>`;
+  for (const g of h.garrison ?? []) out += g.revealed ? enemyRow(g.enemyId) : `<div class="trow">${tokenPic(g.enemyId, 28, false)}<span>${kw(`Face-down ${GROUP_NAME[ENEMY[g.enemyId].group]}`)}</span></div>`;
   const here = s.players.filter((p) => p.q === h.q && p.r === h.r);
   if (here.length) out += line(`Here: ${here.map((p) => `<b>${esc(p.name)}</b>`).join(', ')}`);
   out += line(cost === null ? 'Cannot be entered.' : kw(`Entering costs ${cost} Move right now.`), 'dim');
@@ -196,7 +196,7 @@ function hexPanel(s: GameState, legal: Action[]): string {
     const def = ENEMY[g.enemyId];
     rows.push(g.revealed
       ? row(tokenPic(g.enemyId, 40), esc(def.name), `${h.enemy === g.enemyId && !h.site ? 'Rampaging · ' : ''}${def.attack ? `Attack ${ELEMENT[def.attack.element]}${def.attack.value}` : 'Summons'} · Armor ${def.armor} · Fame ${def.fame}`, enemyCard(g.enemyId))
-      : row(tokenPic(g.enemyId, 40, false), 'Face-down defender', 'Unknown until revealed', hiddenTip(g.enemyId)));
+      : row(tokenPic(g.enemyId, 40, false), `Face-down ${GROUP_NAME[ENEMY[g.enemyId].group]}`, 'Which one stays hidden until it is revealed', hiddenTip(g.enemyId), GROUP_INFO[ENEMY[g.enemyId].group]));
   }
   for (const p of s.players.filter((x) => x.q === h.q && x.r === h.r)) {
     rows.push(row(heroPortrait(p.hero, HERO_COLOR[p.id], 40), esc(p.name), `Hero · Level ${p.level} · Fame ${p.fame}${p.id === pid ? ' · their turn' : ''}`, heroTip(s, p)));

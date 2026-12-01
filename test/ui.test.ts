@@ -377,7 +377,7 @@ describe('UI', () => {
     const word = panel()!.querySelector('.itext .kw');
     if (word) {
       word.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 10, clientY: 10 }));
-      expect(document.querySelectorAll('#tip .tipbox.term').length).toBe(1);
+      expect(document.querySelectorAll('#tip .tipbox.term').length).toBeGreaterThanOrEqual(1);
     }
     // Esc, the cross, or a second click on the space puts it away.
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
