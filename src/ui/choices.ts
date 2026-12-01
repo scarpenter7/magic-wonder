@@ -4,6 +4,7 @@
 
 import { CARDS, ENEMY, SKILL, UNIT, applyAction, currentPlayerId, type Action, type GameState, type Op, type Player } from '../engine';
 import { MODE, actionText, cap, esc, opText, payText } from './text';
+import { kw } from './glossary';
 
 export interface Leaf { a: Action; index: number; text: string; path: string[]; /** Taking it cannot be undone. */ fixed?: boolean }
 
@@ -55,7 +56,21 @@ export function decisionPath(a: Action, s: GameState): string[] {
         const rest = { ...p, hand: p.hand.filter((_, i) => i !== a.handIndex) };
         // "Pay mana of a colour for the effect of that colour": what one wants is decided first, then how to pay for it.
         const card = CARDS[p.hand[a.handIndex]];
-        const effect = a.mode === 'basic' ? card.basic : a.mode === 'strong' ? card.strong : null;
+        let effect = a.mode === 'basic' ? card.basic : a.mode === 'strong' ? card.strong : null;
+        // A Unit borrowed from the offer (Call to Arms): what it should do is asked before what that is paid with.
+        const borrowed = a.ops.findIndex((o) => o.op === 'using' && o.kind === 'unit');
+        if (borrowed >= 0) return [MODE[a.mode], ...steps(a.ops.slice(0, borrowed + 1), s, rest), ...ability(a.ops.slice(borrowed + 1), s, rest)];
+        // A Spell cast from the offer (Magic Talent) is read by its own effect from there on.
+        const cast = a.ops.find((o): o is Extract<Op, { op: 'using' }> => o.op === 'using' && o.kind === 'spell');
+        if (cast) {
+          effect = cast.strong ? CARDS[cast.id].strong : CARDS[cast.id].basic;
+        }
+        // Several cards given up in one play (Sword of Justice): one answer names them all.
+        if (effect?.kind === 'swordDiscard') {
+          const given = a.ops.filter((o): o is Extract<Op, { op: 'discard' }> => o.op === 'discard').map((o) => CARDS[rest.hand[o.handIndex]]?.name ?? 'a card').reverse();
+          const after = steps(a.ops.filter((o) => o.op !== 'discard'), s, rest);
+          return [MODE[a.mode], given.length ? `discard ${given.join(' and ')}` : 'discard nothing', ...after];
+        }
         // The same for Crystallize: the colour of the crystal first, then the mana of that colour to make it from.
         const bought = effect?.kind === 'payFor' || (effect?.kind === 'crystallize' && !effect.free);
         const price = bought ? a.ops.map((o) => o.op).lastIndexOf('pay') : -1;
@@ -94,7 +109,7 @@ export function decisionPath(a: Action, s: GameState): string[] {
  */
 export function distinct(leaves: Leaf[], s: GameState): Leaf[] {
   const after = new Map<Leaf, string>();
-  const state = (l: Leaf): string => { if (!after.has(l)) { let out = `? ${l.index}`; try { out = JSON.stringify(applyAction(s, l.a).state); } catch { /* not an action for now */ } after.set(l, out); } return after.get(l)!; };
+  const state = (l: Leaf): string => { if (!after.has(l)) { let out = `? ${l.index}`; try { out = JSON.stringify(applyAction(s, l.a, true).state); } catch { /* not an action for now */ } after.set(l, out); } return after.get(l)!; };
   const seen = new Map<string, Leaf[]>();
   return leaves.filter((l) => {
     const key = [...l.path].sort().join('\u0001');
@@ -196,7 +211,7 @@ export function treeView(given: Leaf[], picks: string[], heading: string, first 
   // A decision with only one answer is taken for the player and shown as part of the way so far.
   while (leaves.length > 1 && leaves.every((l) => l.path.length > depth + 1 && l.path[depth] === leaves[0].path[depth])) trail.push(leaves[0].path[depth++]);
   const longest = Math.max(...leaves.map((l) => l.path.length));
-  const button = (l: Leaf, text: string) => `<button data-act="${l.index}" data-terms${l.a.type === 'endTurn' ? ' class="primary"' : ''}>${esc(text)}${l.fixed ? LOCK : ''}</button>`;
+  const button = (l: Leaf, text: string) => `<button data-act="${l.index}" data-terms${l.a.type === 'endTurn' || l.a.type === 'finishTurn' ? ' class="primary"' : ''}>${kw(text)}${l.fixed ? LOCK : ''}</button>`;
   // An answer that leaves nothing more to decide, with what it brings: "Green token → green crystal" under a
   // question, "take a Wound, Attack 9" where the answer is the first part of one effect.
   // A payment that follows with no choice in it is put in brackets: "Blue crystal (pay blue Source die)".
@@ -226,7 +241,7 @@ export function treeView(given: Leaf[], picks: string[], heading: string, first 
     const brings = leaves.map((l) => l.path.slice(depth + 1).join(', '));
     const same = depth > 0 && leaves.length > 1 && brings[0] !== '' && brings.every((b) => b === brings[0]);
     buttons = leaves.map((l) => leafButton(l, q ? (same ? cap(q.ask ? q.short(next(l)) : next(l)) : settled(q.ask ? q.short(next(l)) : next(l), l, depth, !!q.ask)) : l.text)).join('');
-    if (same) buttons += `<span class="then" data-terms>→ ${esc(brings[0])}</span>`;
+    if (same) buttons += `<span class="then" data-terms>→ ${kw(brings[0])}</span>`;
   } else {
     // "discard Stamina", "discard Promise": the common word becomes the question.
     const q = question([...groups.keys()]);
@@ -237,7 +252,7 @@ export function treeView(given: Leaf[], picks: string[], heading: string, first 
         buttons += leafButton(group[0], depth === 0 ? group[0].text : settled(short(label), group[0], depth, !!ask));
       } else {
         targets.push([...trail, label]);
-        buttons += `<button class="branch" data-pick="${first + targets.length - 1}" data-terms title="${group.length} ways">${esc(short(label))}${group.every((l) => l.fixed) ? LOCK : ''} <span class="more">▸</span></button>`;
+        buttons += `<button class="branch" data-pick="${first + targets.length - 1}" data-terms title="${group.length} ways">${kw(short(label))}${group.every((l) => l.fixed) ? LOCK : ''} <span class="more">▸</span></button>`;
       }
     }
   }
@@ -287,5 +302,5 @@ export function setView(family: Family, leaves: Leaf[], chosen: (string | number
   const none = !picked.length ? { rethink: 'Tick the cards to swap', meditate: 'Tick the cards to swap', manaSearch: 'Tick the dice to re-roll', attack: 'Tick at least one enemy', challenge: 'Tick at least one enemy' }[family]
     : { rethink: 'That many cannot be swapped', meditate: 'That many cannot be swapped', manaSearch: 'Those cannot be re-rolled together', attack: 'Not enough Attack for these together', challenge: 'These cannot be fought together' }[family];
   return `<div class="pickset" data-family="${family}"><span class="ask">${title}</span>${items.map((item) => `<button class="tick${picked.includes(item) ? ' on' : ''}" data-tick="${esc(String(item))}">${picked.includes(item) ? '☑' : '☐'} ${esc(name(item))}</button>`).join('')}
-    ${match ? `<button class="primary" data-act="${match.index}" data-terms>${esc(match.text)}${match.fixed ? LOCK : ''}</button>` : `<button disabled>${none}</button>`}</div>`;
+    ${match ? `<button class="primary" data-act="${match.index}" data-terms>${kw(match.text)}${match.fixed ? LOCK : ''}</button>` : `<button disabled>${none}</button>`}</div>`;
 }

@@ -1,6 +1,6 @@
 /**
- * Hero skills, transcribed from the skill description cards and reworded. Data only for now:
- * nothing here is wired into the rules yet.
+ * Hero skills, transcribed from the skill description cards and reworded. This is the text shown to players;
+ * what each Skill does in play is in `playable.ts` (SKILL_EFFECTS).
  */
 export interface SkillDef {
   id: string;
@@ -61,7 +61,7 @@ export const SKILLS: SkillDef[] = [
   S('Goldyx', 'Green Crystal Craft', 'round', 'Gain a blue crystal and a green mana token.'),
   S('Goldyx', 'Red Crystal Craft', 'round', 'Gain a blue crystal and a red mana token.'),
   S('Goldyx', 'Glittering Fortune', 'turn', 'During interaction: Influence 1 for each different colour of crystal in the Inventory. Usable only for that interaction.'),
-  // Braevalar is an expansion hero, recorded for later.
+  // Braevalar, from the expansions.
   S('Braevalar', 'Elemental Resistance', 'turn', 'Ignore the next 2 damage assigned to the hero from one Fire or Ice attack, or 1 damage from any other attack.'),
   S('Braevalar', 'Feral Allies', 'turn', 'Attack 1, or reduce one enemy attack by 1. Exploring always costs 1 Move less.'),
   S('Braevalar', 'Thunderstorm', 'round', 'Gain a green or blue mana token and a green or white mana token.'),
@@ -73,7 +73,7 @@ export const SKILLS: SkillDef[] = [
   S('Braevalar', 'Regenerate', 'turn', 'Pay one mana of any colour to throw away a Wound from hand. Also draw a card if the mana was green, you have the lowest Fame (not tied), or you are playing solo.'),
   S('Braevalar', "Nature's Vengeance", 'round', 'Reduce one enemy attack by 1 and give that enemy Cumbersome this turn. Until your next turn, every other enemy\'s attack is 1 higher in the Block phase.', true),
 
-  // Krang is an expansion hero, recorded for later.
+  // Krang, from the expansions.
   S('Krang', 'Spirit Guides', 'turn', 'Move 1, and optionally +1 to a Block of any type in the Block phase.'),
   S('Krang', 'Battle Hardened', 'turn', 'Ignore the next 2 damage assigned to the hero from one physical attack, or 1 damage from a non-physical one.'),
   S('Krang', 'Battle Frenzy', 'turn', 'Attack 2. May be flipped for Attack 4 instead this turn; it flips back after a turn spent resting.'),
@@ -85,7 +85,7 @@ export const SKILLS: SkillDef[] = [
   S('Krang', 'Curse', 'turn', 'Reduce one enemy attack by 1, or one enemy\'s Armor by 1 (minimum 1). Not on a fortified enemy in the Ranged and Siege phase.'),
   S('Krang', 'Mana Suppression', 'round', 'Until your next turn, each player\'s first use of basic mana on their turn costs one extra mana of that colour, placed on this skill. On your next turn gain a crystal matching one of those tokens, or any colour if there are none.', true),
 
-  // Wolfhawk is an expansion hero, recorded for later.
+  // Wolfhawk, from the expansions.
   S('Wolfhawk', 'Refreshing Bath', 'round', 'Outside combat: Heal 1 and gain a blue crystal.'),
   S('Wolfhawk', 'Refreshing Breeze', 'round', 'Outside combat: Heal 1 and gain a white crystal.'),
   S('Wolfhawk', 'Hawk Eyes', 'turn', 'Move 1. Also, at night exploring costs 1 Move less, and by day garrisons of fortified sites can be revealed from 2 spaces away.'),

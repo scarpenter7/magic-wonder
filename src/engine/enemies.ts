@@ -1,6 +1,7 @@
 export type Element = 'physical' | 'fire' | 'ice' | 'coldFire';
 export type EnemyGroup = 'orc' | 'keep' | 'mageTower' | 'dungeon' | 'city' | 'draconum';
-export type EnemyAbility = 'fortified' | 'swift' | 'brutal' | 'poison' | 'paralyze' | 'summon';
+/** Cumbersome is on no token of the base game: Nature's Vengeance gives it to an enemy for a fight. */
+export type EnemyAbility = 'fortified' | 'swift' | 'brutal' | 'poison' | 'paralyze' | 'summon' | 'cumbersome';
 
 export interface EnemyDef {
   id: string;

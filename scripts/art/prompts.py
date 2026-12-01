@@ -135,18 +135,33 @@ READY = [
         'diplomacy': 'envoys feasting together under banners', 'mana-storm': 'a storm cloud raining crystals', 'learning': 'a scholar studying tomes in a library',
         'crushing-bolt': 'a boulder wreathed in green magic smashing a wall', 'refreshing-walk': 'a cloaked wanderer on a forest path as green light mends his wounds', 'path-finding': 'a cloaked ranger reading a parchment map at a mountain pass',
         'regeneration': 'wounds closing under green light', 'in-need': 'a healer rushing to a fallen soldier', 'ambush': 'archers hidden in undergrowth above a road',
+        'into-the-heat': 'a commander charging into flames with soldiers rallying behind',
+        'maximal-effect': 'a mage pouring all his power into one blast',
+        'magic-talent': 'an apprentice levitating spell scrolls',
+        'training': 'a knight drilling a recruit with wooden swords in a castle courtyard',
     }, 'The third rung: cards a hero earns by levelling up. The prompts are kept lean: the subject carries the picture, and the Basic Actions are held down so these read as stronger.'),
     ('Spell cards', 'card', '16:9', SPELL, {
         'fireball': 'a fireball exploding over a battlefield', 'flame-wall': 'a wall of flame rising before charging enemies', 'burning-shield': 'a warrior behind a shield of fire',
         'demolish': 'a castle wall shattering under a spell', 'snowstorm': 'a blizzard summoned by a mage', 'mana-bolt': 'a bolt of blue energy', 'chill': 'a warrior frozen in a block of ice',
         'expose': "a beam of light revealing an enemy's weakness", 'whirlwind': 'a whirlwind lifting a knight', 'tremor': 'the earth splitting under a fortress',
         'restoration': 'a healing light over a wounded army',
+        'space-bending': 'a mage stepping through a fold in space between two hills',
+        'wings-of-wind': 'a cloaked wanderer soaring over the land on wings of wind',
+        'call-to-arms': 'a war banner summoning spectral soldiers to a hero',
+        'underground-travel': 'a hero walking through a tunnel opening in the earth',
+        'meditation': 'a mage meditating cross-legged as runes orbit around',
     }, 'The top rung. The prompts are kept lean here too: the Spell itself is the spectacle, lit by its own magic.'),
     ('Artifact cards', 'card', '16:9', ARTIFACT, {
         'ruby-ring': 'a hand wearing a gold ring set with a deep red ruby', 'sapphire-ring': 'a hand wearing a silver ring set with a deep blue sapphire', 'diamond-ring': 'a hand wearing a platinum ring set with a diamond',
         'emerald-ring': 'a hand wearing a gold ring set with a green emerald', 'horn-of-wrath': 'a carved war horn glowing red held in two hands', 'golden-grail': 'a golden grail filled with light held up in two hands',
         'endless-bag-of-gold': 'a hand tipping gold coins from a small leather bag onto a wooden table', 'endless-gem-pouch': 'a hand pouring coloured gems from a small velvet pouch into an open palm', 'amulet-of-the-sun': 'a golden sun amulet on a chain lying in an open palm',
         'amulet-of-darkness': 'a black moon amulet with a violet glow on a chain lying in an open palm',
+        'banner-of-glory': 'a standard-bearer holding up a gold and white war banner on its pole',
+        'banner-of-fear': 'a standard-bearer holding up a tattered black war banner with a skull emblem on its pole',
+        'banner-of-protection': 'a standard-bearer holding up a blue and silver war banner with a shield emblem on its pole',
+        'banner-of-courage': 'a standard-bearer holding up a red war banner with a lion emblem on its pole',
+        'sword-of-justice': 'a silver longsword with a golden hilt shaped like a pair of scales held upright in a gauntleted hand',
+        'book-of-wisdom': 'a leather tome with a glowing eye on its cover held in two hands',
     }),
     ('Terrain', 'terrain', '1:1', 'top-down view of {}, game map terrain filling the whole frame, no horizon', {
         'plains': 'lush green meadow grass', 'hills': 'rolling grassy hills with rocky outcrops', 'forest': 'a dense pine and oak forest canopy', 'wasteland': 'cracked barren earth with dead trees and bones',
@@ -167,32 +182,12 @@ READY = [
 # ------------------------------------------------------------------ part 2: cards in the box that cannot be played yet
 
 LATER = [
-    ('Advanced Action cards not yet in play', 'card', '16:9', ADVANCED, {
-        'into-the-heat': 'a commander charging into flames with soldiers rallying behind',
-        'maximal-effect': 'a mage pouring all his power into one blast',
-        'magic-talent': 'an apprentice levitating spell scrolls',
-        'training': 'a knight drilling a recruit with wooden swords in a castle courtyard',
-    }),
     ('Spell cards not yet in play', 'card', '16:9', SPELL, {
-        'space-bending': 'a mage stepping through a fold in space between two hills',
-        'wings-of-wind': 'a cloaked wanderer soaring over the land on wings of wind',
-        'call-to-arms': 'a war banner summoning spectral soldiers to a hero',
-        'underground-travel': 'a hero walking through a tunnel opening in the earth',
-        'meditation': 'a mage meditating cross-legged as runes orbit around',
         'mana-meltdown': 'mana crystals cracking and melting into light',
         'mana-claim': 'a spectral hand seizing a blue crystal from a stone well',
         'mind-read': "a mage drawing thoughts like smoke from a rival's head",
         'energy-flow': 'streams of green energy flowing from one band of warriors to another',
-    }, 'The last four are the base game\'s interactive Spells, which only matter with rival players. '
-       'The game\'s card list does not have them yet; they are here so the set of twenty is complete.'),
-    ('Artifact cards not yet in play', 'card', '16:9', ARTIFACT, {
-        'banner-of-glory': 'a standard-bearer holding up a gold and white war banner on its pole',
-        'banner-of-fear': 'a standard-bearer holding up a tattered black war banner with a skull emblem on its pole',
-        'banner-of-protection': 'a standard-bearer holding up a blue and silver war banner with a shield emblem on its pole',
-        'banner-of-courage': 'a standard-bearer holding up a red war banner with a lion emblem on its pole',
-        'sword-of-justice': 'a silver longsword with a golden hilt shaped like a pair of scales held upright in a gauntleted hand',
-        'book-of-wisdom': 'a leather tome with a glowing eye on its cover held in two hands',
-    }),
+    }, 'The base game\'s four interactive Spells, which only matter with rival players. They are the last cards in the box that the game cannot play yet.'),
 ]
 
 # ------------------------------------------------------------------ part 3: on screen today, drawn by the game itself
@@ -478,6 +473,11 @@ wanted = {
     'token': set(re.findall(r"'(\w+)'", re.search(r'export type EnemyGroup =(.*?);', src('enemies.ts')).group(1))),
     'shield': set(re.findall(r"'(\w+)'", re.search(r'HEROES = \[(.*?)\]', content).group(1))),
 }
+in_play = set(re.findall(r"id: '([a-z-]+)'", content)) | {'wound'} | {slug(n) for n in re.findall(r"\b(?:A|S|R|ring)\('([^']+)'", playable)}
+waiting = sorted(in_play & set().union(*[set(sec[4]) for sec in LATER]))
+if waiting:
+    print('IN PLAY NOW, BUT STILL LISTED AS NOT YET IN PLAY (move to Part 1):', ', '.join(waiting))
+    sys.exit(1)
 missing = {g: sorted(w - have.get(g, set())) for g, w in wanted.items() if w - have.get(g, set())}
 if missing:
     print('NO PROMPT YET FOR:')

@@ -1,5 +1,11 @@
 import type { Element, EnemyAbility, EnemyGroup } from './enemies';
 
+/**
+ * The newest content set. 1: before every Skill and card was in. 2: all of them in, some with their main effect
+ * only. 3: every card and Skill whole.
+ */
+export const RULES = 3;
+
 export type BasicColor = 'red' | 'blue' | 'green' | 'white';
 export type ManaColor = BasicColor | 'gold' | 'black';
 export const BASIC_COLORS: BasicColor[] = ['red', 'blue', 'green', 'white'];
@@ -33,7 +39,7 @@ export type Effect =
   | { kind: 'takeWound' }
   | { kind: 'specialToken'; color: 'gold' | 'black' }
   /** Gain this many mana tokens of any basic colours. */
-  | { kind: 'tokens'; count: number }
+  | { kind: 'tokens'; count: number; /** Gold and black too. */ any?: boolean }
   | { kind: 'crystalOwned' }
   | { kind: 'terrain'; set?: Partial<Record<Terrain, number>>; reduce?: { terrains: Terrain[]; by: number; min: number } }
   /** Pay one mana of any basic colour; the effect depends on the colour paid. */
@@ -41,7 +47,7 @@ export type Effect =
   | { kind: 'readyUnit'; maxLevel: number }
   | { kind: 'healUnit' }
   /** Affect one enemy in the current fight. */
-  | { kind: 'enemy'; noAttack?: boolean; attack?: number; armor?: number; fortifiedArmor?: number; armorPerResistance?: boolean; loseFort?: boolean; loseRes?: boolean; destroy?: boolean; unfortifiedOnly?: boolean }
+  | { kind: 'enemy'; noAttack?: boolean; attack?: number; armor?: number; fortifiedArmor?: number; armorPerResistance?: boolean; loseFort?: boolean; loseRes?: boolean; destroy?: boolean; unfortifiedOnly?: boolean; loseResist?: 'physical' | 'fire' | 'ice' }
   | { kind: 'enemies'; armor?: number; fortifiedArmor?: number; loseFort?: boolean; loseRes?: boolean; ignoreSiteFort?: boolean }
   | { kind: 'influencePerWound'; base: number; per: number }
   /** An attack or block that grows by `bonus` for each enemy faced. */
@@ -75,8 +81,97 @@ export type Effect =
   | { kind: 'terrainChoice'; by: number; min: number }
   | { kind: 'noRecruit' }
   /** The next card played sideways is worth more. */
-  | { kind: 'sideways'; value: number; advancedValue?: number; noDiceValue?: number }
-  | { kind: 'heal'; amount: number; forest?: number; optional?: boolean }
+  | { kind: 'sideways'; value: number; advancedValue?: number; noDiceValue?: number; color?: BasicColor; colorValue?: number; /** +1 for each Command token with no Unit. */ perEmptyCommand?: boolean }
+  | { kind: 'heal'; amount: number; forest?: number; optional?: boolean; /** Golden Grail: Fame for each point spent, or a card drawn for each Wound healed from hand this turn. */ fame?: boolean; draw?: boolean }
+  // ---- Skills added with rules 2.
+  /** Power of Pain: one Wound is played sideways, for this much. */
+  | { kind: 'woundSideways'; value: number }
+  /** Invocation: discard a Wound for red or black mana, or another card for white or green. */
+  | { kind: 'invocation' }
+  /** Polarization: one mana becomes its opposite colour. */
+  | { kind: 'polarize' }
+  /** Healing Ritual: up to two Wounds leave the hand; one of them goes to the nearest hero. */
+  | { kind: 'healingRitual' }
+  /** Mana Exploit: a mana token; rivals are Wounded for using other colours. */
+  | { kind: 'manaExploit' }
+  /** Leadership: the next Unit activated blocks, attacks or shoots harder. */
+  | { kind: 'unitBoost'; block: number; attack: number; ranged: number }
+  /** A Skill that is never used: it simply holds (Bonds of Loyalty). */
+  | { kind: 'passive' }
+  /** Prayer of Weather. */
+  | { kind: 'weather' }
+  /** A move through the air or under the ground: over what lies between, to a safe space, provoking nobody. */
+  | { kind: 'flight'; max: number; cost: 'perSpace' | 'free' | 'skill'; avoid?: Terrain[]; assault?: boolean }
+  | { kind: 'sourceFreeze' }
+  /** Ignore some of the next damage the hero is assigned, by the element of the attack. */
+  | { kind: 'shrug'; amounts: Record<Element, number> }
+  | { kind: 'shapeshift' }
+  | { kind: 'vengeance' }
+  | { kind: 'puppet' }
+  | { kind: 'chaos' }
+  | { kind: 'manaSuppression' }
+  /** Deadly Aim: the next card that attacks gives more. */
+  | { kind: 'cardAttackBonus'; ranged: number; melee: number }
+  | { kind: 'knowPrey' }
+  | { kind: 'duel' }
+  // ---- Cards added with rules 2.
+  /** Into the Heat: Units fight harder this combat and take no damage. */
+  | { kind: 'unitsBoost'; amount: number }
+  /** Maximal Effect: another Action card's effect several times over; that card is thrown away. */
+  | { kind: 'multiply'; strong: boolean; times: number }
+  /** Magic Talent: discard a card to cast a Spell of its colour from the offer. */
+  | { kind: 'offerSpell' }
+  /** Take a card from an offer: paid for with mana of its colour, or with an Action card of its colour thrown away. */
+  | { kind: 'gainFromOffer'; which: 'spells' | 'advanced'; cost: 'mana' | 'action'; to: 'hand' | 'discard'; crystal?: boolean }
+  | { kind: 'spaceBending' }
+  | { kind: 'timeBending' }
+  /** Wings of Night: one enemy does not attack; more of them for Move left over from before the fight. */
+  | { kind: 'wingsOfNight' }
+  | { kind: 'offerUnitAbility' }
+  | { kind: 'freeRecruit' }
+  /** Meditation: two cards from the discard pile go back on the deck, and two more are drawn at end of turn. */
+  | { kind: 'meditation'; choose: boolean }
+  /** A Banner is given to a Unit to carry. */
+  | { kind: 'banner'; card: string }
+  | { kind: 'gloryAll' }
+  | { kind: 'enemiesNoAttack'; max: number }
+  | { kind: 'shedWounds' }
+  | { kind: 'readyAll' }
+  /** Sword of Justice: discard cards for Attack 3 each, or double physical attacks; Fame for each enemy felled. */
+  | { kind: 'swordDiscard'; amount: number }
+  | { kind: 'swordStrong' }
+  // ---- Second clauses, whole since rules 3.
+  /** Steady Tempo: at end of turn the card goes back on or under the deck. */
+  | { kind: 'tempo'; card: string; where: 'top' | 'bottom' }
+  | { kind: 'crystalsReturn' }
+  /** Agility: Move, which in a fight this turn can be spent as Attack (and, two for one, as Ranged Attack). */
+  | { kind: 'agility'; amount: number; ranged: boolean }
+  /** Pay a mana to cross lakes at this cost for the turn. */
+  | { kind: 'lakes'; color: BasicColor; cost: number }
+  /** Diplomacy: Influence, which this turn can be used as Block of one of these elements. */
+  | { kind: 'diplomacy'; amount: number; elements: Element[] }
+  | { kind: 'manaStorm' }
+  /** Learning: once this turn, an Advanced Action from the offer for Influence. */
+  | { kind: 'learning'; cost: number; to: 'hand' | 'discard' }
+  /** Ambush: more from the first card that attacks or blocks this turn, whichever comes first. */
+  | { kind: 'ambush'; attack: number; block: number }
+  /** Ready spent Units worth up to so many levels. */
+  | { kind: 'readyLevels'; levels: number; forest?: number }
+  /** A Ring thrown away: endless mana of its colour and black, and Fame for each Spell of that colour cast. */
+  | { kind: 'endless'; color: BasicColor }
+  /** Horn of Wrath: Siege Attack, with up to `extra` more at the risk of a Wound each. */
+  | { kind: 'horn'; amount: number; extra: number }
+  | { kind: 'daySight' }
+  | { kind: 'blackAnytime' }
+  /** Altem Mages: every attack this combat is Cold Fire, or counts as Siege too. */
+  | { kind: 'attacksBecome'; what: 'coldFire' | 'siege' }
+  | { kind: 'howl' }
+  /** A Skill turns itself face down until something turns it back. */
+  | { kind: 'flipSelf'; skill: string }
+  | { kind: 'ignoreReputation'; skill: string }
+  | { kind: 'beguile' }
+  /** Forked Lightning: a Ranged Cold Fire Attack 1 against each of up to so many enemies. */
+  | { kind: 'forked'; max: number }
   | { kind: 'draw'; amount: number }
   | { kind: 'reputation'; amount: number }
   | { kind: 'gainToken'; colors: BasicColor[] }
@@ -119,7 +214,7 @@ export type Op =
   | { op: 'move'; n: number }
   | { op: 'influence'; n: number }
   | { op: 'draw'; n: number }
-  | { op: 'heal'; n: number }
+  | { op: 'heal'; n: number; fame?: true }
   | { op: 'reputation'; n: number }
   | { op: 'token'; color: BasicColor }
   | { op: 'crystal'; color: BasicColor }
@@ -137,7 +232,11 @@ export type Op =
   | { op: 'terrain'; set?: Partial<Record<Terrain, number>>; reduce?: { terrains: Terrain[]; by: number; min: number } }
   | { op: 'readyUnit'; unit: number }
   | { op: 'healUnit'; unit: number }
-  | { op: 'enemy'; target: number; noAttack?: boolean; attack?: number; armor?: number; loseFort?: boolean; loseRes?: boolean; destroy?: boolean }
+  | { op: 'enemy'; target: number; noAttack?: boolean; attack?: number; armor?: number; loseFort?: boolean; loseRes?: boolean; destroy?: boolean;
+      /** Know Your Prey: one ability or resistance is ignored, or the attack loses an element. Nature's Vengeance: it becomes Cumbersome. */
+      loseAbility?: EnemyAbility; loseResist?: 'physical' | 'fire' | 'ice'; element?: Element; cumbersome?: boolean;
+      /** The Armor lost stands for an attack of that size on this enemy alone (Forked Lightning). */
+      strike?: true }
   | { op: 'enemies'; armor?: number; fortifiedArmor?: number; loseFort?: boolean; loseRes?: boolean; ignoreSiteFort?: boolean }
   | { op: 'fame'; n: number }
   | { op: 'rollWound' }
@@ -154,7 +253,68 @@ export type Op =
   | { op: 'recruitDiscount'; amount: number; reputation: number }
   | { op: 'terrainOnce'; by: number; min: number }
   | { op: 'noRecruit' }
-  | { op: 'sideways'; value: number; advancedValue?: number; noDiceValue?: number };
+  | { op: 'sideways'; value: number; advancedValue?: number; noDiceValue?: number; color?: BasicColor; colorValue?: number }
+  // ---- rules 2
+  /** A Wound leaves the hand for the table, as a card played sideways. */
+  | { op: 'playWound' }
+  /** One mana is spent and a token of another colour takes its place. */
+  | { op: 'polarize'; payment: Payment; to: ManaColor }
+  | { op: 'healingRitual'; n: number; to: number | null }
+  | { op: 'manaExploit'; color: BasicColor | 'black' }
+  | { op: 'unitBoost'; block: number; attack: number; ranged: number }
+  | { op: 'weather' }
+  | { op: 'flight'; max: number; cost: 'perSpace' | 'free' | 'skill'; avoid?: Terrain[]; assault?: boolean }
+  | { op: 'sourceFreeze' }
+  | { op: 'shrug'; amounts: Record<Element, number> }
+  /** Shapeshift is made ready; `shifted` marks the card that uses it. */
+  | { op: 'shapeshift' }
+  | { op: 'shifted' }
+  | { op: 'vengeance' }
+  | { op: 'puppetKeep'; enemy: string }
+  | { op: 'puppetUse'; enemy: string }
+  | { op: 'chaos'; to: ManaColor }
+  | { op: 'manaSuppression' }
+  | { op: 'cardAttackBonus'; ranged: number; melee: number }
+  | { op: 'duel'; target: number }
+  | { op: 'unitsBoost'; n: number }
+  | { op: 'takeOffer'; which: 'spells' | 'advanced'; index: number; to: 'hand' | 'discard' }
+  | { op: 'spaceBending' }
+  | { op: 'timeBending' }
+  /** Move left over from before the fight is spent. */
+  | { op: 'combatMove'; n: number }
+  | { op: 'recruitFree'; index: number; disband?: number; bonds?: true }
+  /** Names the Spell or Unit in an offer that the steps after it belong to. */
+  | { op: 'using'; kind: 'spell' | 'unit'; id: string; /** The Spell's strong effect. */ strong?: true }
+  | { op: 'undiscard'; card: string; where: 'top' | 'bottom' }
+  | { op: 'undiscardRandom'; n: number; where: 'top' | 'bottom' }
+  | { op: 'handBonus'; n: number }
+  | { op: 'banner'; unit: number; card: string }
+  | { op: 'bannerFlip'; unit: number }
+  | { op: 'gloryAll' }
+  | { op: 'shedWounds' }
+  | { op: 'famePerEnemy' }
+  | { op: 'justice' }
+  // ---- rules 3
+  | { op: 'tempo'; card: string; where: 'top' | 'bottom' }
+  | { op: 'crystalsReturn' }
+  | { op: 'agility'; ranged: boolean }
+  /** Move gathered during a fight (Agility). */
+  | { op: 'moveInCombat'; n: number }
+  | { op: 'diplomacy'; element: Element }
+  | { op: 'manaStorm' }
+  | { op: 'learning'; cost: number; to: 'hand' | 'discard' }
+  | { op: 'ambush'; attack: number; block: number }
+  | { op: 'endless'; color: BasicColor }
+  | { op: 'rollWounds'; n: number }
+  | { op: 'healDraw' }
+  | { op: 'daySight' }
+  | { op: 'blackAnytime' }
+  | { op: 'attacksBecome'; what: 'coldFire' | 'siege' }
+  | { op: 'howl' }
+  | { op: 'flip'; skill: string }
+  /** `action`: turning it back is the turn's action (Shamanic Ritual). */
+  | { op: 'unflip'; skill: string; action?: true }
+  | { op: 'ignoreReputation' };
 
 export type AttackKind = 'melee' | 'ranged' | 'siege';
 
@@ -165,7 +325,14 @@ export type Action =
   | { type: 'playCard'; handIndex: number; mode: PlayMode; ops: Op[] }
   /** Standard Rest: discard one non-Wound card and do nothing else this turn. */
   | { type: 'rest'; handIndex: number }
-  | { type: 'move'; q: number; r: number }
+  /** `fly`: through the air or under the ground (Flight, Wings of Wind, Underground Travel), not on foot. */
+  | { type: 'move'; q: number; r: number; fly?: true }
+  /** Spend every Move point gathered in the Block phase on a Cumbersome enemy: its attack drops by as much. */
+  | { type: 'cumber'; target: number }
+  /** Agility: spend the Move kept for this fight as Attack, one for one, or as Ranged Attack, two for one. */
+  | { type: 'agility'; to: 'melee' | 'ranged' }
+  /** Diplomacy: spend the Influence kept for this fight as Block. */
+  | { type: 'parley' }
   | { type: 'explore'; i: number; j: number }
   /** Slow Recovery: with only Wounds in hand, discard one of them. */
   | { type: 'slowRecovery' }
@@ -192,12 +359,12 @@ export type Action =
   /** Savage Harvesting: discard a card just after moving for a crystal of its colour. */
   | { type: 'harvest'; handIndex: number }
   /** Recruit from the Unit offer, disbanding a Unit first when at the command limit. */
-  | { type: 'recruit'; index: number; disband?: number }
-  | { type: 'buy'; item: 'spell' | 'advancedAction' | 'artifact'; index?: number; payment?: Payment }
+  | { type: 'recruit'; index: number; disband?: number; /** Under Bonds of Loyalty: 5 cheaper, and never disbanded. */ bonds?: true }
+  | { type: 'buy'; item: 'spell' | 'advancedAction' | 'artifact'; index?: number; payment?: Payment; /** The extra mana owed under Mana Suppression. */ tax?: Payment; /** Bought with Learning, wherever the hero stands. */ learn?: true }
   /** Take unblocked damage on a Unit (index), or -1 for the hero to take the rest. */
   | { type: 'assignDamage'; to: number }
   /** End-of-turn pick: a reward card or Unit, or a level-up Skill with its Advanced Action. -1 passes. */
-  | { type: 'claim'; index: number; skill?: string; disband?: number }
+  | { type: 'claim'; index: number; skill?: string; disband?: number; bonds?: true }
   // Tactic decisions and abilities.
   | { type: 'rethink'; handIndices: number[] }
   | { type: 'stealDie'; index: number }
@@ -208,7 +375,9 @@ export type Action =
   | { type: 'meditate'; handIndices: number[] }
   | { type: 'sparingPower'; choice: 'stash' | 'take' }
   | { type: 'announceEndOfRound' }
-  | { type: 'endTurn' };
+  | { type: 'endTurn' }
+  /** After the end-of-turn choices: draw up and pass the turn. */
+  | { type: 'finishTurn' };
 
 export interface Die {
   color: ManaColor;
@@ -327,15 +496,73 @@ export interface Player {
   /** Fame and Reputation gained for each Unit recruited this turn. */
   recruitFame: number;
   recruitReputation: number;
-  sidewaysBoost: { value: number; advancedValue?: number; noDiceValue?: number } | null;
+  sidewaysBoost: { value: number; advancedValue?: number; noDiceValue?: number; color?: BasicColor; colorValue?: number } | null;
   /** No Source dice for the rest of this turn. */
   diceLocked: boolean;
   goldAnytime: boolean;
-  skills: { id: string; flipped: boolean; usedThisTurn: boolean }[];
+  skills: PlayerSkill[];
   skillDeck: string[];
+  // ---- rules 2. Per turn, cleared at its end, unless said otherwise.
+  /** Wounds taken into hand or discard pile this turn (Banner of Protection throws them away). */
+  woundsThisTurn: number;
+  /** Leadership waiting for the next Unit to be activated. */
+  unitBoost: { block: number; attack: number; ranged: number } | null;
+  /** A flight still to be made. */
+  flight: { max: number; cost: 'perSpace' | 'free' | 'skill'; avoid?: Terrain[]; assault?: boolean } | null;
+  shapeshift: boolean;
+  /** Deadly Aim waiting for the next card that attacks. */
+  cardAttackBonus: { ranged: number; melee: number } | null;
+  /** Enemy tokens kept by Puppet Master. Lasting. */
+  puppets: string[];
+  /** Enemy tokens defeated this turn. */
+  defeated: string[];
+  gloryAll: boolean;
+  shedWounds: boolean;
+  /** Fame for each enemy defeated this turn (Sword of Justice). */
+  famePerEnemy: number;
+  spaceBending: boolean;
+  timeBending: boolean;
+  /** Cards set aside until the end of the Round (Time Bending). */
+  setAside: string[];
+  /** Cards drawn over the hand limit at the end of this turn (Meditation). */
+  handBonus: number;
+  /** Mana Suppression: 0 nothing paid yet, 1 the extra mana is owed, 2 settled for this turn. */
+  taxState: 0 | 1 | 2;
+  /** Crystals owed at the start of a turn, each a choice among some colours (Source Freeze, Mana Suppression). */
+  crystalChoices: BasicColor[][];
+  // ---- rules 3. Per turn.
+  /** Cards that go back to the deck at end of turn (Steady Tempo). */
+  tempo: { card: string; where: 'top' | 'bottom' }[];
+  crystalsReturn: boolean;
+  spentCrystals: Record<BasicColor, number>;
+  agility: { ranged: boolean } | null;
+  /** Diplomacy: the element Influence blocks with this turn. */
+  diplomacy: Element | null;
+  /** Mana Storm: gold and black dice stand for any basic colour. */
+  stormDice: boolean;
+  learning: { cost: number; to: 'hand' | 'discard' } | null;
+  ambush: { attack: number; block: number } | null;
+  /** Colours of endless mana (a Ring thrown away); black comes with any of them. */
+  endless: BasicColor[];
+  /** Healing points left that pay Fame as they are spent (Golden Grail). */
+  healFame: number;
+  healDraw: boolean;
+  daySight: boolean;
+  blackAnytime: boolean;
+  ignoreReputation: boolean;
   /** End-of-turn choices still to make. */
   pending: PendingChoice[];
   actionsTaken: number;
+}
+
+export interface PlayerSkill {
+  id: string;
+  flipped: boolean;
+  usedThisTurn: boolean;
+  /** Master of Chaos: the colour its marker points at. */
+  chaos?: ManaColor;
+  /** Master of Chaos: not used last turn, so the marker may be turned once for nothing. */
+  idle?: boolean;
 }
 
 export interface PlayerUnit {
@@ -345,6 +572,13 @@ export interface PlayerUnit {
   wounds: number;
   /** Already took damage in the current combat. */
   damaged: boolean;
+  /** The Banner this Unit carries (a card id), and whether its once-a-Round use is spent. */
+  banner?: string;
+  bannerUsed?: boolean;
+  /** Recruited under Bonds of Loyalty. */
+  bonded?: boolean;
+  /** Attacked or blocked this turn (Banner of Glory pays Fame once for each Unit). */
+  fought?: boolean;
 }
 
 export type PendingChoice =
@@ -376,6 +610,10 @@ export interface CombatEnemy {
   loseRes: boolean;
   /** Its unblocked damage has been assigned. */
   dealt: boolean;
+  /** Abilities and resistances it is treated as not having, and a changed attack element (rules 2). */
+  lostAbilities?: EnemyAbility[];
+  lostResists?: ('physical' | 'fire' | 'ice')[];
+  element?: Element;
 }
 
 export type Pool = Record<Element, number>;
@@ -405,9 +643,46 @@ export interface Combat {
   noUnits: boolean;
   /** The unblocked attack currently being assigned. */
   damage: { enemy: number; remaining: number } | null;
+  // ---- rules 2
+  /** Added to every Unit's Attack and Block this combat (Into the Heat). */
+  unitBonus: number;
+  unitsNoDamage: boolean;
+  /** Damage the hero ignores from the next attack that reaches them, one entry per Skill used. */
+  shrugs: Record<Element, number>[];
+  /** Dueling: the enemy duelled, and whether a Unit has had any part in the fight. */
+  duel: number | null;
+  unitsInvolved: boolean;
+  /** Sword of Justice: physical attack points count double in the Attack phase. */
+  doublePhysical: boolean;
+  /** Move the hero had left when the fight began. */
+  moveLeft: number;
+  /** Added to every attack when it is blocked (a rival's Nature's Vengeance). */
+  blockPenalty: number;
+  // ---- rules 3
+  /** Influence the hero had left when the fight began (Diplomacy turns it into Block). */
+  influenceLeft: number;
+  allColdFire: boolean;
+  allSiege: boolean;
+}
+
+/** Interactive Skills lying in the centre of the table: each lasts until its owner's next turn. */
+export interface Center {
+  /** Mana Exploit: who used it, the colour that is safe, and the colours each rival has already been Wounded for. */
+  exploit: { owner: number; color: ManaColor; hit: Record<number, ManaColor[]> } | null;
+  /** Prayer of Weather, Source Freeze and Nature's Vengeance: the player who used it. */
+  weather: number | null;
+  freeze: number | null;
+  vengeance: number | null;
+  /** Mana Suppression: its owner and the mana others have had to leave on it. */
+  suppression: { owner: number; tokens: BasicColor[] } | null;
+  /** Wolf's Howl: the others' Units attack and block for 1 less. */
+  howl: number | null;
 }
 
 export interface GameState {
+  /** Which set of cards and Skills the game was set up with: 1 is the set before every Skill and card was in. */
+  rules: number;
+  center: Center;
   combat: Combat | null;
   /** Face-down pile of ancient ruins tokens. */
   ruinPile: string[];
@@ -416,7 +691,12 @@ export interface GameState {
   offers: { advanced: string[]; spells: string[]; units: string[] };
   commonSkills: string[];
   /** The player whose turn is ending while they make end-of-turn choices. */
-  endOfTurn: { playerId: number; again: boolean } | null;
+  /**
+   * The end-of-turn choices (rewards, level-ups). `confirm`: every choice is made and the turn waits for
+   * `finishTurn`, so the choices can still be taken back. `refill`: offers a card was taken from, topped up
+   * from their decks only when the turn is finished (a new card turned up could not be taken back).
+   */
+  endOfTurn: { playerId: number; again: boolean; confirm?: boolean; refill?: ('advanced' | 'spells')[]; /** Time Bending: no cards are drawn. */ noDraw?: boolean } | null;
   coreRevealed: boolean;
   cityLevel: number;
   cityCount: number;
@@ -453,6 +733,8 @@ export interface PlayerSetup {
 }
 
 export interface SetupOptions {
+  /** The content set; the newest unless said otherwise. Older games are replayed with the set they began with. */
+  rules?: number;
   seed: number;
   players: PlayerSetup[];
   totalRounds?: number;

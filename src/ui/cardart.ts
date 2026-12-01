@@ -204,6 +204,22 @@ const SCENES: Record<string, Part[]> = {
   'endless-gem-pouch': [['bag', BLUE], ['gem', RED, 0.4, -13, 10], ['gem', GREEN, 0.4, 13, 11]],
   'amulet-of-the-sun': [['sun']],
   'amulet-of-darkness': [['moon'], ['star', '#fff', 0.3, 5, -2]],
+  // The cards of rules 2.
+  'into-the-heat': [['swords'], ['flame', '', 0.5, 0, 11]],
+  'maximal-effect': [['star', '#f6c63a', 1.1], ['star', '#fff', 0.38, 13, -10], ['star', '#fff', 0.38, -13, 9]],
+  'magic-talent': [['hand', '', 1, -3, 2], ['scroll', '', 0.5, 11, -9]],
+  'training': [['sword', '', 0.9, -7, 0, -20], ['book', '', 0.6, 10, 6]],
+  'space-bending': [['compass', '', 0.9, -3, 1], ['wind', '', 0.5, 12, -9]],
+  'wings-of-wind': [['wing', '', 1.1, -2, 0], ['wind', '', 0.5, 11, 9]],
+  'call-to-arms': [['horn', '', 0.9, -5, 2], ['swords', '', 0.5, 12, -8]],
+  'underground-travel': [['crack', '', 1, 0, 3], ['boot', '', 0.55, 10, -9]],
+  'meditation': [['lotus', '', 1.1]],
+  'banner-of-glory': [['shield', GOLDC], ['star', '#fff', 0.5]],
+  'banner-of-fear': [['shield', '#5a4a6a'], ['skull', '', 0.55]],
+  'banner-of-protection': [['shield', BLUE], ['shield', '#f4f8ff', 0.45]],
+  'banner-of-courage': [['shield', RED], ['heart', '#fff', 0.5]],
+  'sword-of-justice': [['sword', '#f4f8ff', 1.2], ['star', '#f6c63a', 0.34, 10, -12]],
+  'book-of-wisdom': [['book', '', 1.1, 0, 3], ['eye', GOLDC, 0.4, 0, -14]],
 };
 
 /** Whether a card has a picture of its own, not the fallback star. */

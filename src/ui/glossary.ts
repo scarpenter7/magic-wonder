@@ -75,6 +75,7 @@ export const GLOSSARY: Record<string, Term> = {
   ...SITES,
   brownToken: { name: 'Brown monster (brown enemy token)', match: 'brown(?: monsters?| (?:enemy )?tokens?| pile)?|monsters?', text: `A creature of the underground. You do not learn which one until you fight it. At a monster den one waits face down on the map and is turned up when a hero goes in; in a dungeon or spawning grounds they are drawn at random as you enter. ${kinds('dungeon')}` },
   swift: { name: 'Swift', match: 'swift', text: 'Fast attacker. Blocking it takes Block worth twice its attack.' },
+  cumbersome: { name: 'Cumbersome', match: 'cumbersome', text: 'Slow to strike. In the Block phase, Move can be spent on it: each point takes 1 off its attack.' },
   brutal: { name: 'Brutal', match: 'brutal', text: 'Hits hard. If it is not blocked, it deals twice its attack as damage.' },
   poison: { name: 'Poison', match: 'poison(?:ed|ous)?', text: 'Each Wound it gives your hero adds a second Wound to your discard pile. A Unit it wounds takes two Wounds.' },
   paralyze: { name: 'Paralyze', match: 'paraly[sz]e[sd]?', text: 'If it wounds your hero, you discard every card in hand that is not a Wound. A Unit it wounds is destroyed.' },
@@ -161,13 +162,13 @@ export function pickTerms(keys: string[], limit = 15): string[] {
 
 const escText = (s: string): string => s.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]!);
 
-/** Text made safe for the page, with every glossary term marked so it can be pointed at. */
-export function kw(text: string): string {
+/** Text made safe for the page, with every glossary term marked so it can be pointed at. `own`: a term left plain (a definition does not point at itself). */
+export function kw(text: string, own?: string): string {
   let out = '';
   let last = 0;
   for (const m of text.matchAll(FINDER)) {
     const i = m.findIndex((g, k) => k > 0 && g !== undefined);
-    out += escText(text.slice(last, m.index)) + `<span class="kw" data-kw="${KEYS[i - 1]}">${escText(m[0])}</span>`;
+    out += escText(text.slice(last, m.index)) + (KEYS[i - 1] === own ? escText(m[0]) : `<span class="kw" data-kw="${KEYS[i - 1]}">${escText(m[0])}</span>`);
     last = m.index! + m[0].length;
   }
   return out + escText(text.slice(last));

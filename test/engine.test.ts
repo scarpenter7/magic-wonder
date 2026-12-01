@@ -512,9 +512,18 @@ describe('combat', () => {
     expect(currentPlayerId(s)).toBe(id);
     const offered = s.offers.advanced[1];
     const pick = find(s, (a) => a.type === 'claim' && a.index === 1 && !!a.skill) as any;
-    s = applyAction(s, pick).state;
+    const claimed = applyAction(s, pick);
+    s = claimed.state;
     expect(s.players[id].skills.map((x) => x.id)).toEqual([pick.skill]);
     expect(s.commonSkills.length).toBe(1);
+    // The choice turns nothing new up, so it can be taken back: the offer is topped up only when the turn is finished.
+    expect(claimed.irreversible).toBe(false);
+    expect(s.offers.advanced.length).toBe(2);
+    expect(legalActions(s)).toEqual([{ type: 'finishTurn' }]);
+    const finished = applyAction(s, { type: 'finishTurn' });
+    expect(finished.irreversible).toBe(true);
+    s = finished.state;
+    expect(s.endOfTurn).toBeNull();
     expect(s.offers.advanced.length).toBe(3);
     expect([...s.players[id].hand, ...s.players[id].deck]).toContain(offered);
     const p = s.players[id];
@@ -1081,10 +1090,41 @@ describe('skills and gained cards', () => {
     const top = s.decks.artifacts.slice(-2).reverse();
     s = applyAction(s, { type: 'endTurn' }).state;
     expect(s.players[id].pending[0]).toEqual({ kind: 'artifact', options: top });
-    s = applyAction(s, { type: 'claim', index: 1 }).state;
+    const claimed = applyAction(s, { type: 'claim', index: 1 });
+    expect(claimed.irreversible).toBe(false);
+    s = claimed.state;
     expect(s.players[id].deck.at(-1)).toBe(top[1]);
     expect(s.decks.artifacts[0]).toBe(top[0]);
+    expect(s.endOfTurn).toMatchObject({ confirm: true });
+    s = applyAction(s, { type: 'finishTurn' }).state;
     expect(s.endOfTurn).toBeNull();
+  });
+
+  it('end-of-turn choices can be taken back, one by one, until the turn is finished', () => {
+    const s = intoTurns(twoPlayers());
+    const id = currentPlayerId(s)!;
+    // Two choices: a Spell, then a level-up. Its Skills are drawn as the turn ends, so neither choice turns anything up.
+    Object.assign(s.players[id], { rewards: ['spell'], fame: 3, cardsUsed: 1 });
+    const g = new Game(s);
+    g.act({ type: 'endTurn' });
+    const atChoice = JSON.stringify(g.state);
+    const spells = g.state.offers.spells.slice();
+    g.act(g.legal().find((a) => a.type === 'claim' && a.index === 0)!);
+    expect(g.state.offers.spells).toEqual(spells.slice(1));
+    expect(g.canUndo()).toBe(true);
+    g.act(g.legal().find((a) => a.type === 'claim' && !!a.skill)!);
+    expect(g.legal()).toEqual([{ type: 'finishTurn' }]);
+    expect(g.canUndo()).toBe(true);
+    g.undo();
+    g.undo();
+    expect(JSON.stringify(g.state)).toBe(atChoice);
+    // Finishing the turn tops the offer up and passes the turn; that cannot be taken back.
+    g.act(g.legal().find((a) => a.type === 'claim' && a.index === 1)!);
+    g.act(g.legal()[0]);
+    g.act({ type: 'finishTurn' });
+    expect(g.state.offers.spells.length).toBe(spells.length);
+    expect(g.canUndo()).toBe(false);
+    expect(currentPlayerId(g.state)).not.toBe(id);
   });
 });
 
@@ -1121,7 +1161,9 @@ describe('cities and scoring', () => {
     s.players[id].deck.push('fireball', 'fire-bolt', 'ruby-ring');
     const mine = scoreGame(s).find((x) => x.playerId === id)!;
     expect([mine.knowledge, mine.loot, mine.cities]).toEqual([3, 3, 7]);
-    expect(mine.titles).toBeGreaterThanOrEqual(3 + 3 + 5);
+    // Greatest Knowledge, Greatest Loot and Greatest City Conqueror, less the Greatest Beating for the Wounds of the assault.
+    expect(mine.beating).toBeLessThan(0);
+    expect(mine.titles).toBeGreaterThanOrEqual(3 + 3 + 5 - 3);
     // One turn each for both players after this one, then the game is over.
     let turns = 0;
     while (s.phase !== 'gameOver') {

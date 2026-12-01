@@ -44,14 +44,12 @@ Every component of the game, in four parts. Only Part 1 changes what you see tod
 | Part 1 | Units: Altem champions | 2 | 16:9 | `unit-NAME` |
 | Part 1 | Basic Action cards | 13 | 16:9 | `card-NAME` |
 | Part 1 | Hero cards | 10 | 16:9 | `card-NAME` |
-| Part 1 | Advanced Action cards | 24 | 16:9 | `card-NAME` |
-| Part 1 | Spell cards | 11 | 16:9 | `card-NAME` |
-| Part 1 | Artifact cards | 10 | 16:9 | `card-NAME` |
+| Part 1 | Advanced Action cards | 28 | 16:9 | `card-NAME` |
+| Part 1 | Spell cards | 16 | 16:9 | `card-NAME` |
+| Part 1 | Artifact cards | 16 | 16:9 | `card-NAME` |
 | Part 1 | Terrain | 8 | 1:1 | `terrain-NAME` |
 | Part 1 | Sites | 17 | 1:1 | `site-NAME` |
-| Part 2 | Advanced Action cards not yet in play | 4 | 16:9 | `card-NAME` |
-| Part 2 | Spell cards not yet in play | 9 | 16:9 | `card-NAME` |
-| Part 2 | Artifact cards not yet in play | 6 | 16:9 | `card-NAME` |
+| Part 2 | Spell cards not yet in play | 4 | 16:9 | `card-NAME` |
 | Part 3 | Tactic cards | 12 | 16:9 | `tactic-NAME` |
 | Part 3 | Mana | 6 | 1:1 | `mana-NAME` |
 | Part 3 | Day and Night | 2 | 1:1 | `time-NAME` |
@@ -64,7 +62,7 @@ Every component of the game, in four parts. Only Part 1 changes what you see tod
 | Part 3 | Screens | 5 | 16:9 | `screen-NAME` |
 | Part 4 | Skills, ten for each of the seven heroes | 70 | 1:1 | `skill-HERO-NAME` |
 
-149 in part 1, 19 in part 2, 70 in part 3, 70 in part 4: 308 pictures in all.
+164 in part 1, 4 in part 2, 70 in part 3, 70 in part 4: 308 pictures in all.
 
 **Left as the game draws them, on purpose:** the small symbols for Move, Attack, Block, Influence, Healing and the like, the
 numbers on tokens and cards, card frames, the Fame, level and Reputation counters, and the effects that play when something
@@ -765,7 +763,7 @@ The third rung: cards a hero earns by levelling up. The prompts are kept lean: t
 Batch prompts:
 
 ```
-{a bolt of fire streaking from a mage's hand}, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+{a bolt of fire streaking from a mage's hand, a commander charging into flames with soldiers rallying behind}, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 ```
@@ -777,7 +775,7 @@ Batch prompts:
 ```
 
 ```
-{wounds closing under green light, a healer rushing to a fallen soldier, archers hidden in undergrowth above a road}, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+{wounds closing under green light, a healer rushing to a fallen soldier, archers hidden in undergrowth above a road, a mage pouring all his power into one blast, an apprentice levitating spell scrolls, a knight drilling a recruit with wooden swords in a castle courtyard}, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -926,6 +924,30 @@ a healer rushing to a fallen soldier, medieval fantasy world, figures large in t
 archers hidden in undergrowth above a road, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
+`card-into-the-heat.png`
+
+```
+a commander charging into flames with soldiers rallying behind, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+```
+
+`card-maximal-effect.png`
+
+```
+a mage pouring all his power into one blast, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+```
+
+`card-magic-talent.png`
+
+```
+an apprentice levitating spell scrolls, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+```
+
+`card-training.png`
+
+```
+a knight drilling a recruit with wooden swords in a castle courtyard, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+```
+
 ### Spell cards
 
 Aspect ratio 16:9. Save as `card-NAME.png` (JPG and WebP also work).
@@ -939,7 +961,11 @@ Batch prompts:
 ```
 
 ```
-{a castle wall shattering under a spell, a blizzard summoned by a mage, a bolt of blue energy, a warrior frozen in a block of ice, a beam of light revealing an enemy's weakness, a whirlwind lifting a knight, the earth splitting under a fortress, a healing light over a wounded army}, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+{a castle wall shattering under a spell, a blizzard summoned by a mage, a bolt of blue energy, a warrior frozen in a block of ice, a beam of light revealing an enemy's weakness, a whirlwind lifting a knight, the earth splitting under a fortress, a healing light over a wounded army, a mage stepping through a fold in space between two hills, a cloaked wanderer soaring over the land on wings of wind}, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+```
+
+```
+{a war banner summoning spectral soldiers to a hero, a hero walking through a tunnel opening in the earth, a mage meditating cross-legged as runes orbit around}, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -1010,14 +1036,48 @@ the earth splitting under a fortress, medieval fantasy world, magic lighting the
 a healing light over a wounded army, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
+`card-space-bending.png`
+
+```
+a mage stepping through a fold in space between two hills, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+```
+
+`card-wings-of-wind.png`
+
+```
+a cloaked wanderer soaring over the land on wings of wind, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+```
+
+`card-call-to-arms.png`
+
+```
+a war banner summoning spectral soldiers to a hero, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+```
+
+`card-underground-travel.png`
+
+```
+a hero walking through a tunnel opening in the earth, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+```
+
+`card-meditation.png`
+
+```
+a mage meditating cross-legged as runes orbit around, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+```
+
 ### Artifact cards
 
 Aspect ratio 16:9. Save as `card-NAME.png` (JPG and WebP also work).
 
-Batch prompt:
+Batch prompts:
 
 ```
 {a hand wearing a gold ring set with a deep red ruby, a hand wearing a silver ring set with a deep blue sapphire, a hand wearing a platinum ring set with a diamond, a hand wearing a gold ring set with a green emerald, a carved war horn glowing red held in two hands, a golden grail filled with light held up in two hands, a hand tipping gold coins from a small leather bag onto a wooden table, a hand pouring coloured gems from a small velvet pouch into an open palm, a golden sun amulet on a chain lying in an open palm, a black moon amulet with a violet glow on a chain lying in an open palm}, true to size, close view, medieval fantasy world, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+```
+
+```
+{a standard-bearer holding up a gold and white war banner on its pole, a standard-bearer holding up a tattered black war banner with a skull emblem on its pole, a standard-bearer holding up a blue and silver war banner with a shield emblem on its pole, a standard-bearer holding up a red war banner with a lion emblem on its pole, a silver longsword with a golden hilt shaped like a pair of scales held upright in a gauntleted hand, a leather tome with a glowing eye on its cover held in two hands}, true to size, close view, medieval fantasy world, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -1080,6 +1140,42 @@ a golden sun amulet on a chain lying in an open palm, true to size, close view, 
 
 ```
 a black moon amulet with a violet glow on a chain lying in an open palm, true to size, close view, medieval fantasy world, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+```
+
+`card-banner-of-glory.png`
+
+```
+a standard-bearer holding up a gold and white war banner on its pole, true to size, close view, medieval fantasy world, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+```
+
+`card-banner-of-fear.png`
+
+```
+a standard-bearer holding up a tattered black war banner with a skull emblem on its pole, true to size, close view, medieval fantasy world, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+```
+
+`card-banner-of-protection.png`
+
+```
+a standard-bearer holding up a blue and silver war banner with a shield emblem on its pole, true to size, close view, medieval fantasy world, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+```
+
+`card-banner-of-courage.png`
+
+```
+a standard-bearer holding up a red war banner with a lion emblem on its pole, true to size, close view, medieval fantasy world, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+```
+
+`card-sword-of-justice.png`
+
+```
+a silver longsword with a golden hilt shaped like a pair of scales held upright in a gauntleted hand, true to size, close view, medieval fantasy world, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+```
+
+`card-book-of-wisdom.png`
+
+```
+a leather tome with a glowing eye on its cover held in two hands, true to size, close view, medieval fantasy world, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 ### Terrain
@@ -1268,89 +1364,19 @@ top-down three-quarter view of the burned-out shell of a walled stone monastery 
 
 These cards are in the board game's box but cannot be played in the game yet, so nothing shows them. The names follow the same pattern as the other cards; each picture needs its name added to `scripts/art/build_art.py` when its card arrives.
 
-### Advanced Action cards not yet in play
-
-Aspect ratio 16:9. Save as `card-NAME.png` (JPG and WebP also work).
-
-Batch prompts:
-
-```
-{a commander charging into flames with soldiers rallying behind}, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
-```
-
-```
-{a mage pouring all his power into one blast, an apprentice levitating spell scrolls, a knight drilling a recruit with wooden swords in a castle courtyard}, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
-```
-
-Single prompts:
-
-`card-into-the-heat.png`
-
-```
-a commander charging into flames with soldiers rallying behind, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
-```
-
-`card-maximal-effect.png`
-
-```
-a mage pouring all his power into one blast, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
-```
-
-`card-magic-talent.png`
-
-```
-an apprentice levitating spell scrolls, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
-```
-
-`card-training.png`
-
-```
-a knight drilling a recruit with wooden swords in a castle courtyard, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
-```
-
 ### Spell cards not yet in play
 
 Aspect ratio 16:9. Save as `card-NAME.png` (JPG and WebP also work).
 
-The last four are the base game's interactive Spells, which only matter with rival players. The game's card list does not have them yet; they are here so the set of twenty is complete.
+The base game's four interactive Spells, which only matter with rival players. They are the last cards in the box that the game cannot play yet.
 
 Batch prompt:
 
 ```
-{a mage stepping through a fold in space between two hills, a cloaked wanderer soaring over the land on wings of wind, a war banner summoning spectral soldiers to a hero, a hero walking through a tunnel opening in the earth, a mage meditating cross-legged as runes orbit around, mana crystals cracking and melting into light, a spectral hand seizing a blue crystal from a stone well, a mage drawing thoughts like smoke from a rival's head, streams of green energy flowing from one band of warriors to another}, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+{mana crystals cracking and melting into light, a spectral hand seizing a blue crystal from a stone well, a mage drawing thoughts like smoke from a rival's head, streams of green energy flowing from one band of warriors to another}, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 Single prompts:
-
-`card-space-bending.png`
-
-```
-a mage stepping through a fold in space between two hills, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
-```
-
-`card-wings-of-wind.png`
-
-```
-a cloaked wanderer soaring over the land on wings of wind, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
-```
-
-`card-call-to-arms.png`
-
-```
-a war banner summoning spectral soldiers to a hero, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
-```
-
-`card-underground-travel.png`
-
-```
-a hero walking through a tunnel opening in the earth, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
-```
-
-`card-meditation.png`
-
-```
-a mage meditating cross-legged as runes orbit around, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
-```
 
 `card-mana-meltdown.png`
 
@@ -1374,54 +1400,6 @@ a mage drawing thoughts like smoke from a rival's head, medieval fantasy world, 
 
 ```
 streams of green energy flowing from one band of warriors to another, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
-```
-
-### Artifact cards not yet in play
-
-Aspect ratio 16:9. Save as `card-NAME.png` (JPG and WebP also work).
-
-Batch prompt:
-
-```
-{a standard-bearer holding up a gold and white war banner on its pole, a standard-bearer holding up a tattered black war banner with a skull emblem on its pole, a standard-bearer holding up a blue and silver war banner with a shield emblem on its pole, a standard-bearer holding up a red war banner with a lion emblem on its pole, a silver longsword with a golden hilt shaped like a pair of scales held upright in a gauntleted hand, a leather tome with a glowing eye on its cover held in two hands}, true to size, close view, medieval fantasy world, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
-```
-
-Single prompts:
-
-`card-banner-of-glory.png`
-
-```
-a standard-bearer holding up a gold and white war banner on its pole, true to size, close view, medieval fantasy world, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
-```
-
-`card-banner-of-fear.png`
-
-```
-a standard-bearer holding up a tattered black war banner with a skull emblem on its pole, true to size, close view, medieval fantasy world, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
-```
-
-`card-banner-of-protection.png`
-
-```
-a standard-bearer holding up a blue and silver war banner with a shield emblem on its pole, true to size, close view, medieval fantasy world, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
-```
-
-`card-banner-of-courage.png`
-
-```
-a standard-bearer holding up a red war banner with a lion emblem on its pole, true to size, close view, medieval fantasy world, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
-```
-
-`card-sword-of-justice.png`
-
-```
-a silver longsword with a golden hilt shaped like a pair of scales held upright in a gauntleted hand, true to size, close view, medieval fantasy world, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
-```
-
-`card-book-of-wisdom.png`
-
-```
-a leather tome with a glowing eye on its cover held in two hands, true to size, close view, medieval fantasy world, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 ## Part 3: on screen today, without a place for a picture

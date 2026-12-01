@@ -89,7 +89,7 @@ function nearestGoal(state: GameState, p: Player): number {
 export function evaluate(state: GameState, pid: number): number {
   const p = state.players[pid];
   const cards = [...p.deck, ...p.hand, ...p.discard, ...p.playArea, ...p.tacticStore];
-  const count = (type: string) => cards.filter((id) => CARDS[id].type === type).length;
+  const count = (type: string) => cards.filter((id) => (type === 'wound' ? id === WOUND : CARDS[id].type === type)).length;
   const crystals = p.crystals.red + p.crystals.blue + p.crystals.green + p.crystals.white;
   let score = p.fame * 12 + p.level * 12;
   score += 12 * count('spell') + 8 * count('advanced') + 12 * count('artifact') + 8 * p.skills.length;
@@ -260,10 +260,11 @@ function playout(start: GameState, pid: number, rng: Rng, maxSteps: number, pref
     const action = follow ?? (legal.length === 1 ? legal[0] : free());
     line.push(action);
     const wasEnding = action.type === 'endTurn' || action.type === 'announceEndOfRound';
-    s = applyAction(s, action).state;
+    // The action was taken from `legal` just above: no need to list the legal actions again to check it.
+    s = applyAction(s, action, true).state;
     // Stop once the turn has truly passed (an extra turn from The Right Moment starts a new plan).
     if (wasEnding && !s.endOfTurn) break;
-    if (action.type === 'claim' && !s.endOfTurn) break;
+    if ((action.type === 'claim' || action.type === 'finishTurn') && !s.endOfTurn) break;
   }
   // A line that ran out of steps mid-fight is judged as if the fight were abandoned there.
   return { line, score: evaluate(s, pid) - (s.combat ? 15 : 0) };

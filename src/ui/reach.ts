@@ -11,6 +11,10 @@ export interface Reach {
   path: Action[];
   /** The last step starts a fight (an assault, or a provoked enemy). */
   fight: boolean;
+  /** The spaces of the rampaging enemies that the last step provokes: it passes from one space beside them to another. */
+  provokes: string[];
+  /** The last step walks into a defended place: a fight with whoever holds it. */
+  assault: boolean;
   /** Some step on the way cannot be undone: it turns something face up, or starts a fight. */
   fixed: boolean;
 }
@@ -36,10 +40,13 @@ export function reachable(s: GameState): Map<string, Reach> {
         tried++;
         let next: GameState;
         let fixed = at.fixed;
-        try { const done = applyAction(at.state, a); next = done.state; fixed ||= done.irreversible; } catch { continue; }
+        try { const done = applyAction(at.state, a, true); next = done.state; fixed ||= done.irreversible; } catch { continue; }
         const cost = start - next.players[pid].movePoints;
         const fight = !!next.combat;
-        reach.set(k, { cost, path: [...at.path, a], fight, fixed });
+        // Enemies that stand on the map and are in the fight were provoked; the rest defend the place walked into.
+        const provokes = fight ? [...new Set(next.combat!.enemies.map((e) => e.hexKey).filter((x): x is string => x !== null && x !== k))] : [];
+        const assault = fight && (!!next.combat!.site || next.combat!.enemies.some((e) => e.hexKey === null || e.hexKey === k));
+        reach.set(k, { cost, path: [...at.path, a], fight, provokes, assault, fixed });
         // A walk goes on from there only if nothing has happened that stops it.
         if (!fight && currentPlayerId(next) === pid && next.phase === 'turns') open.push({ state: next, cost, path: [...at.path, a], fixed });
       }

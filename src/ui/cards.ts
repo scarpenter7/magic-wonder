@@ -2,7 +2,7 @@ import { CARDS, ENEMY, SKILL, UNIT, UNITS, UNIT_ABILITIES, type PlayerUnit } fro
 import { crystalSvg, enemyToken, iconSvg } from './art';
 import { cardArt, unitArt } from './cardart';
 import { GROUP_INFO, kw } from './glossary';
-import { cap, effectText, esc } from './text';
+import { bannerText, cap, effectText, esc } from './text';
 
 /** The faces of cards and tokens: what a card looks like in the hand, in an offer and in a tooltip. */
 
@@ -48,12 +48,13 @@ export function unitFace(id: string, o: FaceOptions & { unit?: PlayerUnit } = {}
   const text = UNITS.find((u) => u.id === id)!.abilities;
   const say = o.terms ? kw : esc;
   const abilities = text.map((line, i) => {
-    const mana = UNIT_ABILITIES[id]?.length === text.length ? UNIT_ABILITIES[id][i].mana : undefined;
+    const ability = UNIT_ABILITIES[id]?.length === text.length ? UNIT_ABILITIES[id][i] : undefined;
+    const mana = ability?.mana ?? (ability?.black ? 'black' as const : undefined);
     return `<div class="fx">${mana ? `<span class="pay">${crystalSvg(mana, 12)}</span>` : ''}${say(line)}</div>`;
   }).join('');
   const sites = def.recruitAt.map((s) => `<svg class="art" width="15" height="15" viewBox="-24 -24 48 48"><use href="#s-${s}" x="-24" y="-24" width="48" height="48"/></svg>`).join('');
   const u = o.unit;
-  const state = u ? `${u.wounds ? `<span class="flag hurt">Wounded${u.wounds > 1 ? ' ×2' : ''}</span>` : ''}${u.spent ? '<span class="flag">Spent</span>' : ''}` : '';
+  const state = u ? `${u.wounds ? `<span class="flag hurt">Wounded${u.wounds > 1 ? ' ×2' : ''}</span>` : ''}${u.spent ? '<span class="flag">Spent</span>' : ''}${u.banner ? '<span class="flag">⚑ Banner</span>' : ''}${u.bonded ? '<span class="flag">Bonds</span>' : ''}` : '';
   const resist = def.resistances.length ? ` · resists ${def.resistances.join(', ')}` : '';
   return `<div class="face ucard ${def.elite ? 'elite' : 'regular'}${u?.spent ? ' spent' : ''}${u?.wounds ? ' hurt' : ''} ${o.cls ?? ''}" ${o.attrs ?? ''}>
     <div class="cart">${unitArt(id)}<span class="badge cost">${def.cost}</span><span class="badge lvl">${ROMAN[def.level]}</span><span class="badge arm">${iconSvg('block', 22, '#dfe6ee')}<i>${def.armor}</i></span><span class="sites">${sites}</span>${state}</div>
@@ -69,8 +70,10 @@ export function unitNotes(id: string, unit?: PlayerUnit): string {
     `Recruited at: ${def.recruitAt.map((s) => SITE_NAME[s]).join(', ')}`,
     ...(def.resistances.length ? [`Resists ${def.resistances.join(' and ')} attacks`] : []),
     ...(unit ? [unit.spent ? 'Spent until the next Round.' : 'Ready: can use one ability this Round.', ...(unit.wounds ? ['Wounded: cannot act until healed.'] : [])] : []),
+    ...(unit?.banner ? [`Carries the ${CARDS[unit.banner].name}: ${bannerText(unit.banner)}.${unit.bannerUsed ? ' Used this Round.' : ''}`] : []),
+    ...(unit?.bonded ? ['Bound by Bonds of Loyalty: it cannot be disbanded, and follows the hero where Units normally cannot go.'] : []),
   ];
-  return `<div class="tipnote">${lines.map(kw).join('<br>')}</div>`;
+  return `<div class="tipnote">${lines.map((t) => kw(t)).join('<br>')}</div>`;
 }
 
 /** Everything about one enemy token, for tooltips. A live combat enemy shows its current numbers. */
@@ -86,9 +89,9 @@ export function enemyCard(id: string, live?: { armor: number; attack: { value: n
     ${resists.length ? `<div class="tline">${kw('Resists')}: ${resists.map((r) => esc(cap(r === 'physical' ? 'physical' : r))).join(', ')}</div>` : ''}</div>`;
 }
 
-export function skillTip(id: string, flipped = false): string {
+export function skillTip(id: string, flipped = false, note = ''): string {
   const def = SKILL[id];
-  const when = def.frequency === 'turn' ? 'Once a turn' : def.frequency === 'round' ? 'Once a Round' : 'Flip to use';
-  return `<b class="ttitle">${esc(def.name)}</b><div class="tsub">${esc(def.hero)}'s Skill · ${kw(when)}${flipped ? ' · used this Round' : ''}</div><div class="tline">${kw(def.effect)}</div>`;
+  const when = id === 'norowas-bonds-of-loyalty' ? 'Always in effect' : def.frequency === 'turn' ? 'Once a turn' : def.frequency === 'round' ? 'Once a Round' : 'Flip to use';
+  return `<b class="ttitle">${esc(def.name)}</b><div class="tsub">${esc(def.hero)}'s Skill · ${kw(when)}${flipped ? ' · used this Round' : ''}</div><div class="tline">${kw(def.effect)}</div>${note ? `<div class="tline">${kw(note)}</div>` : ''}`;
 }
 
