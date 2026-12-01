@@ -35,7 +35,7 @@ h2::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg
 .topbar { grid-column: 1; grid-row: 1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: var(--panel); border: 1px solid var(--rim); border-radius: 6px; padding: 6px 12px; box-shadow: var(--frame); }
 .topbar .round { font: 700 16px var(--serif); color: #f6e2ae; } .topbar .source { color: var(--muted); margin-left: 6px; } .topbar .dice { display: flex; gap: 3px; }
 .topbar .turn { margin-left: auto; display: flex; align-items: center; gap: 6px; font: 700 15px var(--serif); color: #f6e2ae; }
-.topbar #anim { padding: 2px 9px; font-size: 12px; color: #d9c9a0; }
+.topbar #anim, .topbar #reload, .topbar #menu { padding: 2px 9px; font-size: 12px; color: #d9c9a0; }
 /* The map lies on an old chart; night dims it to moonlit blue. */
 .mapwrap { position: relative; touch-action: none; cursor: grab; grid-column: 1; grid-row: 2; overflow: hidden; min-height: 300px; border: 1px solid var(--rim); border-radius: 6px; box-shadow: inset 0 0 0 1px #000a, inset 0 0 0 3px #4d3b22, inset 0 0 70px 10px #2a1c0c, 0 6px 18px #000b;
   background: var(--grain), radial-gradient(ellipse at 45% 40%, #dccb9c, #b9a272 55%, #7d6842); }
@@ -204,3 +204,6 @@ polygon.hex.sel { stroke: #fff; stroke-width: 3.5; stroke-dasharray: none; }
 .crumbs .back { padding: 1px 8px; } .ask { font-size: 12.5px; font-weight: 700; color: #c9a45a; margin: 0 2px; white-space: nowrap; }
 button.branch .more { opacity: .65; margin-left: 2px; } button.branch { border-style: dashed; }
 .pickset { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; } .pickset .ask { flex-basis: 100%; } button.tick.on { border-color: #c9a45a; box-shadow: inset 0 0 0 1px #c9a45a; }
+
+/* A game kept from last time, on the first screen */
+.keptgame { margin: 10px 0 14px; }

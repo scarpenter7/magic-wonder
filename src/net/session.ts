@@ -54,6 +54,7 @@ export class Session {
   private seen = new Map<string, number>();
   private dirty = new Set<number>();
   private flushing = false;
+  private writing = false;
   private saving = false;
   private unsaved = false;
   private sent = new Map<string, string>();
@@ -240,6 +241,18 @@ export class Session {
     this.notify();
   }
 
+  /** Resolves once everything played so far has been saved, or after `ms` if that does not come. For a host about to leave. */
+  settled(ms = 2500): Promise<void> {
+    const until = this.now() + ms;
+    return new Promise((done) => {
+      const look = (): void => {
+        if (this.role !== 'host' || (!this.dirty.size && !this.writing && !this.saving) || this.now() >= until) done();
+        else this.wait(look, 60);
+      };
+      look();
+    });
+  }
+
   /** Remove the game and its record for everyone. */
   async end(): Promise<void> {
     if (this.role !== 'host') return;
@@ -326,11 +339,14 @@ export class Session {
       const i = Math.min(...this.dirty);
       this.dirty.delete(i);
       try {
+        this.writing = true;
         await this.net.saveChunk(this.info.id, i, this.log.slice(i * CHUNK, (i + 1) * CHUNK));
+        this.writing = false;
         if (this.saveTrouble) { this.saveTrouble = false; this.notify(); }
         // The others hear each move directly; the saved record only has to keep up, so it is written at a gentle pace.
         await new Promise<void>((done) => this.wait(done, 700));
       } catch {
+        this.writing = false;
         this.dirty.add(i);
         if (!this.saveTrouble) { this.saveTrouble = true; this.notify(); }
         this.flushing = false;

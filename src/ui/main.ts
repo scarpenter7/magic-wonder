@@ -70,9 +70,66 @@ let online: Session | null = null;
 /** The games on record in the shared store. */
 let games: GameInfo[] = [];
 let listShown = '';
+/** The online game to go back into after a reload, until it has been found. */
+let rejoin: { id: string; role: 'host' | 'guest' } | null = (() => {
+  try {
+    const was = JSON.parse(localStorage.getItem('mw-online') ?? 'null') as { id?: unknown; role?: unknown } | null;
+    return was && typeof was.id === 'string' && /^[a-z0-9]{6,24}$/.test(was.id) && (was.role === 'host' || was.role === 'guest') ? { id: was.id, role: was.role } : null;
+  } catch { return null; }
+})();
 let aiOptions = { playouts: 120, maxMs: 800 };
 const kept = (key: string): string => { try { return localStorage.getItem(key) ?? ''; } catch { return ''; } };
 let nick = kept('mw-nick');
+
+// ---------------------------------------------------------------- carrying a game across a reload
+
+/**
+ * A game played at this screen is kept in the browser as it goes, so that reloading the page, or the page being
+ * moved to a newer version, finds it where it was. An online game needs none of this: its record is the host's.
+ */
+const SAVE = 'mw-save';
+/** Set while a kept game is being put back on screen. Still set at the next load, it means doing so failed. */
+const RESTORING = 'mw-restoring';
+/** Which online game this screen was in, so that a reload goes back to it. */
+const ONLINE = 'mw-online';
+interface Kept { v: 1; state: GameState; log: string[]; ai: typeof aiOptions }
+let keptState: GameState | null = null;
+const forget = (key: string): void => { try { localStorage.removeItem(key); } catch { /* nothing kept */ } };
+
+function keepGame(): void {
+  // The tutorial is short and scripted; it is not kept, and does not push a real game out of its place.
+  if (!game || online || tutorial || game.state === keptState) return;
+  keptState = game.state;
+  if (game.state.phase === 'gameOver') return forget(SAVE);
+  const kept: Kept = { v: 1, state: game.state, log: log.slice(-60), ai: aiOptions };
+  try { localStorage.setItem(SAVE, JSON.stringify(kept)); } catch { /* storage full or unavailable: the game simply is not kept */ }
+}
+
+function keptGame(): Kept | null {
+  try {
+    const kept = JSON.parse(localStorage.getItem(SAVE) ?? 'null') as Kept | null;
+    const s = kept?.state;
+    if (!kept || kept.v !== 1 || !s || !Array.isArray(s.players) || !s.players.length || typeof s.hexes !== 'object' || !['tactics', 'turns'].includes(s.phase)) return null;
+    return kept;
+  } catch { return null; }
+}
+
+/** Put a kept game back on screen. */
+function continueGame(kept: Kept): void {
+  if (online) leaveOnline(false, false);
+  show(new Game(kept.state));
+  log = Array.isArray(kept.log) ? kept.log.map(String) : [];
+  if (kept.ai && Number.isFinite(kept.ai.playouts) && Number.isFinite(kept.ai.maxMs)) aiOptions = { playouts: kept.ai.playouts, maxMs: kept.ai.maxMs };
+  keptState = game!.state;
+  render();
+}
+
+/** Reload the page. The game is found again afterwards: from the browser if it is played here, from its host if online. */
+async function reloadPage(): Promise<void> {
+  keepGame();
+  if (online?.role === 'host') await online.settled();
+  try { location.reload(); } catch { announce('This page cannot reload itself here. Reload it from your browser: the game will still be here.', 4000); }
+}
 
 /** Who decides for this hero from where this screen sits: this screen, an AI run here, or someone elsewhere. */
 const control = (pid: number): 'local' | 'ai' | 'remote' =>
@@ -531,6 +588,7 @@ function scheduleAi(delay: number): void {
 
 function draw(): void {
   if (!game) return online ? renderLobby() : renderSetup();
+  if (!replay) keepGame();
   // A replay shows the turn as it was; otherwise the screen shows the game as it stands.
   const s = replay ? (replay.k === 0 ? replay.rec.start : replay.rec.steps[replay.k - 1].state) : game.state;
   if (!replay && s.phase === 'gameOver') return renderGameOver(s);
@@ -605,7 +663,7 @@ function draw(): void {
   const steps = replay ? replay.rec.steps.slice(0, replay.k).map((x) => x.text).reverse() : log.slice(-40).reverse();
 
   app().innerHTML = `<div class="layout${replay ? ' replaying' : ''}">
-    <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}<span class="source" data-kw="source">Source</span><span class="dice">${dice(s)}</span>${chip('map', `${s.tileStack.length} tiles left`, 'explore', '', watch('tiles', s.tileStack.length))}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn">${heroPortrait(p.hero, HERO_COLOR[p.id], 26)} ${prompt}</span>${visualsMenu()}<button id="anim" title="Turn the animations on or off">Animations: ${animationsOn() ? 'on' : 'off'}</button></div>
+    <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}<span class="source" data-kw="source">Source</span><span class="dice">${dice(s)}</span>${chip('map', `${s.tileStack.length} tiles left`, 'explore', '', watch('tiles', s.tileStack.length))}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn">${heroPortrait(p.hero, HERO_COLOR[p.id], 26)} ${prompt}</span>${visualsMenu()}<button id="anim" title="Turn the animations on or off">Animations: ${animationsOn() ? 'on' : 'off'}</button><button id="reload" title="Reload the page, for instance to get a newer version. The game carries on from where it is.">⟳ Reload</button>${online ? '' : `<button id="menu" title="${tutorial ? 'Leave the tutorial for the first screen.' : 'Back to the first screen. This game is kept, and can be continued from there.'}">Menu</button>`}</div>
     <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}<div class="mapctl"><button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, legal)}${step ? coach() : ''}</div>
     <div class="tray">${tray}</div>
     <div class="side">
@@ -657,6 +715,9 @@ function draw(): void {
   app().querySelectorAll<HTMLElement>('[data-replay]').forEach((el) => (el.onclick = () => startReplay(Number(el.dataset.replay))));
   app().querySelectorAll<HTMLElement>('[data-rp]').forEach((el) => (el.onclick = () => replayControl(el.dataset.rp!)));
   document.getElementById('anim')!.onclick = () => { setAnimations(!animationsOn()); render(replay ? null : 350); };
+  document.getElementById('reload')!.onclick = () => { void reloadPage(); };
+  const menu = document.getElementById('menu');
+  if (menu) menu.onclick = () => { keepGame(); if (aiTimer) clearTimeout(aiTimer); if (replayTimer) clearTimeout(replayTimer); replay = null; tutorial = null; game = null; render(); };
   wireVisuals();
   wireMap();
   if (step) wireCoach();
@@ -789,8 +850,8 @@ function wireCoach(): void {
 
 /** Begin the guided playthrough: one hero, a prepared position, and the coach at step one. */
 export function startTutorial(): void {
-  startGame([{ name: 'Goldyx', hero: 'Goldyx', controller: 'human' }], 5);
-  game = new Game(tutorialGame());
+  if (online) leaveOnline(false, false);
+  show(new Game(tutorialGame()));
   tutorial = { i: 0 };
   viewer = 0;
   render();
@@ -850,6 +911,7 @@ function renderGameOver(s: GameState): void {
   const rows = scores.map((x) => { const p = s.players[x.playerId]; return `<tr><td>${heroPortrait(p.hero, HERO_COLOR[p.id], 30)} ${esc(p.name)}</td><td>${x.fame}</td><td>${x.knowledge}</td><td>${x.loot}</td><td>${x.leader}</td><td>${x.conqueror}</td><td>${x.adventurer}</td><td>${x.beating}</td><td>${x.cities}</td><td>${x.titles}</td><td><b>${x.total}</b></td></tr>`; }).join('');
   const winner = s.players[scores[0].playerId];
   app().innerHTML = `<div class="setup wide">${heroStanding(winner.hero, HERO_COLOR[winner.id], 150)}<h1>${esc(winner.name)} wins</h1><table><tr><th>Hero</th><th>Fame</th><th>Knowledge</th><th>Loot</th><th>Leader</th><th>Conqueror</th><th>Adventurer</th><th>Beating</th><th>Cities</th><th>Titles</th><th>Total</th></tr>${rows}</table><p><button class="primary" id="again">New game</button></p></div>`;
+  if (!online) forget(SAVE);
   document.getElementById('again')!.onclick = () => { if (online) return leaveOnline(online.role === 'host'); game = null; render(); };
 }
 
@@ -879,15 +941,21 @@ function wireVisuals(): void {
 
 function renderSetup(): void {
   const row = (i: number, hero = HEROES[i]) => `<div class="row" data-row="${i}"><span class="fig" ${tip(heroBlurb(hero))}>${heroStanding(hero, HERO_COLOR[i], 78)}</span><input value="${i === 0 ? 'Player 1' : `Rival ${i}`}" size="12"><select class="hero">${HEROES.map((h) => `<option${h === hero ? ' selected' : ''}>${h}</option>`).join('')}</select><select class="ctl"><option value="human"${i === 0 ? ' selected' : ''}>Human</option><option value="ai"${i > 0 ? ' selected' : ''}>AI</option>${net?.mayHost() ? '<option value="remote">Online player</option>' : ''}</select></div>`;
+  const saved = keptGame();
   app().innerHTML = `<div class="setup"><h1>Magic Wonder</h1><p class="dim">A personal-use digital take on Mage Knight: competitive conquest against AI heroes, or pass-and-play on one screen.</p>
+    ${saved ? `<div class="gamerow keptgame"><div><b>Your game in progress</b><br><span class="dim">Round ${saved.state.round} of ${saved.state.totalRounds} · ${saved.state.players.map((x) => esc(x.name)).join(', ')}</span></div><div class="bar"><button class="primary" id="continue">Continue</button><button id="discard">Discard</button></div></div>` : ''}
     <div class="row">Heroes <select id="count"><option>2</option><option>3</option><option>4</option></select> Rounds <select id="rounds"><option>6</option><option>4</option><option>2</option></select> Seed <input id="seed" size="8" value="${Math.floor(Math.random() * 1e6)}"></div>
     <div class="row">AI <select id="strength"><option value="120">Quick (weaker)</option><option value="320" selected>Thoughtful (a few seconds a turn)</option></select></div>
     <div id="rows">${row(0)}${row(1)}</div><p><button class="primary" id="start">Start game</button> <button id="tutorial">Play the tutorial</button> ${visualsMenu()}</p>
-    <div class="onlinebox"><h2>Play online</h2>${!netChecked ? '<p class="dim">Looking for the other players…</p>' : !net ? '<p class="dim">Online play needs the shared page this game is hosted on. Opened on its own like this, the game is for one screen.</p>'
+    <div class="onlinebox"><h2>Play online</h2>${!netChecked ? `<p class="dim">${rejoin ? 'Going back into your online game…' : 'Looking for the other players…'}</p>` : !net ? '<p class="dim">Online play needs the shared page this game is hosted on. Opened on its own like this, the game is for one screen.</p>'
       : `<p class="dim" id="hosthint">${hostHint()}</p>
         <div class="row">Your name <input id="nick" size="14" maxlength="20" placeholder="shown to the others" value="${esc(nick)}"></div><div id="gamelist"></div>`}</div>
     ${credit()}</div>`;
   wireVisuals();
+  const go = document.getElementById('continue');
+  if (go && saved) go.onclick = () => continueGame(saved);
+  const drop = document.getElementById('discard');
+  if (drop) twice(drop, () => { forget(SAVE); keptState = null; render(); });
   listShown = '';
   drawGameList();
   const name = document.getElementById('nick') as HTMLInputElement | null;
@@ -999,6 +1067,8 @@ const hooks: Hooks = {
 function enterOnline(session: Session): void {
   online = session;
   game = null;
+  rejoin = null;
+  try { localStorage.setItem(ONLINE, JSON.stringify({ id: session.info.id, role: session.role })); } catch { /* a reload will not find its way back by itself */ }
   if (session.game) hooks.load(session.game);
   else render();
 }
@@ -1008,6 +1078,7 @@ function leaveOnline(remove = false, redraw = true): void {
   const was = online;
   online = null;
   game = null;
+  forget(ONLINE);
   if (aiTimer) clearTimeout(aiTimer);
   if (was) { if (remove) void was.end(); else was.leave(); }
   if (redraw) render();
@@ -1137,11 +1208,38 @@ void connect((globalThis as { claude?: unknown }).claude).then((found) => {
   net = found;
   netChecked = true;
   if (net) {
-    net.watchGames((list) => { games = list; if (!online) drawGameList(); });
-    net.onPeers(() => { if (!online) drawGameList(); });
+    net.watchGames((list) => { games = list; if (!online) { rejoinOnline(); drawGameList(); } });
+    net.onPeers(() => { if (!online) { rejoinOnline(); drawGameList(); } });
+    // An online game that cannot be found again within a little while is given up on.
+    if (rejoin) setTimeout(() => { if (rejoin) { rejoin = null; forget(ONLINE); if (!game && !online) render(); } }, 15000);
+  } else if (rejoin) {
+    rejoin = null;
+    forget(ONLINE);
   }
   if (!game && !online) render();
 });
 
+/** After a reload in the middle of an online game: go back into it as soon as it is seen again. */
+function rejoinOnline(): void {
+  if (!rejoin || !net || online || game) return;
+  const g = listed().find((x) => x.id === rejoin!.id);
+  if (!g) return;
+  const role = rejoin.role;
+  rejoin = null;
+  if (role === 'host' && g.host === net.key) void Session.resume(net, hooks, g).then((s) => { s.setNick(nick); if (!online && !game) enterOnline(s); else s.leave(); });
+  else enterOnline(Session.join(net, hooks, g, nick));
+}
 
-render();
+// A game that was on screen when the page was last open is put back. Should that ever fail, it is not tried twice.
+{
+  let failed = false;
+  try { failed = localStorage.getItem(RESTORING) !== null; } catch { /* no storage */ }
+  if (failed) { forget(SAVE); forget(RESTORING); }
+  const saved = failed || rejoin ? null : keptGame();
+  if (saved) {
+    try { localStorage.setItem(RESTORING, '1'); } catch { /* no storage */ }
+    try { continueGame(saved); forget(RESTORING); } catch { game = null; forget(SAVE); forget(RESTORING); render(); }
+  } else {
+    render();
+  }
+}
