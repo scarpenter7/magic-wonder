@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Magic Wonder Art Prompts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a worksheet. One sticky bar of controls, then every prompt as a row: file name, prompt, Copy. */
+:root {
+  --bg: #f2f3f8; --surface: #ffffff; --well: #eceef6; --ink: #1a2033; --muted: #59627e; --line: #d7dbe8;
+  --accent: #3346b5; --accent-ink: #ffffff;
+  --done: #1c7550; --done-bg: #e0f2e8; --wait: #8a5a06; --wait-bg: #f8ecd0;
+  --display: 'Bricolage Grotesque', 'Segoe UI', system-ui, sans-serif;
+  --body: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #11131b; --surface: #1a1d29; --well: #141722; --ink: #e7e9f3; --muted: #9ba3be; --line: #2c3146;
+    --accent: #93a0ff; --accent-ink: #0f1220;
+    --done: #72d6a6; --done-bg: #16362a; --wait: #e9be62; --wait-bg: #3a2e12;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #11131b; --surface: #1a1d29; --well: #141722; --ink: #e7e9f3; --muted: #9ba3be; --line: #2c3146;
+  --accent: #93a0ff; --accent-ink: #0f1220;
+  --done: #72d6a6; --done-bg: #16362a; --wait: #e9be62; --wait-bg: #3a2e12;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 150px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--body); }
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+
+header.top { padding: 28px 0 14px; }
+h1 { font: 700 34px/1.1 var(--display); margin: 0 0 8px; text-wrap: balance; letter-spacing: -0.01em; }
+.lede { margin: 0; max-width: 68ch; color: var(--muted); }
+.lede b { color: var(--ink); font-weight: 600; }
+
+.bar { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); padding: 10px 0; }
+.bar .wrap { display: flex; flex-direction: column; gap: 9px; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; }
+.field { display: flex; flex-direction: column; gap: 3px; flex: 1 1 260px; min-width: 0; }
+.field.small { flex: 0 1 220px; }
+.field label { font-size: 12px; font-weight: 600; color: var(--muted); }
+.field input { width: 100%; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+.field input.mono { font: 13px var(--mono); }
+.check { display: flex; gap: 6px; align-items: center; font-size: 13.5px; padding-bottom: 7px; white-space: nowrap; }
+.progress { margin-left: auto; padding-bottom: 7px; font-size: 13.5px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; display: flex; gap: 10px; align-items: center; }
+.progress b { color: var(--ink); }
+.link { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+nav.jump { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+nav.jump a { flex: none; font-size: 13px; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); text-decoration: none; white-space: nowrap; }
+nav.jump a:hover { border-color: var(--accent); color: var(--accent); }
+nav.jump a.jp { font-weight: 600; background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+main { padding: 6px 0 80px; display: flex; flex-direction: column; gap: 34px; }
+.part > .phead { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; margin: 22px 0 4px; }
+.part h2 { font: 700 24px/1.2 var(--display); margin: 0; }
+.pill { font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: var(--well); color: var(--muted); white-space: nowrap; }
+.pill.now { background: var(--done-bg); color: var(--done); }
+.pill.wait { background: var(--wait-bg); color: var(--wait); }
+.part > p { margin: 0 0 4px; max-width: 72ch; color: var(--muted); }
+.sections { display: flex; flex-direction: column; gap: 26px; margin-top: 14px; }
+
+section.sec { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.shead { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.shead h3 { font: 600 18px/1.2 var(--display); margin: 0; }
+.meta { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.shape { display: inline-block; background: var(--line); border: 1.5px solid var(--muted); border-radius: 2px; }
+.meta code { font: 12.5px var(--mono); }
+.snote { margin: 0; padding: 9px 16px; font-size: 13.5px; color: var(--muted); border-bottom: 1px solid var(--line); max-width: none; }
+.batches { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 16px; background: var(--well); border-bottom: 1px solid var(--line); font-size: 13.5px; }
+.batches span { color: var(--muted); }
+
+.row { display: grid; grid-template-columns: 210px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 11px 16px; border-bottom: 1px solid var(--line); }
+.row:last-child { border-bottom: 0; }
+.row.copied { background: linear-gradient(90deg, var(--done-bg), transparent 55%); }
+.file { text-align: left; background: none; border: 0; padding: 2px 0; cursor: pointer; font: 500 13px/1.4 var(--mono); overflow-wrap: anywhere; }
+.file:hover { color: var(--accent); }
+.file small { display: block; font: 12px var(--body); color: var(--muted); }
+.prompt { margin: 0; font: 13px/1.5 var(--mono); overflow-wrap: anywhere; white-space: pre-wrap; user-select: all; }
+.prompt .tail { color: var(--muted); }
+.copy { min-width: 96px; padding: 7px 12px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink); font-weight: 600; font-size: 13.5px; cursor: pointer; text-align: center; white-space: nowrap; }
+.copy:hover { filter: brightness(1.1); }
+.copy.ghost { background: var(--surface); color: var(--accent); min-width: 0; }
+.row.copied .copy { background: var(--surface); color: var(--done); border-color: var(--done); }
+.empty { padding: 30px 0; color: var(--muted); }
+[hidden] { display: none !important; }
+.sr { position: absolute; left: -9999px; }
+
+@media (max-width: 720px) {
+  h1 { font-size: 27px; }
+  .row { grid-template-columns: minmax(0, 1fr) auto; }
+  .row .prompt { grid-column: 1 / -1; grid-row: 2; }
+  .progress { margin-left: 0; }
+  .bar { position: static; }
+  html { scroll-padding-top: 12px; }
+}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <h1>Magic Wonder Art Prompts</h1>
+  <p class="lede">Every picture the game can use, as a prompt ready to paste into Midjourney. <b>Copy</b> takes the whole prompt, style line and aspect ratio included. Save each result under the file name on its left (click the name to copy it too). Rows you have copied stay marked on this device, so you can stop and come back.</p>
+</div></header>
+
+<div class="bar"><div class="wrap">
+  <div class="controls">
+    <div class="field">
+      <label for="suffix">Add to every prompt</label>
+      <input id="suffix" class="mono" type="text" placeholder="--sref and the link to your style reference" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="field small">
+      <label for="find">Find</label>
+      <input id="find" type="search" placeholder="dragon, card-rage, tactic…" autocomplete="off">
+    </div>
+    <label class="check" for="hide"><input id="hide" type="checkbox"> Hide copied</label>
+    <div class="progress"><span><b id="count">0</b> of <span id="total">0</span> copied</span><button class="link" id="clear" type="button">Clear marks</button></div>
+  </div>
+  <nav class="jump" id="jump" aria-label="Sections"></nav>
+</div></div>
+
+<div class="wrap"><main id="main"></main><p class="empty" id="none" hidden>No prompt matches that search.</p></div>
+<textarea class="sr" id="scratch" aria-hidden="true" tabindex="-1"></textarea>
+<div class="sr" role="status" aria-live="polite" id="say"></div>
+
+<script>
+const DATA = /*DATA*/;
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch { /* marks just will not last */ } },
+};
+let done = new Set();
+try { done = new Set(JSON.parse(store.get('mw-prompts-copied', '[]'))); } catch { done = new Set(); }
+const saveDone = () => store.set('mw-prompts-copied', JSON.stringify([...done]));
+
+const suffix = $('suffix');
+suffix.value = store.get('mw-prompts-suffix', '');
+suffix.addEventListener('input', () => { store.set('mw-prompts-suffix', suffix.value); paintTails(); });
+const withSuffix = (text) => (suffix.value.trim() ? `${text} ${suffix.value.trim()}` : text);
+
+/** Put text on the clipboard; if the browser refuses, select it so Ctrl+C finishes the job. */
+async function copyText(text, fallbackNode) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* try the older way */ }
+  try {
+    const t = $('scratch'); t.value = text; t.select();
+    if (document.execCommand('copy')) return true;
+  } catch { /* fall through */ }
+  if (fallbackNode) { const r = document.createRange(); r.selectNodeContents(fallbackNode); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+  return false;
+}
+function flash(btn, ok, rest) {
+  btn.textContent = ok ? 'Copied' : 'Press Ctrl+C';
+  $('say').textContent = ok ? 'Copied to the clipboard' : 'Copying was blocked. The prompt is selected: press Ctrl+C.';
+  clearTimeout(btn._t); btn._t = setTimeout(() => { btn.textContent = rest(); }, 1400);
+}
+
+const rows = new Map();   // file name -> { row, button }
+const label = (file) => (done.has(file) ? 'Copy again' : 'Copy');
+function mark(files) {
+  files.forEach((f) => { done.add(f); const r = rows.get(f); if (r) { r.row.classList.add('copied'); r.btn.textContent = label(f); } });
+  saveDone(); tally(); filter();
+}
+function tally() { $('count').textContent = [...rows.keys()].filter((f) => done.has(f)).length; }
+function paintTails() { document.querySelectorAll('.tail').forEach((t) => { t.textContent = suffix.value.trim() ? ` ${suffix.value.trim()}` : ''; }); }
+
+const PILL = { now: 'Shows in the game now', card: 'Waits for its card', place: 'Needs a place in the game', optional: 'Optional' };
+const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const main = $('main'), jump = $('jump');
+let total = 0;
+
+DATA.parts.forEach((part, pi) => {
+  const pid = `part-${pi + 1}`;
+  const box = el('div', 'part'); box.id = pid;
+  const head = el('div', 'phead');
+  head.append(el('h2', '', part.title), el('span', `pill ${part.status === 'now' ? 'now' : part.status === 'optional' ? '' : 'wait'}`, PILL[part.status]));
+  box.append(head, el('p', '', part.intro));
+  const a = el('a', 'jp', part.title.split(':')[0]); a.href = `#${pid}`; jump.append(a);
+  const list = el('div', 'sections');
+  part.sections.forEach((sec) => {
+    const sid = slug(sec.name);
+    const s = el('section', 'sec'); s.id = sid;
+    const ja = el('a', '', sec.name); ja.href = `#${sid}`; jump.append(ja);
+    const sh = el('div', 'shead');
+    const [w, h] = sec.ar.split(':').map(Number);
+    const shape = el('span', 'shape'); shape.style.width = `${Math.round(16 * Math.min(1, w / h))}px`; shape.style.height = `${Math.round(16 * Math.min(1, h / w))}px`;
+    const meta = el('span', 'meta'); meta.append(shape, el('span', '', `${sec.ar} · ${sec.items.length} pictures · save as`), el('code', '', `${sec.group}-NAME.png`));
+    sh.append(el('h3', '', sec.name), meta);
+    s.append(sh);
+    if (sec.note) s.append(el('p', 'snote', sec.note));
+    if (sec.batches.length) {
+      const b = el('div', 'batches');
+      b.append(el('span', '', sec.batches.length > 1 ? 'Or start ten at once:' : 'Or start them all at once:'));
+      sec.batches.forEach((batch, bi) => {
+        const name = sec.batches.length > 1 ? `Copy batch ${bi + 1} (${batch.files.length})` : `Copy batch of ${batch.files.length}`;
+        const btn = el('button', 'copy ghost', name); btn.type = 'button';
+        btn.title = `One paste starts a job for each of: ${batch.files.join(', ')} — in that order. Needs permutation prompts (Standard plan or higher, Fast mode).`;
+        btn.addEventListener('click', async () => { const ok = await copyText(withSuffix(batch.prompt)); flash(btn, ok, () => name); if (ok) mark(batch.files); });
+        b.append(btn);
+      });
+      s.append(b);
+    }
+    sec.items.forEach(([file, prompt]) => {
+      total++;
+      const row = el('div', `row${done.has(file) ? ' copied' : ''}`); row.dataset.text = `${file} ${prompt}`.toLowerCase();
+      const fb = el('button', 'file', `${file}.png`); fb.type = 'button'; fb.title = 'Copy the file name';
+      const hint = el('small', '', 'file name');
+      fb.append(hint);
+      fb.addEventListener('click', async () => { const ok = await copyText(file); hint.textContent = ok ? 'name copied' : 'file name'; setTimeout(() => { hint.textContent = 'file name'; }, 1400); });
+      const p = el('p', 'prompt'); p.append(document.createTextNode(prompt), el('span', 'tail'));
+      const btn = el('button', 'copy', label(file)); btn.type = 'button';
+      btn.addEventListener('click', async () => { const ok = await copyText(withSuffix(prompt), p); if (ok) mark([file]); flash(btn, ok, () => label(file)); });
+      row.append(fb, p, btn);
+      rows.set(file, { row, btn, sec: s, part: box });
+      s.append(row);
+    });
+    list.append(s);
+  });
+  box.append(list); main.append(box);
+});
+$('total').textContent = total;
+
+function filter() {
+  const q = $('find').value.trim().toLowerCase(), hide = $('hide').checked;
+  let any = false;
+  rows.forEach(({ row }, file) => { const show = (!q || row.dataset.text.includes(q)) && !(hide && done.has(file)); row.hidden = !show; any = any || show; });
+  document.querySelectorAll('section.sec').forEach((s) => { s.hidden = !s.querySelector('.row:not([hidden])'); });
+  document.querySelectorAll('.part').forEach((p) => { p.hidden = !p.querySelector('section.sec:not([hidden])'); });
+  $('none').hidden = any;
+}
+$('find').addEventListener('input', filter);
+$('hide').addEventListener('change', filter);
+$('clear').addEventListener('click', () => {
+  done.clear(); saveDone();
+  rows.forEach(({ row, btn }) => { row.classList.remove('copied'); btn.textContent = 'Copy'; });
+  tally(); filter();
+});
+tally(); paintTails();
+</script>
+</body>
+</html>

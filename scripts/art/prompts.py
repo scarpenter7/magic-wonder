@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """
-Writes docs/art-prompts.md: what to ask an image generator for, and what to call each result.
+Writes docs/art-prompts.md and docs/art-prompts.html: what to ask an image generator for, and what to call
+each result. The .html is the same list as a page with a Copy button on every prompt (prompts-page.html is its frame).
 
 The list covers every component of the game, in four parts (see PARTS). After writing the doc the
 script reads the game's own lists (heroes, cards, Units, enemies, Skills, tactics, terrain, sites)
 from src/engine and reports anything there that has no prompt here, so the doc cannot fall behind.
 """
-import os, re, sys
+import json, os, re, sys
 
 ROOT = os.path.join(os.path.dirname(__file__), '..', '..')
 STYLE = 'hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style'
@@ -315,10 +316,13 @@ out = ['# Art prompts', '',
        'Pictures you have not made yet keep their Wesnoth art in that set, so you can go a few at a time.', '',
        '**Keeping one style.** Every prompt ends with the same style line. For a tighter match, make one picture you love first and',
        'pass it as a style reference on all the others (in Midjourney, `--sref` followed by its link).', '',
-       '**Fewer pastes.** Each section has grouped prompts in curly braces. On Midjourney plans with permutation prompts, one paste',
-       'starts a job for every option in the braces, in the order listed in the table under it (Fast mode only; the Standard plan',
+       '**Copying.** Every prompt below is written out in full, style line and aspect ratio included, in its own box: on GitHub each box',
+       'has a copy button in its corner. `docs/art-prompts.html` is the same list as a page with a Copy button beside every prompt,',
+       'a place to add your style reference to all of them at once, and a mark on the ones you have already copied.', '',
+       '**Fewer pastes.** Each section starts with batch prompts in curly braces. On Midjourney plans with permutation prompts, one paste',
+       'starts a job for every option in the braces, in the order of the single prompts under it (Fast mode only; the Standard plan',
        'allows ten options a paste, which is how they are grouped here, and the Basic plan four). Without that feature, paste the',
-       'single prompts from the table.', '',
+       'single prompts one at a time.', '',
        '**Stray lettering or frames.** If a picture comes back with writing, a border or a card frame on it, add',
        '`--no text, letters, frame, border` to the end of that prompt and run it again.', '',
        f'Style line: `{STYLE}`', '',
@@ -338,20 +342,31 @@ out += ['', ', '.join(f'{count(s)} in {t.split(":")[0].lower()}' for t, s, _ in 
         'numbers on tokens and cards, card frames, the Fame, level and Reputation counters, and the effects that play when something',
         'happens. These need to stay crisp at small sizes and to match each other exactly, which generated pictures do not do well.', '']
 
-for title, sections, intro in PARTS:
+STATUS = ['now', 'card', 'place', 'optional']
+page = []
+for (title, sections, intro), status in zip(PARTS, STATUS):
     out += [f'## {title}', '', intro, '']
+    page.append({'title': title, 'status': status, 'intro': intro.replace('`', ''), 'sections': []})
     for section in sections:
         name, group, ar, frame, items = section[:5]
+        note = section[5] if len(section) > 5 else ''
+        full = lambda subject: f'{frame.format(subject)}, {STYLE} --ar {ar}'
         out += [f'### {name}', '', f'Aspect ratio {ar}. Save as `{group}-NAME.png` (JPG and WebP also work).', '']
-        if len(section) > 5: out += [section[5], '']
+        if note: out += [note, '']
         names = list(items)
+        batches = []
         for i in range(0, len(names), 10):
             chunk = names[i:i + 10]
-            out += ['```', frame.format('{' + ', '.join(items[n].replace(',', '') for n in chunk) + '}') + f', {STYLE} --ar {ar}', '```', '']
-        out += ['| File | Single prompt |', '| --- | --- |']
-        out += [f'| `{group}-{n}.png` | {frame.format(items[n])}, [style line] --ar {ar} |' for n in names]
-        out.append('')
+            batches.append({'files': [f'{group}-{n}' for n in chunk], 'prompt': full('{' + ', '.join(items[n].replace(',', '') for n in chunk) + '}')})
+        out += [f'Batch prompt{"s" if len(batches) > 1 else ""}:', '']
+        for b in batches: out += ['```', b['prompt'], '```', '']
+        out += ['Single prompts:', '']
+        for n in names: out += [f'`{group}-{n}.png`', '', '```', full(items[n]), '```', '']
+        page[-1]['sections'].append({'name': name, 'group': group, 'ar': ar, 'note': note.replace('`', ''), 'batches': batches,
+                                     'items': [[f'{group}-{n}', full(items[n])] for n in names]})
 
+template = open(os.path.join(os.path.dirname(__file__), 'prompts-page.html')).read()
+open(os.path.join(ROOT, 'docs', 'art-prompts.html'), 'w').write(template.replace('/*DATA*/', json.dumps({'parts': page}).replace('</', '<\\/')))
 open(os.path.join(ROOT, 'docs', 'art-prompts.md'), 'w').write('\n'.join(out))
 print(sum(count(s) for _, s, _ in PARTS), 'prompts written:', ', '.join(f'{count(s)} {t.split(": ")[1]}' for t, s, _ in PARTS))
 
