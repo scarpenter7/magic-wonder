@@ -263,7 +263,7 @@ function playout(start: GameState, pid: number, rng: Rng, maxSteps: number, pref
     s = applyAction(s, action).state;
     // Stop once the turn has truly passed (an extra turn from The Right Moment starts a new plan).
     if (wasEnding && !s.endOfTurn) break;
-    if (action.type === 'claim' && !s.endOfTurn) break;
+    if ((action.type === 'claim' || action.type === 'finishTurn') && !s.endOfTurn) break;
   }
   // A line that ran out of steps mid-fight is judged as if the fight were abandoned there.
   return { line, score: evaluate(s, pid) - (s.combat ? 15 : 0) };

@@ -600,7 +600,7 @@ export function play(before: Snapshot, step: Step): number {
   } else if (!step.replay && next.phase === 'turns' && !next.endOfTurn) {
     const a = prev.phase === 'turns' ? currentPlayerId(prev) : null;
     const b = currentPlayerId(next);
-    if (b !== null && (a !== b || action.type === 'endTurn')) {
+    if (b !== null && (a !== b || action.type === 'endTurn' || action.type === 'finishTurn')) {
       const p = next.players[b];
       const wait = total > 600 ? 500 : 0;
       lasts(banner(`${heroPortrait(p.hero, step.colors[b], 34)} ${p.name}'s turn`, 'turn', 650, wait));

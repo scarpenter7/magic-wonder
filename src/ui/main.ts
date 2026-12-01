@@ -866,7 +866,7 @@ function draw(): void {
   const prompt = replay ? `Replay: ${esc(p.name)}'s last turn`
     : mine && !human ? esc(online!.status())
     : !human ? (control(pid) === 'ai' || !online ? `${esc(p.name)} is thinking…` : online.info.seats[pid].kind === 'remote' && online.info.seats[pid].who === null ? `${esc(p.name)}'s seat is open — waiting for a player` : `Waiting for ${esc(p.name)}`)
-    : s.endOfTurn ? `End of turn: choose your ${p.pending[0].kind === 'levelUp' ? 'level-up' : p.pending[0].kind}`
+    : s.endOfTurn ? (s.endOfTurn.confirm || !p.pending.length ? 'End of turn: all chosen. Undo to change your mind, or end the turn' : `End of turn: choose your ${p.pending[0].kind === 'levelUp' ? 'level-up' : p.pending[0].kind}`)
     : s.phase === 'tactics' ? 'Choose a tactic' : `${esc(p.name)}'s turn${tactic ? ` — ${tactic}` : ''}`;
   const tokens = { ...p.tokens, gold: p.goldTokens, black: p.blackTokens };
   const res = (name: string, value: number, flag = '') => watch(`res-${p.id}-${name}`, value, flag);
@@ -1082,7 +1082,7 @@ function remember(before: GameState, action: Action, after: GameState, pid: numb
   if (before.phase !== 'turns') return;
   if (!recording || recording.pid !== pid) recording = { pid, round: before.round, start: before, steps: [], ended: false };
   recording.steps.push({ action, state: after, text, cardId });
-  if (action.type === 'endTurn') recording.ended = true;
+  if (action.type === 'endTurn' || action.type === 'finishTurn') recording.ended = true;
   const over = !after.endOfTurn && (recording.ended || after.phase !== 'turns' || currentPlayerId(after) !== pid);
   if (over) {
     lastTurn[pid] = recording;

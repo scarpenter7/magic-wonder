@@ -188,6 +188,7 @@ export function actionText(a: Action, s: GameState): string {
     case 'sparingPower': return a.choice === 'stash' ? 'Sparing Power: store the top card' : 'Sparing Power: take the stored cards';
     case 'announceEndOfRound': return 'Announce the end of the Round';
     case 'endTurn': return 'End turn';
+    case 'finishTurn': return 'End turn';
   }
 }
 

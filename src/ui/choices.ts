@@ -197,7 +197,7 @@ export function treeView(given: Leaf[], picks: string[], heading: string, first 
   // A decision with only one answer is taken for the player and shown as part of the way so far.
   while (leaves.length > 1 && leaves.every((l) => l.path.length > depth + 1 && l.path[depth] === leaves[0].path[depth])) trail.push(leaves[0].path[depth++]);
   const longest = Math.max(...leaves.map((l) => l.path.length));
-  const button = (l: Leaf, text: string) => `<button data-act="${l.index}" data-terms${l.a.type === 'endTurn' ? ' class="primary"' : ''}>${kw(text)}${l.fixed ? LOCK : ''}</button>`;
+  const button = (l: Leaf, text: string) => `<button data-act="${l.index}" data-terms${l.a.type === 'endTurn' || l.a.type === 'finishTurn' ? ' class="primary"' : ''}>${kw(text)}${l.fixed ? LOCK : ''}</button>`;
   // An answer that leaves nothing more to decide, with what it brings: "Green token → green crystal" under a
   // question, "take a Wound, Attack 9" where the answer is the first part of one effect.
   // A payment that follows with no choice in it is put in brackets: "Blue crystal (pay blue Source die)".

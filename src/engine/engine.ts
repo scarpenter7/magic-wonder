@@ -344,7 +344,7 @@ export function legalActions(state: GameState): Action[] {
   const pid = currentPlayerId(state);
   if (pid === null) return [];
   const p = state.players[pid];
-  if (state.endOfTurn) return claimActions(state, p);
+  if (state.endOfTurn) return state.endOfTurn.confirm ? [{ type: 'finishTurn' }] : claimActions(state, p);
   if (state.pendingTactic) return pendingTacticActions(state, p);
   if (state.phase === 'tactics') return state.availableTactics.map((tactic) => ({ type: 'chooseTactic', tactic }));
 
@@ -747,14 +747,23 @@ function beginEndOfTurn(state: GameState, p: Player, rng: Rng): void {
   p.rewards = [];
   const newLevel = levelFor(p.fame);
   for (let level = p.level + 1; level <= newLevel; level++) if (level % 2 === 0) p.pending.push({ kind: 'levelUp' });
+  // Everything the choices will need is drawn now, while ending the turn, so the choices themselves turn nothing
+  // up and stay open to take back until the turn is finished.
+  for (const c of p.pending) {
+    if (c.kind === 'artifact') c.options ??= [state.decks.artifacts.pop(), state.decks.artifacts.pop()].filter((id): id is string => !!id);
+    if (c.kind === 'levelUp') c.skills ??= [p.skillDeck.pop(), p.skillDeck.pop()].filter((id): id is string => !!id);
+  }
   p.level = newLevel;
   ({ armor: p.armor, handLimit: p.handLimit } = levelStats(p.level));
   state.endOfTurn = { playerId: p.id, again };
   continueEndOfTurn(state, rng);
 }
 
-/** Work through the end-of-turn queue until a choice is needed; when it is empty, draw and pass the turn. */
-function continueEndOfTurn(state: GameState, rng: Rng): void {
+/**
+ * Work through the end-of-turn queue until a choice is needed. When it is empty, draw and pass the turn, unless
+ * a choice was just made (`chosen`): then the turn waits for `finishTurn`, so the choices can be taken back.
+ */
+function continueEndOfTurn(state: GameState, rng: Rng, chosen = false): void {
   const { playerId, again } = state.endOfTurn!;
   const p = state.players[playerId];
   while (p.pending.length) {
@@ -772,6 +781,21 @@ function continueEndOfTurn(state: GameState, rng: Rng): void {
       if (offer.length) return;
     }
     p.pending.shift();
+  }
+  if (chosen) {
+    state.endOfTurn!.confirm = true;
+    return;
+  }
+  finishEndOfTurn(state, rng);
+}
+
+/** The end of the end of turn: top up the offers cards were taken from, draw up to the hand limit, and pass. */
+function finishEndOfTurn(state: GameState, rng: Rng): void {
+  const { playerId, again, refill = [] } = state.endOfTurn!;
+  const p = state.players[playerId];
+  for (const which of refill) {
+    const next = state.decks[which].pop();
+    if (next) state.offers[which].push(next);
   }
   state.endOfTurn = null;
 
@@ -1198,10 +1222,21 @@ export function applyAction(prev: GameState, action: Action): ApplyResult {
       irreversible = true;
       break;
     case 'claim': {
+      // A choice made at the end of the turn can be taken back until the turn is finished, as long as it turns
+      // nothing new face up. So an offer is topped up only when the turn is finished, unless a later choice this
+      // turn takes from the same offer; and drawing the next choice's Skills or Artifacts cannot be undone.
       const head = p.pending.shift()!;
-      irreversible = true;
-      if (head.kind === 'spell' && action.index >= 0) gainCard(p, takeFromOffer(state, 'spells', action.index));
-      if (head.kind === 'advancedAction' && action.index >= 0) gainCard(p, takeFromOffer(state, 'advanced', action.index));
+      const offerDecks = () => state.decks.advanced.length + state.decks.spells.length;
+      const before = offerDecks();
+      const take = (which: 'advanced' | 'spells', index: number): string => {
+        const later = p.pending.some((c) => (which === 'spells' ? c.kind === 'spell' : c.kind === 'advancedAction' || c.kind === 'levelUp'));
+        if (later) return takeFromOffer(state, which, index);
+        const [id] = state.offers[which].splice(index, 1);
+        (state.endOfTurn!.refill ??= []).push(which);
+        return id;
+      };
+      if (head.kind === 'spell' && action.index >= 0) gainCard(p, take('spells', action.index));
+      if (head.kind === 'advancedAction' && action.index >= 0) gainCard(p, take('advanced', action.index));
       if (head.kind === 'artifact') {
         gainCard(p, head.options![action.index]);
         state.decks.artifacts.unshift(...head.options!.filter((_, i) => i !== action.index));
@@ -1219,9 +1254,17 @@ export function applyAction(prev: GameState, action: Action): ApplyResult {
           state.commonSkills.push(...revealed.filter((id) => id !== action.skill));
           p.skills.push({ id: action.skill, flipped: false, usedThisTurn: false });
         }
-        if (action.index >= 0) gainCard(p, takeFromOffer(state, 'advanced', action.index));
+        if (action.index >= 0) gainCard(p, take('advanced', action.index));
       }
-      continueEndOfTurn(state, rng);
+      const drawn = () => state.decks.artifacts.length + p.skillDeck.length;
+      const pile = drawn();
+      continueEndOfTurn(state, rng, true);
+      irreversible = offerDecks() !== before || drawn() !== pile;
+      break;
+    }
+    case 'finishTurn': {
+      irreversible = true;
+      finishEndOfTurn(state, rng);
       break;
     }
   }

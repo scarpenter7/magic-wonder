@@ -208,7 +208,9 @@ export type Action =
   | { type: 'meditate'; handIndices: number[] }
   | { type: 'sparingPower'; choice: 'stash' | 'take' }
   | { type: 'announceEndOfRound' }
-  | { type: 'endTurn' };
+  | { type: 'endTurn' }
+  /** After the end-of-turn choices: draw up and pass the turn. */
+  | { type: 'finishTurn' };
 
 export interface Die {
   color: ManaColor;
@@ -416,7 +418,12 @@ export interface GameState {
   offers: { advanced: string[]; spells: string[]; units: string[] };
   commonSkills: string[];
   /** The player whose turn is ending while they make end-of-turn choices. */
-  endOfTurn: { playerId: number; again: boolean } | null;
+  /**
+   * The end-of-turn choices (rewards, level-ups). `confirm`: every choice is made and the turn waits for
+   * `finishTurn`, so the choices can still be taken back. `refill`: offers a card was taken from, topped up
+   * from their decks only when the turn is finished (a new card turned up could not be taken back).
+   */
+  endOfTurn: { playerId: number; again: boolean; confirm?: boolean; refill?: ('advanced' | 'spells')[] } | null;
   coreRevealed: boolean;
   cityLevel: number;
   cityCount: number;
