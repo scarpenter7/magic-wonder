@@ -39,7 +39,8 @@ Every component of the game, in four parts. Only Part 1 changes what you see tod
 | Part 1 | Units: regular troops | 8 | 16:9 | `unit-NAME` |
 | Part 1 | Units: elite troops | 7 | 16:9 | `unit-NAME` |
 | Part 1 | Units: Altem champions | 2 | 16:9 | `unit-NAME` |
-| Part 1 | Basic and hero cards | 23 | 16:9 | `card-NAME` |
+| Part 1 | Basic Action cards | 13 | 16:9 | `card-NAME` |
+| Part 1 | Hero cards | 10 | 16:9 | `card-NAME` |
 | Part 1 | Advanced Action cards | 24 | 16:9 | `card-NAME` |
 | Part 1 | Spell cards | 11 | 16:9 | `card-NAME` |
 | Part 1 | Artifact cards | 10 | 16:9 | `card-NAME` |
@@ -558,22 +559,20 @@ archmages in white and gold robes raising their staffs to cast one vast spell to
 royal guardians in white and gold plate with tower shields locked and greatswords raised, two or three figures, the finest champions of the empire, towering and immaculate, ornate and gleaming, radiating power, brilliant light, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
-### Basic and hero cards
+### Basic Action cards
 
 Aspect ratio 16:9. Save as `card-NAME.png` (JPG and WebP also work).
+
+The bottom rung: the cards every hero starts with. Plain effort by ordinary means, with nothing spectacular in the picture.
 
 Batch prompts:
 
 ```
-{travellers marching along a mountain road at dawn, a tireless runner crossing rough country, a rider galloping at full speed with a bow, a furious warrior mid-swing with a blazing sword, a soldier bracing behind a battered shield, a healer resting in a sunlit forest glade, a noble sealing an oath over a scroll, an armoured fist slamming a table before frightened villagers, a hand closing around a glowing mana crystal, raw magic streaming from a glowing well into open hands}, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+{weary travellers trudging along a muddy country road, a tired runner jogging across rough country, a light rider cantering along a country path with a short bow in hand, an angry soldier swinging a plain sword, a soldier bracing behind a battered wooden shield, a traveller resting quietly under a tree in a sunny meadow, a traveller shaking hands with a village elder, a soldier slamming his fist on a tavern table before uneasy villagers, a hand holding a small rough crystal with a faint glow, a traveller cupping a faint trickle of light from an old stone well}, an everyday moment, grounded and plain, humble gear, modest scale, soft natural light, muted colours, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no lightning, explosions, magic aura, ornate armour
 ```
 
 ```
-{a mage in deep focus with glowing eyes, a rogue fighting with a chair leg and a pot lid, a blade dancer switching between knives and a bow in one motion, a knight standing unmoved in a blizzard, a dragonfolk mage gathering green energy between clawed hands, an elf lord bowing gracefully in a royal court, a huntress dodging an arrow and loosing her own, a huntress and her wolf running through the night, an orc shaman tearing a crystal from the earth, an orc shaman forcing soldiers to kneel}, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
-```
-
-```
-{a druid merging with roots and stone, a hidden forest path opening before a druid, a bloodied bandage and a broken sword}, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+{a young apprentice frowning in concentration over a single candle flame, a rogue fighting with a chair leg and a pot lid, a bloodied bandage and a broken sword}, an everyday moment, grounded and plain, humble gear, modest scale, soft natural light, muted colours, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no lightning, explosions, magic aura, ornate armour
 ```
 
 Single prompts:
@@ -581,157 +580,173 @@ Single prompts:
 `card-march.png`
 
 ```
-travellers marching along a mountain road at dawn, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+weary travellers trudging along a muddy country road, an everyday moment, grounded and plain, humble gear, modest scale, soft natural light, muted colours, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no lightning, explosions, magic aura, ornate armour
 ```
 
 `card-stamina.png`
 
 ```
-a tireless runner crossing rough country, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a tired runner jogging across rough country, an everyday moment, grounded and plain, humble gear, modest scale, soft natural light, muted colours, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no lightning, explosions, magic aura, ornate armour
 ```
 
 `card-swiftness.png`
 
 ```
-a rider galloping at full speed with a bow, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a light rider cantering along a country path with a short bow in hand, an everyday moment, grounded and plain, humble gear, modest scale, soft natural light, muted colours, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no lightning, explosions, magic aura, ornate armour
 ```
 
 `card-rage.png`
 
 ```
-a furious warrior mid-swing with a blazing sword, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+an angry soldier swinging a plain sword, an everyday moment, grounded and plain, humble gear, modest scale, soft natural light, muted colours, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no lightning, explosions, magic aura, ornate armour
 ```
 
 `card-determination.png`
 
 ```
-a soldier bracing behind a battered shield, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a soldier bracing behind a battered wooden shield, an everyday moment, grounded and plain, humble gear, modest scale, soft natural light, muted colours, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no lightning, explosions, magic aura, ornate armour
 ```
 
 `card-tranquility.png`
 
 ```
-a healer resting in a sunlit forest glade, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a traveller resting quietly under a tree in a sunny meadow, an everyday moment, grounded and plain, humble gear, modest scale, soft natural light, muted colours, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no lightning, explosions, magic aura, ornate armour
 ```
 
 `card-promise.png`
 
 ```
-a noble sealing an oath over a scroll, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a traveller shaking hands with a village elder, an everyday moment, grounded and plain, humble gear, modest scale, soft natural light, muted colours, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no lightning, explosions, magic aura, ornate armour
 ```
 
 `card-threaten.png`
 
 ```
-an armoured fist slamming a table before frightened villagers, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a soldier slamming his fist on a tavern table before uneasy villagers, an everyday moment, grounded and plain, humble gear, modest scale, soft natural light, muted colours, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no lightning, explosions, magic aura, ornate armour
 ```
 
 `card-crystallize.png`
 
 ```
-a hand closing around a glowing mana crystal, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a hand holding a small rough crystal with a faint glow, an everyday moment, grounded and plain, humble gear, modest scale, soft natural light, muted colours, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no lightning, explosions, magic aura, ornate armour
 ```
 
 `card-mana-draw.png`
 
 ```
-raw magic streaming from a glowing well into open hands, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a traveller cupping a faint trickle of light from an old stone well, an everyday moment, grounded and plain, humble gear, modest scale, soft natural light, muted colours, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no lightning, explosions, magic aura, ornate armour
 ```
 
 `card-concentration.png`
 
 ```
-a mage in deep focus with glowing eyes, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a young apprentice frowning in concentration over a single candle flame, an everyday moment, grounded and plain, humble gear, modest scale, soft natural light, muted colours, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no lightning, explosions, magic aura, ornate armour
 ```
 
 `card-improvisation.png`
 
 ```
-a rogue fighting with a chair leg and a pot lid, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
-```
-
-`card-battle-versatility.png`
-
-```
-a blade dancer switching between knives and a bow in one motion, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
-```
-
-`card-cold-toughness.png`
-
-```
-a knight standing unmoved in a blizzard, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
-```
-
-`card-will-focus.png`
-
-```
-a dragonfolk mage gathering green energy between clawed hands, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
-```
-
-`card-noble-manners.png`
-
-```
-an elf lord bowing gracefully in a royal court, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
-```
-
-`card-swift-reflexes.png`
-
-```
-a huntress dodging an arrow and loosing her own, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
-```
-
-`card-tirelessness.png`
-
-```
-a huntress and her wolf running through the night, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
-```
-
-`card-savage-harvesting.png`
-
-```
-an orc shaman tearing a crystal from the earth, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
-```
-
-`card-ruthless-coercion.png`
-
-```
-an orc shaman forcing soldiers to kneel, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
-```
-
-`card-one-with-the-land.png`
-
-```
-a druid merging with roots and stone, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
-```
-
-`card-druidic-paths.png`
-
-```
-a hidden forest path opening before a druid, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a rogue fighting with a chair leg and a pot lid, an everyday moment, grounded and plain, humble gear, modest scale, soft natural light, muted colours, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no lightning, explosions, magic aura, ornate armour
 ```
 
 `card-wound.png`
 
 ```
-a bloodied bandage and a broken sword, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a bloodied bandage and a broken sword, an everyday moment, grounded and plain, humble gear, modest scale, soft natural light, muted colours, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no lightning, explosions, magic aura, ornate armour
+```
+
+### Hero cards
+
+Aspect ratio 16:9. Save as `card-NAME.png` (JPG and WebP also work).
+
+Half a step up: the one or two starting cards that belong to a single hero. A practised knack, still a starting card.
+
+Batch prompt:
+
+```
+{a blade dancer switching between knives and a bow in one motion, a knight standing unmoved in a blizzard, a dragonfolk mage gathering a small glow of green energy between clawed hands, an elf lord bowing gracefully in a royal court, a huntress dodging an arrow and loosing her own, a huntress and her wolf running through the night, an orc shaman prying a small crystal from the earth, an orc shaman forcing soldiers to kneel, a druid resting a hand on roots and stone as moss creeps up his arm, a hidden forest path opening before a druid}, a practised personal knack, grounded and unshowy, modest scale, natural light, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+```
+
+Single prompts:
+
+`card-battle-versatility.png`
+
+```
+a blade dancer switching between knives and a bow in one motion, a practised personal knack, grounded and unshowy, modest scale, natural light, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+```
+
+`card-cold-toughness.png`
+
+```
+a knight standing unmoved in a blizzard, a practised personal knack, grounded and unshowy, modest scale, natural light, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+```
+
+`card-will-focus.png`
+
+```
+a dragonfolk mage gathering a small glow of green energy between clawed hands, a practised personal knack, grounded and unshowy, modest scale, natural light, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+```
+
+`card-noble-manners.png`
+
+```
+an elf lord bowing gracefully in a royal court, a practised personal knack, grounded and unshowy, modest scale, natural light, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+```
+
+`card-swift-reflexes.png`
+
+```
+a huntress dodging an arrow and loosing her own, a practised personal knack, grounded and unshowy, modest scale, natural light, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+```
+
+`card-tirelessness.png`
+
+```
+a huntress and her wolf running through the night, a practised personal knack, grounded and unshowy, modest scale, natural light, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+```
+
+`card-savage-harvesting.png`
+
+```
+an orc shaman prying a small crystal from the earth, a practised personal knack, grounded and unshowy, modest scale, natural light, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+```
+
+`card-ruthless-coercion.png`
+
+```
+an orc shaman forcing soldiers to kneel, a practised personal knack, grounded and unshowy, modest scale, natural light, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+```
+
+`card-one-with-the-land.png`
+
+```
+a druid resting a hand on roots and stone as moss creeps up his arm, a practised personal knack, grounded and unshowy, modest scale, natural light, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+```
+
+`card-druidic-paths.png`
+
+```
+a hidden forest path opening before a druid, a practised personal knack, grounded and unshowy, modest scale, natural light, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 ### Advanced Action cards
 
 Aspect ratio 16:9. Save as `card-NAME.png` (JPG and WebP also work).
 
+The third rung: cards a hero earns by levelling up. Each should look like a feat, clearly beyond the starting cards.
+
 Batch prompts:
 
 ```
-{a bolt of fire streaking from a mage's hand, a berserker roaring in war paint, a dark knight looming over cowering foes, a dark altar with a chalice of glowing red liquid, a spellbook crumbling into glowing motes, a spear of ice flying through frozen air, a shimmering shield of ice blocking a blow, a bridge of ice forming across a lake, four swirling streams of red blue green and white magic, a soldier marching to a drummer's steady beat}, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+{a bolt of fire streaking from a mage's hand, a berserker roaring in war paint, a dark knight looming over cowering foes, a dark altar with a chalice of glowing red liquid, a spellbook crumbling into glowing motes, a spear of ice flying through frozen air, a shimmering shield of ice blocking a blow, a bridge of ice forming across a lake, four swirling streams of red blue green and white magic, a soldier marching to a drummer's steady beat}, a heroic feat, dynamic action, vivid colour, strong dramatic light, impressive, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 ```
-{a mage juggling floating crystals of many colours, a lightning-fast arrow of white light, an acrobatic duelist leaping between enemies, a bard playing a harp as wind lifts travellers, a storyteller by a campfire with ghostly heroes above, envoys feasting together under banners, a storm cloud raining coloured crystals, a scholar studying glowing tomes in a library, a boulder wreathed in green magic smashing a wall, a traveller on a healing forest trail}, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+{a mage juggling floating crystals of many colours, a lightning-fast arrow of white light, an acrobatic duelist leaping between enemies, a bard playing a harp as wind lifts travellers, a storyteller by a campfire with ghostly heroes above, envoys feasting together under banners, a storm cloud raining coloured crystals, a scholar studying glowing tomes in a library, a boulder wreathed in green magic smashing a wall, a traveller on a healing forest trail}, a heroic feat, dynamic action, vivid colour, strong dramatic light, impressive, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 ```
-{a scout reading a map at a mountain pass, wounds closing under green healing light, a healer rushing to a fallen soldier, archers hidden in undergrowth above a road}, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+{a scout reading a map at a mountain pass, wounds closing under green healing light, a healer rushing to a fallen soldier, archers hidden in undergrowth above a road}, a heroic feat, dynamic action, vivid colour, strong dramatic light, impressive, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 Single prompts:
@@ -739,159 +754,161 @@ Single prompts:
 `card-fire-bolt.png`
 
 ```
-a bolt of fire streaking from a mage's hand, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a bolt of fire streaking from a mage's hand, a heroic feat, dynamic action, vivid colour, strong dramatic light, impressive, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-blood-rage.png`
 
 ```
-a berserker roaring in war paint, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a berserker roaring in war paint, a heroic feat, dynamic action, vivid colour, strong dramatic light, impressive, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-intimidate.png`
 
 ```
-a dark knight looming over cowering foes, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a dark knight looming over cowering foes, a heroic feat, dynamic action, vivid colour, strong dramatic light, impressive, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-blood-ritual.png`
 
 ```
-a dark altar with a chalice of glowing red liquid, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a dark altar with a chalice of glowing red liquid, a heroic feat, dynamic action, vivid colour, strong dramatic light, impressive, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-decompose.png`
 
 ```
-a spellbook crumbling into glowing motes, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a spellbook crumbling into glowing motes, a heroic feat, dynamic action, vivid colour, strong dramatic light, impressive, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-ice-bolt.png`
 
 ```
-a spear of ice flying through frozen air, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a spear of ice flying through frozen air, a heroic feat, dynamic action, vivid colour, strong dramatic light, impressive, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-ice-shield.png`
 
 ```
-a shimmering shield of ice blocking a blow, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a shimmering shield of ice blocking a blow, a heroic feat, dynamic action, vivid colour, strong dramatic light, impressive, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-frost-bridge.png`
 
 ```
-a bridge of ice forming across a lake, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a bridge of ice forming across a lake, a heroic feat, dynamic action, vivid colour, strong dramatic light, impressive, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-pure-magic.png`
 
 ```
-four swirling streams of red blue green and white magic, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+four swirling streams of red blue green and white magic, a heroic feat, dynamic action, vivid colour, strong dramatic light, impressive, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-steady-tempo.png`
 
 ```
-a soldier marching to a drummer's steady beat, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a soldier marching to a drummer's steady beat, a heroic feat, dynamic action, vivid colour, strong dramatic light, impressive, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-crystal-mastery.png`
 
 ```
-a mage juggling floating crystals of many colours, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a mage juggling floating crystals of many colours, a heroic feat, dynamic action, vivid colour, strong dramatic light, impressive, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-swift-bolt.png`
 
 ```
-a lightning-fast arrow of white light, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a lightning-fast arrow of white light, a heroic feat, dynamic action, vivid colour, strong dramatic light, impressive, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-agility.png`
 
 ```
-an acrobatic duelist leaping between enemies, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+an acrobatic duelist leaping between enemies, a heroic feat, dynamic action, vivid colour, strong dramatic light, impressive, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-song-of-wind.png`
 
 ```
-a bard playing a harp as wind lifts travellers, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a bard playing a harp as wind lifts travellers, a heroic feat, dynamic action, vivid colour, strong dramatic light, impressive, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-heroic-tale.png`
 
 ```
-a storyteller by a campfire with ghostly heroes above, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a storyteller by a campfire with ghostly heroes above, a heroic feat, dynamic action, vivid colour, strong dramatic light, impressive, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-diplomacy.png`
 
 ```
-envoys feasting together under banners, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+envoys feasting together under banners, a heroic feat, dynamic action, vivid colour, strong dramatic light, impressive, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-mana-storm.png`
 
 ```
-a storm cloud raining coloured crystals, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a storm cloud raining coloured crystals, a heroic feat, dynamic action, vivid colour, strong dramatic light, impressive, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-learning.png`
 
 ```
-a scholar studying glowing tomes in a library, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a scholar studying glowing tomes in a library, a heroic feat, dynamic action, vivid colour, strong dramatic light, impressive, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-crushing-bolt.png`
 
 ```
-a boulder wreathed in green magic smashing a wall, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a boulder wreathed in green magic smashing a wall, a heroic feat, dynamic action, vivid colour, strong dramatic light, impressive, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-refreshing-walk.png`
 
 ```
-a traveller on a healing forest trail, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a traveller on a healing forest trail, a heroic feat, dynamic action, vivid colour, strong dramatic light, impressive, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-path-finding.png`
 
 ```
-a scout reading a map at a mountain pass, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a scout reading a map at a mountain pass, a heroic feat, dynamic action, vivid colour, strong dramatic light, impressive, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-regeneration.png`
 
 ```
-wounds closing under green healing light, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+wounds closing under green healing light, a heroic feat, dynamic action, vivid colour, strong dramatic light, impressive, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-in-need.png`
 
 ```
-a healer rushing to a fallen soldier, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a healer rushing to a fallen soldier, a heroic feat, dynamic action, vivid colour, strong dramatic light, impressive, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-ambush.png`
 
 ```
-archers hidden in undergrowth above a road, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+archers hidden in undergrowth above a road, a heroic feat, dynamic action, vivid colour, strong dramatic light, impressive, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 ### Spell cards
 
 Aspect ratio 16:9. Save as `card-NAME.png` (JPG and WebP also work).
 
+The top rung: the most spectacular pictures among the cards, as costly magic should be.
+
 Batch prompts:
 
 ```
-{a huge fireball exploding over a battlefield, a wall of flame rising before charging enemies, a warrior behind a shield of fire, a castle wall shattering under a spell, a blizzard summoned by a mage, a bolt of pure blue energy, a warrior frozen in a block of ice, a beam of light revealing a hidden enemy's weakness, a whirlwind lifting an armoured knight, the earth splitting under a fortress}, arcane and dramatic, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+{a huge fireball exploding over a battlefield, a wall of flame rising before charging enemies, a warrior behind a shield of fire, a castle wall shattering under a spell, a blizzard summoned by a mage, a bolt of pure blue energy, a warrior frozen in a block of ice, a beam of light revealing a hidden enemy's weakness, a whirlwind lifting an armoured knight, the earth splitting under a fortress}, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 ```
-{a radiant healing light over a wounded army}, arcane and dramatic, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+{a radiant healing light over a wounded army}, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 Single prompts:
@@ -899,67 +916,67 @@ Single prompts:
 `card-fireball.png`
 
 ```
-a huge fireball exploding over a battlefield, arcane and dramatic, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a huge fireball exploding over a battlefield, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-flame-wall.png`
 
 ```
-a wall of flame rising before charging enemies, arcane and dramatic, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a wall of flame rising before charging enemies, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-burning-shield.png`
 
 ```
-a warrior behind a shield of fire, arcane and dramatic, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a warrior behind a shield of fire, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-demolish.png`
 
 ```
-a castle wall shattering under a spell, arcane and dramatic, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a castle wall shattering under a spell, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-snowstorm.png`
 
 ```
-a blizzard summoned by a mage, arcane and dramatic, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a blizzard summoned by a mage, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-mana-bolt.png`
 
 ```
-a bolt of pure blue energy, arcane and dramatic, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a bolt of pure blue energy, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-chill.png`
 
 ```
-a warrior frozen in a block of ice, arcane and dramatic, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a warrior frozen in a block of ice, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-expose.png`
 
 ```
-a beam of light revealing a hidden enemy's weakness, arcane and dramatic, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a beam of light revealing a hidden enemy's weakness, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-whirlwind.png`
 
 ```
-a whirlwind lifting an armoured knight, arcane and dramatic, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a whirlwind lifting an armoured knight, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-tremor.png`
 
 ```
-the earth splitting under a fortress, arcane and dramatic, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+the earth splitting under a fortress, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-restoration.png`
 
 ```
-a radiant healing light over a wounded army, arcane and dramatic, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a radiant healing light over a wounded army, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 ### Artifact cards
@@ -1227,7 +1244,7 @@ Aspect ratio 16:9. Save as `card-NAME.png` (JPG and WebP also work).
 Batch prompt:
 
 ```
-{a commander charging into flames with soldiers rallying behind, a mage pouring all his power into one blinding blast, a young apprentice effortlessly levitating glowing spell scrolls, a veteran drilling a recruit with wooden swords in a courtyard}, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+{a commander charging into flames with soldiers rallying behind, a mage pouring all his power into one blinding blast, a young apprentice effortlessly levitating glowing spell scrolls, a veteran drilling a recruit with wooden swords in a courtyard}, a heroic feat, dynamic action, vivid colour, strong dramatic light, impressive, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 Single prompts:
@@ -1235,25 +1252,25 @@ Single prompts:
 `card-into-the-heat.png`
 
 ```
-a commander charging into flames with soldiers rallying behind, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a commander charging into flames with soldiers rallying behind, a heroic feat, dynamic action, vivid colour, strong dramatic light, impressive, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-maximal-effect.png`
 
 ```
-a mage pouring all his power into one blinding blast, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a mage pouring all his power into one blinding blast, a heroic feat, dynamic action, vivid colour, strong dramatic light, impressive, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-magic-talent.png`
 
 ```
-a young apprentice effortlessly levitating glowing spell scrolls, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a young apprentice effortlessly levitating glowing spell scrolls, a heroic feat, dynamic action, vivid colour, strong dramatic light, impressive, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-training.png`
 
 ```
-a veteran drilling a recruit with wooden swords in a courtyard, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a veteran drilling a recruit with wooden swords in a courtyard, a heroic feat, dynamic action, vivid colour, strong dramatic light, impressive, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 ### Spell cards not yet in play
@@ -1265,7 +1282,7 @@ The last four are the base game's interactive Spells, which only matter with riv
 Batch prompt:
 
 ```
-{a mage stepping through a fold in space between two distant hills, a traveller soaring over the land on wings of swirling wind, a glowing war banner summoning spectral soldiers to a hero, a hero walking through a magical tunnel opening in the earth, a mage meditating cross-legged as glowing runes orbit around, mana crystals cracking and melting into molten light, a spectral hand seizing a glowing blue crystal from a stone well of magic, a mage with glowing eyes drawing ghostly thoughts from a rival, streams of green life energy flowing from one band of warriors to another}, arcane and dramatic, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+{a mage stepping through a fold in space between two distant hills, a traveller soaring over the land on wings of swirling wind, a glowing war banner summoning spectral soldiers to a hero, a hero walking through a magical tunnel opening in the earth, a mage meditating cross-legged as glowing runes orbit around, mana crystals cracking and melting into molten light, a spectral hand seizing a glowing blue crystal from a stone well of magic, a mage with glowing eyes drawing ghostly thoughts from a rival, streams of green life energy flowing from one band of warriors to another}, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 Single prompts:
@@ -1273,55 +1290,55 @@ Single prompts:
 `card-space-bending.png`
 
 ```
-a mage stepping through a fold in space between two distant hills, arcane and dramatic, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a mage stepping through a fold in space between two distant hills, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-wings-of-wind.png`
 
 ```
-a traveller soaring over the land on wings of swirling wind, arcane and dramatic, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a traveller soaring over the land on wings of swirling wind, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-call-to-arms.png`
 
 ```
-a glowing war banner summoning spectral soldiers to a hero, arcane and dramatic, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a glowing war banner summoning spectral soldiers to a hero, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-underground-travel.png`
 
 ```
-a hero walking through a magical tunnel opening in the earth, arcane and dramatic, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a hero walking through a magical tunnel opening in the earth, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-meditation.png`
 
 ```
-a mage meditating cross-legged as glowing runes orbit around, arcane and dramatic, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a mage meditating cross-legged as glowing runes orbit around, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-mana-meltdown.png`
 
 ```
-mana crystals cracking and melting into molten light, arcane and dramatic, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+mana crystals cracking and melting into molten light, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-mana-claim.png`
 
 ```
-a spectral hand seizing a glowing blue crystal from a stone well of magic, arcane and dramatic, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a spectral hand seizing a glowing blue crystal from a stone well of magic, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-mind-read.png`
 
 ```
-a mage with glowing eyes drawing ghostly thoughts from a rival, arcane and dramatic, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a mage with glowing eyes drawing ghostly thoughts from a rival, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-energy-flow.png`
 
 ```
-streams of green life energy flowing from one band of warriors to another, arcane and dramatic, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+streams of green life energy flowing from one band of warriors to another, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 ### Artifact cards not yet in play

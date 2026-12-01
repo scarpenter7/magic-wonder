@@ -132,13 +132,13 @@ READY = [
         'diplomacy': 'envoys feasting together under banners', 'mana-storm': 'a storm cloud raining coloured crystals', 'learning': 'a scholar studying glowing tomes in a library',
         'crushing-bolt': 'a boulder wreathed in green magic smashing a wall', 'refreshing-walk': 'a traveller on a healing forest trail', 'path-finding': 'a scout reading a map at a mountain pass',
         'regeneration': 'wounds closing under green healing light', 'in-need': 'a healer rushing to a fallen soldier', 'ambush': 'archers hidden in undergrowth above a road',
-    } 'The third rung: cards a hero earns by levelling up. Each should look like a feat, clearly beyond the starting cards.'),
+    }, 'The third rung: cards a hero earns by levelling up. Each should look like a feat, clearly beyond the starting cards.'),
     ('Spell cards', 'card', '16:9', SPELL, {
         'fireball': 'a huge fireball exploding over a battlefield', 'flame-wall': 'a wall of flame rising before charging enemies', 'burning-shield': 'a warrior behind a shield of fire',
         'demolish': 'a castle wall shattering under a spell', 'snowstorm': 'a blizzard summoned by a mage', 'mana-bolt': 'a bolt of pure blue energy', 'chill': 'a warrior frozen in a block of ice',
         'expose': "a beam of light revealing a hidden enemy's weakness", 'whirlwind': 'a whirlwind lifting an armoured knight', 'tremor': 'the earth splitting under a fortress',
         'restoration': 'a radiant healing light over a wounded army',
-    } 'The top rung: the most spectacular pictures among the cards, as costly magic should be.'),
+    }, 'The top rung: the most spectacular pictures among the cards, as costly magic should be.'),
     ('Artifact cards', 'card', '16:9', ARTIFACT, {
         'ruby-ring': 'a gold ring with a blazing ruby', 'sapphire-ring': 'a silver ring with a deep sapphire', 'diamond-ring': 'a platinum ring with a brilliant diamond',
         'emerald-ring': 'a gold ring with a bright emerald', 'horn-of-wrath': 'an ancient carved war horn glowing red', 'golden-grail': 'a golden grail overflowing with light',
