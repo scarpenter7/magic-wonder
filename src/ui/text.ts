@@ -1,5 +1,5 @@
 import {
-  CARDS, ENEMY, SKILL, TACTICS, UNIT, currentPlayerId,
+  CARDS, ENEMY, SKILL, SPELLS, TACTICS, UNIT, currentPlayerId, enemyAttack,
   type Action, type Effect, type GameState, type Op, type Payment, type Player,
 } from '../engine';
 
@@ -30,6 +30,36 @@ export function payText(pay: Payment, s?: GameState): string {
     case 'blackDie': return 'black Source die';
   }
 }
+
+/** The mana itself, by its own colour: what Polarization turns into something else. */
+function manaText(pay: Payment, s: GameState): string {
+  switch (pay.from) {
+    case 'token': return `${pay.color} token`;
+    case 'crystal': return `${pay.color} crystal`;
+    case 'die': case 'stolen': return `${s.source[pay.index]?.color ?? pay.as} ${pay.from === 'die' ? 'Source die' : 'stolen die'}`;
+    case 'goldToken': return 'gold token';
+    case 'blackToken': return 'black token';
+    case 'blackDie': return 'black Source die';
+  }
+}
+
+const SHRUG = (a: Record<string, number>): string =>
+  a.fire > a.physical ? `ignore the next ${a.fire} damage to the hero from a Fire or Ice attack (${a.physical} from any other)`
+  : `ignore the next ${a.physical} damage to the hero from a physical attack (${a.fire} from any other)`;
+const FLIGHT = (f: { max: number; cost: string; assault?: boolean }): string =>
+  f.cost === 'skill' ? 'fly to the next space for free, or two spaces for 2 Move, landing on a safe space; nobody is provoked'
+  : f.cost === 'perSpace' ? `fly up to ${f.max} spaces for 1 Move each, landing on a safe space; nobody is provoked`
+  : f.assault ? `go underground up to ${f.max} spaces (not through swamps or lakes) and come up inside a fortified site: an assault that ignores its walls`
+  : `go underground up to ${f.max} spaces (not through swamps or lakes) to a safe space; nobody is provoked`;
+const BANNER: Record<string, string> = {
+  'banner-of-glory': 'Give it to a Unit: Armor +1 and +1 to its Attacks and Blocks; Fame +1 whenever it attacks or blocks',
+  'banner-of-fear': 'Give it to a Unit: in the Block phase it may be spent to cancel one enemy attack, for Fame +1',
+  'banner-of-protection': 'Give it to a Unit: Armor +1, and Fire and Ice Resistance',
+  'banner-of-courage': 'Give it to a Unit: once a Round, outside combat, the Unit is made ready again',
+};
+/** What a Banner does for the Unit that carries it, for the Unit's own tooltip. */
+export const bannerText = (id: string): string => (BANNER[id] ?? '').replace(/^Give it to a Unit: /, '');
+const TIMES = ['', 'once', 'twice', 'three times'];
 
 export function opText(o: Op, s: GameState, p: Player): string {
   switch (o.op) {
@@ -62,8 +92,46 @@ export function opText(o: Op, s: GameState, p: Player): string {
     case 'blockFlag': return [o.ignoreSwift && 'ignores Swift', o.armor && `blocked enemy Armor ${o.armor}`, o.destroy && 'destroys the blocked enemy', o.fireAttack && `then Fire Attack ${o.fireAttack}`].filter(Boolean).join(', ');
     case 'enemy': {
       const name = s.combat ? ENEMY[s.combat.enemies[o.target].enemyId].name : 'enemy';
-      return `${name}: ${[o.noAttack && 'does not attack', o.attack && `attack ${o.attack > 0 ? '+' : ''}${o.attack}`, o.armor && `Armor ${o.armor}`, o.loseFort && 'loses fortification', o.loseRes && 'loses resistances', o.destroy && 'destroyed'].filter(Boolean).join(', ')}`;
+      return `${name}: ${[o.noAttack && 'does not attack', o.attack && `attack ${o.attack > 0 ? '+' : ''}${o.attack}`, o.armor && `Armor ${o.armor}`, o.loseFort && 'loses fortification', o.loseRes && 'loses resistances', o.destroy && 'destroyed', o.loseAbility && `is no longer ${cap(o.loseAbility)}`, o.loseResist && `loses ${cap(o.loseResist)} Resistance`, o.element && `its attack becomes ${o.element === 'physical' ? 'physical' : ELEMENT[o.element].trim()}`, o.cumbersome && 'becomes Cumbersome'].filter(Boolean).join(', ')}`;
     }
+    case 'using': return o.kind === 'spell' ? `cast ${o.strong ? SPELLS.find((x) => x.id === o.id)?.nightName ?? CARDS[o.id].name : CARDS[o.id].name} from the offer` : `${UNIT[o.id].name} from the offer`;
+    case 'playWound': return 'a Wound, played sideways';
+    case 'polarize': return `${manaText(o.payment, s)} becomes ${o.to} mana`;
+    case 'healingRitual': return `throw away ${o.n === 1 ? 'a Wound' : `${o.n} Wounds`}${o.to !== null ? `; ${o.n === 1 ? 'it goes' : 'one of them goes'} to ${s.players[o.to].name}` : ''}`;
+    case 'manaExploit': return `${o.color} mana token; until your next turn the others take a Wound for using any other colour`;
+    case 'unitBoost': return `the next Unit used gets Block +${o.block}, Attack +${o.attack} or Ranged Attack +${o.ranged}`;
+    case 'weather': return 'until your next turn, terrain costs you 2 less Move and everyone else 1 more';
+    case 'flight': return FLIGHT(o);
+    case 'sourceFreeze': return 'the others lose their Source die until your next turn; then a crystal of a colour in the Source';
+    case 'shrug': return SHRUG(o.amounts);
+    case 'shapeshift': return 'the next Basic Action may give Move, Attack or Block in place of one another';
+    case 'shifted': return 'shapeshifted';
+    case 'vengeance': return "until your next turn, the others' enemies are 1 harder to block";
+    case 'puppetKeep': return `keep the ${ENEMY[o.enemy].name} token`;
+    case 'puppetUse': return `give up the ${ENEMY[o.enemy].name} token`;
+    case 'chaos': return `marker to ${o.to}`;
+    case 'manaSuppression': return 'until your next turn, the first basic mana each of the others uses in a turn costs one more of its colour';
+    case 'cardAttackBonus': return `the next card that attacks gives +${s.combat?.phase === 'ranged' ? o.ranged : o.melee}`;
+    case 'duel': return `duel ${s.combat ? ENEMY[s.combat.enemies[o.target].enemyId].name : 'an enemy'}: Attack 1 against it in the Attack phase, Fame +1 if it falls with no Unit's help`;
+    case 'unitsBoost': return `Units get +${o.n} Attack and Block this combat and cannot be assigned damage`;
+    case 'takeOffer': return `take ${CARDS[s.offers[o.which][o.index]]?.name ?? 'a card'} to ${o.to === 'hand' ? 'hand' : 'the discard pile'}`;
+    case 'spaceBending': return 'this turn spaces two away count as next to you; nobody is provoked';
+    case 'timeBending': return 'at end of turn: take back the cards played, draw nothing, and take another turn';
+    case 'combatMove': return `spend ${o.n} Move left from before the fight`;
+    case 'recruitFree': {
+      const gone = o.disband !== undefined ? p.units[o.disband] : null;
+      const state = gone ? [gone.wounds ? 'Wounded' : '', gone.spent ? 'spent' : '', gone.banner ? 'with its Banner' : ''].filter(Boolean).join(', ') : '';
+      return `recruit ${UNIT[s.offers.units[o.index]]?.name ?? 'a Unit'} for free${o.bonds ? ' under Bonds of Loyalty' : ''}${gone ? `, disbanding ${UNIT[gone.id].name}${state ? ` (${state})` : ''}` : ''}`;
+    }
+    case 'undiscard': return `put ${CARDS[o.card].name} ${o.where === 'top' ? 'on top of' : 'under'} the deck`;
+    case 'undiscardRandom': return `${o.n} random cards from the discard pile go ${o.where === 'top' ? 'on top of' : 'under'} the deck`;
+    case 'handBonus': return `draw ${o.n} more at end of turn`;
+    case 'banner': return `${UNIT[p.units[o.unit].id].name} carries it`;
+    case 'bannerFlip': return 'by its Banner of Courage';
+    case 'gloryAll': return 'this turn every Unit gets Armor +1 and +1 to Attacks and Blocks; Fame +1 for each that attacks or blocks';
+    case 'shedWounds': return 'at end of turn, throw away every Wound received this turn';
+    case 'famePerEnemy': return 'Fame +1 for each enemy defeated this turn';
+    case 'justice': return 'physical attacks count double in the Attack phase; enemies lose Physical Resistance';
     case 'enemies': return `all enemies: ${[o.armor && `Armor ${o.armor}`, o.loseFort && 'lose fortification', o.loseRes && 'lose resistances', o.ignoreSiteFort && 'walls ignored'].filter(Boolean).join(', ')}`;
     case 'unitsResistAll': return 'Units gain all resistances';
     case 'recruitBonus': return 'bonus for each Unit recruited';
@@ -131,7 +199,48 @@ export function effectText(e: Effect): string {
     case 'terrainOnce': return `the next space costs ${e.by} less (min ${e.min})`;
     case 'terrainChoice': return `one terrain type costs ${e.by} less (min ${e.min})`;
     case 'noRecruit': return 'no recruiting this turn';
-    case 'sideways': return 'next sideways card is worth more';
+    case 'sideways': return e.colorValue ? `the next card played sideways gives +${e.value}, or +${e.colorValue} if it is an Action or Spell of that colour` : 'next sideways card is worth more';
+    case 'woundSideways': return `play one Wound sideways, for ${e.value}`;
+    case 'invocation': return 'discard a Wound for a red or black mana token, or another card for a white or green one';
+    case 'polarize': return 'one mana becomes its opposite colour (red and blue, green and white); by day black becomes any basic colour, at night gold becomes black';
+    case 'healingRitual': return 'outside combat: throw away up to 2 Wounds from hand; one of them goes to the nearest hero';
+    case 'manaExploit': return 'a mana token of any colour but gold; until your next turn the others take a Wound for using any other colour, once for each colour';
+    case 'unitBoost': return `the next Unit used gets Block +${e.block}, Attack +${e.attack} or Ranged Attack +${e.ranged}`;
+    case 'passive': return 'always in effect';
+    case 'weather': return 'until your next turn, terrain costs you 2 less Move (never under 1) and everyone else 1 more (never over 5)';
+    case 'flight': return FLIGHT(e);
+    case 'sourceFreeze': return 'the others cannot take their Source die until your next turn; then gain a crystal of a basic colour showing in the Source';
+    case 'shrug': return SHRUG(e.amounts);
+    case 'shapeshift': return 'one Basic Action card gives its Move, Attack or Block as one of the other two instead';
+    case 'vengeance': return "one enemy: attack -1 and Cumbersome; until your next turn the others' enemies are 1 harder to block";
+    case 'puppet': return 'keep the token of an enemy defeated this turn; or give up a kept token for Attack of half its attack or Block of half its Armor';
+    case 'chaos': return 'turn the marker one colour on: blue Block 3, green Move 1, black Ranged Cold Fire Attack 1, white Influence 2, red Attack 2, gold any of these';
+    case 'manaSuppression': return 'until your next turn, the first basic mana each of the others uses in a turn costs one more of its colour; then gain a crystal of one of those colours';
+    case 'cardAttackBonus': return `the next card that attacks gives +${e.ranged} in the Ranged and Siege phase, or +${e.melee} in the Attack phase`;
+    case 'knowPrey': return 'one enemy: ignore one of its abilities or resistances, or take one element out of its attack';
+    case 'duel': return 'Block 1 against one enemy, then Attack 1 against it in the Attack phase; Fame +1 if it falls with no help from a Unit';
+    case 'unitsBoost': return `at the start of a fight: Units get +${e.amount} Attack and Block this combat and cannot be assigned damage`;
+    case 'multiply': return `with another Action card: its ${e.strong ? 'strong' : 'basic'} effect ${TIMES[e.times] ?? `${e.times} times`}${e.strong ? ' for free' : ''}; that card is thrown away`;
+    case 'offerSpell': return 'discard a card: cast a Spell of its colour from the offer, paying for it as usual; it stays in the offer';
+    case 'gainFromOffer': {
+      const what = e.which === 'advanced' ? 'an Advanced Action' : 'a Spell';
+      const where = e.to === 'hand' ? 'hand' : 'the discard pile';
+      return e.cost === 'mana' ? `pay a mana: take ${what} of that colour from the offer to ${where}`
+        : `throw away an Action card: take ${what} of its colour from the offer to ${where}${e.crystal ? ', and a crystal of that colour' : ''}`;
+    }
+    case 'spaceBending': return 'this turn spaces two away count as next to you, for moving and exploring; no enemy is provoked';
+    case 'timeBending': return 'set this aside for the Round; at end of turn take back the other cards played, draw nothing, and take another turn';
+    case 'wingsOfNight': return 'one enemy does not attack; each further enemy costs Move left from before the fight: 1, then 2, and so on';
+    case 'offerUnitAbility': return 'use one ability of a Unit in the offer';
+    case 'freeRecruit': return 'recruit one Unit from the offer for free';
+    case 'meditation': return `${e.choose ? 'two cards of your choice' : 'two random cards'} from the discard pile go on top of or under the deck; draw 2 more at end of turn`;
+    case 'banner': return BANNER[e.card] ?? 'give it to a Unit';
+    case 'gloryAll': return 'this turn every Unit gets Armor +1 and +1 to Attacks and Blocks; Fame +1 for each that attacks or blocks';
+    case 'enemiesNoAttack': return `up to ${e.max} enemies do not attack this combat`;
+    case 'shedWounds': return 'at end of turn, throw away every Wound received this turn';
+    case 'readyAll': return 'outside combat: ready all your Units';
+    case 'swordDiscard': return `discard any number of cards for Attack ${e.amount} each; Fame +1 for each enemy defeated this turn`;
+    case 'swordStrong': return 'physical attacks count double in the Attack phase and enemies lose Physical Resistance; Fame +1 for each enemy defeated this turn';
     case 'choice': return e.options.map(effectText).join(' or ');
     case 'all': return e.effects.map(effectText).join(', ');
     case 'unimplemented': return 'not in the game yet';
@@ -151,7 +260,8 @@ export function actionText(a: Action, s: GameState): string {
     case 'playCard': return `${MODE[a.mode]}: ${opsText(a.ops, s, { ...p, hand: p.hand.filter((_, i) => i !== a.handIndex) })}`;
     case 'rest': return `Rest (discard ${CARDS[p.hand[a.handIndex]].name} and all Wounds in hand)`;
     case 'slowRecovery': return 'Slow recovery (discard one Wound)';
-    case 'move': return `Move to ${a.q},${a.r}`;
+    case 'move': return a.fly ? `Fly to ${a.q},${a.r}` : `Move to ${a.q},${a.r}`;
+    case 'cumber': return `Slow ${enemyName(a.target)}: its attack drops by ${Math.min(p.movePoints, enemyAttack(c!.enemies[a.target])?.value ?? 0)} for the Move spent`;
     case 'explore': return 'Explore a new tile';
     case 'challenge': return `Challenge ${a.targets.map((k) => ENEMY[s.hexes[k].enemy!].name).join(' and ')}`;
     case 'attack': return `Attack ${a.targets.map(enemyName).join(' and ')}`;
@@ -167,15 +277,15 @@ export function actionText(a: Action, s: GameState): string {
     case 'useSkill': return `${SKILL[a.skill].name}: ${opsText(a.ops, s, p)}`;
     case 'healUnit': return `Heal ${UNIT[p.units[a.unit].id].name}`;
     case 'harvest': return `Savage Harvesting: discard ${CARDS[p.hand[a.handIndex]].name} for a ${CARDS[p.hand[a.handIndex]].color} crystal`;
-    case 'recruit': return `Recruit ${UNIT[s.offers.units[a.index]].name} (${UNIT[s.offers.units[a.index]].cost})${a.disband !== undefined ? `, disbanding ${UNIT[p.units[a.disband].id].name}` : ''}`;
-    case 'buy': return a.item === 'artifact' ? 'Buy an Artifact (12)' : a.item === 'spell' ? `Buy ${CARDS[s.offers.spells[a.index!]].name} (7 + ${payText(a.payment!)})` : `Buy ${CARDS[s.offers.advanced[a.index!]].name} (6)`;
+    case 'recruit': return `Recruit ${UNIT[s.offers.units[a.index]].name} (${a.bonds ? Math.max(0, UNIT[s.offers.units[a.index]].cost - 5) : UNIT[s.offers.units[a.index]].cost})${a.bonds ? ' under Bonds of Loyalty' : ''}${a.disband !== undefined ? `, disbanding ${UNIT[p.units[a.disband].id].name}` : ''}`;
+    case 'buy': return a.item === 'artifact' ? 'Buy an Artifact (12)' : a.item === 'spell' ? `Buy ${CARDS[s.offers.spells[a.index!]].name} (7 + ${payText(a.payment!)}${a.tax ? ` + ${payText(a.tax)}` : ''})` : `Buy ${CARDS[s.offers.advanced[a.index!]].name} (6)`;
     case 'claim': {
       const head = p.pending[0];
       if (a.index < 0 && !a.skill) return 'Take nothing';
       if (head.kind === 'artifact') return `Keep ${CARDS[head.options![a.index]].name}`;
       if (head.kind === 'spell') return `Take ${CARDS[s.offers.spells[a.index]].name}`;
       if (head.kind === 'advancedAction') return `Take ${CARDS[s.offers.advanced[a.index]].name}`;
-      if (head.kind === 'unit') return `Take ${UNIT[s.offers.units[a.index]].name}${a.disband !== undefined ? `, disbanding ${UNIT[p.units[a.disband].id].name}` : ''}`;
+      if (head.kind === 'unit') return `Take ${UNIT[s.offers.units[a.index]].name}${a.bonds ? ' under Bonds of Loyalty' : ''}${a.disband !== undefined ? `, disbanding ${UNIT[p.units[a.disband].id].name}` : ''}`;
       return `Level up: ${a.skill ? SKILL[a.skill].name : 'no Skill'}${a.index >= 0 ? ` + ${CARDS[s.offers.advanced[a.index]].name}` : ''}`;
     }
     case 'rethink': return a.handIndices.length ? `Rethink: swap ${a.handIndices.map((i) => CARDS[p.hand[i]].name).join(', ')}` : 'Rethink: keep this hand';

@@ -17,6 +17,13 @@ export function neighbors(q: number, r: number): [number, number][] {
   return DIRS.map(([dq, dr]) => [q + dq, r + dr]);
 }
 
+/** Steps between two spaces. */
+export function distance(q1: number, r1: number, q2: number, r2: number): number {
+  const dq = q1 - q2;
+  const dr = r1 - r2;
+  return (Math.abs(dq) + Math.abs(dr) + Math.abs(dq + dr)) / 2;
+}
+
 export function adjacent(q1: number, r1: number, q2: number, r2: number): boolean {
   return DIRS.some(([dq, dr]) => q1 + dq === q2 && r1 + dr === r2);
 }

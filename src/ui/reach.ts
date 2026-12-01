@@ -40,7 +40,7 @@ export function reachable(s: GameState): Map<string, Reach> {
         tried++;
         let next: GameState;
         let fixed = at.fixed;
-        try { const done = applyAction(at.state, a); next = done.state; fixed ||= done.irreversible; } catch { continue; }
+        try { const done = applyAction(at.state, a, true); next = done.state; fixed ||= done.irreversible; } catch { continue; }
         const cost = start - next.players[pid].movePoints;
         const fight = !!next.combat;
         // Enemies that stand on the map and are in the fight were provoked; the rest defend the place walked into.

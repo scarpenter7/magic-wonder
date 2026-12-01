@@ -17,7 +17,7 @@ import { connect } from '../net/platform';
 import { type Entry, type GameInfo, type Net, type Seat } from '../net/protocol';
 import { Session, type Hooks } from '../net/session';
 import {
-  BASIC_DECK, CARDS, ENEMY, Game, HEROES, LEVEL_FAME, RUIN, SKILL, SKILL_EFFECTS, TACTICS, UNIT, commandTokens, createGame, currentPlayerId, deckFor, enemyAbilities,
+  BASIC_DECK, CARDS, CHAOS_WHEEL, ENEMY, Game, HEROES, LEVEL_FAME, RUIN, SKILL, SKILL_EFFECTS, TACTICS, UNIT, commandTokens, createGame, currentPlayerId, deckFor, enemyAbilities, upgrade,
   applyAction, levelStats, enemyArmor, enemyAttack, enemyResists, neighbors, scoreGame, slotHexes, slotInWedge, terrainCost,
   type Action, type CombatEnemy, type GameState, type Hex, type Payment, type Player, type PlayerSetup,
 } from '../engine';
@@ -138,6 +138,8 @@ function keptGame(): Kept | null {
     const kept = JSON.parse(localStorage.getItem(SAVE) ?? 'null') as Kept | null;
     const s = kept?.state;
     if (!kept || kept.v !== 1 || !s || !Array.isArray(s.players) || !s.players.length || typeof s.hexes !== 'object' || !['tactics', 'turns'].includes(s.phase)) return null;
+    // A game kept by an older page goes on with the cards and Skills it began with.
+    kept.state = upgrade(s);
     return kept;
   } catch { return null; }
 }
@@ -692,14 +694,34 @@ function playerBox(s: GameState, p: Player, current: boolean): string {
   const units = p.units.map((u, i) => unitMini(u.id, `unit-${p.id}-${i}-${u.id}`, u)).join('');
   const w = (name: string, value: number, flag = '') => watch(`p${p.id}-${name}`, value, flag);
   const record = lastTurn[p.id];
-  const skills = p.skills.map((k) => `<span class="chip skill${k.flipped ? ' used' : ''}" data-key="skill-${p.id}-${k.id}" data-state="${k.flipped}" ${tip(skillTip(k.id, k.flipped))}>${iconSvg(effectIcon(SKILL_EFFECTS[k.id]), 13)}${esc(SKILL[k.id].name)}</span>`).join('');
+  // Master of Chaos shows where its marker stands and where it goes next.
+  const chaosNote = (k: Player['skills'][number]) => (k.chaos ? `The marker is on ${k.chaos}; the next step takes it to ${CHAOS_WHEEL[(CHAOS_WHEEL.indexOf(k.chaos) + 1) % CHAOS_WHEEL.length]}.${k.idle ? ' Unused last turn: it may be turned one step for nothing.' : ''}` : '');
+  const skills = p.skills.map((k) => `<span class="chip skill${k.flipped ? ' used' : ''}" data-key="skill-${p.id}-${k.id}" data-state="${k.flipped}" ${tip(skillTip(k.id, k.flipped, chaosNote(k)))}>${iconSvg(effectIcon(SKILL_EFFECTS[k.id]), 13)}${esc(SKILL[k.id].name)}${k.chaos ? ` · ${k.chaos}` : ''}</span>`).join('');
+  // What lasts beyond the action that made it: Skills lying in the centre of the table, tokens kept, things made ready.
+  const note = (text: string, about: string) => `<span class="chip" ${tip(`<b class="ttitle">${esc(text)}</b>${line(kw(about))}`)}>${esc(text)}</span>`;
+  const ce = s.center;
+  const lasting = [
+    ce.exploit?.owner === p.id ? note(`Mana Exploit: ${ce.exploit.color}`, `Until ${p.name}'s next turn, the others take a Wound for using mana of any colour but ${ce.exploit.color}, once for each colour.`) : '',
+    ce.weather === p.id ? note('Prayer of Weather', `Until ${p.name}'s next turn, terrain costs ${p.name} 2 less Move and everyone else 1 more.`) : '',
+    ce.freeze === p.id ? note('Source Freeze', `Until ${p.name}'s next turn, the others cannot take their Source die. Then ${p.name} gains a crystal of a colour in the Source.`) : '',
+    ce.vengeance === p.id ? note("Nature's Vengeance", `Until ${p.name}'s next turn, every attack is 1 harder for the others to block.`) : '',
+    ce.suppression?.owner === p.id ? note(`Mana Suppression${ce.suppression.tokens.length ? `: ${ce.suppression.tokens.join(', ')}` : ''}`, `Until ${p.name}'s next turn, the first basic mana each of the others uses in a turn costs one more of its colour, left on this Skill. Then ${p.name} gains a crystal of one of those colours.`) : '',
+    ...(p.puppets ?? []).map((id) => note(`Kept: ${ENEMY[id].name}`, 'An enemy token kept by Puppet Master. In a fight it can be given up for Attack of half its attack, or Block of half its Armor.')),
+    p.unitBoost ? note('Leadership ready', 'The next Unit used gets Block +3, Attack +2 or Ranged Attack +1.') : '',
+    p.shapeshift ? note('Shapeshift ready', 'The next Basic Action may give Move, Attack or Block in place of one another.') : '',
+    p.cardAttackBonus ? note('Deadly Aim ready', 'The next card that attacks gives more.') : '',
+    p.flight ? note('Flight ready', 'A flight is waiting: choose where to land on the map.') : '',
+    p.spaceBending ? note('Space Bending', 'This turn spaces two away count as next to the hero, and nobody is provoked.') : '',
+    p.timeBending ? note('Time Bending', 'At the end of this turn the cards played return to hand and another turn follows.') : '',
+    p.setAside?.length ? note(`Set aside: ${p.setAside.length}`, 'Cards set aside until the end of the Round.') : '',
+  ].join('');
   const wounds = [...p.deck, ...p.hand, ...p.discard].filter((id) => id === 'wound').length;
   const tactic = p.tactic ? TACTICS[s.time].find((t) => t.number === p.tactic) : null;
   return `<div class="player${current ? ' cur' : ''}"><div class="phead"><span data-key="portrait-${p.id}" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, HERO_COLOR[p.id], 46)}</span>
     <div class="pname"><b>${esc(p.name)}</b> <span class="dim">${whoPlays(p)}</span>${tactic ? `<span class="chip tac" data-key="tac-${p.id}" data-state="${tactic.number}" ${tip(`<b class="ttitle">Tactic ${tactic.number}: ${esc(tactic.name)}</b>${line(kw(tactic.effect))}`)}>${tactic.number} ${esc(tactic.name)}</span>` : ''}
-    <div class="bar">${chip('fame', `${p.fame}${nextLevelAt(p) === null ? '' : `/${nextLevelAt(p)}`}`, '', '', `${w('fame', p.fame)} ${tip(levelTip(p))}`)}${chip('level', `Lv ${p.level}`, '', '', `${w('level', p.level)} ${tip(levelTip(p))}`)}${chip('reputation', `${p.reputation > 0 ? '+' : ''}${p.reputation}`, 'reputation', '', w('rep', p.reputation))}${chip('block', `${p.armor}`, 'armor', '', w('armor', p.armor))}${chip('hand', `${p.hand.length}/${p.handLimit}`, 'handLimit', '', w('hand', p.hand.length))}${chip('deck', `${p.deck.length}`, 'discard', '', w('deck', p.deck.length))}${wounds ? chip('wound', `${wounds}`, 'wound', 'bad', w('wounds', wounds, 'bad')) : ''}${chip('unit', `${p.units.length}/${commandTokens(p)}`, 'command', '', w('units', p.units.length))}</div></div>
+    <div class="bar">${chip('fame', `${p.fame}${nextLevelAt(p) === null ? '' : `/${nextLevelAt(p)}`}`, '', '', `${w('fame', p.fame)} ${tip(levelTip(p))}`)}${chip('level', `Lv ${p.level}`, '', '', `${w('level', p.level)} ${tip(levelTip(p))}`)}${chip('reputation', `${p.reputation > 0 ? '+' : ''}${p.reputation}`, 'reputation', '', w('rep', p.reputation))}${chip('block', `${p.armor}`, 'armor', '', w('armor', p.armor))}${chip('hand', `${p.hand.length}/${p.handLimit}`, 'handLimit', '', w('hand', p.hand.length))}${chip('deck', `${p.deck.length}`, 'discard', '', w('deck', p.deck.length))}${wounds ? chip('wound', `${wounds}`, 'wound', 'bad', w('wounds', wounds, 'bad')) : ''}${chip('unit', `${p.units.length}/${commandTokens(p) + (p.skills.some((k) => k.id === 'norowas-bonds-of-loyalty') ? 1 : 0)}`, 'command', '', w('units', p.units.length))}</div></div>
     <button class="rp" data-replay="${p.id}" ${record && !replay ? '' : 'disabled'} title="${record ? `Watch ${esc(p.name)}'s last turn again` : 'No finished turn to replay yet'}">▶ Replay</button></div>
-    ${Object.values(p.crystals).some((n) => n > 0) ? `<div class="bar"><span class="lbl" style="margin-left:0" data-kw="crystal">Crystals</span> ${mana(p.crystals, 'crystal', `c${p.id}`)}</div>` : ''}${skills ? `<div class="bar">${skills}</div>` : ''}${units ? `<div class="minis">${units}</div>` : ''}</div>`;
+    ${Object.values(p.crystals).some((n) => n > 0) ? `<div class="bar"><span class="lbl" style="margin-left:0" data-kw="crystal">Crystals</span> ${mana(p.crystals, 'crystal', `c${p.id}`)}</div>` : ''}${skills ? `<div class="bar">${skills}</div>` : ''}${lasting ? `<div class="bar">${lasting}</div>` : ''}${units ? `<div class="minis">${units}</div>` : ''}</div>`;
 }
 
 const PHASES = [['ranged', 'Ranged & Siege'], ['block', 'Block'], ['damage', 'Damage'], ['attack', 'Attack']] as const;
@@ -831,7 +853,7 @@ function draw(): void {
   // Which actions cannot be taken back, found by trying each on the rules. They are marked with a padlock.
   const tried = new Map<Action, boolean>();
   fixedOf = (a: Action): boolean => {
-    if (!tried.has(a)) { let fixed = false; try { fixed = applyAction(s, a).irreversible; } catch { /* not an action for now */ } tried.set(a, fixed); }
+    if (!tried.has(a)) { let fixed = false; try { fixed = applyAction(s, a, true).irreversible; } catch { /* not an action for now */ } tried.set(a, fixed); }
     return tried.get(a)!;
   };
   // A card is played by where it is clicked: the upper half for its basic effect, the lower half for its strong

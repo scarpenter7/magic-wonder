@@ -4,17 +4,26 @@ import {
 import { ENEMIES, type Element, type EnemyDef, type EnemyGroup } from './enemies';
 import { key, slotHexes } from './hex';
 import { UNITS, type UnitDef } from './library';
-import { ADVANCED_CARDS, ARTIFACT_CARDS, SKILL_EFFECTS, SPELL_CARDS } from './playable';
+import { ADVANCED_CARDS, ARTIFACT_CARDS, NEW_IN_RULES_2, SKILL_EFFECTS, SPELL_CARDS } from './playable';
 import { Rng } from './rng';
 import { RUIN_TOKENS, type RuinToken } from './ruins';
 import { SKILLS, type SkillDef } from './skills';
 import { CORE_TILES, COUNTRYSIDE_TILES, START_TILE_A } from './tiles';
 import {
-  BASIC_COLORS, DIE_FACES,
-  type BasicColor, type Die, type GameState, type Hex, type Player, type Pool, type SetupOptions, type Terrain, type TileDef,
+  BASIC_COLORS, DIE_FACES, RULES,
+  type BasicColor, type Center, type Combat, type Die, type GameState, type Hex, type Player, type Pool, type SetupOptions, type Terrain, type TileDef,
 } from './types';
 
 export const clone = <T>(x: T): T => structuredClone(x);
+
+/**
+ * A copy of the game for trying an effect out on. The map is shared, not copied: nothing that is tried out this
+ * way touches it, and it is most of the weight.
+ */
+export function fork(state: GameState): GameState {
+  const { hexes, tileStack, placedTiles, ...rest } = state;
+  return { ...structuredClone(rest), hexes, tileStack, placedTiles };
+}
 export const isBasic = (c: string): c is BasicColor => (BASIC_COLORS as string[]).includes(c);
 export const zeroColors = (): Record<BasicColor, number> => ({ red: 0, blue: 0, green: 0, white: 0 });
 export const zeroPool = (): Pool => ({ physical: 0, fire: 0, ice: 0, coldFire: 0 });
@@ -33,6 +42,41 @@ export const changeReputation = (p: Player, by: number): void => {
 /** One Command token to start with, and one more at each odd level. */
 export const commandTokens = (p: Player): number => 1 + Math.floor((p.level - 1) / 2);
 
+export const BONDS = 'norowas-bonds-of-loyalty';
+export const hasSkill = (p: Player, id: string): boolean => p.skills.some((s) => s.id === id);
+/** Bonds of Loyalty holds one Unit of its own, beside those under Command tokens. */
+export const bondsFree = (p: Player): boolean => hasSkill(p, BONDS) && !p.units.some((u) => u.bonded);
+export const commandFree = (p: Player): boolean => p.units.filter((u) => !u.bonded).length < commandTokens(p);
+
+/** A Unit leaves the hero: the Banner it carried goes to the discard pile. */
+export function removeUnit(p: Player, index: number): void {
+  const [u] = p.units.splice(index, 1);
+  if (u?.banner) p.discard.push(u.banner);
+}
+
+export const emptyCenter = (): Center => ({ exploit: null, weather: null, freeze: null, vengeance: null, suppression: null });
+
+/** What a player and a fight carry since rules 2, at rest. Also fills in a game kept by an older page. */
+const PLAYER_DEFAULTS = (): Partial<Player> => ({
+  woundsThisTurn: 0, unitBoost: null, flight: null, shapeshift: false, cardAttackBonus: null, puppets: [], defeated: [],
+  gloryAll: false, shedWounds: false, famePerEnemy: 0, spaceBending: false, timeBending: false, setAside: [], handBonus: 0,
+  taxState: 0, crystalChoices: [],
+});
+export const COMBAT_DEFAULTS = (): Pick<Combat, 'unitBonus' | 'unitsNoDamage' | 'shrugs' | 'duel' | 'unitsInvolved' | 'doublePhysical' | 'moveLeft' | 'blockPenalty'> => ({
+  unitBonus: 0, unitsNoDamage: false, shrugs: [], duel: null, unitsInvolved: false, doublePhysical: false, moveLeft: 0, blockPenalty: 0,
+});
+
+/** Bring a game kept by an older version of the page up to date: it goes on with the cards and Skills it began with. */
+export function upgrade(state: GameState): GameState {
+  if (state.rules && state.center) return state;
+  const s = clone(state);
+  s.rules ??= 1;
+  s.center ??= emptyCenter();
+  s.players = s.players.map((p) => ({ ...PLAYER_DEFAULTS(), ...p }) as Player);
+  if (s.combat) s.combat = { ...COMBAT_DEFAULTS(), ...s.combat };
+  return s;
+}
+
 /** Night rules: at night, or anywhere fought in the dark. */
 export const isNight = (state: GameState): boolean => state.time === 'night' || !!state.combat?.nightRules;
 
@@ -44,6 +88,10 @@ export function terrainCost(state: GameState, p: Player, terrain: Terrain): numb
   // Druidic Paths: the next space entered is cheaper.
   const once = p.terrain.once;
   if (once) cost = Math.min(cost, Math.max(once.min, cost - once.by));
+  // Prayer of Weather: 2 less for the one who prayed (never below 1), 1 more for everyone else (never above 5).
+  const weather = state.center.weather;
+  if (weather === p.id) cost = Math.min(cost, Math.max(1, cost - 2));
+  else if (weather !== null) cost = Math.max(cost, Math.min(5, cost + 1));
   return cost;
 }
 
@@ -135,7 +183,12 @@ export const gainCard = (p: Player, id: string): void => {
 export function createGame(options: SetupOptions): GameState {
   if (options.players.length < 1 || options.players.length > 4) throw new Error('1-4 players');
   const n = options.players.length;
+  const rules = options.rules ?? RULES;
+  // A game is played to the end with the cards and Skills it was set up with.
+  const inRules = (id: string): boolean => rules >= 2 || !NEW_IN_RULES_2.has(id);
   const state: GameState = {
+    rules,
+    center: emptyCenter(),
     seed: options.seed,
     rngState: options.seed | 0,
     phase: 'tactics',
@@ -183,9 +236,9 @@ export function createGame(options: SetupOptions): GameState {
       moveBonus: null, harvest: 0, harvestReady: false, recruitDiscount: null, noRecruit: false,
       recruitFame: 0, recruitReputation: 0, sidewaysBoost: null, diceLocked: false, goldAnytime: false,
       skills: [],
-      // Only the skills the engine can run are dealt; the rest stay out of the game for now.
-      skillDeck: rng.shuffle(SKILLS.filter((s) => s.hero === p.hero && SKILL_EFFECTS[s.id]).map((s) => s.id)),
+      skillDeck: rng.shuffle(SKILLS.filter((s) => s.hero === p.hero && SKILL_EFFECTS[s.id] && inRules(s.id)).map((s) => s.id)),
       pending: [],
+      ...(PLAYER_DEFAULTS() as Pick<Player, 'woundsThisTurn' | 'unitBoost' | 'flight' | 'shapeshift' | 'cardAttackBonus' | 'puppets' | 'defeated' | 'gloryAll' | 'shedWounds' | 'famePerEnemy' | 'spaceBending' | 'timeBending' | 'setAside' | 'handBonus' | 'taxState' | 'crystalChoices'>),
     };
     drawCards(player, player.handLimit);
     state.players.push(player);
@@ -199,9 +252,9 @@ export function createGame(options: SetupOptions): GameState {
   }
   state.ruinPile = rng.shuffle(RUIN_TOKENS.map((t) => t.id));
 
-  state.decks.advanced = rng.shuffle(ADVANCED_CARDS.map((c) => c.id));
-  state.decks.spells = rng.shuffle(SPELL_CARDS.map((c) => c.id));
-  state.decks.artifacts = rng.shuffle(ARTIFACT_CARDS.map((c) => c.id));
+  state.decks.advanced = rng.shuffle(ADVANCED_CARDS.map((c) => c.id).filter(inRules));
+  state.decks.spells = rng.shuffle(SPELL_CARDS.map((c) => c.id).filter(inRules));
+  state.decks.artifacts = rng.shuffle(ARTIFACT_CARDS.map((c) => c.id).filter(inRules));
   const unitDeck = (elite: boolean) => rng.shuffle(UNITS.filter((u) => u.elite === elite).flatMap((u) => Array(u.copies).fill(u.id)));
   state.decks.regular = unitDeck(false);
   state.decks.elite = unitDeck(true);

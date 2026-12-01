@@ -168,7 +168,8 @@ describe('online play', () => {
   });
 
   it('lets the host close the page and take the game up again from the record', async () => {
-    const { host, info } = await lobby(['local', 'remote']);
+    // Six Rounds, so that the game is still going when the host comes back.
+    const { host, info } = await lobby(['local', 'remote'], 6);
     const guest = await join(info(), { id: 'u_friend', guest: true }, 1);
     host.session.start();
     await tickFor(100);

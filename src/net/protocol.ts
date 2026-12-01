@@ -23,6 +23,8 @@ export interface GameInfo {
   rev: number;
   seed: number;
   rounds: number;
+  /** The set of cards and Skills the game is played with. A game hosted before there was a choice has none: set 1. */
+  rules?: number;
   status: 'lobby' | 'playing' | 'over';
   seats: Seat[];
 }
@@ -101,7 +103,8 @@ export function readInfo(raw: unknown): GameInfo | null {
     if (s.who !== null && !isKey(s.who)) return null;
     seats.push({ hero: s.hero!, kind: s.kind!, who: s.who ?? null, name: cleanName(s.name, s.hero!) });
   }
-  return { v: 1, id: d.id, host: d.host, created: d.created!, rev: d.rev!, seed: d.seed!, rounds: d.rounds!, status: d.status, seats };
+  const rules = Number.isInteger(d.rules) && d.rules! >= 1 && d.rules! <= 99 ? { rules: d.rules! } : {};
+  return { v: 1, id: d.id, host: d.host, created: d.created!, rev: d.rev!, seed: d.seed!, rounds: d.rounds!, ...rules, status: d.status, seats };
 }
 
 /** Read what another page says about itself, or null if it says nothing usable. */

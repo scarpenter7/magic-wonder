@@ -170,7 +170,7 @@ Aspect ratio 16:9. Save as `card-NAME.png` (JPG and WebP also work).
 ```
 
 ```
-{a scout reading a map at a mountain pass, wounds closing under green healing light, a healer rushing to a fallen soldier, archers hidden in undergrowth above a road}, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+{a scout reading a map at a mountain pass, wounds closing under green healing light, a healer rushing to a fallen soldier, archers hidden in undergrowth above a road, soldiers charging headlong into a burning battlefield behind their captain, a warrior unleashing one overwhelming strike in a burst of red energy, a young mage drawing a spell out of a floating open spellbook, a veteran drilling recruits with wooden swords in a courtyard}, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 | File | Single prompt |
@@ -199,6 +199,10 @@ Aspect ratio 16:9. Save as `card-NAME.png` (JPG and WebP also work).
 | `card-regeneration.png` | wounds closing under green healing light, wide scene, [style line] --ar 16:9 |
 | `card-in-need.png` | a healer rushing to a fallen soldier, wide scene, [style line] --ar 16:9 |
 | `card-ambush.png` | archers hidden in undergrowth above a road, wide scene, [style line] --ar 16:9 |
+| `card-into-the-heat.png` | soldiers charging headlong into a burning battlefield behind their captain, wide scene, [style line] --ar 16:9 |
+| `card-maximal-effect.png` | a warrior unleashing one overwhelming strike in a burst of red energy, wide scene, [style line] --ar 16:9 |
+| `card-magic-talent.png` | a young mage drawing a spell out of a floating open spellbook, wide scene, [style line] --ar 16:9 |
+| `card-training.png` | a veteran drilling recruits with wooden swords in a courtyard, wide scene, [style line] --ar 16:9 |
 
 ## Spell cards
 
@@ -209,7 +213,7 @@ Aspect ratio 16:9. Save as `card-NAME.png` (JPG and WebP also work).
 ```
 
 ```
-{a radiant healing light over a wounded army}, arcane and dramatic, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+{a radiant healing light over a wounded army, a mage stepping through a shimmering fold in the air to a distant hillside, a traveller carried over mountains on great wings of wind, a glowing horn call gathering soldiers to a banner, a tunnel of roots and earth opening beneath a traveller, a mage meditating cross-legged as cards of light circle around}, arcane and dramatic, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 | File | Single prompt |
@@ -225,6 +229,11 @@ Aspect ratio 16:9. Save as `card-NAME.png` (JPG and WebP also work).
 | `card-whirlwind.png` | a whirlwind lifting an armoured knight, arcane and dramatic, wide scene, [style line] --ar 16:9 |
 | `card-tremor.png` | the earth splitting under a fortress, arcane and dramatic, wide scene, [style line] --ar 16:9 |
 | `card-restoration.png` | a radiant healing light over a wounded army, arcane and dramatic, wide scene, [style line] --ar 16:9 |
+| `card-space-bending.png` | a mage stepping through a shimmering fold in the air to a distant hillside, arcane and dramatic, wide scene, [style line] --ar 16:9 |
+| `card-wings-of-wind.png` | a traveller carried over mountains on great wings of wind, arcane and dramatic, wide scene, [style line] --ar 16:9 |
+| `card-call-to-arms.png` | a glowing horn call gathering soldiers to a banner, arcane and dramatic, wide scene, [style line] --ar 16:9 |
+| `card-underground-travel.png` | a tunnel of roots and earth opening beneath a traveller, arcane and dramatic, wide scene, [style line] --ar 16:9 |
+| `card-meditation.png` | a mage meditating cross-legged as cards of light circle around, arcane and dramatic, wide scene, [style line] --ar 16:9 |
 
 ## Artifact cards
 
@@ -232,6 +241,10 @@ Aspect ratio 16:9. Save as `card-NAME.png` (JPG and WebP also work).
 
 ```
 {a gold ring with a blazing ruby, a silver ring with a deep sapphire, a platinum ring with a brilliant diamond, a gold ring with a bright emerald, an ancient carved war horn glowing red, a golden grail overflowing with light, a leather bag spilling gold coins, a velvet pouch spilling coloured gems, a shining golden sun amulet, a black moon amulet with a violet glow} resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+```
+
+```
+{a golden war banner embroidered with a sun, a tattered black war banner bearing a skull, a blue and silver war banner bearing a shield, a crimson war banner bearing a lion, a shining longsword with a winged golden hilt, an ancient leather-bound tome with a glowing eye on its cover} resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 | File | Single prompt |
@@ -246,6 +259,12 @@ Aspect ratio 16:9. Save as `card-NAME.png` (JPG and WebP also work).
 | `card-endless-gem-pouch.png` | a velvet pouch spilling coloured gems resting on a stone pedestal in a treasure vault, wide scene, [style line] --ar 16:9 |
 | `card-amulet-of-the-sun.png` | a shining golden sun amulet resting on a stone pedestal in a treasure vault, wide scene, [style line] --ar 16:9 |
 | `card-amulet-of-darkness.png` | a black moon amulet with a violet glow resting on a stone pedestal in a treasure vault, wide scene, [style line] --ar 16:9 |
+| `card-banner-of-glory.png` | a golden war banner embroidered with a sun resting on a stone pedestal in a treasure vault, wide scene, [style line] --ar 16:9 |
+| `card-banner-of-fear.png` | a tattered black war banner bearing a skull resting on a stone pedestal in a treasure vault, wide scene, [style line] --ar 16:9 |
+| `card-banner-of-protection.png` | a blue and silver war banner bearing a shield resting on a stone pedestal in a treasure vault, wide scene, [style line] --ar 16:9 |
+| `card-banner-of-courage.png` | a crimson war banner bearing a lion resting on a stone pedestal in a treasure vault, wide scene, [style line] --ar 16:9 |
+| `card-sword-of-justice.png` | a shining longsword with a winged golden hilt resting on a stone pedestal in a treasure vault, wide scene, [style line] --ar 16:9 |
+| `card-book-of-wisdom.png` | an ancient leather-bound tome with a glowing eye on its cover resting on a stone pedestal in a treasure vault, wide scene, [style line] --ar 16:9 |
 
 ## Terrain
 
@@ -299,4 +318,4 @@ top-down three-quarter view of {an ancient stone tomb with a dragon carving, ove
 | `site-city-green.png` | top-down three-quarter view of a walled fantasy city with green roofs and banners, centred, game map tile filling the whole frame, [style line] --ar 1:1 |
 | `site-city-white.png` | top-down three-quarter view of a walled fantasy city with white marble towers and banners, centred, game map tile filling the whole frame, [style line] --ar 1:1 |
 
-148 pictures in all.
+163 pictures in all.

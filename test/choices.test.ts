@@ -71,6 +71,8 @@ describe('choosing among many actions', () => {
     const pid = currentPlayerId(s)!;
     s.players[pid].hand = ['determination', 'improvisation', 'crystallize', 'stamina', 'promise'];
     s.players[pid].crystals.red = 1;
+    // The red crystal is the only red mana to hand: the Source shows none.
+    s.source.forEach((d) => { if (d.color === 'red' || d.color === 'gold') d.color = 'blue'; });
     const all = legalActions(s);
     const acts = all.filter((a) => a.type === 'playCard' && a.handIndex === 1);
     expect(acts.length).toBeGreaterThan(15);

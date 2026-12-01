@@ -3,8 +3,8 @@ import type { Element } from './enemies';
 
 /**
  * Playable versions of the cards, Unit abilities and Skills, encoded as effects the engine can run.
- * Anything listed in `library.ts` or `skills.ts` but missing here is not in the game yet and is
- * left out of the decks. PARTIAL marks a card whose secondary clause is not modelled.
+ * Every card in `library.ts` and every Skill in `skills.ts` has its entry here. PARTIAL marks one whose
+ * secondary clause is not modelled.
  */
 
 const atk = (amount: number, extra: { ranged?: boolean; siege?: boolean; element?: Element } = {}): Effect => ({ kind: 'attack', amount, ...extra });
@@ -61,6 +61,13 @@ export const ADVANCED_CARDS: CardDef[] = [
     all({ kind: 'heal', amount: 2, optional: true }, { kind: 'readyUnit', maxLevel: 3 })),
   A('In Need', 'green', { kind: 'influencePerWound', base: 2, per: 1 }, { kind: 'influencePerWound', base: 4, per: 2 }),
   A('Ambush', 'green', move(2), move(4)), // PARTIAL: no bonus to the first Attack or Block
+  // Rules 2.
+  A('Into the Heat', 'red', { kind: 'unitsBoost', amount: 2 }, { kind: 'unitsBoost', amount: 3 }),
+  A('Maximal Effect', 'red', { kind: 'multiply', strong: false, times: 3 }, { kind: 'multiply', strong: true, times: 2 }),
+  A('Magic Talent', 'blue', { kind: 'offerSpell' }, { kind: 'gainFromOffer', which: 'spells', cost: 'mana', to: 'discard' }),
+  A('Training', 'green',
+    { kind: 'gainFromOffer', which: 'advanced', cost: 'action', to: 'discard' },
+    { kind: 'gainFromOffer', which: 'advanced', cost: 'action', to: 'hand' }),
 ];
 
 export const SPELL_CARDS: CardDef[] = [
@@ -85,6 +92,14 @@ export const SPELL_CARDS: CardDef[] = [
     choice({ kind: 'enemy', armor: -3 }, { kind: 'enemies', armor: -2 }),
     choice({ kind: 'enemy', armor: -3, fortifiedArmor: -6 }, { kind: 'enemies', armor: -2, fortifiedArmor: -4 })),
   S('Restoration', 'green', { kind: 'heal', amount: 3, forest: 5 }, { kind: 'heal', amount: 3, forest: 5 }), // PARTIAL: strong does not ready Units
+  // Rules 2.
+  S('Space Bending', 'blue', { kind: 'spaceBending' }, { kind: 'timeBending' }),
+  S('Wings of Wind', 'white', { kind: 'flight', max: 5, cost: 'perSpace' }, { kind: 'wingsOfNight' }),
+  S('Call to Arms', 'white', { kind: 'offerUnitAbility' }, { kind: 'freeRecruit' }),
+  S('Underground Travel', 'green',
+    { kind: 'flight', max: 3, cost: 'free', avoid: ['swamp', 'lake'] },
+    { kind: 'flight', max: 3, cost: 'free', avoid: ['swamp', 'lake'], assault: true }),
+  S('Meditation', 'green', { kind: 'meditation', choose: false }, { kind: 'meditation', choose: true }),
 ];
 
 const ring = (name: string, color: BasicColor) => R(name, all(token(color), crystal(color), { kind: 'fame', amount: 1 }), none('endless mana'));
@@ -105,6 +120,15 @@ export const ARTIFACT_CARDS: CardDef[] = [
     all({ kind: 'specialToken', color: 'gold' }, { kind: 'goldAnytime' }),
     all({ kind: 'specialToken', color: 'gold' }, { kind: 'specialToken', color: 'gold' }, { kind: 'specialToken', color: 'gold' }, { kind: 'goldAnytime' })), // PARTIAL: forests and reveals unchanged
   R('Amulet of Darkness', anyToken, { kind: 'tokens', count: 3 }), // PARTIAL: deserts and black mana by day unchanged
+  // Rules 2. A Banner's basic effect gives it to a Unit to carry; what it does there is in the engine.
+  R('Banner of Glory', { kind: 'banner', card: 'banner-of-glory' }, { kind: 'gloryAll' }),
+  R('Banner of Fear', { kind: 'banner', card: 'banner-of-fear' }, { kind: 'enemiesNoAttack', max: 3 }),
+  R('Banner of Protection', { kind: 'banner', card: 'banner-of-protection' }, { kind: 'shedWounds' }),
+  R('Banner of Courage', { kind: 'banner', card: 'banner-of-courage' }, { kind: 'readyAll' }),
+  R('Sword of Justice', { kind: 'swordDiscard', amount: 3 }, { kind: 'swordStrong' }),
+  R('Book of Wisdom',
+    { kind: 'gainFromOffer', which: 'advanced', cost: 'action', to: 'hand' },
+    { kind: 'gainFromOffer', which: 'spells', cost: 'action', to: 'hand', crystal: true }),
 ];
 
 export const EXTRA_CARDS: CardDef[] = [...ADVANCED_CARDS, ...SPELL_CARDS, ...ARTIFACT_CARDS];
@@ -148,7 +172,7 @@ const byTime = (day: Effect, night: Effect): Effect => ({ kind: 'byTime', day, n
 const motivation = (color: BasicColor): Effect => all({ kind: 'draw', amount: 2 }, { kind: 'ifLeastFame', effect: token(color) });
 const craft = (color: BasicColor): Effect => all(crystal('blue'), token(color));
 
-/** Skills the engine can run, by skill id. Interactive and Unit-boosting skills are not in yet. */
+/** What each Skill does, by skill id. */
 export const SKILL_EFFECTS: Record<string, Effect> = {
   'arythea-dark-paths': byTime(move(1), move(2)),
   'arythea-burning-power': choice(atk(1, { siege: true }), atk(1, { siege: true, element: 'fire' })),
@@ -210,4 +234,43 @@ export const SKILL_EFFECTS: Record<string, Effect> = {
     blue: all({ kind: 'heal', amount: 1 }, { kind: 'ifLeastFame', effect: { kind: 'draw', amount: 1 } }),
     white: all({ kind: 'heal', amount: 1 }, { kind: 'ifLeastFame', effect: { kind: 'draw', amount: 1 } }),
   } },
+  // Rules 2: the Skills that were missing, the interactive ones among them.
+  'arythea-power-of-pain': { kind: 'woundSideways', value: 2 },
+  'arythea-invocation': { kind: 'invocation' }, // the mana need not be spent at once
+  'arythea-polarization': { kind: 'polarize' },
+  'arythea-healing-ritual': { kind: 'healingRitual' },
+  'tovak-mana-exploit': { kind: 'manaExploit' },
+  'norowas-leadership': { kind: 'unitBoost', block: 3, attack: 2, ranged: 1 },
+  'norowas-bonds-of-loyalty': { kind: 'passive' },
+  'norowas-prayer-of-weather': { kind: 'weather' },
+  'goldyx-flight': { kind: 'flight', max: 2, cost: 'skill' },
+  'goldyx-universal-power': { kind: 'payFor', options: Object.fromEntries(
+    (['red', 'blue', 'green', 'white'] as const).map((color) => [color, { kind: 'sideways', value: 3, color, colorValue: 4 } as Effect])) },
+  'goldyx-source-freeze': { kind: 'sourceFreeze' },
+  'braevalar-elemental-resistance': { kind: 'shrug', amounts: { physical: 1, fire: 2, ice: 2, coldFire: 1 } },
+  'braevalar-shapeshift': { kind: 'shapeshift' },
+  'braevalar-nature-s-vengeance': { kind: 'vengeance' },
+  'krang-battle-hardened': { kind: 'shrug', amounts: { physical: 2, fire: 1, ice: 1, coldFire: 1 } },
+  'krang-puppet-master': { kind: 'puppet' },
+  'krang-master-of-chaos': { kind: 'chaos' },
+  'krang-mana-suppression': { kind: 'manaSuppression' },
+  'wolfhawk-deadly-aim': { kind: 'cardAttackBonus', ranged: 1, melee: 2 },
+  'wolfhawk-know-your-prey': { kind: 'knowPrey' },
+  'wolfhawk-dueling': { kind: 'duel' },
 };
+
+/**
+ * What came with rules 2. A game set up under rules 1 (and any game still being replayed from its record) leaves
+ * these out of its decks, so that it runs exactly as it did.
+ */
+export const NEW_IN_RULES_2: ReadonlySet<string> = new Set([
+  'into-the-heat', 'maximal-effect', 'magic-talent', 'training',
+  'space-bending', 'wings-of-wind', 'call-to-arms', 'underground-travel', 'meditation',
+  'banner-of-glory', 'banner-of-fear', 'banner-of-protection', 'banner-of-courage', 'sword-of-justice', 'book-of-wisdom',
+  'arythea-power-of-pain', 'arythea-invocation', 'arythea-polarization', 'arythea-healing-ritual', 'tovak-mana-exploit',
+  'norowas-leadership', 'norowas-bonds-of-loyalty', 'norowas-prayer-of-weather',
+  'goldyx-flight', 'goldyx-universal-power', 'goldyx-source-freeze',
+  'braevalar-elemental-resistance', 'braevalar-shapeshift', 'braevalar-nature-s-vengeance',
+  'krang-battle-hardened', 'krang-puppet-master', 'krang-master-of-chaos', 'krang-mana-suppression',
+  'wolfhawk-deadly-aim', 'wolfhawk-know-your-prey', 'wolfhawk-dueling',
+]);

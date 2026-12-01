@@ -56,7 +56,21 @@ export function decisionPath(a: Action, s: GameState): string[] {
         const rest = { ...p, hand: p.hand.filter((_, i) => i !== a.handIndex) };
         // "Pay mana of a colour for the effect of that colour": what one wants is decided first, then how to pay for it.
         const card = CARDS[p.hand[a.handIndex]];
-        const effect = a.mode === 'basic' ? card.basic : a.mode === 'strong' ? card.strong : null;
+        let effect = a.mode === 'basic' ? card.basic : a.mode === 'strong' ? card.strong : null;
+        // A Unit borrowed from the offer (Call to Arms): what it should do is asked before what that is paid with.
+        const borrowed = a.ops.findIndex((o) => o.op === 'using' && o.kind === 'unit');
+        if (borrowed >= 0) return [MODE[a.mode], ...steps(a.ops.slice(0, borrowed + 1), s, rest), ...ability(a.ops.slice(borrowed + 1), s, rest)];
+        // A Spell cast from the offer (Magic Talent) is read by its own effect from there on.
+        const cast = a.ops.find((o): o is Extract<Op, { op: 'using' }> => o.op === 'using' && o.kind === 'spell');
+        if (cast) {
+          effect = cast.strong ? CARDS[cast.id].strong : CARDS[cast.id].basic;
+        }
+        // Several cards given up in one play (Sword of Justice): one answer names them all.
+        if (effect?.kind === 'swordDiscard') {
+          const given = a.ops.filter((o): o is Extract<Op, { op: 'discard' }> => o.op === 'discard').map((o) => CARDS[rest.hand[o.handIndex]]?.name ?? 'a card').reverse();
+          const after = steps(a.ops.filter((o) => o.op !== 'discard'), s, rest);
+          return [MODE[a.mode], given.length ? `discard ${given.join(' and ')}` : 'discard nothing', ...after];
+        }
         // The same for Crystallize: the colour of the crystal first, then the mana of that colour to make it from.
         const bought = effect?.kind === 'payFor' || (effect?.kind === 'crystallize' && !effect.free);
         const price = bought ? a.ops.map((o) => o.op).lastIndexOf('pay') : -1;
@@ -95,7 +109,7 @@ export function decisionPath(a: Action, s: GameState): string[] {
  */
 export function distinct(leaves: Leaf[], s: GameState): Leaf[] {
   const after = new Map<Leaf, string>();
-  const state = (l: Leaf): string => { if (!after.has(l)) { let out = `? ${l.index}`; try { out = JSON.stringify(applyAction(s, l.a).state); } catch { /* not an action for now */ } after.set(l, out); } return after.get(l)!; };
+  const state = (l: Leaf): string => { if (!after.has(l)) { let out = `? ${l.index}`; try { out = JSON.stringify(applyAction(s, l.a, true).state); } catch { /* not an action for now */ } after.set(l, out); } return after.get(l)!; };
   const seen = new Map<string, Leaf[]>();
   return leaves.filter((l) => {
     const key = [...l.path].sort().join('\u0001');

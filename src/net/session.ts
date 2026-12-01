@@ -1,6 +1,6 @@
 // One page's part in an online game: the host's, or a guest's.
 
-import { Game, createGame, currentPlayerId } from '../engine';
+import { Game, RULES, createGame, currentPlayerId } from '../engine';
 import { CHUNK, MAX_SEND, canon, chain, cleanName, fit, newId, tailOf, type Beacon, type Entry, type GameInfo, type Net, type Seat, type Slice } from './protocol';
 
 export interface Hooks {
@@ -19,7 +19,8 @@ const UNDO = canon({ type: 'undo' });
 /** The game as it starts for these seats. Every page builds exactly this, so heroes are named for themselves. */
 export function freshGame(info: GameInfo): Game {
   const names = info.seats.map((s, i) => { const k = info.seats.slice(0, i).filter((o) => o.hero === s.hero).length; return k ? `${s.hero} ${k + 1}` : s.hero; });
-  return new Game(createGame({ seed: info.seed, players: info.seats.map((s, i) => ({ name: names[i], hero: s.hero, controller: 'human' as const })), totalRounds: info.rounds }));
+  // A game is replayed from its record, so it keeps the cards and Skills it began with: those of rules 1 if it says nothing.
+  return new Game(createGame({ rules: info.rules ?? 1, seed: info.seed, players: info.seats.map((s, i) => ({ name: names[i], hero: s.hero, controller: 'human' as const })), totalRounds: info.rounds }));
 }
 
 /** The action this line stands for, if the rules allow it now. */
@@ -89,7 +90,7 @@ export class Session {
   /** Open a lobby for a new game. */
   static host(net: Net, hooks: Hooks, setup: { seats: Seat[]; seed: number; rounds: number }, nick = ''): Session {
     const seats = setup.seats.map((s) => ({ ...s, who: s.kind === 'local' ? net.key : null, name: s.kind === 'local' ? cleanName(nick, 'Host') : s.hero }));
-    const s = new Session(net, hooks, { v: 1, id: newId(), host: net.key, created: Date.now(), rev: 0, seed: setup.seed, rounds: setup.rounds, status: 'lobby', seats }, 'host');
+    const s = new Session(net, hooks, { v: 1, id: newId(), host: net.key, created: Date.now(), rev: 0, seed: setup.seed, rounds: setup.rounds, rules: RULES, status: 'lobby', seats }, 'host');
     s.nick = nick;
     s.beginHost();
     s.save();

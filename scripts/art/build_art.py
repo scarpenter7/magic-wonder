@@ -62,12 +62,17 @@ CARDS = {
     'fireball': 'drakes/flameheart', 'flame-wall': 'monsters/fire_guardian', 'burning-shield': 'drakes/clasher', 'demolish': 'dwarves/fighter-2', 'snowstorm': 'monsters/small-icemonax',
     'mana-bolt': 'elves/sorceress', 'chill': 'undead/ghost', 'expose': 'elves/marksman', 'whirlwind': 'monsters/gryphon', 'tremor': 'monsters/mudcrawler', 'restoration': 'elves/shyde',
     'horn-of-wrath': 'goblins/rouser-2',
+    'into-the-heat': 'humans/cavalier', 'maximal-effect': 'humans/lancer', 'magic-talent': 'undead/lich', 'training': 'humans/lieutenant',
+    'space-bending': 'undead/shadow', 'wings-of-wind': 'monsters/roc', 'call-to-arms': 'humans/marshal-2', 'underground-travel': 'dwarves/scout',
+    'meditation': 'saurians/augur',
 }
 # Artifacts are objects, not people: small painted icons, enlarged. A third value recolours the picture.
 OBJECTS = {
     'ruby-ring': ('icons/jewelry_ring_prismatic', 0.0), 'sapphire-ring': ('icons/jewelry_ring_prismatic', 0.6), 'emerald-ring': ('icons/jewelry_ring_prismatic', 0.35),
     'diamond-ring': ('icons/stone_ring', None), 'golden-grail': ('items/ornate1', None), 'endless-bag-of-gold': ('items/gold-coins-large', None),
     'endless-gem-pouch': ('icons/bag', None), 'amulet-of-the-sun': ('icons/jewelry_necklace_amber', None), 'amulet-of-darkness': ('icons/ankh_necklace', None),
+    'banner-of-glory': ('flags/loyalist-flag-1', 0.12), 'banner-of-fear': ('flags/undead-flag-1', 0.76), 'banner-of-protection': ('flags/knalgan-flag-1', 0.6),
+    'banner-of-courage': ('flags/long-flag-1', 0.0), 'sword-of-justice': ('items/sword-holy', None), 'book-of-wisdom': ('items/book2', None),
 }
 # Where the face is, for portraits the automatic guess gets wrong: (centre x, centre y, size) as fractions of the picture.
 FACES = {
@@ -119,15 +124,15 @@ def uri(im, quality=76, lossless=False):
     return 'data:image/webp;base64,' + base64.b64encode(buf.getvalue()).decode()
 
 
-def recolour(im, hue):
-    """Turn the strongly coloured parts of a picture to another hue, leaving greys alone."""
+def recolour(im, hue, green=False):
+    """Turn the strongly coloured parts of a picture to another hue, leaving greys alone. `green`: flags, whose cloth is green."""
     im = im.convert('RGBA')
     px = im.load()
     for y in range(im.height):
         for x in range(im.width):
             r, g, b, a = px[x, y]
             h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
-            if a and s > 0.3 and (h < 0.08 or h > 0.9 or (0.55 < h < 0.95)):
+            if a and s > 0.3 and (h < 0.08 or h > 0.9 or (0.55 < h < 0.95) or (green and 0.2 < h < 0.45)):
                 r, g, b = colorsys.hsv_to_rgb(hue, min(1, s * 1.1), v)
                 px[x, y] = (int(r * 255), int(g * 255), int(b * 255), a)
     return im
@@ -218,7 +223,7 @@ def tile(rel, hue=None):
 
 for name, (rel, hue) in OBJECTS.items():
     im = Image.open(find(rel)).convert('RGBA')
-    if hue is not None: im = recolour(im, hue)
+    if hue is not None: im = recolour(im, hue, rel.startswith('flags/'))
     box = im.getchannel('A').getbbox()
     im = im.crop(box) if box else im
     scale = 200 / max(im.size)

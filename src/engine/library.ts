@@ -3,7 +3,7 @@ import type { BasicColor } from './types';
 /**
  * Card reference data for the base game: Units, Advanced Actions, Spells and Artifacts.
  * Effects are summarised in our own words from the fan wiki's card pages (read 2026-11-29).
- * Data only: none of these cards can be gained or played yet.
+ * Reference text only: what each card does in play is in `playable.ts`.
  *
  * Not on the wiki, so filled in from recollection and to be checked against the cards:
  * - the colour of each Advanced Action and Spell;
@@ -81,7 +81,7 @@ export const ADVANCED_ACTIONS: ActionCardDef[] = [
   A('Pure Magic', 'blue', 'Pay a mana: green Move 4, white Influence 4, blue Block 4, red Attack 4.', 'The same with 7.'),
   A('Steady Tempo', 'blue', 'Move 2. At end of turn it may go to the bottom of a non-empty deck instead of the discard pile.', 'Move 4. At end of turn it may go on top of the deck.'),
   A('Crystal Mastery', 'blue', 'Gain a crystal of a colour you already own.', 'Crystals spent this turn return to the Inventory at end of turn.'),
-  A('Magic Talent', 'blue', 'Discard a card: play one Spell in the offer this turn as if in hand; it stays in the offer.', 'Pay a mana: gain a Spell of that colour from the offer to the discard pile.'),
+  A('Magic Talent', 'blue', 'Discard a card: play one Spell of its colour in the offer this turn as if in hand; it stays in the offer.', 'Pay a mana: gain a Spell of that colour from the offer to the discard pile.'),
   A('Swift Bolt', 'white', 'Gain a white crystal.', 'Ranged Attack 4.'),
   A('Agility', 'white', 'Move 2. In combat this turn, leftover Move can be spent as Attack, one for one.', 'Move 4. As basic, and 2 Move can also buy 1 Ranged Attack.'),
   A('Song of Wind', 'white', 'Move 2. Plains, deserts and wastelands cost 1 less (minimum 0).', 'Move 2. Those terrains cost 2 less; pay blue mana to cross lakes for 0.'),
@@ -123,7 +123,7 @@ export const SPELLS: SpellDef[] = [
   Sp('Space Bending', 'Time Bending', 'blue', 'This turn, move and explore two spaces away as if adjacent, leaping what lies between; no provoking rampaging enemies.', 'At end of turn set this aside for the Round, take back the other cards played, skip drawing and take another turn at once.'),
   Sp('Expose', 'Mass Expose', 'white', 'One enemy loses all fortifications and resistances this combat. Ranged Attack 2.', 'All enemies lose fortifications, or all lose resistances, this combat. Ranged Attack 3.'),
   Sp('Whirlwind', 'Tornado', 'white', 'One enemy does not attack this combat.', 'Attack phase only: destroy one enemy.'),
-  Sp('Wings of Wind', 'Wings of Night', 'white', 'Spend 1 to 5 Move to travel that many revealed spaces, ending on a safe space; no provoking.', 'In combat: with at least as many unspent Move points on entering as enemies faced, skip the Block and Damage phases.'),
+  Sp('Wings of Wind', 'Wings of Night', 'white', 'Spend 1 to 5 Move to travel that many revealed spaces, ending on a safe space; no provoking.', 'One enemy does not attack this combat. More enemies can be added for Move points: 1 for the second, 2 for the third, and so on.'),
   Sp('Call to Arms', 'Call to Glory', 'white', 'Use one ability of a Unit in the offer this turn; it cannot take damage.', 'Recruit one Unit from the offer for free.'),
   Sp('Tremor', 'Earthquake', 'green', 'One enemy gets Armor -3, or all get Armor -2 (minimum 1).', 'One enemy gets Armor -3 (-6 if fortified), or all get -2 (-4 if fortified).'),
   Sp('Underground Travel', 'Underground Attack', 'green', 'Move up to 3 revealed spaces, not through swamps or lakes, ending on a safe space; no provoking.', 'The same, but ending on a fortified site or another player as an assault that ignores fortifications; withdraw to the starting space.'),
@@ -147,7 +147,7 @@ const Ar = (name: string, basic: string, strong: string, banner = false): Artifa
 
 export const ARTIFACTS: ArtifactDef[] = [
   Ar('Banner of Glory', 'The Unit gets Armor +1 and +1 to its attacks and blocks; Fame +1 whenever it attacks or blocks.', 'All your Units get those bonuses this turn; Fame +1 for each that attacks or blocks.', true),
-  Ar('Banner of Fear', 'In the Block phase, spend the Unit to cancel one enemy attack; Fame +1.', 'Skip the Block and Damage phases of this combat.', true),
+  Ar('Banner of Fear', 'In the Block phase, spend the Unit to cancel one enemy attack; Fame +1.', 'Up to three enemies do not attack this combat.', true),
   Ar('Banner of Protection', 'The Unit gets Armor +1 and Fire and Ice Resistance.', 'At end of turn, throw away every Wound received this turn.', true),
   Ar('Banner of Courage', 'Once a Round, outside combat, flip it to ready the Unit.', 'Outside combat: ready all your Units.', true),
   Ar('Ruby Ring', 'Gain a red mana token and a red crystal. Fame +1.', 'Endless red and black mana this turn. Fame +1 per red Spell cast.'),

@@ -1161,7 +1161,9 @@ describe('cities and scoring', () => {
     s.players[id].deck.push('fireball', 'fire-bolt', 'ruby-ring');
     const mine = scoreGame(s).find((x) => x.playerId === id)!;
     expect([mine.knowledge, mine.loot, mine.cities]).toEqual([3, 3, 7]);
-    expect(mine.titles).toBeGreaterThanOrEqual(3 + 3 + 5);
+    // Greatest Knowledge, Greatest Loot and Greatest City Conqueror, less the Greatest Beating for the Wounds of the assault.
+    expect(mine.beating).toBeLessThan(0);
+    expect(mine.titles).toBeGreaterThanOrEqual(3 + 3 + 5 - 3);
     // One turn each for both players after this one, then the game is over.
     let turns = 0;
     while (s.phase !== 'gameOver') {
