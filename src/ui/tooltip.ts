@@ -151,45 +151,67 @@ function region(): Box {
 
 /**
  * Put a definition in a corner: below the definition it was followed from if there is room, else in a fresh column
- * beside that one; the first goes to a top corner on the side away from what it explains (a bottom corner failing
- * that). Nothing it belongs to is covered: not the word, not the tips before it, not the open space panel.
+ * beside that one. The first goes to the map's edge on the side away from what it explains, as near a corner as
+ * it can: it starts at the top (then the bottom) corner and slides along the edge past anything in its way. Failing
+ * the map's edges, the window's are tried. Nothing it belongs to is covered: not the word, not the tips before it,
+ * not the open space panel.
  */
 function dock(level: number): 'left' | 'right' | null {
   const { box, anchor } = stack[level];
   const w = box.offsetWidth;
   const h = box.offsetHeight;
   if (!w || !h) return null;
-  const R = region();
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
   const pad = 8;
   const gap = 8;
   const avoid: Box[] = [anchor.getBoundingClientRect(), ...stack.slice(0, level).map((l) => l.box.getBoundingClientRect())];
   const panel = document.querySelector('.inspect');
   if (panel) avoid.push(panel.getBoundingClientRect());
-  const tries: { left: number; top: number; side: 'left' | 'right' }[] = [];
+  const free = (b: Box): boolean => b.left >= 4 && b.top >= 4 && b.right <= vw - 4 && b.bottom <= vh - 4 && !avoid.some((a) => overlaps(a, b));
+  const put = (b: Box, side: 'left' | 'right'): 'left' | 'right' => {
+    box.style.left = `${b.left}px`;
+    box.style.top = `${b.top}px`;
+    return side;
+  };
+  /** Along one edge of a region, from one end: the first free place, sliding past whatever is in the way. */
+  const along = (R: Box, side: 'left' | 'right', from: 'top' | 'bottom', x?: number): Box | null => {
+    const left = x ?? (side === 'right' ? R.right - pad - w : R.left + pad);
+    let top = from === 'top' ? R.top + pad : R.bottom - pad - h;
+    for (let n = 0; n < 16; n++) {
+      if (top < R.top + pad - 1 || top + h > R.bottom - pad + 1) return null;
+      const b = { left, top, right: left + w, bottom: top + h };
+      if (left < 4 || b.right > vw - 4) return null;
+      const hit = avoid.filter((a) => overlaps(a, b));
+      if (!hit.length) return free(b) ? b : null;
+      top = from === 'top' ? Math.max(...hit.map((a) => a.bottom)) + gap : Math.min(...hit.map((a) => a.top)) - gap - h;
+    }
+    return null;
+  };
+  const map = region();
+  const screen = { left: 0, top: 0, right: vw, bottom: vh };
   const prev = level > 0 ? stack[level - 1] : null;
   if (prev?.docked) {
     const p = prev.box.getBoundingClientRect();
     const side = prev.docked;
-    tries.push({ left: side === 'right' ? p.right - w : p.left, top: p.bottom + gap, side });
-    tries.push({ left: side === 'right' ? p.left - gap - w : p.right + gap, top: R.top + pad, side });
+    const R = p.left >= map.left - 1 && p.right <= map.right + 1 ? map : screen;
+    const below = { left: side === 'right' ? p.right - w : p.left, top: p.bottom + gap, right: 0, bottom: 0 };
+    below.right = below.left + w;
+    below.bottom = below.top + h;
+    if (below.bottom <= R.bottom - pad && free(below)) return put(below, side);
+    const column = along(R, side, 'top', side === 'right' ? p.left - gap - w : p.right + gap);
+    if (column) return put(column, side);
   }
   const ref = prev ? prev.box.getBoundingClientRect() : anchor.getBoundingClientRect();
-  const away: 'left' | 'right' = (ref.left + ref.right) / 2 < (R.left + R.right) / 2 ? 'right' : 'left';
-  for (const side of [away, away === 'right' ? 'left' : 'right'] as const) {
-    tries.push({ left: side === 'right' ? R.right - pad - w : R.left + pad, top: R.top + pad, side });
-  }
-  for (const side of [away, away === 'right' ? 'left' : 'right'] as const) {
-    tries.push({ left: side === 'right' ? R.right - pad - w : R.left + pad, top: R.bottom - pad - h, side });
-  }
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
-  for (const t of tries) {
-    const b = { left: t.left, top: t.top, right: t.left + w, bottom: t.top + h };
-    if (b.left < 4 || b.top < 4 || b.right > vw - 4 || b.bottom > vh - 4) continue;
-    if (avoid.some((a) => overlaps(a, b))) continue;
-    box.style.left = `${b.left}px`;
-    box.style.top = `${b.top}px`;
-    return t.side;
+  const away: 'left' | 'right' = (ref.left + ref.right) / 2 < (map.left + map.right) / 2 ? 'right' : 'left';
+  const sides = [away, away === 'right' ? 'left' : 'right'] as const;
+  for (const R of [map, screen]) {
+    for (const side of sides) {
+      for (const from of ['top', 'bottom'] as const) {
+        const b = along(R, side, from);
+        if (b) return put(b, side);
+      }
+    }
   }
   return null;
 }
