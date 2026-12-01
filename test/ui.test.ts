@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { GLOSSARY } from '../src/ui/glossary';
 
 describe('UI', () => {
   beforeEach(() => {
@@ -75,14 +76,28 @@ describe('UI', () => {
     point(document.querySelector('.chip[data-kw="reputation"]')!);
     expect(tipText()).toContain('Reputation');
     expect(tipText()).toContain('locals');
-    // A card in hand shows the whole card with its terms defined beside it; an offered Unit shows its abilities.
+    // A card in hand shows the whole card, and nothing more: its terms are defined only when pointed at, in a tip of their own.
     point(document.querySelector('.hand .card')!);
     expect(document.querySelector('#tip .face.big')).not.toBeNull();
-    expect(document.querySelectorAll('#tip .tipbox.term').length).toBeGreaterThan(0);
+    expect(document.querySelectorAll('#tip .tipbox.term').length).toBe(0);
+    expect(document.getElementById('tip1')?.style.display ?? 'none').toBe('none');
+    // Once the tip has locked, the pointer can move onto it and point at a term there.
+    vi.advanceTimersByTime(600);
+    expect(document.getElementById('tip')!.classList.contains('locked')).toBe(true);
+    const term = document.querySelector('#tip .kw')!;
+    point(term);
+    expect(document.querySelector('#tip .face.big')).not.toBeNull();
+    expect(document.getElementById('tip1')!.style.display).toBe('flex');
+    expect(document.querySelector('#tip1 .tipbox.term b')!.textContent).toBe(GLOSSARY[term.getAttribute('data-kw')!].name);
+    // Back on the card the term's tip goes; off everything, a locked tip waits a moment for the pointer, then goes too.
+    point(document.querySelector('.hand .card')!);
+    expect(document.getElementById('tip1')!.style.display).toBe('none');
     point(document.querySelector('.offers .ucard')!);
+    vi.advanceTimersByTime(400);
     expect(tipText()).toContain('Recruited at');
-    // Moving off everything hides the tip.
+    // Moving off everything hides the tip (a locked one after a moment).
     point(document.body);
+    vi.advanceTimersByTime(400);
     expect(document.getElementById('tip')!.style.display).toBe('none');
   });
 

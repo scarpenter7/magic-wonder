@@ -70,7 +70,7 @@ export function unitNotes(id: string, unit?: PlayerUnit): string {
     ...(def.resistances.length ? [`Resists ${def.resistances.join(' and ')} attacks`] : []),
     ...(unit ? [unit.spent ? 'Spent until the next Round.' : 'Ready: can use one ability this Round.', ...(unit.wounds ? ['Wounded: cannot act until healed.'] : [])] : []),
   ];
-  return `<div class="tipnote">${lines.map(kw).join('<br>')}</div>`;
+  return `<div class="tipnote">${lines.map((t) => kw(t)).join('<br>')}</div>`;
 }
 
 /** Everything about one enemy token, for tooltips. A live combat enemy shows its current numbers. */

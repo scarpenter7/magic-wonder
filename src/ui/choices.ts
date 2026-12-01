@@ -4,6 +4,7 @@
 
 import { CARDS, ENEMY, SKILL, UNIT, applyAction, currentPlayerId, type Action, type GameState, type Op, type Player } from '../engine';
 import { MODE, actionText, cap, esc, opText, payText } from './text';
+import { kw } from './glossary';
 
 export interface Leaf { a: Action; index: number; text: string; path: string[]; /** Taking it cannot be undone. */ fixed?: boolean }
 
@@ -196,7 +197,7 @@ export function treeView(given: Leaf[], picks: string[], heading: string, first 
   // A decision with only one answer is taken for the player and shown as part of the way so far.
   while (leaves.length > 1 && leaves.every((l) => l.path.length > depth + 1 && l.path[depth] === leaves[0].path[depth])) trail.push(leaves[0].path[depth++]);
   const longest = Math.max(...leaves.map((l) => l.path.length));
-  const button = (l: Leaf, text: string) => `<button data-act="${l.index}" data-terms${l.a.type === 'endTurn' ? ' class="primary"' : ''}>${esc(text)}${l.fixed ? LOCK : ''}</button>`;
+  const button = (l: Leaf, text: string) => `<button data-act="${l.index}" data-terms${l.a.type === 'endTurn' ? ' class="primary"' : ''}>${kw(text)}${l.fixed ? LOCK : ''}</button>`;
   // An answer that leaves nothing more to decide, with what it brings: "Green token → green crystal" under a
   // question, "take a Wound, Attack 9" where the answer is the first part of one effect.
   // A payment that follows with no choice in it is put in brackets: "Blue crystal (pay blue Source die)".
@@ -226,7 +227,7 @@ export function treeView(given: Leaf[], picks: string[], heading: string, first 
     const brings = leaves.map((l) => l.path.slice(depth + 1).join(', '));
     const same = depth > 0 && leaves.length > 1 && brings[0] !== '' && brings.every((b) => b === brings[0]);
     buttons = leaves.map((l) => leafButton(l, q ? (same ? cap(q.ask ? q.short(next(l)) : next(l)) : settled(q.ask ? q.short(next(l)) : next(l), l, depth, !!q.ask)) : l.text)).join('');
-    if (same) buttons += `<span class="then" data-terms>→ ${esc(brings[0])}</span>`;
+    if (same) buttons += `<span class="then" data-terms>→ ${kw(brings[0])}</span>`;
   } else {
     // "discard Stamina", "discard Promise": the common word becomes the question.
     const q = question([...groups.keys()]);
@@ -237,7 +238,7 @@ export function treeView(given: Leaf[], picks: string[], heading: string, first 
         buttons += leafButton(group[0], depth === 0 ? group[0].text : settled(short(label), group[0], depth, !!ask));
       } else {
         targets.push([...trail, label]);
-        buttons += `<button class="branch" data-pick="${first + targets.length - 1}" data-terms title="${group.length} ways">${esc(short(label))}${group.every((l) => l.fixed) ? LOCK : ''} <span class="more">▸</span></button>`;
+        buttons += `<button class="branch" data-pick="${first + targets.length - 1}" data-terms title="${group.length} ways">${kw(short(label))}${group.every((l) => l.fixed) ? LOCK : ''} <span class="more">▸</span></button>`;
       }
     }
   }
@@ -287,5 +288,5 @@ export function setView(family: Family, leaves: Leaf[], chosen: (string | number
   const none = !picked.length ? { rethink: 'Tick the cards to swap', meditate: 'Tick the cards to swap', manaSearch: 'Tick the dice to re-roll', attack: 'Tick at least one enemy', challenge: 'Tick at least one enemy' }[family]
     : { rethink: 'That many cannot be swapped', meditate: 'That many cannot be swapped', manaSearch: 'Those cannot be re-rolled together', attack: 'Not enough Attack for these together', challenge: 'These cannot be fought together' }[family];
   return `<div class="pickset" data-family="${family}"><span class="ask">${title}</span>${items.map((item) => `<button class="tick${picked.includes(item) ? ' on' : ''}" data-tick="${esc(String(item))}">${picked.includes(item) ? '☑' : '☐'} ${esc(name(item))}</button>`).join('')}
-    ${match ? `<button class="primary" data-act="${match.index}" data-terms>${esc(match.text)}${match.fixed ? LOCK : ''}</button>` : `<button disabled>${none}</button>`}</div>`;
+    ${match ? `<button class="primary" data-act="${match.index}" data-terms>${kw(match.text)}${match.fixed ? LOCK : ''}</button>` : `<button disabled>${none}</button>`}</div>`;
 }

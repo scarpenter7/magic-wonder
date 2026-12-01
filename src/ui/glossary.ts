@@ -161,13 +161,13 @@ export function pickTerms(keys: string[], limit = 15): string[] {
 
 const escText = (s: string): string => s.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]!);
 
-/** Text made safe for the page, with every glossary term marked so it can be pointed at. */
-export function kw(text: string): string {
+/** Text made safe for the page, with every glossary term marked so it can be pointed at. `own`: a term left plain (a definition does not point at itself). */
+export function kw(text: string, own?: string): string {
   let out = '';
   let last = 0;
   for (const m of text.matchAll(FINDER)) {
     const i = m.findIndex((g, k) => k > 0 && g !== undefined);
-    out += escText(text.slice(last, m.index)) + `<span class="kw" data-kw="${KEYS[i - 1]}">${escText(m[0])}</span>`;
+    out += escText(text.slice(last, m.index)) + (KEYS[i - 1] === own ? escText(m[0]) : `<span class="kw" data-kw="${KEYS[i - 1]}">${escText(m[0])}</span>`);
     last = m.index! + m[0].length;
   }
   return out + escText(text.slice(last));

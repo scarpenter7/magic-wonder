@@ -86,7 +86,7 @@ describe('choosing among many actions', () => {
     expect(basic.acts).toEqual([]);
     const last = treeView(leaves, ['Basic', 'discard Stamina'], '');
     expect(buttons(last.html)).toEqual(['◂', 'Move 3', 'Influence 3']);
-    const chosen = all[Number(last.html.match(/data-act="(\d+)"[^>]*>Move 3/)![1])];
+    const chosen = all[Number(last.html.match(/data-act="(\d+)"[^>]*>(?:<[^>]+>)*Move(?:<\/span>)? 3/)![1])];
     expect(actionText(chosen, s)).toBe('Basic: discard Stamina, Move 3');
     // The back button undoes one decision; a decision that no longer exists is forgotten.
     expect(last.targets[Number(last.html.match(/class="back" data-pick="(\d+)"/)![1])]).toEqual(['Basic']);
@@ -167,7 +167,7 @@ describe('choosing among many actions', () => {
     expect(third.html).toContain('<span class="ask">3rd mana token</span>');
     expect(buttons(third.html)).toEqual(['Red', 'Blue', 'Green', 'White']);
     // White, red, then blue is the action that gains one of each of those, in whatever order the rules list it.
-    const got = all[Number(third.html.match(/data-act="(\d+)"[^>]*>Blue/)![1])] as Extract<Action, { type: 'playCard' }>;
+    const got = all[Number(third.html.match(/data-act="(\d+)"[^>]*>(?:<[^>]+>)*Blue/)![1])] as Extract<Action, { type: 'playCard' }>;
     expect(got.ops.filter((o) => o.op === 'token').map((o) => (o as { color: string }).color).sort()).toEqual(['blue', 'red', 'white']);
     const walked = explore(strong);
     expect(sorted(walked.reached)).toEqual(sorted(strong.map((l) => l.index)));

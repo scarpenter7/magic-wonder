@@ -13,8 +13,8 @@ const result = await build({
 const js = result.outputFiles[0].text.replace(/<\/script/g, '<\\/script');
 // Both stylesheets are included; the game switches on the one that belongs to the visuals in use.
 const styles = ['classic', 'storybook'].map((name) => `<style data-css="${name}">${readFileSync(`src/ui/style-${name}.css`, 'utf8')}</style>`).join('\n');
-// The encyclopedia's own stylesheet is always on; it follows whichever of the two is in use.
-const shared = `<style>${readFileSync('src/ui/style-encyclopedia.css', 'utf8')}</style>`;
+// The shared stylesheet (encyclopedia, tooltip layers) is always on; it follows whichever of the two is in use.
+const shared = `<style>${readFileSync('src/ui/style-shared.css', 'utf8')}</style>`;
 const html = `<!DOCTYPE html>
 <html lang="en">
 <head>

@@ -158,3 +158,19 @@ button.encbtn { white-space: nowrap; }
   .enc-grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
   .enc-flabel { width: 74px; }
 }
+
+/* ---- tooltips in layers (tooltip.ts): one tip for what is pointed at, and one more for each term followed from it */
+.tiplayer, #tip.tiplayer { position: fixed; display: none; align-items: flex-start; pointer-events: none; filter: drop-shadow(0 8px 18px #000c); max-width: min(360px, 96vw); }
+#tip.tiplayer { max-width: min(380px, 96vw); }
+.tiplayer > .tipbox.term { width: 270px; }
+.tiplayer.locked, #tip.tiplayer.locked { pointer-events: auto; }
+.tiplayer.locked > .tipmain:not(.bare), .tiplayer.locked > .tipbox { border-color: var(--accent); }
+.tiplayer.locked .kw { cursor: help; }
+.tiplayer .kw:hover { text-decoration: underline; text-underline-offset: 2px; }
+/* A thin bar fills along the foot while a tip locks, so it is clear when it can be reached. */
+.tiplayer::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: -5px; height: 2px; border-radius: 2px; background: var(--accent); opacity: .8; transform: scaleX(0); transform-origin: left; }
+.tiplayer.locking::after { transform: scaleX(1); transition: transform var(--lock, 500ms) linear; }
+.tiplayer.locked::after { transform: scaleX(1); opacity: .3; }
+@media (prefers-reduced-motion: reduce) { .tiplayer.locking::after { transition: none; transform: scaleX(0); } }
+/* Terms on buttons are marked quietly, so the button still reads as one thing. */
+button .kw, .then .kw { color: inherit; font-weight: inherit; text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 3px; }

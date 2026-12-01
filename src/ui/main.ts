@@ -827,7 +827,7 @@ function draw(): void {
     const what = (a: Action) => (a.type === 'playCard' ? a.ops.map((o) => opText(o, s, p)).join(', ') : '');
     const item = (a: Action) => `data-act="${legal.indexOf(a)}"`;
     if (acts.length === 1) return `<button class="sidetab" ${item(acts[0])} data-kw="sideways">Sideways: ${esc(what(acts[0]))}${fixedOf(acts[0]) ? LOCK : ''}</button>`;
-    const menu = sideMenu === i ? `<div class="sidemenu" data-sidemenu><span class="ask" data-kw="sideways">Sideways for</span>${acts.map((a) => `<button ${item(a)} data-terms>${esc(what(a))}${fixedOf(a) ? LOCK : ''}</button>`).join('')}</div>` : '';
+    const menu = sideMenu === i ? `<div class="sidemenu" data-sidemenu><span class="ask" data-kw="sideways">Sideways for</span>${acts.map((a) => `<button ${item(a)} data-terms>${kw(what(a))}${fixedOf(a) ? LOCK : ''}</button>`).join('')}</div>` : '';
     return `<button class="sidetab${sideMenu === i ? ' open' : ''}" data-side="${i}" data-kw="sideways" aria-expanded="${sideMenu === i}">Sideways ${sideMenu === i ? '▴' : '▾'}</button>${menu}`;
   };
   const hand = shown ? shown.hand.map((id, i) => {
