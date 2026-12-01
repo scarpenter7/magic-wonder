@@ -12,11 +12,18 @@ export const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
 
 export const ELEMENT = { physical: '', fire: 'Fire ', ice: 'Ice ', coldFire: 'Cold Fire ' } as const;
 
-export function payText(pay: Payment): string {
+/**
+ * What is paid, in words. Given the game, a Source die is named by the colour it shows: a gold die standing in
+ * for blue is a different payment from the blue die, and the two must not read the same.
+ */
+export function payText(pay: Payment, s?: GameState): string {
   switch (pay.from) {
     case 'token': return `${pay.color} token`;
     case 'crystal': return `${pay.color} crystal`;
-    case 'die': return `Source die as ${pay.as}`;
+    case 'die': {
+      const shown = s?.source[pay.index]?.color;
+      return !shown ? `Source die as ${pay.as}` : shown === pay.as ? `${shown} Source die` : `${shown} Source die as ${pay.as}`;
+    }
     case 'stolen': return `stolen die (${pay.as})`;
     case 'goldToken': return `gold token as ${pay.as}`;
     case 'blackToken': return 'black token';
@@ -26,7 +33,7 @@ export function payText(pay: Payment): string {
 
 export function opText(o: Op, s: GameState, p: Player): string {
   switch (o.op) {
-    case 'pay': return `pay ${payText(o.payment)}`;
+    case 'pay': return `pay ${payText(o.payment, s)}`;
     case 'move': return `Move ${o.n}`;
     case 'influence': return `Influence ${o.n}`;
     case 'attack': return `${o.kind === 'melee' ? '' : cap(o.kind) + ' '}${ELEMENT[o.element]}Attack ${o.n}`;
@@ -39,7 +46,7 @@ export function opText(o: Op, s: GameState, p: Player): string {
     case 'specialToken': return `${o.color} mana token`;
     case 'crystal': return `${o.color} crystal`;
     case 'extraDie': return 'one more Source die this turn';
-    case 'setDie': return `set a Source die to ${o.color} for 2 ${o.color} tokens`;
+    case 'setDie': { const shown = s.source[o.index]?.color; return `set ${shown ? `the ${shown}` : 'a'} Source die to ${o.color} for 2 ${o.color} tokens`; }
     case 'dieCrystal': return `crystal from the ${s.source[o.index].color} die`;
     case 'discard': return `discard ${CARDS[p.hand[o.handIndex]]?.name ?? 'a card'}`;
     case 'throwAway': return `throw away ${CARDS[p.hand[o.handIndex]]?.name ?? 'a card'}`;

@@ -8,7 +8,7 @@ const card = (id: string) => document.querySelector(`.hand .card[data-cardid="${
 const kept = (): GameState => JSON.parse(localStorage.getItem('mw-save')!).state;
 
 /** A game opened on a turn arranged for the test: a known hand, two green crystals, and a green, a red and a white die. */
-async function open(): Promise<number> {
+async function open(arrange?: (s: GameState, pid: number) => void): Promise<number> {
   const g = new Game(createGame({ seed: 3, players: [{ name: 'Sam', hero: 'Goldyx', controller: 'human' }, { name: 'Ann', hero: 'Tovak', controller: 'human' }], totalRounds: 4 }));
   while (g.state.phase === 'tactics') g.act(g.legal().find((a) => a.type === 'chooseTactic' && a.tactic !== 2 && a.tactic !== 3) ?? g.legal()[0]);
   const s = structuredClone(g.state);
@@ -17,6 +17,7 @@ async function open(): Promise<number> {
   s.players[pid].crystals.green = 2;
   s.time = 'day';
   s.source.forEach((d, i) => { d.color = (['green', 'red', 'white'] as const)[i % 3]; d.takenBy = null; });
+  arrange?.(s, pid);
   localStorage.setItem('mw-save', JSON.stringify({ v: 1, state: s, log: [], ai: { playouts: 120, maxMs: 800 } }));
   await import('../src/ui/main');
   click(document.getElementById('ready'));
@@ -39,7 +40,7 @@ describe('the cards in hand', () => {
     expect(strong.querySelector('.zinfo')!.textContent).toContain('2 green crystals');
     const chips = [...strong.querySelectorAll('.paychip')];
     expect(chips.map((c) => c.textContent)).toEqual(['die', '×2']);
-    expect(chips.map((c) => c.getAttribute('title'))).toEqual(['Pay with a Source die', 'Pay with one of your green crystals']);
+    expect(chips.map((c) => c.getAttribute('title'))).toEqual(['Pay with the green Source die', 'Pay with one of your green crystals']);
     // Paying with the crystal plays the strong effect at once.
     click(chips[1]);
     expect(document.querySelector<HTMLElement>('[data-watch$="-move"]')!.dataset.v).toBe('4');
@@ -58,21 +59,94 @@ describe('the cards in hand', () => {
     // A half that leaves something to decide carries on with the steps, already past what the click settled.
     click(card('improvisation').querySelector('.zone.strong'));
     expect(document.querySelector('.choices .crumbs')!.textContent).toContain('Strong');
-    expect([...document.querySelectorAll('.choices button[data-act]')].map((b) => b.textContent)).toContain('discard Rage, Move 5');
+    expect(document.querySelector('.choices .ask')!.textContent).toBe('Discard');
+    expect([...document.querySelectorAll('.choices button[data-act]')].map((b) => b.textContent)).toContain('Rage, Move 5');
+    // Only that half's choices are on offer: nothing of the basic effect, of playing it sideways, or of resting.
+    expect(document.querySelector('.choices')!.textContent).not.toMatch(/Basic|Sideways|Rest/);
+    click(card('improvisation').querySelector('.zone.basic'));
+    // The half itself is a step already taken, with nothing before it to go back to.
+    expect(document.querySelector('.choices .crumbs')!.textContent).toBe('Basic');
+    expect(document.querySelector('.choices .back')).toBeNull();
+    expect(document.querySelector('.choices')!.textContent).not.toMatch(/Strong|Sideways|Rest/);
+    // Rage attacks or blocks, and there is no fight: that half does nothing when clicked.
+    click(document.querySelector('.choices .closex'));
     click(card('rage').querySelector('.zone.basic'));
-    expect(document.querySelector('.choices')!.textContent).toContain('Rage');
-    // The tab on the card opens every way to play it, sideways included.
+    expect(document.querySelector('.choices')).toBeNull();
+    click(card('improvisation').querySelector('.zone.basic'));
+    click(document.querySelector('.choices .closex'));
+    expect(document.querySelector('.choices')).toBeNull();
+    // The tab on the card drops a menu of what to turn it sideways for, and nothing else of the card.
+    expect(document.querySelector('.sidemenu')).toBeNull();
     click(card('promise').querySelector('.sidetab'));
-    const all = [...document.querySelectorAll('.choices button')].map((b) => b.textContent!.trim());
-    expect(all).toContain('Sideways: Move 1');
-    expect(all.some((t) => t.startsWith('Strong'))).toBe(true);
+    expect([...card('promise').querySelectorAll('.sidemenu button')].map((b) => b.textContent!.trim())).toEqual(['Move 1', 'Influence 1']);
+    expect(document.querySelector('.choices')).toBeNull();
+    expect(document.querySelectorAll('.sidemenu').length).toBe(1);
+    // A click elsewhere puts the menu away; the tab opens and shuts it too.
+    click(document.querySelector('.topbar'));
+    expect(document.querySelector('.sidemenu')).toBeNull();
+    click(card('promise').querySelector('.sidetab'));
+    click(card('promise').querySelector('.sidetab'));
+    expect(document.querySelector('.sidemenu')).toBeNull();
+    // Taking a line of the menu plays the card sideways at once.
+    click(card('rage').querySelector('.sidetab'));
+    click([...card('rage').querySelectorAll('.sidemenu button')].find((b) => b.textContent!.trim() === 'Influence 1'));
+    expect(kept().players[pid].influencePoints).toBe(1);
+    expect(document.querySelector('.hand .card[data-cardid="rage"]')).toBeNull();
+    expect(document.querySelector('.sidemenu')).toBeNull();
+    expect(document.querySelector('.choices')).toBeNull();
     // Taking the die for Promise's strong effect: Influence 4, and the white die is gone from the Source.
     click(card('promise').querySelector('.zone.strong'));
-    expect(kept().players[pid].influencePoints).toBe(4);
+    expect(kept().players[pid].influencePoints).toBe(5);
     expect(kept().source.filter((d) => d.takenBy !== null).map((d) => d.color)).toEqual(['white']);
     // With the turn's die used, a strong effect that cannot be paid for says so.
     expect(card('improvisation').querySelector('.zone.strong')!.classList.contains('none')).toBe(true);
     expect(card('improvisation').querySelector('.zone.strong .zinfo')!.textContent).toMatch(/No mana for this · \s*0 red crystals/);
+  });
+
+  it('tells a gold die from the die of the colour, and never offers the same choice twice', async () => {
+    // By day a gold die stands in for any colour: with a blue die also in the Source, blue mana can come from either.
+    const pid = await open((s, me) => {
+      s.players[me].hand = ['crystallize', 'stamina', 'march', 'rage', 'promise'];
+      s.players[me].crystals.green = 0;
+      s.source.forEach((d, i) => { d.color = (['blue', 'gold', 'red'] as const)[i % 3]; });
+    });
+    const buttons = () => [...document.querySelectorAll('.choices button:not(.back):not(.closex)')].map((b) => b.textContent!.replace('▸', '').trim());
+    const crumbs = () => [...document.querySelectorAll('.choices .crumbs span')].map((x) => x.textContent);
+    // Two dice, two buttons, each saying which die it is.
+    const strong = card('stamina').querySelector('.zone.strong')!;
+    expect([...strong.querySelectorAll('.paychip')].map((c) => c.getAttribute('title'))).toEqual(['Pay with the blue Source die', 'Pay with the gold Source die as blue']);
+    // Crystallize, strong: a crystal of any colour. The lower half asks first what to pay with.
+    click(card('crystallize').querySelector('.zone.strong'));
+    expect(crumbs()).toEqual(['Strong']);
+    expect(document.querySelector('.choices .ask')!.textContent).toBe('Pay with');
+    expect(buttons()).toEqual(['Blue Source die', 'Gold Source die as blue']);
+    click(document.querySelector('.choices button.branch'));
+    // Then the colour of the crystal: each colour once, and none of them already among the steps taken.
+    expect(crumbs()).toEqual(['Strong', 'pay blue Source die']);
+    expect(buttons()).toEqual(['red crystal', 'blue crystal', 'green crystal', 'white crystal']);
+    click([...document.querySelectorAll('.choices button[data-act]')].find((b) => b.textContent === 'green crystal'));
+    expect(document.querySelector('.choices')).toBeNull();
+    expect(kept().players[pid].crystals.green).toBe(1);
+    expect(kept().source.filter((d) => d.takenBy !== null).map((d) => d.color)).toEqual(['blue']);
+  });
+
+  it('keeps resting apart from the cards: one button in the turn box, then which card to give up', async () => {
+    const pid = await open();
+    const turn = () => document.querySelector('.turnbox')!;
+    const rest = () => [...turn().querySelectorAll('button')].find((b) => b.textContent!.replace('▸', '').trim() === 'Rest');
+    expect(rest()).toBeDefined();
+    expect(turn().textContent).not.toContain('all Wounds in hand');
+    click(rest());
+    expect(turn().querySelector('.actions.rest .ask')!.textContent).toBe('Discard');
+    expect([...turn().querySelectorAll('.actions.rest button[data-act]')].map((b) => b.textContent!.trim())).toEqual(['March', 'Improvisation', 'Rage', 'Stamina', 'Promise']);
+    // Back out of it, and it is one button again.
+    click(turn().querySelector('.actions.rest .back'));
+    expect(rest()).toBeDefined();
+    expect(turn().querySelector('.actions.rest [data-act]')).toBeNull();
+    click(rest());
+    click([...turn().querySelectorAll('.actions.rest button[data-act]')].find((b) => b.textContent!.trim() === 'Rage'));
+    expect(kept().players[pid].hand).not.toContain('rage');
+    expect(kept().players[pid].rested).toBe(true);
   });
 
   it('marks what cannot be undone, says what the next level takes and brings, and folds panels away', async () => {
@@ -84,7 +158,7 @@ describe('the cards in hand', () => {
     hover(end.querySelector('.lock'));
     expect(document.getElementById('tip')!.textContent).toContain('Cannot be undone');
     click(card('march').querySelector('.sidetab'));
-    const sideways = [...document.querySelectorAll('.choices button')].find((b) => b.textContent!.startsWith('Sideways: Move'))!;
+    const sideways = [...document.querySelectorAll('.sidemenu button')].find((b) => b.textContent!.startsWith('Move'))!;
     expect(sideways.querySelector('.lock')).toBeNull();
     expect(document.querySelector('.turnbox small')!.textContent).toContain('marks what cannot be undone');
 

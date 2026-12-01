@@ -58,8 +58,8 @@ describe('carrying a game across a reload', () => {
       if (!next) break;
       click(next);
     }
-    click(document.querySelector('.hand .card:not(.dead)'));
-    click([...document.querySelectorAll('.choices button')].find((b) => b.textContent!.startsWith('Sideways: Move')));
+    click(document.querySelector('.hand .card:not(.dead) .sidetab'));
+    click([...document.querySelectorAll('.sidemenu button')].find((b) => b.textContent!.startsWith('Move')));
     const kept = JSON.parse(localStorage.getItem('mw-save')!);
     expect(kept.v).toBe(1);
     expect(kept.state.phase).toBe('turns');

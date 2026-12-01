@@ -7,7 +7,7 @@ import { CITY_INFO, GROUP_INFO, GROUP_NAME, SITE_INFO, TERRAIN_INFO, kw } from '
 import { growthArt, siteFillsSpace } from './painted';
 import { THEMES, applyTheme, setTheme, theme } from './theme';
 import { TUTORIAL, tutorialGame } from './tutorial';
-import { ELEMENT, actionText, cap, esc, payText } from './text';
+import { ELEMENT, actionText, cap, esc, opText, payText } from './text';
 import { installTips, refreshTip, resetTips, tip } from './tooltip';
 import { reachable, type Reach } from './reach';
 import { FAMILIES, LOCK, decisionPath, setView, treeView, type Family, type Leaf } from './choices';
@@ -25,6 +25,10 @@ import {
 let game: Game | null = null;
 let ais: Record<number, AiHero> = {};
 let selectedCard: number | null = null;
+/** Which half of the selected card is being decided; null for every way to play it. */
+let selectedPart: 'basic' | 'strong' | null = null;
+/** The card in hand whose Sideways menu is open. */
+let sideMenu: number | null = null;
 /** The human player currently allowed to see the screen; a different human gets a hand-off cover first. */
 let viewer: number | null = null;
 let log: string[] = [];
@@ -64,7 +68,7 @@ function fold(id: string, title: string, body: string, o: { box?: boolean; cls?:
 /** Whether an action on offer can be undone once taken. Set afresh each time the screen is drawn. */
 let fixedOf: (a: Action) => boolean = () => false;
 /** What each click area on the cards in hand stands for: the card, and the actions that area can lead to. */
-let zones: { card: number; acts: Action[] }[] = [];
+let zones: { card: number; acts: Action[]; mode: 'basic' | 'strong' }[] = [];
 /** Things ticked where an action picks out several: cards to swap, enemies to strike. */
 let ticks: { family: Family; chosen: (string | number)[] } | null = null;
 /** The map space whose contents are listed in a panel, as "q,r"; chosen by clicking the space. */
@@ -648,9 +652,15 @@ function draw(): void {
 
   const firstIndex = new Map<string, number>();
   shown?.hand.forEach((id, i) => { if (!firstIndex.has(id)) firstIndex.set(id, i); });
-  const cardActs = (i: number) => (human ? legal.filter((a) => (a.type === 'playCard' || a.type === 'rest') && a.handIndex === firstIndex.get(p.hand[i])) : []);
+  const cardActs = (i: number) => (human ? legal.filter((a): a is Extract<Action, { type: 'playCard' }> => a.type === 'playCard' && a.handIndex === firstIndex.get(p.hand[i])) : []);
+  // Which actions cannot be taken back, found by trying each on the rules. They are marked with a padlock.
+  const tried = new Map<Action, boolean>();
+  fixedOf = (a: Action): boolean => {
+    if (!tried.has(a)) { let fixed = false; try { fixed = applyAction(s, a).irreversible; } catch { /* not an action for now */ } tried.set(a, fixed); }
+    return tried.get(a)!;
+  };
   // A card is played by where it is clicked: the upper half for its basic effect, the lower half for its strong
-  // one, and the tab on its side for everything else (sideways, resting). Each area knows the actions it stands for.
+  // one, and the tab in its corner to turn it sideways. Each area knows the actions it stands for.
   zones = [];
   const paths = new Map<Action, string[]>();
   const pathOf = (a: Action): string[] => { if (!paths.has(a)) paths.set(a, decisionPath(a, s)); return paths.get(a)!; };
@@ -658,7 +668,7 @@ function draw(): void {
   const paid = (a: Action): Payment[] => { const out: Payment[] = []; if (a.type === 'playCard') for (const o of a.ops) { if (o.op !== 'pay') break; out.push(o.payment); } return out; };
   const payIcon = (pay: Payment): string => {
     switch (pay.from) {
-      case 'die': case 'stolen': return `${dieSvg(pay.as, false, 15)}<i>${pay.from === 'die' ? 'die' : 'stolen'}</i>`;
+      case 'die': case 'stolen': return `${dieSvg(s.source[pay.index]?.color ?? pay.as, false, 15)}<i>${pay.from === 'die' ? 'die' : 'stolen'}</i>`;
       case 'crystal': return `${crystalSvg(pay.color, 15)}<i>×${p.crystals[pay.color]}</i>`;
       case 'token': return `<span class="tok" style="background:${manaColor(pay.color)}"></span><i>×${p.tokens[pay.color]}</i>`;
       case 'goldToken': return `<span class="tok" style="background:${manaColor('gold')}"></span><i>×${p.goldTokens}</i>`;
@@ -666,17 +676,18 @@ function draw(): void {
       default: return `${dieSvg('black', false, 15)}<i>die</i>`;
     }
   };
-  const payWords = (pay: Payment): string => ({ die: 'a Source die', stolen: 'the stolen die', crystal: `one of your ${'color' in pay ? pay.color : ''} crystals`, token: `a ${'color' in pay ? pay.color : ''} mana token`, goldToken: 'a gold mana token', blackToken: 'a black mana token', blackDie: 'the black Source die' } as Record<string, string>)[pay.from];
+  const payWords = (pay: Payment): string => pay.from === 'die' ? `the ${payText(pay, s)}` : ({ die: '', stolen: 'the stolen die', crystal: `one of your ${'color' in pay ? pay.color : ''} crystals`, token: `a ${'color' in pay ? pay.color : ''} mana token`, goldToken: 'a gold mana token', blackToken: 'a black mana token', blackDie: 'the black Source die' } as Record<string, string>)[pay.from];
   const zone = (i: number, id: string, mode: 'basic' | 'strong'): string => {
-    const acts = cardActs(i).filter((a) => a.type === 'playCard' && a.mode === mode);
-    const n = zones.push({ card: i, acts }) - 1;
+    const acts = cardActs(i).filter((a) => a.mode === mode);
+    const n = zones.push({ card: i, acts, mode }) - 1;
     // One small button for each way of paying, when the effect is paid for.
     const ways = new Map<string, Action[]>();
-    for (const a of acts) { const key = paid(a).map(payText).join(' + '); if (!ways.has(key)) ways.set(key, []); ways.get(key)!.push(a); }
+    for (const a of acts) { const key = paid(a).map((pay) => payText(pay, s)).join(' + '); if (!ways.has(key)) ways.set(key, [] as Action[]); ways.get(key)!.push(a); }
     // The shared Source first, then loose tokens, and your own crystals last: the order one would rather spend them in.
     const rank = (list: Action[]): number => Math.max(-1, ...paid(list[0]).map((pay) => ['die', 'stolen', 'blackDie', 'token', 'goldToken', 'blackToken', 'crystal'].indexOf(pay.from)));
-    const chips = ways.size > 4 || (ways.size === 1 && ways.has('')) ? '' : [...ways].sort((x, y) => rank(x[1]) - rank(y[1])).map(([, list]) => {
-      const k = zones.push({ card: i, acts: list }) - 1;
+    // Where the mana paid decides the effect (Pure Magic), a payment button would not say what it buys: the steps do.
+    const chips = ways.size > 4 || (ways.size === 1 && ways.has('')) || CARDS[id][mode].kind === 'payFor' ? '' : [...ways].sort((x, y) => rank(x[1]) - rank(y[1])).map(([, list]) => {
+      const k = zones.push({ card: i, acts: list, mode }) - 1;
       const pays = paid(list[0]);
       return `<button class="paychip" data-zone="${k}" title="Pay with ${esc(pays.map(payWords).join(' and '))}${list.every(fixedOf) ? '. Cannot be undone' : ''}">${pays.map(payIcon).join('<b>+</b>')}${list.every(fixedOf) ? LOCK : ''}</button>`;
     }).join('');
@@ -684,27 +695,40 @@ function draw(): void {
     const own = mode === 'strong' && colour ? `<span class="zinfo${acts.length ? '' : ' bad'}">${acts.length ? '' : 'No mana for this · '}${crystalSvg(colour, 11)} ${p.crystals[colour]} ${colour} crystal${p.crystals[colour] === 1 ? '' : 's'}</span>` : mode === 'strong' && !acts.length ? '<span class="zinfo bad">Not possible right now</span>' : '';
     return `<div class="zone ${mode}${acts.length ? '' : ' none'}" data-zone="${n}"><span class="zlabel">${mode === 'basic' ? 'Basic' : 'Strong'}${chips && ways.size > 1 ? ': pay with' : ''}${acts.length && acts.every(fixedOf) ? LOCK : ''}</span>${own}${chips ? `<span class="chips">${chips}</span>` : ''}</div>`;
   };
+  // Turning a card sideways: one click when there is a single use for it, a short menu on the card otherwise.
+  const sideTab = (i: number): string => {
+    const acts = cardActs(i).filter((a) => a.mode.startsWith('sideways'));
+    if (!acts.length) return '';
+    const what = (a: Action) => (a.type === 'playCard' ? a.ops.map((o) => opText(o, s, p)).join(', ') : '');
+    const item = (a: Action) => `data-act="${legal.indexOf(a)}"`;
+    if (acts.length === 1) return `<button class="sidetab" ${item(acts[0])} data-kw="sideways">Sideways: ${esc(what(acts[0]))}${fixedOf(acts[0]) ? LOCK : ''}</button>`;
+    const menu = sideMenu === i ? `<div class="sidemenu" data-sidemenu><span class="ask" data-kw="sideways">Sideways for</span>${acts.map((a) => `<button ${item(a)} data-terms>${esc(what(a))}${fixedOf(a) ? LOCK : ''}</button>`).join('')}</div>` : '';
+    return `<button class="sidetab${sideMenu === i ? ' open' : ''}" data-side="${i}" data-kw="sideways" aria-expanded="${sideMenu === i}">Sideways ${sideMenu === i ? '▴' : '▾'}</button>${menu}`;
+  };
   const hand = shown ? shown.hand.map((id, i) => {
     const usable = human && cardActs(i).length > 0;
-    const note = !human ? '' : usable ? 'Click the upper half for the basic effect, the lower half for the strong one, or the Sideways tab for every other way to play it.' : id === 'wound' ? '' : 'Nothing to do with this card right now.';
-    const areas = usable && id !== 'wound' ? `${zone(i, id, 'basic')}${zone(i, id, 'strong')}<button class="sidetab" data-side="${i}" title="Every way to play this card, sideways included">Sideways…</button>` : '';
-    return cardFace(id, { extra: areas, cls: `card${areas ? ' halves' : ''}${selectedCard === i ? ' sel' : ''}${usable ? '' : ' dead'}`, attrs: `data-card="${i}" data-cardid="${id}" data-key="card-${i}" ${tip(cardFace(id, { cls: 'big', terms: true }) + (note ? `<div class="tipnote">${note}</div>` : ''))}` });
+    const note = !human ? '' : usable ? 'Click the upper half for the basic effect, the lower half for the strong one, or the Sideways tab to turn the card for 1 point.' : id === 'wound' ? '' : 'Nothing to do with this card right now.';
+    const areas = usable && id !== 'wound' ? `${zone(i, id, 'basic')}${zone(i, id, 'strong')}${sideTab(i)}` : '';
+    return cardFace(id, { extra: areas, cls: `card${areas ? ' halves' : ''}${selectedCard === i ? ' sel' : ''}${sideMenu === i ? ' menu' : ''}${usable ? '' : ' dead'}`, attrs: `data-card="${i}" data-cardid="${id}" data-key="card-${i}" ${tip(cardFace(id, { cls: 'big', terms: true }) + (note ? `<div class="tipnote">${note}</div>` : ''))}` });
   }).join('') : '';
-  const selected = human && selectedCard !== null && selectedCard < p.hand.length ? cardActs(selectedCard) : [];
+  // Half a card was clicked: only that half's choices are offered, not every way to play the card.
+  const selected = human && selectedCard !== null && selectedCard < p.hand.length ? cardActs(selectedCard).filter((a) => !selectedPart || a.mode === selectedPart) : [];
   const others = legal.filter((a) => !['playCard', 'rest', 'move', 'explore'].includes(a.type));
+  const rests = human ? legal.filter((a) => a.type === 'rest') : [];
   // A long list of choices is offered a decision at a time; a list of combinations as things to tick.
-  // Which actions cannot be taken back, found by trying each on the rules. They are marked with a padlock.
-  const tried = new Map<Action, boolean>();
-  fixedOf = (a: Action): boolean => {
-    if (!tried.has(a)) { let fixed = false; try { fixed = applyAction(s, a).irreversible; } catch { /* not an action for now */ } tried.set(a, fixed); }
-    return tried.get(a)!;
-  };
   const leaf = (a: Action): Leaf => ({ a, index: legal.indexOf(a), text: describeFor(a, s), path: decisionPath(a, s), fixed: fixedOf(a) });
   pickTargets = [];
-  const tree = (acts: Action[], scope: string, heading = ''): string => {
-    const view = treeView(acts.map(leaf), picks?.scope === scope ? picks.path : [], heading, pickTargets.length);
+  const tree = (acts: Action[], scope: string, heading = '', foldable = false): string => {
+    const view = treeView(acts.map(leaf), picks?.scope === scope ? picks.path : [], heading, pickTargets.length, foldable);
     view.targets.forEach((path) => pickTargets.push({ scope, path }));
     return view.html;
+  };
+  // Resting is a way to spend the turn, not a way to play one card: one button, then which card to give up.
+  const restRow = (): string => {
+    if (!rests.length) return '';
+    if (picks?.scope === 'rest') return tree(rests, 'rest', '', true);
+    pickTargets.push({ scope: 'rest', path: ['Rest'] });
+    return `<button class="branch" data-pick="${pickTargets.length - 1}" data-kw="rest" title="${rests.length} card${rests.length === 1 ? '' : 's'} to choose from">Rest${rests.every(fixedOf) ? LOCK : ''} <span class="more">▸</span></button>`;
   };
   const combos = FAMILIES.map((family) => ({ family, acts: others.filter((a) => a.type === family) })).filter((c) => c.acts.length > 3);
   const plain = others.filter((a) => !combos.some((c) => c.family === a.type));
@@ -733,7 +757,7 @@ function draw(): void {
       <div class="hand played">${played || '<span class="dim">Cards played this turn will gather here.</span>'}</div>`;
   } else {
     tray = `${human ? `<div class="res">${chip('move', `Move ${p.movePoints}`, 'move', 'big', res('move', p.movePoints))}${chip('influence', `Influence ${p.influencePoints}`, 'influence', 'big', res('influence', p.influencePoints))}${p.healPoints ? chip('heal', `Healing ${p.healPoints}`, 'heal', 'big', res('heal', p.healPoints, 'pop')) : ''}<span class="lbl" data-kw="token">Mana</span> ${mana(tokens, 'token', `t${p.id}`)}<span class="lbl" data-kw="crystal">Crystals</span> ${mana(p.crystals, 'crystal', `tc${p.id}`)}</div>` : ''}
-      ${selected.length ? `<div class="choices">${tree(selected, `card-${selectedCard}`, `<b>${esc(CARDS[p.hand[selectedCard!]].name)}</b>`)}</div>` : ''}
+      ${selected.length ? `<div class="choices">${tree(selected, `card-${selectedCard}`, `<b>${esc(CARDS[p.hand[selectedCard!]].name)}</b>`)}<button class="closex" data-closechoices title="Close without playing the card">✕</button></div>` : ''}
       ${shown ? `<div class="hand">${hand || '<span class="dim">No cards in hand.</span>'}</div>` : ''}`;
   }
   const said = caption && (replay || !human) ? `<div class="caption">${heroPortrait(s.players[caption.pid].hero, HERO_COLOR[caption.pid], 24)}<b>${esc(s.players[caption.pid].name)}</b> ${esc(caption.text)}</div>` : '';
@@ -757,6 +781,7 @@ function draw(): void {
         ${!replay && s.phase === 'tactics' && s.players.length > 1 ? `<div class="order" ${tip(`<b class="ttitle">Who chooses a tactic first</b>${line(kw('In the first Round the order is drawn by lot when the game is set up. In every later Round the hero with the least Fame chooses first; on a tie, whoever played later in the Round before.'))}${line(kw('The tactic chosen then sets the order of turns: lowest number first.'), 'dim')}`)}>${s.round === 1 ? 'Order drawn by lot' : 'Least Fame chooses first'}: ${[...s.players.filter((x) => x.tactic !== null && !s.tacticsQueue.includes(x.id)).map((x) => `<s>${esc(x.name)}</s>`), ...s.tacticsQueue.map((id, i) => (i === 0 ? `<b>${esc(s.players[id].name)}</b>` : esc(s.players[id].name)))].join(' → ')}</div>` : ''}
         ${combos.map((c) => setView(c.family, c.acts.map(leaf), ticks?.family === c.family ? ticks.chosen : [], s)).join('')}
         ${plain.length ? `<div class="actions">${tree(plain, 'side')}</div>` : ''}
+        ${rests.length ? `<div class="actions rest">${restRow()}</div>` : ''}
         ${human && !tutorial ? `<div class="bar" style="margin-top:8px"><button id="undo" ${game.canUndo() ? '' : 'disabled'}>Undo</button><small class="dim">Click a glowing space to move; the dashed ones are further off and are walked to step by step. Click a bright dashed outline at the edge of the land to explore. Point at anything to see what it is. ${LOCK} marks what cannot be undone.</small></div>` : ''}
         ${replay ? '<small class="dim">The turn plays back step by step. The game itself has not changed.</small>' : ''}
       </div>
@@ -765,7 +790,11 @@ function draw(): void {
 
   const act = (a: Action) => { perform(a); };
   app().querySelectorAll<HTMLElement>('[data-act]').forEach((el) => (el.onclick = () => act(legal[Number(el.dataset.act)])));
-  app().querySelectorAll<HTMLElement>('[data-card]').forEach((el) => (el.onclick = () => { selectedCard = selectedCard === Number(el.dataset.card) ? null : Number(el.dataset.card); picks = null; render(); }));
+  app().querySelectorAll<HTMLElement>('[data-card]').forEach((el) => (el.onclick = () => { selectedCard = selectedCard === Number(el.dataset.card) && !selectedPart ? null : Number(el.dataset.card); selectedPart = null; sideMenu = null; picks = null; render(); }));
+  // Buttons that sit on a card act for themselves; the click is not also a click on the card.
+  app().querySelectorAll<HTMLElement>('.hand [data-act]').forEach((el) => (el.onclick = (e) => { e.stopPropagation(); act(legal[Number(el.dataset.act)]); }));
+  app().querySelectorAll<HTMLElement>('.hand [data-sidemenu]').forEach((el) => (el.onclick = (e) => { if (!(e.target as HTMLElement).closest('button')) e.stopPropagation(); }));
+  app().querySelectorAll<HTMLElement>('[data-closechoices]').forEach((el) => (el.onclick = () => { selectedCard = null; picks = null; render(); }));
   // Panels fold away and open at a click on their heading; nothing else on screen changes.
   app().querySelectorAll<HTMLElement>('.foldhead').forEach((el) => (el.onclick = () => {
     const panel = el.parentElement!;
@@ -778,9 +807,12 @@ function draw(): void {
   app().querySelectorAll<HTMLElement>('.hand [data-zone]').forEach((el) => (el.onclick = (e) => {
     e.stopPropagation();
     const z = zones[Number(el.dataset.zone)];
-    if (!z) return;
+    // A half that cannot be played now says so where it is pointed at; clicking it does nothing.
+    if (!z || !z.acts.length) return;
     if (z.acts.length === 1) return act(z.acts[0]);
     selectedCard = z.card;
+    selectedPart = z.mode;
+    sideMenu = null;
     picks = null;
     if (z.acts.length) {
       const all = z.acts.map(pathOf);
@@ -790,7 +822,8 @@ function draw(): void {
     }
     render();
   }));
-  app().querySelectorAll<HTMLElement>('.hand [data-side]').forEach((el) => (el.onclick = (e) => { e.stopPropagation(); selectedCard = Number(el.dataset.side); picks = null; render(); }));
+  // The Sideways tab opens a short menu on the card: what to turn it for, and nothing else.
+  app().querySelectorAll<HTMLElement>('.hand [data-side]').forEach((el) => (el.onclick = (e) => { e.stopPropagation(); const i = Number(el.dataset.side); sideMenu = sideMenu === i ? null : i; selectedCard = null; picks = null; render(); }));
   // The halves meet at the line drawn across the card between its two effects.
   app().querySelectorAll<HTMLElement>('.hand .card.halves').forEach((card) => {
     const rule = card.querySelector<HTMLElement>('.rule');
@@ -876,6 +909,7 @@ function perform(a: Action, heard = false): number {
   game.act(a);
   picks = null;
   ticks = null;
+  sideMenu = null;
   if (!heard) online?.local(a);
   const after = game.state;
   // Undo history is empty exactly when the action just taken was irreversible.
@@ -1120,6 +1154,7 @@ function show(g: Game): void {
   inspect = null;
   picks = null;
   ticks = null;
+  sideMenu = null;
   ais = {};
   viewer = null;
   tutorial = null;
@@ -1316,7 +1351,14 @@ function wireOnline(): void {
 }
 
 // Esc puts the space panel away.
-if (typeof document !== 'undefined') document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && inspect && game) { inspect = null; render(replay ? null : 350); } });
+if (typeof document !== 'undefined') {
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && game && (inspect || sideMenu !== null)) { inspect = null; sideMenu = null; render(replay ? null : 350); } });
+  // A click anywhere else puts the Sideways menu away. Whatever was clicked acts first; the menu is redrawn away
+  // only if that did not already redraw the screen.
+  let shut = false;
+  document.addEventListener('click', (e) => { if (sideMenu !== null && !(e.target as HTMLElement | null)?.closest?.('.sidetab, .sidemenu')) { sideMenu = null; shut = true; } }, true);
+  document.addEventListener('click', () => { if (shut && game && document.querySelector('.sidemenu')) render(replay ? null : 350); shut = false; });
+}
 
 // Find out whether there is anyone to play with. Until the answer comes, and if it is no, the game is as it always was.
 void connect((globalThis as { claude?: unknown }).claude).then((found) => {

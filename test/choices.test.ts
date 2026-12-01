@@ -1,22 +1,53 @@
 import { describe, expect, it } from 'vitest';
-import { CARDS, Game, createGame, currentPlayerId, legalActions, type Action, type GameState } from '../src/engine';
+import { CARDS, UNIT, Game, createGame, currentPlayerId, legalActions, type Action, type GameState } from '../src/engine';
 import { decisionPath, itemsOf, setView, treeView, type Leaf } from '../src/ui/choices';
 import { actionText } from '../src/ui/text';
 
 const leavesOf = (acts: Action[], all: Action[], s: GameState): Leaf[] => acts.map((a) => ({ a, index: all.indexOf(a), text: actionText(a, s), path: decisionPath(a, s) }));
 
-/** Follow every step button of a tree to its end: which actions can be reached, and the most buttons ever on show. */
-function explore(leaves: Leaf[], picks: string[] = [], seen = new Set<string>()): { reached: number[]; widest: number; views: number } {
+const plain = (html: string): string => html.replace(/<span class="lock".*?<\/svg><\/span>/g, '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+
+/**
+ * Follow every step button of a tree to its end: which actions can be reached, the most buttons ever on show, and
+ * anything on the way that would puzzle a player: two buttons that read the same, or a button that repeats a step
+ * already taken.
+ */
+function explore(leaves: Leaf[], picks: string[] = [], seen = new Set<string>()): { reached: number[]; widest: number; views: number; odd: string[] } {
   const view = treeView(leaves, picks, '');
   const acts = [...view.html.matchAll(/data-act="(\d+)"/g)].map((m) => Number(m[1]));
   const steps = [...view.html.matchAll(/class="branch" data-pick="(\d+)"/g)].map((m) => view.targets[Number(m[1])]);
-  let out = { reached: acts, widest: acts.length + steps.length, views: 1 };
+  const crumbs = [...view.html.matchAll(/<span class="crumbs">(.*?)<\/span>(?=<span class="ask"|<button|$)/gs)].flatMap((m) => [...m[1].matchAll(/<span>(.*?)<\/span>/g)].map((x) => plain(x[1]).toLowerCase()));
+  const buttons = [...view.html.matchAll(/<button(?! class="back")[^>]*>(.*?)<\/button>/gs)].map((m) => plain(m[1]).replace(/ ▸$/, ''));
+  const at = `[${picks.join(' > ')}] ${crumbs.join(' > ')} :: ${buttons.join(' | ')}`;
+  const odd: string[] = [];
+  if (new Set(buttons).size !== buttons.length) odd.push(`same button twice at ${at}`);
+  if (buttons.some((b) => !b)) odd.push(`a button with nothing on it at ${at}`);
+  if (buttons.some((b) => crumbs.includes(b.toLowerCase()))) odd.push(`a button repeats a step already taken at ${at}`);
+  if (buttons.length === 1 && leaves.length > 1) odd.push(`a step with a single answer at ${at}`);
+  let out = { reached: acts, widest: acts.length + steps.length, views: 1, odd };
   for (const to of steps) {
     const key = to.join('|');
     if (seen.has(key)) throw new Error(`the tree loops at ${key}`);
     seen.add(key);
     const below = explore(leaves, to, seen);
-    out = { reached: [...out.reached, ...below.reached], widest: Math.max(out.widest, below.widest), views: out.views + below.views };
+    out = { reached: [...out.reached, ...below.reached], widest: Math.max(out.widest, below.widest), views: out.views + below.views, odd: [...out.odd, ...below.odd] };
+  }
+  return out;
+}
+
+const sorted = (list: number[]): number[] => [...new Set(list)].sort((a, b) => a - b);
+
+/** The lists of choices as the screen makes them: one for each half of each card in hand, one for resting, one for all else. */
+function lists(s: GameState, all: Action[]): Map<string, Action[]> {
+  const p = s.players[currentPlayerId(s)!];
+  const out = new Map<string, Action[]>();
+  for (const a of all) {
+    if (a.type === 'move' || a.type === 'explore' || itemsOf(a)) continue;
+    // Sideways plays have a menu of their own on the card, one line each.
+    if (a.type === 'playCard' && a.mode.startsWith('sideways')) continue;
+    const key = a.type === 'playCard' ? `${CARDS[p.hand[a.handIndex]].name}, ${a.mode}` : a.type === 'rest' ? 'rest' : 'side';
+    if (!out.has(key)) out.set(key, []);
+    out.get(key)!.push(a);
   }
   return out;
 }
@@ -52,40 +83,117 @@ describe('choosing among many actions', () => {
     // The back button undoes one decision; a decision that no longer exists is forgotten.
     expect(last.targets[Number(last.html.match(/class="back" data-pick="(\d+)"/)![1])]).toEqual(['Basic']);
     expect(buttons(treeView(leaves, ['Basic', 'discard Rage'], '').html)).toEqual(buttons(top.html));
-    // Every action is still there, each exactly once.
+    // Every action is still there, and nothing on the way reads oddly.
     const walked = explore(leaves);
-    expect([...walked.reached].sort((a, b) => a - b)).toEqual(leaves.map((l) => l.index).sort((a, b) => a - b));
+    expect(sorted(walked.reached)).toEqual(sorted(leaves.map((l) => l.index)));
     expect(walked.widest).toBeLessThanOrEqual(6);
+    expect(walked.odd).toEqual([]);
+    // One half of the card on its own, as a click on that half shows it: the half is a step already taken.
+    const half = leavesOf(acts.filter((a) => a.type === 'playCard' && a.mode === 'strong'), all, s);
+    const strong = treeView(half, [], '');
+    expect(strong.html).toContain('<span class="crumbs"><span>Strong</span><i>›</i><span>pay red crystal</span></span>');
+    expect(strong.html).toContain('<span class="ask">Discard</span>');
+    // Resting: one decision, then the card to give up.
+    const rest = leavesOf(all.filter((a) => a.type === 'rest'), all, s);
+    expect(rest.map((l) => l.path)).toContainEqual(['Rest', 'discard Stamina']);
+    expect(buttons(treeView(rest, ['Rest'], '').html)).toEqual(['Determination', 'Improvisation', 'Crystallize', 'Stamina', 'Promise']);
+    expect(buttons(treeView(rest, ['Rest'], '', 0, true).html)[0]).toBe('◂');
   });
 
-  it('keeps every list short and every action reachable, for every card and Unit met in play', () => {
+  it('names a Source die by the colour it shows, so that a gold die and the die of the colour are two choices', () => {
+    const s = ready(3);
+    const pid = currentPlayerId(s)!;
+    s.time = 'day';
+    s.players[pid].hand = ['crystallize', 'stamina', 'march'];
+    s.source.forEach((d, i) => { d.color = (['blue', 'gold', 'green'] as const)[i % 3]; d.takenBy = null; });
+    const all = legalActions(s);
+    const strong = leavesOf(all.filter((a) => a.type === 'playCard' && a.handIndex === 0 && a.mode === 'strong'), all, s);
+    // Two dice and four colours of crystal: eight actions, no two reading alike.
+    expect(strong.length).toBe(8);
+    expect(new Set(strong.map((l) => l.path.join(' > '))).size).toBe(8);
+    expect(strong.map((l) => l.path)).toContainEqual(['Strong', 'pay blue Source die', 'green crystal']);
+    expect(strong.map((l) => l.path)).toContainEqual(['Strong', 'pay gold Source die as blue', 'green crystal']);
+    const buttons = (html: string) => [...html.matchAll(/<button(?! class="back")[^>]*>(.*?)<\/button>/g)].map((m) => plain(m[1]).replace(/ ▸$/, ''));
+    expect(buttons(treeView(strong, [], '').html)).toEqual(['Blue Source die', 'Gold Source die as blue']);
+    expect(buttons(treeView(strong, ['Strong', 'pay blue Source die'], '').html)).toEqual(['red crystal', 'blue crystal', 'green crystal', 'white crystal']);
+    expect(explore(strong).odd).toEqual([]);
+    // Mana Draw's strong effect sets a die: which die is part of the wording too.
+    s.players[pid].hand = ['mana-draw', 'march'];
+    s.players[pid].crystals.white = 1;
+    const draw = legalActions(s);
+    const set = leavesOf(draw.filter((a) => a.type === 'playCard' && a.handIndex === 0 && a.mode === 'strong'), draw, s);
+    expect(set.map((l) => l.path.slice(-2))).toContainEqual(['set the gold Source die', 'to red, for 2 red mana tokens']);
+    expect(new Set(set.map((l) => l.path.join(' > '))).size).toBe(set.length);
+    expect(explore(set).odd).toEqual([]);
+  });
+
+  it('lets several mana tokens be picked one by one, in any order', () => {
+    const s = ready(3);
+    const pid = currentPlayerId(s)!;
+    s.players[pid].hand = ['blood-ritual', 'march', 'stamina'];
+    s.players[pid].crystals.red = 1;
+    s.source.forEach((d) => { d.takenBy = pid; });
+    const all = legalActions(s);
+    const buttons = (html: string) => [...html.matchAll(/<button(?! class="back")[^>]*>(.*?)<\/button>/g)].map((m) => plain(m[1]).replace(/ ▸$/, ''));
+    // Strong: any three tokens. Twenty mixes; each pick offers all four colours, whatever was picked before.
+    const strong = leavesOf(all.filter((a) => a.type === 'playCard' && a.handIndex === 0 && a.mode === 'strong'), all, s);
+    expect(strong.length).toBe(20);
+    const first = treeView(strong, [], '');
+    expect(first.html).toContain('<span class="ask">1st mana token</span>');
+    expect(buttons(first.html)).toEqual(['Red', 'Blue', 'Green', 'White']);
+    const base = ['Strong', 'pay red crystal', 'take a Wound'];
+    const second = treeView(strong, [...base, '1st mana token: white'], '');
+    expect(second.html).toContain('<span class="ask">2nd mana token</span>');
+    expect(buttons(second.html)).toEqual(['Red', 'Blue', 'Green', 'White']);
+    const third = treeView(strong, [...base, '1st mana token: white', '2nd mana token: red'], '');
+    expect(third.html).toContain('<span class="ask">3rd mana token</span>');
+    expect(buttons(third.html)).toEqual(['Red', 'Blue', 'Green', 'White']);
+    // White, red, then blue is the action that gains one of each of those, in whatever order the rules list it.
+    const got = all[Number(third.html.match(/data-act="(\d+)"[^>]*>Blue/)![1])] as Extract<Action, { type: 'playCard' }>;
+    expect(got.ops.filter((o) => o.op === 'token').map((o) => (o as { color: string }).color).sort()).toEqual(['blue', 'red', 'white']);
+    const walked = explore(strong);
+    expect(sorted(walked.reached)).toEqual(sorted(strong.map((l) => l.index)));
+    expect(walked.odd).toEqual([]);
+    // Basic: a red token and one more of any colour. The red one is not a choice, so only the second is asked.
+    const basic = leavesOf(all.filter((a) => a.type === 'playCard' && a.handIndex === 0 && a.mode === 'basic'), all, s);
+    const only = treeView(basic, [], '');
+    expect(only.html).toContain('<span>1st mana token: red</span>');
+    expect(only.html).toContain('<span class="ask">2nd mana token</span>');
+    expect(buttons(only.html)).toEqual(['Red', 'Blue', 'Green', 'White', 'Gold', 'Black']);
+    expect(explore(basic).odd).toEqual([]);
+  });
+
+  it('keeps every list short, every action reachable and every step sensible, for every card and Unit met in play', () => {
     let seed = 99;
     const rnd = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
     const long = new Map<string, number>();
+    const odd = new Set<string>();
     let checked = 0;
+    const check = (s: GameState, all: Action[]) => {
+      for (const [key, acts] of lists(s, all)) {
+        const leaves = leavesOf(acts, all, s);
+        // No two actions of a list may read the same from the first step to the last.
+        const paths = leaves.map((l) => l.path.join(' > '));
+        paths.forEach((path, i) => { if (paths.indexOf(path) !== i) odd.add(`${key}: two actions read "${path}"`); });
+        const walked = explore(leaves);
+        expect(sorted(walked.reached)).toEqual(sorted(leaves.map((l) => l.index)));
+        walked.odd.forEach((what) => odd.add(`${key}: ${what}`));
+        if (acts.length > 6) long.set(key, Math.max(long.get(key) ?? 0, acts.length));
+        // Never more than a dozen buttons at once, where a flat list ran to scores.
+        if (walked.widest > 12) odd.add(`${key}: ${walked.widest} buttons at once :: ${treeView(leaves, [], '').html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 500)}`);
+        checked++;
+      }
+    };
+    const bases = new Map<string, GameState>();
     for (const start of [1, 2, 3, 4]) {
       const g = new Game(createGame({ seed: start, players: [{ name: 'A', hero: ['Goldyx', 'Arythea', 'Norowas', 'Krang'][start - 1], controller: 'human' }, { name: 'B', hero: ['Tovak', 'Wolfhawk', 'Braevalar', 'Tovak'][start - 1], controller: 'human' }], totalRounds: 4 }));
       for (let n = 0; n < 900 && g.state.phase !== 'gameOver'; n++) {
         const s = g.state;
         const all = g.legal();
-        const pid = currentPlayerId(s)!;
-        // The lists as the screen makes them: one per card in hand, and one for everything else.
-        const lists = new Map<string, Action[]>();
-        for (const a of all) {
-          if (a.type === 'move' || a.type === 'explore' || itemsOf(a)) continue;
-          const key = a.type === 'playCard' || a.type === 'rest' ? `card ${CARDS[s.players[pid].hand[a.handIndex]].name}` : 'side';
-          if (!lists.has(key)) lists.set(key, []);
-          lists.get(key)!.push(a);
-        }
-        for (const [key, acts] of lists) {
-          const leaves = leavesOf(acts, all, s);
-          const walked = explore(leaves);
-          expect([...walked.reached].sort((a, b) => a - b)).toEqual(leaves.map((l) => l.index).sort((a, b) => a - b));
-          if (acts.length > 6) long.set(key, Math.max(long.get(key) ?? 0, acts.length));
-          // Never more than a dozen buttons at once, where a flat list ran to scores.
-          expect(walked.widest).toBeLessThanOrEqual(12);
-          checked++;
-        }
+        check(s, all);
+        // A turn of each kind is kept: outside a fight and in each phase of one, by day and at night.
+        const kind = `${s.combat?.phase ?? 'none'} ${s.time}`;
+        if (s.phase === 'turns' && !s.endOfTurn && !bases.has(kind)) bases.set(kind, structuredClone(s));
         const rest = all.filter((a) => a.type !== 'endTurn');
         g.act((rest.length && rnd(6) ? rest : all)[rnd((rest.length && rnd(6) ? rest : all).length)] ?? all[0]);
       }
@@ -93,7 +201,28 @@ describe('choosing among many actions', () => {
     expect(checked).toBeGreaterThan(2000);
     // Improvisation is not alone: these too used to show every combination.
     expect(long.size).toBeGreaterThan(3);
-  }, 120000);
+    // Every card of the game in turn, in each of those turns, with every kind of mana to hand: tokens, crystals,
+    // and a Source holding a gold die beside the dice of each colour.
+    expect(bases.size).toBeGreaterThanOrEqual(6);
+    const ids = Object.keys(CARDS).filter((id) => id !== 'wound');
+    const units = Object.keys(UNIT);
+    const colours = ['gold', 'red', 'blue', 'green', 'white', 'black'] as const;
+    for (const base of bases.values()) {
+      ids.forEach((id, i) => {
+        const s = structuredClone(base);
+        const p = s.players[currentPlayerId(s)!];
+        p.hand = [id, 'march', 'wound', ids[(i + 7) % ids.length], 'march'];
+        for (const c of ['red', 'blue', 'green', 'white'] as const) { p.tokens[c] = i % 2; p.crystals[c] = 1; }
+        p.goldTokens = i % 2;
+        p.blackTokens = 1;
+        p.diceUsed = 0;
+        s.source.forEach((d, k) => { d.color = colours[(k + i) % colours.length]; d.takenBy = null; });
+        p.units = [0, 1, 2].map((k) => ({ id: units[(i + k * (i % 3 ? 5 : 0)) % units.length], spent: k === 1, wounds: k === 2 ? 1 : 0, damaged: false }));
+        check(s, legalActions(s));
+      });
+    }
+    expect([...odd]).toEqual([]);
+  }, 180000);
 
   it('offers combinations as things to tick', () => {
     const g = new Game(createGame({ seed: 5, players: [{ name: 'A', hero: 'Goldyx', controller: 'human' }, { name: 'B', hero: 'Tovak', controller: 'human' }], totalRounds: 2 }));

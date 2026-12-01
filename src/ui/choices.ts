@@ -2,7 +2,7 @@
 // play the card, what to pay with, what to discard, what to gain) is offered one decision at a time, as a path
 // through a tree; a short list is still shown whole.
 
-import { CARDS, ENEMY, SKILL, UNIT, currentPlayerId, type Action, type GameState } from '../engine';
+import { CARDS, ENEMY, SKILL, UNIT, currentPlayerId, type Action, type GameState, type Op, type Player } from '../engine';
 import { MODE, actionText, esc, opText, payText } from './text';
 
 export interface Leaf { a: Action; index: number; text: string; path: string[]; /** Taking it cannot be undone. */ fixed?: boolean }
@@ -13,6 +13,30 @@ export const LOCK = '<span class="lock" data-kw="noUndo"><svg viewBox="0 0 12 14
 /** At most this many buttons are shown at once before a list is split into steps. */
 const SHOWN = 6;
 
+const ORDINAL = ['1st', '2nd', '3rd', '4th', '5th', '6th'];
+const tokenStep = (k: number, colour: string): string => `${ORDINAL[k] ?? `${k + 1}th`} mana token: ${colour}`;
+const TOKEN_STEP = /^\d\w\w mana token: (\w+)$/;
+
+/**
+ * The steps of an effect in words. Several mana tokens gained one after another are numbered, so that "red, then
+ * red again" reads as two decisions and not as the same one twice.
+ */
+function steps(ops: Op[], s: GameState, p: Player): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < ops.length; i++) {
+    const gains = (o: Op | undefined): o is Extract<Op, { op: 'token' | 'specialToken' }> => o?.op === 'token' || o?.op === 'specialToken';
+    let end = i;
+    while (gains(ops[end])) end++;
+    if (end - i >= 2) { for (let k = i; k < end; k++) out.push(tokenStep(k - i, (ops[k] as { color: string }).color)); i = end - 1; continue; }
+    // Setting a die is two decisions: which die, and what to.
+    const o = ops[i];
+    if (o.op === 'setDie' && s.source[o.index]) { out.push(`set the ${s.source[o.index].color} Source die`, `to ${o.color}, for 2 ${o.color} mana tokens`); continue; }
+    const text = opText(o, s, p);
+    if (text) out.push(text);
+  }
+  return out;
+}
+
 /** The decisions that make up an action, from the first to the last. A simple action is a path of one. */
 export function decisionPath(a: Action, s: GameState): string[] {
   const whole = (): string[] => { try { return [actionText(a, s)]; } catch { return [a.type]; } };
@@ -21,19 +45,30 @@ export function decisionPath(a: Action, s: GameState): string[] {
     switch (a.type) {
       case 'playCard': {
         const rest = { ...p, hand: p.hand.filter((_, i) => i !== a.handIndex) };
-        const ops = a.ops.map((o) => opText(o, s, rest)).filter(Boolean);
+        // "Pay mana of a colour for the effect of that colour": what one wants is decided first, then how to pay for it.
+        const card = CARDS[p.hand[a.handIndex]];
+        const effect = a.mode === 'basic' ? card.basic : a.mode === 'strong' ? card.strong : null;
+        const price = effect?.kind === 'payFor' ? a.ops.map((o) => o.op).lastIndexOf('pay') : -1;
+        if (price >= 0) {
+          const pay = a.ops[price] as Extract<Op, { op: 'pay' }>;
+          const colour = 'as' in pay.payment ? pay.payment.as : 'color' in pay.payment ? pay.payment.color : 'black';
+          return [MODE[a.mode], ...steps(a.ops.slice(0, price), s, rest), `${steps(a.ops.slice(price + 1), s, rest).join(', ') || 'no effect'}, for ${colour} mana`, ...steps([pay], s, rest)];
+        }
+        const ops = steps(a.ops, s, rest);
         return [MODE[a.mode], ...(ops.length ? ops : ['no effect'])];
       }
-      case 'useUnit': return [UNIT[p.units[a.unit].id].name, ...a.ops.map((o) => opText(o, s, p)).filter(Boolean)];
-      case 'useSkill': return [SKILL[a.skill].name, ...a.ops.map((o) => opText(o, s, p)).filter(Boolean)];
+      case 'useUnit': return [UNIT[p.units[a.unit].id].name, ...steps(a.ops, s, p)];
+      case 'useSkill': return [SKILL[a.skill].name, ...steps(a.ops, s, p)];
       case 'recruit': return a.disband === undefined ? whole() : [`Recruit ${UNIT[s.offers.units[a.index]].name} (${UNIT[s.offers.units[a.index]].cost})`, `disbanding ${UNIT[p.units[a.disband].id].name}`];
-      case 'buy': return a.item === 'spell' ? [`Buy ${CARDS[s.offers.spells[a.index!]].name} (7 Influence)`, `pay ${payText(a.payment!)}`] : whole();
+      case 'buy': return a.item === 'spell' ? [`Buy ${CARDS[s.offers.spells[a.index!]].name} (7 Influence)`, `pay ${payText(a.payment!, s)}`] : whole();
       case 'claim': {
         const head = p.pending[0];
         if (head.kind === 'levelUp' && a.skill) return [`Skill: ${SKILL[a.skill].name}`, a.index >= 0 ? `with ${CARDS[s.offers.advanced[a.index]].name}` : 'with no Advanced Action'];
         if (head.kind === 'unit' && a.index >= 0 && a.disband !== undefined) return [`Take ${UNIT[s.offers.units[a.index]].name}`, `disbanding ${UNIT[p.units[a.disband].id].name}`];
         return whole();
       }
+      // Resting is one decision, then which card to give up for it.
+      case 'rest': return ['Rest', `discard ${CARDS[p.hand[a.handIndex]].name}`];
       // Any card of the deck: sorted by colour first, so that sixteen names are never shown at once.
       case 'prepare': { const colour = CARDS[a.card].color ?? 'other'; return ['Preparation: take a card', `${colour.charAt(0).toUpperCase()}${colour.slice(1)} cards`, CARDS[a.card].name]; }
       default: return whole();
@@ -41,8 +76,69 @@ export function decisionPath(a: Action, s: GameState): string[] {
   } catch { return whole(); }
 }
 
-const WORDS = ['pay', 'discard', 'throw away', 'with', 'disbanding'];
-const ASK: Record<string, string> = { pay: 'Pay with', discard: 'Discard', 'throw away': 'Throw away', with: 'With', disbanding: 'Disband' };
+const WORDS = ['pay', 'discard', 'throw away', 'with', 'disbanding', 'set the', 'to'];
+const ASK: Record<string, string> = { pay: 'Pay with', discard: 'Discard', 'throw away': 'Throw away', with: 'With', disbanding: 'Disband', 'set the': 'Set', to: 'Set it to' };
+
+/**
+ * What a set of answers has in common, to be asked once above them: "discard Stamina" and "discard Promise" become
+ * the question "Discard" with the answers "Stamina" and "Promise"; "2nd mana token: red" and "2nd mana token:
+ * blue" become "2nd mana token" with "Red" and "Blue".
+ */
+function question(labels: string[]): { ask: string; short: (label: string) => string } {
+  const up = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+  if (labels.length > 1) {
+    const word = WORDS.find((w) => labels.every((label) => label.startsWith(`${w} `)));
+    if (word) return { ask: ASK[word], short: (label) => up(label.slice(word.length + 1)) };
+    const cut = labels[0].indexOf(': ');
+    const head = cut > 0 && cut <= 24 ? labels[0].slice(0, cut + 2) : '';
+    if (head && labels.every((label) => label.startsWith(head) && label.length > head.length)) return { ask: up(head.slice(0, -2)), short: (label) => up(label.slice(head.length)) };
+  }
+  return { ask: '', short: up };
+}
+
+const choose = (n: number, k: number): number => { let out = 1; for (let i = 1; i <= k; i++) out = (out * (n - k + i)) / i; return Math.round(out); };
+
+function orderings(items: string[]): string[][] {
+  if (items.length < 2) return [items];
+  const out: string[][] = [];
+  [...new Set(items)].forEach((first) => { const rest = [...items]; rest.splice(rest.indexOf(first), 1); for (const tail of orderings(rest)) out.push([first, ...tail]); });
+  return out;
+}
+
+/**
+ * "Any three mana tokens" reaches the screen as one action for each mix of colours, listed in a fixed colour
+ * order: red before blue before green before white. Taken as steps, that would let a red token be followed by
+ * any colour and a white one only by white. So each such action is also offered under every order its tokens can
+ * be picked in: whatever the first pick, every colour is still there for the next.
+ */
+function anyOrder(leaves: Leaf[]): Leaf[] {
+  const run = (l: Leaf): [number, number] | null => {
+    const from = l.path.findIndex((label) => TOKEN_STEP.test(label));
+    if (from < 0) return null;
+    let to = from;
+    while (to < l.path.length && TOKEN_STEP.test(l.path[to])) to++;
+    return [from, to];
+  };
+  const colours = (l: Leaf, [from, to]: [number, number]) => l.path.slice(from, to).map((label) => label.match(TOKEN_STEP)![1]);
+  // Leaves that agree on everything before their tokens choose among the same mixes.
+  const families = new Map<string, Leaf[]>();
+  for (const l of leaves) { const at = run(l); if (at) { const key = `${l.path.slice(0, at[0]).join('\u0001')}\u0002${at[1] - at[0]}`; if (!families.has(key)) families.set(key, []); families.get(key)!.push(l); } }
+  const free = new Set<Leaf>();
+  for (const family of families.values()) {
+    const at = run(family[0])!;
+    const size = at[1] - at[0];
+    const mixes = new Set(family.map((l) => [...colours(l, run(l)!)].sort().join(' ')));
+    const palette = new Set(family.flatMap((l) => colours(l, run(l)!)));
+    // Every mix of these colours is on offer: a free choice, token by token. (A fixed token followed by a chosen one is not.)
+    if (mixes.size > 1 && mixes.size === choose(palette.size + size - 1, size)) family.forEach((l) => free.add(l));
+  }
+  if (!free.size) return leaves;
+  return leaves.flatMap((l) => {
+    if (!free.has(l)) return [l];
+    const at = run(l)!;
+    return orderings(colours(l, at)).map((order) => ({ ...l, path: [...l.path.slice(0, at[0]), ...order.map((colour, k) => tokenStep(k, colour)), ...l.path.slice(at[1])] }));
+  });
+}
 
 export interface TreeView {
   html: string;
@@ -52,9 +148,11 @@ export interface TreeView {
 
 /**
  * The buttons for a set of actions, given the decisions taken so far. `first` is the number the first branch
- * button gets, so that several trees can share one screen.
+ * button gets, so that several trees can share one screen. `foldable`: going back from the first step leads
+ * somewhere (the list folds up again), so the back button is offered even there.
  */
-export function treeView(all: Leaf[], picks: string[], heading: string, first = 0): TreeView {
+export function treeView(given: Leaf[], picks: string[], heading: string, first = 0, foldable = false): TreeView {
+  const all = anyOrder(given);
   const targets: string[][] = [];
   // Decisions that no longer lead anywhere are forgotten.
   let taken = picks.filter((_, i) => all.some((l) => picks.slice(0, i + 1).every((label, k) => l.path[k] === label)));
@@ -70,7 +168,9 @@ export function treeView(all: Leaf[], picks: string[], heading: string, first = 
   let buttons = '';
   let ask = '';
   if (leaves.length <= SHOWN || depth >= longest) {
-    buttons = leaves.map((l) => leafButton(l, depth === 0 ? l.text : remainder(l, depth))).join('');
+    const q = depth === 0 ? null : question(leaves.map((l) => remainder(l, depth)));
+    if (q) ask = q.ask;
+    buttons = leaves.map((l) => leafButton(l, q ? (q.ask ? q.short(remainder(l, depth)) : remainder(l, depth)) : l.text)).join('');
   } else {
     const groups = new Map<string, Leaf[]>();
     for (const l of leaves) { const label = l.path[depth] ?? l.text; if (!groups.has(label)) groups.set(label, []); groups.get(label)!.push(l); }
@@ -84,10 +184,9 @@ export function treeView(all: Leaf[], picks: string[], heading: string, first = 
       count += more;
     }
     // "discard Stamina", "discard Promise": the common word becomes the question.
-    const labels = [...groups.keys()];
-    const word = WORDS.find((w) => labels.every((label) => label.startsWith(`${w} `)));
-    if (word) ask = ASK[word];
-    const short = (label: string) => { const text = word ? label.slice(word.length + 1) : label; return text.charAt(0).toUpperCase() + text.slice(1); };
+    const q = question([...groups.keys()]);
+    ask = q.ask;
+    const short = q.short;
     for (const [label, group] of groups) {
       if (open.has(group.length)) {
         buttons += group.map((l) => leafButton(l, depth === 0 ? l.text : `${short(label)}${l.path.length > depth + 1 ? `: ${remainder(l, depth + 1)}` : ''}`)).join('');
@@ -99,9 +198,13 @@ export function treeView(all: Leaf[], picks: string[], heading: string, first = 
   }
   let crumbs = '';
   if (trail.length) {
-    // Going back undoes the last decision the player took themself.
-    targets.push(taken.slice(0, -1));
-    crumbs = `<span class="crumbs">${taken.length ? `<button class="back" data-pick="${first + targets.length - 1}" title="Back one step">◂</button>` : ''}${trail.map((label) => `<span>${esc(label)}</span>`).join('<i>›</i>')}</span>`;
+    // Going back undoes the last decision the player took themself: the last step at which there was more than
+    // one answer. Where every step so far had only one, there is nothing to go back to and no button for it.
+    let last = -1;
+    taken.forEach((_, i) => { if (new Set(all.filter((l) => taken.slice(0, i).every((label, k) => l.path[k] === label)).map((l) => l.path[i])).size > 1) last = i; });
+    const back = last >= 0 ? taken.slice(0, last) : foldable && taken.length ? [] : null;
+    if (back) targets.push(back);
+    crumbs = `<span class="crumbs">${back ? `<button class="back" data-pick="${first + targets.length - 1}" title="Back one step">◂</button>` : ''}${trail.map((label) => `<span>${esc(label)}</span>`).join('<i>›</i>')}</span>`;
   }
   return { html: `${heading}${crumbs}${ask ? `<span class="ask">${ask}</span>` : ''}${buttons}`, targets };
 }
