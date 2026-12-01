@@ -29,7 +29,12 @@ Every component of the game, in four parts. Only Part 1 changes what you see tod
 | Part | Section | Pictures | Shape | File names |
 | --- | --- | --- | --- | --- |
 | Part 1 | Heroes | 7 | 1:1 | `hero-NAME` |
-| Part 1 | Enemies | 29 | 1:1 | `enemy-NAME` |
+| Part 1 | Enemies: marauding orcs | 6 | 1:1 | `enemy-NAME` |
+| Part 1 | Enemies: keep garrison | 4 | 1:1 | `enemy-NAME` |
+| Part 1 | Enemies: mage tower | 6 | 1:1 | `enemy-NAME` |
+| Part 1 | Enemies: dungeon monsters | 5 | 1:1 | `enemy-NAME` |
+| Part 1 | Enemies: city garrison | 4 | 1:1 | `enemy-NAME` |
+| Part 1 | Enemies: Draconum | 4 | 1:1 | `enemy-NAME` |
 | Part 1 | Units | 20 | 16:9 | `unit-NAME` |
 | Part 1 | Basic and hero cards | 23 | 16:9 | `card-NAME` |
 | Part 1 | Advanced Action cards | 24 | 16:9 | `card-NAME` |
@@ -116,22 +121,16 @@ portrait of a hulking orc shaman with tusks and bone charms holding a skull-topp
 portrait of a broad bearded druid crowned with antlers in a moss-green cloak with a gnarled staff, seen from the waist up, head near the top of the frame, facing the viewer, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
 ```
 
-### Enemies
+### Enemies: marauding orcs
 
 Aspect ratio 1:1. Save as `enemy-NAME.png` (JPG and WebP also work).
 
-Batch prompts:
+Green tokens, the bottom rung (Fame 2 to 4): the first enemies a hero meets, and the easiest to beat. They should look like rabble, not champions.
+
+Batch prompt:
 
 ```
-portrait of {a sneaking orc raider with daggers, a goblin sapper with a pick and a lantern, a hunched swamp witch with glowing green eyes, an orc riding a snarling dire wolf, an orc brute in heavy iron armour, an orc warlock in a skull mask conjuring purple fire, a keep guard aiming a heavy crossbow, a stout halberdier in steel armour, a veteran swordsman with sword and shield, a stone golem with glowing amber runes}, seen from the waist up, head near the top of the frame, menacing, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
-```
-
-```
-portrait of {a hooded battle monk with a quarterstaff, a sly illusionist in violet robes among mirror images, a white-bearded mage casting shards of ice, a golem of jagged blue ice, a red-robed mage wreathed in flame, a golem of cracked black rock with molten veins, a raging minotaur with a great axe, a winged stone gargoyle with glowing eyes, a serpent-haired gorgon with a bow, a giant pale worm with a ring of teeth bursting from the earth}, seen from the waist up, head near the top of the frame, menacing, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
-```
-
-```
-portrait of {a snarling werewolf under moonlight, an elite soldier in frost-covered armour with an ice lance, an elite soldier in bronze armour with a fire cannon, a royal guardian in white and gold plate with a greatsword, an archmage in white and gold robes with crackling violet magic, a moss-green swamp dragon rising from mire, a red dragon breathing fire, a pale blue ice dragon breathing frost, a majestic purple and gold elder dragon}, seen from the waist up, head near the top of the frame, menacing, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of {a scrawny orc scavenger in rags clutching a chipped dagger, a small grimy goblin tunneller with a worn pick and a dim lantern, a frail hunched swamp hag in tattered shawls leaning on a crooked stick, a wiry orc scout on a lean mangy wolf, a stocky orc bruiser in dented scrap-iron plates, a gaunt orc hedge-shaman in a cracked skull mask with a wisp of purple smoke in one hand}, shabby and underfed, crude patched gear, hunched posture, wary uncertain look, muted earthy colours, seen from the waist up, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no glowing eyes, magic aura, ornate armour, flames
 ```
 
 Single prompts:
@@ -139,175 +138,245 @@ Single prompts:
 `enemy-prowlers.png`
 
 ```
-portrait of a sneaking orc raider with daggers, seen from the waist up, head near the top of the frame, menacing, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of a scrawny orc scavenger in rags clutching a chipped dagger, shabby and underfed, crude patched gear, hunched posture, wary uncertain look, muted earthy colours, seen from the waist up, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no glowing eyes, magic aura, ornate armour, flames
 ```
 
 `enemy-diggers.png`
 
 ```
-portrait of a goblin sapper with a pick and a lantern, seen from the waist up, head near the top of the frame, menacing, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of a small grimy goblin tunneller with a worn pick and a dim lantern, shabby and underfed, crude patched gear, hunched posture, wary uncertain look, muted earthy colours, seen from the waist up, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no glowing eyes, magic aura, ornate armour, flames
 ```
 
 `enemy-cursed-hags.png`
 
 ```
-portrait of a hunched swamp witch with glowing green eyes, seen from the waist up, head near the top of the frame, menacing, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of a frail hunched swamp hag in tattered shawls leaning on a crooked stick, shabby and underfed, crude patched gear, hunched posture, wary uncertain look, muted earthy colours, seen from the waist up, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no glowing eyes, magic aura, ornate armour, flames
 ```
 
 `enemy-wolf-riders.png`
 
 ```
-portrait of an orc riding a snarling dire wolf, seen from the waist up, head near the top of the frame, menacing, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of a wiry orc scout on a lean mangy wolf, shabby and underfed, crude patched gear, hunched posture, wary uncertain look, muted earthy colours, seen from the waist up, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no glowing eyes, magic aura, ornate armour, flames
 ```
 
 `enemy-ironclads.png`
 
 ```
-portrait of an orc brute in heavy iron armour, seen from the waist up, head near the top of the frame, menacing, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of a stocky orc bruiser in dented scrap-iron plates, shabby and underfed, crude patched gear, hunched posture, wary uncertain look, muted earthy colours, seen from the waist up, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no glowing eyes, magic aura, ornate armour, flames
 ```
 
 `enemy-orc-summoners.png`
 
 ```
-portrait of an orc warlock in a skull mask conjuring purple fire, seen from the waist up, head near the top of the frame, menacing, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of a gaunt orc hedge-shaman in a cracked skull mask with a wisp of purple smoke in one hand, shabby and underfed, crude patched gear, hunched posture, wary uncertain look, muted earthy colours, seen from the waist up, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no glowing eyes, magic aura, ornate armour, flames
 ```
+
+### Enemies: keep garrison
+
+Aspect ratio 1:1. Save as `enemy-NAME.png` (JPG and WebP also work).
+
+Grey tokens, the second rung (Fame 3 to 4): competent everyday soldiers, a step above the orcs and nothing special.
+
+Batch prompt:
+
+```
+portrait of {a keep guard in a padded jack levelling a crossbow, a stout halberdier in a plain steel cap and mail, a seasoned swordsman in mail with a sword and a scarred shield, a squat weathered stone golem with faint amber runes}, ordinary and workmanlike, plain well-worn gear, steady watchful look, muted steel and stone colours, seen from the waist up, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no glowing eyes, magic aura, ornate armour
+```
+
+Single prompts:
 
 `enemy-crossbowmen.png`
 
 ```
-portrait of a keep guard aiming a heavy crossbow, seen from the waist up, head near the top of the frame, menacing, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of a keep guard in a padded jack levelling a crossbow, ordinary and workmanlike, plain well-worn gear, steady watchful look, muted steel and stone colours, seen from the waist up, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no glowing eyes, magic aura, ornate armour
 ```
 
 `enemy-guardsmen.png`
 
 ```
-portrait of a stout halberdier in steel armour, seen from the waist up, head near the top of the frame, menacing, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of a stout halberdier in a plain steel cap and mail, ordinary and workmanlike, plain well-worn gear, steady watchful look, muted steel and stone colours, seen from the waist up, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no glowing eyes, magic aura, ornate armour
 ```
 
 `enemy-swordsmen.png`
 
 ```
-portrait of a veteran swordsman with sword and shield, seen from the waist up, head near the top of the frame, menacing, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of a seasoned swordsman in mail with a sword and a scarred shield, ordinary and workmanlike, plain well-worn gear, steady watchful look, muted steel and stone colours, seen from the waist up, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no glowing eyes, magic aura, ornate armour
 ```
 
 `enemy-golems.png`
 
 ```
-portrait of a stone golem with glowing amber runes, seen from the waist up, head near the top of the frame, menacing, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of a squat weathered stone golem with faint amber runes, ordinary and workmanlike, plain well-worn gear, steady watchful look, muted steel and stone colours, seen from the waist up, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no glowing eyes, magic aura, ornate armour
 ```
+
+### Enemies: mage tower
+
+Aspect ratio 1:1. Save as `enemy-NAME.png` (JPG and WebP also work).
+
+Violet tokens, the middle rung (Fame 4 to 5): trained and clearly dangerous, with real magic but held in check.
+
+Batch prompt:
+
+```
+portrait of {a lean hooded battle monk with a quarterstaff, a sly illusionist in violet robes with two faint mirror images, a white-bearded mage with shards of ice circling his hand, a golem of jagged blue ice, a red-robed mage with flame coiling around one arm, a golem of cracked black rock with molten veins}, skilled and dangerous, power held in check, cold confident presence, seen from the waist up, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+```
+
+Single prompts:
 
 `enemy-monks.png`
 
 ```
-portrait of a hooded battle monk with a quarterstaff, seen from the waist up, head near the top of the frame, menacing, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of a lean hooded battle monk with a quarterstaff, skilled and dangerous, power held in check, cold confident presence, seen from the waist up, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
 ```
 
 `enemy-illusionists.png`
 
 ```
-portrait of a sly illusionist in violet robes among mirror images, seen from the waist up, head near the top of the frame, menacing, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of a sly illusionist in violet robes with two faint mirror images, skilled and dangerous, power held in check, cold confident presence, seen from the waist up, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
 ```
 
 `enemy-ice-mages.png`
 
 ```
-portrait of a white-bearded mage casting shards of ice, seen from the waist up, head near the top of the frame, menacing, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of a white-bearded mage with shards of ice circling his hand, skilled and dangerous, power held in check, cold confident presence, seen from the waist up, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
 ```
 
 `enemy-ice-golems.png`
 
 ```
-portrait of a golem of jagged blue ice, seen from the waist up, head near the top of the frame, menacing, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of a golem of jagged blue ice, skilled and dangerous, power held in check, cold confident presence, seen from the waist up, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
 ```
 
 `enemy-fire-mages.png`
 
 ```
-portrait of a red-robed mage wreathed in flame, seen from the waist up, head near the top of the frame, menacing, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of a red-robed mage with flame coiling around one arm, skilled and dangerous, power held in check, cold confident presence, seen from the waist up, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
 ```
 
 `enemy-fire-golems.png`
 
 ```
-portrait of a golem of cracked black rock with molten veins, seen from the waist up, head near the top of the frame, menacing, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of a golem of cracked black rock with molten veins, skilled and dangerous, power held in check, cold confident presence, seen from the waist up, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
 ```
+
+### Enemies: dungeon monsters
+
+Aspect ratio 1:1. Save as `enemy-NAME.png` (JPG and WebP also work).
+
+Brown tokens, the middle rung beside the mage tower (Fame 4 to 5): frightening single monsters.
+
+Batch prompt:
+
+```
+portrait of {a heavy-set minotaur with a notched great axe, a crouching winged stone gargoyle with dimly glowing eyes, a serpent-haired gorgon drawing a bow, a giant pale worm with a ring of teeth bursting from the earth, a snarling werewolf under moonlight}, a fearsome lone monster, powerful build, feral snarl, half in shadow, seen from the waist up, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+```
+
+Single prompts:
 
 `enemy-minotaur.png`
 
 ```
-portrait of a raging minotaur with a great axe, seen from the waist up, head near the top of the frame, menacing, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of a heavy-set minotaur with a notched great axe, a fearsome lone monster, powerful build, feral snarl, half in shadow, seen from the waist up, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
 ```
 
 `enemy-gargoyle.png`
 
 ```
-portrait of a winged stone gargoyle with glowing eyes, seen from the waist up, head near the top of the frame, menacing, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of a crouching winged stone gargoyle with dimly glowing eyes, a fearsome lone monster, powerful build, feral snarl, half in shadow, seen from the waist up, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
 ```
 
 `enemy-medusa.png`
 
 ```
-portrait of a serpent-haired gorgon with a bow, seen from the waist up, head near the top of the frame, menacing, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of a serpent-haired gorgon drawing a bow, a fearsome lone monster, powerful build, feral snarl, half in shadow, seen from the waist up, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
 ```
 
 `enemy-crypt-worm.png`
 
 ```
-portrait of a giant pale worm with a ring of teeth bursting from the earth, seen from the waist up, head near the top of the frame, menacing, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of a giant pale worm with a ring of teeth bursting from the earth, a fearsome lone monster, powerful build, feral snarl, half in shadow, seen from the waist up, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
 ```
 
 `enemy-werewolf.png`
 
 ```
-portrait of a snarling werewolf under moonlight, seen from the waist up, head near the top of the frame, menacing, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of a snarling werewolf under moonlight, a fearsome lone monster, powerful build, feral snarl, half in shadow, seen from the waist up, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
 ```
+
+### Enemies: city garrison
+
+Aspect ratio 1:1. Save as `enemy-NAME.png` (JPG and WebP also work).
+
+White tokens, the fourth rung (Fame 7 to 8): the finest troops in the land, far beyond anything in a keep.
+
+Batch prompt:
+
+```
+portrait of {an elite soldier in frost-covered plate with a great ice lance wreathed in freezing mist, an elite soldier in engraved bronze plate with a massive fire cannon glowing at the muzzle, a towering royal guardian in white and gold plate with a huge greatsword, an archmage in white and gold robes wielding crackling violet fire and frost at once}, an elite imperial champion, towering and immaculate, ornate and gleaming, radiating power, fearless commanding gaze, brilliant rim light, seen from the waist up, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+```
+
+Single prompts:
 
 `enemy-freezers.png`
 
 ```
-portrait of an elite soldier in frost-covered armour with an ice lance, seen from the waist up, head near the top of the frame, menacing, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of an elite soldier in frost-covered plate with a great ice lance wreathed in freezing mist, an elite imperial champion, towering and immaculate, ornate and gleaming, radiating power, fearless commanding gaze, brilliant rim light, seen from the waist up, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
 ```
 
 `enemy-gunners.png`
 
 ```
-portrait of an elite soldier in bronze armour with a fire cannon, seen from the waist up, head near the top of the frame, menacing, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of an elite soldier in engraved bronze plate with a massive fire cannon glowing at the muzzle, an elite imperial champion, towering and immaculate, ornate and gleaming, radiating power, fearless commanding gaze, brilliant rim light, seen from the waist up, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
 ```
 
 `enemy-altem-guardsmen.png`
 
 ```
-portrait of a royal guardian in white and gold plate with a greatsword, seen from the waist up, head near the top of the frame, menacing, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of a towering royal guardian in white and gold plate with a huge greatsword, an elite imperial champion, towering and immaculate, ornate and gleaming, radiating power, fearless commanding gaze, brilliant rim light, seen from the waist up, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
 ```
 
 `enemy-altem-mages.png`
 
 ```
-portrait of an archmage in white and gold robes with crackling violet magic, seen from the waist up, head near the top of the frame, menacing, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of an archmage in white and gold robes wielding crackling violet fire and frost at once, an elite imperial champion, towering and immaculate, ornate and gleaming, radiating power, fearless commanding gaze, brilliant rim light, seen from the waist up, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
 ```
+
+### Enemies: Draconum
+
+Aspect ratio 1:1. Save as `enemy-NAME.png` (JPG and WebP also work).
+
+Red tokens, the top rung (Fame 7 to 9): the deadliest things on the map. Nothing else should look this big.
+
+Batch prompt:
+
+```
+portrait of {a huge moss-green swamp dragon rising from mire and dripping venom, an enormous red dragon breathing a torrent of fire, an enormous pale blue ice dragon breathing a storm of frost, a majestic purple and gold elder dragon crowned with horns and wreathed in fire and frost}, a colossal ancient dragon, immense horned head and jaws filling the frame, overwhelming and terrifying, blazing light, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+```
+
+Single prompts:
 
 `enemy-swamp-dragon.png`
 
 ```
-portrait of a moss-green swamp dragon rising from mire, seen from the waist up, head near the top of the frame, menacing, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of a huge moss-green swamp dragon rising from mire and dripping venom, a colossal ancient dragon, immense horned head and jaws filling the frame, overwhelming and terrifying, blazing light, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
 ```
 
 `enemy-fire-dragon.png`
 
 ```
-portrait of a red dragon breathing fire, seen from the waist up, head near the top of the frame, menacing, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of an enormous red dragon breathing a torrent of fire, a colossal ancient dragon, immense horned head and jaws filling the frame, overwhelming and terrifying, blazing light, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
 ```
 
 `enemy-ice-dragon.png`
 
 ```
-portrait of a pale blue ice dragon breathing frost, seen from the waist up, head near the top of the frame, menacing, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of an enormous pale blue ice dragon breathing a storm of frost, a colossal ancient dragon, immense horned head and jaws filling the frame, overwhelming and terrifying, blazing light, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
 ```
 
 `enemy-high-dragon.png`
 
 ```
-portrait of a majestic purple and gold elder dragon, seen from the waist up, head near the top of the frame, menacing, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of a majestic purple and gold elder dragon crowned with horns and wreathed in fire and frost, a colossal ancient dragon, immense horned head and jaws filling the frame, overwhelming and terrifying, blazing light, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
 ```
 
 ### Units

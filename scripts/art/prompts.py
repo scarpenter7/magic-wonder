@@ -15,6 +15,7 @@ STYLE = 'hand-painted fantasy storybook illustration, rich oil-paint texture, wa
 SCENE = '{}, wide scene'
 SPELL = '{}, arcane and dramatic, wide scene'
 ARTIFACT = '{} resting on a stone pedestal in a treasure vault, wide scene'
+ENEMY = 'portrait of {}, seen from the waist up, head near the top of the frame, simple dark painted backdrop'
 EMBLEM = 'round token emblem of {}, embossed, centred, simple dark painted backdrop'
 
 # ------------------------------------------------------------------ part 1: the game shows these today
@@ -29,19 +30,47 @@ READY = [
         'Krang': 'a hulking orc shaman with tusks and bone charms holding a skull-topped staff',
         'Braevalar': 'a broad bearded druid crowned with antlers in a moss-green cloak with a gnarled staff',
     }),
-    ('Enemies', 'enemy', '1:1', 'portrait of {}, seen from the waist up, head near the top of the frame, menacing, simple dark painted backdrop', {
-        'prowlers': 'a sneaking orc raider with daggers', 'diggers': 'a goblin sapper with a pick and a lantern', 'cursed-hags': 'a hunched swamp witch with glowing green eyes',
-        'wolf-riders': 'an orc riding a snarling dire wolf', 'ironclads': 'an orc brute in heavy iron armour', 'orc-summoners': 'an orc warlock in a skull mask conjuring purple fire',
-        'crossbowmen': 'a keep guard aiming a heavy crossbow', 'guardsmen': 'a stout halberdier in steel armour', 'swordsmen': 'a veteran swordsman with sword and shield',
-        'golems': 'a stone golem with glowing amber runes', 'monks': 'a hooded battle monk with a quarterstaff', 'illusionists': 'a sly illusionist in violet robes among mirror images',
-        'ice-mages': 'a white-bearded mage casting shards of ice', 'ice-golems': 'a golem of jagged blue ice', 'fire-mages': 'a red-robed mage wreathed in flame',
-        'fire-golems': 'a golem of cracked black rock with molten veins', 'minotaur': 'a raging minotaur with a great axe', 'gargoyle': 'a winged stone gargoyle with glowing eyes',
-        'medusa': 'a serpent-haired gorgon with a bow', 'crypt-worm': 'a giant pale worm with a ring of teeth bursting from the earth', 'werewolf': 'a snarling werewolf under moonlight',
-        'freezers': 'an elite soldier in frost-covered armour with an ice lance', 'gunners': 'an elite soldier in bronze armour with a fire cannon',
-        'altem-guardsmen': 'a royal guardian in white and gold plate with a greatsword', 'altem-mages': 'an archmage in white and gold robes with crackling violet magic',
-        'swamp-dragon': 'a moss-green swamp dragon rising from mire', 'fire-dragon': 'a red dragon breathing fire', 'ice-dragon': 'a pale blue ice dragon breathing frost',
-        'high-dragon': 'a majestic purple and gold elder dragon',
-    }),
+    # Enemies are painted to match how hard they are to beat, in five rungs from the game's own numbers
+    # (Fame for a win): orcs 2-4, keep 3-4, mage tower and dungeon 4-5, city 7-8, Draconum 7-9.
+    # A seventh value on a section is extra Midjourney parameters for its prompts.
+    ('Enemies: marauding orcs', 'enemy', '1:1', ENEMY.format('{}, shabby and underfed, crude patched gear, hunched posture, wary uncertain look, muted earthy colours'), {
+        'prowlers': 'a scrawny orc scavenger in rags clutching a chipped dagger',
+        'diggers': 'a small grimy goblin tunneller with a worn pick and a dim lantern',
+        'cursed-hags': 'a frail hunched swamp hag in tattered shawls leaning on a crooked stick',
+        'wolf-riders': 'a wiry orc scout on a lean mangy wolf',
+        'ironclads': 'a stocky orc bruiser in dented scrap-iron plates',
+        'orc-summoners': 'a gaunt orc hedge-shaman in a cracked skull mask with a wisp of purple smoke in one hand',
+    }, 'Green tokens, the bottom rung (Fame 2 to 4): the first enemies a hero meets, and the easiest to beat. They should look like rabble, not champions.',
+       '--no glowing eyes, magic aura, ornate armour, flames'),
+    ('Enemies: keep garrison', 'enemy', '1:1', ENEMY.format('{}, ordinary and workmanlike, plain well-worn gear, steady watchful look, muted steel and stone colours'), {
+        'crossbowmen': 'a keep guard in a padded jack levelling a crossbow',
+        'guardsmen': 'a stout halberdier in a plain steel cap and mail',
+        'swordsmen': 'a seasoned swordsman in mail with a sword and a scarred shield',
+        'golems': 'a squat weathered stone golem with faint amber runes',
+    }, 'Grey tokens, the second rung (Fame 3 to 4): competent everyday soldiers, a step above the orcs and nothing special.',
+       '--no glowing eyes, magic aura, ornate armour'),
+    ('Enemies: mage tower', 'enemy', '1:1', ENEMY.format('{}, skilled and dangerous, power held in check, cold confident presence'), {
+        'monks': 'a lean hooded battle monk with a quarterstaff', 'illusionists': 'a sly illusionist in violet robes with two faint mirror images',
+        'ice-mages': 'a white-bearded mage with shards of ice circling his hand', 'ice-golems': 'a golem of jagged blue ice',
+        'fire-mages': 'a red-robed mage with flame coiling around one arm', 'fire-golems': 'a golem of cracked black rock with molten veins',
+    }, 'Violet tokens, the middle rung (Fame 4 to 5): trained and clearly dangerous, with real magic but held in check.'),
+    ('Enemies: dungeon monsters', 'enemy', '1:1', ENEMY.format('{}, a fearsome lone monster, powerful build, feral snarl, half in shadow'), {
+        'minotaur': 'a heavy-set minotaur with a notched great axe', 'gargoyle': 'a crouching winged stone gargoyle with dimly glowing eyes',
+        'medusa': 'a serpent-haired gorgon drawing a bow', 'crypt-worm': 'a giant pale worm with a ring of teeth bursting from the earth',
+        'werewolf': 'a snarling werewolf under moonlight',
+    }, 'Brown tokens, the middle rung beside the mage tower (Fame 4 to 5): frightening single monsters.'),
+    ('Enemies: city garrison', 'enemy', '1:1', ENEMY.format('{}, an elite imperial champion, towering and immaculate, ornate and gleaming, radiating power, fearless commanding gaze, brilliant rim light'), {
+        'freezers': 'an elite soldier in frost-covered plate with a great ice lance wreathed in freezing mist',
+        'gunners': 'an elite soldier in engraved bronze plate with a massive fire cannon glowing at the muzzle',
+        'altem-guardsmen': 'a towering royal guardian in white and gold plate with a huge greatsword',
+        'altem-mages': 'an archmage in white and gold robes wielding crackling violet fire and frost at once',
+    }, 'White tokens, the fourth rung (Fame 7 to 8): the finest troops in the land, far beyond anything in a keep.'),
+    ('Enemies: Draconum', 'enemy', '1:1', 'portrait of {}, a colossal ancient dragon, immense horned head and jaws filling the frame, overwhelming and terrifying, blazing light, head near the top of the frame, simple dark painted backdrop', {
+        'swamp-dragon': 'a huge moss-green swamp dragon rising from mire and dripping venom',
+        'fire-dragon': 'an enormous red dragon breathing a torrent of fire',
+        'ice-dragon': 'an enormous pale blue ice dragon breathing a storm of frost',
+        'high-dragon': 'a majestic purple and gold elder dragon crowned with horns and wreathed in fire and frost',
+    }, 'Red tokens, the top rung (Fame 7 to 9): the deadliest things on the map. Nothing else should look this big.'),
     ('Units', 'unit', '16:9', '{}, two or three figures, wide scene', {
         'peasants': 'village militia with pitchforks', 'foresters': 'woodland rangers with longbows', 'herbalists': 'village healers with herb pouches and flasks',
         'utem-crossbowmen': 'town crossbowmen in red-brown tabards on a wall', 'utem-guardsmen': 'town guardsmen with spears and shields', 'utem-swordsmen': 'town swordsmen in chain mail',
@@ -350,7 +379,8 @@ for (title, sections, intro), status in zip(PARTS, STATUS):
     for section in sections:
         name, group, ar, frame, items = section[:5]
         note = section[5] if len(section) > 5 else ''
-        full = lambda subject: f'{frame.format(subject)}, {STYLE} --ar {ar}'
+        extra = f' {section[6]}' if len(section) > 6 else ''
+        full = lambda subject: f'{frame.format(subject)}, {STYLE} --ar {ar}{extra}'
         out += [f'### {name}', '', f'Aspect ratio {ar}. Save as `{group}-NAME.png` (JPG and WebP also work).', '']
         if note: out += [note, '']
         names = list(items)

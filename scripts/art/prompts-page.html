@@ -141,9 +141,17 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch { /* marks just will not last */ } },
 };
+// A mark belongs to a prompt's exact wording, so a prompt that is later rewritten shows as not yet copied.
+const hash = (text) => { let h = 0; for (const c of text) h = (h * 31 + c.charCodeAt(0)) | 0; return (h >>> 0).toString(36); };
+const keyOf = new Map();
+DATA.parts.forEach((part) => part.sections.forEach((sec) => sec.items.forEach(([file, prompt]) => keyOf.set(file, `${file}#${hash(prompt)}`))));
 let done = new Set();
-try { done = new Set(JSON.parse(store.get('mw-prompts-copied', '[]'))); } catch { done = new Set(); }
+try {
+  // Marks saved before prompts carried a wording: keep them, except the enemies, whose prompts were rewritten then.
+  done = new Set(JSON.parse(store.get('mw-prompts-copied', '[]')).map((k) => (k.includes('#') ? k : k.startsWith('enemy-') ? '' : keyOf.get(k) ?? '')).filter(Boolean));
+} catch { done = new Set(); }
 const saveDone = () => store.set('mw-prompts-copied', JSON.stringify([...done]));
+const has = (file) => done.has(keyOf.get(file));
 
 const suffix = $('suffix');
 suffix.value = store.get('mw-prompts-suffix', '');
@@ -167,12 +175,12 @@ function flash(btn, ok, rest) {
 }
 
 const rows = new Map();   // file name -> { row, button }
-const label = (file) => (done.has(file) ? 'Copy again' : 'Copy');
+const label = (file) => (has(file) ? 'Copy again' : 'Copy');
 function mark(files) {
-  files.forEach((f) => { done.add(f); const r = rows.get(f); if (r) { r.row.classList.add('copied'); r.btn.textContent = label(f); } });
+  files.forEach((f) => { done.add(keyOf.get(f)); const r = rows.get(f); if (r) { r.row.classList.add('copied'); r.btn.textContent = label(f); } });
   saveDone(); tally(); filter();
 }
-function tally() { $('count').textContent = [...rows.keys()].filter((f) => done.has(f)).length; }
+function tally() { $('count').textContent = [...rows.keys()].filter(has).length; }
 function paintTails() { document.querySelectorAll('.tail').forEach((t) => { t.textContent = suffix.value.trim() ? ` ${suffix.value.trim()}` : ''; }); }
 
 const PILL = { now: 'Shows in the game now', card: 'Waits for its card', place: 'Needs a place in the game', optional: 'Optional' };
@@ -213,7 +221,7 @@ DATA.parts.forEach((part, pi) => {
     }
     sec.items.forEach(([file, prompt]) => {
       total++;
-      const row = el('div', `row${done.has(file) ? ' copied' : ''}`); row.dataset.text = `${file} ${prompt}`.toLowerCase();
+      const row = el('div', `row${has(file) ? ' copied' : ''}`); row.dataset.text = `${file} ${prompt}`.toLowerCase();
       const fb = el('button', 'file', `${file}.png`); fb.type = 'button'; fb.title = 'Copy the file name';
       const hint = el('small', '', 'file name');
       fb.append(hint);
@@ -234,7 +242,7 @@ $('total').textContent = total;
 function filter() {
   const q = $('find').value.trim().toLowerCase(), hide = $('hide').checked;
   let any = false;
-  rows.forEach(({ row }, file) => { const show = (!q || row.dataset.text.includes(q)) && !(hide && done.has(file)); row.hidden = !show; any = any || show; });
+  rows.forEach(({ row }, file) => { const show = (!q || row.dataset.text.includes(q)) && !(hide && has(file)); row.hidden = !show; any = any || show; });
   document.querySelectorAll('section.sec').forEach((s) => { s.hidden = !s.querySelector('.row:not([hidden])'); });
   document.querySelectorAll('.part').forEach((p) => { p.hidden = !p.querySelector('section.sec:not([hidden])'); });
   $('none').hidden = any;
