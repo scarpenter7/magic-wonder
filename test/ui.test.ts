@@ -81,23 +81,26 @@ describe('UI', () => {
     expect(document.querySelector('#tip .face.big')).not.toBeNull();
     expect(document.querySelectorAll('#tip .tipbox.term').length).toBe(0);
     expect(document.getElementById('tip1')?.style.display ?? 'none').toBe('none');
-    // Once the tip has locked, the pointer can move onto it and point at a term there.
-    vi.advanceTimersByTime(600);
-    expect(document.getElementById('tip')!.classList.contains('locked')).toBe(true);
+    // The pointer can move onto the tip and point at a term there, which opens the term's own tip beside it.
     const term = document.querySelector('#tip .kw')!;
     point(term);
+    expect(document.getElementById('tip')!.classList.contains('held')).toBe(true);
     expect(document.querySelector('#tip .face.big')).not.toBeNull();
     expect(document.getElementById('tip1')!.style.display).toBe('flex');
     expect(document.querySelector('#tip1 .tipbox.term b')!.textContent).toBe(GLOSSARY[term.getAttribute('data-kw')!].name);
-    // Back on the card the term's tip goes; off everything, a locked tip waits a moment for the pointer, then goes too.
-    point(document.querySelector('.hand .card')!);
-    expect(document.getElementById('tip1')!.style.display).toBe('none');
+    // Both stay up whatever the pointer passes over next, until a click lands somewhere else.
     point(document.querySelector('.offers .ucard')!);
-    vi.advanceTimersByTime(400);
-    expect(tipText()).toContain('Recruited at');
-    // Moving off everything hides the tip (a locked one after a moment).
     point(document.body);
-    vi.advanceTimersByTime(400);
+    expect(document.getElementById('tip')!.style.display).toBe('flex');
+    expect(document.getElementById('tip1')!.style.display).toBe('flex');
+    const press = (el: Element) => el.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: 10, clientY: 10 }));
+    press(document.body);
+    expect(document.getElementById('tip')!.style.display).toBe('none');
+    expect(document.getElementById('tip1')!.style.display).toBe('none');
+    // With nothing up, pointing shows at once: an offered Unit shows its abilities.
+    point(document.querySelector('.offers .ucard')!);
+    expect(tipText()).toContain('Recruited at');
+    press(document.body);
     expect(document.getElementById('tip')!.style.display).toBe('none');
   });
 

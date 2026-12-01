@@ -4,16 +4,16 @@ import { GLOSSARY, kw } from './glossary';
  * Hover help, in layers. Anything on the page can carry a tip:
  *   data-tip="id"   a prepared panel (see `tip`)
  *   data-kw="key"   one glossary term
- * A tip shows only what was pointed at. The game's terms inside it are highlighted; resting on one opens its
- * definition in a tip of its own beside the first, and so on, one layer per term followed.
+ * A tip shows only what was pointed at. The game's terms inside it are highlighted; pointing at one (or clicking
+ * it) opens its definition in a tip of its own beside the first, and so on, one layer per term followed.
  *
- * To be able to reach the words inside a tip, it locks: once it has been on screen a moment (a thin bar fills
- * along its foot), the pointer can leave what it belongs to and move onto it. A locked tip stays while the
- * pointer is on it, or on its way to it; moving anywhere else for a moment puts it away. A tip that has not
- * locked yet lets the pointer pass straight through, so sweeping across the map is as quick as ever.
+ * Tips stay up until a click lands somewhere else (or Esc). Once the pointer has been on a tip, it stays put
+ * whatever the pointer passes over, so its words can be read and followed at leisure. Before that, pointing at
+ * something else shows that instead, except while the pointer is heading for the tip, when it waits a moment
+ * in case it is only passing over on the way.
  *
  * Elements marked `data-terms` have no tip of their own: their terms are highlighted where they are written.
- * A finger gets the same: a tap shows a tip, already locked, and a tap on a term in it opens the next.
+ * A finger gets the same: a tap shows a tip, a tap on a term in it opens the next, a tap elsewhere puts them away.
  */
 
 const registry = new Map<string, string>();
@@ -21,12 +21,11 @@ let counter = 0;
 let last: { x: number; y: number; touch: boolean } | null = null;
 /** What the pointer was last over, for when the page cannot be asked what lies at a point. */
 let lastTarget: Element | null = null;
-let hideTimer: ReturnType<typeof setTimeout> | null = null;
 
-/** How long a tip takes to lock: the first one, and those opened from inside another. */
-const LOCK_MS = [500, 300];
-/** How long a locked tip waits for the pointer to arrive before it gives way. */
-const GRACE_MS = 320;
+/** While the pointer heads for a tip, how long it must rest on something else before that is shown instead. */
+const DWELL_MS = 300;
+/** How long the pointer must rest on a tip for it to stay put. Until then it lets the pointer through to what is under it. */
+const HOLD_MS = 250;
 
 /** Forget the tips of the previous screen. Call before building a new one. */
 export function resetTips(): void {
@@ -57,9 +56,17 @@ function contentFor(anchor: Element): string | null {
 
 // ---------------------------------------------------------------- the layers
 
-interface Layer { anchor: Element; box: HTMLElement; html: string; locked: boolean; lockTimer: ReturnType<typeof setTimeout> | null }
+interface Layer {
+  anchor: Element;
+  box: HTMLElement;
+  /** The pointer has been on this tip: it now stays until a click elsewhere. */
+  held: boolean;
+  /** How far the pointer was from the tip last time, to tell whether it is heading there. */
+  dist: number;
+  holdTimer: ReturnType<typeof setTimeout> | null;
+}
 const stack: Layer[] = [];
-let pending: { level: number; timer: ReturnType<typeof setTimeout> } | null = null;
+let pending: { level: number; anchor: Element; timer: ReturnType<typeof setTimeout> } | null = null;
 
 function boxFor(level: number): HTMLElement {
   const id = level === 0 ? 'tip' : `tip${level}`;
@@ -77,9 +84,9 @@ function boxFor(level: number): HTMLElement {
 function closeFrom(level: number): void {
   while (stack.length > level) {
     const l = stack.pop()!;
-    if (l.lockTimer) clearTimeout(l.lockTimer);
+    if (l.holdTimer) clearTimeout(l.holdTimer);
     l.box.style.display = 'none';
-    l.box.classList.remove('locked', 'locking');
+    l.box.classList.remove('held');
   }
   if (pending && pending.level >= level) cancelPending();
 }
@@ -89,15 +96,7 @@ function cancelPending(): void {
   pending = null;
 }
 
-function lock(l: Layer): void {
-  if (l.lockTimer) clearTimeout(l.lockTimer);
-  l.lockTimer = null;
-  l.locked = true;
-  l.box.classList.remove('locking');
-  l.box.classList.add('locked');
-}
-
-function open(level: number, anchor: Element, x: number, y: number, touch: boolean): void {
+function open(level: number, anchor: Element, x: number, y: number): void {
   const html = contentFor(anchor);
   closeFrom(level);
   if (!html) return;
@@ -106,20 +105,20 @@ function open(level: number, anchor: Element, x: number, y: number, touch: boole
     box.innerHTML = html;
     box.dataset.html = html;
   }
-  box.classList.remove('locked', 'locking');
+  box.classList.remove('held');
   box.style.display = 'flex';
-  const layer: Layer = { anchor, box, html, locked: false, lockTimer: null };
+  const layer: Layer = { anchor, box, held: false, dist: Infinity, holdTimer: null };
   stack.push(layer);
   place(level, anchor, x, y);
-  if (touch) lock(layer);
-  else {
-    const ms = LOCK_MS[Math.min(level, 1)];
-    box.style.setProperty('--lock', `${ms}ms`);
-    // Restart the bar's fill.
-    void box.offsetWidth;
-    box.classList.add('locking');
-    layer.lockTimer = setTimeout(() => lock(layer), ms);
-  }
+  layer.dist = distance(box, x, y);
+}
+
+/** From a point to the nearest edge of a box; 0 inside it. */
+function distance(el: Element, x: number, y: number): number {
+  const r = el.getBoundingClientRect();
+  const dx = Math.max(r.left - x, 0, x - r.right);
+  const dy = Math.max(r.top - y, 0, y - r.bottom);
+  return Math.hypot(dx, dy);
 }
 
 const clamp = (v: number, size: number, max: number) => Math.max(6, Math.min(max - size - 6, v));
@@ -159,52 +158,108 @@ function place(level: number, anchor: Element, x: number, y: number): void {
   el.style.top = `${top}px`;
 }
 
-/**
- * Work out which tips should be showing for the element under the pointer. `force` is set when a locked tip has
- * waited long enough for the pointer and should now give way.
- */
-function update(target: Element | null, x: number, y: number, touch: boolean, force = false): void {
-  // The deepest tip the pointer is on; -1 for the page itself.
+/** The tip-bearing element under the pointer, counting only those of the page or of the tip the pointer is on. */
+function anchorAt(target: Element | null): { k: number; anchor: Element | null } {
   let k = -1;
   for (let i = stack.length - 1; i >= 0; i--) if (target && stack[i].box.contains(target)) { k = i; break; }
   const within = k >= 0 ? stack[k].box : null;
   let anchor = target?.closest(ANCHOR) ?? null;
-  // On the page, only the page's own tips count; inside a tip, only that tip's terms.
   if (anchor && (within ? !within.contains(anchor) : anchor.closest('.tiplayer'))) anchor = null;
   if (anchor && !contentFor(anchor)) anchor = null;
-  const next = stack[k + 1];
-  if (next && anchor === next.anchor) {
-    cancelPending();
-    closeFrom(k + 2);
-    return;
-  }
-  // A locked tip waits a moment for the pointer, which may be on its way across to it.
-  if (next && next.locked && next.anchor.isConnected && !force && !touch) {
-    closeFrom(k + 2);
-    if (!pending || pending.level !== k + 1) {
+  return { k, anchor };
+}
+
+function hold(l: Layer): void {
+  if (l.holdTimer) clearTimeout(l.holdTimer);
+  l.holdTimer = null;
+  l.held = true;
+  l.box.classList.add('held');
+}
+
+const inside = (el: Element, x: number, y: number): boolean => {
+  const r = el.getBoundingClientRect();
+  return r.width > 0 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+};
+
+/** The pointer has moved: show what it points at, without ever taking away a tip it has rested on. */
+function update(target: Element | null, x: number, y: number): void {
+  const { k, anchor } = anchorAt(target);
+  for (let i = 0; i <= k; i++) if (!stack[i].held) hold(stack[i]);
+  // Over a tip that has not been rested on yet: it stays while the pointer is on it, and is held if it stays a moment.
+  for (let i = stack.length - 1; i > k; i--) {
+    const l = stack[i];
+    if (l.held) continue;
+    if (inside(l.box, x, y)) {
+      l.holdTimer ??= setTimeout(() => {
+        l.holdTimer = null;
+        if (!last || !inside(l.box, last.x, last.y) || !stack.includes(l)) return;
+        hold(l);
+        // Now the tip takes the pointer: whatever word of it the pointer rests on opens at once.
+        update(pointAt(last.x, last.y), last.x, last.y);
+      }, HOLD_MS);
       cancelPending();
-      pending = { level: k + 1, timer: setTimeout(() => { pending = null; const p = last; if (p) update(pointAt(p.x, p.y), p.x, p.y, false, true); }, GRACE_MS) };
+      l.dist = 0;
+      return;
     }
+    if (l.holdTimer) { clearTimeout(l.holdTimer); l.holdTimer = null; }
+  }
+  const next = stack[k + 1];
+  if (!anchor || (next && anchor === next.anchor)) {
+    if (next) next.dist = distance(next.box, x, y);
+    if (pending && (!anchor || pending.anchor !== anchor)) cancelPending();
     return;
   }
+  if (!next) return open(k + 1, anchor, x, y);
+  if (next.held) return;
+  // Heading for the tip: what lies on the way is shown only if the pointer rests there.
+  const d = distance(next.box, x, y);
+  const heading = d < next.dist;
+  next.dist = d;
+  if (!heading) {
+    cancelPending();
+    return open(k + 1, anchor, x, y);
+  }
+  if (pending?.anchor === anchor) return;
   cancelPending();
-  closeFrom(k + 1);
-  if (anchor) open(k + 1, anchor, x, y, touch);
+  pending = {
+    level: k + 1, anchor,
+    timer: setTimeout(() => {
+      pending = null;
+      const p = last;
+      const here = p ? anchorAt(pointAt(p.x, p.y)) : null;
+      if (here && here.anchor === anchor && stack[k + 1] && !stack[k + 1].held) open(k + 1, anchor, p!.x, p!.y);
+    }, DWELL_MS),
+  };
+}
+
+/** A click or tap: on a term in a tip, open it; anywhere outside the tips, put them away (and, by touch, show what was tapped). */
+function press(target: Element | null, x: number, y: number, touch: boolean): void {
+  const { k, anchor } = anchorAt(target);
+  if (k >= 0) {
+    if (anchor && stack[k + 1]?.anchor !== anchor) open(k + 1, anchor, x, y);
+    else if (!anchor) closeFrom(k + 1);
+    return;
+  }
+  if (anchor && stack[0]?.anchor === anchor) return;
+  hide();
+  if (touch && anchor) open(0, anchor, x, y);
 }
 
 const pointAt = (x: number, y: number): Element | null => (typeof document.elementFromPoint === 'function' ? document.elementFromPoint(x, y) : lastTarget);
 
-function hide(): void {
+/** Put every tip away. */
+export function hideTips(): void {
   cancelPending();
   closeFrom(0);
 }
+const hide = hideTips;
 
-/** After the screen is rebuilt, show the tip for whatever now lies under the pointer. */
+/** After the screen is rebuilt, show the tip for whatever now lies under the pointer, if none is up. */
 export function refreshTip(): void {
   if (!last || last.touch || typeof document.elementFromPoint !== 'function') return;
-  // A tip whose element has just been redrawn is opened again from the new one.
-  if (stack[0] && !stack[0].anchor.isConnected && !stack[0].box.contains(pointAt(last.x, last.y))) closeFrom(0);
-  update(pointAt(last.x, last.y), last.x, last.y, false);
+  // A tip whose element was redrawn away, and that the pointer never went onto, gives way to the new one.
+  if (stack[0] && !stack[0].held && !stack[0].anchor.isConnected) closeFrom(0);
+  update(pointAt(last.x, last.y), last.x, last.y);
 }
 
 let installed = false;
@@ -215,21 +270,16 @@ export function installTips(): void {
     if (e.pointerType === 'touch') return;
     last = { x: e.clientX, y: e.clientY, touch: false };
     lastTarget = e.target as Element;
-    update(e.target as Element, e.clientX, e.clientY, false);
+    update(e.target as Element, e.clientX, e.clientY);
   });
   document.addEventListener('pointerdown', (e) => {
-    if (e.pointerType !== 'touch') return;
-    last = { x: e.clientX, y: e.clientY, touch: true };
+    const touch = e.pointerType === 'touch';
+    last = { x: e.clientX, y: e.clientY, touch };
     const target = e.target as Element;
     // A finger gets tips for things, not for the words on buttons it is about to press,
     // nor for a map space: a tap there opens the panel that lists what is on it.
-    const inTip = !!target.closest('.tiplayer');
-    const pressed = !inTip && (!!target.closest('button[data-terms], [data-terms] button, button [data-kw]') || !!target.closest('#map [data-hex]'));
-    if (pressed) hide();
-    else update(target, e.clientX, e.clientY, true);
-    if (hideTimer) clearTimeout(hideTimer);
-    hideTimer = setTimeout(hide, 8000);
-  });
-  document.documentElement.addEventListener('mouseleave', hide);
-  document.addEventListener('scroll', (e) => { if (!(e.target as Element | null)?.closest?.('.tiplayer')) hide(); }, true);
+    const pressed = touch && !target.closest('.tiplayer') && (!!target.closest('button[data-terms], [data-terms] button, button [data-kw]') || !!target.closest('#map [data-hex]'));
+    press(pressed ? null : target, e.clientX, e.clientY, touch);
+  }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hide(); });
 }

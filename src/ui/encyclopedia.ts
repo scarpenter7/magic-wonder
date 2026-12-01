@@ -2,6 +2,7 @@ import { artDefs } from './art';
 import { CAT, CATS, entries, matches, namesakes, rank, type Cat, type Entry } from './entries';
 import { esc } from './text';
 import { theme } from './theme';
+import { hideTips } from './tooltip';
 
 /**
  * The encyclopedia: every monster, site, Unit, card, Skill, tactic and terrain in one place, to search, filter,
@@ -355,8 +356,7 @@ function close(): void {
   window.removeEventListener('keydown', onKey, true);
   el.remove();
   document.body.classList.remove('enc-open');
-  const tipEl = document.getElementById('tip');
-  if (tipEl) tipEl.style.display = 'none';
+  hideTips();
 }
 
 // Anything marked `data-enc-open`, wherever it is on the page, opens the encyclopedia.
