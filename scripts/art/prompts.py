@@ -13,10 +13,12 @@ ROOT = os.path.join(os.path.dirname(__file__), '..', '..')
 STYLE = 'hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style'
 
 SCENE = '{}, wide scene'
-BASIC = '{}, an everyday moment, grounded and plain, humble gear, modest scale, soft natural light, muted colours, wide scene'
-HEROCARD = '{}, a practised personal knack, grounded and unshowy, modest scale, natural light, wide scene'
-ADVANCED = '{}, a heroic feat, dynamic action, vivid colour, strong dramatic light, impressive, wide scene'
-SPELL = '{}, spectacular high magic, grand scale, blinding arcane light, awe-inspiring, wide scene'
+WORLD = 'medieval fantasy world, figures large in the foreground'
+BASIC = '{}, ' + WORLD + ', weathered period clothing, grounded and unglamorous, low hazy natural light, muted earthy colours, atmospheric background'
+HEROCARD = '{}, ' + WORLD + ', a practised personal knack, grounded and unshowy, low natural light, atmospheric background'
+ADVANCED = '{}, ' + WORLD + ', a heroic feat, dynamic action, vivid colour, strong dramatic light, impressive'
+SPELL = '{}, medieval fantasy world, spectacular high magic, grand scale, blinding arcane light, awe-inspiring'
+TACTIC = '{}, ' + WORLD + ', atmospheric light'
 ARTIFACT = '{} resting on a stone pedestal in a treasure vault, wide scene'
 ENEMY = 'portrait of {}, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop'
 EMBLEM = 'round token emblem of {}, embossed, centred, simple dark painted backdrop'
@@ -107,15 +109,15 @@ READY = [
     # Cards climb in spectacle with their power: Basic Actions are everyday effort, a hero's own cards a personal
     # knack, Advanced Actions heroic feats, and Spells the grandest sight in the game.
     ('Basic Action cards', 'card', '16:9', BASIC, {
-        'march': 'weary travellers trudging along a muddy country road', 'stamina': 'a tired runner jogging across rough country',
-        'swiftness': 'a light rider cantering along a country path with a short bow in hand', 'rage': 'an angry soldier swinging a plain sword',
-        'determination': 'a soldier bracing behind a battered wooden shield', 'tranquility': 'a traveller resting quietly under a tree in a sunny meadow',
-        'promise': 'a traveller shaking hands with a village elder', 'threaten': 'a soldier slamming his fist on a tavern table before uneasy villagers',
-        'crystallize': 'a hand holding a small rough crystal with a faint glow', 'mana-draw': 'a traveller cupping a faint trickle of light from an old stone well',
-        'concentration': 'a young apprentice frowning in concentration over a single candle flame', 'improvisation': 'a rogue fighting with a chair leg and a pot lid',
-        'wound': 'a bloodied bandage and a broken sword',
+        'march': 'weary travellers trudging along a muddy country road', 'stamina': 'a weary courier in a worn tunic and boots running up a rough hillside track with a leather satchel',
+        'swiftness': 'a cloaked scout on horseback cantering along a country path with a short bow in hand', 'rage': 'an angry foot soldier in a padded jack swinging a plain sword',
+        'determination': 'a foot soldier in a kettle helm bracing behind a battered wooden shield', 'tranquility': 'a cloaked wanderer resting under an old oak with pack and walking staff beside him',
+        'promise': 'a cloaked wanderer shaking hands with a village elder outside a thatched cottage', 'threaten': 'a mailed soldier slamming his fist on a table before uneasy villagers in a candlelit tavern',
+        'crystallize': 'a weathered hand in a leather bracer holding a small rough crystal with a faint glow', 'mana-draw': 'a cloaked wanderer cupping a faint trickle of light from an old stone well',
+        'concentration': 'a young robed apprentice frowning in concentration over a single candle flame in a stone study', 'improvisation': 'a ragged rogue fighting with a chair leg and a pot lid in a tavern brawl',
+        'wound': 'a bloodied linen bandage and a broken sword on a rough wooden table',
     }, 'The bottom rung: the cards every hero starts with. Plain effort by ordinary means, with nothing spectacular in the picture.',
-       '--no lightning, explosions, magic aura, ornate armour'),
+       '--no modern clothing, sportswear, lightning, explosions, magic aura, ornate armour'),
     ('Hero cards', 'card', '16:9', HEROCARD, {
         'battle-versatility': 'a blade dancer switching between knives and a bow in one motion', 'cold-toughness': 'a knight standing unmoved in a blizzard',
         'will-focus': 'a dragonfolk mage gathering a small glow of green energy between clawed hands', 'noble-manners': 'an elf lord bowing gracefully in a royal court',
@@ -130,7 +132,7 @@ READY = [
         'steady-tempo': "a soldier marching to a drummer's steady beat", 'crystal-mastery': 'a mage juggling floating crystals of many colours', 'swift-bolt': 'a lightning-fast arrow of white light',
         'agility': 'an acrobatic duelist leaping between enemies', 'song-of-wind': 'a bard playing a harp as wind lifts travellers', 'heroic-tale': 'a storyteller by a campfire with ghostly heroes above',
         'diplomacy': 'envoys feasting together under banners', 'mana-storm': 'a storm cloud raining coloured crystals', 'learning': 'a scholar studying glowing tomes in a library',
-        'crushing-bolt': 'a boulder wreathed in green magic smashing a wall', 'refreshing-walk': 'a traveller on a healing forest trail', 'path-finding': 'a scout reading a map at a mountain pass',
+        'crushing-bolt': 'a boulder wreathed in green magic smashing a wall', 'refreshing-walk': 'a cloaked wanderer on a forest path as green light mends his wounds', 'path-finding': 'a cloaked ranger reading a parchment map at a mountain pass',
         'regeneration': 'wounds closing under green healing light', 'in-need': 'a healer rushing to a fallen soldier', 'ambush': 'archers hidden in undergrowth above a road',
     }, 'The third rung: cards a hero earns by levelling up. Each should look like a feat, clearly beyond the starting cards.'),
     ('Spell cards', 'card', '16:9', SPELL, {
@@ -168,11 +170,11 @@ LATER = [
         'into-the-heat': 'a commander charging into flames with soldiers rallying behind',
         'maximal-effect': 'a mage pouring all his power into one blinding blast',
         'magic-talent': 'a young apprentice effortlessly levitating glowing spell scrolls',
-        'training': 'a veteran drilling a recruit with wooden swords in a courtyard',
+        'training': 'a veteran knight drilling a recruit with wooden swords in a castle courtyard',
     }),
     ('Spell cards not yet in play', 'card', '16:9', SPELL, {
         'space-bending': 'a mage stepping through a fold in space between two distant hills',
-        'wings-of-wind': 'a traveller soaring over the land on wings of swirling wind',
+        'wings-of-wind': 'a cloaked wanderer soaring over the land on wings of swirling wind',
         'call-to-arms': 'a glowing war banner summoning spectral soldiers to a hero',
         'underground-travel': 'a hero walking through a magical tunnel opening in the earth',
         'meditation': 'a mage meditating cross-legged as glowing runes orbit around',
@@ -195,7 +197,7 @@ LATER = [
 # ------------------------------------------------------------------ part 3: on screen today, drawn by the game itself
 
 SLOTS = [
-    ('Tactic cards', 'tactic', '16:9', SCENE, {
+    ('Tactic cards', 'tactic', '16:9', TACTIC, {
         'early-bird': 'a lone hero setting out at first light as a songbird takes flight',
         'rethink': 'a commander sweeping old battle plans off a table to redraw the map',
         'mana-steal': "a thief's gloved hand lifting a glowing crystal from a stone well of magic",
@@ -203,7 +205,7 @@ SLOTS = [
         'great-start': 'a hero bursting through open gates at a sprint in the morning sun',
         'the-right-moment': 'an archer holding a drawn bow as the last sand falls in an hourglass',
         'from-the-dusk': 'a cloaked hero emerging from twilight shadows at the edge of a forest',
-        'long-night': 'a weary traveller by a dying campfire under an endless starry sky',
+        'long-night': 'a weary cloaked wanderer by a dying campfire under an endless starry sky',
         'mana-search': 'a mage searching by lantern light among glowing crystals in the dark',
         'midnight-meditation': 'a monk meditating beneath a full moon on a mountain ledge',
         'preparation': 'a warrior sharpening a sword and laying out gear by torchlight',
