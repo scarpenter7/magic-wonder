@@ -301,8 +301,16 @@ describe('UI', () => {
       s = structuredClone(applyAction(s, action!).state);
       step.after?.(s);
     }
-    expect([s.players[0].fame, s.players[0].units.map((u) => u.id), s.hexes['2,-1'].enemy]).toEqual([2, ['peasants'], undefined]);
+    expect([s.players[0].fame, s.players[0].units.map((u) => u.id), s.hexes['2,-1'].enemy]).toEqual([3, ['peasants'], undefined]);
     expect(s.players[0].reputation).toBe(1);
+    // The fight brought the second Level: a Skill, and an Advanced Action that is in hand for the next turn.
+    const hero = s.players[0];
+    expect([hero.level, hero.skills.length]).toEqual([2, 1]);
+    const { CARDS } = await import('../src/engine');
+    expect(hero.hand.filter((id) => CARDS[id].type === 'advanced').length).toBe(1);
+    expect(s.endOfTurn).toBeNull();
+    // What the last chapter points at is on the prepared map.
+    expect([s.hexes['2,-4'].site, s.hexes['1,-2'].site, s.hexes['2,-2'].site, s.hexes['4,-3'].site, s.hexes['4,-2'].enemy]).toEqual(['keep', 'mine', 'glade', 'monastery', 'orc-summoners']);
 
     // On the screen: follow the coach from the first step to the last, doing only what is lit up.
     document.getElementById('app')!.innerHTML = '';
@@ -316,7 +324,18 @@ describe('UI', () => {
       const next = document.querySelector<HTMLElement>('[data-tut="next"]');
       const offered = [...document.querySelectorAll<HTMLElement>('[data-act]')];
       const lit = [...document.querySelectorAll<HTMLElement>('.spot')];
-      if (next) {
+      // Whatever a step points at is there to be lit: every part of it.
+      const step = TUTORIAL[Number(coach()!.querySelector('.n')!.textContent!.match(/(\d+) of/)![1]) - 1];
+      expect(step.title, title).toBe(title);
+      for (const part of (step.spot ?? '').split(', ').filter(Boolean)) expect(document.querySelector(part)?.classList.contains('spot'), `${title}: ${part}`).toBe(true);
+      const choosing = document.querySelector('.lvlup');
+      if (choosing) {
+        // Levelling up is the one free choice of the lesson: any Skill, then any card.
+        expect(next, title).toBeNull();
+        expect(choosing.classList.contains('spot'), title).toBe(true);
+        expect(document.querySelectorAll('.skillpick, .rewardpick').length, title).toBeGreaterThan(1);
+        document.querySelector<HTMLElement>('.skillpick, .rewardpick')!.click();
+      } else if (next) {
         // A step that explains offers nothing to do.
         expect(offered.length, title).toBe(0);
         expect(document.querySelector('polygon[data-move]'), title).toBeNull();

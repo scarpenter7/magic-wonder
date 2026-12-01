@@ -193,3 +193,31 @@ button.skillpick .portrait { flex: none; margin-top: 2px; }
 .rewardpick:hover .face { box-shadow: 0 0 0 2px var(--accent), 0 6px 14px #000c; }
 .rewardpick .face { width: 112px; }
 .rewardpick > .lock { position: absolute; top: 4px; right: 4px; }
+
+/* ---------------------------------------------------------------- how to win: the guide and the score so far */
+.guide { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 18px; background: #05070bb8; }
+.guide-panel { width: min(980px, 100%); max-height: 100%; display: flex; flex-direction: column; background: #171a21; color: #e9e4d6; border: 1px solid #e9c25a; border-radius: 14px; box-shadow: 0 18px 50px #000e; overflow: hidden; }
+.guide-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid #fff2; }
+.guide-title { font: 700 19px Georgia, 'Times New Roman', serif; color: #f6e7c4; }
+.guide-close { margin-left: auto; padding: 2px 9px; }
+.guide-body { overflow: auto; padding: 4px 18px 20px; font-size: 14px; line-height: 1.5; }
+.guide-body h2 { margin: 18px 0 6px; font: 700 15px system-ui, sans-serif; color: #e9c25a; letter-spacing: .02em; }
+.guide-body p { margin: 6px 0; max-width: 78ch; }
+.guide-dim { opacity: .7; font-size: 12.5px; }
+.guide-clock { font-weight: 600; } .guide-levels { margin: 4px 0 10px; padding-left: 18px; font-size: 13px; opacity: .9; }
+.guide-scroll { overflow-x: auto; }
+.guide table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.guide th, .guide td { padding: 5px 8px; border-bottom: 1px solid #ffffff1c; text-align: left; vertical-align: top; }
+.guide thead th { font-weight: 700; color: #f6e7c4; white-space: nowrap; border-bottom-color: #ffffff40; }
+.guide-score td, .guide-score thead th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+.guide-score tbody th { font-weight: 600; white-space: nowrap; } .guide-score tbody th svg { vertical-align: -6px; margin-right: 4px; }
+.guide-score td.lead { color: #ffd76a; font-weight: 700; } .guide-score td.neg { color: #ff9a8f; } .guide-score td.total { font-size: 15px; color: #fff; }
+.guide-first { margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: #e9c25a; color: #1b1410; font-size: 11px; font-weight: 700; }
+.guide-parts tbody th { white-space: nowrap; color: #f6e7c4; } .guide-parts td:nth-child(2) { width: 38%; }
+.guide-tips { margin: 4px 0; padding-left: 22px; } .guide-tips li { margin: 7px 0; max-width: 80ch; } .guide-tips b { color: #f6e7c4; }
+.guide-lv { width: auto; min-width: 340px; } .guide-lv td:nth-child(-n+2) { text-align: right; font-variant-numeric: tabular-nums; width: 4.5em; }
+button.scorebtn { white-space: nowrap; }
+@media (max-width: 700px) { .guide { padding: 6px; } .guide-body { padding: 2px 10px 14px; } .guide-parts thead { display: none; } .guide-parts tr { display: block; padding: 6px 0; border-bottom: 1px solid #ffffff1c; } .guide-parts th, .guide-parts td { display: block; border: 0; padding: 1px 0; width: auto !important; } }
+
+/* The tutorial's coach moves to another corner of the map when it would cover what it points at */
+.coach.bl { top: auto; bottom: 10px; } .coach.tr { left: auto; right: 10px; } .coach.br { top: auto; bottom: 10px; left: auto; right: 10px; }
