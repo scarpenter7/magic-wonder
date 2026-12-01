@@ -19,7 +19,8 @@ HEROCARD = '{}, ' + WORLD + ', a practised personal knack, grounded and unshowy,
 ADVANCED = '{}, ' + WORLD
 SPELL = '{}, medieval fantasy world, magic lighting the whole scene'
 TACTIC = '{}, ' + WORLD + ', atmospheric light'
-ARTIFACT = '{} resting on a stone pedestal in a treasure vault, wide scene'
+# An Artifact is shown in someone's hands, so its size is set by the hand; a lone object on a pedestal comes out monumental.
+ARTIFACT = '{}, true to size, close view, medieval fantasy world'
 ENEMY = 'portrait of {}, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop'
 EMBLEM = 'round token emblem of {}, embossed, centred, simple dark painted backdrop'
 
@@ -142,10 +143,10 @@ READY = [
         'restoration': 'a healing light over a wounded army',
     }, 'The top rung. The prompts are kept lean here too: the Spell itself is the spectacle, lit by its own magic.'),
     ('Artifact cards', 'card', '16:9', ARTIFACT, {
-        'ruby-ring': 'a gold ring set with a deep red ruby', 'sapphire-ring': 'a silver ring with a deep sapphire', 'diamond-ring': 'a platinum ring with a brilliant diamond',
-        'emerald-ring': 'a gold ring with a bright emerald', 'horn-of-wrath': 'an ancient carved war horn glowing red', 'golden-grail': 'a golden grail overflowing with light',
-        'endless-bag-of-gold': 'a leather bag spilling gold coins', 'endless-gem-pouch': 'a velvet pouch spilling coloured gems', 'amulet-of-the-sun': 'a shining golden sun amulet',
-        'amulet-of-darkness': 'a black moon amulet with a violet glow',
+        'ruby-ring': 'a hand wearing a gold ring set with a deep red ruby', 'sapphire-ring': 'a hand wearing a silver ring set with a deep blue sapphire', 'diamond-ring': 'a hand wearing a platinum ring set with a diamond',
+        'emerald-ring': 'a hand wearing a gold ring set with a green emerald', 'horn-of-wrath': 'a carved war horn glowing red held in two hands', 'golden-grail': 'a golden grail filled with light held up in two hands',
+        'endless-bag-of-gold': 'a hand tipping gold coins from a small leather bag onto a wooden table', 'endless-gem-pouch': 'a hand pouring coloured gems from a small velvet pouch into an open palm', 'amulet-of-the-sun': 'a golden sun amulet on a chain lying in an open palm',
+        'amulet-of-darkness': 'a black moon amulet with a violet glow on a chain lying in an open palm',
     }),
     ('Terrain', 'terrain', '1:1', 'top-down view of {}, game map terrain filling the whole frame, no horizon', {
         'plains': 'lush green meadow grass', 'hills': 'rolling grassy hills with rocky outcrops', 'forest': 'a dense pine and oak forest canopy', 'wasteland': 'cracked barren earth with dead trees and bones',
@@ -185,12 +186,12 @@ LATER = [
     }, 'The last four are the base game\'s interactive Spells, which only matter with rival players. '
        'The game\'s card list does not have them yet; they are here so the set of twenty is complete.'),
     ('Artifact cards not yet in play', 'card', '16:9', ARTIFACT, {
-        'banner-of-glory': 'a radiant gold and white war banner on its pole',
-        'banner-of-fear': 'a tattered black war banner with a snarling skull emblem on its pole',
-        'banner-of-protection': 'a blue and silver war banner with a softly glowing shield emblem on its pole',
-        'banner-of-courage': 'a bright red war banner with a roaring lion emblem on its pole',
-        'sword-of-justice': 'a gleaming silver longsword with a golden hilt shaped like a pair of scales',
-        'book-of-wisdom': 'an ancient leather tome with a glowing eye on its cover',
+        'banner-of-glory': 'a standard-bearer holding up a gold and white war banner on its pole',
+        'banner-of-fear': 'a standard-bearer holding up a tattered black war banner with a skull emblem on its pole',
+        'banner-of-protection': 'a standard-bearer holding up a blue and silver war banner with a shield emblem on its pole',
+        'banner-of-courage': 'a standard-bearer holding up a red war banner with a lion emblem on its pole',
+        'sword-of-justice': 'a silver longsword with a golden hilt shaped like a pair of scales held upright in a gauntleted hand',
+        'book-of-wisdom': 'a leather tome with a glowing eye on its cover held in two hands',
     }),
 ]
 

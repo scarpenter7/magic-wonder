@@ -1017,7 +1017,7 @@ Aspect ratio 16:9. Save as `card-NAME.png` (JPG and WebP also work).
 Batch prompt:
 
 ```
-{a gold ring set with a deep red ruby, a silver ring with a deep sapphire, a platinum ring with a brilliant diamond, a gold ring with a bright emerald, an ancient carved war horn glowing red, a golden grail overflowing with light, a leather bag spilling gold coins, a velvet pouch spilling coloured gems, a shining golden sun amulet, a black moon amulet with a violet glow} resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+{a hand wearing a gold ring set with a deep red ruby, a hand wearing a silver ring set with a deep blue sapphire, a hand wearing a platinum ring set with a diamond, a hand wearing a gold ring set with a green emerald, a carved war horn glowing red held in two hands, a golden grail filled with light held up in two hands, a hand tipping gold coins from a small leather bag onto a wooden table, a hand pouring coloured gems from a small velvet pouch into an open palm, a golden sun amulet on a chain lying in an open palm, a black moon amulet with a violet glow on a chain lying in an open palm}, true to size, close view, medieval fantasy world, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -1025,61 +1025,61 @@ Single prompts:
 `card-ruby-ring.png`
 
 ```
-a gold ring set with a deep red ruby resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+a hand wearing a gold ring set with a deep red ruby, true to size, close view, medieval fantasy world, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-sapphire-ring.png`
 
 ```
-a silver ring with a deep sapphire resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+a hand wearing a silver ring set with a deep blue sapphire, true to size, close view, medieval fantasy world, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-diamond-ring.png`
 
 ```
-a platinum ring with a brilliant diamond resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+a hand wearing a platinum ring set with a diamond, true to size, close view, medieval fantasy world, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-emerald-ring.png`
 
 ```
-a gold ring with a bright emerald resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+a hand wearing a gold ring set with a green emerald, true to size, close view, medieval fantasy world, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-horn-of-wrath.png`
 
 ```
-an ancient carved war horn glowing red resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+a carved war horn glowing red held in two hands, true to size, close view, medieval fantasy world, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-golden-grail.png`
 
 ```
-a golden grail overflowing with light resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+a golden grail filled with light held up in two hands, true to size, close view, medieval fantasy world, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-endless-bag-of-gold.png`
 
 ```
-a leather bag spilling gold coins resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+a hand tipping gold coins from a small leather bag onto a wooden table, true to size, close view, medieval fantasy world, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-endless-gem-pouch.png`
 
 ```
-a velvet pouch spilling coloured gems resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+a hand pouring coloured gems from a small velvet pouch into an open palm, true to size, close view, medieval fantasy world, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-amulet-of-the-sun.png`
 
 ```
-a shining golden sun amulet resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+a golden sun amulet on a chain lying in an open palm, true to size, close view, medieval fantasy world, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-amulet-of-darkness.png`
 
 ```
-a black moon amulet with a violet glow resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+a black moon amulet with a violet glow on a chain lying in an open palm, true to size, close view, medieval fantasy world, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 ### Terrain
@@ -1383,7 +1383,7 @@ Aspect ratio 16:9. Save as `card-NAME.png` (JPG and WebP also work).
 Batch prompt:
 
 ```
-{a radiant gold and white war banner on its pole, a tattered black war banner with a snarling skull emblem on its pole, a blue and silver war banner with a softly glowing shield emblem on its pole, a bright red war banner with a roaring lion emblem on its pole, a gleaming silver longsword with a golden hilt shaped like a pair of scales, an ancient leather tome with a glowing eye on its cover} resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+{a standard-bearer holding up a gold and white war banner on its pole, a standard-bearer holding up a tattered black war banner with a skull emblem on its pole, a standard-bearer holding up a blue and silver war banner with a shield emblem on its pole, a standard-bearer holding up a red war banner with a lion emblem on its pole, a silver longsword with a golden hilt shaped like a pair of scales held upright in a gauntleted hand, a leather tome with a glowing eye on its cover held in two hands}, true to size, close view, medieval fantasy world, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -1391,37 +1391,37 @@ Single prompts:
 `card-banner-of-glory.png`
 
 ```
-a radiant gold and white war banner on its pole resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+a standard-bearer holding up a gold and white war banner on its pole, true to size, close view, medieval fantasy world, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-banner-of-fear.png`
 
 ```
-a tattered black war banner with a snarling skull emblem on its pole resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+a standard-bearer holding up a tattered black war banner with a skull emblem on its pole, true to size, close view, medieval fantasy world, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-banner-of-protection.png`
 
 ```
-a blue and silver war banner with a softly glowing shield emblem on its pole resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+a standard-bearer holding up a blue and silver war banner with a shield emblem on its pole, true to size, close view, medieval fantasy world, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-banner-of-courage.png`
 
 ```
-a bright red war banner with a roaring lion emblem on its pole resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+a standard-bearer holding up a red war banner with a lion emblem on its pole, true to size, close view, medieval fantasy world, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-sword-of-justice.png`
 
 ```
-a gleaming silver longsword with a golden hilt shaped like a pair of scales resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+a silver longsword with a golden hilt shaped like a pair of scales held upright in a gauntleted hand, true to size, close view, medieval fantasy world, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-book-of-wisdom.png`
 
 ```
-an ancient leather tome with a glowing eye on its cover resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+a leather tome with a glowing eye on its cover held in two hands, true to size, close view, medieval fantasy world, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 ## Part 3: on screen today, without a place for a picture
