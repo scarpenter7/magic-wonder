@@ -36,7 +36,7 @@ npm run typecheck
 - **Growth:** Fame and levels, Units (offer, recruiting, abilities, damage, healing), and every card and Skill there is: all 70 Skills of the seven heroes, the interactive ones included, and all 28 Advanced Actions, 16 Spells and 16 Artifacts, with their offers and end-of-turn rewards
 - **Skills that reach other players** lie in the centre of the table until their owner's next turn and show on the owner's panel while they do: Mana Exploit, Prayer of Weather, Source Freeze, Mana Suppression, Nature's Vengeance, and Healing Ritual's Wound for the nearest hero
 - **Banners** are carried by Units (a flag on the Unit says so), tokens kept by Puppet Master and the marker of Master of Chaos are shown beside the hero's Skills, and flights (Flight, Wings of Wind, Underground Travel) and Space Bending are taken on the map like any other move
-- **Rules versions** (`RULES` in `types.ts`): a game is played to its end with the cards and Skills it was set up with. Games begun before every card and Skill was in (rules 1) carry on unchanged, whether kept in the browser or replayed from an online record; new games use rules 2
+- **Rules versions** (`RULES` in `types.ts`): a game is played to its end with the cards and Skills it was set up with, as they were then. Rules 1 is the game before every card and Skill was in; rules 2 has them all, some with their main effect only; rules 3, for every new game, has every card, Unit and Skill whole. Older games, kept in the browser or replayed from an online record, run exactly as they did (`cardOf`, `skillEffectOf` and `unitAbilitiesOf` in `state.ts` hand them the effects of their day)
 - **Ending:** final turns once every city has fallen (or the last Round ends), standard achievement scoring plus city points
 - **AI hero** (`src/ai`): plans each turn by playing it out many times on a copy of the game in which everything it cannot see has been reshuffled
 - **UI** (`src/ui`): map, hand, combat and offers, with a hand-off cover between human players
@@ -101,7 +101,7 @@ How it works:
 as the real ones; `test/net.test.ts` plays whole games across it, including late arrivals, a lossy room, a
 host who leaves and returns, and guests who send what they should not.
 
-Reference material: `docs/site-rules.md`, and the card text summaries in `library.ts` and `skills.ts`. `test/rules2.test.ts` has a test for each Skill and card that came with rules 2, and plays whole games at random with all of them in hand.
+Reference material: `docs/site-rules.md`, and the card text summaries in `library.ts` and `skills.ts`. `test/rules2.test.ts` and `test/rules3.test.ts` have a test for each Skill and card that came with those rules, play whole games at random with all of them in hand, and replay games recorded under rules 1 and 2 move for move.
 
 ## Known gaps and simplifications
 
@@ -113,7 +113,7 @@ Not in the game yet:
 
 Simplified:
 
-- Cards and Skills marked PARTIAL in `playable.ts` have their main effect only (for example Agility gives Move but cannot turn it into Attack, and Wolf's Howl does not weaken rivals' Units).
+- No card, Unit or Skill is partly in any more: the encyclopedia marks none. Where the rules engine takes a shortcut with one, it is listed here. Steady Tempo's return to the deck is chosen when the card is played. Agility's Move and Diplomacy's Influence are spent on a fight all at once. Forked Lightning's Attack 1 on each enemy is taken off that enemy's Armor. Rebirth readies as many Units as its levels allow. Golden Grail's cards are drawn as each Wound is healed. Hawk Eyes sees garrisons two spaces away as the hero moves.
 - Skills: Invocation's mana need not be spent at once. Polarization turns one mana into a token of the other colour, to spend as any token. Nature's Vengeance makes rivals' enemies harder to block, not harder-hitting. Dueling's Attack 1 joins the hero's other attack points, and its Fame needs a fight in which no Unit was used or hit. Puppet Master keeps a token once the fight is over. Master of Chaos, left unused, may be turned a free step at the start of its owner's next turn. A crystal owed by Source Freeze or Mana Suppression is lost if the Round ends first.
 - Cards: Magic Talent casts the Spell from the offer at once, as part of playing the card, and Maximal Effect cannot repeat that. Where Maximal Effect repeats a card with a great many ways to play it, only the first few dozen are followed up. Space Bending provokes nobody for the whole turn. Wings of Night is paid with the Move left when the fight began. A Unit borrowed by Call to Arms gets no bonuses. A Banner's strong effect can only be used from hand. Sword of Justice is played in the Attack phase. Trance does not pick Wounds. Underground Attack cannot target another hero.
 - Cumbersome (given by Nature's Vengeance): Move from card effects, or a card played sideways, can be gathered in the Block phase and spent on the enemy, all of it at once.
@@ -127,7 +127,7 @@ Simplified:
 - End of turn draws straight up to the hand limit, without the option to discard cards first.
 - Rampaging enemies provoked by an assault join the fight; choosing to challenge extra ones is not offered.
 - Savage Harvesting's crystal is offered right after a step and lapses with the next one; an Artifact cannot be discarded for it.
-- Krang's Shamanic Ritual comes back each Round instead of costing an action to flip back.
+- Krang's flipped Skills (Battle Frenzy, Shamanic Ritual, Arcane Disguise) also turn face up at the start of each Round, as his rules say; turned back in the same turn, one cannot be used again until the next.
 - Motivation skills can only be used on your own turn. The Right Moment is blocked once the end of the Round is announced.
 
 From recollection or small images, to be checked against the physical game:
@@ -142,6 +142,6 @@ From recollection or small images, to be checked against the physical game:
 ## Next
 
 1. Hero-versus-hero combat
-2. The second clauses of the cards and Skills marked PARTIAL
+2. Motivation on other players' turns, and the other shortcuts listed under Simplified
 3. A stronger and faster AI: it explores the whole map, fights and levels up, but ends a six-round game on roughly 10-30 Fame and has not yet taken a city. Its strength grows with the number of playouts, so speeding up `legalActions` is the first lever
 4. Individual illustrations per card and per enemy (each enemy currently shares its group's token), and a friendlier screen

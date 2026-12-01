@@ -1,7 +1,10 @@
 import type { Element, EnemyAbility, EnemyGroup } from './enemies';
 
-/** The newest content set: every Skill and every card of the base game. */
-export const RULES = 2;
+/**
+ * The newest content set. 1: before every Skill and card was in. 2: all of them in, some with their main effect
+ * only. 3: every card and Skill whole.
+ */
+export const RULES = 3;
 
 export type BasicColor = 'red' | 'blue' | 'green' | 'white';
 export type ManaColor = BasicColor | 'gold' | 'black';
@@ -36,7 +39,7 @@ export type Effect =
   | { kind: 'takeWound' }
   | { kind: 'specialToken'; color: 'gold' | 'black' }
   /** Gain this many mana tokens of any basic colours. */
-  | { kind: 'tokens'; count: number }
+  | { kind: 'tokens'; count: number; /** Gold and black too. */ any?: boolean }
   | { kind: 'crystalOwned' }
   | { kind: 'terrain'; set?: Partial<Record<Terrain, number>>; reduce?: { terrains: Terrain[]; by: number; min: number } }
   /** Pay one mana of any basic colour; the effect depends on the colour paid. */
@@ -44,7 +47,7 @@ export type Effect =
   | { kind: 'readyUnit'; maxLevel: number }
   | { kind: 'healUnit' }
   /** Affect one enemy in the current fight. */
-  | { kind: 'enemy'; noAttack?: boolean; attack?: number; armor?: number; fortifiedArmor?: number; armorPerResistance?: boolean; loseFort?: boolean; loseRes?: boolean; destroy?: boolean; unfortifiedOnly?: boolean }
+  | { kind: 'enemy'; noAttack?: boolean; attack?: number; armor?: number; fortifiedArmor?: number; armorPerResistance?: boolean; loseFort?: boolean; loseRes?: boolean; destroy?: boolean; unfortifiedOnly?: boolean; loseResist?: 'physical' | 'fire' | 'ice' }
   | { kind: 'enemies'; armor?: number; fortifiedArmor?: number; loseFort?: boolean; loseRes?: boolean; ignoreSiteFort?: boolean }
   | { kind: 'influencePerWound'; base: number; per: number }
   /** An attack or block that grows by `bonus` for each enemy faced. */
@@ -78,8 +81,8 @@ export type Effect =
   | { kind: 'terrainChoice'; by: number; min: number }
   | { kind: 'noRecruit' }
   /** The next card played sideways is worth more. */
-  | { kind: 'sideways'; value: number; advancedValue?: number; noDiceValue?: number; color?: BasicColor; colorValue?: number }
-  | { kind: 'heal'; amount: number; forest?: number; optional?: boolean }
+  | { kind: 'sideways'; value: number; advancedValue?: number; noDiceValue?: number; color?: BasicColor; colorValue?: number; /** +1 for each Command token with no Unit. */ perEmptyCommand?: boolean }
+  | { kind: 'heal'; amount: number; forest?: number; optional?: boolean; /** Golden Grail: Fame for each point spent, or a card drawn for each Wound healed from hand this turn. */ fame?: boolean; draw?: boolean }
   // ---- Skills added with rules 2.
   /** Power of Pain: one Wound is played sideways, for this much. */
   | { kind: 'woundSideways'; value: number }
@@ -137,6 +140,38 @@ export type Effect =
   /** Sword of Justice: discard cards for Attack 3 each, or double physical attacks; Fame for each enemy felled. */
   | { kind: 'swordDiscard'; amount: number }
   | { kind: 'swordStrong' }
+  // ---- Second clauses, whole since rules 3.
+  /** Steady Tempo: at end of turn the card goes back on or under the deck. */
+  | { kind: 'tempo'; card: string; where: 'top' | 'bottom' }
+  | { kind: 'crystalsReturn' }
+  /** Agility: Move, which in a fight this turn can be spent as Attack (and, two for one, as Ranged Attack). */
+  | { kind: 'agility'; amount: number; ranged: boolean }
+  /** Pay a mana to cross lakes at this cost for the turn. */
+  | { kind: 'lakes'; color: BasicColor; cost: number }
+  /** Diplomacy: Influence, which this turn can be used as Block of one of these elements. */
+  | { kind: 'diplomacy'; amount: number; elements: Element[] }
+  | { kind: 'manaStorm' }
+  /** Learning: once this turn, an Advanced Action from the offer for Influence. */
+  | { kind: 'learning'; cost: number; to: 'hand' | 'discard' }
+  /** Ambush: more from the first card that attacks or blocks this turn, whichever comes first. */
+  | { kind: 'ambush'; attack: number; block: number }
+  /** Ready spent Units worth up to so many levels. */
+  | { kind: 'readyLevels'; levels: number; forest?: number }
+  /** A Ring thrown away: endless mana of its colour and black, and Fame for each Spell of that colour cast. */
+  | { kind: 'endless'; color: BasicColor }
+  /** Horn of Wrath: Siege Attack, with up to `extra` more at the risk of a Wound each. */
+  | { kind: 'horn'; amount: number; extra: number }
+  | { kind: 'daySight' }
+  | { kind: 'blackAnytime' }
+  /** Altem Mages: every attack this combat is Cold Fire, or counts as Siege too. */
+  | { kind: 'attacksBecome'; what: 'coldFire' | 'siege' }
+  | { kind: 'howl' }
+  /** A Skill turns itself face down until something turns it back. */
+  | { kind: 'flipSelf'; skill: string }
+  | { kind: 'ignoreReputation'; skill: string }
+  | { kind: 'beguile' }
+  /** Forked Lightning: a Ranged Cold Fire Attack 1 against each of up to so many enemies. */
+  | { kind: 'forked'; max: number }
   | { kind: 'draw'; amount: number }
   | { kind: 'reputation'; amount: number }
   | { kind: 'gainToken'; colors: BasicColor[] }
@@ -179,7 +214,7 @@ export type Op =
   | { op: 'move'; n: number }
   | { op: 'influence'; n: number }
   | { op: 'draw'; n: number }
-  | { op: 'heal'; n: number }
+  | { op: 'heal'; n: number; fame?: true }
   | { op: 'reputation'; n: number }
   | { op: 'token'; color: BasicColor }
   | { op: 'crystal'; color: BasicColor }
@@ -199,7 +234,9 @@ export type Op =
   | { op: 'healUnit'; unit: number }
   | { op: 'enemy'; target: number; noAttack?: boolean; attack?: number; armor?: number; loseFort?: boolean; loseRes?: boolean; destroy?: boolean;
       /** Know Your Prey: one ability or resistance is ignored, or the attack loses an element. Nature's Vengeance: it becomes Cumbersome. */
-      loseAbility?: EnemyAbility; loseResist?: 'physical' | 'fire' | 'ice'; element?: Element; cumbersome?: boolean }
+      loseAbility?: EnemyAbility; loseResist?: 'physical' | 'fire' | 'ice'; element?: Element; cumbersome?: boolean;
+      /** The Armor lost stands for an attack of that size on this enemy alone (Forked Lightning). */
+      strike?: true }
   | { op: 'enemies'; armor?: number; fortifiedArmor?: number; loseFort?: boolean; loseRes?: boolean; ignoreSiteFort?: boolean }
   | { op: 'fame'; n: number }
   | { op: 'rollWound' }
@@ -256,7 +293,28 @@ export type Op =
   | { op: 'gloryAll' }
   | { op: 'shedWounds' }
   | { op: 'famePerEnemy' }
-  | { op: 'justice' };
+  | { op: 'justice' }
+  // ---- rules 3
+  | { op: 'tempo'; card: string; where: 'top' | 'bottom' }
+  | { op: 'crystalsReturn' }
+  | { op: 'agility'; ranged: boolean }
+  /** Move gathered during a fight (Agility). */
+  | { op: 'moveInCombat'; n: number }
+  | { op: 'diplomacy'; element: Element }
+  | { op: 'manaStorm' }
+  | { op: 'learning'; cost: number; to: 'hand' | 'discard' }
+  | { op: 'ambush'; attack: number; block: number }
+  | { op: 'endless'; color: BasicColor }
+  | { op: 'rollWounds'; n: number }
+  | { op: 'healDraw' }
+  | { op: 'daySight' }
+  | { op: 'blackAnytime' }
+  | { op: 'attacksBecome'; what: 'coldFire' | 'siege' }
+  | { op: 'howl' }
+  | { op: 'flip'; skill: string }
+  /** `action`: turning it back is the turn's action (Shamanic Ritual). */
+  | { op: 'unflip'; skill: string; action?: true }
+  | { op: 'ignoreReputation' };
 
 export type AttackKind = 'melee' | 'ranged' | 'siege';
 
@@ -271,6 +329,10 @@ export type Action =
   | { type: 'move'; q: number; r: number; fly?: true }
   /** Spend every Move point gathered in the Block phase on a Cumbersome enemy: its attack drops by as much. */
   | { type: 'cumber'; target: number }
+  /** Agility: spend the Move kept for this fight as Attack, one for one, or as Ranged Attack, two for one. */
+  | { type: 'agility'; to: 'melee' | 'ranged' }
+  /** Diplomacy: spend the Influence kept for this fight as Block. */
+  | { type: 'parley' }
   | { type: 'explore'; i: number; j: number }
   /** Slow Recovery: with only Wounds in hand, discard one of them. */
   | { type: 'slowRecovery' }
@@ -298,7 +360,7 @@ export type Action =
   | { type: 'harvest'; handIndex: number }
   /** Recruit from the Unit offer, disbanding a Unit first when at the command limit. */
   | { type: 'recruit'; index: number; disband?: number; /** Under Bonds of Loyalty: 5 cheaper, and never disbanded. */ bonds?: true }
-  | { type: 'buy'; item: 'spell' | 'advancedAction' | 'artifact'; index?: number; payment?: Payment; /** The extra mana owed under Mana Suppression. */ tax?: Payment }
+  | { type: 'buy'; item: 'spell' | 'advancedAction' | 'artifact'; index?: number; payment?: Payment; /** The extra mana owed under Mana Suppression. */ tax?: Payment; /** Bought with Learning, wherever the hero stands. */ learn?: true }
   /** Take unblocked damage on a Unit (index), or -1 for the hero to take the rest. */
   | { type: 'assignDamage'; to: number }
   /** End-of-turn pick: a reward card or Unit, or a level-up Skill with its Advanced Action. -1 passes. */
@@ -468,6 +530,26 @@ export interface Player {
   taxState: 0 | 1 | 2;
   /** Crystals owed at the start of a turn, each a choice among some colours (Source Freeze, Mana Suppression). */
   crystalChoices: BasicColor[][];
+  // ---- rules 3. Per turn.
+  /** Cards that go back to the deck at end of turn (Steady Tempo). */
+  tempo: { card: string; where: 'top' | 'bottom' }[];
+  crystalsReturn: boolean;
+  spentCrystals: Record<BasicColor, number>;
+  agility: { ranged: boolean } | null;
+  /** Diplomacy: the element Influence blocks with this turn. */
+  diplomacy: Element | null;
+  /** Mana Storm: gold and black dice stand for any basic colour. */
+  stormDice: boolean;
+  learning: { cost: number; to: 'hand' | 'discard' } | null;
+  ambush: { attack: number; block: number } | null;
+  /** Colours of endless mana (a Ring thrown away); black comes with any of them. */
+  endless: BasicColor[];
+  /** Healing points left that pay Fame as they are spent (Golden Grail). */
+  healFame: number;
+  healDraw: boolean;
+  daySight: boolean;
+  blackAnytime: boolean;
+  ignoreReputation: boolean;
   /** End-of-turn choices still to make. */
   pending: PendingChoice[];
   actionsTaken: number;
@@ -576,6 +658,11 @@ export interface Combat {
   moveLeft: number;
   /** Added to every attack when it is blocked (a rival's Nature's Vengeance). */
   blockPenalty: number;
+  // ---- rules 3
+  /** Influence the hero had left when the fight began (Diplomacy turns it into Block). */
+  influenceLeft: number;
+  allColdFire: boolean;
+  allSiege: boolean;
 }
 
 /** Interactive Skills lying in the centre of the table: each lasts until its owner's next turn. */
@@ -588,6 +675,8 @@ export interface Center {
   vengeance: number | null;
   /** Mana Suppression: its owner and the mana others have had to leave on it. */
   suppression: { owner: number; tokens: BasicColor[] } | null;
+  /** Wolf's Howl: the others' Units attack and block for 1 less. */
+  howl: number | null;
 }
 
 export interface GameState {

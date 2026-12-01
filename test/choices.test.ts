@@ -155,19 +155,19 @@ describe('choosing among many actions', () => {
     s.source.forEach((d) => { d.takenBy = pid; });
     const all = legalActions(s);
     const buttons = (html: string) => [...html.matchAll(/<button(?! class="back")[^>]*>(.*?)<\/button>/g)].map((m) => plain(m[1]).replace(/ ▸$/, ''));
-    // Strong: any three tokens. Twenty mixes; each pick offers all four colours, whatever was picked before.
+    // Strong: any three tokens, gold and black among them. Fifty-six mixes; each pick offers all six colours, whatever was picked before.
     const strong = leavesOf(all.filter((a) => a.type === 'playCard' && a.handIndex === 0 && a.mode === 'strong'), all, s);
-    expect(strong.length).toBe(20);
+    expect(strong.length).toBe(56);
     const first = treeView(strong, [], '');
     expect(first.html).toContain('<span class="ask">1st mana token</span>');
-    expect(buttons(first.html)).toEqual(['Red', 'Blue', 'Green', 'White']);
+    expect(buttons(first.html)).toEqual(['Red', 'Blue', 'Green', 'White', 'Gold', 'Black']);
     const base = ['Strong', 'pay red crystal', 'take a Wound'];
     const second = treeView(strong, [...base, '1st mana token: white'], '');
     expect(second.html).toContain('<span class="ask">2nd mana token</span>');
-    expect(buttons(second.html)).toEqual(['Red', 'Blue', 'Green', 'White']);
+    expect(buttons(second.html)).toEqual(['Red', 'Blue', 'Green', 'White', 'Gold', 'Black']);
     const third = treeView(strong, [...base, '1st mana token: white', '2nd mana token: red'], '');
     expect(third.html).toContain('<span class="ask">3rd mana token</span>');
-    expect(buttons(third.html)).toEqual(['Red', 'Blue', 'Green', 'White']);
+    expect(buttons(third.html)).toEqual(['Red', 'Blue', 'Green', 'White', 'Gold', 'Black']);
     // White, red, then blue is the action that gains one of each of those, in whatever order the rules list it.
     const got = all[Number(third.html.match(/data-act="(\d+)"[^>]*>(?:<[^>]+>)*Blue/)![1])] as Extract<Action, { type: 'playCard' }>;
     expect(got.ops.filter((o) => o.op === 'token').map((o) => (o as { color: string }).color).sort()).toEqual(['blue', 'red', 'white']);

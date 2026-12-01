@@ -1,10 +1,9 @@
 import { CARDS, MAX_CRYSTALS, WOUND, moveCost } from './content';
 import type { Element, EnemyAbility, EnemyDef } from './enemies';
 import { distance, key } from './hex';
-import { UNIT_ABILITIES } from './playable';
 import { Rng } from './rng';
 import {
-  ELEMENTS, ENEMY, UNIT, bondsFree, changeReputation, commandFree, drawCards, fork, isBasic, isNight, removeUnit, rollDie, takeFromOffer,
+  ELEMENTS, ENEMY, UNIT, bondsFree, cardOf, changeReputation, commandFree, commandTokens, unitAbilitiesOf, drawCards, fork, isBasic, isNight, removeUnit, rollDie, takeFromOffer,
 } from './state';
 import {
   BASIC_COLORS, DIE_FACES,
@@ -62,12 +61,15 @@ export function canDefeat(c: Combat, targets: number[]): boolean {
   // One layer of fortification needs siege before the attack phase; two cannot be hit until then.
   const layers = es.map((e) => fortLayers(c, e));
   if (c.phase !== 'attack' && layers.some((n) => n >= 2)) return false;
+  // (Altem Mages may make every attack count as Siege too.)
   let pools =
     c.phase === 'attack' ? [c.points.melee, c.points.ranged, c.points.siege]
-    : layers.some((n) => n >= 1) ? [c.points.siege]
+    : layers.some((n) => n >= 1) && !c.allSiege ? [c.points.siege]
     : [c.points.ranged, c.points.siege];
   // Sword of Justice: physical attacks count double in the Attack phase.
   if (c.doublePhysical && c.phase === 'attack') pools = pools.map((pool) => ({ ...pool, physical: pool.physical * 2 }));
+  // Or turn every attack to Cold Fire.
+  if (c.allColdFire) pools = pools.map((pool) => ({ physical: 0, fire: 0, ice: 0, coldFire: pool.physical + pool.fire + pool.ice + pool.coldFire }));
   const resisted = (el: Element) =>
     el === 'coldFire'
       ? es.some((e) => enemyResists(e).includes('fire') && enemyResists(e).includes('ice'))
@@ -106,11 +108,14 @@ export function diceAllowed(state: GameState, p: Player): boolean {
 
 /** Take the mana away from where it is, and nothing more. */
 function spend(state: GameState, p: Player, pay: Payment): void {
-  if (pay.from === 'token') p.tokens[pay.color]--;
-  else if (pay.from === 'crystal') p.crystals[pay.color]--;
-  else if (pay.from === 'stolen') p.stolenUsed = true;
+  // (Endless mana, from a Ring thrown away, is a token that is never used up.)
+  if (pay.from === 'token') { if (p.tokens[pay.color] > 0) p.tokens[pay.color]--; }
+  else if (pay.from === 'crystal') {
+    p.crystals[pay.color]--;
+    p.spentCrystals[pay.color]++;
+  } else if (pay.from === 'stolen') p.stolenUsed = true;
   else if (pay.from === 'goldToken') p.goldTokens--;
-  else if (pay.from === 'blackToken') p.blackTokens--;
+  else if (pay.from === 'blackToken') { if (p.blackTokens > 0) p.blackTokens--; }
   else {
     state.source[pay.index].takenBy = p.id;
     p.diceUsed++;
@@ -144,7 +149,7 @@ export function paymentSets(state: GameState, p: Player, color: BasicColor): Pay
 export function paymentOptions(state: GameState, p: Player, color: BasicColor): Payment[] {
   const out: Payment[] = [];
   const goldWorks = p.goldAnytime || !isNight(state);
-  if (p.tokens[color] > 0) out.push({ from: 'token', color });
+  if (p.tokens[color] > 0 || p.endless.includes(color)) out.push({ from: 'token', color });
   if (p.goldTokens > 0 && goldWorks) out.push({ from: 'goldToken', as: color });
   if (p.crystals[color] > 0) out.push({ from: 'crystal', color });
   if (p.stolenDie !== null && !p.stolenUsed && state.source[p.stolenDie].color === color) {
@@ -154,8 +159,8 @@ export function paymentOptions(state: GameState, p: Player, color: BasicColor): 
     const seen = new Set<string>();
     state.source.forEach((d, index) => {
       if (d.takenBy !== null || seen.has(d.color)) return;
-      // Gold stands in for any basic colour by day and is depleted at night.
-      if (d.color === color || (d.color === 'gold' && goldWorks)) {
+      // Gold stands in for any basic colour by day and is depleted at night. Under a Mana Storm gold and black both do, always.
+      if (d.color === color || (d.color === 'gold' && (goldWorks || p.stormDice)) || (d.color === 'black' && p.stormDice)) {
         seen.add(d.color);
         out.push({ from: 'die', index, as: color });
       }
@@ -166,9 +171,9 @@ export function paymentOptions(state: GameState, p: Player, color: BasicColor): 
 
 /** Black mana powers the strong effect of Spells, and only under night rules. */
 export function blackPayments(state: GameState, p: Player): Payment[] {
-  if (!isNight(state)) return [];
+  if (!isNight(state) && !p.blackAnytime) return [];
   const out: Payment[] = [];
-  if (p.blackTokens > 0) out.push({ from: 'blackToken' });
+  if (p.blackTokens > 0 || p.endless.length) out.push({ from: 'blackToken' });
   if (diceAllowed(state, p)) {
     const index = state.source.findIndex((d) => d.takenBy === null && d.color === 'black');
     if (index >= 0) out.push({ from: 'blackDie', index });
@@ -234,7 +239,10 @@ export function resolutions(state: GameState, p: Player, effect: Effect): Op[][]
   switch (effect.kind) {
     // Move and Influence do nothing once a fight has started.
     // (In the Block phase Move slows a Cumbersome enemy.)
-    case 'move': return phase && !(phase === 'block' && cumbersomeHere(c!)) ? [] : [[{ op: 'move', n: effect.amount }]];
+    // Under Agility, Move gathered in a fight is kept to be spent as Attack.
+    case 'move':
+      if (phase && p.agility && (phase === 'attack' || phase === 'ranged')) return [[{ op: 'moveInCombat', n: effect.amount }]];
+      return phase && !(phase === 'block' && cumbersomeHere(c!)) ? [] : [[{ op: 'move', n: effect.amount }]];
     case 'influence': return phase ? [] : [[{ op: 'influence', n: effect.amount }]];
     case 'draw': return [[{ op: 'draw', n: effect.amount }]];
     case 'reputation': return [[{ op: 'reputation', n: effect.amount }]];
@@ -245,7 +253,8 @@ export function resolutions(state: GameState, p: Player, effect: Effect): Op[][]
       const useful = p.hand.includes(WOUND) || p.units.some((u) => u.wounds > 0);
       if (!useful) return effect.optional ? [[]] : [];
       const inForest = state.hexes[key(p.q, p.r)].terrain === 'forest';
-      return [[{ op: 'heal', n: effect.forest && inForest ? effect.forest : effect.amount }]];
+      const heal: Op = { op: 'heal', n: effect.forest && inForest ? effect.forest : effect.amount, ...(effect.fame ? { fame: true as const } : {}) };
+      return [effect.draw ? [{ op: 'healDraw' }, heal] : [heal]];
     }
     case 'attack': {
       const kind = effect.siege ? 'siege' : effect.ranged ? 'ranged' : 'melee';
@@ -264,7 +273,9 @@ export function resolutions(state: GameState, p: Player, effect: Effect): Op[][]
     case 'gainCrystal': return [[{ op: 'crystal', color: effect.color }]];
     case 'gainToken': return effect.colors.map((color) => [{ op: 'token', color } as Op]);
     case 'specialToken': return [[{ op: 'specialToken', color: effect.color }]];
-    case 'tokens': return multisets(BASIC_COLORS, effect.count).map((colors) => colors.map((color) => ({ op: 'token', color }) as Op));
+    case 'tokens':
+      if (effect.any) return multisets(DIE_FACES, effect.count).map((colors) => colors.map((color) => (isBasic(color) ? { op: 'token', color } : { op: 'specialToken', color }) as Op));
+      return multisets(BASIC_COLORS, effect.count).map((colors) => colors.map((color) => ({ op: 'token', color }) as Op));
     case 'crystalOwned': return BASIC_COLORS.filter((color) => p.crystals[color] > 0).map((color) => [{ op: 'crystal', color } as Op]);
     case 'byTime': return resolutions(state, p, isNight(state) ? effect.night : effect.day);
     case 'takeWound': return [[{ op: 'wound' }]];
@@ -302,7 +313,9 @@ export function resolutions(state: GameState, p: Player, effect: Effect): Op[][]
     case 'recruitBonus': return [[{ op: 'recruitBonus', fame: effect.fame, reputation: effect.reputation }]];
     case 'terrain': return phase ? [] : [[{ op: 'terrain', ...(effect.set ? { set: effect.set } : {}), ...(effect.reduce ? { reduce: effect.reduce } : {}) }]];
     case 'sideways': {
-      const { kind: _k, ...boost } = effect;
+      const { kind: _k, perEmptyCommand, ...boost } = effect;
+      // Wolf's Howl: 1 more for each Command token with no Unit under it.
+      if (perEmptyCommand) boost.value += Math.max(0, commandTokens(p) - p.units.filter((u) => !u.bonded).length);
       return p.sidewaysBoost ? [] : [[{ op: 'sideways', ...boost }]];
     }
     case 'woundDraw': return !phase && p.hand.includes(WOUND) ? [[{ op: 'woundDraw' }]] : [];
@@ -348,12 +361,19 @@ export function resolutions(state: GameState, p: Player, effect: Effect): Op[][]
     case 'enemy': {
       if (!c || phase === 'damage') return [];
       if (effect.destroy && phase !== 'attack') return [];
-      if ((effect.noAttack || effect.attack) && phase === 'attack') return [];
+      if ((effect.noAttack || effect.attack) && phase === 'attack' && !effect.loseResist) return [];
       const out: Op[][] = [];
       for (const target of standing(c)) {
         const e = c.enemies[target];
         const fortified = fortLayers(c, e) > 0;
         if (effect.unfortifiedOnly && fortified) continue;
+        if (effect.loseResist) {
+          // Chill: stops the attack, takes the resistance away, or both, whichever there is to do.
+          const stops = !!effect.noAttack && phase !== 'attack' && !!enemyAttack(e) && !e.noAttack && !e.blocked;
+          const strips = enemyResists(e).includes(effect.loseResist);
+          if (stops || strips) out.push([{ op: 'enemy', target, ...(stops ? { noAttack: true } : {}), ...(strips ? { loseResist: effect.loseResist } : {}) }]);
+          continue;
+        }
         if ((effect.noAttack || effect.attack) && (!enemyAttack(e) || e.noAttack || e.blocked)) continue;
         const armor = effect.armorPerResistance ? -enemyResists(e).length : fortified && effect.fortifiedArmor ? effect.fortifiedArmor : effect.armor;
         if (effect.armorPerResistance && !armor) continue;
@@ -452,7 +472,7 @@ export function resolutions(state: GameState, p: Player, effect: Effect): Op[][]
         const after = fork(state);
         const ap = after.players[p.id];
         ap.hand.splice(handIndex, 1);
-        for (const ops of resolutions(after, ap, def.strong)) {
+        for (const ops of resolutions(after, ap, cardOf(state, cardId).strong)) {
           const at = ops.findIndex((o) => o.op === 'move' || o.op === 'influence' || o.op === 'attack' || o.op === 'block');
           const boosted = ops.map((o, i) => (i === at ? { ...o, n: (o as { n: number }).n + effect.bonus } : o)) as Op[];
           out.push([{ op: 'playExtra', handIndex }, ...boosted]);
@@ -624,7 +644,7 @@ export function resolutions(state: GameState, p: Player, effect: Effect): Op[][]
       p.hand.forEach((cardId, handIndex) => {
         const def = CARDS[cardId];
         const action = cardId !== WOUND && ((def.type ?? 'basic') === 'basic' || def.type === 'advanced');
-        const inner = effect.strong ? def.strong : def.basic;
+        const inner = effect.strong ? cardOf(state, cardId).strong : cardOf(state, cardId).basic;
         // (Not Magic Talent's Spell from the offer: three Spells deep, the ways to play it run to thousands.)
         if (!action || seen.has(cardId) || inner.kind === 'multiply' || inner.kind === 'boost' || inner.kind === 'offerSpell') return;
         seen.add(cardId);
@@ -647,7 +667,7 @@ export function resolutions(state: GameState, p: Player, effect: Effect): Op[][]
         const ap = after.players[p.id];
         ap.discard.push(...ap.hand.splice(handIndex, 1));
         for (const spellId of new Set(state.offers.spells)) {
-          const spell = CARDS[spellId];
+          const spell = cardOf(state, spellId);
           if (spell.color !== color) continue;
           for (const pays of paymentSets(after, ap, color)) {
             const paid = fork(after);
@@ -713,8 +733,8 @@ export function resolutions(state: GameState, p: Player, effect: Effect): Op[][]
       if (c?.noUnits) return [];
       const out: Op[][] = [];
       for (const id of new Set(state.offers.units)) {
-        for (const ability of UNIT_ABILITIES[id] ?? []) {
-          const payments = ability.mana ? paymentSets(state, p, ability.mana) : [[]];
+        for (const ability of unitAbilitiesOf(state, id) ?? []) {
+          const payments = ability.black ? blackPayments(state, p).map((x) => [x]) : ability.mana ? paymentSets(state, p, ability.mana) : [[]];
           for (const pays of payments) {
             const paid = fork(state);
             const pp = paid.players[p.id];
@@ -799,6 +819,73 @@ export function resolutions(state: GameState, p: Player, effect: Effect): Op[][]
       return out;
     }
     case 'swordStrong': return phase === 'attack' ? [[{ op: 'justice' }, { op: 'famePerEnemy' }]] : [];
+    // ---------------------------------------------------------------- second clauses, whole since rules 3
+    case 'tempo': return [[{ op: 'tempo', card: effect.card, where: effect.where }]];
+    case 'crystalsReturn': return p.crystalsReturn ? [] : [[{ op: 'crystalsReturn' }]];
+    case 'agility': {
+      const mark: Op = { op: 'agility', ranged: effect.ranged };
+      if (!phase) return [[{ op: 'move', n: effect.amount }, mark]];
+      // Played in a fight, its Move is kept for the fight: Attack one for one, Ranged Attack (strong) two for one.
+      return phase === 'attack' || (phase === 'ranged' && effect.ranged) ? [[{ op: 'moveInCombat', n: effect.amount }, mark]] : [];
+    }
+    case 'lakes':
+      return phase ? [] : paymentSets(state, p, effect.color).map((pays) => [{ op: 'terrain', set: { lake: effect.cost } } as Op, ...pays.map((payment) => ({ op: 'pay', payment }) as Op)]);
+    case 'diplomacy':
+      if (!phase) return effect.elements.map((element) => [{ op: 'influence', n: effect.amount }, { op: 'diplomacy', element }]);
+      return phase === 'block' ? effect.elements.map((element) => [{ op: 'block', n: effect.amount, element }]) : [];
+    case 'manaStorm': return [[{ op: 'manaStorm' }]];
+    case 'learning': return phase || p.learning ? [] : [[{ op: 'learning', cost: effect.cost, to: effect.to }]];
+    case 'ambush': return [[{ op: 'ambush', attack: effect.attack, block: effect.block }]];
+    case 'readyLevels': {
+      if (phase) return [];
+      const budget = effect.forest && state.hexes[key(p.q, p.r)].terrain === 'forest' ? effect.forest : effect.levels;
+      const spent = p.units.map((u, unit) => ({ unit, id: u.id, level: UNIT[u.id].level })).filter((u) => p.units[u.unit].spent);
+      const within = subsets(spent).filter((set) => set.reduce((n, u) => n + u.level, 0) <= budget);
+      // Only the fullest choices: readying one Unit more never hurts.
+      const fullest = within.filter((set) => !within.some((other) => other.length > set.length && set.every((u) => other.includes(u))));
+      const seen = new Set<string>();
+      const out: Op[][] = [];
+      for (const set of fullest) {
+        const sig = set.map((u) => u.id).sort().join();
+        if (!seen.has(sig)) seen.add(sig), out.push(set.map((u) => ({ op: 'readyUnit', unit: u.unit }) as Op));
+      }
+      return out.length ? out : [[]];
+    }
+    case 'endless': return [[{ op: 'endless', color: effect.color }]];
+    case 'horn': {
+      if (phase !== 'ranged' && phase !== 'attack') return [];
+      const out: Op[][] = [];
+      for (let k = 0; k <= effect.extra; k++) {
+        out.push([{ op: 'attack', n: effect.amount + k, kind: 'siege', element: 'physical' }, ...(k ? [{ op: 'rollWounds', n: k } as Op] : [])]);
+      }
+      return out;
+    }
+    case 'daySight': return [[{ op: 'daySight' }]];
+    case 'blackAnytime': return [[{ op: 'blackAnytime' }]];
+    case 'attacksBecome': {
+      if (!c || phase === 'damage' || phase === 'block') return [];
+      return (effect.what === 'coldFire' ? c.allColdFire : c.allSiege) ? [] : [[{ op: 'attacksBecome', what: effect.what }]];
+    }
+    case 'howl': return [[{ op: 'howl' }]];
+    case 'flipSelf': return [[{ op: 'flip', skill: effect.skill }]];
+    case 'ignoreReputation': return phase || p.ignoreReputation ? [] : [[{ op: 'flip', skill: effect.skill }, { op: 'ignoreReputation' }]];
+    case 'beguile': {
+      if (phase) return [];
+      const site = state.hexes[key(p.q, p.r)].site;
+      const n = site === 'glade' ? 4 : site === 'keep' || site === 'mageTower' || site === 'city' ? 2 : 3;
+      return [[{ op: 'influence', n }]];
+    }
+    case 'forked': {
+      if (!c || (phase !== 'ranged' && phase !== 'attack')) return [];
+      // A Ranged Cold Fire Attack 1 on each enemy chosen: it lands where a ranged attack can reach and Cold Fire is not resisted.
+      const open = standing(c).filter((i) => {
+        const e = c.enemies[i];
+        const resisted = enemyResists(e).includes('fire') && enemyResists(e).includes('ice');
+        return !resisted && (phase === 'attack' || fortLayers(c, e) === 0) && enemyArmor(e) > 1;
+      });
+      const size = Math.min(effect.max, open.length);
+      return subsets(open).filter((set) => set.length === size).map((set) => set.map((target) => ({ op: 'enemy', target, armor: -1, strike: true }) as Op));
+    }
     case 'choice': return effect.options.flatMap((o) => resolutions(state, p, o));
     case 'all':
       // Later parts are resolved as if the earlier ones had already happened.
@@ -902,9 +989,50 @@ export function applyOps(state: GameState, p: Player, ops: Op[], preview = false
           p.hand.splice(p.hand.indexOf(WOUND), 1);
           points--;
         }
+        const healed = o.n - points;
         p.healPoints += points;
+        // Golden Grail: Fame for each point spent (now, or later on a Unit); or a card for each Wound healed from hand.
+        if (o.fame) {
+          p.fame += healed;
+          p.healFame += points;
+        }
+        if (p.healDraw && !preview) drawCards(p, healed);
         break;
       }
+      case 'healDraw': p.healDraw = true; break;
+      case 'tempo': p.tempo.push({ card: o.card, where: o.where }); break;
+      case 'crystalsReturn': p.crystalsReturn = true; break;
+      case 'agility': p.agility = { ranged: o.ranged || !!p.agility?.ranged }; break;
+      case 'moveInCombat': c!.moveLeft += o.n; break;
+      case 'diplomacy': p.diplomacy = o.element; break;
+      case 'manaStorm':
+        // Every die still in the Source is rolled again; three more may be used, gold and black as any colour.
+        if (!preview) { const rng = new Rng(state); for (const d of state.source) if (d.takenBy === null) rollDie(d, rng); }
+        p.extraDice += 3;
+        p.stormDice = true;
+        break;
+      case 'learning': p.learning = { cost: o.cost, to: o.to }; break;
+      case 'ambush': p.ambush = { attack: o.attack, block: o.block }; break;
+      case 'endless': if (!p.endless.includes(o.color)) p.endless.push(o.color); break;
+      case 'rollWounds': {
+        if (preview) break;
+        const rng = new Rng(state);
+        for (let k = 0; k < o.n; k++) { const roll = rng.pick(DIE_FACES); if (roll === 'black' || roll === 'red') takeWound(state, p); }
+        break;
+      }
+      case 'daySight': p.daySight = true; break;
+      case 'blackAnytime': p.blackAnytime = true; break;
+      case 'attacksBecome': if (o.what === 'coldFire') c!.allColdFire = true; else c!.allSiege = true; break;
+      case 'howl': state.center.howl = p.id; break;
+      case 'flip': { const k = p.skills.find((x) => x.id === o.skill); if (k) k.flipped = true; break; }
+      case 'unflip': {
+        const k = p.skills.find((x) => x.id === o.skill);
+        if (k) k.flipped = false;
+        // Shamanic Ritual: turning it back is the turn's action.
+        if (o.action) { p.actionDone = true; p.movePoints = p.influencePoints = 0; }
+        break;
+      }
+      case 'ignoreReputation': p.ignoreReputation = true; break;
       case 'healUnit': p.units[o.unit].wounds--; break;
       case 'readyUnit': p.units[o.unit].spent = false; break;
       case 'wound': takeWound(state, p); break;

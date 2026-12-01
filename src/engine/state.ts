@@ -1,17 +1,20 @@
 import {
-  BASE_HAND_LIMIT, CITY_GARRISON, MAX_REPUTATION, deckFor, levelStats, moveCost,
+  BASE_HAND_LIMIT, CARDS, CITY_GARRISON, MAX_REPUTATION, deckFor, levelStats, moveCost,
 } from './content';
 import { ENEMIES, type Element, type EnemyDef, type EnemyGroup } from './enemies';
 import { key, slotHexes } from './hex';
 import { UNITS, type UnitDef } from './library';
-import { ADVANCED_CARDS, ARTIFACT_CARDS, NEW_IN_RULES_2, SKILL_EFFECTS, SPELL_CARDS } from './playable';
+import {
+  ADVANCED_CARDS, ARTIFACT_CARDS, LEGACY_CARDS, LEGACY_SKILL_EFFECTS, LEGACY_UNIT_ABILITIES, NEW_IN_RULES_2, SKILL_EFFECTS, SPELL_CARDS, UNIT_ABILITIES,
+  type UnitAbility,
+} from './playable';
 import { Rng } from './rng';
 import { RUIN_TOKENS, type RuinToken } from './ruins';
 import { SKILLS, type SkillDef } from './skills';
 import { CORE_TILES, COUNTRYSIDE_TILES, START_TILE_A } from './tiles';
 import {
   BASIC_COLORS, DIE_FACES, RULES,
-  type BasicColor, type Center, type Combat, type Die, type GameState, type Hex, type Player, type Pool, type SetupOptions, type Terrain, type TileDef,
+  type BasicColor, type CardDef, type Center, type Combat, type Die, type Effect, type GameState, type Hex, type Player, type Pool, type SetupOptions, type Terrain, type TileDef,
 } from './types';
 
 export const clone = <T>(x: T): T => structuredClone(x);
@@ -43,6 +46,12 @@ export const changeReputation = (p: Player, by: number): void => {
 export const commandTokens = (p: Player): number => 1 + Math.floor((p.level - 1) / 2);
 
 export const BONDS = 'norowas-bonds-of-loyalty';
+export const SECRET_WAYS = 'braevalar-secret-ways';
+
+/** A card, a Skill and a Unit's abilities as the game's rules set has them: games begun before rules 3 keep the earlier, shorter effects. */
+export const cardOf = (state: GameState, id: string): CardDef => (state.rules < 3 && LEGACY_CARDS[id]) || CARDS[id];
+export const skillEffectOf = (state: GameState, id: string): Effect => (state.rules < 3 && LEGACY_SKILL_EFFECTS[id]) || SKILL_EFFECTS[id];
+export const unitAbilitiesOf = (state: GameState, id: string): UnitAbility[] => (state.rules < 3 && LEGACY_UNIT_ABILITIES[id]) || UNIT_ABILITIES[id];
 export const hasSkill = (p: Player, id: string): boolean => p.skills.some((s) => s.id === id);
 /** Bonds of Loyalty holds one Unit of its own, beside those under Command tokens. */
 export const bondsFree = (p: Player): boolean => hasSkill(p, BONDS) && !p.units.some((u) => u.bonded);
@@ -54,24 +63,27 @@ export function removeUnit(p: Player, index: number): void {
   if (u?.banner) p.discard.push(u.banner);
 }
 
-export const emptyCenter = (): Center => ({ exploit: null, weather: null, freeze: null, vengeance: null, suppression: null });
+export const emptyCenter = (): Center => ({ exploit: null, weather: null, freeze: null, vengeance: null, suppression: null, howl: null });
 
 /** What a player and a fight carry since rules 2, at rest. Also fills in a game kept by an older page. */
 const PLAYER_DEFAULTS = (): Partial<Player> => ({
   woundsThisTurn: 0, unitBoost: null, flight: null, shapeshift: false, cardAttackBonus: null, puppets: [], defeated: [],
   gloryAll: false, shedWounds: false, famePerEnemy: 0, spaceBending: false, timeBending: false, setAside: [], handBonus: 0,
   taxState: 0, crystalChoices: [],
+  tempo: [], crystalsReturn: false, spentCrystals: zeroColors(), agility: null, diplomacy: null, stormDice: false, learning: null, ambush: null,
+  endless: [], healFame: 0, healDraw: false, daySight: false, blackAnytime: false, ignoreReputation: false,
 });
-export const COMBAT_DEFAULTS = (): Pick<Combat, 'unitBonus' | 'unitsNoDamage' | 'shrugs' | 'duel' | 'unitsInvolved' | 'doublePhysical' | 'moveLeft' | 'blockPenalty'> => ({
+export const COMBAT_DEFAULTS = (): Pick<Combat, 'unitBonus' | 'unitsNoDamage' | 'shrugs' | 'duel' | 'unitsInvolved' | 'doublePhysical' | 'moveLeft' | 'blockPenalty' | 'influenceLeft' | 'allColdFire' | 'allSiege'> => ({
   unitBonus: 0, unitsNoDamage: false, shrugs: [], duel: null, unitsInvolved: false, doublePhysical: false, moveLeft: 0, blockPenalty: 0,
+  influenceLeft: 0, allColdFire: false, allSiege: false,
 });
 
 /** Bring a game kept by an older version of the page up to date: it goes on with the cards and Skills it began with. */
 export function upgrade(state: GameState): GameState {
-  if (state.rules && state.center) return state;
+  if (state.rules && state.center?.howl !== undefined && state.players.every((p) => p.endless !== undefined)) return state;
   const s = clone(state);
   s.rules ??= 1;
-  s.center ??= emptyCenter();
+  s.center = { ...emptyCenter(), ...s.center };
   s.players = s.players.map((p) => ({ ...PLAYER_DEFAULTS(), ...p }) as Player);
   if (s.combat) s.combat = { ...COMBAT_DEFAULTS(), ...s.combat };
   return s;
@@ -82,7 +94,9 @@ export const isNight = (state: GameState): boolean => state.time === 'night' || 
 
 /** Move cost of a terrain for this player right now, after this turn's card effects. Null is impassable. */
 export function terrainCost(state: GameState, p: Player, terrain: Terrain): number | null {
-  let cost = p.terrain.set[terrain] ?? moveCost(terrain, state.time);
+  // Secret Ways: its owner can climb mountains, for 5 Move.
+  const climbs = terrain === 'mountain' && state.rules >= 3 && p.skills.some((k) => k.id === SECRET_WAYS);
+  let cost = p.terrain.set[terrain] ?? (climbs ? 5 : moveCost(terrain, state.time));
   if (cost === null) return null;
   for (const r of p.terrain.reduce) if (r.terrains.includes(terrain)) cost = Math.min(cost, Math.max(r.min, cost - r.by));
   // Druidic Paths: the next space entered is cheaper.
@@ -223,6 +237,7 @@ export function createGame(options: SetupOptions): GameState {
 
   options.players.forEach((p, id) => {
     const player: Player = {
+      ...(PLAYER_DEFAULTS() as Player),
       id, name: p.name, hero: p.hero, controller: p.controller,
       q: 0, r: 0, fame: 0, reputation: 0, level: 1, armor: levelStats(1).armor, handLimit: BASE_HAND_LIMIT,
       deck: rng.shuffle(deckFor(p.hero)), hand: [], discard: [], playArea: [],
@@ -238,7 +253,6 @@ export function createGame(options: SetupOptions): GameState {
       skills: [],
       skillDeck: rng.shuffle(SKILLS.filter((s) => s.hero === p.hero && SKILL_EFFECTS[s.id] && inRules(s.id)).map((s) => s.id)),
       pending: [],
-      ...(PLAYER_DEFAULTS() as Pick<Player, 'woundsThisTurn' | 'unitBoost' | 'flight' | 'shapeshift' | 'cardAttackBonus' | 'puppets' | 'defeated' | 'gloryAll' | 'shedWounds' | 'famePerEnemy' | 'spaceBending' | 'timeBending' | 'setAside' | 'handBonus' | 'taxState' | 'crystalChoices'>),
     };
     drawCards(player, player.handLimit);
     state.players.push(player);

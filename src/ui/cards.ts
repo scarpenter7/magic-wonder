@@ -48,7 +48,8 @@ export function unitFace(id: string, o: FaceOptions & { unit?: PlayerUnit } = {}
   const text = UNITS.find((u) => u.id === id)!.abilities;
   const say = o.terms ? kw : esc;
   const abilities = text.map((line, i) => {
-    const mana = UNIT_ABILITIES[id]?.length === text.length ? UNIT_ABILITIES[id][i].mana : undefined;
+    const ability = UNIT_ABILITIES[id]?.length === text.length ? UNIT_ABILITIES[id][i] : undefined;
+    const mana = ability?.mana ?? (ability?.black ? 'black' as const : undefined);
     return `<div class="fx">${mana ? `<span class="pay">${crystalSvg(mana, 12)}</span>` : ''}${say(line)}</div>`;
   }).join('');
   const sites = def.recruitAt.map((s) => `<svg class="art" width="15" height="15" viewBox="-24 -24 48 48"><use href="#s-${s}" x="-24" y="-24" width="48" height="48"/></svg>`).join('');

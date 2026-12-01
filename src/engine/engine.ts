@@ -1,15 +1,14 @@
-import { CARDS, EXPLORE_COST, HEALING_COST, WOUND, levelFor, levelStats, reputationModifier } from './content';
+import { CARDS, EXPLORE_COST, HEALING_COST, MAX_CRYSTALS, WOUND, levelFor, levelStats, reputationModifier } from './content';
 import type { EnemyGroup } from './enemies';
 import {
   CHAOS, applyOps, attackerDef, baseDef, blackPayments, canBlock, canDefeat, cumbersomeHere, dropNonWounds, enemyAbilities, enemyAttack,
   paymentOptions, paymentSets, resolutions, rollCrystals, standing,
 } from './effects';
 import { distance, key, neighbors, slotHexes, slotInWedge } from './hex';
-import { SKILL_EFFECTS, UNIT_ABILITIES } from './playable';
 import { Rng } from './rng';
 import { ALTAR_COST, ALTAR_FAME } from './ruins';
 import {
-  BONDS, COMBAT_DEFAULTS, ENEMY, GROUPS, RUIN, SKILL, UNIT, bondsFree, changeReputation, clone, commandFree, commandTokens, createGame,
+  BONDS, COMBAT_DEFAULTS, ENEMY, GROUPS, RUIN, SKILL, UNIT, bondsFree, cardOf, changeReputation, hasSkill, skillEffectOf, unitAbilitiesOf, clone, commandFree, commandTokens, createGame,
   currentPlayerId, dealUnitOffer, drawCards, drawEnemy, emptyCenter, fork, gainCard, isBasic, placeTile, removeUnit, rollDie, rollSource,
   takeFromOffer, terrainCost, upgrade, zeroColors, zeroPool,
 } from './state';
@@ -65,17 +64,42 @@ function isAssault(hex: Hex, p: Player): boolean {
 
 /** A hero next to a fortified site sees its garrison: by day for keeps and towers, always for cities. */
 function revealNearby(state: GameState, p: Player): void {
+  // An Amulet of the Sun shows at night what the day would.
+  const light = state.time === 'day' || p.daySight;
   for (const [q, r] of neighbors(p.q, p.r)) {
     const hex = state.hexes[key(q, r)];
+    if (hex?.ruin && !hex.ruin.revealed && p.daySight) hex.ruin.revealed = true;
     if (!hex?.garrison) continue;
-    if (hex.site === 'city' || (state.time === 'day' && (hex.site === 'keep' || hex.site === 'mageTower'))) {
+    if (hex.site === 'city' || (light && (hex.site === 'keep' || hex.site === 'mageTower'))) {
       hex.garrison.forEach((g) => (g.revealed = true));
+    }
+  }
+  const here = state.hexes[key(p.q, p.r)];
+  if (here?.ruin && !here.ruin.revealed && p.daySight) here.ruin.revealed = true;
+  // Hawk Eyes: by day, the garrisons of fortified sites two spaces away are seen as well.
+  if (state.rules >= 3 && state.time === 'day' && hasSkill(p, HAWK_EYES)) {
+    for (const hex of Object.values(state.hexes)) {
+      if (hex.garrison && distance(p.q, p.r, hex.q, hex.r) === 2 && (hex.site === 'keep' || hex.site === 'mageTower' || hex.site === 'city')) {
+        hex.garrison.forEach((g) => (g.revealed = true));
+      }
     }
   }
 }
 
+const HAWK_EYES = 'wolfhawk-hawk-eyes';
+const FERAL_ALLIES = 'braevalar-feral-allies';
+const FRENZY = 'krang-battle-frenzy';
+const RITUAL = 'krang-shamanic-ritual';
+const DISGUISE = 'krang-arcane-disguise';
+
+/** What exploring costs this hero: 1 less with Feral Allies, and 1 less at night with Hawk Eyes. */
+function exploreCost(state: GameState, p: Player): number {
+  if (state.rules < 3) return EXPLORE_COST;
+  return Math.max(0, EXPLORE_COST - (hasSkill(p, FERAL_ALLIES) ? 1 : 0) - (state.time === 'night' && hasSkill(p, HAWK_EYES) ? 1 : 0));
+}
+
 function exploreTargets(state: GameState, p: Player): [number, number][] {
-  if (state.tileStack.length === 0 || p.movePoints < EXPLORE_COST) return [];
+  if (state.tileStack.length === 0 || p.movePoints < exploreCost(state, p)) return [];
   const out: [number, number][] = [];
   const candidates = new Set<string>();
   for (const slot of Object.keys(state.placedTiles)) {
@@ -126,7 +150,9 @@ function canEnterSite(state: GameState, p: Player, hex: Hex): boolean {
 
 /** A space a hero may come to rest on without a fight: open ground, no enemy, no defended walls, nobody else. */
 function safeSpace(state: GameState, p: Player, hex: Hex): boolean {
-  if (hex.terrain === 'lake' || hex.terrain === 'mountain' || hex.enemy || isAssault(hex, p)) return false;
+  // Lakes and mountains are no place to stop, unless the hero can walk them this turn (Secret Ways, Frost Bridge).
+  const closed = state.rules >= 3 ? terrainCost(state, p, hex.terrain) === null : hex.terrain === 'lake' || hex.terrain === 'mountain';
+  if (closed || hex.enemy || isAssault(hex, p)) return false;
   const occupied = state.players.some((o) => o.id !== p.id && o.q === hex.q && o.r === hex.r);
   return !occupied || sharedSpace(hex);
 }
@@ -176,7 +202,8 @@ function recruitSite(hex: Hex, p: Player): string | null {
 /** Influence available here, counting the one-off Reputation modifier and city Shields. Null: locals refuse to deal. */
 function influenceHere(p: Player, hex: Hex): number | null {
   if (p.interacted) return p.influencePoints;
-  const modifier = reputationModifier(p.reputation);
+  // Arcane Disguise: the hero's Reputation is not looked at this turn.
+  const modifier = p.ignoreReputation ? 0 : reputationModifier(p.reputation);
   if (modifier === null) return null;
   return p.influencePoints + modifier + (hex.site === 'city' ? hex.shields?.[p.id] ?? 0 : 0);
 }
@@ -267,7 +294,7 @@ function cardActions(state: GameState, p: Player): Action[] {
   p.hand.forEach((cardId, handIndex) => {
     if (cardId === WOUND || seen.has(cardId)) return;
     seen.add(cardId);
-    const card = CARDS[cardId];
+    const card = cardOf(state, cardId);
     const type = card.type ?? 'basic';
     const n = sidewaysValue(p, cardId);
     if (phase === null) {
@@ -321,6 +348,15 @@ function cardActions(state: GameState, p: Player): Action[] {
     }
     if (phase === null && p.actionsTaken === 0) actions.push({ type: 'rest', handIndex });
   });
+  // Ambush: the first card that attacks or blocks this turn gives more, whichever comes first.
+  const ambush = p.ambush;
+  if (ambush && phase) {
+    for (const a of actions) {
+      if (a.type !== 'playCard' || a.mode.startsWith('sideways')) continue;
+      const at = a.ops.findIndex((o) => o.op === 'attack' || o.op === 'block');
+      if (at >= 0) a.ops = a.ops.map((o, i) => (i !== at ? o : o.op === 'attack' ? { ...o, n: o.n + ambush.attack } : o.op === 'block' ? { ...o, n: o.n + ambush.block } : o));
+    }
+  }
   // Deadly Aim: the next card that attacks gives 1 more in the Ranged and Siege phase, 2 more in the Attack phase.
   const aim = p.cardAttackBonus;
   if (aim && (phase === 'ranged' || phase === 'attack')) {
@@ -364,13 +400,15 @@ const glorious = (p: Player, u: PlayerUnit): boolean => p.gloryAll || u.banner =
 
 /** What a Unit's Attacks and Blocks gain from Into the Heat, a Banner of Glory, and (once) Leadership. */
 function unitBoosted(state: GameState, p: Player, u: PlayerUnit, ops: Op[]): Op[] {
-  const flat = (state.combat?.unitBonus ?? 0) + (glorious(p, u) ? 1 : 0);
+  // Wolf's Howl, used by a rival, takes 1 off them all.
+  const howl = state.center.howl !== null && state.center.howl !== p.id ? -1 : 0;
+  const flat = (state.combat?.unitBonus ?? 0) + (glorious(p, u) ? 1 : 0) + howl;
   const lead = p.unitBoost;
   if (!flat && !lead) return ops;
   let led = false;
   return ops.map((o) => {
     if (o.op !== 'attack' && o.op !== 'block') return o;
-    let n = o.n + flat;
+    let n = Math.max(0, o.n + flat);
     // Leadership: +3 to a Block, +2 to an Attack, +1 to a Ranged Attack, nothing to a Siege Attack; one of them.
     const extra = !lead || led ? 0 : o.op === 'block' ? lead.block : o.kind === 'melee' ? lead.attack : o.kind === 'ranged' ? lead.ranged : 0;
     if (extra) led = true;
@@ -390,12 +428,12 @@ function unitActions(state: GameState, p: Player): Action[] {
     // Banner of Courage: once a Round, outside combat, its Unit is made ready again.
     if (u.banner === COURAGE && u.spent && !u.bannerUsed && !c && !seen.has(`ready ${sig}`)) {
       seen.add(`ready ${sig}`);
-      actions.push({ type: 'useUnit', unit, ability: UNIT_ABILITIES[u.id].length, ops: [{ op: 'readyUnit', unit }, { op: 'bannerFlip', unit }] });
+      actions.push({ type: 'useUnit', unit, ability: unitAbilitiesOf(state, u.id).length, ops: [{ op: 'readyUnit', unit }, { op: 'bannerFlip', unit }] });
     }
     if (u.spent || u.wounds > 0 || seen.has(sig)) return;
     seen.add(sig);
-    UNIT_ABILITIES[u.id].forEach((ability, index) => {
-      const payments = ability.mana ? paymentSets(state, p, ability.mana) : [[]];
+    unitAbilitiesOf(state, u.id).forEach((ability, index) => {
+      const payments = ability.black ? blackPayments(state, p).map((x) => [x]) : ability.mana ? paymentSets(state, p, ability.mana) : [[]];
       for (const ops of paidResolutions(state, p, payments, (s, sp) => resolutions(s, sp, ability.effect))) {
         if (ops.some((o) => o.op !== 'pay')) actions.push({ type: 'useUnit', unit, ability: index, ops: unitBoosted(state, p, u, ops) });
       }
@@ -405,7 +443,7 @@ function unitActions(state: GameState, p: Player): Action[] {
       for (const target of standing(c)) {
         const e = c.enemies[target];
         if (!enemyAttack(e) || e.noAttack || e.blocked) continue;
-        actions.push({ type: 'useUnit', unit, ability: UNIT_ABILITIES[u.id].length, ops: [{ op: 'enemy', target, noAttack: true }, { op: 'fame', n: 1 }] });
+        actions.push({ type: 'useUnit', unit, ability: unitAbilitiesOf(state, u.id).length, ops: [{ op: 'enemy', target, noAttack: true }, { op: 'fame', n: 1 }] });
       }
     }
   });
@@ -415,8 +453,13 @@ function unitActions(state: GameState, p: Player): Action[] {
 function skillActions(state: GameState, p: Player): Action[] {
   const actions: Action[] = [];
   for (const s of p.skills) {
+    if (s.flipped && !s.usedThisTurn && state.rules >= 3 && !state.combat) {
+      // Two of Krang's Skills can be turned face up again: Shamanic Ritual as the turn's action, Arcane Disguise for a green mana.
+      if (s.id === RITUAL && !p.actionDone && !p.rested && !p.interacted) actions.push({ type: 'useSkill', skill: s.id, ops: [{ op: 'unflip', skill: s.id, action: true }] });
+      if (s.id === DISGUISE) for (const pays of paymentSets(state, p, 'green')) actions.push({ type: 'useSkill', skill: s.id, ops: [...pays.map((payment) => ({ op: 'pay', payment }) as Op), { op: 'unflip', skill: s.id }] });
+    }
     if (s.flipped || s.usedThisTurn) continue;
-    for (const ops of resolutions(state, p, SKILL_EFFECTS[s.id])) {
+    for (const ops of resolutions(state, p, skillEffectOf(state, s.id))) {
       if (ops.length) actions.push({ type: 'useSkill', skill: s.id, ops });
     }
   }
@@ -513,7 +556,12 @@ export function legalActions(state: GameState): Action[] {
       return actions;
     }
     const actions = [...cardActions(state, p), ...unitActions(state, p), ...skillActions(state, p)];
+    // Agility: Move kept for the fight becomes Attack, one for one, or (strong) Ranged Attack, two for one.
+    if (p.agility && c.moveLeft > 0 && c.phase === 'attack') actions.push({ type: 'agility', to: 'melee' });
+    if (p.agility?.ranged && c.moveLeft >= 2 && c.phase === 'ranged') actions.push({ type: 'agility', to: 'ranged' });
     if (c.phase === 'block') {
+      // Diplomacy: Influence kept for the fight becomes Block.
+      if (p.diplomacy && c.influenceLeft > 0) actions.push({ type: 'parley' });
       for (const i of standing(c)) if (canBlock(c, i)) actions.push({ type: 'block', target: i });
       // Move gathered in this phase slows a Cumbersome enemy: 1 off its attack for each point.
       if (p.movePoints > 0) {
@@ -565,6 +613,10 @@ export function legalActions(state: GameState): Action[] {
 
   const here = state.hexes[key(p.q, p.r)];
   actions.push(...interactionActions(state, p, here));
+  // Learning: once this turn, an Advanced Action from the offer for Influence, wherever the hero stands.
+  if (p.learning && p.influencePoints >= p.learning.cost) {
+    state.offers.advanced.forEach((_, index) => actions.push({ type: 'buy', item: 'advancedAction', index, learn: true }));
+  }
   // A turn must use at least one card while the hero still holds a playable one.
   const mayEnd = p.cardsUsed > 0 || !playable;
   if (p.interacted) {
@@ -659,12 +711,14 @@ function startCombat(
 ): void {
   // Combat is the turn's action: unspent Move and Influence are lost.
   const moveLeft = p.movePoints;
+  const influenceLeft = p.influencePoints;
   p.movePoints = p.influencePoints = 0;
   for (const u of p.units) u.damaged = false;
   const vengeance = state.center.vengeance;
   state.combat = {
     ...COMBAT_DEFAULTS(),
     moveLeft,
+    influenceLeft,
     blockPenalty: vengeance !== null && vengeance !== p.id ? 1 : 0,
     playerId: p.id,
     phase: 'ranged',
@@ -896,6 +950,7 @@ function beginTurn(state: GameState): void {
   if (center.exploit?.owner === p.id) center.exploit = null;
   if (center.weather === p.id) center.weather = null;
   if (center.vengeance === p.id) center.vengeance = null;
+  if (center.howl === p.id) center.howl = null;
   if (center.freeze === p.id) {
     center.freeze = null;
     // Source Freeze: a crystal of a basic colour showing in the Source.
@@ -926,6 +981,21 @@ function beginEndOfTurn(state: GameState, p: Player, rng: Rng): void {
   const bent = p.timeBending;
   const again = bent || p.extraTurn;
   if (!bent) p.extraTurn = false;
+  // Steady Tempo goes back on or under the deck (under only if there is a deck to go under).
+  for (const t of p.tempo) {
+    const at = p.playArea.indexOf(t.card);
+    if (at < 0 || (t.where === 'bottom' && p.deck.length === 0)) continue;
+    p.playArea.splice(at, 1);
+    if (t.where === 'top') p.deck.push(t.card); else p.deck.unshift(t.card);
+  }
+  // Crystal Mastery: the crystals spent this turn come back.
+  if (p.crystalsReturn) for (const color of BASIC_COLORS) p.crystals[color] = Math.min(MAX_CRYSTALS, p.crystals[color] + p.spentCrystals[color]);
+  p.tempo = [];
+  p.spentCrystals = zeroColors();
+  p.crystalsReturn = p.stormDice = p.healDraw = p.daySight = p.blackAnytime = p.ignoreReputation = false;
+  p.agility = p.diplomacy = p.learning = p.ambush = null;
+  p.endless = [];
+  p.healFame = 0;
   (bent ? p.hand : p.discard).push(...p.playArea);
   p.playArea = [];
   // Banner of Protection, thrown away: every Wound received this turn is thrown away too.
@@ -1110,6 +1180,13 @@ function endRound(state: GameState, rng: Rng): void {
     .sort((a, b) => state.players[a].fame - state.players[b].fame || previousOrder.indexOf(b) - previousOrder.indexOf(a));
 }
 
+/** A turn spent resting turns Battle Frenzy face up again. */
+function calm(state: GameState, p: Player): void {
+  if (state.rules < 3) return;
+  const frenzy = p.skills.find((k) => k.id === FRENZY);
+  if (frenzy) frenzy.flipped = false;
+}
+
 // ---------------------------------------------------------------- applying actions
 
 export interface ApplyResult {
@@ -1118,7 +1195,7 @@ export interface ApplyResult {
   irreversible: boolean;
 }
 
-const RANDOM_OPS = new Set(['draw', 'rollWound', 'rollCrystals', 'dieCrystal', 'woundDraw', 'takeOffer', 'undiscardRandom', 'healingRitual']);
+const RANDOM_OPS = new Set(['draw', 'rollWound', 'rollCrystals', 'dieCrystal', 'woundDraw', 'takeOffer', 'undiscardRandom', 'healingRitual', 'manaStorm', 'rollWounds']);
 
 /**
  * Carry out an action. It is checked against the rules first, unless the caller vouches for it (`trusted`): the
@@ -1223,6 +1300,12 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
         if (p.sidewaysBoost.noDiceValue && p.diceUsed === 0) p.diceLocked = true;
         p.sidewaysBoost = null;
       }
+      // A Ring thrown away pays 1 Fame for each Spell of its colour cast afterwards, from hand or from the offer.
+      {
+        const cast = [cardId, ...action.ops.flatMap((o) => (o.op === 'using' && o.kind === 'spell' ? [o.id] : []))];
+        for (const id of cast) if (CARDS[id].type === 'spell' && CARDS[id].color && p.endless.includes(CARDS[id].color!)) p.fame++;
+      }
+      if (p.ambush && c && !sideways && action.ops.some((o) => o.op === 'attack' || o.op === 'block')) p.ambush = null;
       // Deadly Aim is spent on the first card that attacks.
       if (p.cardAttackBonus && c && action.ops.some((o) => o.op === 'attack')) p.cardAttackBonus = null;
       // Tirelessness: a later card that gives Move gives 1 more.
@@ -1253,7 +1336,7 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
       if (fights && glorious(p, u)) p.fame++;
       if (c) c.unitsInvolved = true;
       applyOps(state, p, action.ops);
-      if (UNIT_ABILITIES[u.id][action.ability]?.woundsSelf) u.wounds = 1;
+      if (unitAbilitiesOf(state, u.id)[action.ability]?.woundsSelf) u.wounds = 1;
       p.actionsTaken++;
       irreversible = action.ops.some((o) => RANDOM_OPS.has(o.op));
       break;
@@ -1262,17 +1345,25 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
       const s = p.skills.find((x) => x.id === action.skill)!;
       // Master of Chaos turned a step for nothing: the Skill itself is still to use.
       const idleTurn = s.id === CHAOS && action.ops.length === 1;
-      if (SKILL[s.id].frequency !== 'turn') s.flipped = true;
+      // (A Skill being turned face up again is not being used.)
+      const turnedBack = action.ops.some((o) => o.op === 'unflip');
+      if (SKILL[s.id].frequency !== 'turn' && !turnedBack) s.flipped = true;
       if (!idleTurn) s.usedThisTurn = true;
       if (s.id === CHAOS) s.idle = false;
       applyOps(state, p, action.ops);
       irreversible = action.ops.some((o) => RANDOM_OPS.has(o.op));
       break;
     }
-    case 'healUnit':
-      p.healPoints -= UNIT[p.units[action.unit].id].level;
+    case 'healUnit': {
+      const cost = UNIT[p.units[action.unit].id].level;
+      p.healPoints -= cost;
       p.units[action.unit].wounds--;
+      // Golden Grail: Fame for each point of its Healing spent.
+      const famed = Math.min(cost, p.healFame);
+      p.fame += famed;
+      p.healFame -= famed;
       break;
+    }
     case 'rest':
       // Standard Rest: one non-Wound card goes, and the Wounds in hand with it.
       p.discard.push(...p.hand.splice(action.handIndex, 1));
@@ -1281,10 +1372,12 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
       p.rested = true;
       p.cardsUsed++;
       p.actionsTaken++;
+      calm(state, p);
       break;
     case 'slowRecovery':
       p.hand.splice(p.hand.indexOf(WOUND), 1);
       p.discard.push(WOUND);
+      calm(state, p);
       p.rested = true;
       p.cardsUsed++;
       p.actionsTaken++;
@@ -1330,7 +1423,7 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
       break;
     }
     case 'explore':
-      p.movePoints -= EXPLORE_COST;
+      p.movePoints -= exploreCost(state, p);
       placeTile(state, state.tileStack.pop()!, action.i, action.j, rng);
       p.actionsTaken++;
       irreversible = true;
@@ -1411,6 +1504,12 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
         interact(p, hex, SPELL_COST);
         applyOps(state, p, [action.payment!, ...(action.tax ? [action.tax] : [])].map((payment) => ({ op: 'pay', payment })));
         gainCard(p, takeFromOffer(state, 'spells', action.index!));
+      } else if (action.learn) {
+        // Learning: no dealing with locals, so no Reputation and no end to the hero's movement.
+        p.influencePoints -= p.learning!.cost;
+        (p.learning!.to === 'hand' ? p.hand : p.discard).push(takeFromOffer(state, 'advanced', action.index!));
+        p.learning = null;
+        p.actionsTaken++;
       } else if (action.item === 'advancedAction') {
         interact(p, hex, ADVANCED_ACTION_COST);
         gainCard(p, takeFromOffer(state, 'advanced', action.index!));
@@ -1432,6 +1531,19 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
       applyOps(state, p, [{ op: 'crystal', color: action.color }]);
       p.pendingCrystals--;
       p.crystalChoices.shift();
+      break;
+    case 'agility':
+      if (action.to === 'melee') {
+        c!.points.melee.physical += c!.moveLeft;
+        c!.moveLeft = 0;
+      } else {
+        c!.points.ranged.physical += Math.floor(c!.moveLeft / 2);
+        c!.moveLeft %= 2;
+      }
+      break;
+    case 'parley':
+      c!.points.block[p.diplomacy!] += c!.influenceLeft;
+      c!.influenceLeft = 0;
       break;
     case 'cumber': {
       const e = c!.enemies[action.target];
@@ -1556,11 +1668,13 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
   }
   // Garrisons next to the hero who just acted are turned face up.
   if (state.phase === 'turns') {
-    const hidden = () => JSON.stringify(Object.values(state.hexes).map((h) => h.garrison));
+    const hidden = () => JSON.stringify(Object.values(state.hexes).map((h) => [h.garrison, h.ruin?.revealed]));
     const beforeReveal = hidden();
     revealNearby(state, state.players[p.id]);
     if (hidden() !== beforeReveal) irreversible = true;
   }
+  // Golden Grail draws a card for each Wound healed from hand: cards drawn cannot be put back.
+  if (state.players[p.id].healDraw && state.players[p.id].deck.length < prev.players[p.id].deck.length) irreversible = true;
   return { state, irreversible };
 }
 

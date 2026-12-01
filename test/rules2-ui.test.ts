@@ -25,7 +25,7 @@ function crowded(seed: number, heroes: [string, string], combat: boolean): GameS
     p.puppets = ['fire-mages'];
   });
   const me = s.turnOrder[s.turnIndex];
-  s.center = { exploit: { owner: 1 - me, color: 'red', hit: {} }, weather: 1 - me, freeze: null, vengeance: 1 - me, suppression: { owner: 1 - me, tokens: ['green'] } };
+  s.center = { exploit: { owner: 1 - me, color: 'red', hit: {} }, weather: 1 - me, freeze: null, vengeance: 1 - me, suppression: { owner: 1 - me, tokens: ['green'] }, howl: 1 - me };
   if (combat) {
     s.hexes['1,0'].enemy = 'wolf-riders';
     s.hexes['1,0'].rampaging = 'orc';
