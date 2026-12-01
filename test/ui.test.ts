@@ -177,9 +177,12 @@ describe('UI', () => {
       }
       asked.length = 0;
       document.querySelector<SVGElement>('polygon[data-move]')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-      const walk = asked.find((f) => String(f[f.length - 1].transform) === 'translate(0px, 0px)');
+      const walk = asked.find((f) => f.length === 7 && String(f[f.length - 1].transform).startsWith('translate(0.0px, 0.0px)'));
       expect(walk).toBeDefined();
-      expect(String(walk![0].transform)).not.toBe('translate(0px, 0px)');
+      expect(String(walk![0].transform).startsWith('translate(0.0px, 0.0px)')).toBe(false);
+      // The drawn figure's legs swing as it goes, and dust rises where it set off.
+      expect(asked.filter((f) => f.length === 6 && String(f[1].transform).startsWith('rotate(')).length).toBeGreaterThanOrEqual(2);
+      expect(document.querySelector('#fx .dust')).not.toBeNull();
       // Switched off, nothing moves.
       document.getElementById('anim')!.click();
       expect(document.getElementById('anim')!.textContent).toContain('off');
@@ -198,7 +201,9 @@ describe('UI', () => {
     const ui = await import('../src/ui/main');
     const { THEMES, theme, setTheme } = await import('../src/ui/theme');
     // Two looks today; a folder of your own pictures under art/ adds another when the art is rebuilt.
-    expect(THEMES.map((t) => [t.id, t.layout, t.css])).toEqual([['wesnoth', 'flat', 'storybook'], ['drawn', 'pointy', 'classic']]);
+    expect(THEMES.map((t) => [t.id, t.layout, t.css])).toEqual([['drawn', 'pointy', 'classic'], ['wesnoth', 'flat', 'storybook']]);
+    // With nothing chosen before, the hand-drawn look is the one in use.
+    expect(theme().id).toBe('drawn');
     setTheme('wesnoth');
     ui.startGame([
       { name: 'Sam', hero: 'Goldyx', controller: 'human' },
@@ -320,6 +325,7 @@ describe('UI', () => {
     for (const hero of HEROES) expect(hero in HERO_LOOK, hero).toBe(true);
     // The painted artwork covers everything too: a portrait or an object for every card, a portrait for every
     // Unit, and a portrait and a face for every hero and enemy.
+    (await import('../src/ui/theme')).setTheme('wesnoth');
     const { faceOf, objectOf, portraitOf, groundArt, sitePicture } = await import('../src/ui/painted');
     for (const id of Object.keys(CARDS)) expect(!!portraitOf('card', id) || !!objectOf(id), id).toBe(true);
     for (const u of UNITS) expect(portraitOf('unit', u.id), u.id).not.toBeNull();
@@ -332,7 +338,120 @@ describe('UI', () => {
     expect(termsIn('Ranged Cold Fire Attack 4 against a Fortified enemy')).toEqual(['fortified', 'coldFire', 'ranged', 'attack']);
     expect(kw('Block 3 <now>')).toBe('<span class="kw" data-kw="block">Block</span> 3 &lt;now&gt;');
     // Unusual terms are offered before everyday ones.
-    expect(pickTerms(['move', 'attack', 'swift', 'armor', 'poison'])).toEqual(['swift', 'poison', 'attack', 'armor']);
+    // Every term a tip uses is defined beside it, in the order the text uses them; only past the limit are everyday ones dropped.
+    expect(pickTerms(['move', 'attack', 'swift', 'armor', 'poison', 'swift'])).toEqual(['move', 'attack', 'swift', 'armor', 'poison']);
+    expect(pickTerms(['move', 'attack', 'swift', 'armor', 'poison'], 3)).toEqual(['move', 'swift', 'poison']);
     expect(Object.values(GLOSSARY).every((t) => t.text.length > 20)).toBe(true);
+  });
+  it('lists everything on a map space in a panel when the space is clicked', async () => {
+    const ui = await import('../src/ui/main');
+    ui.startGame([
+      { name: 'Sam', hero: 'Goldyx', controller: 'human' },
+      { name: 'Ann', hero: 'Tovak', controller: 'human' },
+    ], 7, 2);
+    const click = (el: Element | null | undefined) => el!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    // Both players choose a tactic, so that a hero's turn is under way.
+    for (let i = 0; i < 12; i++) {
+      // Some tactics ask for a decision at once; the first choice on offer will do.
+      const next = document.getElementById('ready') ?? (/tactic/i.test(document.querySelector('.turn')?.textContent ?? '') ? document.querySelector('[data-act]') : null);
+      if (!next) break;
+      click(next);
+    }
+    expect(document.querySelector('.hand .card')).not.toBeNull();
+    expect(document.querySelector('.inspect')).toBeNull();
+    // Both heroes stand on the portal. Clicking either of them, or the space, opens the list of what is there.
+    click(document.querySelector('[data-key="hero-0"]'));
+    const panel = () => document.querySelector('.inspect');
+    expect(panel()).not.toBeNull();
+    expect(panel()!.querySelector('.ihead')!.textContent).toContain('portal');
+    const rows = () => [...panel()!.querySelectorAll('.irow')].map((r) => r.textContent!);
+    expect(rows().some((t) => t.includes('Sam') && t.includes('Hero'))).toBe(true);
+    expect(rows().some((t) => t.includes('Ann') && t.includes('Hero'))).toBe(true);
+    expect(rows().some((t) => t.includes('Terrain') || t.includes('Cannot be entered'))).toBe(true);
+    expect(document.querySelector('polygon.hex.sel')).not.toBeNull();
+    // Every line explains itself when pointed at, as the thing on the map does.
+    const heroRow = [...panel()!.querySelectorAll('.irow')].find((r) => r.textContent!.includes('Ann'))!;
+    heroRow.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 10, clientY: 10 }));
+    expect(document.getElementById('tip')!.textContent).toContain('hand limit');
+    // The rules of the space are written out in the panel, and each highlighted word there has its own definition.
+    const word = panel()!.querySelector('.itext .kw');
+    if (word) {
+      word.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 10, clientY: 10 }));
+      expect(document.querySelectorAll('#tip .tipbox.term').length).toBe(1);
+    }
+    // Esc, the cross, or a second click on the space puts it away.
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(panel()).toBeNull();
+
+    // Play cards for Move until there is somewhere to walk to.
+    for (let i = 0; i < 12 && !document.querySelector('polygon.hex[data-move]'); i++) {
+      const cards = [...document.querySelectorAll('.hand .card:not(.dead)')];
+      for (const card of cards) {
+        click(card);
+        const forMove = [...document.querySelectorAll('.choices [data-act]')].find((x) => /Move \d/.test(x.textContent!));
+        if (forMove) { click(forMove); break; }
+        click(document.querySelector('.hand .card.sel'));
+      }
+    }
+    // A space the hero can move to still moves on a plain click; the right button lists it instead.
+    const target = document.querySelector<SVGElement>('polygon.hex[data-move]')!;
+    const where = target.dataset.move!;
+    target.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    expect(panel()).not.toBeNull();
+    expect(panel()!.getAttribute('data-inspect')).toBe(where);
+    const mover = document.querySelector('.turnring')!.closest('[data-key]')!.getAttribute('data-key')!;
+    const name = mover === 'hero-0' ? 'Sam' : 'Ann';
+    const spot = () => document.querySelector(`[data-key="${mover}"]`)!.getAttribute('data-state');
+    const before = spot();
+    // The panel offers the move itself.
+    click(panel()!.querySelector('[data-movehere]'));
+    expect(spot()).not.toBe(before);
+    // The panel stays on that space and now lists the hero who walked there.
+    expect(panel()!.getAttribute('data-inspect')).toBe(where);
+    expect(rows().some((t) => t.includes(name) && t.includes('Hero'))).toBe(true);
+    click(panel()!.querySelector('[data-inspect-close]'));
+    expect(panel()).toBeNull();
+    const next = document.querySelector<SVGElement>('polygon.hex[data-move]');
+    if (next) {
+      const at = spot();
+      click(next);
+      expect(spot()).not.toBe(at);
+      expect(panel()).toBeNull();
+    }
+  });
+  it('shows blows landing: the hero lunges at an enemy, and an enemy at the hero', async () => {
+    const asked: Keyframe[][] = [];
+    (Element.prototype as any).animate = function (frames: Keyframe[]) { asked.push(frames); return {}; };
+    const realRect = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = () => ({ left: 10, top: 10, right: 110, bottom: 50, width: 100, height: 40, x: 10, y: 10, toJSON: () => ({}) });
+    try {
+      const ui = await import('../src/ui/main');
+      (await import('../src/ui/theme')).setTheme('drawn');
+      ui.startTutorial();
+      const click = (el: Element) => el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      const seen = { shield: false, hit: false, swing: false };
+      // Walk the tutorial's fight: challenge, block, attack.
+      for (let i = 0; i < 80; i++) {
+        const next = document.querySelector('[data-tut="next"]');
+        if (next) { if (next.textContent === 'Finish') break; click(next); continue; }
+        const act = document.querySelector('[data-act]') ?? document.querySelector('polygon.hex[data-move]') ?? document.querySelector('.hand .card.spot') ?? document.querySelector('.hand .card:not(.dead)');
+        if (!act) break;
+        const label = act.textContent ?? '';
+        asked.length = 0;
+        document.getElementById('fx')?.replaceChildren();
+        click(act);
+        if (label.startsWith('Block ')) seen.shield = !!document.querySelector('#fx .shieldfx');
+        if (label.startsWith('Attack ')) {
+          seen.hit = !!document.querySelector('#fx .hitfx');
+          // Five frames turning one way and then far the other: whatever the hero holds, swung.
+          seen.swing = asked.some((f) => f.length === 5 && /^rotate\(-?38deg\)$/.test(String(f[1].transform)));
+        }
+        vi.advanceTimersByTime(1800);
+      }
+      expect(seen).toEqual({ shield: true, hit: true, swing: true });
+    } finally {
+      delete (Element.prototype as any).animate;
+      Element.prototype.getBoundingClientRect = realRect;
+    }
   });
 });

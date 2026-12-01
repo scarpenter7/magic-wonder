@@ -27,6 +27,9 @@ export function tip(html: string): string {
 }
 
 const termBox = (key: string): string => `<div class="tipbox term"><b>${GLOSSARY[key].name}</b>${GLOSSARY[key].text}</div>`;
+/** The definitions beside a tip, side by side in as many columns as it takes to keep them on the screen. */
+const termBoxes = (terms: string[]): string =>
+  (terms.length ? `<div class="tipterms c${terms.length <= 4 ? 1 : terms.length <= 10 ? 2 : 3}">${terms.map(termBox).join('')}</div>` : '');
 
 function contentFor(el: Element): string | null {
   const host = el.closest('[data-kw], [data-tip], [data-terms]');
@@ -39,10 +42,10 @@ function contentFor(el: Element): string | null {
     if (!html) return null;
     // Definitions are offered for the terms the panel itself has marked.
     const terms = pickTerms([...html.matchAll(/data-kw="(\w+)"/g)].map((m) => m[1]));
-    return `<div class="tipmain${html.includes('class="face') ? ' bare' : ''}">${html}</div>${terms.length ? `<div class="tipterms">${terms.map(termBox).join('')}</div>` : ''}`;
+    return `<div class="tipmain${html.includes('class="face') ? ' bare' : ''}">${html}</div>${termBoxes(terms)}`;
   }
-  const terms = pickTerms(termsIn(host.textContent ?? '', 12), 4);
-  return terms.length ? `<div class="tipterms">${terms.map(termBox).join('')}</div>` : null;
+  const terms = pickTerms(termsIn(host.textContent ?? '', 12));
+  return terms.length ? termBoxes(terms) : null;
 }
 
 function box(): HTMLElement {
@@ -119,7 +122,9 @@ export function installTips(): void {
     last = { x: e.clientX, y: e.clientY, touch: true };
     // A finger gets tips for things, not for the words on buttons it is about to press.
     const target = e.target as Element;
-    show(target.closest('[data-kw], [data-tip], [data-terms]')?.hasAttribute('data-terms') ? null : target, e.clientX, e.clientY);
+    // Nor for a map space: a tap there opens the panel that lists what is on it.
+    const pressed = target.closest('[data-kw], [data-tip], [data-terms]')?.hasAttribute('data-terms') || !!target.closest('#map [data-hex]');
+    show(pressed ? null : target, e.clientX, e.clientY);
     if (hideTimer) clearTimeout(hideTimer);
     hideTimer = setTimeout(hide, 5000);
   });

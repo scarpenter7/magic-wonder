@@ -16,11 +16,11 @@ export interface Theme {
   css: 'classic' | 'storybook';
 }
 
-/** Every set of painted art is a theme; the drawn look comes after the built-in painted one. */
+/** The hand-drawn look comes first and is what a new player sees; every set of painted art is one more theme. */
 export const THEMES: Theme[] = [
+  { id: 'drawn', name: 'Hand-drawn (original)', set: null, layout: 'pointy', css: 'classic' },
   ...Object.entries(SETS).map(([id, set]): Theme => ({ id, name: set.name, set: id, layout: 'flat', css: 'storybook' })),
 ];
-THEMES.splice(1, 0, { id: 'drawn', name: 'Hand-drawn (original)', set: null, layout: 'pointy', css: 'classic' });
 
 let current: Theme = THEMES[0];
 try {

@@ -74,12 +74,16 @@ export function termsIn(text: string, limit = 6): string[] {
 
 const COMMON = new Set(['attack', 'block', 'armor', 'move', 'influence', 'fame', 'level', 'unit', 'mana', 'crystal', 'token', 'reputation', 'day', 'night', 'round', 'discard']);
 
-/** Which definitions to show beside a panel that marks these terms: the unusual ones first, and only a few everyday ones. */
-export function pickTerms(keys: string[], limit = 4): string[] {
-  const seen = new Set(keys);
-  const rare = KEYS.filter((k) => seen.has(k) && !COMMON.has(k));
-  const common = KEYS.filter((k) => seen.has(k) && COMMON.has(k)).slice(0, rare.length ? 2 : 3);
-  return [...rare, ...common].slice(0, limit);
+/**
+ * Which definitions to show beside a panel that marks these terms: every one of them, in the order the text
+ * uses them. Only past `limit` are any left out, and then the everyday ones go first.
+ */
+export function pickTerms(keys: string[], limit = 15): string[] {
+  const all = [...new Set(keys)].filter((k) => GLOSSARY[k]);
+  if (all.length <= limit) return all;
+  const rare = all.filter((k) => !COMMON.has(k));
+  const keep = new Set([...rare, ...all.filter((k) => COMMON.has(k))].slice(0, limit));
+  return all.filter((k) => keep.has(k));
 }
 
 const escText = (s: string): string => s.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]!);

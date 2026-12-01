@@ -92,7 +92,7 @@ tr.gone { opacity: .4; } .state { color: var(--accent); font-size: 11px; }
 .big .badge.cost { transform: scale(1.5); transform-origin: top left; } .big .badge.lvl { transform: scale(1.5); transform-origin: top right; } .big .badge.arm { transform: scale(1.5); transform-origin: bottom right; bottom: 16px; } .big .sites { transform: scale(1.4); transform-origin: bottom left; bottom: 16px; }
 
 /* tooltips */
-#tip { position: fixed; z-index: 50; display: none; gap: 8px; align-items: flex-start; pointer-events: none; max-width: min(640px, 96vw); filter: drop-shadow(0 8px 18px #000c); }
+#tip { position: fixed; z-index: 50; display: none; gap: 8px; align-items: flex-start; pointer-events: none; max-width: 97vw; filter: drop-shadow(0 8px 18px #000c); }
 #tip.flip { flex-direction: row-reverse; }
 .tipmain, .tipbox, .tipnote { background: #171a22f7; color: var(--ink); border: 1px solid #6a5c3e; border-radius: 9px; padding: 8px 11px; font-size: 12.5px; line-height: 1.38; }
 .tipmain { max-width: 310px; min-width: 150px; } .tipmain.bare { background: none; border: 0; padding: 0; max-width: none; }
@@ -151,3 +151,26 @@ polygon.hex.spot { stroke: #fff; stroke-width: 4; outline: none; } .mapwrap g.sp
 .warn { color: #ffb4a6; border-left: 3px solid #c25340; padding-left: 8px; margin: 8px 0; }
 .lobby .seatname { min-width: 150px; flex: 1; line-height: 1.35; } .lobby #rows .row { padding-right: 10px; }
 .onlinegame .seatrow { justify-content: space-between; margin-top: 4px; } .onlinegame select { font: inherit; font-size: 12.5px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); max-width: 150px; }
+
+/* The panel that lists what is on a map space */
+.inspect { position: absolute; left: 8px; top: 8px; z-index: 5; width: min(270px, calc(100% - 16px)); max-height: calc(100% - 16px); overflow: auto; cursor: default; padding: 8px 10px 9px; background: #1e222bf5; border: 1px solid #6a5c3e; border-radius: 10px; box-shadow: 0 8px 24px #000c; display: flex; flex-direction: column; gap: 6px; }
+.inspect.low { top: auto; bottom: 8px; max-height: 45%; }
+.ihead { display: flex; justify-content: space-between; align-items: center; gap: 8px; } .ihead b { font: 700 16px var(--serif); color: #fff3d6; } .ihead button { padding: 0 7px; line-height: 1.5; }
+.irow { display: flex; gap: 9px; align-items: center; padding: 4px 6px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel2); line-height: 1.25; } .irow:hover { border-color: var(--accent); }
+.irows { display: flex; flex-direction: column; gap: 4px; } .irow svg { flex: none; } .irow small { color: var(--muted); }
+.ipic { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; font-size: 19px; } .ipic.ruin { background: #f1d36a; color: #222; }
+polygon.hex.sel { stroke: #fff; stroke-width: 3.5; stroke-dasharray: none; }
+
+/* Characters in motion: parts turn about their own joints, pieces about their feet */
+#map .in { transform-box: fill-box; transform-origin: 50% 50%; } #map [data-key^="hero-"] > .in { transform-origin: 50% 100%; }
+#map .leg { transform-box: fill-box; transform-origin: 50% 0; } #map .held { transform-box: fill-box; transform-origin: 50% 100%; } #map .wing { transform-box: fill-box; transform-origin: 100% 65%; }
+.dust { width: 20px; height: 9px; border-radius: 50%; background: radial-gradient(ellipse, #efe6ccd9, #efe6cc00 70%); }
+.hitfx svg, .phantom svg { display: block; } .hitfx { filter: drop-shadow(0 0 6px #fff9) drop-shadow(0 2px 4px #000a); } .phantom { filter: drop-shadow(0 3px 6px #000b); }
+.bolt { width: 34px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, transparent, var(--bolt, #fff6cf) 55%, #fff); box-shadow: 0 0 9px 2px var(--bolt, #fff6cf); }
+.shieldfx { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; color: #eaf4ff; background: radial-gradient(circle, #5aa8ffcc, #2f6fd055 65%, transparent 72%); border: 2px solid #cfe6ff; box-shadow: 0 0 14px #5aa8ff; }
+
+/* Definitions beside a tip: all of them, in columns when there are many */
+.tipmain { max-width: 330px; } .tipmain.bare { max-width: none; }
+.tipterms.c2, .tipterms.c3 { display: grid; align-items: start; } .tipterms.c2 { grid-template-columns: repeat(2, 215px); width: auto; } .tipterms.c3 { grid-template-columns: repeat(3, 195px); width: auto; }
+@media (max-width: 700px) { .tipterms.c2, .tipterms.c3 { grid-template-columns: 1fr 1fr; } .tipmain { max-width: none; } }
+.inspect .itext { font-size: 12.5px; line-height: 1.36; margin: -1px 2px 3px; } .inspect .kw { cursor: help; }

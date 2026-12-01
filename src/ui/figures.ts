@@ -80,7 +80,7 @@ function person(L: Look): string {
   if (L.glow) o += `<ellipse cy="-24" rx="17" ry="26" fill="${L.glow}" opacity=".3" stroke="none"/>`;
   if (L.wings) {
     const wing = `<path d="M-5-30Q-21-47-28-25Q-23-28-20-22Q-16-26-13-19Q-10-23-6-18Z" fill="${L.wings}"/><path d="M-6-29Q-18-38-27-26M-7-27Q-15-31-19.5-22.6" fill="none" stroke-width=".5"/>`;
-    o += wing + `<g transform="scale(-1 1)">${wing}</g>`;
+    o += `<g class="wing">${wing}</g><g transform="scale(-1 1)"><g class="wing">${wing}</g></g>`;
   }
   if (L.tail) o += `<path d="M3-9Q15-5 17 2Q12 0 4-3Z" fill="${skin}"/>`;
   if (L.cloak) o += `<path d="M-7.8-31Q-14-16-12.4-1.6Q-6-3.6 0-3.6Q6-3.6 12.4-1.6Q14-16 7.8-31Q0-34-7.8-31Z" fill="${L.cloak}"/>`;
@@ -88,7 +88,7 @@ function person(L: Look): string {
 
   o += `<g transform="scale(${w} 1)">`;
   if (L.robe) o += `<path d="M-6.6-18h13.2L9 0H-9Z" fill="${body}"/><path d="M-8.7-2.2H8.7" stroke="${trim}" stroke-width="1.4"/><path d="M0-18V0" stroke-width=".4" opacity=".5"/>`;
-  else o += `<path d="M-5.7-17.4h4.8L-1.3-2h-4.6ZM.9-17.4h4.8L5.9-2H1.3Z" fill="${legs}"/><path d="M-6.4-3.2h5.4V0h-6.6q0-2.2 1.2-3.2ZM1-3.2h5.4Q7.6-2.2 7.6 0H1Z" fill="#3a2a1c"/>`;
+  else o += `<g class="leg"><path d="M-5.7-17.4h4.8L-1.3-2h-4.6Z" fill="${legs}"/><path d="M-6.4-3.2h5.4V0h-6.6q0-2.2 1.2-3.2Z" fill="#3a2a1c"/></g><g class="leg"><path d="M.9-17.4h4.8L5.9-2H1.3Z" fill="${legs}"/><path d="M1-3.2h5.4Q7.6-2.2 7.6 0H1Z" fill="#3a2a1c"/></g>`;
   o += `<path d="M-7.3-30.6Q0-33.8 7.3-30.6L6.3-16.4H-6.3Z" fill="${body}"/><path d="M-6.4-18.8h12.8v2.4H-6.4Z" fill="${trim}"/><circle cy="-17.6" r="1.1" fill="${GOLD}" stroke-width=".4"/>`;
   o += `<path d="M6.7-30.4q4.1 1.7 4.5 10.4l-2.7.6-2.6-6.5Z" fill="${shade(body, 0.86)}"/><path d="M-6.7-30.4q-4.1 1.7-4.5 10.4l2.7.6 2.6-6.5Z" fill="${shade(body, 0.86)}"/>`;
   o += `<circle cx="9.8" cy="-19.2" r="1.8" fill="${skin}"/><circle cx="-9.8" cy="-19.2" r="1.8" fill="${skin}"/></g>`;
@@ -132,8 +132,9 @@ function person(L: Look): string {
   if (L.circlet) o += `<path d="M-5.2-39.8Q0-42 5.2-39.8" fill="none" stroke="${GOLD}" stroke-width="1.2"/><circle cy="-41" r="1.1" fill="${L.circlet}" stroke-width=".4"/>`;
 
   const off = (w - 1) * 9.8;
-  if (L.right) o += `<g transform="translate(${off.toFixed(1)} 0)">${held(L.right, L)}</g>`;
-  if (L.left) o += `<g transform="scale(-1 1) translate(${off.toFixed(1)} 0)">${held(L.left, L)}</g>`;
+  // Each thing held sits in a group of its own, so that it can be swung.
+  if (L.right) o += `<g transform="translate(${off.toFixed(1)} 0)"><g class="held">${held(L.right, L)}</g></g>`;
+  if (L.left) o += `<g transform="scale(-1 1) translate(${off.toFixed(1)} 0)"><g class="held off">${held(L.left, L)}</g></g>`;
   return o;
 }
 

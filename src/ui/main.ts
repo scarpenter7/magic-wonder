@@ -48,6 +48,8 @@ let replay: { rec: TurnRecord; k: number; paused: boolean; speed: number; saved:
 let replayTimer: ReturnType<typeof setTimeout> | null = null;
 /** The latest action by someone other than the person at the screen, shown under the map. */
 let caption: { pid: number; text: string } | null = null;
+/** The map space whose contents are listed in a panel, as "q,r"; chosen by clicking the space. */
+let inspect: string | null = null;
 /** Whose hand is on screen, so a played card can fly out of it. */
 let handOf: number | null = null;
 /** The guided playthrough, when it is running: which step it has reached. */
@@ -150,6 +152,54 @@ function hexTip(s: GameState, h: Hex): string {
   return `<b class="ttitle">${esc(title)}</b>${out}`;
 }
 
+/**
+ * The panel for one map space: everything on it as a list, one row per thing, so that nothing is hidden behind
+ * whatever stands in front. Each row explains itself when pointed at, like the thing on the map would.
+ */
+function hexPanel(s: GameState, legal: Action[]): string {
+  const h = inspect ? s.hexes[inspect] : undefined;
+  if (!h) return '';
+  const k = `${h.q},${h.r}`;
+  const land = TERRAIN_INFO[h.terrain];
+  const pid = currentPlayerId(s);
+  const cost = pid === null ? null : terrainCost(s, s.players[pid], h.terrain);
+  const pic = (inner: string): string => `<svg class="art" width="40" height="40" viewBox="-38 -38 76 76">${inner}</svg>`;
+  // Under a row, its rules in full. Each highlighted word there can be pointed at for its own meaning.
+  const row = (picture: string, name: string, detail: string, about: string, text = ''): string =>
+    `<div class="irow" ${tip(about)}>${picture}<span><b>${name}</b>${detail ? `<br><small>${detail}</small>` : ''}</span></div>${text ? `<div class="itext">${kw(text)}</div>` : ''}`;
+  const rows: string[] = [];
+  let title = land.name;
+  if (h.site) {
+    title = h.site === 'mine' && h.color ? `${cap(h.color)} crystal mine` : h.site === 'city' && h.color ? `${cap(h.color)} city` : SITE_INFO[h.site].name;
+    const notes = [h.burned ? 'Burned down' : '', h.owner !== undefined ? `Held by ${esc(s.players[h.owner].name)}` : '',
+      ...Object.entries(h.shields ?? {}).filter(([, n]) => n > 0).map(([id, n]) => `${esc(s.players[Number(id)].name)}: ${n} shield${n > 1 ? 's' : ''}`)].filter(Boolean).join(' · ');
+    const more = `${line(kw(SITE_INFO[h.site].text))}${h.site === 'city' && h.color ? line(kw(`${CITY_INFO[h.color]} Its level is ${s.cityLevel}.`)) : ''}${h.burned ? line('<i>Burned to the ground. Nothing more can be done here.</i>') : ''}`;
+    rows.push(row(pic(`${siteFillsSpace(h.site) ? '' : hexArt(h.terrain, h.q, h.r)}${siteArt(h.site, h.color, !!h.burned, h.q, h.r)}`), esc(title), notes || 'Site', `<b class="ttitle">${esc(title)}</b>${more}`,
+      `${SITE_INFO[h.site].text}${h.site === 'city' && h.color ? ` ${CITY_INFO[h.color]} Its level is ${s.cityLevel}.` : ''}`));
+  }
+  rows.push(row(pic(hexArt(h.terrain, h.q, h.r)), esc(land.name), cost === null ? 'Cannot be entered' : `Terrain · ${cost} Move to enter`,
+    `<b class="ttitle">${esc(land.name)}</b>${line(kw(land.text))}${line(cost === null ? 'Cannot be entered.' : kw(`Entering costs ${cost} Move right now.`), 'dim')}`, h.site ? '' : land.text));
+  if (h.ruin) {
+    const token = h.ruin.revealed ? RUIN[h.ruin.token] : null;
+    rows.push(row(`<span class="ipic ruin">${token ? (token.kind === 'altar' ? '✦' : '⚔') : '?'}</span>`, 'Ruins token', !token ? 'Face down' : token.kind === 'altar' ? 'Altar' : `${token.enemies.length} guardians`,
+      `<b class="ttitle">Ruins token</b>${line(kw(ruinText(h)))}`, ruinText(h)));
+  }
+  for (const g of [...(h.enemy ? [{ enemyId: h.enemy, revealed: true }] : []), ...(h.garrison ?? [])]) {
+    const def = ENEMY[g.enemyId];
+    rows.push(g.revealed
+      ? row(tokenPic(g.enemyId, 40), esc(def.name), `${h.enemy === g.enemyId && !h.site ? 'Rampaging · ' : ''}${def.attack ? `Attack ${ELEMENT[def.attack.element]}${def.attack.value}` : 'Summons'} · Armor ${def.armor} · Fame ${def.fame}`, enemyCard(g.enemyId))
+      : row(tokenPic(g.enemyId, 40, false), 'Face-down defender', 'Unknown until revealed', hiddenTip(g.enemyId)));
+  }
+  for (const p of s.players.filter((x) => x.q === h.q && x.r === h.r)) {
+    rows.push(row(heroPortrait(p.hero, HERO_COLOR[p.id], 40), esc(p.name), `Hero · Level ${p.level} · Fame ${p.fame}${p.id === pid ? ' · their turn' : ''}`, heroTip(s, p)));
+  }
+  const move = legal.find((a) => a.type === 'move' && `${a.q},${a.r}` === k);
+  return `<div class="inspect${tutorial ? ' low' : ''}" data-inspect="${k}"><div class="ihead"><b>${esc(title)}</b><button data-inspect-close title="Close (Esc)">✕</button></div>
+    <div class="irows">${rows.join('')}</div>${rows.length === 1 ? '<small class="dim">Nothing else is here.</small>' : ''}
+    ${move ? `<button class="primary" data-movehere>Move here${cost !== null ? ` · ${cost} Move` : ''}</button>` : ''}
+    <small class="dim">Point at a line for details, or at a highlighted word for what it means.</small></div>`;
+}
+
 function heroTip(s: GameState, p: Player): string {
   const own = deckFor(p.hero).filter((c) => !BASIC_DECK.includes(c)).map((c) => CARDS[c].name);
   return `<div class="trow top">${heroStanding(p.hero, HERO_COLOR[p.id], 104)}<div><b class="ttitle">${esc(p.name)}</b><div class="tsub">${esc(p.hero)}${p.controller === 'ai' ? ' · computer player' : ''}</div>
@@ -217,9 +267,9 @@ function wireMap(): void {
   const wrap = document.querySelector<HTMLElement>('.mapwrap');
   if (!wrap) return;
   applyView(true);
-  wrap.addEventListener('wheel', (e) => { e.preventDefault(); zoom(e.deltaY > 0 ? 1.15 : 1 / 1.15, { x: e.clientX, y: e.clientY }); }, { passive: false });
+  wrap.addEventListener('wheel', (e) => { if ((e.target as Element).closest('.inspect')) return; e.preventDefault(); zoom(e.deltaY > 0 ? 1.15 : 1 / 1.15, { x: e.clientX, y: e.clientY }); }, { passive: false });
   let start: { x: number; y: number; cx: number; cy: number } | null = null;
-  wrap.addEventListener('pointerdown', (e) => { if (!(e.target as Element).closest('.mapctl')) { start = { x: e.clientX, y: e.clientY, cx: view.cx, cy: view.cy }; dragged = false; } });
+  wrap.addEventListener('pointerdown', (e) => { if (!(e.target as Element).closest('.mapctl, .inspect, .coach')) { start = { x: e.clientX, y: e.clientY, cx: view.cx, cy: view.cy }; dragged = false; } });
   wrap.addEventListener('pointermove', (e) => {
     if (!start || !(e.buttons & 1) && e.pointerType === 'mouse') { start = null; return; }
     const dx = e.clientX - start.x;
@@ -275,18 +325,19 @@ function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead: numbe
     const [x, y] = px(h.q, h.r);
     const k = `${h.q},${h.r}`;
     const go = interactive && moves.has(k);
-    about.set(k, `${tip(hexTip(s, h))}${go ? ` data-move="${k}"` : ''}`);
-    out += `<polygon class="hex${go ? ' go' : ''}" ${about.get(k)} points="${corners(x, y)}"/>`;
+    about.set(k, `${tip(hexTip(s, h))} data-hex="${k}"${go ? ` data-move="${k}"` : ''}`);
+    out += `<polygon class="hex${go ? ' go' : ''}${inspect === k ? ' sel' : ''}" ${about.get(k)} points="${corners(x, y)}"/>`;
   }
   // From the back of the map to the front, so that trees and towers overlap the spaces behind them.
   for (const h of [...hexes].sort((a, b) => px(a.q, a.r)[1] - px(b.q, b.r)[1])) {
     const [x, y] = px(h.q, h.r);
     const k = `${h.q},${h.r}`;
-    const move = interactive && moves.has(k) ? ` data-move="${k}"` : '';
+    const move = ` data-hex="${k}"${interactive && moves.has(k) ? ` data-move="${k}"` : ''}`;
+    const go = interactive && moves.has(k);
     out += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">`;
     if (h.site) out += `<g ${about.get(k)}>${siteArt(h.site, h.color, !!h.burned, h.q, h.r)}</g>`;
     else if (theme().set) out += `<g pointer-events="none">${growthArt(h.terrain, h.q, h.r)}</g>`;
-    if (h.owner !== undefined) out += `<g transform="translate(${g.shield[0]} ${g.shield[1]})" data-key="own-${k}-${h.owner}" ${tip(`Held by <b>${esc(s.players[h.owner].name)}</b>`)}><g class="in">${shieldMark(HERO_COLOR[h.owner], 5)}</g></g>`;
+    if (h.owner !== undefined) out += `<g transform="translate(${g.shield[0]} ${g.shield[1]})" data-key="own-${k}-${h.owner}" data-hex="${k}" ${tip(`Held by <b>${esc(s.players[h.owner].name)}</b>`)}><g class="in">${shieldMark(HERO_COLOR[h.owner], 5)}</g></g>`;
     const tokens = [...(h.enemy ? [{ enemyId: h.enemy, revealed: true }] : []), ...(h.garrison ?? [])];
     tokens.forEach((g, i) => {
       const r = h.site ? 10 : 13;
@@ -300,7 +351,7 @@ function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead: numbe
       const label = !token ? '?' : token.kind === 'altar' ? 'altar' : `${token.enemies.length} foes`;
       out += `<g transform="translate(0 18)" data-key="ruin-${k}" data-state="${h.ruin.revealed ? 'up' : 'down'}" ${tip(`<b class="ttitle">Ruins token</b>${line(kw(ruinText(h)))}`)}${move}><rect x="-17" y="-7" width="34" height="12" rx="6" fill="${token?.kind === 'altar' ? manaColor(token.color) : '#f1d36a'}" stroke="#0007"/><text y="2.5" style="font-size:8px;font-weight:700;fill:${token?.kind === 'altar' && token.color !== 'white' ? '#fff' : '#222'}">${label}</text></g>`;
     }
-    if (move) {
+    if (go) {
       const cost = terrainCost(s, s.players[pid!], h.terrain);
       out += `<g class="mcost" transform="translate(0 ${g.costY})"><circle r="6"/><text y="2.9">${cost}</text></g>`;
     }
@@ -311,7 +362,7 @@ function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead: numbe
     const here = s.players.filter((o) => o.q === p.q && o.r === p.r);
     const dx = (here.indexOf(p) - (here.length - 1) / 2) * g.heroGap;
     const k = `${p.q},${p.r}`;
-    const move = interactive && moves.has(k) ? ` data-move="${k}"` : '';
+    const move = ` data-hex="${k}"${interactive && moves.has(k) ? ` data-move="${k}"` : ''}`;
     out += `<g transform="translate(${(x + dx).toFixed(1)} ${(y + g.heroY).toFixed(1)})" data-key="hero-${p.id}" data-state="${(x + dx).toFixed(1)},${(y + g.heroY).toFixed(1)}" ${tip(heroTip(s, p))}${move}><g class="in">${p.id === (lead ?? pid) ? `<ellipse class="turnring" cy="${g.ring[0]}" rx="${g.ring[1]}" ry="${g.ring[2]}"/>` : ''}${heroPiece(p.hero, HERO_COLOR[p.id])}</g></g>`;
   });
   return out + '</svg>';
@@ -477,7 +528,7 @@ function draw(): void {
 
   app().innerHTML = `<div class="layout${replay ? ' replaying' : ''}">
     <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}<span class="source" data-kw="source">Source</span><span class="dice">${dice(s)}</span>${chip('map', `${s.tileStack.length} tiles left`, 'explore', '', watch('tiles', s.tileStack.length))}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn">${heroPortrait(p.hero, HERO_COLOR[p.id], 26)} ${prompt}</span>${visualsMenu()}<button id="anim" title="Turn the animations on or off">Animations: ${animationsOn() ? 'on' : 'off'}</button></div>
-    <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}<div class="mapctl"><button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${step ? coach() : ''}</div>
+    <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}<div class="mapctl"><button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, legal)}${step ? coach() : ''}</div>
     <div class="tray">${tray}</div>
     <div class="side">
       <div class="box turnbox"><h2>${prompt}</h2>
@@ -496,7 +547,17 @@ function draw(): void {
   const act = (a: Action) => { perform(a); };
   app().querySelectorAll<HTMLElement>('[data-act]').forEach((el) => (el.onclick = () => act(legal[Number(el.dataset.act)])));
   app().querySelectorAll<HTMLElement>('[data-card]').forEach((el) => (el.onclick = () => { selectedCard = selectedCard === Number(el.dataset.card) ? null : Number(el.dataset.card); render(); }));
-  // A click that ends a drag of the map is not a move.
+  // A click on a space lists what is on it. Where a click means "move here", the right button (or the panel's own
+  // Move button) does the listing instead. A click that ends a drag of the map is neither.
+  const look = (k: string | null) => { inspect = k; render(replay ? null : 350); };
+  app().querySelectorAll<SVGElement>('#map [data-hex]').forEach((el) => {
+    el.onclick = () => { if (!dragged) look(inspect === el.dataset.hex ? null : el.dataset.hex!); };
+    el.oncontextmenu = (e) => { e.preventDefault(); look(el.dataset.hex!); };
+  });
+  const closer = app().querySelector<HTMLElement>('[data-inspect-close]');
+  if (closer) closer.onclick = () => look(null);
+  const mover = app().querySelector<HTMLElement>('[data-movehere]');
+  if (mover) mover.onclick = () => act(legal.find((a) => a.type === 'move' && `${a.q},${a.r}` === inspect)!);
   app().querySelectorAll<SVGElement>('[data-move]').forEach((el) => (el.onclick = () => { if (!dragged) act(legal.find((a) => a.type === 'move' && `${a.q},${a.r}` === el.dataset.move)!); }));
   const explores = legal.filter((a) => a.type === 'explore');
   app().querySelectorAll<SVGElement>('[data-explore]').forEach((el) => (el.onclick = () => { if (!dragged) act(explores[Number(el.dataset.explore)]); }));
@@ -763,6 +824,7 @@ function show(g: Game): void {
   if (aiTimer) clearTimeout(aiTimer);
   if (replayTimer) clearTimeout(replayTimer);
   game = g;
+  inspect = null;
   ais = {};
   viewer = null;
   tutorial = null;
@@ -952,6 +1014,9 @@ function wireOnline(): void {
   const end = document.getElementById('endgame');
   if (end) twice(end, () => leaveOnline(true));
 }
+
+// Esc puts the space panel away.
+if (typeof document !== 'undefined') document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && inspect && game) { inspect = null; render(replay ? null : 350); } });
 
 // Find out whether there is anyone to play with. Until the answer comes, and if it is no, the game is as it always was.
 void connect((globalThis as { claude?: unknown }).claude).then((found) => {
