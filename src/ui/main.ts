@@ -10,7 +10,7 @@ import { TUTORIAL, tutorialGame } from './tutorial';
 import { ELEMENT, actionText, cap, esc, opText, payText } from './text';
 import { installTips, refreshTip, resetTips, tip } from './tooltip';
 import { reachable, type Reach } from './reach';
-import { FAMILIES, LOCK, decisionPath, setView, treeView, type Family, type Leaf } from './choices';
+import { FAMILIES, LOCK, decisionPath, distinct, setView, treeView, type Family, type Leaf } from './choices';
 import { connect } from '../net/platform';
 import { type Entry, type GameInfo, type Net, type Seat } from '../net/protocol';
 import { Session, type Hooks } from '../net/session';
@@ -685,8 +685,9 @@ function draw(): void {
     for (const a of acts) { const key = paid(a).map((pay) => payText(pay, s)).join(' + '); if (!ways.has(key)) ways.set(key, [] as Action[]); ways.get(key)!.push(a); }
     // The shared Source first, then loose tokens, and your own crystals last: the order one would rather spend them in.
     const rank = (list: Action[]): number => Math.max(-1, ...paid(list[0]).map((pay) => ['die', 'stolen', 'blackDie', 'token', 'goldToken', 'blackToken', 'crystal'].indexOf(pay.from)));
-    // Where the mana paid decides the effect (Pure Magic), a payment button would not say what it buys: the steps do.
-    const chips = ways.size > 4 || (ways.size === 1 && ways.has('')) || CARDS[id][mode].kind === 'payFor' ? '' : [...ways].sort((x, y) => rank(x[1]) - rank(y[1])).map(([, list]) => {
+    // Where the mana paid decides the effect (Pure Magic, Crystallize), a payment button would not say what it buys: the steps do.
+    const effect = CARDS[id][mode];
+    const chips = ways.size > 4 || (ways.size === 1 && ways.has('')) || effect.kind === 'payFor' || (effect.kind === 'crystallize' && !effect.free) ? '' : [...ways].sort((x, y) => rank(x[1]) - rank(y[1])).map(([, list]) => {
       const k = zones.push({ card: i, acts: list, mode }) - 1;
       const pays = paid(list[0]);
       return `<button class="paychip" data-zone="${k}" title="Pay with ${esc(pays.map(payWords).join(' and '))}${list.every(fixedOf) ? '. Cannot be undone' : ''}">${pays.map(payIcon).join('<b>+</b>')}${list.every(fixedOf) ? LOCK : ''}</button>`;
@@ -719,7 +720,7 @@ function draw(): void {
   const leaf = (a: Action): Leaf => ({ a, index: legal.indexOf(a), text: describeFor(a, s), path: decisionPath(a, s), fixed: fixedOf(a) });
   pickTargets = [];
   const tree = (acts: Action[], scope: string, heading = '', foldable = false): string => {
-    const view = treeView(acts.map(leaf), picks?.scope === scope ? picks.path : [], heading, pickTargets.length, foldable);
+    const view = treeView(distinct(acts.map(leaf), s), picks?.scope === scope ? picks.path : [], heading, pickTargets.length, foldable);
     view.targets.forEach((path) => pickTargets.push({ scope, path }));
     return view.html;
   };
@@ -790,7 +791,6 @@ function draw(): void {
 
   const act = (a: Action) => { perform(a); };
   app().querySelectorAll<HTMLElement>('[data-act]').forEach((el) => (el.onclick = () => act(legal[Number(el.dataset.act)])));
-  app().querySelectorAll<HTMLElement>('[data-card]').forEach((el) => (el.onclick = () => { selectedCard = selectedCard === Number(el.dataset.card) && !selectedPart ? null : Number(el.dataset.card); selectedPart = null; sideMenu = null; picks = null; render(); }));
   // Buttons that sit on a card act for themselves; the click is not also a click on the card.
   app().querySelectorAll<HTMLElement>('.hand [data-act]').forEach((el) => (el.onclick = (e) => { e.stopPropagation(); act(legal[Number(el.dataset.act)]); }));
   app().querySelectorAll<HTMLElement>('.hand [data-sidemenu]').forEach((el) => (el.onclick = (e) => { if (!(e.target as HTMLElement).closest('button')) e.stopPropagation(); }));

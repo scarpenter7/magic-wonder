@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { CARDS, UNIT, Game, createGame, currentPlayerId, legalActions, type Action, type GameState } from '../src/engine';
-import { decisionPath, itemsOf, setView, treeView, type Leaf } from '../src/ui/choices';
+import { decisionPath, distinct, itemsOf, setView, treeView, type Leaf } from '../src/ui/choices';
 import { actionText } from '../src/ui/text';
 
-const leavesOf = (acts: Action[], all: Action[], s: GameState): Leaf[] => acts.map((a) => ({ a, index: all.indexOf(a), text: actionText(a, s), path: decisionPath(a, s) }));
+const leavesOf = (acts: Action[], all: Action[], s: GameState): Leaf[] => distinct(acts.map((a) => ({ a, index: all.indexOf(a), text: actionText(a, s), path: decisionPath(a, s) })), s);
 
 const plain = (html: string): string => html.replace(/<span class="lock".*?<\/svg><\/span>/g, '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
 
@@ -24,6 +24,13 @@ function explore(leaves: Leaf[], picks: string[] = [], seen = new Set<string>())
   if (buttons.some((b) => !b)) odd.push(`a button with nothing on it at ${at}`);
   if (buttons.some((b) => crumbs.includes(b.toLowerCase()))) odd.push(`a button repeats a step already taken at ${at}`);
   if (buttons.length === 1 && leaves.length > 1) odd.push(`a step with a single answer at ${at}`);
+  // Two buttons that begin with the same answer each carry a second decision along with it.
+  const firsts = view.acts.filter((x) => x.path.length > view.depth).map((x) => x.path[view.depth]);
+  if (new Set(firsts).size !== firsts.length) odd.push(`two decisions on one button at ${at}`);
+  // Ways of paying, side by side, must all pay for the same thing: what one gets is decided before how to pay.
+  const pays = view.acts.filter((x) => x.path[view.depth]?.startsWith('pay '));
+  if (pays.length > 1 && new Set(pays.map((x) => x.path.slice(view.depth + 1).join(' > '))).size > 1) odd.push(`payments for different things side by side at ${at}`);
+  if (pays.length && pays.length < view.acts.length && view.depth > 0) odd.push(`a payment beside an answer of another kind at ${at}`);
   let out = { reached: acts, widest: acts.length + steps.length, views: 1, odd };
   for (const to of steps) {
     const key = to.join('|');
@@ -59,36 +66,47 @@ function ready(seed: number, hero = 'Goldyx'): GameState {
 }
 
 describe('choosing among many actions', () => {
-  it('offers Improvisation a decision at a time: how to play it, what to discard, what for', () => {
+  it('offers Improvisation a decision at a time: what to pay with, what to discard, what for', () => {
     const s = ready(3);
     const pid = currentPlayerId(s)!;
     s.players[pid].hand = ['determination', 'improvisation', 'crystallize', 'stamina', 'promise'];
     s.players[pid].crystals.red = 1;
     const all = legalActions(s);
-    const acts = all.filter((a) => (a.type === 'playCard' || a.type === 'rest') && a.handIndex === 1);
+    const acts = all.filter((a) => a.type === 'playCard' && a.handIndex === 1);
     expect(acts.length).toBeGreaterThan(15);
-    const leaves = leavesOf(acts, all, s);
-    const top = treeView(leaves, [], '<b>Improvisation</b>');
     const buttons = (html: string) => [...html.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map((m) => m[1].replace(/<[^>]+>/g, '').trim());
-    expect(buttons(top.html)).toEqual(['Sideways: Move 1', 'Sideways: Influence 1', 'Basic ▸', 'Strong ▸', 'Rest (discard Improvisation and all Wounds in hand)']);
-    // Basic: which card to discard is asked first, under one word.
-    const basic = treeView(leaves, ['Basic'], '');
+    // The upper half of the card, as a click on it shows it: the half is a step already taken, with nothing
+    // before it to go back to. Which card to discard is asked first, under one word.
+    const leaves = leavesOf(acts.filter((a) => a.type === 'playCard' && a.mode === 'basic'), all, s);
+    const basic = treeView(leaves, [], '<b>Improvisation</b>');
+    expect(basic.html).toContain('<span class="crumbs"><span>Basic</span></span>');
     expect(basic.html).toContain('<span class="ask">Discard</span>');
-    expect(buttons(basic.html)).toEqual(['◂', 'Determination ▸', 'Crystallize ▸', 'Stamina ▸', 'Promise ▸']);
-    // Then what the discard is for; these are the actions themselves.
+    expect(buttons(basic.html)).toEqual(['Determination ▸', 'Crystallize ▸', 'Stamina ▸', 'Promise ▸']);
+    // No button there plays the card: what the discard is for is a decision of its own.
+    expect(basic.acts).toEqual([]);
     const last = treeView(leaves, ['Basic', 'discard Stamina'], '');
     expect(buttons(last.html)).toEqual(['◂', 'Move 3', 'Influence 3']);
     const chosen = all[Number(last.html.match(/data-act="(\d+)"[^>]*>Move 3/)![1])];
     expect(actionText(chosen, s)).toBe('Basic: discard Stamina, Move 3');
     // The back button undoes one decision; a decision that no longer exists is forgotten.
     expect(last.targets[Number(last.html.match(/class="back" data-pick="(\d+)"/)![1])]).toEqual(['Basic']);
-    expect(buttons(treeView(leaves, ['Basic', 'discard Rage'], '').html)).toEqual(buttons(top.html));
+    expect(buttons(treeView(leaves, ['Basic', 'discard Rage'], '').html)).toEqual(buttons(basic.html));
+    // Two decisions stay two steps however few the answers: with one other card but Stamina gone, still a step each.
+    const few = structuredClone(s);
+    few.players[pid].hand = ['improvisation', 'swiftness', 'threaten'];
+    const fewAll = legalActions(few);
+    const fewLeaves = leavesOf(fewAll.filter((a) => a.type === 'playCard' && a.handIndex === 0 && a.mode === 'basic'), fewAll, few);
+    expect(fewLeaves.length).toBe(4);
+    expect(buttons(treeView(fewLeaves, [], '').html)).toEqual(['Swiftness ▸', 'Threaten ▸']);
+    expect(buttons(treeView(fewLeaves, ['Basic', 'discard Threaten'], '').html)).toEqual(['◂', 'Move 3', 'Influence 3']);
     // Every action is still there, and nothing on the way reads oddly.
-    const walked = explore(leaves);
-    expect(sorted(walked.reached)).toEqual(sorted(leaves.map((l) => l.index)));
-    expect(walked.widest).toBeLessThanOrEqual(6);
-    expect(walked.odd).toEqual([]);
-    // One half of the card on its own, as a click on that half shows it: the half is a step already taken.
+    for (const list of [leaves, fewLeaves]) {
+      const walked = explore(list);
+      expect(sorted(walked.reached)).toEqual(sorted(list.map((l) => l.index)));
+      expect(walked.widest).toBeLessThanOrEqual(6);
+      expect(walked.odd).toEqual([]);
+    }
+    // The lower half pays first: one way to pay here, so that step is taken already and the discard is asked.
     const half = leavesOf(acts.filter((a) => a.type === 'playCard' && a.mode === 'strong'), all, s);
     const strong = treeView(half, [], '');
     expect(strong.html).toContain('<span class="crumbs"><span>Strong</span><i>›</i><span>pay red crystal</span></span>');
@@ -115,7 +133,7 @@ describe('choosing among many actions', () => {
     expect(strong.map((l) => l.path)).toContainEqual(['Strong', 'pay gold Source die as blue', 'green crystal']);
     const buttons = (html: string) => [...html.matchAll(/<button(?! class="back")[^>]*>(.*?)<\/button>/g)].map((m) => plain(m[1]).replace(/ ▸$/, ''));
     expect(buttons(treeView(strong, [], '').html)).toEqual(['Blue Source die', 'Gold Source die as blue']);
-    expect(buttons(treeView(strong, ['Strong', 'pay blue Source die'], '').html)).toEqual(['red crystal', 'blue crystal', 'green crystal', 'white crystal']);
+    expect(buttons(treeView(strong, ['Strong', 'pay blue Source die'], '').html)).toEqual(['Red crystal', 'Blue crystal', 'Green crystal', 'White crystal']);
     expect(explore(strong).odd).toEqual([]);
     // Mana Draw's strong effect sets a die: which die is part of the wording too.
     s.players[pid].hand = ['mana-draw', 'march'];

@@ -245,3 +245,6 @@ button.sidetab { position: absolute; right: 4px; top: 4px; display: none; paddin
 /* Putting a card's choices away without playing it, and resting kept apart from the other actions */
 .choices .closex { margin-left: auto; padding: 1px 7px; font-size: 12px; opacity: .8; } .choices .closex:hover { opacity: 1; }
 .actions.rest { margin-top: 6px; }
+
+/* What every answer on offer brings, said once after them */
+.then { font-size: 12.5px; color: var(--muted, #b9b2a3); margin-left: 4px; white-space: nowrap; }

@@ -60,7 +60,12 @@ describe('the cards in hand', () => {
     click(card('improvisation').querySelector('.zone.strong'));
     expect(document.querySelector('.choices .crumbs')!.textContent).toContain('Strong');
     expect(document.querySelector('.choices .ask')!.textContent).toBe('Discard');
-    expect([...document.querySelectorAll('.choices button[data-act]')].map((b) => b.textContent)).toContain('Rage, Move 5');
+    // One decision to a button: first the card to discard, then what to gain for it.
+    expect([...document.querySelectorAll('.choices button:not(.back):not(.closex)')].map((b) => b.textContent!.replace('▸', '').trim())).toEqual(['Rage', 'Promise']);
+    expect(document.querySelector('.choices button[data-act]')).toBeNull();
+    click([...document.querySelectorAll('.choices button.branch')].find((b) => b.textContent!.startsWith('Rage')));
+    expect([...document.querySelectorAll('.choices button[data-act]')].map((b) => b.textContent)).toEqual(['Move 5', 'Influence 5']);
+    expect(document.querySelector('.choices .crumbs')!.textContent).toContain('discard Rage');
     // Only that half's choices are on offer: nothing of the basic effect, of playing it sideways, or of resting.
     expect(document.querySelector('.choices')!.textContent).not.toMatch(/Basic|Sideways|Rest/);
     click(card('improvisation').querySelector('.zone.basic'));
@@ -123,8 +128,8 @@ describe('the cards in hand', () => {
     click(document.querySelector('.choices button.branch'));
     // Then the colour of the crystal: each colour once, and none of them already among the steps taken.
     expect(crumbs()).toEqual(['Strong', 'pay blue Source die']);
-    expect(buttons()).toEqual(['red crystal', 'blue crystal', 'green crystal', 'white crystal']);
-    click([...document.querySelectorAll('.choices button[data-act]')].find((b) => b.textContent === 'green crystal'));
+    expect(buttons()).toEqual(['Red crystal', 'Blue crystal', 'Green crystal', 'White crystal']);
+    click([...document.querySelectorAll('.choices button[data-act]')].find((b) => b.textContent === 'Green crystal'));
     expect(document.querySelector('.choices')).toBeNull();
     expect(kept().players[pid].crystals.green).toBe(1);
     expect(kept().source.filter((d) => d.takenBy !== null).map((d) => d.color)).toEqual(['blue']);

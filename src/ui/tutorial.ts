@@ -116,7 +116,7 @@ export const TUTORIAL: TutorialStep[] = [
   },
   {
     title: 'Attack', card: 'rage', want: plays('rage', 'basic'),
-    text: 'Now you strike. Your Attack must reach the enemy\'s Armor, which is 3. Click the upper half of Rage and choose Attack 2.',
+    text: 'Now you strike. Your Attack must reach the enemy\'s Armor, which is 3. Click the upper half of Rage: in this phase its basic effect is Attack 2.',
   },
   {
     title: 'Units fight too', button: 'Peasants: Attack 2', want: (a) => a.type === 'useUnit' && a.ops.some((o) => o.op === 'attack'),

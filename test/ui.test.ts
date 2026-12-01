@@ -19,13 +19,13 @@ describe('UI', () => {
     let clicks = 0;
     for (let step = 0; step < 3000 && !document.querySelector('#again'); step++) {
       const buttons = [...document.querySelectorAll<HTMLElement>('[data-act], [data-move], [data-explore]')];
-      const cards = [...document.querySelectorAll<HTMLElement>('.card:not(.dead)')];
+      // With little else to do: half a card, its Sideways tab, or a step of a choice that is under way.
+      const cards = [...document.querySelectorAll<HTMLElement>('.hand .zone:not(.none), .hand [data-side], button.branch[data-pick]')];
       const targets = [...buttons, ...(buttons.length < 3 ? cards : [])];
       if (targets.length) {
         targets[rand(targets.length)].dispatchEvent(new MouseEvent('click', { bubbles: true }));
         clicks++;
-      } else if (cards.length) cards[rand(cards.length)].dispatchEvent(new MouseEvent('click', { bubbles: true }));
-      else vi.advanceTimersByTime(400);
+      } else vi.advanceTimersByTime(400);
     }
     expect(clicks).toBeGreaterThan(20);
     expect(document.querySelector('#again')).not.toBeNull();
@@ -108,7 +108,7 @@ describe('UI', () => {
       // A turn can only end once a card has been played, so play one if there is no other way on.
       if (end) end.click();
       else if (mine.length) mine[0].click();
-      else if (card) card.click();
+      else if (card) { card.querySelector<HTMLElement>('.sidetab')!.click(); document.querySelector<HTMLElement>('.sidemenu button')?.click(); }
       else vi.advanceTimersByTime(400);
     }
     expect(replayOf(0).disabled).toBe(false);
@@ -164,16 +164,16 @@ describe('UI', () => {
       // Playing a card for Move: the card flies out of the hand and the Move counter jumps.
       const move = () => document.querySelector<HTMLElement>('[data-watch$="-move"]')!;
       const before = Number(move().dataset.v);
-      document.querySelector<HTMLElement>('.hand .card:not(.dead)')!.click();
-      [...document.querySelectorAll<HTMLElement>('.choices button')].find((b) => b.textContent!.includes('Sideways: Move'))!.click();
+      document.querySelector<HTMLElement>('.hand .card:not(.dead) .sidetab')!.click();
+      [...document.querySelectorAll<HTMLElement>('.sidemenu button')].find((b) => b.textContent!.includes('Move'))!.click();
       expect(Number(move().dataset.v)).toBe(before + 1);
       expect(document.querySelector('#fx .flycard .face')).not.toBeNull();
       expect(document.querySelector('#fx .floater')!.textContent).toBe('+1');
       expect(asked.length).toBeGreaterThan(2);
       // Walking: the piece starts from where it stood and ends in place.
       for (let i = 0; i < 2; i++) {
-        document.querySelector<HTMLElement>('.hand .card:not(.dead)')!.click();
-        [...document.querySelectorAll<HTMLElement>('.choices button')].find((b) => b.textContent!.includes('Sideways: Move'))!.click();
+        document.querySelector<HTMLElement>('.hand .card:not(.dead) .sidetab')!.click();
+        [...document.querySelectorAll<HTMLElement>('.sidemenu button')].find((b) => b.textContent!.includes('Move'))!.click();
       }
       asked.length = 0;
       document.querySelector<SVGElement>('polygon[data-move]')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
@@ -215,8 +215,8 @@ describe('UI', () => {
       else vi.advanceTimersByTime(400);
     }
     // Part-way through a turn: a card has been played.
-    document.querySelector<HTMLElement>('.hand .card:not(.dead)')!.click();
-    [...document.querySelectorAll<HTMLElement>('.choices button')].find((b) => b.textContent!.includes('Sideways: Move'))!.click();
+    document.querySelector<HTMLElement>('.hand .card:not(.dead) .sidetab')!.click();
+    [...document.querySelectorAll<HTMLElement>('.sidemenu button')].find((b) => b.textContent!.includes('Move'))!.click();
     const menu = () => document.querySelector<HTMLSelectElement>('select.visuals')!;
     const painted = (sel: string) => document.querySelectorAll(`#app ${sel} use[href^="#a-"]`).length;
     const snapshot = () => ({
@@ -248,8 +248,8 @@ describe('UI', () => {
 
     // Play on in this look, then switch back: the game carries straight on.
     const step = document.querySelector<SVGElement>('polygon[data-move]');
-    [...document.querySelectorAll<HTMLElement>('.hand .card:not(.dead)')][0].click();
-    [...document.querySelectorAll<HTMLElement>('.choices button')].find((b) => b.textContent!.includes('Sideways: Move'))!.click();
+    document.querySelector<HTMLElement>('.hand .card:not(.dead) .sidetab')!.click();
+    [...document.querySelectorAll<HTMLElement>('.sidemenu button')].find((b) => b.textContent!.includes('Move'))!.click();
     expect(step).toBeNull();
     const later = snapshot();
     expect(later.move).toBe('2');
@@ -298,9 +298,13 @@ describe('UI', () => {
         expect(lit.some((el) => el === offered[0] || el.contains(offered[0])), title).toBe(true);
         offered[0].click();
       } else {
+        // A lit card is played by the half the step names: the one half of it that can be clicked.
         const target = lit.find((el) => el.matches('.card, polygon[data-move]'));
         expect(target, title).toBeDefined();
-        target!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        const halves = target!.matches('.card') ? [...target!.querySelectorAll('.zone:not(.none)')] : [target!];
+        expect(halves.length, title).toBe(1);
+        expect(target!.querySelector('.sidetab'), title).toBeNull();
+        halves[0].dispatchEvent(new MouseEvent('click', { bubbles: true }));
       }
     }
     expect(seen.length).toBe(new Set(TUTORIAL.map((t) => t.title)).size);
@@ -387,10 +391,10 @@ describe('UI', () => {
     for (let i = 0; i < 12 && !document.querySelector('polygon.hex[data-move]'); i++) {
       const cards = [...document.querySelectorAll('.hand .card:not(.dead)')];
       for (const card of cards) {
-        click(card);
-        const forMove = [...document.querySelectorAll('.choices [data-act]')].find((x) => /Move \d/.test(x.textContent!));
+        click(card.querySelector('.sidetab'));
+        const forMove = [...document.querySelectorAll('.sidemenu [data-act]')].find((x) => /Move \d/.test(x.textContent!));
         if (forMove) { click(forMove); break; }
-        click(document.querySelector('.hand .card.sel'));
+        click(card.querySelector('.sidetab'));
       }
     }
     // A space the hero can move to still moves on a plain click; the right button lists it instead.
@@ -434,7 +438,7 @@ describe('UI', () => {
       for (let i = 0; i < 80; i++) {
         const next = document.querySelector('[data-tut="next"]');
         if (next) { if (next.textContent === 'Finish') break; click(next); continue; }
-        const act = document.querySelector('[data-act]') ?? document.querySelector('polygon.hex[data-move]') ?? document.querySelector('.hand .card.spot') ?? document.querySelector('.hand .card:not(.dead)');
+        const act = document.querySelector('[data-act]') ?? document.querySelector('polygon.hex[data-move]') ?? document.querySelector('.hand .card.spot .zone:not(.none)') ?? document.querySelector('.hand .card:not(.dead) .zone:not(.none)');
         if (!act) break;
         const label = act.textContent ?? '';
         asked.length = 0;
@@ -488,10 +492,10 @@ describe('UI', () => {
     const move = () => Number(document.querySelector<HTMLElement>('[data-watch$="-move"]')!.dataset.v);
     for (let i = 0; i < 8 && move() < 4; i++) {
       for (const card of [...document.querySelectorAll('.hand .card:not(.dead)')]) {
-        click(card);
-        const forMove = [...document.querySelectorAll('.choices [data-act]')].find((x) => /Move \d/.test(x.textContent!));
+        click(card.querySelector('.sidetab'));
+        const forMove = [...document.querySelectorAll('.sidemenu [data-act]')].find((x) => /Move \d/.test(x.textContent!));
         if (forMove) { click(forMove); break; }
-        click(document.querySelector('.hand .card.sel'));
+        click(card.querySelector('.sidetab'));
       }
     }
     expect(move()).toBeGreaterThanOrEqual(4);
@@ -537,13 +541,14 @@ describe('UI', () => {
       card = document.querySelector('.hand .card[data-cardid="improvisation"]:not(.dead)');
     }
     expect(card).not.toBeNull();
-    click(card);
-    const buttons = () => [...document.querySelectorAll('.choices button')].map((b) => b.textContent!.trim());
+    // The upper half: the basic effect, and nothing of the rest of the card.
+    click(card!.querySelector('.zone.basic'));
+    const buttons = () => [...document.querySelectorAll('.choices button:not(.closex)')].map((b) => b.textContent!.trim());
     expect(buttons().length).toBeLessThanOrEqual(6);
-    expect(buttons()).toContain('Basic ▸');
-    click([...document.querySelectorAll('.choices button.branch')].find((b) => b.textContent!.startsWith('Basic')));
     expect(document.querySelector('.choices .crumbs')!.textContent).toContain('Basic');
     expect(document.querySelector('.choices .ask')!.textContent).toBe('Discard');
+    // Which card to discard is one decision and what to gain for it another: no button answers both.
+    expect(document.querySelector('.choices button[data-act]')).toBeNull();
     const discards = document.querySelectorAll('.choices button.branch').length;
     expect(discards).toBeGreaterThanOrEqual(2);
     click(document.querySelector('.choices button.branch'));
