@@ -46,7 +46,7 @@ READY = [
         'ironclads': 'a stocky orc bruiser in dented scrap-iron plates with a heavy cleaver raised in plain view',
         'orc-summoners': 'a gaunt orc hedge-shaman in a cracked skull mask raising a bone wand that trails a wisp of purple smoke',
     }, 'Green tokens, the bottom rung (Fame 2 to 4): the first enemies a hero meets, and the easiest to beat. They should look like rabble, not champions.',
-       '--no glowing eyes, magic aura, ornate armour, flames'),
+       '--no glowing eyes, magic aura, ornate armour'),
     ('Enemies: keep garrison', 'enemy', '1:1', ENEMY.format('{}, ordinary and workmanlike, plain well-worn gear, steady watchful look, muted steel and stone colours'), {
         'crossbowmen': 'a keep guard in a padded jack levelling a crossbow in plain view',
         'guardsmen': 'a stout guard in a plain steel cap and mail holding a halberd upright with its blade beside his head',
@@ -70,7 +70,7 @@ READY = [
         'altem-guardsmen': 'a towering royal guardian in white and gold plate holding a huge greatsword upright before him',
         'altem-mages': 'an archmage in white and gold robes raising a staff that crackles with violet fire and frost at once',
     }, 'White tokens, the fourth rung (Fame 7 to 8): the finest troops in the land, far beyond anything in a keep.'),
-    ('Enemies: Draconum', 'enemy', '1:1', 'portrait of {}, a colossal ancient dragon, immense horned head and jaws filling the frame, overwhelming and terrifying, blazing light, head near the top of the frame, simple dark painted backdrop', {
+    ('Enemies: Draconum', 'enemy', '1:1', 'portrait of {}, a colossal ancient dragon, immense horned head and jaws filling the frame, overwhelming and terrifying, brilliant light, head near the top of the frame, simple dark painted backdrop', {
         'swamp-dragon': 'a huge moss-green swamp dragon rising from mire and dripping venom',
         'fire-dragon': 'an enormous red dragon breathing a torrent of fire',
         'ice-dragon': 'an enormous pale blue ice dragon breathing a storm of frost',
@@ -100,7 +100,7 @@ READY = [
         'ice-mages': 'battle mages in blue raising their staffs to throw up walls of ice',
         'amotep-gunners': 'bronze-armoured gunners levelling heavy fire cannons',
         'amotep-freezers': 'frost-armoured soldiers with great ice lances lowered to charge',
-        'catapults': 'a great wooden siege catapult loaded with a burning stone and its crew',
+        'catapults': 'a great wooden siege catapult loaded with a boulder and its crew',
     }, 'Level III, the third rung (8 to 9 Influence): the first Elite Units, clearly a class above the regulars.'),
     ('Units: Altem champions', 'unit', '16:9', '{}, two or three figures, the finest champions of the empire, towering and immaculate, ornate and gleaming, radiating power, brilliant light, wide scene', {
         'altem-mages': 'archmages in white and gold robes raising their staffs to cast one vast spell together',
@@ -112,9 +112,9 @@ READY = [
         'march': 'weary travellers trudging along a muddy country road', 'stamina': 'a weary courier in a worn tunic and boots running up a rough hillside track with a leather satchel',
         'swiftness': 'a cloaked scout on horseback cantering along a country path with a short bow in hand', 'rage': 'an angry foot soldier in a padded jack swinging a plain sword',
         'determination': 'a foot soldier in a kettle helm bracing behind a battered wooden shield', 'tranquility': 'a cloaked wanderer resting under an old oak with pack and walking staff beside him',
-        'promise': 'a cloaked wanderer shaking hands with a village elder outside a thatched cottage', 'threaten': 'a mailed soldier slamming his fist on a table before uneasy villagers in a candlelit tavern',
+        'promise': 'a cloaked wanderer shaking hands with a village elder outside a thatched cottage', 'threaten': 'a mailed soldier slamming his fist on a table before uneasy villagers in a tavern',
         'crystallize': 'a weathered hand in a leather bracer holding a small rough crystal with a faint glow', 'mana-draw': 'a cloaked wanderer cupping a faint trickle of light from an old stone well',
-        'concentration': 'a young robed apprentice frowning in concentration over a single candle flame in a stone study', 'improvisation': 'a ragged rogue fighting with a chair leg and a pot lid in a tavern brawl',
+        'concentration': 'a young robed apprentice frowning in concentration over an open book in a stone study', 'improvisation': 'a ragged rogue fighting with a chair leg and a pot lid in a tavern brawl',
         'wound': 'a bloodied linen bandage and a broken sword on a rough wooden table',
     }, 'The bottom rung: the cards every hero starts with. Plain effort by ordinary means, with nothing spectacular in the picture.',
        '--no modern clothing, sportswear, lightning, explosions, magic aura, ornate armour'),
@@ -130,7 +130,7 @@ READY = [
         'blood-ritual': 'an altar with a chalice of red liquid', 'decompose': 'a spellbook crumbling into motes of light', 'ice-bolt': 'a spear of ice flying through the air',
         'ice-shield': 'a shield of ice blocking a blow', 'frost-bridge': 'a bridge of ice forming across a lake', 'pure-magic': 'four streams of red blue green and white magic',
         'steady-tempo': "a soldier marching to a drummer's beat", 'crystal-mastery': 'a mage juggling crystals of many colours', 'swift-bolt': 'an arrow of white light',
-        'agility': 'a duelist leaping between enemies', 'song-of-wind': 'a bard playing a harp as wind lifts travellers', 'heroic-tale': 'a storyteller by a campfire with the ghosts of heroes above',
+        'agility': 'a duelist leaping between enemies', 'song-of-wind': 'a bard playing a harp as wind lifts travellers', 'heroic-tale': 'a storyteller on a village green at dusk with the ghosts of heroes above',
         'diplomacy': 'envoys feasting together under banners', 'mana-storm': 'a storm cloud raining crystals', 'learning': 'a scholar studying tomes in a library',
         'crushing-bolt': 'a boulder wreathed in green magic smashing a wall', 'refreshing-walk': 'a cloaked wanderer on a forest path as green light mends his wounds', 'path-finding': 'a cloaked ranger reading a parchment map at a mountain pass',
         'regeneration': 'wounds closing under green light', 'in-need': 'a healer rushing to a fallen soldier', 'ambush': 'archers hidden in undergrowth above a road',
@@ -142,7 +142,7 @@ READY = [
         'restoration': 'a healing light over a wounded army',
     }, 'The top rung. The prompts are kept lean here too: the Spell itself is the spectacle, lit by its own magic.'),
     ('Artifact cards', 'card', '16:9', ARTIFACT, {
-        'ruby-ring': 'a gold ring with a blazing ruby', 'sapphire-ring': 'a silver ring with a deep sapphire', 'diamond-ring': 'a platinum ring with a brilliant diamond',
+        'ruby-ring': 'a gold ring set with a deep red ruby', 'sapphire-ring': 'a silver ring with a deep sapphire', 'diamond-ring': 'a platinum ring with a brilliant diamond',
         'emerald-ring': 'a gold ring with a bright emerald', 'horn-of-wrath': 'an ancient carved war horn glowing red', 'golden-grail': 'a golden grail overflowing with light',
         'endless-bag-of-gold': 'a leather bag spilling gold coins', 'endless-gem-pouch': 'a velvet pouch spilling coloured gems', 'amulet-of-the-sun': 'a shining golden sun amulet',
         'amulet-of-darkness': 'a black moon amulet with a violet glow',
@@ -201,18 +201,18 @@ SLOTS = [
         'early-bird': 'a lone hero setting out at first light as a songbird takes flight',
         'rethink': 'a commander sweeping old battle plans off a table to redraw the map',
         'mana-steal': "a thief's gloved hand lifting a glowing crystal from a stone well of magic",
-        'planning': 'a strategist studying a map by candlelight with carved figures',
+        'planning': 'a strategist studying a map set with carved figures',
         'great-start': 'a hero bursting through open gates at a sprint in the morning sun',
         'the-right-moment': 'an archer holding a drawn bow as the last sand falls in an hourglass',
         'from-the-dusk': 'a cloaked hero emerging from twilight shadows at the edge of a forest',
-        'long-night': 'a weary cloaked wanderer by a dying campfire under an endless starry sky',
+        'long-night': 'a weary cloaked wanderer keeping watch under an endless starry sky',
         'mana-search': 'a mage searching by lantern light among glowing crystals in the dark',
         'midnight-meditation': 'a monk meditating beneath a full moon on a mountain ledge',
-        'preparation': 'a warrior sharpening a sword and laying out gear by torchlight',
+        'preparation': 'a warrior sharpening a sword and laying out gear by lantern light',
         'sparing-power': 'a mage sealing glowing energy inside a small iron chest',
     }, 'The first six are the Day tactics in order (1 to 6), the last six the Night tactics.'),
     ('Mana', 'mana', '1:1', 'a single {}, game icon, centred, simple dark painted backdrop', {
-        'red': 'faceted crystal glowing fiery red', 'blue': 'faceted crystal glowing icy blue', 'green': 'faceted crystal glowing leaf green',
+        'red': 'faceted crystal glowing deep red', 'blue': 'faceted crystal glowing icy blue', 'green': 'faceted crystal glowing leaf green',
         'white': 'faceted crystal glowing pure white', 'gold': 'faceted crystal glowing sunlit gold', 'black': 'faceted crystal of black glass with a faint violet glow',
     }, 'One picture per colour serves the crystals, the mana tokens and the faces of the Source dice.'),
     ('Day and Night', 'time', '1:1', 'a single {}, game icon, centred, simple dark painted backdrop', {
@@ -244,11 +244,11 @@ SLOTS = [
         'sea': 'open sea with gentle waves',
     }, 'The first two stand where a countryside or core map tile may still be laid; the sea lies beyond the coast.'),
     ('Site scenes', 'scene', '16:9', SCENE, {
-        'portal': 'a hero stepping out of a blazing magic portal among standing stones', 'village': 'villagers greeting a hero in a thatched village square',
-        'monastery': 'robed monks in a candlelit monastery cloister', 'glade': 'a hero resting in a glowing magical glade at dusk',
+        'portal': 'a hero stepping out of a glowing magic portal among standing stones', 'village': 'villagers greeting a hero in a thatched village square',
+        'monastery': 'robed monks in a quiet monastery cloister', 'glade': 'a hero resting in a glowing magical glade at dusk',
         'mine': 'miners prying glowing crystals from a tunnel wall', 'keep': 'soldiers manning the battlements of a stone keep',
         'mageTower': "the cluttered study at the top of a wizard's tower crackling with magic", 'den': 'glowing eyes in the dark mouth of a monster den',
-        'spawningGrounds': 'monstrous eggs hatching in a steaming rocky hollow', 'dungeon': 'a torchlit dungeon corridor with a shadow looming ahead',
+        'spawningGrounds': 'monstrous eggs hatching in a steaming rocky hollow', 'dungeon': 'a dungeon corridor lit by a shaft of pale light with a shadow looming ahead',
         'tomb': 'a dragon coiled around a sarcophagus in a vast tomb', 'ruins': 'a hero exploring moonlit ancient ruins with a glowing altar',
         'city': 'a hero entering the grand gates of a fantasy city under banners',
         'orc': 'an orc warband blocking a mountain road', 'draconum': 'a dragon circling above a scorched hillside',
@@ -257,7 +257,7 @@ SLOTS = [
     ('Screens', 'screen', '16:9', '{}, wide establishing scene', {
         'title': 'a lone hero on a cliff overlooking a vast fantasy realm with a distant walled city and a glowing portal at dawn',
         'map-day': 'top-down view of an aged wooden map table lit by warm daylight with an empty centre',
-        'map-night': 'top-down view of an aged wooden map table under cold blue moonlight with candle glow at the edges and an empty centre',
+        'map-night': 'top-down view of an aged wooden map table under cold blue moonlight with an empty centre',
         'combat': 'a dusty battlefield clearing under dramatic clouds with torn banners at the edges and an empty centre',
         'victory': 'a triumphant hero raising a banner on city walls at sunrise as crowds cheer',
     }, 'Backdrops: the setup screen, the table under the map by day and by night, a fight, and the winner\'s screen.'),
@@ -275,7 +275,7 @@ SKILLS = {
         'Dark Fire Magic': 'a red crystal burning with black and crimson flame in an open hand',
         'Power of Pain': 'a bleeding clenched fist glowing with red power',
         'Invocation': 'a red-haired blade dancer kneeling in a ritual circle of blood-red runes',
-        'Polarization': 'a crystal split half fiery red and half icy blue',
+        'Polarization': 'a crystal split half glowing red and half pale blue',
         'Motivation': 'a red-haired blade dancer raising her knives with a fierce battle cry',
         'Healing Ritual': 'glowing red hands closing a wound above a ritual bowl',
     },
@@ -331,7 +331,7 @@ SKILLS = {
         'Spirit Guides': 'ghostly ancestor spirits leading an orc shaman along a path',
         'Battle Hardened': 'a scarred orc shaman shrugging off a sword blow',
         'Battle Frenzy': 'an orc shaman roaring in a red battle frenzy',
-        'Shamanic Ritual': 'an orc shaman drumming beside a ritual fire of many colours',
+        'Shamanic Ritual': 'an orc shaman drumming inside a ring of painted standing stones',
         'Regenerate': "an orc's wound sealing under red spirit light",
         'Arcane Disguise': 'an orc shaman hidden behind a glowing illusory human mask',
         'Puppet Master': "an orc shaman's hands working glowing strings above a tiny monster",
@@ -386,6 +386,8 @@ out = ['# Art prompts', '',
        'starts a job for every option in the braces, in the order of the single prompts under it (Fast mode only; the Standard plan',
        'allows ten options a paste, which is how they are grouped here, and the Basic plan four). Without that feature, paste the',
        'single prompts one at a time.', '',
+       '**Fire.** Midjourney likes to light fantasy scenes with flames. Every prompt ends with `--no fire, flames, embers, torches`',
+       'except the ones whose subject is fire (Fireball, the Fire Mages, the Fire Dragon and the like).', '',
        '**Stray lettering or frames.** If a picture comes back with writing, a border or a card frame on it, add',
        '`--no text, letters, frame, border` to the end of that prompt and run it again.', '',
        f'Style line: `{STYLE}`', '',
@@ -406,6 +408,15 @@ out += ['', ', '.join(f'{count(s)} in {t.split(":")[0].lower()}' for t, s, _ in 
         'happens. These need to stay crisp at small sizes and to match each other exactly, which generated pictures do not do well.', '']
 
 STATUS = ['now', 'card', 'place', 'optional']
+# Midjourney lights most fantasy scenes with flames unless told otherwise. Every prompt rules fire out,
+# except these, where fire is what the picture is of.
+NO_FIRE = ['fire', 'flames', 'embers', 'torches']
+FIRE = {('hero', 'Arythea'), ('shield', 'Arythea'),
+        ('enemy', 'fire-mages'), ('enemy', 'fire-golems'), ('enemy', 'fire-dragon'), ('enemy', 'gunners'), ('enemy', 'altem-mages'), ('enemy', 'high-dragon'),
+        ('unit', 'red-cape-monks'), ('unit', 'fire-golems'), ('unit', 'fire-mages'), ('unit', 'amotep-gunners'),
+        ('card', 'fire-bolt'), ('card', 'into-the-heat'), ('card', 'fireball'), ('card', 'flame-wall'), ('card', 'burning-shield'),
+        ('skill', 'arythea-burning-power'), ('skill', 'arythea-hot-swordsmanship'), ('skill', 'arythea-dark-fire-magic'),
+        ('skill', 'tovak-shield-mastery'), ('skill', 'braevalar-elemental-resistance')}
 page = []
 for (title, sections, intro), status in zip(PARTS, STATUS):
     out += [f'## {title}', '', intro, '']
@@ -413,21 +424,27 @@ for (title, sections, intro), status in zip(PARTS, STATUS):
     for section in sections:
         name, group, ar, frame, items = section[:5]
         note = section[5] if len(section) > 5 else ''
-        extra = f' {section[6]}' if len(section) > 6 else ''
-        full = lambda subject: f'{frame.format(subject)}, {STYLE} --ar {ar}{extra}'
+        avoid = section[6][len('--no '):].split(', ') if len(section) > 6 else []
+        def tail(n):
+            no = avoid + ([] if (group, n) in FIRE else NO_FIRE)
+            return f' --ar {ar}' + (f' --no {", ".join(no)}' if no else '')
+        full = lambda subject, n: f'{frame.format(subject)}, {STYLE}{tail(n)}'
         out += [f'### {name}', '', f'Aspect ratio {ar}. Save as `{group}-NAME.png` (JPG and WebP also work).', '']
         if note: out += [note, '']
         names = list(items)
         batches = []
-        for i in range(0, len(names), 10):
-            chunk = names[i:i + 10]
-            batches.append({'files': [f'{group}-{n}' for n in chunk], 'prompt': full('{' + ', '.join(items[n].replace(',', '') for n in chunk) + '}')})
+        # One paste shares one set of parameters, so pictures with fire are batched apart from those without.
+        for t in dict.fromkeys(tail(n) for n in names):
+            same = [n for n in names if tail(n) == t]
+            for i in range(0, len(same), 10):
+                chunk = same[i:i + 10]
+                batches.append({'files': [f'{group}-{n}' for n in chunk], 'prompt': full('{' + ', '.join(items[n].replace(',', '') for n in chunk) + '}', chunk[0])})
         out += [f'Batch prompt{"s" if len(batches) > 1 else ""}:', '']
         for b in batches: out += ['```', b['prompt'], '```', '']
         out += ['Single prompts:', '']
-        for n in names: out += [f'`{group}-{n}.png`', '', '```', full(items[n]), '```', '']
+        for n in names: out += [f'`{group}-{n}.png`', '', '```', full(items[n], n), '```', '']
         page[-1]['sections'].append({'name': name, 'group': group, 'ar': ar, 'note': note.replace('`', ''), 'batches': batches,
-                                     'items': [[f'{group}-{n}', full(items[n])] for n in names]})
+                                     'items': [[f'{group}-{n}', full(items[n], n)] for n in names]})
 
 template = open(os.path.join(os.path.dirname(__file__), 'prompts-page.html')).read()
 open(os.path.join(ROOT, 'docs', 'art-prompts.html'), 'w').write(template.replace('/*DATA*/', json.dumps({'parts': page}).replace('</', '<\\/')))

@@ -17,6 +17,9 @@ starts a job for every option in the braces, in the order of the single prompts 
 allows ten options a paste, which is how they are grouped here, and the Basic plan four). Without that feature, paste the
 single prompts one at a time.
 
+**Fire.** Midjourney likes to light fantasy scenes with flames. Every prompt ends with `--no fire, flames, embers, torches`
+except the ones whose subject is fire (Fireball, the Fire Mages, the Fire Dragon and the like).
+
 **Stray lettering or frames.** If a picture comes back with writing, a border or a card frame on it, add
 `--no text, letters, frame, border` to the end of that prompt and run it again.
 
@@ -75,10 +78,14 @@ The game shows each of these as soon as its file is in your folder and the build
 
 Aspect ratio 1:1. Save as `hero-NAME.png` (JPG and WebP also work).
 
-Batch prompt:
+Batch prompts:
 
 ```
-portrait of {a crimson-cloaked blade dancer woman with flame-red hair holding twin curved knives, a stern knight in blue steel plate armour with a greatsword and a tower shield, a noble green-scaled dragonfolk mage with golden wings and a glowing staff, a silver-haired elf lord in white and gold robes holding a staff of light, a weathered huntress in a grey wolf pelt hood with a spear and a hawk on her arm, a hulking orc shaman with tusks and bone charms holding a skull-topped staff, a broad bearded druid crowned with antlers in a moss-green cloak with a gnarled staff}, seen from the waist up, head near the top of the frame, facing the viewer, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of {a crimson-cloaked blade dancer woman with flame-red hair holding twin curved knives}, seen from the waist up, head near the top of the frame, facing the viewer, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+```
+
+```
+portrait of {a stern knight in blue steel plate armour with a greatsword and a tower shield, a noble green-scaled dragonfolk mage with golden wings and a glowing staff, a silver-haired elf lord in white and gold robes holding a staff of light, a weathered huntress in a grey wolf pelt hood with a spear and a hawk on her arm, a hulking orc shaman with tusks and bone charms holding a skull-topped staff, a broad bearded druid crowned with antlers in a moss-green cloak with a gnarled staff}, seen from the waist up, head near the top of the frame, facing the viewer, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -92,37 +99,37 @@ portrait of a crimson-cloaked blade dancer woman with flame-red hair holding twi
 `hero-Tovak.png`
 
 ```
-portrait of a stern knight in blue steel plate armour with a greatsword and a tower shield, seen from the waist up, head near the top of the frame, facing the viewer, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of a stern knight in blue steel plate armour with a greatsword and a tower shield, seen from the waist up, head near the top of the frame, facing the viewer, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `hero-Goldyx.png`
 
 ```
-portrait of a noble green-scaled dragonfolk mage with golden wings and a glowing staff, seen from the waist up, head near the top of the frame, facing the viewer, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of a noble green-scaled dragonfolk mage with golden wings and a glowing staff, seen from the waist up, head near the top of the frame, facing the viewer, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `hero-Norowas.png`
 
 ```
-portrait of a silver-haired elf lord in white and gold robes holding a staff of light, seen from the waist up, head near the top of the frame, facing the viewer, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of a silver-haired elf lord in white and gold robes holding a staff of light, seen from the waist up, head near the top of the frame, facing the viewer, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `hero-Wolfhawk.png`
 
 ```
-portrait of a weathered huntress in a grey wolf pelt hood with a spear and a hawk on her arm, seen from the waist up, head near the top of the frame, facing the viewer, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of a weathered huntress in a grey wolf pelt hood with a spear and a hawk on her arm, seen from the waist up, head near the top of the frame, facing the viewer, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `hero-Krang.png`
 
 ```
-portrait of a hulking orc shaman with tusks and bone charms holding a skull-topped staff, seen from the waist up, head near the top of the frame, facing the viewer, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of a hulking orc shaman with tusks and bone charms holding a skull-topped staff, seen from the waist up, head near the top of the frame, facing the viewer, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `hero-Braevalar.png`
 
 ```
-portrait of a broad bearded druid crowned with antlers in a moss-green cloak with a gnarled staff, seen from the waist up, head near the top of the frame, facing the viewer, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of a broad bearded druid crowned with antlers in a moss-green cloak with a gnarled staff, seen from the waist up, head near the top of the frame, facing the viewer, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 ### Enemies: marauding orcs
@@ -134,7 +141,7 @@ Green tokens, the bottom rung (Fame 2 to 4): the first enemies a hero meets, and
 Batch prompt:
 
 ```
-portrait of {a scrawny orc scavenger in rags holding up a chipped dagger in plain view, a small grimy goblin tunneller with a worn pick raised over one shoulder and a dim lantern, a frail hunched swamp hag in tattered shawls brandishing a crooked stick, a wiry orc scout on a lean mangy wolf holding a short spear upright, a stocky orc bruiser in dented scrap-iron plates with a heavy cleaver raised in plain view, a gaunt orc hedge-shaman in a cracked skull mask raising a bone wand that trails a wisp of purple smoke}, shabby and underfed, crude patched gear, hunched posture, wary uncertain look, muted earthy colours, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no glowing eyes, magic aura, ornate armour, flames
+portrait of {a scrawny orc scavenger in rags holding up a chipped dagger in plain view, a small grimy goblin tunneller with a worn pick raised over one shoulder and a dim lantern, a frail hunched swamp hag in tattered shawls brandishing a crooked stick, a wiry orc scout on a lean mangy wolf holding a short spear upright, a stocky orc bruiser in dented scrap-iron plates with a heavy cleaver raised in plain view, a gaunt orc hedge-shaman in a cracked skull mask raising a bone wand that trails a wisp of purple smoke}, shabby and underfed, crude patched gear, hunched posture, wary uncertain look, muted earthy colours, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no glowing eyes, magic aura, ornate armour, fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -142,37 +149,37 @@ Single prompts:
 `enemy-prowlers.png`
 
 ```
-portrait of a scrawny orc scavenger in rags holding up a chipped dagger in plain view, shabby and underfed, crude patched gear, hunched posture, wary uncertain look, muted earthy colours, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no glowing eyes, magic aura, ornate armour, flames
+portrait of a scrawny orc scavenger in rags holding up a chipped dagger in plain view, shabby and underfed, crude patched gear, hunched posture, wary uncertain look, muted earthy colours, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no glowing eyes, magic aura, ornate armour, fire, flames, embers, torches
 ```
 
 `enemy-diggers.png`
 
 ```
-portrait of a small grimy goblin tunneller with a worn pick raised over one shoulder and a dim lantern, shabby and underfed, crude patched gear, hunched posture, wary uncertain look, muted earthy colours, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no glowing eyes, magic aura, ornate armour, flames
+portrait of a small grimy goblin tunneller with a worn pick raised over one shoulder and a dim lantern, shabby and underfed, crude patched gear, hunched posture, wary uncertain look, muted earthy colours, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no glowing eyes, magic aura, ornate armour, fire, flames, embers, torches
 ```
 
 `enemy-cursed-hags.png`
 
 ```
-portrait of a frail hunched swamp hag in tattered shawls brandishing a crooked stick, shabby and underfed, crude patched gear, hunched posture, wary uncertain look, muted earthy colours, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no glowing eyes, magic aura, ornate armour, flames
+portrait of a frail hunched swamp hag in tattered shawls brandishing a crooked stick, shabby and underfed, crude patched gear, hunched posture, wary uncertain look, muted earthy colours, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no glowing eyes, magic aura, ornate armour, fire, flames, embers, torches
 ```
 
 `enemy-wolf-riders.png`
 
 ```
-portrait of a wiry orc scout on a lean mangy wolf holding a short spear upright, shabby and underfed, crude patched gear, hunched posture, wary uncertain look, muted earthy colours, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no glowing eyes, magic aura, ornate armour, flames
+portrait of a wiry orc scout on a lean mangy wolf holding a short spear upright, shabby and underfed, crude patched gear, hunched posture, wary uncertain look, muted earthy colours, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no glowing eyes, magic aura, ornate armour, fire, flames, embers, torches
 ```
 
 `enemy-ironclads.png`
 
 ```
-portrait of a stocky orc bruiser in dented scrap-iron plates with a heavy cleaver raised in plain view, shabby and underfed, crude patched gear, hunched posture, wary uncertain look, muted earthy colours, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no glowing eyes, magic aura, ornate armour, flames
+portrait of a stocky orc bruiser in dented scrap-iron plates with a heavy cleaver raised in plain view, shabby and underfed, crude patched gear, hunched posture, wary uncertain look, muted earthy colours, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no glowing eyes, magic aura, ornate armour, fire, flames, embers, torches
 ```
 
 `enemy-orc-summoners.png`
 
 ```
-portrait of a gaunt orc hedge-shaman in a cracked skull mask raising a bone wand that trails a wisp of purple smoke, shabby and underfed, crude patched gear, hunched posture, wary uncertain look, muted earthy colours, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no glowing eyes, magic aura, ornate armour, flames
+portrait of a gaunt orc hedge-shaman in a cracked skull mask raising a bone wand that trails a wisp of purple smoke, shabby and underfed, crude patched gear, hunched posture, wary uncertain look, muted earthy colours, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no glowing eyes, magic aura, ornate armour, fire, flames, embers, torches
 ```
 
 ### Enemies: keep garrison
@@ -184,7 +191,7 @@ Grey tokens, the second rung (Fame 3 to 4): competent everyday soldiers, a step 
 Batch prompt:
 
 ```
-portrait of {a keep guard in a padded jack levelling a crossbow in plain view, a stout guard in a plain steel cap and mail holding a halberd upright with its blade beside his head, a seasoned swordsman in mail with a drawn sword held up and a scarred shield, a squat weathered stone golem with faint amber runes and heavy stone fists raised}, ordinary and workmanlike, plain well-worn gear, steady watchful look, muted steel and stone colours, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no glowing eyes, magic aura, ornate armour
+portrait of {a keep guard in a padded jack levelling a crossbow in plain view, a stout guard in a plain steel cap and mail holding a halberd upright with its blade beside his head, a seasoned swordsman in mail with a drawn sword held up and a scarred shield, a squat weathered stone golem with faint amber runes and heavy stone fists raised}, ordinary and workmanlike, plain well-worn gear, steady watchful look, muted steel and stone colours, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no glowing eyes, magic aura, ornate armour, fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -192,25 +199,25 @@ Single prompts:
 `enemy-crossbowmen.png`
 
 ```
-portrait of a keep guard in a padded jack levelling a crossbow in plain view, ordinary and workmanlike, plain well-worn gear, steady watchful look, muted steel and stone colours, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no glowing eyes, magic aura, ornate armour
+portrait of a keep guard in a padded jack levelling a crossbow in plain view, ordinary and workmanlike, plain well-worn gear, steady watchful look, muted steel and stone colours, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no glowing eyes, magic aura, ornate armour, fire, flames, embers, torches
 ```
 
 `enemy-guardsmen.png`
 
 ```
-portrait of a stout guard in a plain steel cap and mail holding a halberd upright with its blade beside his head, ordinary and workmanlike, plain well-worn gear, steady watchful look, muted steel and stone colours, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no glowing eyes, magic aura, ornate armour
+portrait of a stout guard in a plain steel cap and mail holding a halberd upright with its blade beside his head, ordinary and workmanlike, plain well-worn gear, steady watchful look, muted steel and stone colours, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no glowing eyes, magic aura, ornate armour, fire, flames, embers, torches
 ```
 
 `enemy-swordsmen.png`
 
 ```
-portrait of a seasoned swordsman in mail with a drawn sword held up and a scarred shield, ordinary and workmanlike, plain well-worn gear, steady watchful look, muted steel and stone colours, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no glowing eyes, magic aura, ornate armour
+portrait of a seasoned swordsman in mail with a drawn sword held up and a scarred shield, ordinary and workmanlike, plain well-worn gear, steady watchful look, muted steel and stone colours, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no glowing eyes, magic aura, ornate armour, fire, flames, embers, torches
 ```
 
 `enemy-golems.png`
 
 ```
-portrait of a squat weathered stone golem with faint amber runes and heavy stone fists raised, ordinary and workmanlike, plain well-worn gear, steady watchful look, muted steel and stone colours, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no glowing eyes, magic aura, ornate armour
+portrait of a squat weathered stone golem with faint amber runes and heavy stone fists raised, ordinary and workmanlike, plain well-worn gear, steady watchful look, muted steel and stone colours, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no glowing eyes, magic aura, ornate armour, fire, flames, embers, torches
 ```
 
 ### Enemies: mage tower
@@ -219,10 +226,14 @@ Aspect ratio 1:1. Save as `enemy-NAME.png` (JPG and WebP also work).
 
 Violet tokens, the middle rung (Fame 4 to 5): trained and clearly dangerous, with real magic but held in check.
 
-Batch prompt:
+Batch prompts:
 
 ```
-portrait of {a lean hooded battle monk holding a quarterstaff across his chest, a sly illusionist in violet robes with two faint mirror images and a slender wand raised, a white-bearded mage raising a staff with shards of ice circling its tip, a golem of jagged blue ice with spiked fists raised, a red-robed mage raising a staff with flame coiling around its tip, a golem of cracked black rock with molten veins and burning fists raised}, skilled and dangerous, power held in check, cold confident presence, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of {a lean hooded battle monk holding a quarterstaff across his chest, a sly illusionist in violet robes with two faint mirror images and a slender wand raised, a white-bearded mage raising a staff with shards of ice circling its tip, a golem of jagged blue ice with spiked fists raised}, skilled and dangerous, power held in check, cold confident presence, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+```
+
+```
+portrait of {a red-robed mage raising a staff with flame coiling around its tip, a golem of cracked black rock with molten veins and burning fists raised}, skilled and dangerous, power held in check, cold confident presence, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
 ```
 
 Single prompts:
@@ -230,25 +241,25 @@ Single prompts:
 `enemy-monks.png`
 
 ```
-portrait of a lean hooded battle monk holding a quarterstaff across his chest, skilled and dangerous, power held in check, cold confident presence, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of a lean hooded battle monk holding a quarterstaff across his chest, skilled and dangerous, power held in check, cold confident presence, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `enemy-illusionists.png`
 
 ```
-portrait of a sly illusionist in violet robes with two faint mirror images and a slender wand raised, skilled and dangerous, power held in check, cold confident presence, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of a sly illusionist in violet robes with two faint mirror images and a slender wand raised, skilled and dangerous, power held in check, cold confident presence, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `enemy-ice-mages.png`
 
 ```
-portrait of a white-bearded mage raising a staff with shards of ice circling its tip, skilled and dangerous, power held in check, cold confident presence, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of a white-bearded mage raising a staff with shards of ice circling its tip, skilled and dangerous, power held in check, cold confident presence, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `enemy-ice-golems.png`
 
 ```
-portrait of a golem of jagged blue ice with spiked fists raised, skilled and dangerous, power held in check, cold confident presence, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of a golem of jagged blue ice with spiked fists raised, skilled and dangerous, power held in check, cold confident presence, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `enemy-fire-mages.png`
@@ -272,7 +283,7 @@ Brown tokens, the middle rung beside the mage tower (Fame 4 to 5): frightening s
 Batch prompt:
 
 ```
-portrait of {a heavy-set minotaur holding a notched great axe up in plain view, a crouching winged stone gargoyle with dimly glowing eyes and stone claws raised, a serpent-haired gorgon drawing a bow with the arrow in plain view, a giant pale worm with a ring of teeth bursting from the earth, a snarling werewolf under moonlight with claws bared and raised}, a fearsome lone monster, powerful build, feral snarl, half in shadow, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of {a heavy-set minotaur holding a notched great axe up in plain view, a crouching winged stone gargoyle with dimly glowing eyes and stone claws raised, a serpent-haired gorgon drawing a bow with the arrow in plain view, a giant pale worm with a ring of teeth bursting from the earth, a snarling werewolf under moonlight with claws bared and raised}, a fearsome lone monster, powerful build, feral snarl, half in shadow, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -280,31 +291,31 @@ Single prompts:
 `enemy-minotaur.png`
 
 ```
-portrait of a heavy-set minotaur holding a notched great axe up in plain view, a fearsome lone monster, powerful build, feral snarl, half in shadow, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of a heavy-set minotaur holding a notched great axe up in plain view, a fearsome lone monster, powerful build, feral snarl, half in shadow, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `enemy-gargoyle.png`
 
 ```
-portrait of a crouching winged stone gargoyle with dimly glowing eyes and stone claws raised, a fearsome lone monster, powerful build, feral snarl, half in shadow, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of a crouching winged stone gargoyle with dimly glowing eyes and stone claws raised, a fearsome lone monster, powerful build, feral snarl, half in shadow, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `enemy-medusa.png`
 
 ```
-portrait of a serpent-haired gorgon drawing a bow with the arrow in plain view, a fearsome lone monster, powerful build, feral snarl, half in shadow, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of a serpent-haired gorgon drawing a bow with the arrow in plain view, a fearsome lone monster, powerful build, feral snarl, half in shadow, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `enemy-crypt-worm.png`
 
 ```
-portrait of a giant pale worm with a ring of teeth bursting from the earth, a fearsome lone monster, powerful build, feral snarl, half in shadow, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of a giant pale worm with a ring of teeth bursting from the earth, a fearsome lone monster, powerful build, feral snarl, half in shadow, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `enemy-werewolf.png`
 
 ```
-portrait of a snarling werewolf under moonlight with claws bared and raised, a fearsome lone monster, powerful build, feral snarl, half in shadow, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of a snarling werewolf under moonlight with claws bared and raised, a fearsome lone monster, powerful build, feral snarl, half in shadow, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 ### Enemies: city garrison
@@ -313,10 +324,14 @@ Aspect ratio 1:1. Save as `enemy-NAME.png` (JPG and WebP also work).
 
 White tokens, the fourth rung (Fame 7 to 8): the finest troops in the land, far beyond anything in a keep.
 
-Batch prompt:
+Batch prompts:
 
 ```
-portrait of {an elite soldier in frost-covered plate holding a great ice lance upright in plain view wreathed in freezing mist, an elite soldier in engraved bronze plate shouldering a massive fire cannon in plain view glowing at the muzzle, a towering royal guardian in white and gold plate holding a huge greatsword upright before him, an archmage in white and gold robes raising a staff that crackles with violet fire and frost at once}, an elite imperial champion, towering and immaculate, ornate and gleaming, radiating power, fearless commanding gaze, brilliant rim light, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of {an elite soldier in frost-covered plate holding a great ice lance upright in plain view wreathed in freezing mist, a towering royal guardian in white and gold plate holding a huge greatsword upright before him}, an elite imperial champion, towering and immaculate, ornate and gleaming, radiating power, fearless commanding gaze, brilliant rim light, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+```
+
+```
+portrait of {an elite soldier in engraved bronze plate shouldering a massive fire cannon in plain view glowing at the muzzle, an archmage in white and gold robes raising a staff that crackles with violet fire and frost at once}, an elite imperial champion, towering and immaculate, ornate and gleaming, radiating power, fearless commanding gaze, brilliant rim light, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
 ```
 
 Single prompts:
@@ -324,7 +339,7 @@ Single prompts:
 `enemy-freezers.png`
 
 ```
-portrait of an elite soldier in frost-covered plate holding a great ice lance upright in plain view wreathed in freezing mist, an elite imperial champion, towering and immaculate, ornate and gleaming, radiating power, fearless commanding gaze, brilliant rim light, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of an elite soldier in frost-covered plate holding a great ice lance upright in plain view wreathed in freezing mist, an elite imperial champion, towering and immaculate, ornate and gleaming, radiating power, fearless commanding gaze, brilliant rim light, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `enemy-gunners.png`
@@ -336,7 +351,7 @@ portrait of an elite soldier in engraved bronze plate shouldering a massive fire
 `enemy-altem-guardsmen.png`
 
 ```
-portrait of a towering royal guardian in white and gold plate holding a huge greatsword upright before him, an elite imperial champion, towering and immaculate, ornate and gleaming, radiating power, fearless commanding gaze, brilliant rim light, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of a towering royal guardian in white and gold plate holding a huge greatsword upright before him, an elite imperial champion, towering and immaculate, ornate and gleaming, radiating power, fearless commanding gaze, brilliant rim light, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `enemy-altem-mages.png`
@@ -351,10 +366,14 @@ Aspect ratio 1:1. Save as `enemy-NAME.png` (JPG and WebP also work).
 
 Red tokens, the top rung (Fame 7 to 9): the deadliest things on the map. Nothing else should look this big.
 
-Batch prompt:
+Batch prompts:
 
 ```
-portrait of {a huge moss-green swamp dragon rising from mire and dripping venom, an enormous red dragon breathing a torrent of fire, an enormous pale blue ice dragon breathing a storm of frost, a majestic purple and gold elder dragon crowned with horns and wreathed in fire and frost}, a colossal ancient dragon, immense horned head and jaws filling the frame, overwhelming and terrifying, blazing light, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of {a huge moss-green swamp dragon rising from mire and dripping venom, an enormous pale blue ice dragon breathing a storm of frost}, a colossal ancient dragon, immense horned head and jaws filling the frame, overwhelming and terrifying, brilliant light, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+```
+
+```
+portrait of {an enormous red dragon breathing a torrent of fire, a majestic purple and gold elder dragon crowned with horns and wreathed in fire and frost}, a colossal ancient dragon, immense horned head and jaws filling the frame, overwhelming and terrifying, brilliant light, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
 ```
 
 Single prompts:
@@ -362,25 +381,25 @@ Single prompts:
 `enemy-swamp-dragon.png`
 
 ```
-portrait of a huge moss-green swamp dragon rising from mire and dripping venom, a colossal ancient dragon, immense horned head and jaws filling the frame, overwhelming and terrifying, blazing light, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of a huge moss-green swamp dragon rising from mire and dripping venom, a colossal ancient dragon, immense horned head and jaws filling the frame, overwhelming and terrifying, brilliant light, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `enemy-fire-dragon.png`
 
 ```
-portrait of an enormous red dragon breathing a torrent of fire, a colossal ancient dragon, immense horned head and jaws filling the frame, overwhelming and terrifying, blazing light, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of an enormous red dragon breathing a torrent of fire, a colossal ancient dragon, immense horned head and jaws filling the frame, overwhelming and terrifying, brilliant light, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
 ```
 
 `enemy-ice-dragon.png`
 
 ```
-portrait of an enormous pale blue ice dragon breathing a storm of frost, a colossal ancient dragon, immense horned head and jaws filling the frame, overwhelming and terrifying, blazing light, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of an enormous pale blue ice dragon breathing a storm of frost, a colossal ancient dragon, immense horned head and jaws filling the frame, overwhelming and terrifying, brilliant light, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `enemy-high-dragon.png`
 
 ```
-portrait of a majestic purple and gold elder dragon crowned with horns and wreathed in fire and frost, a colossal ancient dragon, immense horned head and jaws filling the frame, overwhelming and terrifying, blazing light, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+portrait of a majestic purple and gold elder dragon crowned with horns and wreathed in fire and frost, a colossal ancient dragon, immense horned head and jaws filling the frame, overwhelming and terrifying, brilliant light, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
 ```
 
 ### Units: village folk
@@ -392,7 +411,7 @@ Level I, the bottom rung (4, 3 and 5 Influence): whoever a village can spare. Th
 Batch prompt:
 
 ```
-{nervous village farmers gripping pitchforks and a wood axe, gentle village healers carrying herb baskets and small flasks, lean woodsmen in worn green cloaks with hunting bows in hand}, two or three figures, humble untrained common folk, patched homespun clothes, makeshift gear, earnest nervous faces, muted earthy colours, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no plate armour, glowing eyes, magic aura
+{nervous village farmers gripping pitchforks and a wood axe, gentle village healers carrying herb baskets and small flasks, lean woodsmen in worn green cloaks with hunting bows in hand}, two or three figures, humble untrained common folk, patched homespun clothes, makeshift gear, earnest nervous faces, muted earthy colours, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no plate armour, glowing eyes, magic aura, fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -400,19 +419,19 @@ Single prompts:
 `unit-peasants.png`
 
 ```
-nervous village farmers gripping pitchforks and a wood axe, two or three figures, humble untrained common folk, patched homespun clothes, makeshift gear, earnest nervous faces, muted earthy colours, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no plate armour, glowing eyes, magic aura
+nervous village farmers gripping pitchforks and a wood axe, two or three figures, humble untrained common folk, patched homespun clothes, makeshift gear, earnest nervous faces, muted earthy colours, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no plate armour, glowing eyes, magic aura, fire, flames, embers, torches
 ```
 
 `unit-herbalists.png`
 
 ```
-gentle village healers carrying herb baskets and small flasks, two or three figures, humble untrained common folk, patched homespun clothes, makeshift gear, earnest nervous faces, muted earthy colours, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no plate armour, glowing eyes, magic aura
+gentle village healers carrying herb baskets and small flasks, two or three figures, humble untrained common folk, patched homespun clothes, makeshift gear, earnest nervous faces, muted earthy colours, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no plate armour, glowing eyes, magic aura, fire, flames, embers, torches
 ```
 
 `unit-foresters.png`
 
 ```
-lean woodsmen in worn green cloaks with hunting bows in hand, two or three figures, humble untrained common folk, patched homespun clothes, makeshift gear, earnest nervous faces, muted earthy colours, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no plate armour, glowing eyes, magic aura
+lean woodsmen in worn green cloaks with hunting bows in hand, two or three figures, humble untrained common folk, patched homespun clothes, makeshift gear, earnest nervous faces, muted earthy colours, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no plate armour, glowing eyes, magic aura, fire, flames, embers, torches
 ```
 
 ### Units: regular troops
@@ -421,10 +440,14 @@ Aspect ratio 16:9. Save as `unit-NAME.png` (JPG and WebP also work).
 
 Level II, the second rung (5 to 7 Influence): trained soldiers and monks, solid and unremarkable.
 
-Batch prompt:
+Batch prompts:
 
 ```
-{town crossbowmen in red-brown tabards aiming crossbows from a wall, town guardsmen with spears held upright and plain shields, town swordsmen in chain mail with swords drawn, squat stone guardian golems with heavy fists standing at a gate, illusionists in violet robes conjuring small drifting lights, warrior monks in red capes with small flames around their raised fists, warrior monks in pale blue robes holding staffs rimed with frost, fierce monks with heavy maces held ready}, two or three figures, capable but ordinary, plain practical gear, steady and dependable, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+{town crossbowmen in red-brown tabards aiming crossbows from a wall, town guardsmen with spears held upright and plain shields, town swordsmen in chain mail with swords drawn, squat stone guardian golems with heavy fists standing at a gate, illusionists in violet robes conjuring small drifting lights, warrior monks in pale blue robes holding staffs rimed with frost, fierce monks with heavy maces held ready}, two or three figures, capable but ordinary, plain practical gear, steady and dependable, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+```
+
+```
+{warrior monks in red capes with small flames around their raised fists}, two or three figures, capable but ordinary, plain practical gear, steady and dependable, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 Single prompts:
@@ -432,31 +455,31 @@ Single prompts:
 `unit-utem-crossbowmen.png`
 
 ```
-town crossbowmen in red-brown tabards aiming crossbows from a wall, two or three figures, capable but ordinary, plain practical gear, steady and dependable, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+town crossbowmen in red-brown tabards aiming crossbows from a wall, two or three figures, capable but ordinary, plain practical gear, steady and dependable, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `unit-utem-guardsmen.png`
 
 ```
-town guardsmen with spears held upright and plain shields, two or three figures, capable but ordinary, plain practical gear, steady and dependable, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+town guardsmen with spears held upright and plain shields, two or three figures, capable but ordinary, plain practical gear, steady and dependable, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `unit-utem-swordsmen.png`
 
 ```
-town swordsmen in chain mail with swords drawn, two or three figures, capable but ordinary, plain practical gear, steady and dependable, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+town swordsmen in chain mail with swords drawn, two or three figures, capable but ordinary, plain practical gear, steady and dependable, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `unit-guardian-golems.png`
 
 ```
-squat stone guardian golems with heavy fists standing at a gate, two or three figures, capable but ordinary, plain practical gear, steady and dependable, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+squat stone guardian golems with heavy fists standing at a gate, two or three figures, capable but ordinary, plain practical gear, steady and dependable, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `unit-illusionists.png`
 
 ```
-illusionists in violet robes conjuring small drifting lights, two or three figures, capable but ordinary, plain practical gear, steady and dependable, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+illusionists in violet robes conjuring small drifting lights, two or three figures, capable but ordinary, plain practical gear, steady and dependable, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `unit-red-cape-monks.png`
@@ -468,13 +491,13 @@ warrior monks in red capes with small flames around their raised fists, two or t
 `unit-northern-monks.png`
 
 ```
-warrior monks in pale blue robes holding staffs rimed with frost, two or three figures, capable but ordinary, plain practical gear, steady and dependable, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+warrior monks in pale blue robes holding staffs rimed with frost, two or three figures, capable but ordinary, plain practical gear, steady and dependable, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `unit-savage-monks.png`
 
 ```
-fierce monks with heavy maces held ready, two or three figures, capable but ordinary, plain practical gear, steady and dependable, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+fierce monks with heavy maces held ready, two or three figures, capable but ordinary, plain practical gear, steady and dependable, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 ### Units: elite troops
@@ -483,10 +506,14 @@ Aspect ratio 16:9. Save as `unit-NAME.png` (JPG and WebP also work).
 
 Level III, the third rung (8 to 9 Influence): the first Elite Units, clearly a class above the regulars.
 
-Batch prompt:
+Batch prompts:
 
 ```
-{towering fire golems of molten rock with blazing fists raised, towering ice golems of blue crystal with jagged fists raised, battle mages in red hurling great fireballs from their staffs, battle mages in blue raising their staffs to throw up walls of ice, bronze-armoured gunners levelling heavy fire cannons, frost-armoured soldiers with great ice lances lowered to charge, a great wooden siege catapult loaded with a burning stone and its crew}, two or three figures, elite veterans, imposing and battle-hardened, fine heavy gear, formidable, striking light, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+{towering fire golems of molten rock with blazing fists raised, battle mages in red hurling great fireballs from their staffs, bronze-armoured gunners levelling heavy fire cannons}, two or three figures, elite veterans, imposing and battle-hardened, fine heavy gear, formidable, striking light, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+```
+
+```
+{towering ice golems of blue crystal with jagged fists raised, battle mages in blue raising their staffs to throw up walls of ice, frost-armoured soldiers with great ice lances lowered to charge, a great wooden siege catapult loaded with a boulder and its crew}, two or three figures, elite veterans, imposing and battle-hardened, fine heavy gear, formidable, striking light, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -500,7 +527,7 @@ towering fire golems of molten rock with blazing fists raised, two or three figu
 `unit-ice-golems.png`
 
 ```
-towering ice golems of blue crystal with jagged fists raised, two or three figures, elite veterans, imposing and battle-hardened, fine heavy gear, formidable, striking light, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+towering ice golems of blue crystal with jagged fists raised, two or three figures, elite veterans, imposing and battle-hardened, fine heavy gear, formidable, striking light, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `unit-fire-mages.png`
@@ -512,7 +539,7 @@ battle mages in red hurling great fireballs from their staffs, two or three figu
 `unit-ice-mages.png`
 
 ```
-battle mages in blue raising their staffs to throw up walls of ice, two or three figures, elite veterans, imposing and battle-hardened, fine heavy gear, formidable, striking light, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+battle mages in blue raising their staffs to throw up walls of ice, two or three figures, elite veterans, imposing and battle-hardened, fine heavy gear, formidable, striking light, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `unit-amotep-gunners.png`
@@ -524,13 +551,13 @@ bronze-armoured gunners levelling heavy fire cannons, two or three figures, elit
 `unit-amotep-freezers.png`
 
 ```
-frost-armoured soldiers with great ice lances lowered to charge, two or three figures, elite veterans, imposing and battle-hardened, fine heavy gear, formidable, striking light, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+frost-armoured soldiers with great ice lances lowered to charge, two or three figures, elite veterans, imposing and battle-hardened, fine heavy gear, formidable, striking light, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `unit-catapults.png`
 
 ```
-a great wooden siege catapult loaded with a burning stone and its crew, two or three figures, elite veterans, imposing and battle-hardened, fine heavy gear, formidable, striking light, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a great wooden siege catapult loaded with a boulder and its crew, two or three figures, elite veterans, imposing and battle-hardened, fine heavy gear, formidable, striking light, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 ### Units: Altem champions
@@ -542,7 +569,7 @@ Level IV, the top rung (12 and 11 Influence): found only in cities. Nothing a he
 Batch prompt:
 
 ```
-{archmages in white and gold robes raising their staffs to cast one vast spell together, royal guardians in white and gold plate with tower shields locked and greatswords raised}, two or three figures, the finest champions of the empire, towering and immaculate, ornate and gleaming, radiating power, brilliant light, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+{archmages in white and gold robes raising their staffs to cast one vast spell together, royal guardians in white and gold plate with tower shields locked and greatswords raised}, two or three figures, the finest champions of the empire, towering and immaculate, ornate and gleaming, radiating power, brilliant light, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -550,13 +577,13 @@ Single prompts:
 `unit-altem-mages.png`
 
 ```
-archmages in white and gold robes raising their staffs to cast one vast spell together, two or three figures, the finest champions of the empire, towering and immaculate, ornate and gleaming, radiating power, brilliant light, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+archmages in white and gold robes raising their staffs to cast one vast spell together, two or three figures, the finest champions of the empire, towering and immaculate, ornate and gleaming, radiating power, brilliant light, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `unit-altem-guardians.png`
 
 ```
-royal guardians in white and gold plate with tower shields locked and greatswords raised, two or three figures, the finest champions of the empire, towering and immaculate, ornate and gleaming, radiating power, brilliant light, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+royal guardians in white and gold plate with tower shields locked and greatswords raised, two or three figures, the finest champions of the empire, towering and immaculate, ornate and gleaming, radiating power, brilliant light, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 ### Basic Action cards
@@ -568,11 +595,11 @@ The bottom rung: the cards every hero starts with. Plain effort by ordinary mean
 Batch prompts:
 
 ```
-{weary travellers trudging along a muddy country road, a weary courier in a worn tunic and boots running up a rough hillside track with a leather satchel, a cloaked scout on horseback cantering along a country path with a short bow in hand, an angry foot soldier in a padded jack swinging a plain sword, a foot soldier in a kettle helm bracing behind a battered wooden shield, a cloaked wanderer resting under an old oak with pack and walking staff beside him, a cloaked wanderer shaking hands with a village elder outside a thatched cottage, a mailed soldier slamming his fist on a table before uneasy villagers in a candlelit tavern, a weathered hand in a leather bracer holding a small rough crystal with a faint glow, a cloaked wanderer cupping a faint trickle of light from an old stone well}, medieval fantasy world, figures large in the foreground, weathered period clothing, grounded and unglamorous, low hazy natural light, muted earthy colours, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no modern clothing, sportswear, lightning, explosions, magic aura, ornate armour
+{weary travellers trudging along a muddy country road, a weary courier in a worn tunic and boots running up a rough hillside track with a leather satchel, a cloaked scout on horseback cantering along a country path with a short bow in hand, an angry foot soldier in a padded jack swinging a plain sword, a foot soldier in a kettle helm bracing behind a battered wooden shield, a cloaked wanderer resting under an old oak with pack and walking staff beside him, a cloaked wanderer shaking hands with a village elder outside a thatched cottage, a mailed soldier slamming his fist on a table before uneasy villagers in a tavern, a weathered hand in a leather bracer holding a small rough crystal with a faint glow, a cloaked wanderer cupping a faint trickle of light from an old stone well}, medieval fantasy world, figures large in the foreground, weathered period clothing, grounded and unglamorous, low hazy natural light, muted earthy colours, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no modern clothing, sportswear, lightning, explosions, magic aura, ornate armour, fire, flames, embers, torches
 ```
 
 ```
-{a young robed apprentice frowning in concentration over a single candle flame in a stone study, a ragged rogue fighting with a chair leg and a pot lid in a tavern brawl, a bloodied linen bandage and a broken sword on a rough wooden table}, medieval fantasy world, figures large in the foreground, weathered period clothing, grounded and unglamorous, low hazy natural light, muted earthy colours, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no modern clothing, sportswear, lightning, explosions, magic aura, ornate armour
+{a young robed apprentice frowning in concentration over an open book in a stone study, a ragged rogue fighting with a chair leg and a pot lid in a tavern brawl, a bloodied linen bandage and a broken sword on a rough wooden table}, medieval fantasy world, figures large in the foreground, weathered period clothing, grounded and unglamorous, low hazy natural light, muted earthy colours, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no modern clothing, sportswear, lightning, explosions, magic aura, ornate armour, fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -580,79 +607,79 @@ Single prompts:
 `card-march.png`
 
 ```
-weary travellers trudging along a muddy country road, medieval fantasy world, figures large in the foreground, weathered period clothing, grounded and unglamorous, low hazy natural light, muted earthy colours, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no modern clothing, sportswear, lightning, explosions, magic aura, ornate armour
+weary travellers trudging along a muddy country road, medieval fantasy world, figures large in the foreground, weathered period clothing, grounded and unglamorous, low hazy natural light, muted earthy colours, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no modern clothing, sportswear, lightning, explosions, magic aura, ornate armour, fire, flames, embers, torches
 ```
 
 `card-stamina.png`
 
 ```
-a weary courier in a worn tunic and boots running up a rough hillside track with a leather satchel, medieval fantasy world, figures large in the foreground, weathered period clothing, grounded and unglamorous, low hazy natural light, muted earthy colours, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no modern clothing, sportswear, lightning, explosions, magic aura, ornate armour
+a weary courier in a worn tunic and boots running up a rough hillside track with a leather satchel, medieval fantasy world, figures large in the foreground, weathered period clothing, grounded and unglamorous, low hazy natural light, muted earthy colours, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no modern clothing, sportswear, lightning, explosions, magic aura, ornate armour, fire, flames, embers, torches
 ```
 
 `card-swiftness.png`
 
 ```
-a cloaked scout on horseback cantering along a country path with a short bow in hand, medieval fantasy world, figures large in the foreground, weathered period clothing, grounded and unglamorous, low hazy natural light, muted earthy colours, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no modern clothing, sportswear, lightning, explosions, magic aura, ornate armour
+a cloaked scout on horseback cantering along a country path with a short bow in hand, medieval fantasy world, figures large in the foreground, weathered period clothing, grounded and unglamorous, low hazy natural light, muted earthy colours, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no modern clothing, sportswear, lightning, explosions, magic aura, ornate armour, fire, flames, embers, torches
 ```
 
 `card-rage.png`
 
 ```
-an angry foot soldier in a padded jack swinging a plain sword, medieval fantasy world, figures large in the foreground, weathered period clothing, grounded and unglamorous, low hazy natural light, muted earthy colours, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no modern clothing, sportswear, lightning, explosions, magic aura, ornate armour
+an angry foot soldier in a padded jack swinging a plain sword, medieval fantasy world, figures large in the foreground, weathered period clothing, grounded and unglamorous, low hazy natural light, muted earthy colours, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no modern clothing, sportswear, lightning, explosions, magic aura, ornate armour, fire, flames, embers, torches
 ```
 
 `card-determination.png`
 
 ```
-a foot soldier in a kettle helm bracing behind a battered wooden shield, medieval fantasy world, figures large in the foreground, weathered period clothing, grounded and unglamorous, low hazy natural light, muted earthy colours, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no modern clothing, sportswear, lightning, explosions, magic aura, ornate armour
+a foot soldier in a kettle helm bracing behind a battered wooden shield, medieval fantasy world, figures large in the foreground, weathered period clothing, grounded and unglamorous, low hazy natural light, muted earthy colours, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no modern clothing, sportswear, lightning, explosions, magic aura, ornate armour, fire, flames, embers, torches
 ```
 
 `card-tranquility.png`
 
 ```
-a cloaked wanderer resting under an old oak with pack and walking staff beside him, medieval fantasy world, figures large in the foreground, weathered period clothing, grounded and unglamorous, low hazy natural light, muted earthy colours, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no modern clothing, sportswear, lightning, explosions, magic aura, ornate armour
+a cloaked wanderer resting under an old oak with pack and walking staff beside him, medieval fantasy world, figures large in the foreground, weathered period clothing, grounded and unglamorous, low hazy natural light, muted earthy colours, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no modern clothing, sportswear, lightning, explosions, magic aura, ornate armour, fire, flames, embers, torches
 ```
 
 `card-promise.png`
 
 ```
-a cloaked wanderer shaking hands with a village elder outside a thatched cottage, medieval fantasy world, figures large in the foreground, weathered period clothing, grounded and unglamorous, low hazy natural light, muted earthy colours, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no modern clothing, sportswear, lightning, explosions, magic aura, ornate armour
+a cloaked wanderer shaking hands with a village elder outside a thatched cottage, medieval fantasy world, figures large in the foreground, weathered period clothing, grounded and unglamorous, low hazy natural light, muted earthy colours, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no modern clothing, sportswear, lightning, explosions, magic aura, ornate armour, fire, flames, embers, torches
 ```
 
 `card-threaten.png`
 
 ```
-a mailed soldier slamming his fist on a table before uneasy villagers in a candlelit tavern, medieval fantasy world, figures large in the foreground, weathered period clothing, grounded and unglamorous, low hazy natural light, muted earthy colours, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no modern clothing, sportswear, lightning, explosions, magic aura, ornate armour
+a mailed soldier slamming his fist on a table before uneasy villagers in a tavern, medieval fantasy world, figures large in the foreground, weathered period clothing, grounded and unglamorous, low hazy natural light, muted earthy colours, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no modern clothing, sportswear, lightning, explosions, magic aura, ornate armour, fire, flames, embers, torches
 ```
 
 `card-crystallize.png`
 
 ```
-a weathered hand in a leather bracer holding a small rough crystal with a faint glow, medieval fantasy world, figures large in the foreground, weathered period clothing, grounded and unglamorous, low hazy natural light, muted earthy colours, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no modern clothing, sportswear, lightning, explosions, magic aura, ornate armour
+a weathered hand in a leather bracer holding a small rough crystal with a faint glow, medieval fantasy world, figures large in the foreground, weathered period clothing, grounded and unglamorous, low hazy natural light, muted earthy colours, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no modern clothing, sportswear, lightning, explosions, magic aura, ornate armour, fire, flames, embers, torches
 ```
 
 `card-mana-draw.png`
 
 ```
-a cloaked wanderer cupping a faint trickle of light from an old stone well, medieval fantasy world, figures large in the foreground, weathered period clothing, grounded and unglamorous, low hazy natural light, muted earthy colours, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no modern clothing, sportswear, lightning, explosions, magic aura, ornate armour
+a cloaked wanderer cupping a faint trickle of light from an old stone well, medieval fantasy world, figures large in the foreground, weathered period clothing, grounded and unglamorous, low hazy natural light, muted earthy colours, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no modern clothing, sportswear, lightning, explosions, magic aura, ornate armour, fire, flames, embers, torches
 ```
 
 `card-concentration.png`
 
 ```
-a young robed apprentice frowning in concentration over a single candle flame in a stone study, medieval fantasy world, figures large in the foreground, weathered period clothing, grounded and unglamorous, low hazy natural light, muted earthy colours, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no modern clothing, sportswear, lightning, explosions, magic aura, ornate armour
+a young robed apprentice frowning in concentration over an open book in a stone study, medieval fantasy world, figures large in the foreground, weathered period clothing, grounded and unglamorous, low hazy natural light, muted earthy colours, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no modern clothing, sportswear, lightning, explosions, magic aura, ornate armour, fire, flames, embers, torches
 ```
 
 `card-improvisation.png`
 
 ```
-a ragged rogue fighting with a chair leg and a pot lid in a tavern brawl, medieval fantasy world, figures large in the foreground, weathered period clothing, grounded and unglamorous, low hazy natural light, muted earthy colours, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no modern clothing, sportswear, lightning, explosions, magic aura, ornate armour
+a ragged rogue fighting with a chair leg and a pot lid in a tavern brawl, medieval fantasy world, figures large in the foreground, weathered period clothing, grounded and unglamorous, low hazy natural light, muted earthy colours, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no modern clothing, sportswear, lightning, explosions, magic aura, ornate armour, fire, flames, embers, torches
 ```
 
 `card-wound.png`
 
 ```
-a bloodied linen bandage and a broken sword on a rough wooden table, medieval fantasy world, figures large in the foreground, weathered period clothing, grounded and unglamorous, low hazy natural light, muted earthy colours, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no modern clothing, sportswear, lightning, explosions, magic aura, ornate armour
+a bloodied linen bandage and a broken sword on a rough wooden table, medieval fantasy world, figures large in the foreground, weathered period clothing, grounded and unglamorous, low hazy natural light, muted earthy colours, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no modern clothing, sportswear, lightning, explosions, magic aura, ornate armour, fire, flames, embers, torches
 ```
 
 ### Hero cards
@@ -664,7 +691,7 @@ Half a step up: the one or two starting cards that belong to a single hero. A pr
 Batch prompt:
 
 ```
-{a blade dancer switching between knives and a bow in one motion, a knight standing unmoved in a blizzard, a dragonfolk mage gathering a small glow of green energy between clawed hands, an elf lord bowing gracefully in a royal court, a huntress dodging an arrow and loosing her own, a huntress and her wolf running through the night, an orc shaman prying a small crystal from the earth, an orc shaman forcing soldiers to kneel, a druid resting a hand on roots and stone as moss creeps up his arm, a hidden forest path opening before a druid}, medieval fantasy world, figures large in the foreground, a practised personal knack, grounded and unshowy, low natural light, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+{a blade dancer switching between knives and a bow in one motion, a knight standing unmoved in a blizzard, a dragonfolk mage gathering a small glow of green energy between clawed hands, an elf lord bowing gracefully in a royal court, a huntress dodging an arrow and loosing her own, a huntress and her wolf running through the night, an orc shaman prying a small crystal from the earth, an orc shaman forcing soldiers to kneel, a druid resting a hand on roots and stone as moss creeps up his arm, a hidden forest path opening before a druid}, medieval fantasy world, figures large in the foreground, a practised personal knack, grounded and unshowy, low natural light, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -672,61 +699,61 @@ Single prompts:
 `card-battle-versatility.png`
 
 ```
-a blade dancer switching between knives and a bow in one motion, medieval fantasy world, figures large in the foreground, a practised personal knack, grounded and unshowy, low natural light, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a blade dancer switching between knives and a bow in one motion, medieval fantasy world, figures large in the foreground, a practised personal knack, grounded and unshowy, low natural light, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-cold-toughness.png`
 
 ```
-a knight standing unmoved in a blizzard, medieval fantasy world, figures large in the foreground, a practised personal knack, grounded and unshowy, low natural light, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a knight standing unmoved in a blizzard, medieval fantasy world, figures large in the foreground, a practised personal knack, grounded and unshowy, low natural light, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-will-focus.png`
 
 ```
-a dragonfolk mage gathering a small glow of green energy between clawed hands, medieval fantasy world, figures large in the foreground, a practised personal knack, grounded and unshowy, low natural light, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a dragonfolk mage gathering a small glow of green energy between clawed hands, medieval fantasy world, figures large in the foreground, a practised personal knack, grounded and unshowy, low natural light, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-noble-manners.png`
 
 ```
-an elf lord bowing gracefully in a royal court, medieval fantasy world, figures large in the foreground, a practised personal knack, grounded and unshowy, low natural light, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+an elf lord bowing gracefully in a royal court, medieval fantasy world, figures large in the foreground, a practised personal knack, grounded and unshowy, low natural light, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-swift-reflexes.png`
 
 ```
-a huntress dodging an arrow and loosing her own, medieval fantasy world, figures large in the foreground, a practised personal knack, grounded and unshowy, low natural light, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a huntress dodging an arrow and loosing her own, medieval fantasy world, figures large in the foreground, a practised personal knack, grounded and unshowy, low natural light, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-tirelessness.png`
 
 ```
-a huntress and her wolf running through the night, medieval fantasy world, figures large in the foreground, a practised personal knack, grounded and unshowy, low natural light, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a huntress and her wolf running through the night, medieval fantasy world, figures large in the foreground, a practised personal knack, grounded and unshowy, low natural light, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-savage-harvesting.png`
 
 ```
-an orc shaman prying a small crystal from the earth, medieval fantasy world, figures large in the foreground, a practised personal knack, grounded and unshowy, low natural light, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+an orc shaman prying a small crystal from the earth, medieval fantasy world, figures large in the foreground, a practised personal knack, grounded and unshowy, low natural light, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-ruthless-coercion.png`
 
 ```
-an orc shaman forcing soldiers to kneel, medieval fantasy world, figures large in the foreground, a practised personal knack, grounded and unshowy, low natural light, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+an orc shaman forcing soldiers to kneel, medieval fantasy world, figures large in the foreground, a practised personal knack, grounded and unshowy, low natural light, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-one-with-the-land.png`
 
 ```
-a druid resting a hand on roots and stone as moss creeps up his arm, medieval fantasy world, figures large in the foreground, a practised personal knack, grounded and unshowy, low natural light, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a druid resting a hand on roots and stone as moss creeps up his arm, medieval fantasy world, figures large in the foreground, a practised personal knack, grounded and unshowy, low natural light, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-druidic-paths.png`
 
 ```
-a hidden forest path opening before a druid, medieval fantasy world, figures large in the foreground, a practised personal knack, grounded and unshowy, low natural light, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a hidden forest path opening before a druid, medieval fantasy world, figures large in the foreground, a practised personal knack, grounded and unshowy, low natural light, atmospheric background, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 ### Advanced Action cards
@@ -738,15 +765,19 @@ The third rung: cards a hero earns by levelling up. The prompts are kept lean: t
 Batch prompts:
 
 ```
-{a bolt of fire streaking from a mage's hand, a berserker roaring in war paint, a knight in black armour looming over cowering foes, an altar with a chalice of red liquid, a spellbook crumbling into motes of light, a spear of ice flying through the air, a shield of ice blocking a blow, a bridge of ice forming across a lake, four streams of red blue green and white magic, a soldier marching to a drummer's beat}, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+{a bolt of fire streaking from a mage's hand}, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 ```
-{a mage juggling crystals of many colours, an arrow of white light, a duelist leaping between enemies, a bard playing a harp as wind lifts travellers, a storyteller by a campfire with the ghosts of heroes above, envoys feasting together under banners, a storm cloud raining crystals, a scholar studying tomes in a library, a boulder wreathed in green magic smashing a wall, a cloaked wanderer on a forest path as green light mends his wounds}, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+{a berserker roaring in war paint, a knight in black armour looming over cowering foes, an altar with a chalice of red liquid, a spellbook crumbling into motes of light, a spear of ice flying through the air, a shield of ice blocking a blow, a bridge of ice forming across a lake, four streams of red blue green and white magic, a soldier marching to a drummer's beat, a mage juggling crystals of many colours}, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 ```
-{a cloaked ranger reading a parchment map at a mountain pass, wounds closing under green light, a healer rushing to a fallen soldier, archers hidden in undergrowth above a road}, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+{an arrow of white light, a duelist leaping between enemies, a bard playing a harp as wind lifts travellers, a storyteller on a village green at dusk with the ghosts of heroes above, envoys feasting together under banners, a storm cloud raining crystals, a scholar studying tomes in a library, a boulder wreathed in green magic smashing a wall, a cloaked wanderer on a forest path as green light mends his wounds, a cloaked ranger reading a parchment map at a mountain pass}, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+```
+
+```
+{wounds closing under green light, a healer rushing to a fallen soldier, archers hidden in undergrowth above a road}, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -760,139 +791,139 @@ a bolt of fire streaking from a mage's hand, medieval fantasy world, figures lar
 `card-blood-rage.png`
 
 ```
-a berserker roaring in war paint, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a berserker roaring in war paint, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-intimidate.png`
 
 ```
-a knight in black armour looming over cowering foes, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a knight in black armour looming over cowering foes, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-blood-ritual.png`
 
 ```
-an altar with a chalice of red liquid, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+an altar with a chalice of red liquid, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-decompose.png`
 
 ```
-a spellbook crumbling into motes of light, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a spellbook crumbling into motes of light, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-ice-bolt.png`
 
 ```
-a spear of ice flying through the air, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a spear of ice flying through the air, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-ice-shield.png`
 
 ```
-a shield of ice blocking a blow, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a shield of ice blocking a blow, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-frost-bridge.png`
 
 ```
-a bridge of ice forming across a lake, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a bridge of ice forming across a lake, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-pure-magic.png`
 
 ```
-four streams of red blue green and white magic, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+four streams of red blue green and white magic, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-steady-tempo.png`
 
 ```
-a soldier marching to a drummer's beat, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a soldier marching to a drummer's beat, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-crystal-mastery.png`
 
 ```
-a mage juggling crystals of many colours, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a mage juggling crystals of many colours, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-swift-bolt.png`
 
 ```
-an arrow of white light, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+an arrow of white light, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-agility.png`
 
 ```
-a duelist leaping between enemies, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a duelist leaping between enemies, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-song-of-wind.png`
 
 ```
-a bard playing a harp as wind lifts travellers, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a bard playing a harp as wind lifts travellers, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-heroic-tale.png`
 
 ```
-a storyteller by a campfire with the ghosts of heroes above, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a storyteller on a village green at dusk with the ghosts of heroes above, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-diplomacy.png`
 
 ```
-envoys feasting together under banners, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+envoys feasting together under banners, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-mana-storm.png`
 
 ```
-a storm cloud raining crystals, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a storm cloud raining crystals, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-learning.png`
 
 ```
-a scholar studying tomes in a library, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a scholar studying tomes in a library, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-crushing-bolt.png`
 
 ```
-a boulder wreathed in green magic smashing a wall, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a boulder wreathed in green magic smashing a wall, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-refreshing-walk.png`
 
 ```
-a cloaked wanderer on a forest path as green light mends his wounds, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a cloaked wanderer on a forest path as green light mends his wounds, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-path-finding.png`
 
 ```
-a cloaked ranger reading a parchment map at a mountain pass, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a cloaked ranger reading a parchment map at a mountain pass, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-regeneration.png`
 
 ```
-wounds closing under green light, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+wounds closing under green light, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-in-need.png`
 
 ```
-a healer rushing to a fallen soldier, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a healer rushing to a fallen soldier, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-ambush.png`
 
 ```
-archers hidden in undergrowth above a road, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+archers hidden in undergrowth above a road, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 ### Spell cards
@@ -904,11 +935,11 @@ The top rung. The prompts are kept lean here too: the Spell itself is the specta
 Batch prompts:
 
 ```
-{a fireball exploding over a battlefield, a wall of flame rising before charging enemies, a warrior behind a shield of fire, a castle wall shattering under a spell, a blizzard summoned by a mage, a bolt of blue energy, a warrior frozen in a block of ice, a beam of light revealing an enemy's weakness, a whirlwind lifting a knight, the earth splitting under a fortress}, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+{a fireball exploding over a battlefield, a wall of flame rising before charging enemies, a warrior behind a shield of fire}, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 ```
-{a healing light over a wounded army}, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+{a castle wall shattering under a spell, a blizzard summoned by a mage, a bolt of blue energy, a warrior frozen in a block of ice, a beam of light revealing an enemy's weakness, a whirlwind lifting a knight, the earth splitting under a fortress, a healing light over a wounded army}, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -934,49 +965,49 @@ a warrior behind a shield of fire, medieval fantasy world, magic lighting the wh
 `card-demolish.png`
 
 ```
-a castle wall shattering under a spell, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a castle wall shattering under a spell, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-snowstorm.png`
 
 ```
-a blizzard summoned by a mage, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a blizzard summoned by a mage, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-mana-bolt.png`
 
 ```
-a bolt of blue energy, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a bolt of blue energy, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-chill.png`
 
 ```
-a warrior frozen in a block of ice, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a warrior frozen in a block of ice, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-expose.png`
 
 ```
-a beam of light revealing an enemy's weakness, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a beam of light revealing an enemy's weakness, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-whirlwind.png`
 
 ```
-a whirlwind lifting a knight, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a whirlwind lifting a knight, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-tremor.png`
 
 ```
-the earth splitting under a fortress, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+the earth splitting under a fortress, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-restoration.png`
 
 ```
-a healing light over a wounded army, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a healing light over a wounded army, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 ### Artifact cards
@@ -986,7 +1017,7 @@ Aspect ratio 16:9. Save as `card-NAME.png` (JPG and WebP also work).
 Batch prompt:
 
 ```
-{a gold ring with a blazing ruby, a silver ring with a deep sapphire, a platinum ring with a brilliant diamond, a gold ring with a bright emerald, an ancient carved war horn glowing red, a golden grail overflowing with light, a leather bag spilling gold coins, a velvet pouch spilling coloured gems, a shining golden sun amulet, a black moon amulet with a violet glow} resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+{a gold ring set with a deep red ruby, a silver ring with a deep sapphire, a platinum ring with a brilliant diamond, a gold ring with a bright emerald, an ancient carved war horn glowing red, a golden grail overflowing with light, a leather bag spilling gold coins, a velvet pouch spilling coloured gems, a shining golden sun amulet, a black moon amulet with a violet glow} resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -994,61 +1025,61 @@ Single prompts:
 `card-ruby-ring.png`
 
 ```
-a gold ring with a blazing ruby resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a gold ring set with a deep red ruby resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-sapphire-ring.png`
 
 ```
-a silver ring with a deep sapphire resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a silver ring with a deep sapphire resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-diamond-ring.png`
 
 ```
-a platinum ring with a brilliant diamond resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a platinum ring with a brilliant diamond resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-emerald-ring.png`
 
 ```
-a gold ring with a bright emerald resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a gold ring with a bright emerald resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-horn-of-wrath.png`
 
 ```
-an ancient carved war horn glowing red resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+an ancient carved war horn glowing red resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-golden-grail.png`
 
 ```
-a golden grail overflowing with light resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a golden grail overflowing with light resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-endless-bag-of-gold.png`
 
 ```
-a leather bag spilling gold coins resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a leather bag spilling gold coins resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-endless-gem-pouch.png`
 
 ```
-a velvet pouch spilling coloured gems resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a velvet pouch spilling coloured gems resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-amulet-of-the-sun.png`
 
 ```
-a shining golden sun amulet resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a shining golden sun amulet resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-amulet-of-darkness.png`
 
 ```
-a black moon amulet with a violet glow resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a black moon amulet with a violet glow resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 ### Terrain
@@ -1060,7 +1091,7 @@ For variety, save several per terrain as `terrain-plains-1.png`, `terrain-plains
 Batch prompt:
 
 ```
-top-down view of {lush green meadow grass, rolling grassy hills with rocky outcrops, a dense pine and oak forest canopy, cracked barren earth with dead trees and bones, golden sand dunes, murky swamp water with reeds and lily pads, deep clear blue lake water, snow-capped rocky mountain peaks}, game map terrain filling the whole frame, no horizon, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+top-down view of {lush green meadow grass, rolling grassy hills with rocky outcrops, a dense pine and oak forest canopy, cracked barren earth with dead trees and bones, golden sand dunes, murky swamp water with reeds and lily pads, deep clear blue lake water, snow-capped rocky mountain peaks}, game map terrain filling the whole frame, no horizon, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -1068,49 +1099,49 @@ Single prompts:
 `terrain-plains.png`
 
 ```
-top-down view of lush green meadow grass, game map terrain filling the whole frame, no horizon, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+top-down view of lush green meadow grass, game map terrain filling the whole frame, no horizon, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `terrain-hills.png`
 
 ```
-top-down view of rolling grassy hills with rocky outcrops, game map terrain filling the whole frame, no horizon, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+top-down view of rolling grassy hills with rocky outcrops, game map terrain filling the whole frame, no horizon, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `terrain-forest.png`
 
 ```
-top-down view of a dense pine and oak forest canopy, game map terrain filling the whole frame, no horizon, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+top-down view of a dense pine and oak forest canopy, game map terrain filling the whole frame, no horizon, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `terrain-wasteland.png`
 
 ```
-top-down view of cracked barren earth with dead trees and bones, game map terrain filling the whole frame, no horizon, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+top-down view of cracked barren earth with dead trees and bones, game map terrain filling the whole frame, no horizon, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `terrain-desert.png`
 
 ```
-top-down view of golden sand dunes, game map terrain filling the whole frame, no horizon, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+top-down view of golden sand dunes, game map terrain filling the whole frame, no horizon, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `terrain-swamp.png`
 
 ```
-top-down view of murky swamp water with reeds and lily pads, game map terrain filling the whole frame, no horizon, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+top-down view of murky swamp water with reeds and lily pads, game map terrain filling the whole frame, no horizon, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `terrain-lake.png`
 
 ```
-top-down view of deep clear blue lake water, game map terrain filling the whole frame, no horizon, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+top-down view of deep clear blue lake water, game map terrain filling the whole frame, no horizon, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `terrain-mountain.png`
 
 ```
-top-down view of snow-capped rocky mountain peaks, game map terrain filling the whole frame, no horizon, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+top-down view of snow-capped rocky mountain peaks, game map terrain filling the whole frame, no horizon, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 ### Sites
@@ -1122,11 +1153,11 @@ One mine picture serves all four crystal mines: the game adds a crystal of the m
 Batch prompts:
 
 ```
-top-down three-quarter view of {a glowing magic portal in a ring of standing stones on grass, a small thatched village among fields, a walled stone monastery with a chapel, a magical forest glade with glowing mushrooms and fireflies, a mine entrance in a hillside with glowing crystals, a stone keep with towers and a gate, a tall wizard's tower crackling with magic, a monster den cave mouth littered with bones, a nest of monstrous eggs in a rocky hollow, a stairway descending into a dark dungeon}, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+top-down three-quarter view of {a glowing magic portal in a ring of standing stones on grass, a small thatched village among fields, a walled stone monastery with a chapel, a magical forest glade with glowing mushrooms and fireflies, a mine entrance in a hillside with glowing crystals, a stone keep with towers and a gate, a tall wizard's tower crackling with magic, a monster den cave mouth littered with bones, a nest of monstrous eggs in a rocky hollow, a stairway descending into a dark dungeon}, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 ```
-top-down three-quarter view of {an ancient stone tomb with a dragon carving, overgrown ancient ruins with broken columns, a walled fantasy city with red roofs and banners, a walled fantasy city with blue roofs and banners, a walled fantasy city with green roofs and banners, a walled fantasy city with white marble towers and banners, the burned-out shell of a walled stone monastery with charred beams and drifting smoke}, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+top-down three-quarter view of {an ancient stone tomb with a dragon carving, overgrown ancient ruins with broken columns, a walled fantasy city with red roofs and banners, a walled fantasy city with blue roofs and banners, a walled fantasy city with green roofs and banners, a walled fantasy city with white marble towers and banners, the burned-out shell of a walled stone monastery with charred beams and drifting smoke}, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -1134,103 +1165,103 @@ Single prompts:
 `site-portal.png`
 
 ```
-top-down three-quarter view of a glowing magic portal in a ring of standing stones on grass, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+top-down three-quarter view of a glowing magic portal in a ring of standing stones on grass, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `site-village.png`
 
 ```
-top-down three-quarter view of a small thatched village among fields, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+top-down three-quarter view of a small thatched village among fields, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `site-monastery.png`
 
 ```
-top-down three-quarter view of a walled stone monastery with a chapel, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+top-down three-quarter view of a walled stone monastery with a chapel, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `site-glade.png`
 
 ```
-top-down three-quarter view of a magical forest glade with glowing mushrooms and fireflies, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+top-down three-quarter view of a magical forest glade with glowing mushrooms and fireflies, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `site-mine.png`
 
 ```
-top-down three-quarter view of a mine entrance in a hillside with glowing crystals, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+top-down three-quarter view of a mine entrance in a hillside with glowing crystals, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `site-keep.png`
 
 ```
-top-down three-quarter view of a stone keep with towers and a gate, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+top-down three-quarter view of a stone keep with towers and a gate, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `site-mageTower.png`
 
 ```
-top-down three-quarter view of a tall wizard's tower crackling with magic, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+top-down three-quarter view of a tall wizard's tower crackling with magic, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `site-den.png`
 
 ```
-top-down three-quarter view of a monster den cave mouth littered with bones, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+top-down three-quarter view of a monster den cave mouth littered with bones, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `site-spawningGrounds.png`
 
 ```
-top-down three-quarter view of a nest of monstrous eggs in a rocky hollow, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+top-down three-quarter view of a nest of monstrous eggs in a rocky hollow, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `site-dungeon.png`
 
 ```
-top-down three-quarter view of a stairway descending into a dark dungeon, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+top-down three-quarter view of a stairway descending into a dark dungeon, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `site-tomb.png`
 
 ```
-top-down three-quarter view of an ancient stone tomb with a dragon carving, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+top-down three-quarter view of an ancient stone tomb with a dragon carving, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `site-ruins.png`
 
 ```
-top-down three-quarter view of overgrown ancient ruins with broken columns, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+top-down three-quarter view of overgrown ancient ruins with broken columns, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `site-city-red.png`
 
 ```
-top-down three-quarter view of a walled fantasy city with red roofs and banners, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+top-down three-quarter view of a walled fantasy city with red roofs and banners, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `site-city-blue.png`
 
 ```
-top-down three-quarter view of a walled fantasy city with blue roofs and banners, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+top-down three-quarter view of a walled fantasy city with blue roofs and banners, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `site-city-green.png`
 
 ```
-top-down three-quarter view of a walled fantasy city with green roofs and banners, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+top-down three-quarter view of a walled fantasy city with green roofs and banners, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `site-city-white.png`
 
 ```
-top-down three-quarter view of a walled fantasy city with white marble towers and banners, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+top-down three-quarter view of a walled fantasy city with white marble towers and banners, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `site-monastery-burned.png`
 
 ```
-top-down three-quarter view of the burned-out shell of a walled stone monastery with charred beams and drifting smoke, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+top-down three-quarter view of the burned-out shell of a walled stone monastery with charred beams and drifting smoke, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 ## Part 2: cards not yet in play
@@ -1241,10 +1272,14 @@ These cards are in the board game's box but cannot be played in the game yet, so
 
 Aspect ratio 16:9. Save as `card-NAME.png` (JPG and WebP also work).
 
-Batch prompt:
+Batch prompts:
 
 ```
-{a commander charging into flames with soldiers rallying behind, a mage pouring all his power into one blast, an apprentice levitating spell scrolls, a knight drilling a recruit with wooden swords in a castle courtyard}, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+{a commander charging into flames with soldiers rallying behind}, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+```
+
+```
+{a mage pouring all his power into one blast, an apprentice levitating spell scrolls, a knight drilling a recruit with wooden swords in a castle courtyard}, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -1258,19 +1293,19 @@ a commander charging into flames with soldiers rallying behind, medieval fantasy
 `card-maximal-effect.png`
 
 ```
-a mage pouring all his power into one blast, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a mage pouring all his power into one blast, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-magic-talent.png`
 
 ```
-an apprentice levitating spell scrolls, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+an apprentice levitating spell scrolls, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-training.png`
 
 ```
-a knight drilling a recruit with wooden swords in a castle courtyard, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a knight drilling a recruit with wooden swords in a castle courtyard, medieval fantasy world, figures large in the foreground, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 ### Spell cards not yet in play
@@ -1282,7 +1317,7 @@ The last four are the base game's interactive Spells, which only matter with riv
 Batch prompt:
 
 ```
-{a mage stepping through a fold in space between two hills, a cloaked wanderer soaring over the land on wings of wind, a war banner summoning spectral soldiers to a hero, a hero walking through a tunnel opening in the earth, a mage meditating cross-legged as runes orbit around, mana crystals cracking and melting into light, a spectral hand seizing a blue crystal from a stone well, a mage drawing thoughts like smoke from a rival's head, streams of green energy flowing from one band of warriors to another}, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+{a mage stepping through a fold in space between two hills, a cloaked wanderer soaring over the land on wings of wind, a war banner summoning spectral soldiers to a hero, a hero walking through a tunnel opening in the earth, a mage meditating cross-legged as runes orbit around, mana crystals cracking and melting into light, a spectral hand seizing a blue crystal from a stone well, a mage drawing thoughts like smoke from a rival's head, streams of green energy flowing from one band of warriors to another}, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -1290,55 +1325,55 @@ Single prompts:
 `card-space-bending.png`
 
 ```
-a mage stepping through a fold in space between two hills, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a mage stepping through a fold in space between two hills, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-wings-of-wind.png`
 
 ```
-a cloaked wanderer soaring over the land on wings of wind, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a cloaked wanderer soaring over the land on wings of wind, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-call-to-arms.png`
 
 ```
-a war banner summoning spectral soldiers to a hero, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a war banner summoning spectral soldiers to a hero, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-underground-travel.png`
 
 ```
-a hero walking through a tunnel opening in the earth, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a hero walking through a tunnel opening in the earth, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-meditation.png`
 
 ```
-a mage meditating cross-legged as runes orbit around, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a mage meditating cross-legged as runes orbit around, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-mana-meltdown.png`
 
 ```
-mana crystals cracking and melting into light, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+mana crystals cracking and melting into light, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-mana-claim.png`
 
 ```
-a spectral hand seizing a blue crystal from a stone well, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a spectral hand seizing a blue crystal from a stone well, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-mind-read.png`
 
 ```
-a mage drawing thoughts like smoke from a rival's head, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a mage drawing thoughts like smoke from a rival's head, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-energy-flow.png`
 
 ```
-streams of green energy flowing from one band of warriors to another, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+streams of green energy flowing from one band of warriors to another, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 ### Artifact cards not yet in play
@@ -1348,7 +1383,7 @@ Aspect ratio 16:9. Save as `card-NAME.png` (JPG and WebP also work).
 Batch prompt:
 
 ```
-{a radiant gold and white war banner on its pole, a tattered black war banner with a snarling skull emblem on its pole, a blue and silver war banner with a softly glowing shield emblem on its pole, a bright red war banner with a roaring lion emblem on its pole, a gleaming silver longsword with a golden hilt shaped like a pair of scales, an ancient leather tome with a glowing eye on its cover} resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+{a radiant gold and white war banner on its pole, a tattered black war banner with a snarling skull emblem on its pole, a blue and silver war banner with a softly glowing shield emblem on its pole, a bright red war banner with a roaring lion emblem on its pole, a gleaming silver longsword with a golden hilt shaped like a pair of scales, an ancient leather tome with a glowing eye on its cover} resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -1356,37 +1391,37 @@ Single prompts:
 `card-banner-of-glory.png`
 
 ```
-a radiant gold and white war banner on its pole resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a radiant gold and white war banner on its pole resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-banner-of-fear.png`
 
 ```
-a tattered black war banner with a snarling skull emblem on its pole resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a tattered black war banner with a snarling skull emblem on its pole resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-banner-of-protection.png`
 
 ```
-a blue and silver war banner with a softly glowing shield emblem on its pole resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a blue and silver war banner with a softly glowing shield emblem on its pole resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-banner-of-courage.png`
 
 ```
-a bright red war banner with a roaring lion emblem on its pole resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a bright red war banner with a roaring lion emblem on its pole resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-sword-of-justice.png`
 
 ```
-a gleaming silver longsword with a golden hilt shaped like a pair of scales resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a gleaming silver longsword with a golden hilt shaped like a pair of scales resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `card-book-of-wisdom.png`
 
 ```
-an ancient leather tome with a glowing eye on its cover resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+an ancient leather tome with a glowing eye on its cover resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 ## Part 3: on screen today, without a place for a picture
@@ -1402,11 +1437,11 @@ The first six are the Day tactics in order (1 to 6), the last six the Night tact
 Batch prompts:
 
 ```
-{a lone hero setting out at first light as a songbird takes flight, a commander sweeping old battle plans off a table to redraw the map, a thief's gloved hand lifting a glowing crystal from a stone well of magic, a strategist studying a map by candlelight with carved figures, a hero bursting through open gates at a sprint in the morning sun, an archer holding a drawn bow as the last sand falls in an hourglass, a cloaked hero emerging from twilight shadows at the edge of a forest, a weary cloaked wanderer by a dying campfire under an endless starry sky, a mage searching by lantern light among glowing crystals in the dark, a monk meditating beneath a full moon on a mountain ledge}, medieval fantasy world, figures large in the foreground, atmospheric light, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+{a lone hero setting out at first light as a songbird takes flight, a commander sweeping old battle plans off a table to redraw the map, a thief's gloved hand lifting a glowing crystal from a stone well of magic, a strategist studying a map set with carved figures, a hero bursting through open gates at a sprint in the morning sun, an archer holding a drawn bow as the last sand falls in an hourglass, a cloaked hero emerging from twilight shadows at the edge of a forest, a weary cloaked wanderer keeping watch under an endless starry sky, a mage searching by lantern light among glowing crystals in the dark, a monk meditating beneath a full moon on a mountain ledge}, medieval fantasy world, figures large in the foreground, atmospheric light, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 ```
-{a warrior sharpening a sword and laying out gear by torchlight, a mage sealing glowing energy inside a small iron chest}, medieval fantasy world, figures large in the foreground, atmospheric light, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+{a warrior sharpening a sword and laying out gear by lantern light, a mage sealing glowing energy inside a small iron chest}, medieval fantasy world, figures large in the foreground, atmospheric light, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -1414,73 +1449,73 @@ Single prompts:
 `tactic-early-bird.png`
 
 ```
-a lone hero setting out at first light as a songbird takes flight, medieval fantasy world, figures large in the foreground, atmospheric light, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a lone hero setting out at first light as a songbird takes flight, medieval fantasy world, figures large in the foreground, atmospheric light, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `tactic-rethink.png`
 
 ```
-a commander sweeping old battle plans off a table to redraw the map, medieval fantasy world, figures large in the foreground, atmospheric light, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a commander sweeping old battle plans off a table to redraw the map, medieval fantasy world, figures large in the foreground, atmospheric light, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `tactic-mana-steal.png`
 
 ```
-a thief's gloved hand lifting a glowing crystal from a stone well of magic, medieval fantasy world, figures large in the foreground, atmospheric light, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a thief's gloved hand lifting a glowing crystal from a stone well of magic, medieval fantasy world, figures large in the foreground, atmospheric light, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `tactic-planning.png`
 
 ```
-a strategist studying a map by candlelight with carved figures, medieval fantasy world, figures large in the foreground, atmospheric light, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a strategist studying a map set with carved figures, medieval fantasy world, figures large in the foreground, atmospheric light, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `tactic-great-start.png`
 
 ```
-a hero bursting through open gates at a sprint in the morning sun, medieval fantasy world, figures large in the foreground, atmospheric light, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a hero bursting through open gates at a sprint in the morning sun, medieval fantasy world, figures large in the foreground, atmospheric light, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `tactic-the-right-moment.png`
 
 ```
-an archer holding a drawn bow as the last sand falls in an hourglass, medieval fantasy world, figures large in the foreground, atmospheric light, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+an archer holding a drawn bow as the last sand falls in an hourglass, medieval fantasy world, figures large in the foreground, atmospheric light, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `tactic-from-the-dusk.png`
 
 ```
-a cloaked hero emerging from twilight shadows at the edge of a forest, medieval fantasy world, figures large in the foreground, atmospheric light, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a cloaked hero emerging from twilight shadows at the edge of a forest, medieval fantasy world, figures large in the foreground, atmospheric light, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `tactic-long-night.png`
 
 ```
-a weary cloaked wanderer by a dying campfire under an endless starry sky, medieval fantasy world, figures large in the foreground, atmospheric light, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a weary cloaked wanderer keeping watch under an endless starry sky, medieval fantasy world, figures large in the foreground, atmospheric light, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `tactic-mana-search.png`
 
 ```
-a mage searching by lantern light among glowing crystals in the dark, medieval fantasy world, figures large in the foreground, atmospheric light, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a mage searching by lantern light among glowing crystals in the dark, medieval fantasy world, figures large in the foreground, atmospheric light, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `tactic-midnight-meditation.png`
 
 ```
-a monk meditating beneath a full moon on a mountain ledge, medieval fantasy world, figures large in the foreground, atmospheric light, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a monk meditating beneath a full moon on a mountain ledge, medieval fantasy world, figures large in the foreground, atmospheric light, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `tactic-preparation.png`
 
 ```
-a warrior sharpening a sword and laying out gear by torchlight, medieval fantasy world, figures large in the foreground, atmospheric light, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a warrior sharpening a sword and laying out gear by lantern light, medieval fantasy world, figures large in the foreground, atmospheric light, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `tactic-sparing-power.png`
 
 ```
-a mage sealing glowing energy inside a small iron chest, medieval fantasy world, figures large in the foreground, atmospheric light, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a mage sealing glowing energy inside a small iron chest, medieval fantasy world, figures large in the foreground, atmospheric light, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 ### Mana
@@ -1492,7 +1527,7 @@ One picture per colour serves the crystals, the mana tokens and the faces of the
 Batch prompt:
 
 ```
-a single {faceted crystal glowing fiery red, faceted crystal glowing icy blue, faceted crystal glowing leaf green, faceted crystal glowing pure white, faceted crystal glowing sunlit gold, faceted crystal of black glass with a faint violet glow}, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+a single {faceted crystal glowing deep red, faceted crystal glowing icy blue, faceted crystal glowing leaf green, faceted crystal glowing pure white, faceted crystal glowing sunlit gold, faceted crystal of black glass with a faint violet glow}, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -1500,37 +1535,37 @@ Single prompts:
 `mana-red.png`
 
 ```
-a single faceted crystal glowing fiery red, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+a single faceted crystal glowing deep red, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `mana-blue.png`
 
 ```
-a single faceted crystal glowing icy blue, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+a single faceted crystal glowing icy blue, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `mana-green.png`
 
 ```
-a single faceted crystal glowing leaf green, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+a single faceted crystal glowing leaf green, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `mana-white.png`
 
 ```
-a single faceted crystal glowing pure white, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+a single faceted crystal glowing pure white, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `mana-gold.png`
 
 ```
-a single faceted crystal glowing sunlit gold, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+a single faceted crystal glowing sunlit gold, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `mana-black.png`
 
 ```
-a single faceted crystal of black glass with a faint violet glow, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+a single faceted crystal of black glass with a faint violet glow, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 ### Day and Night
@@ -1540,7 +1575,7 @@ Aspect ratio 1:1. Save as `time-NAME.png` (JPG and WebP also work).
 Batch prompt:
 
 ```
-a single {radiant golden sun emblem, silver crescent moon emblem among stars}, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+a single {radiant golden sun emblem, silver crescent moon emblem among stars}, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -1548,13 +1583,13 @@ Single prompts:
 `time-day.png`
 
 ```
-a single radiant golden sun emblem, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+a single radiant golden sun emblem, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `time-night.png`
 
 ```
-a single silver crescent moon emblem among stars, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+a single silver crescent moon emblem among stars, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 ### Enemy token backs
@@ -1566,7 +1601,7 @@ Shown while a token is face down: marauding orcs, keep garrison, mage tower, dun
 Batch prompt:
 
 ```
-round token emblem of {a tusked orc skull on green, a steel helmet over crossed swords on grey, a wizard tower beneath a star on violet, three claw marks on brown leather, a crown above a city gate on white marble, a horned dragon head on red}, embossed, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+round token emblem of {a tusked orc skull on green, a steel helmet over crossed swords on grey, a wizard tower beneath a star on violet, three claw marks on brown leather, a crown above a city gate on white marble, a horned dragon head on red}, embossed, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -1574,37 +1609,37 @@ Single prompts:
 `token-orc.png`
 
 ```
-round token emblem of a tusked orc skull on green, embossed, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+round token emblem of a tusked orc skull on green, embossed, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `token-keep.png`
 
 ```
-round token emblem of a steel helmet over crossed swords on grey, embossed, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+round token emblem of a steel helmet over crossed swords on grey, embossed, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `token-mageTower.png`
 
 ```
-round token emblem of a wizard tower beneath a star on violet, embossed, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+round token emblem of a wizard tower beneath a star on violet, embossed, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `token-dungeon.png`
 
 ```
-round token emblem of three claw marks on brown leather, embossed, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+round token emblem of three claw marks on brown leather, embossed, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `token-city.png`
 
 ```
-round token emblem of a crown above a city gate on white marble, embossed, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+round token emblem of a crown above a city gate on white marble, embossed, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `token-draconum.png`
 
 ```
-round token emblem of a horned dragon head on red, embossed, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+round token emblem of a horned dragon head on red, embossed, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 ### Ruins tokens
@@ -1616,7 +1651,7 @@ Aspect ratio 1:1. Save as `ruin-NAME.png` (JPG and WebP also work).
 Batch prompt:
 
 ```
-top-down three-quarter view of {a weathered yellow stone token carved with a broken column, an ancient stone altar glowing with red runes, an ancient stone altar glowing with blue runes, an ancient stone altar glowing with green runes, an ancient stone altar glowing with white runes, a treasure chest in ancient ruins watched by lurking monsters}, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+top-down three-quarter view of {a weathered yellow stone token carved with a broken column, an ancient stone altar glowing with red runes, an ancient stone altar glowing with blue runes, an ancient stone altar glowing with green runes, an ancient stone altar glowing with white runes, a treasure chest in ancient ruins watched by lurking monsters}, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -1624,37 +1659,37 @@ Single prompts:
 `ruin-back.png`
 
 ```
-top-down three-quarter view of a weathered yellow stone token carved with a broken column, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+top-down three-quarter view of a weathered yellow stone token carved with a broken column, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `ruin-altar-red.png`
 
 ```
-top-down three-quarter view of an ancient stone altar glowing with red runes, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+top-down three-quarter view of an ancient stone altar glowing with red runes, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `ruin-altar-blue.png`
 
 ```
-top-down three-quarter view of an ancient stone altar glowing with blue runes, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+top-down three-quarter view of an ancient stone altar glowing with blue runes, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `ruin-altar-green.png`
 
 ```
-top-down three-quarter view of an ancient stone altar glowing with green runes, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+top-down three-quarter view of an ancient stone altar glowing with green runes, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `ruin-altar-white.png`
 
 ```
-top-down three-quarter view of an ancient stone altar glowing with white runes, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+top-down three-quarter view of an ancient stone altar glowing with white runes, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `ruin-enemies.png`
 
 ```
-top-down three-quarter view of a treasure chest in ancient ruins watched by lurking monsters, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+top-down three-quarter view of a treasure chest in ancient ruins watched by lurking monsters, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 ### Hero shields
@@ -1663,10 +1698,14 @@ Aspect ratio 1:1. Save as `shield-NAME.png` (JPG and WebP also work).
 
 The marker a hero leaves on a keep, mage tower, city or other site they hold.
 
-Batch prompt:
+Batch prompts:
 
 ```
-heraldic shield emblem showing {twin crossed curved knives over a red flame, a greatsword on blue steel, a golden dragon wing on green scales, a shining staff among white and gold leaves, a wolf head beneath a hawk in grey, a tusked skull hung with bone charms, a pair of antlers wreathed in moss-green leaves}, embossed, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+heraldic shield emblem showing {twin crossed curved knives over a red flame}, embossed, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+```
+
+```
+heraldic shield emblem showing {a greatsword on blue steel, a golden dragon wing on green scales, a shining staff among white and gold leaves, a wolf head beneath a hawk in grey, a tusked skull hung with bone charms, a pair of antlers wreathed in moss-green leaves}, embossed, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -1680,37 +1719,37 @@ heraldic shield emblem showing twin crossed curved knives over a red flame, embo
 `shield-Tovak.png`
 
 ```
-heraldic shield emblem showing a greatsword on blue steel, embossed, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+heraldic shield emblem showing a greatsword on blue steel, embossed, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `shield-Goldyx.png`
 
 ```
-heraldic shield emblem showing a golden dragon wing on green scales, embossed, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+heraldic shield emblem showing a golden dragon wing on green scales, embossed, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `shield-Norowas.png`
 
 ```
-heraldic shield emblem showing a shining staff among white and gold leaves, embossed, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+heraldic shield emblem showing a shining staff among white and gold leaves, embossed, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `shield-Wolfhawk.png`
 
 ```
-heraldic shield emblem showing a wolf head beneath a hawk in grey, embossed, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+heraldic shield emblem showing a wolf head beneath a hawk in grey, embossed, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `shield-Krang.png`
 
 ```
-heraldic shield emblem showing a tusked skull hung with bone charms, embossed, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+heraldic shield emblem showing a tusked skull hung with bone charms, embossed, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `shield-Braevalar.png`
 
 ```
-heraldic shield emblem showing a pair of antlers wreathed in moss-green leaves, embossed, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+heraldic shield emblem showing a pair of antlers wreathed in moss-green leaves, embossed, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 ### Card backs
@@ -1722,7 +1761,7 @@ For decks, offers that are still face down, and the cards other players hold.
 Batch prompt:
 
 ```
-ornate fantasy card back with {a crossed sword and quill emblem in bronze on dark leather, a rising star emblem in gold on deep green leather, an arcane eye in a ring of runes in violet and silver, a golden chalice emblem on rich red velvet, a silver shield and spear emblem on grey steel, a golden crowned shield emblem on dark blue, a golden sun emblem on sky blue, a silver crescent moon emblem on midnight blue}, symmetrical, centred, filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 5:7
+ornate fantasy card back with {a crossed sword and quill emblem in bronze on dark leather, a rising star emblem in gold on deep green leather, an arcane eye in a ring of runes in violet and silver, a golden chalice emblem on rich red velvet, a silver shield and spear emblem on grey steel, a golden crowned shield emblem on dark blue, a golden sun emblem on sky blue, a silver crescent moon emblem on midnight blue}, symmetrical, centred, filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 5:7 --no fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -1730,49 +1769,49 @@ Single prompts:
 `back-deed.png`
 
 ```
-ornate fantasy card back with a crossed sword and quill emblem in bronze on dark leather, symmetrical, centred, filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 5:7
+ornate fantasy card back with a crossed sword and quill emblem in bronze on dark leather, symmetrical, centred, filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 5:7 --no fire, flames, embers, torches
 ```
 
 `back-advanced.png`
 
 ```
-ornate fantasy card back with a rising star emblem in gold on deep green leather, symmetrical, centred, filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 5:7
+ornate fantasy card back with a rising star emblem in gold on deep green leather, symmetrical, centred, filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 5:7 --no fire, flames, embers, torches
 ```
 
 `back-spell.png`
 
 ```
-ornate fantasy card back with an arcane eye in a ring of runes in violet and silver, symmetrical, centred, filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 5:7
+ornate fantasy card back with an arcane eye in a ring of runes in violet and silver, symmetrical, centred, filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 5:7 --no fire, flames, embers, torches
 ```
 
 `back-artifact.png`
 
 ```
-ornate fantasy card back with a golden chalice emblem on rich red velvet, symmetrical, centred, filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 5:7
+ornate fantasy card back with a golden chalice emblem on rich red velvet, symmetrical, centred, filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 5:7 --no fire, flames, embers, torches
 ```
 
 `back-unit-regular.png`
 
 ```
-ornate fantasy card back with a silver shield and spear emblem on grey steel, symmetrical, centred, filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 5:7
+ornate fantasy card back with a silver shield and spear emblem on grey steel, symmetrical, centred, filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 5:7 --no fire, flames, embers, torches
 ```
 
 `back-unit-elite.png`
 
 ```
-ornate fantasy card back with a golden crowned shield emblem on dark blue, symmetrical, centred, filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 5:7
+ornate fantasy card back with a golden crowned shield emblem on dark blue, symmetrical, centred, filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 5:7 --no fire, flames, embers, torches
 ```
 
 `back-tactic-day.png`
 
 ```
-ornate fantasy card back with a golden sun emblem on sky blue, symmetrical, centred, filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 5:7
+ornate fantasy card back with a golden sun emblem on sky blue, symmetrical, centred, filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 5:7 --no fire, flames, embers, torches
 ```
 
 `back-tactic-night.png`
 
 ```
-ornate fantasy card back with a silver crescent moon emblem on midnight blue, symmetrical, centred, filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 5:7
+ornate fantasy card back with a silver crescent moon emblem on midnight blue, symmetrical, centred, filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 5:7 --no fire, flames, embers, torches
 ```
 
 ### Unexplored land and sea
@@ -1784,7 +1823,7 @@ The first two stand where a countryside or core map tile may still be laid; the 
 Batch prompt:
 
 ```
-top-down view of {rolling green countryside half hidden under drifting mist, dark rocky highlands half hidden under drifting mist, open sea with gentle waves}, game map terrain filling the whole frame, no horizon, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+top-down view of {rolling green countryside half hidden under drifting mist, dark rocky highlands half hidden under drifting mist, open sea with gentle waves}, game map terrain filling the whole frame, no horizon, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -1792,19 +1831,19 @@ Single prompts:
 `tile-countryside.png`
 
 ```
-top-down view of rolling green countryside half hidden under drifting mist, game map terrain filling the whole frame, no horizon, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+top-down view of rolling green countryside half hidden under drifting mist, game map terrain filling the whole frame, no horizon, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `tile-core.png`
 
 ```
-top-down view of dark rocky highlands half hidden under drifting mist, game map terrain filling the whole frame, no horizon, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+top-down view of dark rocky highlands half hidden under drifting mist, game map terrain filling the whole frame, no horizon, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `tile-sea.png`
 
 ```
-top-down view of open sea with gentle waves, game map terrain filling the whole frame, no horizon, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+top-down view of open sea with gentle waves, game map terrain filling the whole frame, no horizon, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 ### Site scenes
@@ -1816,11 +1855,11 @@ A picture of what it is like to be there, for the panel that describes a map spa
 Batch prompts:
 
 ```
-{a hero stepping out of a blazing magic portal among standing stones, villagers greeting a hero in a thatched village square, robed monks in a candlelit monastery cloister, a hero resting in a glowing magical glade at dusk, miners prying glowing crystals from a tunnel wall, soldiers manning the battlements of a stone keep, the cluttered study at the top of a wizard's tower crackling with magic, glowing eyes in the dark mouth of a monster den, monstrous eggs hatching in a steaming rocky hollow, a torchlit dungeon corridor with a shadow looming ahead}, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+{a hero stepping out of a glowing magic portal among standing stones, villagers greeting a hero in a thatched village square, robed monks in a quiet monastery cloister, a hero resting in a glowing magical glade at dusk, miners prying glowing crystals from a tunnel wall, soldiers manning the battlements of a stone keep, the cluttered study at the top of a wizard's tower crackling with magic, glowing eyes in the dark mouth of a monster den, monstrous eggs hatching in a steaming rocky hollow, a dungeon corridor lit by a shaft of pale light with a shadow looming ahead}, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 ```
-{a dragon coiled around a sarcophagus in a vast tomb, a hero exploring moonlit ancient ruins with a glowing altar, a hero entering the grand gates of a fantasy city under banners, an orc warband blocking a mountain road, a dragon circling above a scorched hillside}, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+{a dragon coiled around a sarcophagus in a vast tomb, a hero exploring moonlit ancient ruins with a glowing altar, a hero entering the grand gates of a fantasy city under banners, an orc warband blocking a mountain road, a dragon circling above a scorched hillside}, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -1828,91 +1867,91 @@ Single prompts:
 `scene-portal.png`
 
 ```
-a hero stepping out of a blazing magic portal among standing stones, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a hero stepping out of a glowing magic portal among standing stones, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `scene-village.png`
 
 ```
-villagers greeting a hero in a thatched village square, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+villagers greeting a hero in a thatched village square, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `scene-monastery.png`
 
 ```
-robed monks in a candlelit monastery cloister, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+robed monks in a quiet monastery cloister, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `scene-glade.png`
 
 ```
-a hero resting in a glowing magical glade at dusk, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a hero resting in a glowing magical glade at dusk, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `scene-mine.png`
 
 ```
-miners prying glowing crystals from a tunnel wall, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+miners prying glowing crystals from a tunnel wall, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `scene-keep.png`
 
 ```
-soldiers manning the battlements of a stone keep, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+soldiers manning the battlements of a stone keep, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `scene-mageTower.png`
 
 ```
-the cluttered study at the top of a wizard's tower crackling with magic, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+the cluttered study at the top of a wizard's tower crackling with magic, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `scene-den.png`
 
 ```
-glowing eyes in the dark mouth of a monster den, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+glowing eyes in the dark mouth of a monster den, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `scene-spawningGrounds.png`
 
 ```
-monstrous eggs hatching in a steaming rocky hollow, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+monstrous eggs hatching in a steaming rocky hollow, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `scene-dungeon.png`
 
 ```
-a torchlit dungeon corridor with a shadow looming ahead, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a dungeon corridor lit by a shaft of pale light with a shadow looming ahead, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `scene-tomb.png`
 
 ```
-a dragon coiled around a sarcophagus in a vast tomb, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a dragon coiled around a sarcophagus in a vast tomb, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `scene-ruins.png`
 
 ```
-a hero exploring moonlit ancient ruins with a glowing altar, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a hero exploring moonlit ancient ruins with a glowing altar, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `scene-city.png`
 
 ```
-a hero entering the grand gates of a fantasy city under banners, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a hero entering the grand gates of a fantasy city under banners, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `scene-orc.png`
 
 ```
-an orc warband blocking a mountain road, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+an orc warband blocking a mountain road, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `scene-draconum.png`
 
 ```
-a dragon circling above a scorched hillside, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a dragon circling above a scorched hillside, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 ### Screens
@@ -1924,7 +1963,7 @@ Backdrops: the setup screen, the table under the map by day and by night, a figh
 Batch prompt:
 
 ```
-{a lone hero on a cliff overlooking a vast fantasy realm with a distant walled city and a glowing portal at dawn, top-down view of an aged wooden map table lit by warm daylight with an empty centre, top-down view of an aged wooden map table under cold blue moonlight with candle glow at the edges and an empty centre, a dusty battlefield clearing under dramatic clouds with torn banners at the edges and an empty centre, a triumphant hero raising a banner on city walls at sunrise as crowds cheer}, wide establishing scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+{a lone hero on a cliff overlooking a vast fantasy realm with a distant walled city and a glowing portal at dawn, top-down view of an aged wooden map table lit by warm daylight with an empty centre, top-down view of an aged wooden map table under cold blue moonlight with an empty centre, a dusty battlefield clearing under dramatic clouds with torn banners at the edges and an empty centre, a triumphant hero raising a banner on city walls at sunrise as crowds cheer}, wide establishing scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -1932,31 +1971,31 @@ Single prompts:
 `screen-title.png`
 
 ```
-a lone hero on a cliff overlooking a vast fantasy realm with a distant walled city and a glowing portal at dawn, wide establishing scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a lone hero on a cliff overlooking a vast fantasy realm with a distant walled city and a glowing portal at dawn, wide establishing scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `screen-map-day.png`
 
 ```
-top-down view of an aged wooden map table lit by warm daylight with an empty centre, wide establishing scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+top-down view of an aged wooden map table lit by warm daylight with an empty centre, wide establishing scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `screen-map-night.png`
 
 ```
-top-down view of an aged wooden map table under cold blue moonlight with candle glow at the edges and an empty centre, wide establishing scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+top-down view of an aged wooden map table under cold blue moonlight with an empty centre, wide establishing scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `screen-combat.png`
 
 ```
-a dusty battlefield clearing under dramatic clouds with torn banners at the edges and an empty centre, wide establishing scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a dusty battlefield clearing under dramatic clouds with torn banners at the edges and an empty centre, wide establishing scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `screen-victory.png`
 
 ```
-a triumphant hero raising a banner on city walls at sunrise as crowds cheer, wide establishing scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a triumphant hero raising a banner on city walls at sunrise as crowds cheer, wide establishing scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 ## Part 4: optional
@@ -1967,10 +2006,14 @@ The board game's Skill tokens carry words only, so these are an extra: one small
 
 Aspect ratio 1:1. Save as `skill-NAME.png` (JPG and WebP also work).
 
-Batch prompt:
+Batch prompts:
 
 ```
-close-up of {a red-haired blade dancer slipping along a shadowed forest path at night, a red-haired blade dancer hurling a ball of fire at a fortress wall, twin curved knives wreathed in flame mid-slash, a red-haired blade dancer whispering a deal in a shadowy tavern, a red crystal burning with black and crimson flame in an open hand, a bleeding clenched fist glowing with red power, a red-haired blade dancer kneeling in a ritual circle of blood-red runes, a crystal split half fiery red and half icy blue, a red-haired blade dancer raising her knives with a fierce battle cry, glowing red hands closing a wound above a ritual bowl}, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of {a red-haired blade dancer slipping along a shadowed forest path at night, a red-haired blade dancer whispering a deal in a shadowy tavern, a bleeding clenched fist glowing with red power, a red-haired blade dancer kneeling in a ritual circle of blood-red runes, a crystal split half glowing red and half pale blue, a red-haired blade dancer raising her knives with a fierce battle cry, glowing red hands closing a wound above a ritual bowl}, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+```
+
+```
+close-up of {a red-haired blade dancer hurling a ball of fire at a fortress wall, twin curved knives wreathed in flame mid-slash, a red crystal burning with black and crimson flame in an open hand}, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
 ```
 
 Single prompts:
@@ -1978,7 +2021,7 @@ Single prompts:
 `skill-arythea-dark-paths.png`
 
 ```
-close-up of a red-haired blade dancer slipping along a shadowed forest path at night, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a red-haired blade dancer slipping along a shadowed forest path at night, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-arythea-burning-power.png`
@@ -1996,7 +2039,7 @@ close-up of twin curved knives wreathed in flame mid-slash, emblem-like, centred
 `skill-arythea-dark-negotiation.png`
 
 ```
-close-up of a red-haired blade dancer whispering a deal in a shadowy tavern, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a red-haired blade dancer whispering a deal in a shadowy tavern, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-arythea-dark-fire-magic.png`
@@ -2008,41 +2051,45 @@ close-up of a red crystal burning with black and crimson flame in an open hand, 
 `skill-arythea-power-of-pain.png`
 
 ```
-close-up of a bleeding clenched fist glowing with red power, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a bleeding clenched fist glowing with red power, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-arythea-invocation.png`
 
 ```
-close-up of a red-haired blade dancer kneeling in a ritual circle of blood-red runes, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a red-haired blade dancer kneeling in a ritual circle of blood-red runes, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-arythea-polarization.png`
 
 ```
-close-up of a crystal split half fiery red and half icy blue, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a crystal split half glowing red and half pale blue, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-arythea-motivation.png`
 
 ```
-close-up of a red-haired blade dancer raising her knives with a fierce battle cry, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a red-haired blade dancer raising her knives with a fierce battle cry, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-arythea-healing-ritual.png`
 
 ```
-close-up of glowing red hands closing a wound above a ritual bowl, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of glowing red hands closing a wound above a ritual bowl, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 ### Tovak's Skills
 
 Aspect ratio 1:1. Save as `skill-NAME.png` (JPG and WebP also work).
 
-Batch prompt:
+Batch prompts:
 
 ```
-close-up of {a knight in blue steel armour marching at a run down a sunlit road, a knight in blue steel armour aiming a crossbow under moonlight, a greatsword coated in frost mid-swing, a tower shield turning aside fire and ice at once, a greatsword shattering a glowing magical barrier, a knight in blue steel armour pulling an arrow from his shoulder with a grim smile, a knight in blue steel armour tossing a spellbook over his shoulder, a knight in blue steel armour punching through a wizard's glowing ward, a knight in blue steel armour raising his greatsword to rally, a steel gauntlet draining the light from a cracked glowing crystal}, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of {a knight in blue steel armour marching at a run down a sunlit road, a knight in blue steel armour aiming a crossbow under moonlight, a greatsword coated in frost mid-swing, a greatsword shattering a glowing magical barrier, a knight in blue steel armour pulling an arrow from his shoulder with a grim smile, a knight in blue steel armour tossing a spellbook over his shoulder, a knight in blue steel armour punching through a wizard's glowing ward, a knight in blue steel armour raising his greatsword to rally, a steel gauntlet draining the light from a cracked glowing crystal}, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+```
+
+```
+close-up of {a tower shield turning aside fire and ice at once}, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
 ```
 
 Single prompts:
@@ -2050,19 +2097,19 @@ Single prompts:
 `skill-tovak-double-time.png`
 
 ```
-close-up of a knight in blue steel armour marching at a run down a sunlit road, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a knight in blue steel armour marching at a run down a sunlit road, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-tovak-night-sharpshooting.png`
 
 ```
-close-up of a knight in blue steel armour aiming a crossbow under moonlight, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a knight in blue steel armour aiming a crossbow under moonlight, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-tovak-cold-swordsmanship.png`
 
 ```
-close-up of a greatsword coated in frost mid-swing, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a greatsword coated in frost mid-swing, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-tovak-shield-mastery.png`
@@ -2074,37 +2121,37 @@ close-up of a tower shield turning aside fire and ice at once, emblem-like, cent
 `skill-tovak-resistance-break.png`
 
 ```
-close-up of a greatsword shattering a glowing magical barrier, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a greatsword shattering a glowing magical barrier, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-tovak-i-feel-no-pain.png`
 
 ```
-close-up of a knight in blue steel armour pulling an arrow from his shoulder with a grim smile, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a knight in blue steel armour pulling an arrow from his shoulder with a grim smile, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-tovak-i-don-t-give-a-damn.png`
 
 ```
-close-up of a knight in blue steel armour tossing a spellbook over his shoulder, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a knight in blue steel armour tossing a spellbook over his shoulder, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-tovak-who-needs-magic.png`
 
 ```
-close-up of a knight in blue steel armour punching through a wizard's glowing ward, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a knight in blue steel armour punching through a wizard's glowing ward, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-tovak-motivation.png`
 
 ```
-close-up of a knight in blue steel armour raising his greatsword to rally, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a knight in blue steel armour raising his greatsword to rally, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-tovak-mana-exploit.png`
 
 ```
-close-up of a steel gauntlet draining the light from a cracked glowing crystal, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a steel gauntlet draining the light from a cracked glowing crystal, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 ### Norowas's Skills
@@ -2114,7 +2161,7 @@ Aspect ratio 1:1. Save as `skill-NAME.png` (JPG and WebP also work).
 Batch prompt:
 
 ```
-close-up of {a silver-haired elf lord leading a column of soldiers forward, a silver-haired elf lord loosing an arrow in bright sunlight, a silver-haired elf lord laying a glowing hand on a weary soldier's shoulder, a silver-haired elf lord clasping hands with a merchant in a sunny square, glowing green leaves swirling on a white wind, white light drifting through a green forest canopy, a silver-haired elf lord pointing the way with a staff of light before his troops, a soldier kneeling to swear an oath to a silver-haired elf lord, a silver-haired elf lord raising a staff of light to rally, a silver-haired elf lord praying as storm clouds part into sunbeams}, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of {a silver-haired elf lord leading a column of soldiers forward, a silver-haired elf lord loosing an arrow in bright sunlight, a silver-haired elf lord laying a glowing hand on a weary soldier's shoulder, a silver-haired elf lord clasping hands with a merchant in a sunny square, glowing green leaves swirling on a white wind, white light drifting through a green forest canopy, a silver-haired elf lord pointing the way with a staff of light before his troops, a soldier kneeling to swear an oath to a silver-haired elf lord, a silver-haired elf lord raising a staff of light to rally, a silver-haired elf lord praying as storm clouds part into sunbeams}, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -2122,61 +2169,61 @@ Single prompts:
 `skill-norowas-forward-march.png`
 
 ```
-close-up of a silver-haired elf lord leading a column of soldiers forward, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a silver-haired elf lord leading a column of soldiers forward, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-norowas-day-sharpshooting.png`
 
 ```
-close-up of a silver-haired elf lord loosing an arrow in bright sunlight, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a silver-haired elf lord loosing an arrow in bright sunlight, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-norowas-inspiration.png`
 
 ```
-close-up of a silver-haired elf lord laying a glowing hand on a weary soldier's shoulder, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a silver-haired elf lord laying a glowing hand on a weary soldier's shoulder, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-norowas-bright-negotiation.png`
 
 ```
-close-up of a silver-haired elf lord clasping hands with a merchant in a sunny square, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a silver-haired elf lord clasping hands with a merchant in a sunny square, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-norowas-leaves-in-the-wind.png`
 
 ```
-close-up of glowing green leaves swirling on a white wind, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of glowing green leaves swirling on a white wind, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-norowas-whispers-in-the-treetops.png`
 
 ```
-close-up of white light drifting through a green forest canopy, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of white light drifting through a green forest canopy, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-norowas-leadership.png`
 
 ```
-close-up of a silver-haired elf lord pointing the way with a staff of light before his troops, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a silver-haired elf lord pointing the way with a staff of light before his troops, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-norowas-bonds-of-loyalty.png`
 
 ```
-close-up of a soldier kneeling to swear an oath to a silver-haired elf lord, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a soldier kneeling to swear an oath to a silver-haired elf lord, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-norowas-motivation.png`
 
 ```
-close-up of a silver-haired elf lord raising a staff of light to rally, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a silver-haired elf lord raising a staff of light to rally, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-norowas-prayer-of-weather.png`
 
 ```
-close-up of a silver-haired elf lord praying as storm clouds part into sunbeams, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a silver-haired elf lord praying as storm clouds part into sunbeams, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 ### Goldyx's Skills
@@ -2186,7 +2233,7 @@ Aspect ratio 1:1. Save as `skill-NAME.png` (JPG and WebP also work).
 Batch prompt:
 
 ```
-close-up of {a green dragonfolk mage breathing a blast of frost at a fortress wall, clawed green hands mixing a bubbling potion, clawed green hands shaping a blue crystal lit with white light, clawed green hands shaping a blue crystal lit with green light, clawed green hands shaping a blue crystal lit with red light, a dragon's hoard of crystals in four colours, a green dragonfolk mage soaring on golden wings above the clouds, a clawed green hand holding a sphere of swirling four-coloured magic, a green dragonfolk mage spreading golden wings with a roar, a stone well of glowing crystals frozen solid in ice}, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of {a green dragonfolk mage breathing a blast of frost at a fortress wall, clawed green hands mixing a bubbling potion, clawed green hands shaping a blue crystal lit with white light, clawed green hands shaping a blue crystal lit with green light, clawed green hands shaping a blue crystal lit with red light, a dragon's hoard of crystals in four colours, a green dragonfolk mage soaring on golden wings above the clouds, a clawed green hand holding a sphere of swirling four-coloured magic, a green dragonfolk mage spreading golden wings with a roar, a stone well of glowing crystals frozen solid in ice}, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -2194,61 +2241,61 @@ Single prompts:
 `skill-goldyx-freezing-power.png`
 
 ```
-close-up of a green dragonfolk mage breathing a blast of frost at a fortress wall, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a green dragonfolk mage breathing a blast of frost at a fortress wall, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-goldyx-potion-making.png`
 
 ```
-close-up of clawed green hands mixing a bubbling potion, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of clawed green hands mixing a bubbling potion, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-goldyx-white-crystal-craft.png`
 
 ```
-close-up of clawed green hands shaping a blue crystal lit with white light, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of clawed green hands shaping a blue crystal lit with white light, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-goldyx-green-crystal-craft.png`
 
 ```
-close-up of clawed green hands shaping a blue crystal lit with green light, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of clawed green hands shaping a blue crystal lit with green light, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-goldyx-red-crystal-craft.png`
 
 ```
-close-up of clawed green hands shaping a blue crystal lit with red light, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of clawed green hands shaping a blue crystal lit with red light, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-goldyx-glittering-fortune.png`
 
 ```
-close-up of a dragon's hoard of crystals in four colours, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a dragon's hoard of crystals in four colours, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-goldyx-flight.png`
 
 ```
-close-up of a green dragonfolk mage soaring on golden wings above the clouds, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a green dragonfolk mage soaring on golden wings above the clouds, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-goldyx-universal-power.png`
 
 ```
-close-up of a clawed green hand holding a sphere of swirling four-coloured magic, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a clawed green hand holding a sphere of swirling four-coloured magic, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-goldyx-motivation.png`
 
 ```
-close-up of a green dragonfolk mage spreading golden wings with a roar, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a green dragonfolk mage spreading golden wings with a roar, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-goldyx-source-freeze.png`
 
 ```
-close-up of a stone well of glowing crystals frozen solid in ice, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a stone well of glowing crystals frozen solid in ice, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 ### Wolfhawk's Skills
@@ -2258,7 +2305,7 @@ Aspect ratio 1:1. Save as `skill-NAME.png` (JPG and WebP also work).
 Batch prompt:
 
 ```
-close-up of {a huntress in a wolf pelt bathing her arms in a clear blue mountain pool, a huntress in a wolf pelt with eyes closed in a cool white mountain wind, a hawk's piercing golden eye reflecting a distant fortress, a lone huntress in a wolf pelt walking away from a village at dusk, an arrowhead drawn back beside a huntress's steady eye, a huntress in a wolf pelt crouched over monster tracks, a huntress in a wolf pelt beckoning a charging brute with a mocking grin, a huntress in a wolf pelt circling a single armoured foe with her spear, a huntress in a wolf pelt raising her spear as her hawk takes wing, a grey wolf howling at a full moon}, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of {a huntress in a wolf pelt bathing her arms in a clear blue mountain pool, a huntress in a wolf pelt with eyes closed in a cool white mountain wind, a hawk's piercing golden eye reflecting a distant fortress, a lone huntress in a wolf pelt walking away from a village at dusk, an arrowhead drawn back beside a huntress's steady eye, a huntress in a wolf pelt crouched over monster tracks, a huntress in a wolf pelt beckoning a charging brute with a mocking grin, a huntress in a wolf pelt circling a single armoured foe with her spear, a huntress in a wolf pelt raising her spear as her hawk takes wing, a grey wolf howling at a full moon}, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -2266,61 +2313,61 @@ Single prompts:
 `skill-wolfhawk-refreshing-bath.png`
 
 ```
-close-up of a huntress in a wolf pelt bathing her arms in a clear blue mountain pool, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a huntress in a wolf pelt bathing her arms in a clear blue mountain pool, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-wolfhawk-refreshing-breeze.png`
 
 ```
-close-up of a huntress in a wolf pelt with eyes closed in a cool white mountain wind, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a huntress in a wolf pelt with eyes closed in a cool white mountain wind, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-wolfhawk-hawk-eyes.png`
 
 ```
-close-up of a hawk's piercing golden eye reflecting a distant fortress, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a hawk's piercing golden eye reflecting a distant fortress, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-wolfhawk-on-her-own.png`
 
 ```
-close-up of a lone huntress in a wolf pelt walking away from a village at dusk, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a lone huntress in a wolf pelt walking away from a village at dusk, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-wolfhawk-deadly-aim.png`
 
 ```
-close-up of an arrowhead drawn back beside a huntress's steady eye, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of an arrowhead drawn back beside a huntress's steady eye, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-wolfhawk-know-your-prey.png`
 
 ```
-close-up of a huntress in a wolf pelt crouched over monster tracks, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a huntress in a wolf pelt crouched over monster tracks, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-wolfhawk-taunt.png`
 
 ```
-close-up of a huntress in a wolf pelt beckoning a charging brute with a mocking grin, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a huntress in a wolf pelt beckoning a charging brute with a mocking grin, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-wolfhawk-dueling.png`
 
 ```
-close-up of a huntress in a wolf pelt circling a single armoured foe with her spear, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a huntress in a wolf pelt circling a single armoured foe with her spear, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-wolfhawk-motivation.png`
 
 ```
-close-up of a huntress in a wolf pelt raising her spear as her hawk takes wing, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a huntress in a wolf pelt raising her spear as her hawk takes wing, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-wolfhawk-wolf-s-howl.png`
 
 ```
-close-up of a grey wolf howling at a full moon, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a grey wolf howling at a full moon, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 ### Krang's Skills
@@ -2330,7 +2377,7 @@ Aspect ratio 1:1. Save as `skill-NAME.png` (JPG and WebP also work).
 Batch prompt:
 
 ```
-close-up of {ghostly ancestor spirits leading an orc shaman along a path, a scarred orc shaman shrugging off a sword blow, an orc shaman roaring in a red battle frenzy, an orc shaman drumming beside a ritual fire of many colours, an orc's wound sealing under red spirit light, an orc shaman hidden behind a glowing illusory human mask, an orc shaman's hands working glowing strings above a tiny monster, a spinning wheel of six coloured runes between an orc shaman's hands, a skull-topped staff spewing a sickly green curse, an orc shaman's fist smothering a glowing crystal in dark smoke}, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of {ghostly ancestor spirits leading an orc shaman along a path, a scarred orc shaman shrugging off a sword blow, an orc shaman roaring in a red battle frenzy, an orc shaman drumming inside a ring of painted standing stones, an orc's wound sealing under red spirit light, an orc shaman hidden behind a glowing illusory human mask, an orc shaman's hands working glowing strings above a tiny monster, a spinning wheel of six coloured runes between an orc shaman's hands, a skull-topped staff spewing a sickly green curse, an orc shaman's fist smothering a glowing crystal in dark smoke}, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -2338,71 +2385,75 @@ Single prompts:
 `skill-krang-spirit-guides.png`
 
 ```
-close-up of ghostly ancestor spirits leading an orc shaman along a path, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of ghostly ancestor spirits leading an orc shaman along a path, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-krang-battle-hardened.png`
 
 ```
-close-up of a scarred orc shaman shrugging off a sword blow, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a scarred orc shaman shrugging off a sword blow, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-krang-battle-frenzy.png`
 
 ```
-close-up of an orc shaman roaring in a red battle frenzy, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of an orc shaman roaring in a red battle frenzy, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-krang-shamanic-ritual.png`
 
 ```
-close-up of an orc shaman drumming beside a ritual fire of many colours, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of an orc shaman drumming inside a ring of painted standing stones, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-krang-regenerate.png`
 
 ```
-close-up of an orc's wound sealing under red spirit light, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of an orc's wound sealing under red spirit light, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-krang-arcane-disguise.png`
 
 ```
-close-up of an orc shaman hidden behind a glowing illusory human mask, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of an orc shaman hidden behind a glowing illusory human mask, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-krang-puppet-master.png`
 
 ```
-close-up of an orc shaman's hands working glowing strings above a tiny monster, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of an orc shaman's hands working glowing strings above a tiny monster, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-krang-master-of-chaos.png`
 
 ```
-close-up of a spinning wheel of six coloured runes between an orc shaman's hands, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a spinning wheel of six coloured runes between an orc shaman's hands, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-krang-curse.png`
 
 ```
-close-up of a skull-topped staff spewing a sickly green curse, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a skull-topped staff spewing a sickly green curse, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-krang-mana-suppression.png`
 
 ```
-close-up of an orc shaman's fist smothering a glowing crystal in dark smoke, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of an orc shaman's fist smothering a glowing crystal in dark smoke, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 ### Braevalar's Skills
 
 Aspect ratio 1:1. Save as `skill-NAME.png` (JPG and WebP also work).
 
-Batch prompt:
+Batch prompts:
 
 ```
-close-up of {an antlered druid standing calm as fire and frost break around him, a bear and a wolf flanking an antlered druid, green and blue storm clouds pouring rain over a forest, blue and red lightning splitting a dark sky, an antlered druid charming a crowd with glowing green eyes, a three-pronged bolt of violet lightning, an antlered druid half transformed into a great bear, a hidden mountain pass revealed behind a waterfall, bark and green moss knitting a wound closed, thorned vines erupting from the earth to entangle a soldier}, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of {an antlered druid standing calm as fire and frost break around him}, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+```
+
+```
+close-up of {a bear and a wolf flanking an antlered druid, green and blue storm clouds pouring rain over a forest, blue and red lightning splitting a dark sky, an antlered druid charming a crowd with glowing green eyes, a three-pronged bolt of violet lightning, an antlered druid half transformed into a great bear, a hidden mountain pass revealed behind a waterfall, bark and green moss knitting a wound closed, thorned vines erupting from the earth to entangle a soldier}, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -2416,53 +2467,53 @@ close-up of an antlered druid standing calm as fire and frost break around him, 
 `skill-braevalar-feral-allies.png`
 
 ```
-close-up of a bear and a wolf flanking an antlered druid, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a bear and a wolf flanking an antlered druid, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-braevalar-thunderstorm.png`
 
 ```
-close-up of green and blue storm clouds pouring rain over a forest, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of green and blue storm clouds pouring rain over a forest, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-braevalar-lightning-storm.png`
 
 ```
-close-up of blue and red lightning splitting a dark sky, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of blue and red lightning splitting a dark sky, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-braevalar-beguile.png`
 
 ```
-close-up of an antlered druid charming a crowd with glowing green eyes, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of an antlered druid charming a crowd with glowing green eyes, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-braevalar-forked-lightning.png`
 
 ```
-close-up of a three-pronged bolt of violet lightning, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a three-pronged bolt of violet lightning, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-braevalar-shapeshift.png`
 
 ```
-close-up of an antlered druid half transformed into a great bear, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of an antlered druid half transformed into a great bear, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-braevalar-secret-ways.png`
 
 ```
-close-up of a hidden mountain pass revealed behind a waterfall, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of a hidden mountain pass revealed behind a waterfall, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-braevalar-regenerate.png`
 
 ```
-close-up of bark and green moss knitting a wound closed, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of bark and green moss knitting a wound closed, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-braevalar-nature-s-vengeance.png`
 
 ```
-close-up of thorned vines erupting from the earth to entangle a soldier, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+close-up of thorned vines erupting from the earth to entangle a soldier, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
