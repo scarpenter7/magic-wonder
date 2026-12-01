@@ -125,6 +125,7 @@ export const GLOSSARY: Record<string, Term> = {
   tactic: { name: 'Tactic', match: 'tactics?', text: 'Chosen at the start of each Round. Its number sets turn order, lowest first, and most give a small benefit.' },
   day: { name: 'Day', match: 'day', text: 'Gold mana is wild and black mana is useless. Forests cost 3 Move and deserts 5. Garrisons are revealed from a neighbouring space.' },
   night: { name: 'Night', match: 'night', text: 'Black mana can power Spells and gold mana is useless. Forests cost 5 Move and deserts 3. Garrisons stay hidden until attacked.' },
+  noUndo: { name: 'Cannot be undone', match: 'cannot be undone|can ?not be taken back', text: 'Most of what you do in a turn can be taken back with Undo. Not so once something new has been learned or left to chance: a card drawn, a die rolled, a tile or token turned up, a fight begun, a turn ended. What does that is marked with a padlock before you choose it.' },
   explore: { name: 'Explore', match: 'explor(?:e|es|ing)', text: 'From the edge of the map, pay 2 Move to turn over the next tile.' },
 };
 

@@ -17,6 +17,8 @@ export interface FaceOptions {
   attrs?: string;
   /** Mark the game's terms in the text so each can be pointed at (tooltips only). */
   terms?: boolean;
+  /** More to put inside the face, over the card: the hand's click areas. */
+  extra?: string;
   /** A price or other note shown in a corner badge. */
   badge?: string;
 }
@@ -35,7 +37,7 @@ export function cardFace(id: string, o: FaceOptions = {}): string {
   const strongCost = type === 'artifact' ? '<span class="pay word">Throw away</span>' : type === 'spell' ? `<span class="pay">${gem}${crystalSvg('black', 13)}</span>` : `<span class="pay">${gem}</span>`;
   return `<div class="face k-${def.color ?? 'none'} t-${type} ${o.cls ?? ''}" ${o.attrs ?? ''}>${head}
     <div class="cfx"><div class="fx">${basicCost}${say(effectText(def.basic))}</div><div class="rule">${strongCost}</div><div class="fx strong">${say(effectText(def.strong))}</div></div>
-    <div class="ctype">${TYPE_NAME[type]}</div></div>`;
+    <div class="ctype">${TYPE_NAME[type]}</div>${o.extra ?? ''}</div>`;
 }
 
 const SITE_NAME: Record<string, string> = { village: 'Village', monastery: 'Monastery', keep: 'Keep', mageTower: 'Mage tower', city: 'City' };

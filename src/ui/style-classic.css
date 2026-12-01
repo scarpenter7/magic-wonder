@@ -203,3 +203,33 @@ button.branch .more { opacity: .65; margin-left: 2px; } button.branch { border-s
   .topbar { order: 0; } .mapwrap { order: 1; } .tray { order: 2; } .sidefoot > * { order: 3; } .sidescroll > * { order: 4; }
   .sidescroll .log { max-height: 180px; }
 }
+
+/* A card in hand is played by where it is clicked: upper half basic, lower half strong, the side tab for the rest */
+.card.halves { --split: 58%; }
+.card .zone { position: absolute; left: 0; right: 0; border-radius: 8px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; pointer-events: auto; }
+.card .zone.basic { top: 0; height: var(--split); border-bottom-left-radius: 0; border-bottom-right-radius: 0; justify-content: flex-start; align-items: flex-start; padding: 5px 0 0 5px; }
+.card .zone.strong { top: var(--split); bottom: 0; border-top-left-radius: 0; border-top-right-radius: 0; justify-content: flex-end; padding-bottom: 4px; }
+.card .zone:hover { background: #ffe08a2e; box-shadow: inset 0 0 0 2px var(--accent); } .card .zone.none:hover { background: #0000002e; box-shadow: inset 0 0 0 2px #0006; }
+.card .zone > * { display: none; } .card .zone:hover > * { display: inline-flex; }
+.zlabel { font: 700 10px system-ui; letter-spacing: .05em; text-transform: uppercase; color: #1b1410; background: var(--accent); border-radius: 999px; padding: 1px 8px; box-shadow: 0 1px 3px #0008; } .zone.none .zlabel { background: #9a9285; }
+.zinfo { align-items: center; gap: 3px; font: 600 10px system-ui; color: #fff; background: #1b1410e6; border-radius: 5px; padding: 2px 6px; white-space: nowrap; } .zinfo.bad { color: #ffc0b3; white-space: normal; text-align: center; }
+.zone .chips { gap: 4px; flex-wrap: wrap; justify-content: center; }
+button.paychip { display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px; border-radius: 7px; background: #1b1410f2; border: 1.5px solid var(--accent); color: #fff; font: 700 10.5px system-ui; line-height: 1; } button.paychip:hover { background: #4a3a1c; transform: translateY(-1px); }
+.paychip i { font-style: normal; } .paychip b { opacity: .7; } .paychip svg { display: block; } .paychip .tok { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid #fff9; display: inline-block; }
+button.sidetab { position: absolute; right: 4px; top: 4px; display: none; padding: 1px 7px; font: 700 9.5px system-ui; letter-spacing: .03em; border-radius: 999px; background: #1b1410f2; color: #fff; border: 1.5px solid var(--accent); white-space: nowrap; z-index: 3; line-height: 1.5; }
+.card:hover > .sidetab, .card.sel > .sidetab { display: block; } button.sidetab:hover { background: #4a3a1c; }
+@media (hover: none) { .card .zone > * { display: none !important; } .card > .sidetab { display: block; } }
+
+/* The padlock on what cannot be undone */
+.lock { display: inline-flex; vertical-align: -1px; margin-left: 4px; color: #ffb37a; } button.primary .lock { color: #6a2a08; } .zlabel .lock { color: #7a2a08; margin-left: 3px; } small .lock { margin: 0 1px; }
+.mlock circle { fill: #1b1410; stroke: #ffb37a; stroke-width: .7; } .mlock path { stroke: #ffb37a; stroke-width: .9; } .mlock rect { fill: #ffb37a; }
+
+/* The ladder of levels, in the tip on a hero's Fame and Level */
+.lvls { display: grid; gap: 1px; margin-top: 6px; font-size: 12px; } .lv { display: grid; grid-template-columns: 34px 62px 1fr; gap: 6px; padding: 1px 4px; border-radius: 4px; }
+.lv.head { font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; opacity: .7; } .lv.done { opacity: .5; } .lv.next { background: #ffe08a22; box-shadow: inset 0 0 0 1px var(--accent); }
+
+/* Panels that fold away */
+.foldhead { cursor: pointer; display: flex; align-items: baseline; gap: 6px; user-select: none; } .foldhead .arrow::before { content: '▾'; display: inline-block; width: 10px; opacity: .75; } .fold.closed > .foldhead .arrow::before { content: '▸'; }
+.foldhead:hover { filter: brightness(1.25); } .fold.closed > .foldbody { display: none; } .fold.closed > .foldhead { margin-bottom: 0; }
+.foldhead .sum { display: none; margin-left: auto; font-weight: 400; text-transform: none; letter-spacing: 0; opacity: .75; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fold.closed > .foldhead .sum { display: inline; }
+.offers .fold + .fold { margin-top: 8px; } .offers .fold > h2 { margin-top: 0; }

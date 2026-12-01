@@ -11,6 +11,8 @@ export interface Reach {
   path: Action[];
   /** The last step starts a fight (an assault, or a provoked enemy). */
   fight: boolean;
+  /** Some step on the way cannot be undone: it turns something face up, or starts a fight. */
+  fixed: boolean;
 }
 
 let last: { state: GameState; reach: Map<string, Reach> } | null = null;
@@ -21,7 +23,7 @@ export function reachable(s: GameState): Map<string, Reach> {
   const pid = currentPlayerId(s);
   if (pid !== null && s.phase === 'turns' && !s.combat) {
     const start = s.players[pid].movePoints;
-    const open: { state: GameState; cost: number; path: Action[] }[] = [{ state: s, cost: 0, path: [] }];
+    const open: { state: GameState; cost: number; path: Action[]; fixed: boolean }[] = [{ state: s, cost: 0, path: [], fixed: false }];
     let tried = 0;
     while (open.length && tried < 400) {
       // Cheapest first, so the first way found to a space is the cheapest one.
@@ -33,12 +35,13 @@ export function reachable(s: GameState): Map<string, Reach> {
         if (reach.has(k)) continue;
         tried++;
         let next: GameState;
-        try { next = applyAction(at.state, a).state; } catch { continue; }
+        let fixed = at.fixed;
+        try { const done = applyAction(at.state, a); next = done.state; fixed ||= done.irreversible; } catch { continue; }
         const cost = start - next.players[pid].movePoints;
         const fight = !!next.combat;
-        reach.set(k, { cost, path: [...at.path, a], fight });
+        reach.set(k, { cost, path: [...at.path, a], fight, fixed });
         // A walk goes on from there only if nothing has happened that stops it.
-        if (!fight && currentPlayerId(next) === pid && next.phase === 'turns') open.push({ state: next, cost, path: [...at.path, a] });
+        if (!fight && currentPlayerId(next) === pid && next.phase === 'turns') open.push({ state: next, cost, path: [...at.path, a], fixed });
       }
     }
     const here = s.players[pid];

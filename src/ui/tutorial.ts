@@ -59,7 +59,7 @@ export const TUTORIAL: TutorialStep[] = [
   },
   {
     title: 'Move', card: 'march', want: plays('march', 'basic'),
-    text: 'To go anywhere you need Move points. Click March, then choose "Basic: Move 2".',
+    text: 'To go anywhere you need Move points. Click the upper half of March: that plays its basic effect, Move 2.',
   },
   {
     title: 'Walk', spot: `polygon.hex[data-move="${VILLAGE}"]`, want: (a) => a.type === 'move' && `${a.q},${a.r}` === VILLAGE,
@@ -71,7 +71,7 @@ export const TUTORIAL: TutorialStep[] = [
   },
   {
     title: 'Mana', card: 'promise', spot: '.topbar .dice', want: plays('promise', 'strong'),
-    text: 'Peasants cost 4 Influence. Promise gives 2, or 4 with its strong effect, which needs white mana. The Source, the dice in the top bar, has a white die, and you may take one die each turn. Click Promise and choose the Strong effect.',
+    text: 'Peasants cost 4 Influence. Promise gives 2, or 4 with its strong effect, which needs white mana. The Source, the dice in the top bar, has a white die, and you may take one die each turn. Click the lower half of Promise: that plays its strong effect, and takes the white die to pay for it.',
   },
   {
     title: 'Recruit', button: 'Recruit Peasants', want: (a, s) => a.type === 'recruit' && s.offers.units[a.index] === 'peasants',
@@ -104,7 +104,7 @@ export const TUTORIAL: TutorialStep[] = [
   },
   {
     title: 'Block', card: 'determination', want: plays('determination', 'strong'),
-    text: 'The Prowlers attack for 4. A block must cover the whole attack at once; a partial block does nothing. Determination\'s strong effect is Block 5 and costs blue mana. You hold a blue crystal: stored mana that stays with you between turns. Click Determination and choose the Strong effect.',
+    text: 'The Prowlers attack for 4. A block must cover the whole attack at once; a partial block does nothing. Determination\'s strong effect is Block 5 and costs blue mana. You hold a blue crystal: stored mana that stays with you between turns. Click the lower half of Determination for its strong effect; the crystal pays for it.',
   },
   {
     title: 'Block', button: 'Block Prowlers', want: (a) => a.type === 'block',
@@ -116,7 +116,7 @@ export const TUTORIAL: TutorialStep[] = [
   },
   {
     title: 'Attack', card: 'rage', want: plays('rage', 'basic'),
-    text: 'Now you strike. Your Attack must reach the enemy\'s Armor, which is 3. Click Rage and choose "Basic: Attack 2".',
+    text: 'Now you strike. Your Attack must reach the enemy\'s Armor, which is 3. Click the upper half of Rage and choose Attack 2.',
   },
   {
     title: 'Units fight too', button: 'Peasants: Attack 2', want: (a) => a.type === 'useUnit' && a.ops.some((o) => o.op === 'attack'),
