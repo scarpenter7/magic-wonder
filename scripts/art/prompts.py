@@ -3,7 +3,7 @@
 Writes docs/art-prompts.md and docs/art-prompts.html: what to ask an image generator for, and what to call
 each result. The .html is the same list as a page with a Copy button on every prompt (prompts-page.html is its frame).
 
-The list covers every component of the game, in four parts (see PARTS). After writing the doc the
+The list covers every component of the game, in five parts (see PARTS). After writing the doc the
 script reads the game's own lists (heroes, cards, Units, enemies, Skills, tactics, terrain, sites)
 from src/engine and reports anything there that has no prompt here, so the doc cannot fall behind.
 """
@@ -163,23 +163,44 @@ READY = [
         'sword-of-justice': 'a silver longsword with a golden hilt shaped like a pair of scales held upright in a gauntleted hand',
         'book-of-wisdom': 'a leather tome with a glowing eye on its cover held in two hands',
     }),
-    ('Terrain', 'terrain', '1:1', 'top-down view of {}, game map terrain filling the whole frame, no horizon', {
-        'plains': 'lush green meadow grass', 'hills': 'rolling grassy hills with rocky outcrops', 'forest': 'a dense pine and oak forest canopy', 'wasteland': 'cracked barren earth with dead trees and bones',
-        'desert': 'golden sand dunes', 'swamp': 'murky swamp water with reeds and lily pads', 'lake': 'deep clear blue lake water', 'mountain': 'snow-capped rocky mountain peaks',
-    }, 'For variety, save several per terrain as `terrain-plains-1.png`, `terrain-plains-2.png` and so on; the map mixes them.'),
-    ('Sites', 'site', '1:1', 'top-down three-quarter view of {}, centred, game map tile filling the whole frame', {
-        'portal': 'a glowing magic portal in a ring of standing stones on grass', 'village': 'a small thatched village among fields', 'monastery': 'a walled stone monastery with a chapel',
-        'glade': 'a magical forest glade with glowing mushrooms and fireflies', 'mine': 'a mine entrance in a hillside with glowing crystals', 'keep': 'a stone keep with towers and a gate',
-        'mageTower': "a tall wizard's tower crackling with magic", 'den': 'a monster den cave mouth littered with bones', 'spawningGrounds': 'a nest of monstrous eggs in a rocky hollow',
-        'dungeon': 'a stairway descending into a dark dungeon', 'tomb': 'an ancient stone tomb with a dragon carving', 'ruins': 'overgrown ancient ruins with broken columns',
-        'city-red': 'a walled fantasy city with red roofs and banners', 'city-blue': 'a walled fantasy city with blue roofs and banners', 'city-green': 'a walled fantasy city with green roofs and banners',
-        'city-white': 'a walled fantasy city with white marble towers and banners',
-        'monastery-burned': 'the burned-out shell of a walled stone monastery with charred beams and drifting smoke',
-    }, 'One mine picture serves all four crystal mines: the game adds a crystal of the mine\'s colour beside it. '
-       '`site-monastery-burned` is what a monastery turns into once a hero burns it.'),
 ]
 
-# ------------------------------------------------------------------ part 2: cards in the box that cannot be played yet
+# ------------------------------------------------------------------ part 2: the map
+
+# The map is put together from parts (scripts/art/map_preview.py shows how): a ground texture for each terrain
+# that repeats without a seam, and sites and terrain features painted alone on white, which cutout.py lifts
+# off their backdrop so they can stand on any ground. Parameters before --no are kept as they are.
+GROUND = 'seamless ground texture of {}, seen straight down from above, even all over'
+ALONE = '{}, a single game map {} seen from above at a three-quarter angle, the whole of it in view with space all round, alone on a plain white backdrop, lit from the upper left'
+MAP = [
+    ('Terrain', 'terrain', '1:1', GROUND, {
+        'plains': 'meadow grass with small wildflowers', 'hills': 'short dry grass and bare earth with pebbles', 'forest': 'forest floor of moss and fallen leaves',
+        'wasteland': 'cracked barren earth', 'desert': 'rippled sand', 'swamp': 'murky green water with duckweed and mud',
+        'lake': 'blue lake water with ripples', 'mountain': 'bare grey rock and scree with patches of snow',
+    }, 'Ground only: the trees, peaks and hillocks are separate pictures (next section) set on top. `--tile` asks Midjourney for a picture whose '
+       'edges meet; if your version refuses it, delete it and the build will make the picture repeat.',
+       '--tile --no horizon, sky, shadows, trees, buildings, people'),
+    ('Terrain features', 'prop', '1:1', ALONE.format('{}', 'terrain feature'), {
+        'forest-1': 'a clump of pine trees', 'forest-2': 'a clump of oak trees', 'forest-3': 'a clump of pines and oaks',
+        'mountain-1': 'a snow-capped rocky peak', 'mountain-2': 'a pair of jagged snow-capped peaks',
+        'hills-1': 'a grassy hillock with rocky outcrops', 'hills-2': 'two low grassy mounds',
+        'swamp-1': 'a clump of reeds and a dead tree', 'wasteland-1': 'a dead tree among bones and rubble', 'desert-1': 'a sand dune with dry shrubs',
+    }, 'What grows or rises on the ground: set on forest, mountain, hills, swamp, wasteland and desert spaces. The number lets a terrain have several, mixed across the map.',
+       '--no landscape, horizon, sky, scenery, text'),
+    ('Sites', 'site', '1:1', ALONE.format('{}', 'landmark'), {
+        'portal': 'a ring of standing stones around a glowing magic portal', 'village': 'a cluster of thatched cottages', 'monastery': 'a walled stone monastery with a chapel',
+        'glade': 'a ring of glowing mushrooms and flowers around a spring', 'mine': 'a timber-framed mine entrance in a rock outcrop with crystals', 'keep': 'a stone keep with towers and a gate',
+        'mageTower': "a tall wizard's tower topped with a crystal", 'den': 'a cave mouth in a rock outcrop littered with bones', 'spawningGrounds': 'a nest of monstrous eggs among rocks',
+        'dungeon': 'a stone stairway descending into the ground through an iron gate', 'tomb': 'a stone tomb with a dragon carved on its door', 'ruins': 'ruins with broken columns overgrown with ivy',
+        'city-red': 'a walled city with red roofs and banners', 'city-blue': 'a walled city with blue roofs and banners', 'city-green': 'a walled city with green roofs and banners',
+        'city-white': 'a walled city of white marble towers with banners',
+        'monastery-burned': 'the burned-out shell of a walled stone monastery with charred beams',
+    }, 'Each is painted alone on white and lifted off it, so the same village can stand on plains, swamp or desert. One mine picture serves all four '
+       'crystal mines: the game adds a crystal of the mine\'s colour beside it. `site-monastery-burned` is what a monastery turns into once a hero burns it.',
+       '--no landscape, horizon, sky, scenery, text'),
+]
+
+# ------------------------------------------------------------------ part 3: cards in the box that cannot be played yet
 
 LATER = [
     ('Spell cards not yet in play', 'card', '16:9', SPELL, {
@@ -190,7 +211,7 @@ LATER = [
     }, 'The base game\'s four interactive Spells, which only matter with rival players. They are the last cards in the box that the game cannot play yet.'),
 ]
 
-# ------------------------------------------------------------------ part 3: on screen today, drawn by the game itself
+# ------------------------------------------------------------------ part 4: on screen today, drawn by the game itself
 
 SLOTS = [
     ('Tactic cards', 'tactic', '16:9', TACTIC, {
@@ -259,7 +280,7 @@ SLOTS = [
     }, 'Backdrops: the setup screen, the table under the map by day and by night, a fight, and the winner\'s screen.'),
 ]
 
-# ------------------------------------------------------------------ part 4: optional (the board game's Skill tokens carry no picture)
+# ------------------------------------------------------------------ part 5: optional (the board game's Skill tokens carry no picture)
 
 SKILL_FRAME = 'close-up of {}, emblem-like, centred, simple dark painted backdrop'
 SKILLS = {
@@ -355,15 +376,19 @@ OPTIONAL = [(f"{hero}'s Skills", 'skill', '1:1', SKILL_FRAME, {skill_id(hero, n)
 PARTS = [
     ('Part 1: ready now', READY,
      'The game shows each of these as soon as its file is in your folder and the build has run.'),
-    ('Part 2: cards not yet in play', LATER,
+    ('Part 2: the map, being rebuilt', MAP,
+     'The map is changing so that terrain joins without seams and sites stand on the ground instead of covering it. These prompts are written for '
+     'that. The game does not draw the map the new way yet, so make only `terrain-plains` and `site-village` for now: they are tried in the test '
+     '(`scripts/art/map_preview.py`) before the rest are made.'),
+    ('Part 3: cards not yet in play', LATER,
      'These cards are in the board game\'s box but cannot be played in the game yet, so nothing shows them. '
      'The names follow the same pattern as the other cards; each picture needs its name added to `scripts/art/build_art.py` when its card arrives.'),
-    ('Part 3: on screen today, without a place for a picture', SLOTS,
+    ('Part 4: on screen today, without a place for a picture', SLOTS,
      'The game shows all of these already, but draws them itself (a symbol, a coloured chip or a plain backdrop). '
      'Pictures made now will wait in the folder until the game is given a place for them; the file names here are the ones to use.'),
-    ('Part 4: optional', OPTIONAL,
+    ('Part 5: optional', OPTIONAL,
      'The board game\'s Skill tokens carry words only, so these are an extra: one small picture for each Skill, ten to a hero. '
-     'Like Part 3, the game has no place for them yet.'),
+     'Like Part 4, the game has no place for them yet.'),
 ]
 
 # ------------------------------------------------------------------ the document
@@ -388,7 +413,7 @@ out = ['# Art prompts', '',
        '`--no text, letters, frame, border` to the end of that prompt and run it again.', '',
        f'Style line: `{STYLE}`', '',
        '## What is in this list', '',
-       'Every component of the game, in four parts. Only Part 1 changes what you see today.', '',
+       'Every component of the game, in five parts. Only Part 1 changes what you see today.', '',
        '| Part | Section | Pictures | Shape | File names |', '| --- | --- | --- | --- | --- |']
 count = lambda sections: sum(len(s[4]) for s in sections)
 for title, sections, _ in PARTS:
@@ -403,7 +428,7 @@ out += ['', ', '.join(f'{count(s)} in {t.split(":")[0].lower()}' for t, s, _ in 
         'numbers on tokens and cards, card frames, the Fame, level and Reputation counters, and the effects that play when something',
         'happens. These need to stay crisp at small sizes and to match each other exactly, which generated pictures do not do well.', '']
 
-STATUS = ['now', 'card', 'place', 'optional']
+STATUS = ['now', 'map', 'card', 'place', 'optional']
 # Midjourney lights most fantasy scenes with flames unless told otherwise. Every prompt rules fire out,
 # except these, where fire is what the picture is of.
 NO_FIRE = ['fire', 'flames', 'embers', 'torches']
@@ -420,10 +445,11 @@ for (title, sections, intro), status in zip(PARTS, STATUS):
     for section in sections:
         name, group, ar, frame, items = section[:5]
         note = section[5] if len(section) > 5 else ''
-        avoid = section[6][len('--no '):].split(', ') if len(section) > 6 else []
+        flags, _, no = (section[6] if len(section) > 6 else '').partition('--no ')
+        avoid = no.split(', ') if no else []
         def tail(n):
             no = avoid + ([] if (group, n) in FIRE else NO_FIRE)
-            return f' --ar {ar}' + (f' --no {", ".join(no)}' if no else '')
+            return f' --ar {ar}' + (f' {flags.strip()}' if flags.strip() else '') + (f' --no {", ".join(no)}' if no else '')
         full = lambda subject, n: f'{frame.format(subject)}, {STYLE}{tail(n)}'
         out += [f'### {name}', '', f'Aspect ratio {ar}. Save as `{group}-NAME.png` (JPG and WebP also work).', '']
         if note: out += [note, '']

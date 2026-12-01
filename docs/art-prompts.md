@@ -27,7 +27,7 @@ Style line: `hand-painted fantasy storybook illustration, rich oil-paint texture
 
 ## What is in this list
 
-Every component of the game, in four parts. Only Part 1 changes what you see today.
+Every component of the game, in five parts. Only Part 1 changes what you see today.
 
 | Part | Section | Pictures | Shape | File names |
 | --- | --- | --- | --- | --- |
@@ -47,22 +47,23 @@ Every component of the game, in four parts. Only Part 1 changes what you see tod
 | Part 1 | Advanced Action cards | 28 | 16:9 | `card-NAME` |
 | Part 1 | Spell cards | 16 | 16:9 | `card-NAME` |
 | Part 1 | Artifact cards | 16 | 16:9 | `card-NAME` |
-| Part 1 | Terrain | 8 | 1:1 | `terrain-NAME` |
-| Part 1 | Sites | 17 | 1:1 | `site-NAME` |
-| Part 2 | Spell cards not yet in play | 4 | 16:9 | `card-NAME` |
-| Part 3 | Tactic cards | 12 | 16:9 | `tactic-NAME` |
-| Part 3 | Mana | 6 | 1:1 | `mana-NAME` |
-| Part 3 | Day and Night | 2 | 1:1 | `time-NAME` |
-| Part 3 | Enemy token backs | 6 | 1:1 | `token-NAME` |
-| Part 3 | Ruins tokens | 6 | 1:1 | `ruin-NAME` |
-| Part 3 | Hero shields | 7 | 1:1 | `shield-NAME` |
-| Part 3 | Card backs | 8 | 5:7 | `back-NAME` |
-| Part 3 | Unexplored land and sea | 3 | 1:1 | `tile-NAME` |
-| Part 3 | Site scenes | 15 | 16:9 | `scene-NAME` |
-| Part 3 | Screens | 5 | 16:9 | `screen-NAME` |
-| Part 4 | Skills, ten for each of the seven heroes | 70 | 1:1 | `skill-HERO-NAME` |
+| Part 2 | Terrain | 8 | 1:1 | `terrain-NAME` |
+| Part 2 | Terrain features | 10 | 1:1 | `prop-NAME` |
+| Part 2 | Sites | 17 | 1:1 | `site-NAME` |
+| Part 3 | Spell cards not yet in play | 4 | 16:9 | `card-NAME` |
+| Part 4 | Tactic cards | 12 | 16:9 | `tactic-NAME` |
+| Part 4 | Mana | 6 | 1:1 | `mana-NAME` |
+| Part 4 | Day and Night | 2 | 1:1 | `time-NAME` |
+| Part 4 | Enemy token backs | 6 | 1:1 | `token-NAME` |
+| Part 4 | Ruins tokens | 6 | 1:1 | `ruin-NAME` |
+| Part 4 | Hero shields | 7 | 1:1 | `shield-NAME` |
+| Part 4 | Card backs | 8 | 5:7 | `back-NAME` |
+| Part 4 | Unexplored land and sea | 3 | 1:1 | `tile-NAME` |
+| Part 4 | Site scenes | 15 | 16:9 | `scene-NAME` |
+| Part 4 | Screens | 5 | 16:9 | `screen-NAME` |
+| Part 5 | Skills, ten for each of the seven heroes | 70 | 1:1 | `skill-HERO-NAME` |
 
-164 in part 1, 4 in part 2, 70 in part 3, 70 in part 4: 308 pictures in all.
+139 in part 1, 35 in part 2, 4 in part 3, 70 in part 4, 70 in part 5: 318 pictures in all.
 
 **Left as the game draws them, on purpose:** the small symbols for Move, Attack, Block, Influence, Healing and the like, the
 numbers on tokens and cards, card frames, the Fame, level and Reputation counters, and the effects that play when something
@@ -1178,16 +1179,20 @@ a silver longsword with a golden hilt shaped like a pair of scales held upright 
 a leather tome with a glowing eye on its cover held in two hands, true to size, close view, medieval fantasy world, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
+## Part 2: the map, being rebuilt
+
+The map is changing so that terrain joins without seams and sites stand on the ground instead of covering it. These prompts are written for that. The game does not draw the map the new way yet, so make only `terrain-plains` and `site-village` for now: they are tried in the test (`scripts/art/map_preview.py`) before the rest are made.
+
 ### Terrain
 
 Aspect ratio 1:1. Save as `terrain-NAME.png` (JPG and WebP also work).
 
-For variety, save several per terrain as `terrain-plains-1.png`, `terrain-plains-2.png` and so on; the map mixes them.
+Ground only: the trees, peaks and hillocks are separate pictures (next section) set on top. `--tile` asks Midjourney for a picture whose edges meet; if your version refuses it, delete it and the build will make the picture repeat.
 
 Batch prompt:
 
 ```
-top-down view of {lush green meadow grass, rolling grassy hills with rocky outcrops, a dense pine and oak forest canopy, cracked barren earth with dead trees and bones, golden sand dunes, murky swamp water with reeds and lily pads, deep clear blue lake water, snow-capped rocky mountain peaks}, game map terrain filling the whole frame, no horizon, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+seamless ground texture of {meadow grass with small wildflowers, short dry grass and bare earth with pebbles, forest floor of moss and fallen leaves, cracked barren earth, rippled sand, murky green water with duckweed and mud, blue lake water with ripples, bare grey rock and scree with patches of snow}, seen straight down from above, even all over, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --tile --no horizon, sky, shadows, trees, buildings, people, fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -1195,65 +1200,139 @@ Single prompts:
 `terrain-plains.png`
 
 ```
-top-down view of lush green meadow grass, game map terrain filling the whole frame, no horizon, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+seamless ground texture of meadow grass with small wildflowers, seen straight down from above, even all over, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --tile --no horizon, sky, shadows, trees, buildings, people, fire, flames, embers, torches
 ```
 
 `terrain-hills.png`
 
 ```
-top-down view of rolling grassy hills with rocky outcrops, game map terrain filling the whole frame, no horizon, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+seamless ground texture of short dry grass and bare earth with pebbles, seen straight down from above, even all over, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --tile --no horizon, sky, shadows, trees, buildings, people, fire, flames, embers, torches
 ```
 
 `terrain-forest.png`
 
 ```
-top-down view of a dense pine and oak forest canopy, game map terrain filling the whole frame, no horizon, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+seamless ground texture of forest floor of moss and fallen leaves, seen straight down from above, even all over, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --tile --no horizon, sky, shadows, trees, buildings, people, fire, flames, embers, torches
 ```
 
 `terrain-wasteland.png`
 
 ```
-top-down view of cracked barren earth with dead trees and bones, game map terrain filling the whole frame, no horizon, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+seamless ground texture of cracked barren earth, seen straight down from above, even all over, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --tile --no horizon, sky, shadows, trees, buildings, people, fire, flames, embers, torches
 ```
 
 `terrain-desert.png`
 
 ```
-top-down view of golden sand dunes, game map terrain filling the whole frame, no horizon, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+seamless ground texture of rippled sand, seen straight down from above, even all over, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --tile --no horizon, sky, shadows, trees, buildings, people, fire, flames, embers, torches
 ```
 
 `terrain-swamp.png`
 
 ```
-top-down view of murky swamp water with reeds and lily pads, game map terrain filling the whole frame, no horizon, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+seamless ground texture of murky green water with duckweed and mud, seen straight down from above, even all over, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --tile --no horizon, sky, shadows, trees, buildings, people, fire, flames, embers, torches
 ```
 
 `terrain-lake.png`
 
 ```
-top-down view of deep clear blue lake water, game map terrain filling the whole frame, no horizon, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+seamless ground texture of blue lake water with ripples, seen straight down from above, even all over, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --tile --no horizon, sky, shadows, trees, buildings, people, fire, flames, embers, torches
 ```
 
 `terrain-mountain.png`
 
 ```
-top-down view of snow-capped rocky mountain peaks, game map terrain filling the whole frame, no horizon, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+seamless ground texture of bare grey rock and scree with patches of snow, seen straight down from above, even all over, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --tile --no horizon, sky, shadows, trees, buildings, people, fire, flames, embers, torches
+```
+
+### Terrain features
+
+Aspect ratio 1:1. Save as `prop-NAME.png` (JPG and WebP also work).
+
+What grows or rises on the ground: set on forest, mountain, hills, swamp, wasteland and desert spaces. The number lets a terrain have several, mixed across the map.
+
+Batch prompt:
+
+```
+{a clump of pine trees, a clump of oak trees, a clump of pines and oaks, a snow-capped rocky peak, a pair of jagged snow-capped peaks, a grassy hillock with rocky outcrops, two low grassy mounds, a clump of reeds and a dead tree, a dead tree among bones and rubble, a sand dune with dry shrubs}, a single game map terrain feature seen from above at a three-quarter angle, the whole of it in view with space all round, alone on a plain white backdrop, lit from the upper left, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no landscape, horizon, sky, scenery, text, fire, flames, embers, torches
+```
+
+Single prompts:
+
+`prop-forest-1.png`
+
+```
+a clump of pine trees, a single game map terrain feature seen from above at a three-quarter angle, the whole of it in view with space all round, alone on a plain white backdrop, lit from the upper left, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no landscape, horizon, sky, scenery, text, fire, flames, embers, torches
+```
+
+`prop-forest-2.png`
+
+```
+a clump of oak trees, a single game map terrain feature seen from above at a three-quarter angle, the whole of it in view with space all round, alone on a plain white backdrop, lit from the upper left, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no landscape, horizon, sky, scenery, text, fire, flames, embers, torches
+```
+
+`prop-forest-3.png`
+
+```
+a clump of pines and oaks, a single game map terrain feature seen from above at a three-quarter angle, the whole of it in view with space all round, alone on a plain white backdrop, lit from the upper left, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no landscape, horizon, sky, scenery, text, fire, flames, embers, torches
+```
+
+`prop-mountain-1.png`
+
+```
+a snow-capped rocky peak, a single game map terrain feature seen from above at a three-quarter angle, the whole of it in view with space all round, alone on a plain white backdrop, lit from the upper left, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no landscape, horizon, sky, scenery, text, fire, flames, embers, torches
+```
+
+`prop-mountain-2.png`
+
+```
+a pair of jagged snow-capped peaks, a single game map terrain feature seen from above at a three-quarter angle, the whole of it in view with space all round, alone on a plain white backdrop, lit from the upper left, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no landscape, horizon, sky, scenery, text, fire, flames, embers, torches
+```
+
+`prop-hills-1.png`
+
+```
+a grassy hillock with rocky outcrops, a single game map terrain feature seen from above at a three-quarter angle, the whole of it in view with space all round, alone on a plain white backdrop, lit from the upper left, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no landscape, horizon, sky, scenery, text, fire, flames, embers, torches
+```
+
+`prop-hills-2.png`
+
+```
+two low grassy mounds, a single game map terrain feature seen from above at a three-quarter angle, the whole of it in view with space all round, alone on a plain white backdrop, lit from the upper left, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no landscape, horizon, sky, scenery, text, fire, flames, embers, torches
+```
+
+`prop-swamp-1.png`
+
+```
+a clump of reeds and a dead tree, a single game map terrain feature seen from above at a three-quarter angle, the whole of it in view with space all round, alone on a plain white backdrop, lit from the upper left, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no landscape, horizon, sky, scenery, text, fire, flames, embers, torches
+```
+
+`prop-wasteland-1.png`
+
+```
+a dead tree among bones and rubble, a single game map terrain feature seen from above at a three-quarter angle, the whole of it in view with space all round, alone on a plain white backdrop, lit from the upper left, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no landscape, horizon, sky, scenery, text, fire, flames, embers, torches
+```
+
+`prop-desert-1.png`
+
+```
+a sand dune with dry shrubs, a single game map terrain feature seen from above at a three-quarter angle, the whole of it in view with space all round, alone on a plain white backdrop, lit from the upper left, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no landscape, horizon, sky, scenery, text, fire, flames, embers, torches
 ```
 
 ### Sites
 
 Aspect ratio 1:1. Save as `site-NAME.png` (JPG and WebP also work).
 
-One mine picture serves all four crystal mines: the game adds a crystal of the mine's colour beside it. `site-monastery-burned` is what a monastery turns into once a hero burns it.
+Each is painted alone on white and lifted off it, so the same village can stand on plains, swamp or desert. One mine picture serves all four crystal mines: the game adds a crystal of the mine's colour beside it. `site-monastery-burned` is what a monastery turns into once a hero burns it.
 
 Batch prompts:
 
 ```
-top-down three-quarter view of {a glowing magic portal in a ring of standing stones on grass, a small thatched village among fields, a walled stone monastery with a chapel, a magical forest glade with glowing mushrooms and fireflies, a mine entrance in a hillside with glowing crystals, a stone keep with towers and a gate, a tall wizard's tower crackling with magic, a monster den cave mouth littered with bones, a nest of monstrous eggs in a rocky hollow, a stairway descending into a dark dungeon}, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+{a ring of standing stones around a glowing magic portal, a cluster of thatched cottages, a walled stone monastery with a chapel, a ring of glowing mushrooms and flowers around a spring, a timber-framed mine entrance in a rock outcrop with crystals, a stone keep with towers and a gate, a tall wizard's tower topped with a crystal, a cave mouth in a rock outcrop littered with bones, a nest of monstrous eggs among rocks, a stone stairway descending into the ground through an iron gate}, a single game map landmark seen from above at a three-quarter angle, the whole of it in view with space all round, alone on a plain white backdrop, lit from the upper left, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no landscape, horizon, sky, scenery, text, fire, flames, embers, torches
 ```
 
 ```
-top-down three-quarter view of {an ancient stone tomb with a dragon carving, overgrown ancient ruins with broken columns, a walled fantasy city with red roofs and banners, a walled fantasy city with blue roofs and banners, a walled fantasy city with green roofs and banners, a walled fantasy city with white marble towers and banners, the burned-out shell of a walled stone monastery with charred beams and drifting smoke}, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+{a stone tomb with a dragon carved on its door, ruins with broken columns overgrown with ivy, a walled city with red roofs and banners, a walled city with blue roofs and banners, a walled city with green roofs and banners, a walled city of white marble towers with banners, the burned-out shell of a walled stone monastery with charred beams}, a single game map landmark seen from above at a three-quarter angle, the whole of it in view with space all round, alone on a plain white backdrop, lit from the upper left, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no landscape, horizon, sky, scenery, text, fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -1261,106 +1340,106 @@ Single prompts:
 `site-portal.png`
 
 ```
-top-down three-quarter view of a glowing magic portal in a ring of standing stones on grass, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+a ring of standing stones around a glowing magic portal, a single game map landmark seen from above at a three-quarter angle, the whole of it in view with space all round, alone on a plain white backdrop, lit from the upper left, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no landscape, horizon, sky, scenery, text, fire, flames, embers, torches
 ```
 
 `site-village.png`
 
 ```
-top-down three-quarter view of a small thatched village among fields, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+a cluster of thatched cottages, a single game map landmark seen from above at a three-quarter angle, the whole of it in view with space all round, alone on a plain white backdrop, lit from the upper left, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no landscape, horizon, sky, scenery, text, fire, flames, embers, torches
 ```
 
 `site-monastery.png`
 
 ```
-top-down three-quarter view of a walled stone monastery with a chapel, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+a walled stone monastery with a chapel, a single game map landmark seen from above at a three-quarter angle, the whole of it in view with space all round, alone on a plain white backdrop, lit from the upper left, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no landscape, horizon, sky, scenery, text, fire, flames, embers, torches
 ```
 
 `site-glade.png`
 
 ```
-top-down three-quarter view of a magical forest glade with glowing mushrooms and fireflies, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+a ring of glowing mushrooms and flowers around a spring, a single game map landmark seen from above at a three-quarter angle, the whole of it in view with space all round, alone on a plain white backdrop, lit from the upper left, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no landscape, horizon, sky, scenery, text, fire, flames, embers, torches
 ```
 
 `site-mine.png`
 
 ```
-top-down three-quarter view of a mine entrance in a hillside with glowing crystals, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+a timber-framed mine entrance in a rock outcrop with crystals, a single game map landmark seen from above at a three-quarter angle, the whole of it in view with space all round, alone on a plain white backdrop, lit from the upper left, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no landscape, horizon, sky, scenery, text, fire, flames, embers, torches
 ```
 
 `site-keep.png`
 
 ```
-top-down three-quarter view of a stone keep with towers and a gate, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+a stone keep with towers and a gate, a single game map landmark seen from above at a three-quarter angle, the whole of it in view with space all round, alone on a plain white backdrop, lit from the upper left, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no landscape, horizon, sky, scenery, text, fire, flames, embers, torches
 ```
 
 `site-mageTower.png`
 
 ```
-top-down three-quarter view of a tall wizard's tower crackling with magic, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+a tall wizard's tower topped with a crystal, a single game map landmark seen from above at a three-quarter angle, the whole of it in view with space all round, alone on a plain white backdrop, lit from the upper left, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no landscape, horizon, sky, scenery, text, fire, flames, embers, torches
 ```
 
 `site-den.png`
 
 ```
-top-down three-quarter view of a monster den cave mouth littered with bones, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+a cave mouth in a rock outcrop littered with bones, a single game map landmark seen from above at a three-quarter angle, the whole of it in view with space all round, alone on a plain white backdrop, lit from the upper left, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no landscape, horizon, sky, scenery, text, fire, flames, embers, torches
 ```
 
 `site-spawningGrounds.png`
 
 ```
-top-down three-quarter view of a nest of monstrous eggs in a rocky hollow, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+a nest of monstrous eggs among rocks, a single game map landmark seen from above at a three-quarter angle, the whole of it in view with space all round, alone on a plain white backdrop, lit from the upper left, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no landscape, horizon, sky, scenery, text, fire, flames, embers, torches
 ```
 
 `site-dungeon.png`
 
 ```
-top-down three-quarter view of a stairway descending into a dark dungeon, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+a stone stairway descending into the ground through an iron gate, a single game map landmark seen from above at a three-quarter angle, the whole of it in view with space all round, alone on a plain white backdrop, lit from the upper left, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no landscape, horizon, sky, scenery, text, fire, flames, embers, torches
 ```
 
 `site-tomb.png`
 
 ```
-top-down three-quarter view of an ancient stone tomb with a dragon carving, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+a stone tomb with a dragon carved on its door, a single game map landmark seen from above at a three-quarter angle, the whole of it in view with space all round, alone on a plain white backdrop, lit from the upper left, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no landscape, horizon, sky, scenery, text, fire, flames, embers, torches
 ```
 
 `site-ruins.png`
 
 ```
-top-down three-quarter view of overgrown ancient ruins with broken columns, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+ruins with broken columns overgrown with ivy, a single game map landmark seen from above at a three-quarter angle, the whole of it in view with space all round, alone on a plain white backdrop, lit from the upper left, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no landscape, horizon, sky, scenery, text, fire, flames, embers, torches
 ```
 
 `site-city-red.png`
 
 ```
-top-down three-quarter view of a walled fantasy city with red roofs and banners, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+a walled city with red roofs and banners, a single game map landmark seen from above at a three-quarter angle, the whole of it in view with space all round, alone on a plain white backdrop, lit from the upper left, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no landscape, horizon, sky, scenery, text, fire, flames, embers, torches
 ```
 
 `site-city-blue.png`
 
 ```
-top-down three-quarter view of a walled fantasy city with blue roofs and banners, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+a walled city with blue roofs and banners, a single game map landmark seen from above at a three-quarter angle, the whole of it in view with space all round, alone on a plain white backdrop, lit from the upper left, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no landscape, horizon, sky, scenery, text, fire, flames, embers, torches
 ```
 
 `site-city-green.png`
 
 ```
-top-down three-quarter view of a walled fantasy city with green roofs and banners, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+a walled city with green roofs and banners, a single game map landmark seen from above at a three-quarter angle, the whole of it in view with space all round, alone on a plain white backdrop, lit from the upper left, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no landscape, horizon, sky, scenery, text, fire, flames, embers, torches
 ```
 
 `site-city-white.png`
 
 ```
-top-down three-quarter view of a walled fantasy city with white marble towers and banners, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+a walled city of white marble towers with banners, a single game map landmark seen from above at a three-quarter angle, the whole of it in view with space all round, alone on a plain white backdrop, lit from the upper left, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no landscape, horizon, sky, scenery, text, fire, flames, embers, torches
 ```
 
 `site-monastery-burned.png`
 
 ```
-top-down three-quarter view of the burned-out shell of a walled stone monastery with charred beams and drifting smoke, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+the burned-out shell of a walled stone monastery with charred beams, a single game map landmark seen from above at a three-quarter angle, the whole of it in view with space all round, alone on a plain white backdrop, lit from the upper left, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no landscape, horizon, sky, scenery, text, fire, flames, embers, torches
 ```
 
-## Part 2: cards not yet in play
+## Part 3: cards not yet in play
 
 These cards are in the board game's box but cannot be played in the game yet, so nothing shows them. The names follow the same pattern as the other cards; each picture needs its name added to `scripts/art/build_art.py` when its card arrives.
 
@@ -1402,7 +1481,7 @@ a mage drawing thoughts like smoke from a rival's head, medieval fantasy world, 
 streams of green energy flowing from one band of warriors to another, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
-## Part 3: on screen today, without a place for a picture
+## Part 4: on screen today, without a place for a picture
 
 The game shows all of these already, but draws them itself (a symbol, a coloured chip or a plain backdrop). Pictures made now will wait in the folder until the game is given a place for them; the file names here are the ones to use.
 
@@ -1976,9 +2055,9 @@ a dusty battlefield clearing under dramatic clouds with torn banners at the edge
 a triumphant hero raising a banner on city walls at sunrise as crowds cheer, wide establishing scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
-## Part 4: optional
+## Part 5: optional
 
-The board game's Skill tokens carry words only, so these are an extra: one small picture for each Skill, ten to a hero. Like Part 3, the game has no place for them yet.
+The board game's Skill tokens carry words only, so these are an extra: one small picture for each Skill, ten to a hero. Like Part 4, the game has no place for them yet.
 
 ### Arythea's Skills
 

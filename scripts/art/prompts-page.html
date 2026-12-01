@@ -183,7 +183,7 @@ function mark(files) {
 function tally() { $('count').textContent = [...rows.keys()].filter(has).length; }
 function paintTails() { document.querySelectorAll('.tail').forEach((t) => { t.textContent = suffix.value.trim() ? ` ${suffix.value.trim()}` : ''; }); }
 
-const PILL = { now: 'Shows in the game now', card: 'Waits for its card', place: 'Needs a place in the game', optional: 'Optional' };
+const PILL = { now: 'Shows in the game now', map: 'Waits for the new map', card: 'Waits for its card', place: 'Needs a place in the game', optional: 'Optional' };
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const main = $('main'), jump = $('jump');
 let total = 0;
