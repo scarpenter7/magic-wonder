@@ -454,4 +454,72 @@ describe('UI', () => {
       Element.prototype.getBoundingClientRect = realRect;
     }
   });
+  it('shows how far the Move in hand reaches, and walks there step by step', async () => {
+    const { reachable } = await import('../src/ui/reach');
+    const engine = await import('../src/engine');
+    // By the rules alone: every space within reach, with a path of legal moves that costs what it says.
+    const g = new engine.Game(engine.createGame({ seed: 7, players: [{ name: 'A', hero: 'Tovak', controller: 'human' }, { name: 'B', hero: 'Goldyx', controller: 'human' }], totalRounds: 2 }));
+    while (g.state.phase === 'tactics') g.act(g.legal()[0]);
+    const state = structuredClone(g.state);
+    const pid = engine.currentPlayerId(state)!;
+    state.players[pid].movePoints = 5;
+    const reach = reachable(state);
+    const near = engine.legalActions(state).filter((a) => a.type === 'move');
+    expect(near.length).toBeGreaterThan(0);
+    for (const a of near) if (a.type === 'move') expect(reach.get(`${a.q},${a.r}`)!.path).toHaveLength(1);
+    expect([...reach.values()].some((r) => r.path.length > 1)).toBe(true);
+    for (const [k, r] of reach) {
+      let s = state;
+      for (const a of r.path) s = engine.applyAction(s, a).state;
+      expect(`${s.players[pid].q},${s.players[pid].r}`).toBe(k);
+      expect(5 - s.players[pid].movePoints).toBe(r.cost);
+      expect(r.cost).toBeLessThanOrEqual(5);
+    }
+
+    // On screen: spaces more than a step away are marked with what the whole walk costs, and a click walks there.
+    const ui = await import('../src/ui/main');
+    ui.startGame([{ name: 'Sam', hero: 'Tovak', controller: 'human' }, { name: 'Ann', hero: 'Goldyx', controller: 'human' }], 7, 2);
+    const click = (el: Element | null | undefined) => el!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    for (let i = 0; i < 12; i++) {
+      const next = document.getElementById('ready') ?? (/tactic/i.test(document.querySelector('.turn')?.textContent ?? '') ? document.querySelector('[data-act]') : null);
+      if (!next) break;
+      click(next);
+    }
+    const move = () => Number(document.querySelector<HTMLElement>('[data-watch$="-move"]')!.dataset.v);
+    for (let i = 0; i < 8 && move() < 4; i++) {
+      for (const card of [...document.querySelectorAll('.hand .card:not(.dead)')]) {
+        click(card);
+        const forMove = [...document.querySelectorAll('.choices [data-act]')].find((x) => /Move \d/.test(x.textContent!));
+        if (forMove) { click(forMove); break; }
+        click(document.querySelector('.hand .card.sel'));
+      }
+    }
+    expect(move()).toBeGreaterThanOrEqual(4);
+    const far = document.querySelector<SVGElement>('polygon.hex.far[data-walk]')!;
+    expect(far).not.toBeNull();
+    expect(far.hasAttribute('data-move')).toBe(false);
+    const had = move();
+    const hero = document.querySelector('.turnring')!.closest('[data-key]')!.getAttribute('data-key')!;
+    const where = far.dataset.walk!;
+    const cost = Number([...document.querySelectorAll('.mcost.far text')][[...document.querySelectorAll('polygon.hex.far[data-walk]')].indexOf(far)]?.textContent ?? NaN);
+    click(far);
+    vi.advanceTimersByTime(4000);
+    expect(document.querySelector(`[data-key="${hero}"]`)!.getAttribute('data-hex')).toBe(where);
+    expect(document.querySelector('.log')!.textContent!.match(/Move to/g)!.length).toBeGreaterThanOrEqual(2);
+    if (!Number.isNaN(cost)) expect(had - move()).toBe(cost);
+  });
+
+  it('draws where map tiles may still be laid and the coast beyond which none can', async () => {
+    const ui = await import('../src/ui/main');
+    ui.startGame([{ name: 'Sam', hero: 'Tovak', controller: 'human' }, { name: 'Bot', hero: 'Arythea', controller: 'ai' }], 7, 2);
+    // Three tiles lie at the start: the portal and the two beyond it. Three more places touch them inside the wedge.
+    expect(document.querySelectorAll('#map polygon.maybe, #map polygon.ghost').length).toBe(3 * 7);
+    expect(document.querySelector('#map path.tileline')!.getAttribute('d')!.length).toBeGreaterThan(100);
+    const coast = document.querySelector('#map path.coast:not(.under)')!;
+    expect(coast.getAttribute('d')!.split('M').length - 1).toBeGreaterThan(10);
+    coast.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 10, clientY: 10 }));
+    expect(document.getElementById('tip')!.textContent).toContain('No map tile can ever be laid beyond this line');
+    document.querySelector('#map polygon.maybe')!.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 10, clientY: 10 }));
+    expect(document.getElementById('tip')!.textContent).toContain('Room for a map tile');
+  });
 });

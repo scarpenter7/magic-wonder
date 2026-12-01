@@ -9,12 +9,13 @@ import { THEMES, applyTheme, setTheme, theme } from './theme';
 import { TUTORIAL, tutorialGame } from './tutorial';
 import { ELEMENT, actionText, cap, esc } from './text';
 import { installTips, refreshTip, resetTips, tip } from './tooltip';
+import { reachable, type Reach } from './reach';
 import { connect } from '../net/platform';
 import { type Entry, type GameInfo, type Net, type Seat } from '../net/protocol';
 import { Session, type Hooks } from '../net/session';
 import {
   BASIC_DECK, CARDS, ENEMY, Game, HEROES, RUIN, SKILL, SKILL_EFFECTS, TACTICS, commandTokens, createGame, currentPlayerId, deckFor, enemyAbilities,
-  enemyArmor, enemyAttack, enemyResists, scoreGame, slotHexes, terrainCost,
+  enemyArmor, enemyAttack, enemyResists, neighbors, scoreGame, slotHexes, slotInWedge, terrainCost,
   type Action, type CombatEnemy, type GameState, type Hex, type Player, type PlayerSetup,
 } from '../engine';
 
@@ -194,9 +195,10 @@ function hexPanel(s: GameState, legal: Action[]): string {
     rows.push(row(heroPortrait(p.hero, HERO_COLOR[p.id], 40), esc(p.name), `Hero · Level ${p.level} · Fame ${p.fame}${p.id === pid ? ' · their turn' : ''}`, heroTip(s, p)));
   }
   const move = legal.find((a) => a.type === 'move' && `${a.q},${a.r}` === k);
+  const walkTo = !move && !tutorial && !replay && legal.some((a) => a.type === 'move') ? reachable(s).get(k) : undefined;
   return `<div class="inspect${tutorial ? ' low' : ''}" data-inspect="${k}"><div class="ihead"><b>${esc(title)}</b><button data-inspect-close title="Close (Esc)">✕</button></div>
     <div class="irows">${rows.join('')}</div>${rows.length === 1 ? '<small class="dim">Nothing else is here.</small>' : ''}
-    ${move ? `<button class="primary" data-movehere>Move here${cost !== null ? ` · ${cost} Move` : ''}</button>` : ''}
+    ${move ? `<button class="primary" data-movehere>Move here${cost !== null ? ` · ${cost} Move` : ''}</button>` : walkTo ? `<button class="primary" data-movehere>Walk here · ${walkTo.cost} Move in ${walkTo.path.length} steps</button>` : ''}
     <small class="dim">Point at a line for details, or at a highlighted word for what it means.</small></div>`;
 }
 
@@ -294,11 +296,59 @@ function wireMap(): void {
   }));
 }
 
+/** The side two neighbouring spaces share: the two corners of the first that lie nearest the second. */
+function sharedSide(a: [number, number], b: [number, number]): string {
+  const [p, q] = geo().shape.map(([dx, dy]) => [a[0] + dx, a[1] + dy]).sort((u, v) => Math.hypot(u[0] - b[0], u[1] - b[1]) - Math.hypot(v[0] - b[0], v[1] - b[1]));
+  return `M${p[0].toFixed(1)} ${p[1].toFixed(1)}L${q[0].toFixed(1)} ${q[1].toFixed(1)}`;
+}
+
+/** The six places a map tile can touch another. */
+const TILE_SIDES: [number, number][] = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, -1], [-1, 1]];
+
+/**
+ * The shape the land can still take: the places where a map tile may yet be laid, and the coast on either side
+ * of the wedge, past which none ever can be.
+ */
+function frontier(s: GameState): { open: [number, number][]; outlines: string; coast: string } {
+  const placed = Object.keys(s.placedTiles).map((k) => k.split(',').map(Number) as [number, number]);
+  const has = new Set(Object.keys(s.placedTiles));
+  const open = new Map<string, [number, number]>();
+  if (s.tileStack.length) {
+    for (const [i, j] of placed) for (const [di, dj] of TILE_SIDES) {
+      const slot: [number, number] = [i + di, j + dj];
+      if (slotInWedge(slot[0], slot[1]) && !has.has(`${slot[0]},${slot[1]}`)) open.set(`${slot[0]},${slot[1]}`, slot);
+    }
+  }
+  // Which tile place each space belongs to, a little way beyond anything laid or open.
+  const land = [...placed, ...open.values()];
+  const top = Math.max(...land.map(([i, j]) => Math.max(i, j))) + 2;
+  const slotOf = new Map<string, [number, number]>();
+  for (let i = -2; i <= top; i++) for (let j = -2; j <= top; j++) for (const [q, r] of slotHexes(i, j)) slotOf.set(`${q},${r}`, [i, j]);
+  let outlines = '';
+  let coast = '';
+  for (const [i, j] of land) {
+    const isOpen = open.has(`${i},${j}`);
+    for (const [q, r] of slotHexes(i, j)) {
+      for (const [nq, nr] of neighbors(q, r)) {
+        const other = slotOf.get(`${nq},${nr}`);
+        if (!other || (other[0] === i && other[1] === j)) continue;
+        if (!slotInWedge(other[0], other[1])) coast += sharedSide(px(q, r), px(nq, nr));
+        else if (isOpen) outlines += sharedSide(px(q, r), px(nq, nr));
+      }
+    }
+  }
+  return { open: [...open.values()], outlines, coast };
+}
+
 function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead: number | null): string {
   const hexes = Object.values(s.hexes);
   const moves = new Map(legal.filter((a) => a.type === 'move').map((a: any) => [`${a.q},${a.r}`, a]));
+  // Beyond the next space: everywhere the Move in hand reaches. (The tutorial asks for one step at a time.)
+  const far = interactive && moves.size && !tutorial ? reachable(s) : new Map<string, Reach>();
+  const walk = (k: string): Reach | undefined => (moves.has(k) ? undefined : far.get(k));
   const explores = legal.filter((a) => a.type === 'explore') as Extract<Action, { type: 'explore' }>[];
-  const pts = [...hexes.map((h) => px(h.q, h.r)), ...explores.flatMap((e) => slotHexes(e.i, e.j).map(([q, r]) => px(q, r)))];
+  const edge = frontier(s);
+  const pts = [...hexes.map((h) => px(h.q, h.r)), ...edge.open.flatMap(([i, j]) => slotHexes(i, j).map(([q, r]) => px(q, r)))];
   const xs = pts.map((p) => p[0]);
   const ys = pts.map((p) => p[1]);
   const g = geo();
@@ -309,6 +359,15 @@ function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead: numbe
   const centre = s.players[lead ?? pid ?? viewer ?? 0];
   focus = px(centre.q, centre.r);
   let out = `<svg id="map" viewBox="${box.map((n) => n.toFixed(0)).join(' ')}" preserveAspectRatio="xMidYMid meet">`;
+  // Where the land may still grow, drawn under everything else: each place a tile can yet be laid, in outline.
+  const canExplore = new Set(interactive ? explores.map((e) => `${e.i},${e.j}`) : []);
+  const maybe = tip(`<b class="ttitle">Room for a map tile</b>${line(kw(`A tile can be laid here. To explore, stand on a space next to this outline and pay 2 Move. ${s.tileStack.length} ${s.tileStack.length === 1 ? 'tile is' : 'tiles are'} left.`))}`);
+  for (const [i, j] of edge.open) {
+    if (canExplore.has(`${i},${j}`)) continue;
+    for (const [q, r] of slotHexes(i, j)) { const [x, y] = px(q, r); out += `<polygon class="maybe" ${maybe} points="${corners(x, y)}"/>`; }
+  }
+  if (edge.outlines) out += `<path class="tileline" d="${edge.outlines}"/>`;
+  if (edge.coast) out += `<path class="coast under" d="${edge.coast}"/><path class="coast" d="${edge.coast}" ${tip(`<b class="ttitle">The coast</b>${line('The land is a wedge that widens from the portal. No map tile can ever be laid beyond this line.')}`)}/>`;
   if (interactive) {
     const unknown = tip(`<b class="ttitle">Unexplored land</b>${line(kw('Click to explore: pay 2 Move and the next map tile is laid here.'))}`);
     explores.forEach((e, k) => {
@@ -325,14 +384,14 @@ function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead: numbe
     const [x, y] = px(h.q, h.r);
     const k = `${h.q},${h.r}`;
     const go = interactive && moves.has(k);
-    about.set(k, `${tip(hexTip(s, h))} data-hex="${k}"${go ? ` data-move="${k}"` : ''}`);
-    out += `<polygon class="hex${go ? ' go' : ''}${inspect === k ? ' sel' : ''}" ${about.get(k)} points="${corners(x, y)}"/>`;
+    about.set(k, `${tip(hexTip(s, h))} data-hex="${k}"${go ? ` data-move="${k}"` : walk(k) ? ` data-walk="${k}"` : ''}`);
+    out += `<polygon class="hex${go ? ' go' : walk(k) ? ' go far' : ''}${inspect === k ? ' sel' : ''}" ${about.get(k)} points="${corners(x, y)}"/>`;
   }
   // From the back of the map to the front, so that trees and towers overlap the spaces behind them.
   for (const h of [...hexes].sort((a, b) => px(a.q, a.r)[1] - px(b.q, b.r)[1])) {
     const [x, y] = px(h.q, h.r);
     const k = `${h.q},${h.r}`;
-    const move = ` data-hex="${k}"${interactive && moves.has(k) ? ` data-move="${k}"` : ''}`;
+    const move = ` data-hex="${k}"${interactive && moves.has(k) ? ` data-move="${k}"` : walk(k) ? ` data-walk="${k}"` : ''}`;
     const go = interactive && moves.has(k);
     out += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">`;
     if (h.site) out += `<g ${about.get(k)}>${siteArt(h.site, h.color, !!h.burned, h.q, h.r)}</g>`;
@@ -354,6 +413,9 @@ function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead: numbe
     if (go) {
       const cost = terrainCost(s, s.players[pid!], h.terrain);
       out += `<g class="mcost" transform="translate(0 ${g.costY})"><circle r="6"/><text y="2.9">${cost}</text></g>`;
+    } else if (walk(k)) {
+      // Further off: what the whole walk there costs.
+      out += `<g class="mcost far" transform="translate(0 ${g.costY})"><circle r="6"/><text y="2.9">${walk(k)!.cost}</text></g>`;
     }
     out += '</g>';
   }
@@ -362,7 +424,7 @@ function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead: numbe
     const here = s.players.filter((o) => o.q === p.q && o.r === p.r);
     const dx = (here.indexOf(p) - (here.length - 1) / 2) * g.heroGap;
     const k = `${p.q},${p.r}`;
-    const move = ` data-hex="${k}"${interactive && moves.has(k) ? ` data-move="${k}"` : ''}`;
+    const move = ` data-hex="${k}"${interactive && moves.has(k) ? ` data-move="${k}"` : walk(k) ? ` data-walk="${k}"` : ''}`;
     out += `<g transform="translate(${(x + dx).toFixed(1)} ${(y + g.heroY).toFixed(1)})" data-key="hero-${p.id}" data-state="${(x + dx).toFixed(1)},${(y + g.heroY).toFixed(1)}" ${tip(heroTip(s, p))}${move}><g class="in">${p.id === (lead ?? pid) ? `<ellipse class="turnring" cy="${g.ring[0]}" rx="${g.ring[1]}" ry="${g.ring[2]}"/>` : ''}${heroPiece(p.hero, HERO_COLOR[p.id])}</g></g>`;
   });
   return out + '</svg>';
@@ -533,7 +595,7 @@ function draw(): void {
     <div class="side">
       <div class="box turnbox"><h2>${prompt}</h2>
         ${others.length ? `<div class="actions">${others.map(button).join('')}</div>` : ''}
-        ${human && !tutorial ? `<div class="bar" style="margin-top:8px"><button id="undo" ${game.canUndo() ? '' : 'disabled'}>Undo</button><small class="dim">Click a glowing space to move, a dashed outline to explore. Point at anything to see what it is.</small></div>` : ''}
+        ${human && !tutorial ? `<div class="bar" style="margin-top:8px"><button id="undo" ${game.canUndo() ? '' : 'disabled'}>Undo</button><small class="dim">Click a glowing space to move; the dashed ones are further off and are walked to step by step. Click a bright dashed outline at the edge of the land to explore. Point at anything to see what it is.</small></div>` : ''}
         ${replay ? '<small class="dim">The turn plays back step by step. The game itself has not changed.</small>' : ''}
       </div>
       ${s.combat ? combatBox(s) : ''}
@@ -557,8 +619,9 @@ function draw(): void {
   const closer = app().querySelector<HTMLElement>('[data-inspect-close]');
   if (closer) closer.onclick = () => look(null);
   const mover = app().querySelector<HTMLElement>('[data-movehere]');
-  if (mover) mover.onclick = () => act(legal.find((a) => a.type === 'move' && `${a.q},${a.r}` === inspect)!);
+  if (mover) mover.onclick = () => { const near = legal.find((a) => a.type === 'move' && `${a.q},${a.r}` === inspect); if (near) act(near); else if (inspect) walkTo(inspect); };
   app().querySelectorAll<SVGElement>('[data-move]').forEach((el) => (el.onclick = () => { if (!dragged) act(legal.find((a) => a.type === 'move' && `${a.q},${a.r}` === el.dataset.move)!); }));
+  app().querySelectorAll<SVGElement>('[data-walk]').forEach((el) => (el.onclick = () => { if (!dragged) walkTo(el.dataset.walk!); }));
   const explores = legal.filter((a) => a.type === 'explore');
   app().querySelectorAll<SVGElement>('[data-explore]').forEach((el) => (el.onclick = () => { if (!dragged) act(explores[Number(el.dataset.explore)]); }));
   app().querySelectorAll<HTMLElement>('[data-replay]').forEach((el) => (el.onclick = () => startReplay(Number(el.dataset.replay))));
@@ -577,6 +640,23 @@ function draw(): void {
     selectedCard = null;
     render();
   };
+}
+
+/**
+ * Walk to a space more than one step away: each step is a move of its own, taken as the last one's stride ends.
+ * The walk stops if anything else happens to the game in between.
+ */
+function walkTo(k: string): void {
+  if (!game || replay) return;
+  const steps = [...(reachable(game.state).get(k)?.path ?? [])];
+  const stride = (): void => {
+    const next = steps.shift();
+    if (!next || !game || replay) return;
+    const ms = perform(next);
+    const reached = game.state;
+    if (steps.length) setTimeout(() => { if (game?.state === reached && !replay) stride(); }, Math.max(240, Math.round(ms * 0.82)));
+  };
+  stride();
 }
 
 /** Take an action in the game and show it. `heard` marks one that came from another player's page. Returns how long its motion lasts. */
