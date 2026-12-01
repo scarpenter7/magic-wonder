@@ -1,9 +1,24 @@
 #!/usr/bin/env python3
-"""Writes docs/art-prompts.md: what to ask an image generator for, and what to call each result."""
-import os
+"""
+Writes docs/art-prompts.md: what to ask an image generator for, and what to call each result.
 
+The list covers every component of the game, in four parts (see PARTS). After writing the doc the
+script reads the game's own lists (heroes, cards, Units, enemies, Skills, tactics, terrain, sites)
+from src/engine and reports anything there that has no prompt here, so the doc cannot fall behind.
+"""
+import os, re, sys
+
+ROOT = os.path.join(os.path.dirname(__file__), '..', '..')
 STYLE = 'hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style'
-SECTIONS = [
+
+SCENE = '{}, wide scene'
+SPELL = '{}, arcane and dramatic, wide scene'
+ARTIFACT = '{} resting on a stone pedestal in a treasure vault, wide scene'
+EMBLEM = 'round token emblem of {}, embossed, centred, simple dark painted backdrop'
+
+# ------------------------------------------------------------------ part 1: the game shows these today
+
+READY = [
     ('Heroes', 'hero', '1:1', 'portrait of {}, seen from the waist up, head near the top of the frame, facing the viewer, simple dark painted backdrop', {
         'Arythea': 'a crimson-cloaked blade dancer woman with flame-red hair holding twin curved knives',
         'Tovak': 'a stern knight in blue steel plate armour with a greatsword and a tower shield',
@@ -35,7 +50,7 @@ SECTIONS = [
         'amotep-gunners': 'bronze-armoured gunners with fire cannons', 'amotep-freezers': 'frost-armoured soldiers with ice lances', 'catapults': 'a wooden siege catapult with its crew',
         'altem-mages': 'white and gold archmages casting a great spell', 'altem-guardians': 'white and gold royal guardians with tower shields',
     }),
-    ('Basic and hero cards', 'card', '16:9', '{}, wide scene', {
+    ('Basic and hero cards', 'card', '16:9', SCENE, {
         'march': 'travellers marching along a mountain road at dawn', 'stamina': 'a tireless runner crossing rough country', 'swiftness': 'a rider galloping at full speed with a bow',
         'rage': 'a furious warrior mid-swing with a blazing sword', 'determination': 'a soldier bracing behind a battered shield', 'tranquility': 'a healer resting in a sunlit forest glade',
         'promise': 'a noble sealing an oath over a scroll', 'threaten': 'an armoured fist slamming a table before frightened villagers', 'crystallize': 'a hand closing around a glowing mana crystal',
@@ -46,7 +61,7 @@ SECTIONS = [
         'savage-harvesting': 'an orc shaman tearing a crystal from the earth', 'ruthless-coercion': 'an orc shaman forcing soldiers to kneel',
         'one-with-the-land': 'a druid merging with roots and stone', 'druidic-paths': 'a hidden forest path opening before a druid', 'wound': 'a bloodied bandage and a broken sword',
     }),
-    ('Advanced Action cards', 'card', '16:9', '{}, wide scene', {
+    ('Advanced Action cards', 'card', '16:9', SCENE, {
         'fire-bolt': "a bolt of fire streaking from a mage's hand", 'blood-rage': 'a berserker roaring in war paint', 'intimidate': 'a dark knight looming over cowering foes',
         'blood-ritual': 'a dark altar with a chalice of glowing red liquid', 'decompose': 'a spellbook crumbling into glowing motes', 'ice-bolt': 'a spear of ice flying through frozen air',
         'ice-shield': 'a shimmering shield of ice blocking a blow', 'frost-bridge': 'a bridge of ice forming across a lake', 'pure-magic': 'four swirling streams of red blue green and white magic',
@@ -56,13 +71,13 @@ SECTIONS = [
         'crushing-bolt': 'a boulder wreathed in green magic smashing a wall', 'refreshing-walk': 'a traveller on a healing forest trail', 'path-finding': 'a scout reading a map at a mountain pass',
         'regeneration': 'wounds closing under green healing light', 'in-need': 'a healer rushing to a fallen soldier', 'ambush': 'archers hidden in undergrowth above a road',
     }),
-    ('Spell cards', 'card', '16:9', '{}, arcane and dramatic, wide scene', {
+    ('Spell cards', 'card', '16:9', SPELL, {
         'fireball': 'a huge fireball exploding over a battlefield', 'flame-wall': 'a wall of flame rising before charging enemies', 'burning-shield': 'a warrior behind a shield of fire',
         'demolish': 'a castle wall shattering under a spell', 'snowstorm': 'a blizzard summoned by a mage', 'mana-bolt': 'a bolt of pure blue energy', 'chill': 'a warrior frozen in a block of ice',
         'expose': "a beam of light revealing a hidden enemy's weakness", 'whirlwind': 'a whirlwind lifting an armoured knight', 'tremor': 'the earth splitting under a fortress',
         'restoration': 'a radiant healing light over a wounded army',
     }),
-    ('Artifact cards', 'card', '16:9', '{} resting on a stone pedestal in a treasure vault, wide scene', {
+    ('Artifact cards', 'card', '16:9', ARTIFACT, {
         'ruby-ring': 'a gold ring with a blazing ruby', 'sapphire-ring': 'a silver ring with a deep sapphire', 'diamond-ring': 'a platinum ring with a brilliant diamond',
         'emerald-ring': 'a gold ring with a bright emerald', 'horn-of-wrath': 'an ancient carved war horn glowing red', 'golden-grail': 'a golden grail overflowing with light',
         'endless-bag-of-gold': 'a leather bag spilling gold coins', 'endless-gem-pouch': 'a velvet pouch spilling coloured gems', 'amulet-of-the-sun': 'a shining golden sun amulet',
@@ -71,7 +86,7 @@ SECTIONS = [
     ('Terrain', 'terrain', '1:1', 'top-down view of {}, game map terrain filling the whole frame, no horizon', {
         'plains': 'lush green meadow grass', 'hills': 'rolling grassy hills with rocky outcrops', 'forest': 'a dense pine and oak forest canopy', 'wasteland': 'cracked barren earth with dead trees and bones',
         'desert': 'golden sand dunes', 'swamp': 'murky swamp water with reeds and lily pads', 'lake': 'deep clear blue lake water', 'mountain': 'snow-capped rocky mountain peaks',
-    }),
+    }, 'For variety, save several per terrain as `terrain-plains-1.png`, `terrain-plains-2.png` and so on; the map mixes them.'),
     ('Sites', 'site', '1:1', 'top-down three-quarter view of {}, centred, game map tile filling the whole frame', {
         'portal': 'a glowing magic portal in a ring of standing stones on grass', 'village': 'a small thatched village among fields', 'monastery': 'a walled stone monastery with a chapel',
         'glade': 'a magical forest glade with glowing mushrooms and fireflies', 'mine': 'a mine entrance in a hillside with glowing crystals', 'keep': 'a stone keep with towers and a gate',
@@ -79,8 +94,219 @@ SECTIONS = [
         'dungeon': 'a stairway descending into a dark dungeon', 'tomb': 'an ancient stone tomb with a dragon carving', 'ruins': 'overgrown ancient ruins with broken columns',
         'city-red': 'a walled fantasy city with red roofs and banners', 'city-blue': 'a walled fantasy city with blue roofs and banners', 'city-green': 'a walled fantasy city with green roofs and banners',
         'city-white': 'a walled fantasy city with white marble towers and banners',
+        'monastery-burned': 'the burned-out shell of a walled stone monastery with charred beams and drifting smoke',
+    }, 'One mine picture serves all four crystal mines: the game adds a crystal of the mine\'s colour beside it. '
+       '`site-monastery-burned` is what a monastery turns into once a hero burns it.'),
+]
+
+# ------------------------------------------------------------------ part 2: cards in the box that cannot be played yet
+
+LATER = [
+    ('Advanced Action cards not yet in play', 'card', '16:9', SCENE, {
+        'into-the-heat': 'a commander charging into flames with soldiers rallying behind',
+        'maximal-effect': 'a mage pouring all his power into one blinding blast',
+        'magic-talent': 'a young apprentice effortlessly levitating glowing spell scrolls',
+        'training': 'a veteran drilling a recruit with wooden swords in a courtyard',
+    }),
+    ('Spell cards not yet in play', 'card', '16:9', SPELL, {
+        'space-bending': 'a mage stepping through a fold in space between two distant hills',
+        'wings-of-wind': 'a traveller soaring over the land on wings of swirling wind',
+        'call-to-arms': 'a glowing war banner summoning spectral soldiers to a hero',
+        'underground-travel': 'a hero walking through a magical tunnel opening in the earth',
+        'meditation': 'a mage meditating cross-legged as glowing runes orbit around',
+        'mana-meltdown': 'mana crystals cracking and melting into molten light',
+        'mana-claim': 'a spectral hand seizing a glowing blue crystal from a stone well of magic',
+        'mind-read': 'a mage with glowing eyes drawing ghostly thoughts from a rival',
+        'energy-flow': 'streams of green life energy flowing from one band of warriors to another',
+    }, 'The last four are the base game\'s interactive Spells, which only matter with rival players. '
+       'The game\'s card list does not have them yet; they are here so the set of twenty is complete.'),
+    ('Artifact cards not yet in play', 'card', '16:9', ARTIFACT, {
+        'banner-of-glory': 'a radiant gold and white war banner on its pole',
+        'banner-of-fear': 'a tattered black war banner with a snarling skull emblem on its pole',
+        'banner-of-protection': 'a blue and silver war banner with a softly glowing shield emblem on its pole',
+        'banner-of-courage': 'a bright red war banner with a roaring lion emblem on its pole',
+        'sword-of-justice': 'a gleaming silver longsword with a golden hilt shaped like a pair of scales',
+        'book-of-wisdom': 'an ancient leather tome with a glowing eye on its cover',
     }),
 ]
+
+# ------------------------------------------------------------------ part 3: on screen today, drawn by the game itself
+
+SLOTS = [
+    ('Tactic cards', 'tactic', '16:9', SCENE, {
+        'early-bird': 'a lone hero setting out at first light as a songbird takes flight',
+        'rethink': 'a commander sweeping old battle plans off a table to redraw the map',
+        'mana-steal': "a thief's gloved hand lifting a glowing crystal from a stone well of magic",
+        'planning': 'a strategist studying a map by candlelight with carved figures',
+        'great-start': 'a hero bursting through open gates at a sprint in the morning sun',
+        'the-right-moment': 'an archer holding a drawn bow as the last sand falls in an hourglass',
+        'from-the-dusk': 'a cloaked hero emerging from twilight shadows at the edge of a forest',
+        'long-night': 'a weary traveller by a dying campfire under an endless starry sky',
+        'mana-search': 'a mage searching by lantern light among glowing crystals in the dark',
+        'midnight-meditation': 'a monk meditating beneath a full moon on a mountain ledge',
+        'preparation': 'a warrior sharpening a sword and laying out gear by torchlight',
+        'sparing-power': 'a mage sealing glowing energy inside a small iron chest',
+    }, 'The first six are the Day tactics in order (1 to 6), the last six the Night tactics.'),
+    ('Mana', 'mana', '1:1', 'a single {}, game icon, centred, simple dark painted backdrop', {
+        'red': 'faceted crystal glowing fiery red', 'blue': 'faceted crystal glowing icy blue', 'green': 'faceted crystal glowing leaf green',
+        'white': 'faceted crystal glowing pure white', 'gold': 'faceted crystal glowing sunlit gold', 'black': 'faceted crystal of black glass with a faint violet glow',
+    }, 'One picture per colour serves the crystals, the mana tokens and the faces of the Source dice.'),
+    ('Day and Night', 'time', '1:1', 'a single {}, game icon, centred, simple dark painted backdrop', {
+        'day': 'radiant golden sun emblem', 'night': 'silver crescent moon emblem among stars',
+    }),
+    ('Enemy token backs', 'token', '1:1', EMBLEM, {
+        'orc': 'a tusked orc skull on green', 'keep': 'a steel helmet over crossed swords on grey', 'mageTower': 'a wizard tower beneath a star on violet',
+        'dungeon': 'three claw marks on brown leather', 'city': 'a crown above a city gate on white marble', 'draconum': 'a horned dragon head on red',
+    }, 'Shown while a token is face down: marauding orcs, keep garrison, mage tower, dungeon monsters, city garrison and Draconum.'),
+    ('Ruins tokens', 'ruin', '1:1', 'top-down three-quarter view of {}, centred, simple dark painted backdrop', {
+        'back': 'a weathered yellow stone token carved with a broken column',
+        'altar-red': 'an ancient stone altar glowing with red runes', 'altar-blue': 'an ancient stone altar glowing with blue runes',
+        'altar-green': 'an ancient stone altar glowing with green runes', 'altar-white': 'an ancient stone altar glowing with white runes',
+        'enemies': 'a treasure chest in ancient ruins watched by lurking monsters',
+    }, '`ruin-back` is the face-down token; `ruin-enemies` serves all eight tokens that show enemies guarding a reward.'),
+    ('Hero shields', 'shield', '1:1', 'heraldic shield emblem showing {}, embossed, centred, simple dark painted backdrop', {
+        'Arythea': 'twin crossed curved knives over a red flame', 'Tovak': 'a greatsword on blue steel', 'Goldyx': 'a golden dragon wing on green scales',
+        'Norowas': 'a shining staff among white and gold leaves', 'Wolfhawk': 'a wolf head beneath a hawk in grey', 'Krang': 'a tusked skull hung with bone charms',
+        'Braevalar': 'a pair of antlers wreathed in moss-green leaves',
+    }, 'The marker a hero leaves on a keep, mage tower, city or other site they hold.'),
+    ('Card backs', 'back', '5:7', 'ornate fantasy card back with {}, symmetrical, centred, filling the whole frame', {
+        'deed': 'a crossed sword and quill emblem in bronze on dark leather', 'advanced': 'a rising star emblem in gold on deep green leather',
+        'spell': 'an arcane eye in a ring of runes in violet and silver', 'artifact': 'a golden chalice emblem on rich red velvet',
+        'unit-regular': 'a silver shield and spear emblem on grey steel', 'unit-elite': 'a golden crowned shield emblem on dark blue',
+        'tactic-day': 'a golden sun emblem on sky blue', 'tactic-night': 'a silver crescent moon emblem on midnight blue',
+    }, 'For decks, offers that are still face down, and the cards other players hold.'),
+    ('Unexplored land and sea', 'tile', '1:1', 'top-down view of {}, game map terrain filling the whole frame, no horizon', {
+        'countryside': 'rolling green countryside half hidden under drifting mist', 'core': 'dark rocky highlands half hidden under drifting mist',
+        'sea': 'open sea with gentle waves',
+    }, 'The first two stand where a countryside or core map tile may still be laid; the sea lies beyond the coast.'),
+    ('Site scenes', 'scene', '16:9', SCENE, {
+        'portal': 'a hero stepping out of a blazing magic portal among standing stones', 'village': 'villagers greeting a hero in a thatched village square',
+        'monastery': 'robed monks in a candlelit monastery cloister', 'glade': 'a hero resting in a glowing magical glade at dusk',
+        'mine': 'miners prying glowing crystals from a tunnel wall', 'keep': 'soldiers manning the battlements of a stone keep',
+        'mageTower': "the cluttered study at the top of a wizard's tower crackling with magic", 'den': 'glowing eyes in the dark mouth of a monster den',
+        'spawningGrounds': 'monstrous eggs hatching in a steaming rocky hollow', 'dungeon': 'a torchlit dungeon corridor with a shadow looming ahead',
+        'tomb': 'a dragon coiled around a sarcophagus in a vast tomb', 'ruins': 'a hero exploring moonlit ancient ruins with a glowing altar',
+        'city': 'a hero entering the grand gates of a fantasy city under banners',
+        'orc': 'an orc warband blocking a mountain road', 'draconum': 'a dragon circling above a scorched hillside',
+    }, 'A picture of what it is like to be there, for the panel that describes a map space and for the moment a hero enters. '
+       'The last two are the rampaging orcs and Draconum that roam the map.'),
+    ('Screens', 'screen', '16:9', '{}, wide establishing scene', {
+        'title': 'a lone hero on a cliff overlooking a vast fantasy realm with a distant walled city and a glowing portal at dawn',
+        'map-day': 'top-down view of an aged wooden map table lit by warm daylight with an empty centre',
+        'map-night': 'top-down view of an aged wooden map table under cold blue moonlight with candle glow at the edges and an empty centre',
+        'combat': 'a dusty battlefield clearing under dramatic clouds with torn banners at the edges and an empty centre',
+        'victory': 'a triumphant hero raising a banner on city walls at sunrise as crowds cheer',
+    }, 'Backdrops: the setup screen, the table under the map by day and by night, a fight, and the winner\'s screen.'),
+]
+
+# ------------------------------------------------------------------ part 4: optional (the board game's Skill tokens carry no picture)
+
+SKILL_FRAME = 'close-up of {}, emblem-like, centred, simple dark painted backdrop'
+SKILLS = {
+    'Arythea': {
+        'Dark Paths': 'a red-haired blade dancer slipping along a shadowed forest path at night',
+        'Burning Power': 'a red-haired blade dancer hurling a ball of fire at a fortress wall',
+        'Hot Swordsmanship': 'twin curved knives wreathed in flame mid-slash',
+        'Dark Negotiation': 'a red-haired blade dancer whispering a deal in a shadowy tavern',
+        'Dark Fire Magic': 'a red crystal burning with black and crimson flame in an open hand',
+        'Power of Pain': 'a bleeding clenched fist glowing with red power',
+        'Invocation': 'a red-haired blade dancer kneeling in a ritual circle of blood-red runes',
+        'Polarization': 'a crystal split half fiery red and half icy blue',
+        'Motivation': 'a red-haired blade dancer raising her knives with a fierce battle cry',
+        'Healing Ritual': 'glowing red hands closing a wound above a ritual bowl',
+    },
+    'Tovak': {
+        'Double Time': 'a knight in blue steel armour marching at a run down a sunlit road',
+        'Night Sharpshooting': 'a knight in blue steel armour aiming a crossbow under moonlight',
+        'Cold Swordsmanship': 'a greatsword coated in frost mid-swing',
+        'Shield Mastery': 'a tower shield turning aside fire and ice at once',
+        'Resistance Break': 'a greatsword shattering a glowing magical barrier',
+        'I Feel No Pain': 'a knight in blue steel armour pulling an arrow from his shoulder with a grim smile',
+        "I Don't Give a Damn": 'a knight in blue steel armour tossing a spellbook over his shoulder',
+        'Who Needs Magic?': "a knight in blue steel armour punching through a wizard's glowing ward",
+        'Motivation': 'a knight in blue steel armour raising his greatsword to rally',
+        'Mana Exploit': 'a steel gauntlet draining the light from a cracked glowing crystal',
+    },
+    'Norowas': {
+        'Forward March': 'a silver-haired elf lord leading a column of soldiers forward',
+        'Day Sharpshooting': 'a silver-haired elf lord loosing an arrow in bright sunlight',
+        'Inspiration': "a silver-haired elf lord laying a glowing hand on a weary soldier's shoulder",
+        'Bright Negotiation': 'a silver-haired elf lord clasping hands with a merchant in a sunny square',
+        'Leaves in the Wind': 'glowing green leaves swirling on a white wind',
+        'Whispers in the Treetops': 'white light drifting through a green forest canopy',
+        'Leadership': 'a silver-haired elf lord pointing the way with a staff of light before his troops',
+        'Bonds of Loyalty': 'a soldier kneeling to swear an oath to a silver-haired elf lord',
+        'Motivation': 'a silver-haired elf lord raising a staff of light to rally',
+        'Prayer of Weather': 'a silver-haired elf lord praying as storm clouds part into sunbeams',
+    },
+    'Goldyx': {
+        'Freezing Power': 'a green dragonfolk mage breathing a blast of frost at a fortress wall',
+        'Potion Making': 'clawed green hands mixing a bubbling potion',
+        'White Crystal Craft': 'clawed green hands shaping a blue crystal lit with white light',
+        'Green Crystal Craft': 'clawed green hands shaping a blue crystal lit with green light',
+        'Red Crystal Craft': 'clawed green hands shaping a blue crystal lit with red light',
+        'Glittering Fortune': "a dragon's hoard of crystals in four colours",
+        'Flight': 'a green dragonfolk mage soaring on golden wings above the clouds',
+        'Universal Power': 'a clawed green hand holding a sphere of swirling four-coloured magic',
+        'Motivation': 'a green dragonfolk mage spreading golden wings with a roar',
+        'Source Freeze': 'a stone well of glowing crystals frozen solid in ice',
+    },
+    'Wolfhawk': {
+        'Refreshing Bath': 'a huntress in a wolf pelt bathing her arms in a clear blue mountain pool',
+        'Refreshing Breeze': 'a huntress in a wolf pelt with eyes closed in a cool white mountain wind',
+        'Hawk Eyes': "a hawk's piercing golden eye reflecting a distant fortress",
+        'On Her Own': 'a lone huntress in a wolf pelt walking away from a village at dusk',
+        'Deadly Aim': "an arrowhead drawn back beside a huntress's steady eye",
+        'Know Your Prey': 'a huntress in a wolf pelt crouched over monster tracks',
+        'Taunt': 'a huntress in a wolf pelt beckoning a charging brute with a mocking grin',
+        'Dueling': 'a huntress in a wolf pelt circling a single armoured foe with her spear',
+        'Motivation': 'a huntress in a wolf pelt raising her spear as her hawk takes wing',
+        "Wolf's Howl": 'a grey wolf howling at a full moon',
+    },
+    'Krang': {
+        'Spirit Guides': 'ghostly ancestor spirits leading an orc shaman along a path',
+        'Battle Hardened': 'a scarred orc shaman shrugging off a sword blow',
+        'Battle Frenzy': 'an orc shaman roaring in a red battle frenzy',
+        'Shamanic Ritual': 'an orc shaman drumming beside a ritual fire of many colours',
+        'Regenerate': "an orc's wound sealing under red spirit light",
+        'Arcane Disguise': 'an orc shaman hidden behind a glowing illusory human mask',
+        'Puppet Master': "an orc shaman's hands working glowing strings above a tiny monster",
+        'Master of Chaos': "a spinning wheel of six coloured runes between an orc shaman's hands",
+        'Curse': 'a skull-topped staff spewing a sickly green curse',
+        'Mana Suppression': "an orc shaman's fist smothering a glowing crystal in dark smoke",
+    },
+    'Braevalar': {
+        'Elemental Resistance': 'an antlered druid standing calm as fire and frost break around him',
+        'Feral Allies': 'a bear and a wolf flanking an antlered druid',
+        'Thunderstorm': 'green and blue storm clouds pouring rain over a forest',
+        'Lightning Storm': 'blue and red lightning splitting a dark sky',
+        'Beguile': 'an antlered druid charming a crowd with glowing green eyes',
+        'Forked Lightning': 'a three-pronged bolt of violet lightning',
+        'Shapeshift': 'an antlered druid half transformed into a great bear',
+        'Secret Ways': 'a hidden mountain pass revealed behind a waterfall',
+        'Regenerate': 'bark and green moss knitting a wound closed',
+        "Nature's Vengeance": 'thorned vines erupting from the earth to entangle a soldier',
+    },
+}
+# The game's own id for a Skill: hero and name in lower case, joined by hyphens (see src/engine/skills.ts).
+skill_id = lambda hero, name: f'{hero.lower()}-' + re.sub(r'-$', '', re.sub(r'[^a-z]+', '-', name.lower()))
+OPTIONAL = [(f"{hero}'s Skills", 'skill', '1:1', SKILL_FRAME, {skill_id(hero, n): d for n, d in skills.items()}) for hero, skills in SKILLS.items()]
+
+PARTS = [
+    ('Part 1: ready now', READY,
+     'The game shows each of these as soon as its file is in your folder and the build has run.'),
+    ('Part 2: cards not yet in play', LATER,
+     'These cards are in the board game\'s box but cannot be played in the game yet, so nothing shows them. '
+     'The names follow the same pattern as the other cards; each picture needs its name added to `scripts/art/build_art.py` when its card arrives.'),
+    ('Part 3: on screen today, without a place for a picture', SLOTS,
+     'The game shows all of these already, but draws them itself (a symbol, a coloured chip or a plain backdrop). '
+     'Pictures made now will wait in the folder until the game is given a place for them; the file names here are the ones to use.'),
+    ('Part 4: optional', OPTIONAL,
+     'The board game\'s Skill tokens carry words only, so these are an extra: one small picture for each Skill, ten to a hero. '
+     'Like Part 3, the game has no place for them yet.'),
+]
+
+# ------------------------------------------------------------------ the document
 
 out = ['# Art prompts', '',
        'Your own pictures become a new set of visuals in the game, selectable from the Visuals menu beside the built-in looks.',
@@ -90,24 +316,74 @@ out = ['# Art prompts', '',
        '**Keeping one style.** Every prompt ends with the same style line. For a tighter match, make one picture you love first and',
        'pass it as a style reference on all the others (in Midjourney, `--sref` followed by its link).', '',
        '**Fewer pastes.** Each section has grouped prompts in curly braces. On Midjourney plans with permutation prompts, one paste',
-       'starts a job for every option in the braces, in the order listed in the table under it. Without that feature, paste the',
+       'starts a job for every option in the braces, in the order listed in the table under it (Fast mode only; the Standard plan',
+       'allows ten options a paste, which is how they are grouped here, and the Basic plan four). Without that feature, paste the',
        'single prompts from the table.', '',
-       f'Style line: `{STYLE}`', '']
-total = 0
-for title, group, ar, frame, items in SECTIONS:
-    out += [f'## {title}', '', f'Aspect ratio {ar}. Save as `{group}-NAME.png` (JPG and WebP also work).', '']
-    names = list(items)
-    for i in range(0, len(names), 10):
-        chunk = names[i:i + 10]
-        out += ['```', frame.format('{' + ', '.join(items[n].replace(',', '') for n in chunk) + '}') + f', {STYLE} --ar {ar}', '```', '']
-    out += ['| File | Single prompt |', '| --- | --- |']
-    for n in names:
-        out.append(f'| `{group}-{n}.png` | {frame.format(items[n])}, [style line] --ar {ar} |')
-        total += 1
-    out.append('')
-    if group == 'terrain':
-        out += ['For variety, save several per terrain as `terrain-plains-1.png`, `terrain-plains-2.png` and so on; the map mixes them.', '']
-out += [f'{total} pictures in all.', '']
-path = os.path.join(os.path.dirname(__file__), '..', '..', 'docs', 'art-prompts.md')
-open(path, 'w').write('\n'.join(out))
-print(total, 'prompts written')
+       '**Stray lettering or frames.** If a picture comes back with writing, a border or a card frame on it, add',
+       '`--no text, letters, frame, border` to the end of that prompt and run it again.', '',
+       f'Style line: `{STYLE}`', '',
+       '## What is in this list', '',
+       'Every component of the game, in four parts. Only Part 1 changes what you see today.', '',
+       '| Part | Section | Pictures | Shape | File names |', '| --- | --- | --- | --- | --- |']
+count = lambda sections: sum(len(s[4]) for s in sections)
+for title, sections, _ in PARTS:
+    short = title.split(':')[0]
+    if sections is OPTIONAL:
+        out.append(f'| {short} | Skills, ten for each of the seven heroes | {count(sections)} | 1:1 | `skill-HERO-NAME` |')
+        continue
+    for s in sections:
+        out.append(f'| {short} | {s[0]} | {len(s[4])} | {s[2]} | `{s[1]}-NAME` |')
+out += ['', ', '.join(f'{count(s)} in {t.split(":")[0].lower()}' for t, s, _ in PARTS).capitalize() + f': {sum(count(s) for _, s, _ in PARTS)} pictures in all.', '',
+        '**Left as the game draws them, on purpose:** the small symbols for Move, Attack, Block, Influence, Healing and the like, the',
+        'numbers on tokens and cards, card frames, the Fame, level and Reputation counters, and the effects that play when something',
+        'happens. These need to stay crisp at small sizes and to match each other exactly, which generated pictures do not do well.', '']
+
+for title, sections, intro in PARTS:
+    out += [f'## {title}', '', intro, '']
+    for section in sections:
+        name, group, ar, frame, items = section[:5]
+        out += [f'### {name}', '', f'Aspect ratio {ar}. Save as `{group}-NAME.png` (JPG and WebP also work).', '']
+        if len(section) > 5: out += [section[5], '']
+        names = list(items)
+        for i in range(0, len(names), 10):
+            chunk = names[i:i + 10]
+            out += ['```', frame.format('{' + ', '.join(items[n].replace(',', '') for n in chunk) + '}') + f', {STYLE} --ar {ar}', '```', '']
+        out += ['| File | Single prompt |', '| --- | --- |']
+        out += [f'| `{group}-{n}.png` | {frame.format(items[n])}, [style line] --ar {ar} |' for n in names]
+        out.append('')
+
+open(os.path.join(ROOT, 'docs', 'art-prompts.md'), 'w').write('\n'.join(out))
+print(sum(count(s) for _, s, _ in PARTS), 'prompts written:', ', '.join(f'{count(s)} {t.split(": ")[1]}' for t, s, _ in PARTS))
+
+# ------------------------------------------------------------------ nothing left out: compare with the game's own lists
+
+src = lambda f: open(os.path.join(ROOT, 'src', 'engine', f)).read()
+slug = lambda name: re.sub(r'[^a-z]+', '-', name.lower())
+have = {}
+for _, sections, _ in PARTS:
+    for s in sections: have.setdefault(s[1], set()).update(s[4])
+content, playable, library, skills, types = (src(f) for f in ('content.ts', 'playable.ts', 'library.ts', 'skills.ts', 'types.ts'))
+union = lambda name: set(re.findall(r"'(\w+)'", re.search(rf'export type {name} =(.*?);', types, re.S).group(1)))
+wanted = {
+    'hero': set(re.findall(r"'(\w+)'", re.search(r'HEROES = \[(.*?)\]', content).group(1))),
+    'enemy': set(re.findall(r"E\('([a-z-]+)'", src('enemies.ts'))),
+    'unit': {slug(n) for n in re.findall(r"\bU\('([^']+)'", library)},
+    'card': set(re.findall(r"id: '([a-z-]+)'", content)) | {'wound'}
+            | {slug(n) for n in re.findall(r"\b(?:A|S|R|ring)\('([^']+)'", playable)}
+            | {slug(n) for n in re.findall(r"\b(?:A|Sp|Ar)\('([^']+)'", library)},
+    'terrain': union('Terrain'),
+    'site': (union('Site') - {'city'}) | {f'city-{c}' for c in ('red', 'blue', 'green', 'white')},
+    'scene': union('Site'),
+    'tactic': {slug(n) for n in re.findall(r"number: \d, name: '([^']+)'", content)},
+    'skill': {skill_id(h, a or b) for h, a, b in re.findall(r"""\bS\('(\w+)', (?:'([^']+)'|"([^"]+)")""", skills)}
+             | {skill_id(h, 'Motivation') for h in re.findall(r"motivation\('(\w+)'", skills)},
+    'mana': union('BasicColor') | {'gold', 'black'},
+    'token': set(re.findall(r"'(\w+)'", re.search(r'export type EnemyGroup =(.*?);', src('enemies.ts')).group(1))),
+    'shield': set(re.findall(r"'(\w+)'", re.search(r'HEROES = \[(.*?)\]', content).group(1))),
+}
+missing = {g: sorted(w - have.get(g, set())) for g, w in wanted.items() if w - have.get(g, set())}
+if missing:
+    print('NO PROMPT YET FOR:')
+    for g, names in missing.items(): print(f'  {g}: {", ".join(names)}')
+    sys.exit(1)
+print('Every', ', '.join(wanted), 'in the game has a prompt.')

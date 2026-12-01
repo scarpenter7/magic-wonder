@@ -9,12 +9,56 @@ Pictures you have not made yet keep their Wesnoth art in that set, so you can go
 pass it as a style reference on all the others (in Midjourney, `--sref` followed by its link).
 
 **Fewer pastes.** Each section has grouped prompts in curly braces. On Midjourney plans with permutation prompts, one paste
-starts a job for every option in the braces, in the order listed in the table under it. Without that feature, paste the
+starts a job for every option in the braces, in the order listed in the table under it (Fast mode only; the Standard plan
+allows ten options a paste, which is how they are grouped here, and the Basic plan four). Without that feature, paste the
 single prompts from the table.
+
+**Stray lettering or frames.** If a picture comes back with writing, a border or a card frame on it, add
+`--no text, letters, frame, border` to the end of that prompt and run it again.
 
 Style line: `hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style`
 
-## Heroes
+## What is in this list
+
+Every component of the game, in four parts. Only Part 1 changes what you see today.
+
+| Part | Section | Pictures | Shape | File names |
+| --- | --- | --- | --- | --- |
+| Part 1 | Heroes | 7 | 1:1 | `hero-NAME` |
+| Part 1 | Enemies | 29 | 1:1 | `enemy-NAME` |
+| Part 1 | Units | 20 | 16:9 | `unit-NAME` |
+| Part 1 | Basic and hero cards | 23 | 16:9 | `card-NAME` |
+| Part 1 | Advanced Action cards | 24 | 16:9 | `card-NAME` |
+| Part 1 | Spell cards | 11 | 16:9 | `card-NAME` |
+| Part 1 | Artifact cards | 10 | 16:9 | `card-NAME` |
+| Part 1 | Terrain | 8 | 1:1 | `terrain-NAME` |
+| Part 1 | Sites | 17 | 1:1 | `site-NAME` |
+| Part 2 | Advanced Action cards not yet in play | 4 | 16:9 | `card-NAME` |
+| Part 2 | Spell cards not yet in play | 9 | 16:9 | `card-NAME` |
+| Part 2 | Artifact cards not yet in play | 6 | 16:9 | `card-NAME` |
+| Part 3 | Tactic cards | 12 | 16:9 | `tactic-NAME` |
+| Part 3 | Mana | 6 | 1:1 | `mana-NAME` |
+| Part 3 | Day and Night | 2 | 1:1 | `time-NAME` |
+| Part 3 | Enemy token backs | 6 | 1:1 | `token-NAME` |
+| Part 3 | Ruins tokens | 6 | 1:1 | `ruin-NAME` |
+| Part 3 | Hero shields | 7 | 1:1 | `shield-NAME` |
+| Part 3 | Card backs | 8 | 5:7 | `back-NAME` |
+| Part 3 | Unexplored land and sea | 3 | 1:1 | `tile-NAME` |
+| Part 3 | Site scenes | 15 | 16:9 | `scene-NAME` |
+| Part 3 | Screens | 5 | 16:9 | `screen-NAME` |
+| Part 4 | Skills, ten for each of the seven heroes | 70 | 1:1 | `skill-HERO-NAME` |
+
+149 in part 1, 19 in part 2, 70 in part 3, 70 in part 4: 308 pictures in all.
+
+**Left as the game draws them, on purpose:** the small symbols for Move, Attack, Block, Influence, Healing and the like, the
+numbers on tokens and cards, card frames, the Fame, level and Reputation counters, and the effects that play when something
+happens. These need to stay crisp at small sizes and to match each other exactly, which generated pictures do not do well.
+
+## Part 1: ready now
+
+The game shows each of these as soon as its file is in your folder and the build has run.
+
+### Heroes
 
 Aspect ratio 1:1. Save as `hero-NAME.png` (JPG and WebP also work).
 
@@ -32,7 +76,7 @@ portrait of {a crimson-cloaked blade dancer woman with flame-red hair holding tw
 | `hero-Krang.png` | portrait of a hulking orc shaman with tusks and bone charms holding a skull-topped staff, seen from the waist up, head near the top of the frame, facing the viewer, simple dark painted backdrop, [style line] --ar 1:1 |
 | `hero-Braevalar.png` | portrait of a broad bearded druid crowned with antlers in a moss-green cloak with a gnarled staff, seen from the waist up, head near the top of the frame, facing the viewer, simple dark painted backdrop, [style line] --ar 1:1 |
 
-## Enemies
+### Enemies
 
 Aspect ratio 1:1. Save as `enemy-NAME.png` (JPG and WebP also work).
 
@@ -80,7 +124,7 @@ portrait of {a snarling werewolf under moonlight, an elite soldier in frost-cove
 | `enemy-ice-dragon.png` | portrait of a pale blue ice dragon breathing frost, seen from the waist up, head near the top of the frame, menacing, simple dark painted backdrop, [style line] --ar 1:1 |
 | `enemy-high-dragon.png` | portrait of a majestic purple and gold elder dragon, seen from the waist up, head near the top of the frame, menacing, simple dark painted backdrop, [style line] --ar 1:1 |
 
-## Units
+### Units
 
 Aspect ratio 16:9. Save as `unit-NAME.png` (JPG and WebP also work).
 
@@ -115,7 +159,7 @@ Aspect ratio 16:9. Save as `unit-NAME.png` (JPG and WebP also work).
 | `unit-altem-mages.png` | white and gold archmages casting a great spell, two or three figures, wide scene, [style line] --ar 16:9 |
 | `unit-altem-guardians.png` | white and gold royal guardians with tower shields, two or three figures, wide scene, [style line] --ar 16:9 |
 
-## Basic and hero cards
+### Basic and hero cards
 
 Aspect ratio 16:9. Save as `card-NAME.png` (JPG and WebP also work).
 
@@ -157,7 +201,7 @@ Aspect ratio 16:9. Save as `card-NAME.png` (JPG and WebP also work).
 | `card-druidic-paths.png` | a hidden forest path opening before a druid, wide scene, [style line] --ar 16:9 |
 | `card-wound.png` | a bloodied bandage and a broken sword, wide scene, [style line] --ar 16:9 |
 
-## Advanced Action cards
+### Advanced Action cards
 
 Aspect ratio 16:9. Save as `card-NAME.png` (JPG and WebP also work).
 
@@ -200,7 +244,7 @@ Aspect ratio 16:9. Save as `card-NAME.png` (JPG and WebP also work).
 | `card-in-need.png` | a healer rushing to a fallen soldier, wide scene, [style line] --ar 16:9 |
 | `card-ambush.png` | archers hidden in undergrowth above a road, wide scene, [style line] --ar 16:9 |
 
-## Spell cards
+### Spell cards
 
 Aspect ratio 16:9. Save as `card-NAME.png` (JPG and WebP also work).
 
@@ -226,7 +270,7 @@ Aspect ratio 16:9. Save as `card-NAME.png` (JPG and WebP also work).
 | `card-tremor.png` | the earth splitting under a fortress, arcane and dramatic, wide scene, [style line] --ar 16:9 |
 | `card-restoration.png` | a radiant healing light over a wounded army, arcane and dramatic, wide scene, [style line] --ar 16:9 |
 
-## Artifact cards
+### Artifact cards
 
 Aspect ratio 16:9. Save as `card-NAME.png` (JPG and WebP also work).
 
@@ -247,9 +291,11 @@ Aspect ratio 16:9. Save as `card-NAME.png` (JPG and WebP also work).
 | `card-amulet-of-the-sun.png` | a shining golden sun amulet resting on a stone pedestal in a treasure vault, wide scene, [style line] --ar 16:9 |
 | `card-amulet-of-darkness.png` | a black moon amulet with a violet glow resting on a stone pedestal in a treasure vault, wide scene, [style line] --ar 16:9 |
 
-## Terrain
+### Terrain
 
 Aspect ratio 1:1. Save as `terrain-NAME.png` (JPG and WebP also work).
+
+For variety, save several per terrain as `terrain-plains-1.png`, `terrain-plains-2.png` and so on; the map mixes them.
 
 ```
 top-down view of {lush green meadow grass, rolling grassy hills with rocky outcrops, a dense pine and oak forest canopy, cracked barren earth with dead trees and bones, golden sand dunes, murky swamp water with reeds and lily pads, deep clear blue lake water, snow-capped rocky mountain peaks}, game map terrain filling the whole frame, no horizon, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
@@ -266,18 +312,18 @@ top-down view of {lush green meadow grass, rolling grassy hills with rocky outcr
 | `terrain-lake.png` | top-down view of deep clear blue lake water, game map terrain filling the whole frame, no horizon, [style line] --ar 1:1 |
 | `terrain-mountain.png` | top-down view of snow-capped rocky mountain peaks, game map terrain filling the whole frame, no horizon, [style line] --ar 1:1 |
 
-For variety, save several per terrain as `terrain-plains-1.png`, `terrain-plains-2.png` and so on; the map mixes them.
-
-## Sites
+### Sites
 
 Aspect ratio 1:1. Save as `site-NAME.png` (JPG and WebP also work).
+
+One mine picture serves all four crystal mines: the game adds a crystal of the mine's colour beside it. `site-monastery-burned` is what a monastery turns into once a hero burns it.
 
 ```
 top-down three-quarter view of {a glowing magic portal in a ring of standing stones on grass, a small thatched village among fields, a walled stone monastery with a chapel, a magical forest glade with glowing mushrooms and fireflies, a mine entrance in a hillside with glowing crystals, a stone keep with towers and a gate, a tall wizard's tower crackling with magic, a monster den cave mouth littered with bones, a nest of monstrous eggs in a rocky hollow, a stairway descending into a dark dungeon}, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
 ```
 
 ```
-top-down three-quarter view of {an ancient stone tomb with a dragon carving, overgrown ancient ruins with broken columns, a walled fantasy city with red roofs and banners, a walled fantasy city with blue roofs and banners, a walled fantasy city with green roofs and banners, a walled fantasy city with white marble towers and banners}, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+top-down three-quarter view of {an ancient stone tomb with a dragon carving, overgrown ancient ruins with broken columns, a walled fantasy city with red roofs and banners, a walled fantasy city with blue roofs and banners, a walled fantasy city with green roofs and banners, a walled fantasy city with white marble towers and banners, the burned-out shell of a walled stone monastery with charred beams and drifting smoke}, centred, game map tile filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
 ```
 
 | File | Single prompt |
@@ -298,5 +344,423 @@ top-down three-quarter view of {an ancient stone tomb with a dragon carving, ove
 | `site-city-blue.png` | top-down three-quarter view of a walled fantasy city with blue roofs and banners, centred, game map tile filling the whole frame, [style line] --ar 1:1 |
 | `site-city-green.png` | top-down three-quarter view of a walled fantasy city with green roofs and banners, centred, game map tile filling the whole frame, [style line] --ar 1:1 |
 | `site-city-white.png` | top-down three-quarter view of a walled fantasy city with white marble towers and banners, centred, game map tile filling the whole frame, [style line] --ar 1:1 |
+| `site-monastery-burned.png` | top-down three-quarter view of the burned-out shell of a walled stone monastery with charred beams and drifting smoke, centred, game map tile filling the whole frame, [style line] --ar 1:1 |
 
-148 pictures in all.
+## Part 2: cards not yet in play
+
+These cards are in the board game's box but cannot be played in the game yet, so nothing shows them. The names follow the same pattern as the other cards; each picture needs its name added to `scripts/art/build_art.py` when its card arrives.
+
+### Advanced Action cards not yet in play
+
+Aspect ratio 16:9. Save as `card-NAME.png` (JPG and WebP also work).
+
+```
+{a commander charging into flames with soldiers rallying behind, a mage pouring all his power into one blinding blast, a young apprentice effortlessly levitating glowing spell scrolls, a veteran drilling a recruit with wooden swords in a courtyard}, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+```
+
+| File | Single prompt |
+| --- | --- |
+| `card-into-the-heat.png` | a commander charging into flames with soldiers rallying behind, wide scene, [style line] --ar 16:9 |
+| `card-maximal-effect.png` | a mage pouring all his power into one blinding blast, wide scene, [style line] --ar 16:9 |
+| `card-magic-talent.png` | a young apprentice effortlessly levitating glowing spell scrolls, wide scene, [style line] --ar 16:9 |
+| `card-training.png` | a veteran drilling a recruit with wooden swords in a courtyard, wide scene, [style line] --ar 16:9 |
+
+### Spell cards not yet in play
+
+Aspect ratio 16:9. Save as `card-NAME.png` (JPG and WebP also work).
+
+The last four are the base game's interactive Spells, which only matter with rival players. The game's card list does not have them yet; they are here so the set of twenty is complete.
+
+```
+{a mage stepping through a fold in space between two distant hills, a traveller soaring over the land on wings of swirling wind, a glowing war banner summoning spectral soldiers to a hero, a hero walking through a magical tunnel opening in the earth, a mage meditating cross-legged as glowing runes orbit around, mana crystals cracking and melting into molten light, a spectral hand seizing a glowing blue crystal from a stone well of magic, a mage with glowing eyes drawing ghostly thoughts from a rival, streams of green life energy flowing from one band of warriors to another}, arcane and dramatic, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+```
+
+| File | Single prompt |
+| --- | --- |
+| `card-space-bending.png` | a mage stepping through a fold in space between two distant hills, arcane and dramatic, wide scene, [style line] --ar 16:9 |
+| `card-wings-of-wind.png` | a traveller soaring over the land on wings of swirling wind, arcane and dramatic, wide scene, [style line] --ar 16:9 |
+| `card-call-to-arms.png` | a glowing war banner summoning spectral soldiers to a hero, arcane and dramatic, wide scene, [style line] --ar 16:9 |
+| `card-underground-travel.png` | a hero walking through a magical tunnel opening in the earth, arcane and dramatic, wide scene, [style line] --ar 16:9 |
+| `card-meditation.png` | a mage meditating cross-legged as glowing runes orbit around, arcane and dramatic, wide scene, [style line] --ar 16:9 |
+| `card-mana-meltdown.png` | mana crystals cracking and melting into molten light, arcane and dramatic, wide scene, [style line] --ar 16:9 |
+| `card-mana-claim.png` | a spectral hand seizing a glowing blue crystal from a stone well of magic, arcane and dramatic, wide scene, [style line] --ar 16:9 |
+| `card-mind-read.png` | a mage with glowing eyes drawing ghostly thoughts from a rival, arcane and dramatic, wide scene, [style line] --ar 16:9 |
+| `card-energy-flow.png` | streams of green life energy flowing from one band of warriors to another, arcane and dramatic, wide scene, [style line] --ar 16:9 |
+
+### Artifact cards not yet in play
+
+Aspect ratio 16:9. Save as `card-NAME.png` (JPG and WebP also work).
+
+```
+{a radiant gold and white war banner on its pole, a tattered black war banner with a snarling skull emblem on its pole, a blue and silver war banner with a softly glowing shield emblem on its pole, a bright red war banner with a roaring lion emblem on its pole, a gleaming silver longsword with a golden hilt shaped like a pair of scales, an ancient leather tome with a glowing eye on its cover} resting on a stone pedestal in a treasure vault, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+```
+
+| File | Single prompt |
+| --- | --- |
+| `card-banner-of-glory.png` | a radiant gold and white war banner on its pole resting on a stone pedestal in a treasure vault, wide scene, [style line] --ar 16:9 |
+| `card-banner-of-fear.png` | a tattered black war banner with a snarling skull emblem on its pole resting on a stone pedestal in a treasure vault, wide scene, [style line] --ar 16:9 |
+| `card-banner-of-protection.png` | a blue and silver war banner with a softly glowing shield emblem on its pole resting on a stone pedestal in a treasure vault, wide scene, [style line] --ar 16:9 |
+| `card-banner-of-courage.png` | a bright red war banner with a roaring lion emblem on its pole resting on a stone pedestal in a treasure vault, wide scene, [style line] --ar 16:9 |
+| `card-sword-of-justice.png` | a gleaming silver longsword with a golden hilt shaped like a pair of scales resting on a stone pedestal in a treasure vault, wide scene, [style line] --ar 16:9 |
+| `card-book-of-wisdom.png` | an ancient leather tome with a glowing eye on its cover resting on a stone pedestal in a treasure vault, wide scene, [style line] --ar 16:9 |
+
+## Part 3: on screen today, without a place for a picture
+
+The game shows all of these already, but draws them itself (a symbol, a coloured chip or a plain backdrop). Pictures made now will wait in the folder until the game is given a place for them; the file names here are the ones to use.
+
+### Tactic cards
+
+Aspect ratio 16:9. Save as `tactic-NAME.png` (JPG and WebP also work).
+
+The first six are the Day tactics in order (1 to 6), the last six the Night tactics.
+
+```
+{a lone hero setting out at first light as a songbird takes flight, a commander sweeping old battle plans off a table to redraw the map, a thief's gloved hand lifting a glowing crystal from a stone well of magic, a strategist studying a map by candlelight with carved figures, a hero bursting through open gates at a sprint in the morning sun, an archer holding a drawn bow as the last sand falls in an hourglass, a cloaked hero emerging from twilight shadows at the edge of a forest, a weary traveller by a dying campfire under an endless starry sky, a mage searching by lantern light among glowing crystals in the dark, a monk meditating beneath a full moon on a mountain ledge}, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+```
+
+```
+{a warrior sharpening a sword and laying out gear by torchlight, a mage sealing glowing energy inside a small iron chest}, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+```
+
+| File | Single prompt |
+| --- | --- |
+| `tactic-early-bird.png` | a lone hero setting out at first light as a songbird takes flight, wide scene, [style line] --ar 16:9 |
+| `tactic-rethink.png` | a commander sweeping old battle plans off a table to redraw the map, wide scene, [style line] --ar 16:9 |
+| `tactic-mana-steal.png` | a thief's gloved hand lifting a glowing crystal from a stone well of magic, wide scene, [style line] --ar 16:9 |
+| `tactic-planning.png` | a strategist studying a map by candlelight with carved figures, wide scene, [style line] --ar 16:9 |
+| `tactic-great-start.png` | a hero bursting through open gates at a sprint in the morning sun, wide scene, [style line] --ar 16:9 |
+| `tactic-the-right-moment.png` | an archer holding a drawn bow as the last sand falls in an hourglass, wide scene, [style line] --ar 16:9 |
+| `tactic-from-the-dusk.png` | a cloaked hero emerging from twilight shadows at the edge of a forest, wide scene, [style line] --ar 16:9 |
+| `tactic-long-night.png` | a weary traveller by a dying campfire under an endless starry sky, wide scene, [style line] --ar 16:9 |
+| `tactic-mana-search.png` | a mage searching by lantern light among glowing crystals in the dark, wide scene, [style line] --ar 16:9 |
+| `tactic-midnight-meditation.png` | a monk meditating beneath a full moon on a mountain ledge, wide scene, [style line] --ar 16:9 |
+| `tactic-preparation.png` | a warrior sharpening a sword and laying out gear by torchlight, wide scene, [style line] --ar 16:9 |
+| `tactic-sparing-power.png` | a mage sealing glowing energy inside a small iron chest, wide scene, [style line] --ar 16:9 |
+
+### Mana
+
+Aspect ratio 1:1. Save as `mana-NAME.png` (JPG and WebP also work).
+
+One picture per colour serves the crystals, the mana tokens and the faces of the Source dice.
+
+```
+a single {faceted crystal glowing fiery red, faceted crystal glowing icy blue, faceted crystal glowing leaf green, faceted crystal glowing pure white, faceted crystal glowing sunlit gold, faceted crystal of black glass with a faint violet glow}, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+```
+
+| File | Single prompt |
+| --- | --- |
+| `mana-red.png` | a single faceted crystal glowing fiery red, game icon, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `mana-blue.png` | a single faceted crystal glowing icy blue, game icon, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `mana-green.png` | a single faceted crystal glowing leaf green, game icon, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `mana-white.png` | a single faceted crystal glowing pure white, game icon, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `mana-gold.png` | a single faceted crystal glowing sunlit gold, game icon, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `mana-black.png` | a single faceted crystal of black glass with a faint violet glow, game icon, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+
+### Day and Night
+
+Aspect ratio 1:1. Save as `time-NAME.png` (JPG and WebP also work).
+
+```
+a single {radiant golden sun emblem, silver crescent moon emblem among stars}, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+```
+
+| File | Single prompt |
+| --- | --- |
+| `time-day.png` | a single radiant golden sun emblem, game icon, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `time-night.png` | a single silver crescent moon emblem among stars, game icon, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+
+### Enemy token backs
+
+Aspect ratio 1:1. Save as `token-NAME.png` (JPG and WebP also work).
+
+Shown while a token is face down: marauding orcs, keep garrison, mage tower, dungeon monsters, city garrison and Draconum.
+
+```
+round token emblem of {a tusked orc skull on green, a steel helmet over crossed swords on grey, a wizard tower beneath a star on violet, three claw marks on brown leather, a crown above a city gate on white marble, a horned dragon head on red}, embossed, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+```
+
+| File | Single prompt |
+| --- | --- |
+| `token-orc.png` | round token emblem of a tusked orc skull on green, embossed, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `token-keep.png` | round token emblem of a steel helmet over crossed swords on grey, embossed, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `token-mageTower.png` | round token emblem of a wizard tower beneath a star on violet, embossed, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `token-dungeon.png` | round token emblem of three claw marks on brown leather, embossed, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `token-city.png` | round token emblem of a crown above a city gate on white marble, embossed, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `token-draconum.png` | round token emblem of a horned dragon head on red, embossed, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+
+### Ruins tokens
+
+Aspect ratio 1:1. Save as `ruin-NAME.png` (JPG and WebP also work).
+
+`ruin-back` is the face-down token; `ruin-enemies` serves all eight tokens that show enemies guarding a reward.
+
+```
+top-down three-quarter view of {a weathered yellow stone token carved with a broken column, an ancient stone altar glowing with red runes, an ancient stone altar glowing with blue runes, an ancient stone altar glowing with green runes, an ancient stone altar glowing with white runes, a treasure chest in ancient ruins watched by lurking monsters}, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+```
+
+| File | Single prompt |
+| --- | --- |
+| `ruin-back.png` | top-down three-quarter view of a weathered yellow stone token carved with a broken column, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `ruin-altar-red.png` | top-down three-quarter view of an ancient stone altar glowing with red runes, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `ruin-altar-blue.png` | top-down three-quarter view of an ancient stone altar glowing with blue runes, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `ruin-altar-green.png` | top-down three-quarter view of an ancient stone altar glowing with green runes, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `ruin-altar-white.png` | top-down three-quarter view of an ancient stone altar glowing with white runes, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `ruin-enemies.png` | top-down three-quarter view of a treasure chest in ancient ruins watched by lurking monsters, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+
+### Hero shields
+
+Aspect ratio 1:1. Save as `shield-NAME.png` (JPG and WebP also work).
+
+The marker a hero leaves on a keep, mage tower, city or other site they hold.
+
+```
+heraldic shield emblem showing {twin crossed curved knives over a red flame, a greatsword on blue steel, a golden dragon wing on green scales, a shining staff among white and gold leaves, a wolf head beneath a hawk in grey, a tusked skull hung with bone charms, a pair of antlers wreathed in moss-green leaves}, embossed, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+```
+
+| File | Single prompt |
+| --- | --- |
+| `shield-Arythea.png` | heraldic shield emblem showing twin crossed curved knives over a red flame, embossed, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `shield-Tovak.png` | heraldic shield emblem showing a greatsword on blue steel, embossed, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `shield-Goldyx.png` | heraldic shield emblem showing a golden dragon wing on green scales, embossed, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `shield-Norowas.png` | heraldic shield emblem showing a shining staff among white and gold leaves, embossed, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `shield-Wolfhawk.png` | heraldic shield emblem showing a wolf head beneath a hawk in grey, embossed, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `shield-Krang.png` | heraldic shield emblem showing a tusked skull hung with bone charms, embossed, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `shield-Braevalar.png` | heraldic shield emblem showing a pair of antlers wreathed in moss-green leaves, embossed, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+
+### Card backs
+
+Aspect ratio 5:7. Save as `back-NAME.png` (JPG and WebP also work).
+
+For decks, offers that are still face down, and the cards other players hold.
+
+```
+ornate fantasy card back with {a crossed sword and quill emblem in bronze on dark leather, a rising star emblem in gold on deep green leather, an arcane eye in a ring of runes in violet and silver, a golden chalice emblem on rich red velvet, a silver shield and spear emblem on grey steel, a golden crowned shield emblem on dark blue, a golden sun emblem on sky blue, a silver crescent moon emblem on midnight blue}, symmetrical, centred, filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 5:7
+```
+
+| File | Single prompt |
+| --- | --- |
+| `back-deed.png` | ornate fantasy card back with a crossed sword and quill emblem in bronze on dark leather, symmetrical, centred, filling the whole frame, [style line] --ar 5:7 |
+| `back-advanced.png` | ornate fantasy card back with a rising star emblem in gold on deep green leather, symmetrical, centred, filling the whole frame, [style line] --ar 5:7 |
+| `back-spell.png` | ornate fantasy card back with an arcane eye in a ring of runes in violet and silver, symmetrical, centred, filling the whole frame, [style line] --ar 5:7 |
+| `back-artifact.png` | ornate fantasy card back with a golden chalice emblem on rich red velvet, symmetrical, centred, filling the whole frame, [style line] --ar 5:7 |
+| `back-unit-regular.png` | ornate fantasy card back with a silver shield and spear emblem on grey steel, symmetrical, centred, filling the whole frame, [style line] --ar 5:7 |
+| `back-unit-elite.png` | ornate fantasy card back with a golden crowned shield emblem on dark blue, symmetrical, centred, filling the whole frame, [style line] --ar 5:7 |
+| `back-tactic-day.png` | ornate fantasy card back with a golden sun emblem on sky blue, symmetrical, centred, filling the whole frame, [style line] --ar 5:7 |
+| `back-tactic-night.png` | ornate fantasy card back with a silver crescent moon emblem on midnight blue, symmetrical, centred, filling the whole frame, [style line] --ar 5:7 |
+
+### Unexplored land and sea
+
+Aspect ratio 1:1. Save as `tile-NAME.png` (JPG and WebP also work).
+
+The first two stand where a countryside or core map tile may still be laid; the sea lies beyond the coast.
+
+```
+top-down view of {rolling green countryside half hidden under drifting mist, dark rocky highlands half hidden under drifting mist, open sea with gentle waves}, game map terrain filling the whole frame, no horizon, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+```
+
+| File | Single prompt |
+| --- | --- |
+| `tile-countryside.png` | top-down view of rolling green countryside half hidden under drifting mist, game map terrain filling the whole frame, no horizon, [style line] --ar 1:1 |
+| `tile-core.png` | top-down view of dark rocky highlands half hidden under drifting mist, game map terrain filling the whole frame, no horizon, [style line] --ar 1:1 |
+| `tile-sea.png` | top-down view of open sea with gentle waves, game map terrain filling the whole frame, no horizon, [style line] --ar 1:1 |
+
+### Site scenes
+
+Aspect ratio 16:9. Save as `scene-NAME.png` (JPG and WebP also work).
+
+A picture of what it is like to be there, for the panel that describes a map space and for the moment a hero enters. The last two are the rampaging orcs and Draconum that roam the map.
+
+```
+{a hero stepping out of a blazing magic portal among standing stones, villagers greeting a hero in a thatched village square, robed monks in a candlelit monastery cloister, a hero resting in a glowing magical glade at dusk, miners prying glowing crystals from a tunnel wall, soldiers manning the battlements of a stone keep, the cluttered study at the top of a wizard's tower crackling with magic, glowing eyes in the dark mouth of a monster den, monstrous eggs hatching in a steaming rocky hollow, a torchlit dungeon corridor with a shadow looming ahead}, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+```
+
+```
+{a dragon coiled around a sarcophagus in a vast tomb, a hero exploring moonlit ancient ruins with a glowing altar, a hero entering the grand gates of a fantasy city under banners, an orc warband blocking a mountain road, a dragon circling above a scorched hillside}, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+```
+
+| File | Single prompt |
+| --- | --- |
+| `scene-portal.png` | a hero stepping out of a blazing magic portal among standing stones, wide scene, [style line] --ar 16:9 |
+| `scene-village.png` | villagers greeting a hero in a thatched village square, wide scene, [style line] --ar 16:9 |
+| `scene-monastery.png` | robed monks in a candlelit monastery cloister, wide scene, [style line] --ar 16:9 |
+| `scene-glade.png` | a hero resting in a glowing magical glade at dusk, wide scene, [style line] --ar 16:9 |
+| `scene-mine.png` | miners prying glowing crystals from a tunnel wall, wide scene, [style line] --ar 16:9 |
+| `scene-keep.png` | soldiers manning the battlements of a stone keep, wide scene, [style line] --ar 16:9 |
+| `scene-mageTower.png` | the cluttered study at the top of a wizard's tower crackling with magic, wide scene, [style line] --ar 16:9 |
+| `scene-den.png` | glowing eyes in the dark mouth of a monster den, wide scene, [style line] --ar 16:9 |
+| `scene-spawningGrounds.png` | monstrous eggs hatching in a steaming rocky hollow, wide scene, [style line] --ar 16:9 |
+| `scene-dungeon.png` | a torchlit dungeon corridor with a shadow looming ahead, wide scene, [style line] --ar 16:9 |
+| `scene-tomb.png` | a dragon coiled around a sarcophagus in a vast tomb, wide scene, [style line] --ar 16:9 |
+| `scene-ruins.png` | a hero exploring moonlit ancient ruins with a glowing altar, wide scene, [style line] --ar 16:9 |
+| `scene-city.png` | a hero entering the grand gates of a fantasy city under banners, wide scene, [style line] --ar 16:9 |
+| `scene-orc.png` | an orc warband blocking a mountain road, wide scene, [style line] --ar 16:9 |
+| `scene-draconum.png` | a dragon circling above a scorched hillside, wide scene, [style line] --ar 16:9 |
+
+### Screens
+
+Aspect ratio 16:9. Save as `screen-NAME.png` (JPG and WebP also work).
+
+Backdrops: the setup screen, the table under the map by day and by night, a fight, and the winner's screen.
+
+```
+{a lone hero on a cliff overlooking a vast fantasy realm with a distant walled city and a glowing portal at dawn, top-down view of an aged wooden map table lit by warm daylight with an empty centre, top-down view of an aged wooden map table under cold blue moonlight with candle glow at the edges and an empty centre, a dusty battlefield clearing under dramatic clouds with torn banners at the edges and an empty centre, a triumphant hero raising a banner on city walls at sunrise as crowds cheer}, wide establishing scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+```
+
+| File | Single prompt |
+| --- | --- |
+| `screen-title.png` | a lone hero on a cliff overlooking a vast fantasy realm with a distant walled city and a glowing portal at dawn, wide establishing scene, [style line] --ar 16:9 |
+| `screen-map-day.png` | top-down view of an aged wooden map table lit by warm daylight with an empty centre, wide establishing scene, [style line] --ar 16:9 |
+| `screen-map-night.png` | top-down view of an aged wooden map table under cold blue moonlight with candle glow at the edges and an empty centre, wide establishing scene, [style line] --ar 16:9 |
+| `screen-combat.png` | a dusty battlefield clearing under dramatic clouds with torn banners at the edges and an empty centre, wide establishing scene, [style line] --ar 16:9 |
+| `screen-victory.png` | a triumphant hero raising a banner on city walls at sunrise as crowds cheer, wide establishing scene, [style line] --ar 16:9 |
+
+## Part 4: optional
+
+The board game's Skill tokens carry words only, so these are an extra: one small picture for each Skill, ten to a hero. Like Part 3, the game has no place for them yet.
+
+### Arythea's Skills
+
+Aspect ratio 1:1. Save as `skill-NAME.png` (JPG and WebP also work).
+
+```
+close-up of {a red-haired blade dancer slipping along a shadowed forest path at night, a red-haired blade dancer hurling a ball of fire at a fortress wall, twin curved knives wreathed in flame mid-slash, a red-haired blade dancer whispering a deal in a shadowy tavern, a red crystal burning with black and crimson flame in an open hand, a bleeding clenched fist glowing with red power, a red-haired blade dancer kneeling in a ritual circle of blood-red runes, a crystal split half fiery red and half icy blue, a red-haired blade dancer raising her knives with a fierce battle cry, glowing red hands closing a wound above a ritual bowl}, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+```
+
+| File | Single prompt |
+| --- | --- |
+| `skill-arythea-dark-paths.png` | close-up of a red-haired blade dancer slipping along a shadowed forest path at night, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-arythea-burning-power.png` | close-up of a red-haired blade dancer hurling a ball of fire at a fortress wall, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-arythea-hot-swordsmanship.png` | close-up of twin curved knives wreathed in flame mid-slash, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-arythea-dark-negotiation.png` | close-up of a red-haired blade dancer whispering a deal in a shadowy tavern, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-arythea-dark-fire-magic.png` | close-up of a red crystal burning with black and crimson flame in an open hand, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-arythea-power-of-pain.png` | close-up of a bleeding clenched fist glowing with red power, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-arythea-invocation.png` | close-up of a red-haired blade dancer kneeling in a ritual circle of blood-red runes, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-arythea-polarization.png` | close-up of a crystal split half fiery red and half icy blue, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-arythea-motivation.png` | close-up of a red-haired blade dancer raising her knives with a fierce battle cry, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-arythea-healing-ritual.png` | close-up of glowing red hands closing a wound above a ritual bowl, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+
+### Tovak's Skills
+
+Aspect ratio 1:1. Save as `skill-NAME.png` (JPG and WebP also work).
+
+```
+close-up of {a knight in blue steel armour marching at a run down a sunlit road, a knight in blue steel armour aiming a crossbow under moonlight, a greatsword coated in frost mid-swing, a tower shield turning aside fire and ice at once, a greatsword shattering a glowing magical barrier, a knight in blue steel armour pulling an arrow from his shoulder with a grim smile, a knight in blue steel armour tossing a spellbook over his shoulder, a knight in blue steel armour punching through a wizard's glowing ward, a knight in blue steel armour raising his greatsword to rally, a steel gauntlet draining the light from a cracked glowing crystal}, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+```
+
+| File | Single prompt |
+| --- | --- |
+| `skill-tovak-double-time.png` | close-up of a knight in blue steel armour marching at a run down a sunlit road, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-tovak-night-sharpshooting.png` | close-up of a knight in blue steel armour aiming a crossbow under moonlight, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-tovak-cold-swordsmanship.png` | close-up of a greatsword coated in frost mid-swing, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-tovak-shield-mastery.png` | close-up of a tower shield turning aside fire and ice at once, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-tovak-resistance-break.png` | close-up of a greatsword shattering a glowing magical barrier, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-tovak-i-feel-no-pain.png` | close-up of a knight in blue steel armour pulling an arrow from his shoulder with a grim smile, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-tovak-i-don-t-give-a-damn.png` | close-up of a knight in blue steel armour tossing a spellbook over his shoulder, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-tovak-who-needs-magic.png` | close-up of a knight in blue steel armour punching through a wizard's glowing ward, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-tovak-motivation.png` | close-up of a knight in blue steel armour raising his greatsword to rally, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-tovak-mana-exploit.png` | close-up of a steel gauntlet draining the light from a cracked glowing crystal, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+
+### Norowas's Skills
+
+Aspect ratio 1:1. Save as `skill-NAME.png` (JPG and WebP also work).
+
+```
+close-up of {a silver-haired elf lord leading a column of soldiers forward, a silver-haired elf lord loosing an arrow in bright sunlight, a silver-haired elf lord laying a glowing hand on a weary soldier's shoulder, a silver-haired elf lord clasping hands with a merchant in a sunny square, glowing green leaves swirling on a white wind, white light drifting through a green forest canopy, a silver-haired elf lord pointing the way with a staff of light before his troops, a soldier kneeling to swear an oath to a silver-haired elf lord, a silver-haired elf lord raising a staff of light to rally, a silver-haired elf lord praying as storm clouds part into sunbeams}, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+```
+
+| File | Single prompt |
+| --- | --- |
+| `skill-norowas-forward-march.png` | close-up of a silver-haired elf lord leading a column of soldiers forward, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-norowas-day-sharpshooting.png` | close-up of a silver-haired elf lord loosing an arrow in bright sunlight, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-norowas-inspiration.png` | close-up of a silver-haired elf lord laying a glowing hand on a weary soldier's shoulder, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-norowas-bright-negotiation.png` | close-up of a silver-haired elf lord clasping hands with a merchant in a sunny square, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-norowas-leaves-in-the-wind.png` | close-up of glowing green leaves swirling on a white wind, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-norowas-whispers-in-the-treetops.png` | close-up of white light drifting through a green forest canopy, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-norowas-leadership.png` | close-up of a silver-haired elf lord pointing the way with a staff of light before his troops, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-norowas-bonds-of-loyalty.png` | close-up of a soldier kneeling to swear an oath to a silver-haired elf lord, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-norowas-motivation.png` | close-up of a silver-haired elf lord raising a staff of light to rally, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-norowas-prayer-of-weather.png` | close-up of a silver-haired elf lord praying as storm clouds part into sunbeams, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+
+### Goldyx's Skills
+
+Aspect ratio 1:1. Save as `skill-NAME.png` (JPG and WebP also work).
+
+```
+close-up of {a green dragonfolk mage breathing a blast of frost at a fortress wall, clawed green hands mixing a bubbling potion, clawed green hands shaping a blue crystal lit with white light, clawed green hands shaping a blue crystal lit with green light, clawed green hands shaping a blue crystal lit with red light, a dragon's hoard of crystals in four colours, a green dragonfolk mage soaring on golden wings above the clouds, a clawed green hand holding a sphere of swirling four-coloured magic, a green dragonfolk mage spreading golden wings with a roar, a stone well of glowing crystals frozen solid in ice}, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+```
+
+| File | Single prompt |
+| --- | --- |
+| `skill-goldyx-freezing-power.png` | close-up of a green dragonfolk mage breathing a blast of frost at a fortress wall, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-goldyx-potion-making.png` | close-up of clawed green hands mixing a bubbling potion, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-goldyx-white-crystal-craft.png` | close-up of clawed green hands shaping a blue crystal lit with white light, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-goldyx-green-crystal-craft.png` | close-up of clawed green hands shaping a blue crystal lit with green light, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-goldyx-red-crystal-craft.png` | close-up of clawed green hands shaping a blue crystal lit with red light, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-goldyx-glittering-fortune.png` | close-up of a dragon's hoard of crystals in four colours, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-goldyx-flight.png` | close-up of a green dragonfolk mage soaring on golden wings above the clouds, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-goldyx-universal-power.png` | close-up of a clawed green hand holding a sphere of swirling four-coloured magic, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-goldyx-motivation.png` | close-up of a green dragonfolk mage spreading golden wings with a roar, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-goldyx-source-freeze.png` | close-up of a stone well of glowing crystals frozen solid in ice, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+
+### Wolfhawk's Skills
+
+Aspect ratio 1:1. Save as `skill-NAME.png` (JPG and WebP also work).
+
+```
+close-up of {a huntress in a wolf pelt bathing her arms in a clear blue mountain pool, a huntress in a wolf pelt with eyes closed in a cool white mountain wind, a hawk's piercing golden eye reflecting a distant fortress, a lone huntress in a wolf pelt walking away from a village at dusk, an arrowhead drawn back beside a huntress's steady eye, a huntress in a wolf pelt crouched over monster tracks, a huntress in a wolf pelt beckoning a charging brute with a mocking grin, a huntress in a wolf pelt circling a single armoured foe with her spear, a huntress in a wolf pelt raising her spear as her hawk takes wing, a grey wolf howling at a full moon}, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+```
+
+| File | Single prompt |
+| --- | --- |
+| `skill-wolfhawk-refreshing-bath.png` | close-up of a huntress in a wolf pelt bathing her arms in a clear blue mountain pool, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-wolfhawk-refreshing-breeze.png` | close-up of a huntress in a wolf pelt with eyes closed in a cool white mountain wind, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-wolfhawk-hawk-eyes.png` | close-up of a hawk's piercing golden eye reflecting a distant fortress, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-wolfhawk-on-her-own.png` | close-up of a lone huntress in a wolf pelt walking away from a village at dusk, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-wolfhawk-deadly-aim.png` | close-up of an arrowhead drawn back beside a huntress's steady eye, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-wolfhawk-know-your-prey.png` | close-up of a huntress in a wolf pelt crouched over monster tracks, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-wolfhawk-taunt.png` | close-up of a huntress in a wolf pelt beckoning a charging brute with a mocking grin, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-wolfhawk-dueling.png` | close-up of a huntress in a wolf pelt circling a single armoured foe with her spear, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-wolfhawk-motivation.png` | close-up of a huntress in a wolf pelt raising her spear as her hawk takes wing, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-wolfhawk-wolf-s-howl.png` | close-up of a grey wolf howling at a full moon, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+
+### Krang's Skills
+
+Aspect ratio 1:1. Save as `skill-NAME.png` (JPG and WebP also work).
+
+```
+close-up of {ghostly ancestor spirits leading an orc shaman along a path, a scarred orc shaman shrugging off a sword blow, an orc shaman roaring in a red battle frenzy, an orc shaman drumming beside a ritual fire of many colours, an orc's wound sealing under red spirit light, an orc shaman hidden behind a glowing illusory human mask, an orc shaman's hands working glowing strings above a tiny monster, a spinning wheel of six coloured runes between an orc shaman's hands, a skull-topped staff spewing a sickly green curse, an orc shaman's fist smothering a glowing crystal in dark smoke}, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+```
+
+| File | Single prompt |
+| --- | --- |
+| `skill-krang-spirit-guides.png` | close-up of ghostly ancestor spirits leading an orc shaman along a path, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-krang-battle-hardened.png` | close-up of a scarred orc shaman shrugging off a sword blow, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-krang-battle-frenzy.png` | close-up of an orc shaman roaring in a red battle frenzy, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-krang-shamanic-ritual.png` | close-up of an orc shaman drumming beside a ritual fire of many colours, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-krang-regenerate.png` | close-up of an orc's wound sealing under red spirit light, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-krang-arcane-disguise.png` | close-up of an orc shaman hidden behind a glowing illusory human mask, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-krang-puppet-master.png` | close-up of an orc shaman's hands working glowing strings above a tiny monster, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-krang-master-of-chaos.png` | close-up of a spinning wheel of six coloured runes between an orc shaman's hands, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-krang-curse.png` | close-up of a skull-topped staff spewing a sickly green curse, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-krang-mana-suppression.png` | close-up of an orc shaman's fist smothering a glowing crystal in dark smoke, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+
+### Braevalar's Skills
+
+Aspect ratio 1:1. Save as `skill-NAME.png` (JPG and WebP also work).
+
+```
+close-up of {an antlered druid standing calm as fire and frost break around him, a bear and a wolf flanking an antlered druid, green and blue storm clouds pouring rain over a forest, blue and red lightning splitting a dark sky, an antlered druid charming a crowd with glowing green eyes, a three-pronged bolt of violet lightning, an antlered druid half transformed into a great bear, a hidden mountain pass revealed behind a waterfall, bark and green moss knitting a wound closed, thorned vines erupting from the earth to entangle a soldier}, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
+```
+
+| File | Single prompt |
+| --- | --- |
+| `skill-braevalar-elemental-resistance.png` | close-up of an antlered druid standing calm as fire and frost break around him, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-braevalar-feral-allies.png` | close-up of a bear and a wolf flanking an antlered druid, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-braevalar-thunderstorm.png` | close-up of green and blue storm clouds pouring rain over a forest, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-braevalar-lightning-storm.png` | close-up of blue and red lightning splitting a dark sky, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-braevalar-beguile.png` | close-up of an antlered druid charming a crowd with glowing green eyes, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-braevalar-forked-lightning.png` | close-up of a three-pronged bolt of violet lightning, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-braevalar-shapeshift.png` | close-up of an antlered druid half transformed into a great bear, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-braevalar-secret-ways.png` | close-up of a hidden mountain pass revealed behind a waterfall, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-braevalar-regenerate.png` | close-up of bark and green moss knitting a wound closed, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
+| `skill-braevalar-nature-s-vengeance.png` | close-up of thorned vines erupting from the earth to entangle a soldier, emblem-like, centred, simple dark painted backdrop, [style line] --ar 1:1 |
