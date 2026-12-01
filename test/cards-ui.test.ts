@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Game, createGame, currentPlayerId, type GameState } from '../src/engine';
+import { CARDS, Game, createGame, currentPlayerId, type GameState } from '../src/engine';
 
 const click = (el: Element | null | undefined) => el!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 const hover = (el: Element | null | undefined) => el!.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 10, clientY: 10 }));
@@ -192,5 +192,65 @@ describe('the cards in hand', () => {
     expect(document.querySelector('.turnbox .foldhead, .tray .foldhead, .mapwrap .foldhead')).toBeNull();
     click(document.querySelector('[data-fold="heroes"] .foldhead'));
     expect(JSON.parse(localStorage.getItem('mw-folded')!)).toEqual([]);
+  });
+});
+
+describe('the piles of cards', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '<div id="app"></div>';
+    vi.useFakeTimers();
+    vi.resetModules();
+    localStorage.clear();
+  });
+
+  it('can be looked through: what is left to draw, what is discarded, and the whole deck', async () => {
+    let deck: string[] = [];
+    const pid = await open((s, me) => {
+      s.players[me].discard = ['swiftness', 'wound'];
+      s.players[me].deck = ['tranquility', 'determination', 'threaten', 'crystallize', 'mana-draw', 'concentration', 'rage', 'march'];
+      deck = [...s.players[me].deck];
+    });
+    const button = (kind: string) => document.querySelector(`.tray .pilebtn[data-pile="${kind}"]`)!;
+    const names = (within = '.pileview') => [...document.querySelectorAll(`${within} .pilecards .cname`)].map((x) => x.textContent!);
+    // Three buttons beside the hand, each with its count.
+    expect(button('draw').textContent).toMatch(/Draw\s*8$/);
+    expect(button('discard').textContent).toMatch(/Discard\s*2$/);
+    expect(button('deck').textContent).toMatch(/Deck\s*15$/);
+    expect(document.querySelector('.pileview')).toBeNull();
+    // The draw pile: every card that is left, but sorted, so the order they will come in stays unknown.
+    click(button('draw'));
+    const view = () => document.querySelector('.pileview')!;
+    expect(view().querySelector('.pilehead b')!.textContent).toMatch(/^(Sam|Ann): draw pile$/);
+    expect(view().querySelector('.pilehead .chip')!.textContent).toBe('8 cards');
+    expect(view().textContent).toContain('the order they will be drawn in is not shown');
+    const shown = names();
+    expect([...shown].sort()).toEqual(deck.map((id) => CARDS[id].name).sort());
+    expect(shown).not.toEqual(deck.map((id) => CARDS[id].name));
+    // Pointing at a card there shows it in full, as in the hand.
+    hover(view().querySelector('.pilecards .card'));
+    expect(document.querySelector('#tip .face.big')).not.toBeNull();
+    // The discard pile, by its tab in the view; Wounds are counted.
+    click([...view().querySelectorAll('.piletabs button')].find((b) => b.textContent === 'Discard pile'));
+    expect(view().querySelector('.pilehead b')!.textContent).toMatch(/^(Sam|Ann): discard pile$/);
+    expect(names()).toEqual(['Swiftness', 'Wound']);
+    expect(view().querySelector('.pilehead .chip.bad')!.textContent).toBe('1 Wound');
+    // The whole deck: where every card is.
+    click(button('deck'));
+    expect(view().querySelector('.pilehead .chip')!.textContent).toBe('15 cards');
+    expect([...view().querySelectorAll('.pilebody h3')].map((h) => h.textContent!.replace(/\s+/g, ' ').trim())).toEqual(['In hand 5', 'Draw pile 8in no particular order', 'Discard pile 2']);
+    // A card played this turn is neither in hand nor discarded yet: it has a heading of its own.
+    click(card('stamina').querySelector('.zone.basic'));
+    expect([...view().querySelectorAll('.pilebody h3')].map((h) => h.textContent!.replace(/\s+/g, ' ').trim())).toEqual(['In hand 4', 'Draw pile 8in no particular order', 'Played this turn 1', 'Discard pile 2']);
+    expect(view().querySelector('.pilehead .chip')!.textContent).toBe('15 cards');
+    // The same button, the cross and Esc all put it away; nothing in the game has changed by looking.
+    click(button('deck'));
+    expect(document.querySelector('.pileview')).toBeNull();
+    click(button('draw'));
+    click(view().querySelector('[data-pile-close]'));
+    expect(document.querySelector('.pileview')).toBeNull();
+    click(button('discard'));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(document.querySelector('.pileview')).toBeNull();
+    expect(kept().players[pid].deck).toEqual(deck);
   });
 });
