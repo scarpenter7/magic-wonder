@@ -13,7 +13,10 @@ ROOT = os.path.join(os.path.dirname(__file__), '..', '..')
 STYLE = 'hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style'
 
 SCENE = '{}, wide scene'
-SPELL = '{}, arcane and dramatic, wide scene'
+BASIC = '{}, an everyday moment, grounded and plain, humble gear, modest scale, soft natural light, muted colours, wide scene'
+HEROCARD = '{}, a practised personal knack, grounded and unshowy, modest scale, natural light, wide scene'
+ADVANCED = '{}, a heroic feat, dynamic action, vivid colour, strong dramatic light, impressive, wide scene'
+SPELL = '{}, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene'
 ARTIFACT = '{} resting on a stone pedestal in a treasure vault, wide scene'
 ENEMY = 'portrait of {}, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop'
 EMBLEM = 'round token emblem of {}, embossed, centred, simple dark painted backdrop'
@@ -101,18 +104,26 @@ READY = [
         'altem-mages': 'archmages in white and gold robes raising their staffs to cast one vast spell together',
         'altem-guardians': 'royal guardians in white and gold plate with tower shields locked and greatswords raised',
     }, 'Level IV, the top rung (12 and 11 Influence): found only in cities. Nothing a hero can recruit should look grander.'),
-    ('Basic and hero cards', 'card', '16:9', SCENE, {
-        'march': 'travellers marching along a mountain road at dawn', 'stamina': 'a tireless runner crossing rough country', 'swiftness': 'a rider galloping at full speed with a bow',
-        'rage': 'a furious warrior mid-swing with a blazing sword', 'determination': 'a soldier bracing behind a battered shield', 'tranquility': 'a healer resting in a sunlit forest glade',
-        'promise': 'a noble sealing an oath over a scroll', 'threaten': 'an armoured fist slamming a table before frightened villagers', 'crystallize': 'a hand closing around a glowing mana crystal',
-        'mana-draw': 'raw magic streaming from a glowing well into open hands', 'concentration': 'a mage in deep focus with glowing eyes', 'improvisation': 'a rogue fighting with a chair leg and a pot lid',
+    # Cards climb in spectacle with their power: Basic Actions are everyday effort, a hero's own cards a personal
+    # knack, Advanced Actions heroic feats, and Spells the grandest sight in the game.
+    ('Basic Action cards', 'card', '16:9', BASIC, {
+        'march': 'weary travellers trudging along a muddy country road', 'stamina': 'a tired runner jogging across rough country',
+        'swiftness': 'a light rider cantering along a country path with a short bow in hand', 'rage': 'an angry soldier swinging a plain sword',
+        'determination': 'a soldier bracing behind a battered wooden shield', 'tranquility': 'a traveller resting quietly under a tree in a sunny meadow',
+        'promise': 'a traveller shaking hands with a village elder', 'threaten': 'a soldier slamming his fist on a tavern table before uneasy villagers',
+        'crystallize': 'a hand holding a small rough crystal with a faint glow', 'mana-draw': 'a traveller cupping a faint trickle of light from an old stone well',
+        'concentration': 'a young apprentice frowning in concentration over a single candle flame', 'improvisation': 'a rogue fighting with a chair leg and a pot lid',
+        'wound': 'a bloodied bandage and a broken sword',
+    }, 'The bottom rung: the cards every hero starts with. Plain effort by ordinary means, with nothing spectacular in the picture.',
+       '--no lightning, explosions, magic aura, ornate armour'),
+    ('Hero cards', 'card', '16:9', HEROCARD, {
         'battle-versatility': 'a blade dancer switching between knives and a bow in one motion', 'cold-toughness': 'a knight standing unmoved in a blizzard',
-        'will-focus': 'a dragonfolk mage gathering green energy between clawed hands', 'noble-manners': 'an elf lord bowing gracefully in a royal court',
+        'will-focus': 'a dragonfolk mage gathering a small glow of green energy between clawed hands', 'noble-manners': 'an elf lord bowing gracefully in a royal court',
         'swift-reflexes': 'a huntress dodging an arrow and loosing her own', 'tirelessness': 'a huntress and her wolf running through the night',
-        'savage-harvesting': 'an orc shaman tearing a crystal from the earth', 'ruthless-coercion': 'an orc shaman forcing soldiers to kneel',
-        'one-with-the-land': 'a druid merging with roots and stone', 'druidic-paths': 'a hidden forest path opening before a druid', 'wound': 'a bloodied bandage and a broken sword',
-    }),
-    ('Advanced Action cards', 'card', '16:9', SCENE, {
+        'savage-harvesting': 'an orc shaman prying a small crystal from the earth', 'ruthless-coercion': 'an orc shaman forcing soldiers to kneel',
+        'one-with-the-land': 'a druid resting a hand on roots and stone as moss creeps up his arm', 'druidic-paths': 'a hidden forest path opening before a druid',
+    }, 'Half a step up: the one or two starting cards that belong to a single hero. A practised knack, still a starting card.'),
+    ('Advanced Action cards', 'card', '16:9', ADVANCED, {
         'fire-bolt': "a bolt of fire streaking from a mage's hand", 'blood-rage': 'a berserker roaring in war paint', 'intimidate': 'a dark knight looming over cowering foes',
         'blood-ritual': 'a dark altar with a chalice of glowing red liquid', 'decompose': 'a spellbook crumbling into glowing motes', 'ice-bolt': 'a spear of ice flying through frozen air',
         'ice-shield': 'a shimmering shield of ice blocking a blow', 'frost-bridge': 'a bridge of ice forming across a lake', 'pure-magic': 'four swirling streams of red blue green and white magic',
@@ -121,13 +132,13 @@ READY = [
         'diplomacy': 'envoys feasting together under banners', 'mana-storm': 'a storm cloud raining coloured crystals', 'learning': 'a scholar studying glowing tomes in a library',
         'crushing-bolt': 'a boulder wreathed in green magic smashing a wall', 'refreshing-walk': 'a traveller on a healing forest trail', 'path-finding': 'a scout reading a map at a mountain pass',
         'regeneration': 'wounds closing under green healing light', 'in-need': 'a healer rushing to a fallen soldier', 'ambush': 'archers hidden in undergrowth above a road',
-    }),
+    } 'The third rung: cards a hero earns by levelling up. Each should look like a feat, clearly beyond the starting cards.'),
     ('Spell cards', 'card', '16:9', SPELL, {
         'fireball': 'a huge fireball exploding over a battlefield', 'flame-wall': 'a wall of flame rising before charging enemies', 'burning-shield': 'a warrior behind a shield of fire',
         'demolish': 'a castle wall shattering under a spell', 'snowstorm': 'a blizzard summoned by a mage', 'mana-bolt': 'a bolt of pure blue energy', 'chill': 'a warrior frozen in a block of ice',
         'expose': "a beam of light revealing a hidden enemy's weakness", 'whirlwind': 'a whirlwind lifting an armoured knight', 'tremor': 'the earth splitting under a fortress',
         'restoration': 'a radiant healing light over a wounded army',
-    }),
+    } 'The top rung: the most spectacular pictures among the cards, as costly magic should be.'),
     ('Artifact cards', 'card', '16:9', ARTIFACT, {
         'ruby-ring': 'a gold ring with a blazing ruby', 'sapphire-ring': 'a silver ring with a deep sapphire', 'diamond-ring': 'a platinum ring with a brilliant diamond',
         'emerald-ring': 'a gold ring with a bright emerald', 'horn-of-wrath': 'an ancient carved war horn glowing red', 'golden-grail': 'a golden grail overflowing with light',
@@ -153,7 +164,7 @@ READY = [
 # ------------------------------------------------------------------ part 2: cards in the box that cannot be played yet
 
 LATER = [
-    ('Advanced Action cards not yet in play', 'card', '16:9', SCENE, {
+    ('Advanced Action cards not yet in play', 'card', '16:9', ADVANCED, {
         'into-the-heat': 'a commander charging into flames with soldiers rallying behind',
         'maximal-effect': 'a mage pouring all his power into one blinding blast',
         'magic-talent': 'a young apprentice effortlessly levitating glowing spell scrolls',
