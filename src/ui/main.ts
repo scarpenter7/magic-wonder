@@ -558,6 +558,30 @@ function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead: numbe
     if (fight(k)) out += `<g class="mfight" transform="translate(0 ${g.costY + 13})"><rect x="-20" y="-5.8" width="40" height="11.6" rx="5.8"/><g transform="translate(-13 0)"><path d="M-2.8 2.8 2.8-2.8M2.8 2.8-2.8-2.8"/><path class="hilt" d="M-3.4 1.3-1.3 3.4M3.4 1.3 1.3 3.4"/></g><text x="4.5" y="2.5">FIGHT</text></g>`;
     out += '</g>';
   }
+  // From every space where arriving provokes an enemy, an arrow to that enemy, and a ring around it: who it is
+  // that would be fought is pointed at, not only named.
+  const marked = new Set<string>();
+  for (const h of hexes) {
+    const k = `${h.q},${h.r}`;
+    const at = fight(k);
+    if (!at) continue;
+    const [x, y] = px(h.q, h.r);
+    for (const foe of at.provokes) {
+      const [fq, fr] = foe.split(',').map(Number);
+      const [ex, ey] = px(fq, fr);
+      // The token stands a little below the middle of its space; the arrow stops at the ring around it.
+      const [tx, ty] = [ex, ey + 3];
+      const len = Math.hypot(tx - x, ty - y) || 1;
+      const [ux, uy] = [(tx - x) / len, (ty - y) / len];
+      // It starts clear of the FIGHT label, which sits above the middle of the space.
+      const [ax, ay] = [x + ux * 21, y + uy * 21];
+      const [bx, by] = [tx - ux * 19.5, ty - uy * 19.5];
+      const head = `${(bx + ux * 5.5).toFixed(1)},${(by + uy * 5.5).toFixed(1)} ${(bx - uy * 4.2).toFixed(1)},${(by + ux * 4.2).toFixed(1)} ${(bx + uy * 4.2).toFixed(1)},${(by - ux * 4.2).toFixed(1)}`;
+      const line = `M${ax.toFixed(1)} ${ay.toFixed(1)}L${bx.toFixed(1)} ${by.toFixed(1)}`;
+      out += `<g class="aim" data-aim="${k}" data-foe="${foe}"><path class="under" d="${line}"/><path d="${line}"/><polygon points="${head}"/></g>`;
+      if (!marked.has(foe)) { marked.add(foe); out += `<circle class="aimring" data-aimring="${foe}" cx="${tx.toFixed(1)}" cy="${ty.toFixed(1)}" r="16.5"/>`; }
+    }
+  }
   s.players.forEach((p) => {
     const [x, y] = px(p.q, p.r);
     const here = s.players.filter((o) => o.q === p.q && o.r === p.r);
@@ -948,9 +972,13 @@ function draw(): void {
   app().querySelectorAll<SVGElement>('[data-walk]').forEach((el) => (el.onclick = () => { if (!dragged) walkTo(el.dataset.walk!); }));
   // Pointing at a space where a fight would start picks out the enemies that would be provoked.
   app().querySelectorAll<SVGElement>('#map [data-fight]').forEach((el) => {
-    const foes = () => (el.dataset.fight ?? '').split(' ').filter(Boolean).flatMap((k) => [...app().querySelectorAll(`#map [data-tokhex="${k}"]`)]);
-    el.onpointerenter = () => foes().forEach((f) => f.classList.add('threat'));
-    el.onpointerleave = () => foes().forEach((f) => f.classList.remove('threat'));
+    // ...and the arrows from this space to them stand out from the rest.
+    const foes = () => [
+      ...(el.dataset.fight ?? '').split(' ').filter(Boolean).flatMap((k) => [...app().querySelectorAll(`#map [data-tokhex="${k}"], #map [data-aimring="${k}"]`)]),
+      ...app().querySelectorAll(`#map .aim[data-aim="${el.dataset.hex}"]`),
+    ];
+    el.onpointerenter = () => foes().forEach((f) => f.classList.add(f.matches('.aim, .aimring') ? 'on' : 'threat'));
+    el.onpointerleave = () => foes().forEach((f) => f.classList.remove('threat', 'on'));
   });
   const explores = legal.filter((a) => a.type === 'explore');
   app().querySelectorAll<SVGElement>('[data-explore]').forEach((el) => (el.onclick = () => { if (!dragged) act(explores[Number(el.dataset.explore)]); }));

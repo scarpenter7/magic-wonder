@@ -80,10 +80,23 @@ describe('a move that starts a fight', () => {
     expect(step.dataset.fight).toBe(at.provokes.join(' '));
     const token = document.querySelector(`#map [data-tokhex="${at.provokes[0]}"]`)!;
     expect(token.classList.contains('threat')).toBe(false);
+    // An arrow runs from every such space to each enemy it would provoke, and the enemy is ringed, once.
+    const pairs = [...reach].filter(([k, r]) => r.fight && document.querySelector(`#map polygon.hex.fight[data-hex="${k}"]`)).flatMap(([k, r]) => r.provokes.map((foe) => `${k}>${foe}`));
+    expect([...document.querySelectorAll<SVGElement>('#map .aim')].map((a) => `${a.dataset.aim}>${a.dataset.foe}`).sort()).toEqual([...pairs].sort());
+    expect(document.querySelectorAll(`#map .aimring[data-aimring="${at.provokes[0]}"]`).length).toBe(1);
+    for (const el of safe) expect(document.querySelector(`#map .aim[data-aim="${el.dataset.move}"]`)).toBeNull();
+    const arrow = document.querySelector(`#map .aim[data-aim="${step.dataset.move}"][data-foe="${at.provokes[0]}"]`)!;
+    const ring = document.querySelector(`#map .aimring[data-aimring="${at.provokes[0]}"]`)!;
+    expect(arrow.querySelector('polygon')).not.toBeNull();
+    // Pointing at the space makes its own arrow, the ring and the enemy stand out.
     step.dispatchEvent(new MouseEvent('pointerenter'));
     expect(token.classList.contains('threat')).toBe(true);
+    expect(arrow.classList.contains('on')).toBe(true);
+    expect(ring.classList.contains('on')).toBe(true);
     step.dispatchEvent(new MouseEvent('pointerleave'));
     expect(token.classList.contains('threat')).toBe(false);
+    expect(arrow.classList.contains('on')).toBe(false);
+    expect(ring.classList.contains('on')).toBe(false);
     // The panel for the space says it too, and its button does not read like an ordinary move.
     step.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
     expect(document.querySelector('.inspect .twarn b')!.textContent).toContain(`Moving here starts a fight with ${foe}`);

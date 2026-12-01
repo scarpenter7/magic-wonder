@@ -288,3 +288,12 @@ button.pilebtn.on { border-color: #e9c25a; box-shadow: inset 0 0 0 1px #e9c25a; 
 .pilebody { overflow: auto; padding: 4px 12px 14px; } .pilebody h3 { margin: 12px 0 6px; font: 700 13px system-ui; color: #f6e7c4; display: flex; align-items: baseline; gap: 7px; } .pilebody h3 span { color: #e9c25a; } .pilebody h3 small { font-weight: 400; opacity: .65; }
 .pilenote { margin: 8px 0; font-size: 12.5px; opacity: .75; } .pilenone { font-size: 12.5px; opacity: .6; padding: 4px 0 2px; }
 .pilecards { display: flex; flex-wrap: wrap; gap: 9px; } .pilecards .card { cursor: default; } .pilecards .card:not(.dead):hover { transform: translateY(-3px); }
+
+/* Who would be fought: an arrow from the space that starts the fight to the enemy, and a ring around the enemy */
+.aim, .aimring { pointer-events: none; }
+.aim path { fill: none; stroke: #ff5a4a; stroke-width: 2.6; stroke-linecap: round; stroke-dasharray: 5 3.2; animation: aim .7s linear infinite; } .aim path.under { stroke: #2a0906; stroke-width: 5; stroke-dasharray: none; animation: none; opacity: .75; }
+.aim polygon { fill: #ff5a4a; stroke: #2a0906; stroke-width: 1; stroke-linejoin: round; }
+@keyframes aim { to { stroke-dashoffset: -8.2; } }
+.aimring { fill: none; stroke: #ff5a4a; stroke-width: 2; stroke-dasharray: 4 2.6; opacity: .9; }
+.aim.on path:not(.under) { stroke: #fff; stroke-width: 3.2; } .aim.on polygon { fill: #fff; stroke: #c2271b; } .aim.on path.under { stroke: #c2271b; stroke-width: 6.5; opacity: 1; }
+.aimring.on { stroke: #fff; stroke-width: 2.8; opacity: 1; }
