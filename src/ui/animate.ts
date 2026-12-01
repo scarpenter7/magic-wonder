@@ -1,7 +1,9 @@
 import { currentPlayerId, type Action, type GameState, type Player } from '../engine';
 import { enemyToken, iconSvg } from './art';
 import { cardFace } from './cards';
+import { cardMotion, manaMotion, type HandShot } from './cardmotion';
 import { heroPortrait } from './figures';
+import { bump, centre, floater, layer, onScreen, pop, run, spawn, sparks, tableSpot } from './fx';
 
 /**
  * Motion. The screen is rebuilt from the game state after every action; this module makes the change
@@ -12,10 +14,14 @@ import { heroPortrait } from './figures';
  */
 
 export interface Snapshot {
-  /** Keyed elements: where they were and what state they showed. */
-  keys: Map<string, { rect: DOMRect; state?: string; enemy?: string }>;
-  /** Watched numbers by key. */
+  /** Keyed elements: where they were, where within their row, and what state they showed. */
+  keys: Map<string, { rect: DOMRect; rel?: [number, number]; state?: string; enemy?: string }>;
+  /** Watched numbers by key, and where they were shown. */
   nums: Map<string, number>;
+  numRects: Map<string, DOMRect>;
+  /** The hand on screen, card by card, and the buttons of its piles. */
+  hand: HandShot | null;
+  piles: Map<string, DOMRect>;
 }
 
 export interface Step {
@@ -31,6 +37,8 @@ export interface Step {
   /** Colours of the players' pieces. */
   colors: string[];
   replay?: boolean;
+  /** A step taken back: things go back where they were, without the fanfare. */
+  undo?: boolean;
 }
 
 let enabled = true;
@@ -48,69 +56,29 @@ export function canAnimate(): boolean {
   return !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
 }
 
+/** Kinds of keyed things that sit in a row, where a neighbour leaving makes the rest close up. */
+const ROWS = new Set(['offer', 'unit']);
+
 export function capture(): Snapshot {
-  const snap: Snapshot = { keys: new Map(), nums: new Map() };
+  const snap: Snapshot = { keys: new Map(), nums: new Map(), numRects: new Map(), hand: null, piles: new Map() };
   if (!canAnimate()) return snap;
-  document.querySelectorAll<HTMLElement>('[data-key]').forEach((el) => snap.keys.set(el.dataset.key!, { rect: el.getBoundingClientRect(), state: el.dataset.state, enemy: el.dataset.enemy }));
-  document.querySelectorAll<HTMLElement>('[data-watch]').forEach((el) => snap.nums.set(el.dataset.watch!, Number(el.dataset.v)));
+  document.querySelectorAll<HTMLElement>('[data-key]').forEach((el) => {
+    const key = el.dataset.key!;
+    const rect = el.getBoundingClientRect();
+    const row = ROWS.has(key.slice(0, key.indexOf('-'))) ? el.parentElement?.getBoundingClientRect() : undefined;
+    snap.keys.set(key, { rect, rel: row ? [rect.left - row.left, rect.top - row.top] : undefined, state: el.dataset.state, enemy: el.dataset.enemy });
+  });
+  document.querySelectorAll<HTMLElement>('[data-watch]').forEach((el) => {
+    snap.nums.set(el.dataset.watch!, Number(el.dataset.v));
+    snap.numRects.set(el.dataset.watch!, el.getBoundingClientRect());
+  });
+  const hand = document.querySelector<HTMLElement>('.hand[data-handof]');
+  if (hand) snap.hand = { pid: Number(hand.dataset.handof), cards: [...hand.querySelectorAll<HTMLElement>(':scope > [data-card]')].map((el) => ({ id: el.dataset.cardid!, rect: el.getBoundingClientRect() })) };
+  document.querySelectorAll<HTMLElement>('.pilebtn[data-pile]').forEach((el) => snap.piles.set(el.dataset.pile!, el.getBoundingClientRect()));
   return snap;
 }
 
 // ---------------------------------------------------------------- building blocks
-
-const EASE = 'cubic-bezier(.2,.8,.3,1)';
-
-function run(el: Element, frames: Keyframe[], duration: number, delay = 0, easing = EASE): Animation | null {
-  try { return el.animate(frames, { duration, delay, easing, fill: 'backwards' }); } catch { return null; }
-}
-
-/** The layer that temporary effects are drawn on, above the game and below the tooltips. */
-function layer(): HTMLElement {
-  let el = document.getElementById('fx');
-  if (!el) {
-    el = document.createElement('div');
-    el.id = 'fx';
-    document.body.appendChild(el);
-  }
-  return el;
-}
-
-/** Add a short-lived element to the effects layer; it removes itself when its animation ends. */
-function spawn(html: string, cls: string, x: number, y: number, frames: Keyframe[], duration: number, delay = 0): void {
-  const el = document.createElement('div');
-  el.className = `fxi ${cls}`;
-  el.style.left = `${x}px`;
-  el.style.top = `${y}px`;
-  el.innerHTML = html;
-  layer().appendChild(el);
-  const a = run(el, frames, duration, delay);
-  if (a) a.onfinish = () => el.remove();
-  else el.remove();
-}
-
-const centre = (r: DOMRect): [number, number] => [r.left + r.width / 2, r.top + r.height / 2];
-const onScreen = (r: DOMRect): boolean => r.width > 0 && r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < window.innerWidth;
-
-function floater(text: string, cls: string, x: number, y: number, delay = 0): void {
-  spawn(text, `floater ${cls}`, x, y, [
-    { transform: 'translate(-50%, -30%) scale(.6)', opacity: 0 },
-    { transform: 'translate(-50%, -90%) scale(1.1)', opacity: 1, offset: 0.18 },
-    { transform: 'translate(-50%, -150%) scale(1)', opacity: 1, offset: 0.7 },
-    { transform: 'translate(-50%, -220%) scale(1)', opacity: 0 },
-  ], 1300, delay);
-}
-
-function bump(el: Element, good: boolean): void {
-  run(el, [
-    { transform: 'scale(1)', boxShadow: '0 0 0 0 transparent' },
-    { transform: 'scale(1.28)', boxShadow: `0 0 0 3px ${good ? '#7fe08a' : '#ff7a6a'}`, offset: 0.3 },
-    { transform: 'scale(1)', boxShadow: '0 0 0 0 transparent' },
-  ], 520);
-}
-
-const pop = (el: Element, delay = 0, duration = 420): void => {
-  run(el, [{ transform: 'scale(.2)', opacity: 0 }, { transform: 'scale(1.12)', opacity: 1, offset: 0.7 }, { transform: 'scale(1)', opacity: 1 }], duration, delay);
-};
 
 /** A wide ribbon across the map: whose turn, which round, a fight beginning. */
 function banner(html: string, cls = '', hold = 900, delay = 0): number {
@@ -364,6 +332,63 @@ function emblemFor(step: Step): string {
   }
 }
 
+/** A die rolled again: tossed up, tumbling, and landing. */
+function tumble(el: Element, delay: number): void {
+  run(el, [
+    { transform: 'translateY(0) rotate(0deg) scale(1)' },
+    { transform: 'translateY(-16px) rotate(200deg) scale(1.25)', offset: 0.4 },
+    { transform: 'translateY(0) rotate(400deg) scale(.9)', offset: 0.75 },
+    { transform: 'translateY(-3px) rotate(420deg) scale(1.05)', offset: 0.87 },
+    { transform: 'translateY(0) rotate(360deg) scale(1)' },
+  ], 720, delay, 'ease-out');
+}
+
+/** A Unit recruited from the offer travels from the offer to its new master's row. Returns false if it was not in the offer. */
+function recruitFlight(el: HTMLElement, key: string, before: Snapshot, present: Set<string>): boolean {
+  const id = /^unit-\d+-\d+-(.+)$/.exec(key)?.[1];
+  if (!id) return false;
+  const was = [...before.keys].find(([k]) => k.startsWith(`offer-${id}-`) && /-\d+$/.test(k) && k.slice(6).replace(/-\d+$/, '') === id && !present.has(k));
+  const now = el.getBoundingClientRect();
+  if (!was || !onScreen(was[1].rect) || !onScreen(now)) return false;
+  const [ox, oy] = centre(was[1].rect);
+  const [nx, ny] = centre(now);
+  const s = was[1].rect.width / (now.width || 1);
+  run(el, [
+    { transform: `translate(${(ox - nx).toFixed(1)}px, ${(oy - ny).toFixed(1)}px) scale(${s.toFixed(2)})`, filter: 'brightness(1.6)', zIndex: 5 },
+    { transform: `translate(${((ox - nx) / 2).toFixed(1)}px, ${((oy - ny) / 2 - 40).toFixed(1)}px) scale(1.2)`, filter: 'brightness(1.4)', offset: 0.5 },
+    { transform: 'translate(0px, 0px) scale(1)', filter: 'brightness(1)' },
+  ], 720, 100, 'cubic-bezier(.3,.7,.35,1)');
+  sparks(nx, ny, '#ffe08a', 780, 8, 30);
+  return true;
+}
+
+/** A Unit's state is `spent-wounds`. A blow makes it shudder red, healing glows green, using it tips it, readying it lifts it. */
+function unitChange(el: HTMLElement, was: string, now: string): number {
+  const [s0, w0] = was.split('-');
+  const [s1, w1] = now.split('-');
+  const r = el.getBoundingClientRect();
+  const wounds = Number(w1) - Number(w0);
+  if (wounds > 0) {
+    run(el, [0, -6, 6, -5, 4, -2, 0].map((d, i, all) => ({ transform: `translateX(${d}px)`, boxShadow: i === 0 || i === all.length - 1 ? '0 0 0 0 transparent' : '0 0 0 3px #ff5a4a, 0 0 14px #ff5a4a' })), 520, 120, 'linear');
+    if (onScreen(r)) floater('Wounded', 'bad', r.left + r.width / 2, r.top, 150);
+    return 640;
+  }
+  if (wounds < 0) {
+    run(el, [{ filter: 'brightness(1)', boxShadow: '0 0 0 0 transparent' }, { filter: 'brightness(1.5)', boxShadow: '0 0 0 3px #7fe08a, 0 0 16px #7fe08a', offset: 0.4 }, { filter: 'brightness(1)', boxShadow: '0 0 0 0 transparent' }], 700);
+    if (onScreen(r)) { floater('Healed', 'good', r.left + r.width / 2, r.top); sparks(...centre(r), '#9dffb0', 150, 8, 28); }
+    return 700;
+  }
+  if (s0 === 'false' && s1 === 'true') {
+    run(el, [{ transform: 'rotate(0deg) translateY(0)', filter: 'brightness(1.5)' }, { transform: 'rotate(10deg) translateY(-6px)', filter: 'brightness(1.3)', offset: 0.35 }, { transform: 'rotate(0deg) translateY(0)', filter: 'brightness(1)' }], 520, 0, 'ease-in-out');
+    return 520;
+  }
+  if (s0 === 'true' && s1 === 'false') {
+    run(el, [{ transform: 'translateY(0) scale(1)', filter: 'brightness(1)' }, { transform: 'translateY(-8px) scale(1.08)', filter: 'brightness(1.5)', offset: 0.4 }, { transform: 'translateY(0) scale(1)', filter: 'brightness(1)' }], 560, 200);
+    return 760;
+  }
+  return 0;
+}
+
 // ---------------------------------------------------------------- the step from one screen to the next
 
 /**
@@ -401,13 +426,20 @@ export function play(before: Snapshot, step: Step): number {
 
   // Blows: the hero's on an enemy, or an enemy's on the hero. Everything that follows from one waits for it to land.
   const hurt = woundsOf(now) - woundsOf(was);
-  const blow = strike(step, before) ?? struck(step, hurt);
+  const blow = step.undo ? null : strike(step, before) ?? struck(step, hurt);
   const landed = blow?.hit ?? 0;
   if (blow) lasts(blow.ms);
+
+  // Cards: dealt, played, discarded, healed, won; and the mana that pays for them.
+  const cards = cardMotion({ ...step, hand: before.hand, piles: before.piles, keys: before.keys, numRects: before.numRects, landed });
+  lasts(cards.ms);
+  if (!step.undo) lasts(manaMotion({ ...step, hand: before.hand, piles: before.piles, keys: before.keys, numRects: before.numRects, landed }, prev.source));
+  const round = next.round !== prev.round;
 
   // Things: arrivals, changes of state, and the hero's walk.
   let order = 0;
   const seen = new Set<string>();
+  const present = new Set([...document.querySelectorAll<HTMLElement>('[data-key]')].map((el) => el.dataset.key!));
   document.querySelectorAll<HTMLElement>('[data-key]').forEach((el) => {
     const key = el.dataset.key!;
     seen.add(key);
@@ -431,16 +463,51 @@ export function play(before: Snapshot, step: Step): number {
       if (kind === 'hex') { run(inner, [{ transform: 'scale(.1) rotate(-40deg)', opacity: 0 }, { transform: 'scale(1.08) rotate(0deg)', opacity: 1, offset: 0.75 }, { transform: 'scale(1)', opacity: 1 }], 520, (order++ % 7) * 70); lasts(950); }
       else if (kind === 'tok' || kind === 'ruin') { pop(inner, 450 + (order++ % 7) * 60); lasts(900); }
       else if (kind === 'own') { pop(inner, 200, 600); const r = el.getBoundingClientRect(); if (onScreen(r)) floater('Conquered!', 'gold', ...centre(r), 300); lasts(700); }
-      else if (kind === 'card') { run(el, [{ transform: 'translateY(60px) rotate(6deg)', opacity: 0 }, { transform: 'translateY(0) rotate(0)', opacity: 1 }], 380, (order++ % 8) * 80); lasts(500); }
-      else if (kind === 'unit' || kind === 'skill' || kind === 'offer') { pop(el, 150); lasts(500); }
+      else if (kind === 'card') { if (!cards.hand) { run(el, [{ transform: 'translateY(60px) rotate(6deg)', opacity: 0 }, { transform: 'translateY(0) rotate(0)', opacity: 1 }], 380, (order++ % 8) * 80); lasts(500); } }
+      else if (kind === 'unit' && recruitFlight(el, key, before, present)) lasts(800);
+      else if (kind === 'offer' && !step.undo) {
+        // A new card or Unit is dealt into the offer from the right.
+        run(el, [{ transform: 'translateX(46px) rotate(8deg)', opacity: 0 }, { transform: 'translateX(-3px) rotate(-1deg)', opacity: 1, offset: 0.75 }, { transform: 'translateX(0) rotate(0)', opacity: 1 }], 460, 350 + (order++ % 6) * 70);
+        lasts(700);
+      }
+      else if (kind === 'unit' || kind === 'skill') {
+        pop(el, 150, 520);
+        const r = el.getBoundingClientRect();
+        if (onScreen(r) && !step.undo) sparks(...centre(r), '#ffe08a', 300, 8, 30);
+        lasts(600);
+      }
+      else if (kind === 'tac') {
+        run(el, [{ transform: 'scale(2.2) rotate(-12deg)', opacity: 0, filter: 'brightness(2)' }, { transform: 'scale(.9) rotate(2deg)', opacity: 1, filter: 'brightness(1.5)', offset: 0.6 }, { transform: 'scale(1) rotate(0)', opacity: 1, filter: 'brightness(1)' }], 520);
+        lasts(520);
+      }
       else if (kind === 'combat') { run(el, [{ transform: 'translateX(40px)', opacity: 0 }, { transform: 'translateX(0)', opacity: 1 }], 350); }
       else if (kind === 'phase') { run(el, [{ transform: 'scale(1.5)', filter: 'brightness(1.6)' }, { transform: 'scale(1)', filter: 'brightness(1)' }], 450); }
       return;
     }
+    // Things in a row slide up when a neighbour leaves it.
+    if (old.rel && ROWS.has(kind)) {
+      const row = el.parentElement?.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      if (row) {
+        const dx = old.rel[0] - (r.left - row.left);
+        const dy = old.rel[1] - (r.top - row.top);
+        if (Math.abs(dx) > 2 || Math.abs(dy) > 2) { run(el, [{ transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)` }, { transform: 'translate(0px, 0px)' }], 380, 120); lasts(500); }
+      }
+    }
+    // A new Round rolls every die in the Source.
+    if (kind === 'die' && round) { tumble(el, (order++ % 8) * 70); lasts(900); return; }
     if (old.state === el.dataset.state) return;
     if (kind === 'die') { run(el, [{ transform: 'rotate(0) scale(1)' }, { transform: 'rotate(360deg) scale(1.5)', offset: 0.5 }, { transform: 'rotate(720deg) scale(1)' }], 600); lasts(400); }
     else if (kind === 'tok') { run(inner, [{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)', offset: 0.5 }, { transform: 'scaleX(1)' }], 500); lasts(500); }
-    else if (kind === 'unit' || kind === 'skill') { run(el, [{ transform: 'scale(1)', filter: 'brightness(1)' }, { transform: 'scale(1.18)', filter: 'brightness(1.5)', offset: 0.4 }, { transform: 'scale(1)', filter: 'brightness(1)' }], 550); lasts(450); }
+    else if (kind === 'unit') lasts(unitChange(el, old.state ?? '', el.dataset.state ?? ''));
+    else if (kind === 'skill') {
+      // A Skill used is turned over; one that comes back for the new Round is turned face up again.
+      const used = el.dataset.state === 'true';
+      run(el, [{ transform: 'perspective(300px) rotateX(0deg)', filter: 'brightness(1)' }, { transform: 'perspective(300px) rotateX(90deg)', filter: `brightness(${used ? 1.8 : 1.2})`, offset: 0.45 }, { transform: 'perspective(300px) rotateX(0deg)', filter: 'brightness(1)' }], 520, 0, 'ease-in-out');
+      const r = el.getBoundingClientRect();
+      if (used && onScreen(r)) sparks(...centre(r), '#ffe08a', 200, 6, 22);
+      lasts(520);
+    }
     else if (kind === 'cmb') {
       const state = el.dataset.state ?? '';
       const colour = state === 'defeated' ? '#ff5a4a' : state === 'blocked' ? '#5aa8ff' : '#ffb04a';
@@ -463,22 +530,25 @@ export function play(before: Snapshot, step: Step): number {
     lasts(700 + landed);
   }
 
-  // A card leaving the hand flies to the middle of the table, shows itself, and goes.
-  if (step.cardId) {
-    const from = (step.fromHand && 'handIndex' in action ? before.keys.get(`card-${action.handIndex}`)?.rect : null) ?? document.querySelector(`[data-key="portrait-${actor}"]`)?.getBoundingClientRect();
-    const wrap = document.querySelector('.mapwrap')?.getBoundingClientRect();
-    if (from && wrap && wrap.width) {
+  // A card played flies from the hand to the middle of the table, shows itself, and goes. One that went straight to
+  // the discard pile has already been shown on its way there.
+  if (step.cardId && cards.playedFrom !== null && !step.undo) {
+    const from = cards.playedFrom ?? document.querySelector(`[data-key="portrait-${actor}"]`)?.getBoundingClientRect();
+    const to = tableSpot();
+    if (from && to) {
       const [fx, fy] = centre(from);
-      const tx = wrap.left + wrap.width / 2;
-      const ty = wrap.top + wrap.height * 0.62;
+      const [tx, ty] = to;
       const small = Math.max(0.2, Math.min(1, from.width / 236));
       const discard = action.type !== 'playCard';
-      spawn(cardFace(step.cardId, { cls: 'big' }), 'flycard', 0, 0, [
+      // An Artifact used for its strong effect is thrown away for good: it burns up instead of staying on the table.
+      const burnt = action.type === 'playCard' && !next.players[actor].playArea.includes(step.cardId) && prev.players[actor].playArea.length === next.players[actor].playArea.length;
+      const el = spawn(cardFace(step.cardId, { cls: 'big' }), `flycard${burnt ? ' burnt' : ''}`, 0, 0, [
         { transform: `translate(${fx}px, ${fy}px) translate(-50%, -50%) scale(${small})`, opacity: 0.9 },
         { transform: `translate(${tx}px, ${ty}px) translate(-50%, -50%) scale(.78) rotate(${discard ? -8 : 0}deg)`, opacity: 1, offset: 0.3 },
         { transform: `translate(${tx}px, ${ty}px) translate(-50%, -50%) scale(.78) rotate(${discard ? -8 : 0}deg)`, opacity: 1, offset: 0.78 },
-        { transform: `translate(${tx}px, ${ty + (discard ? 60 : -40)}px) translate(-50%, -50%) scale(.6)`, opacity: 0 },
+        { transform: `translate(${tx}px, ${ty + (discard ? 60 : -40)}px) translate(-50%, -50%) scale(.6)`, opacity: 0, ...(burnt ? { filter: 'sepia(1) brightness(.5)' } : {}) },
       ], 1150);
+      if (burnt) { el.style.setProperty('--glow', '#ff9a3a'); sparks(tx, ty, '#ffb04a', 820, 12, 80); }
       lasts(650);
     }
   }
@@ -491,7 +561,7 @@ export function play(before: Snapshot, step: Step): number {
   if (hurt > 0) notes.push([hurt > 1 ? `${hurt} Wounds` : 'Wound', 'bad']);
   if (hurt < 0) notes.push([`Healed ${-hurt}`, 'good']);
   const icon = emblemFor(step);
-  if (notes.length || icon) {
+  if ((notes.length || icon) && !step.undo) {
     setTimeout(() => {
       const r = document.querySelector(`[data-key="hero-${actor}"]`)?.getBoundingClientRect();
       if (!r || !onScreen(r)) return;
@@ -508,11 +578,13 @@ export function play(before: Snapshot, step: Step): number {
     }, 350);
     lasts(notes.length ? 700 + notes.length * 250 : 500);
   }
-  if (hurt > 0) {
+  if (hurt > 0 && !step.undo) {
     spawn('', 'flash', 0, 0, [{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 0 }], 520, landed);
     const map = document.querySelector('.mapwrap');
     if (map) run(map, [{ transform: 'translateX(0)' }, { transform: 'translateX(-7px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(0)' }], 320, landed, 'linear');
   }
+
+  if (step.undo) return Math.min(total, 900);
 
   // Ribbons for the big moments.
   if (!prev.combat && next.combat) lasts(banner(`${iconSvg('attack', 26)} Combat!`, 'fight', 600));
@@ -530,7 +602,11 @@ export function play(before: Snapshot, step: Step): number {
     const b = currentPlayerId(next);
     if (b !== null && (a !== b || action.type === 'endTurn')) {
       const p = next.players[b];
-      lasts(banner(`${heroPortrait(p.hero, step.colors[b], 34)} ${p.name}'s turn`, 'turn', 650, total > 600 ? 500 : 0));
+      const wait = total > 600 ? 500 : 0;
+      lasts(banner(`${heroPortrait(p.hero, step.colors[b], 34)} ${p.name}'s turn`, 'turn', 650, wait));
+      // The hero whose turn it is gives a hop, so the eye finds them.
+      const piece = document.querySelector(`#map [data-key="hero-${b}"] .in`);
+      if (piece) run(piece, [{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(-9px) scale(1.12, .92)', offset: 0.3 }, { transform: 'translateY(0) scale(.94, 1.08)', offset: 0.6 }, { transform: 'translateY(-3px) scale(1)', offset: 0.8 }, { transform: 'translateY(0) scale(1)' }], 600, wait + 300, 'ease-out');
     }
   }
   return Math.min(total, 1700);
@@ -539,4 +615,24 @@ export function play(before: Snapshot, step: Step): number {
 /** A ribbon for moments outside the game's own steps, such as a replay beginning. */
 export function announce(html: string, hold = 800): number {
   return canAnimate() ? banner(html, 'calm', hold) : 0;
+}
+
+/**
+ * The end of the game: the winner's figure drops in and bounces, the rows of the score table come in one by one,
+ * and sparks fly.
+ */
+export function celebrate(): void {
+  if (!canAnimate()) return;
+  const hero = document.querySelector('.setup.wide > svg, .setup.wide > .standing, .setup.wide > :first-child');
+  if (hero) run(hero, [{ transform: 'translateY(-120px) scale(.6)', opacity: 0 }, { transform: 'translateY(8px) scale(1.05, .95)', opacity: 1, offset: 0.55 }, { transform: 'translateY(-10px) scale(.98, 1.02)', offset: 0.75 }, { transform: 'translateY(0) scale(1)', opacity: 1 }], 900, 100, 'ease-out');
+  const title = document.querySelector('.setup.wide h1');
+  if (title) run(title, [{ transform: 'scale(.4)', opacity: 0, letterSpacing: '.4em' }, { transform: 'scale(1.08)', opacity: 1, offset: 0.7 }, { transform: 'scale(1)', opacity: 1, letterSpacing: 'normal' }], 700, 500);
+  document.querySelectorAll('.setup.wide tr').forEach((row, i) => run(row, [{ transform: 'translateX(-40px)', opacity: 0 }, { transform: 'translateX(0)', opacity: 1 }], 420, 900 + i * 140));
+  const first = document.querySelectorAll('.setup.wide tr')[1];
+  if (first) run(first, [{ backgroundColor: 'transparent' }, { backgroundColor: '#ffd76a44', offset: 0.5 }, { backgroundColor: 'transparent' }], 1400, 900 + 140 + 400);
+  const r = (title ?? hero)?.getBoundingClientRect();
+  if (r && onScreen(r)) {
+    const [x, y] = centre(r);
+    for (let k = 0; k < 5; k++) sparks(x + (k - 2) * r.width * 0.2, y - 10 * (k % 2), ['#ffd76a', '#ff8a7a', '#9bdcff', '#8ff09a', '#dba6ff'][k], 700 + k * 180, 12, 70 + k * 6);
+  }
 }

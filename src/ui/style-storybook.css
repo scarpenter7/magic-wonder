@@ -297,3 +297,23 @@ button.pilebtn.on { border-color: #e9c25a; box-shadow: inset 0 0 0 1px #e9c25a; 
 .aimring { fill: none; stroke: #ff5a4a; stroke-width: 2; stroke-dasharray: 4 2.6; opacity: .9; }
 .aim.on path:not(.under) { stroke: #fff; stroke-width: 3.2; } .aim.on polygon { fill: #fff; stroke: #c2271b; } .aim.on path.under { stroke: #c2271b; stroke-width: 6.5; opacity: 1; }
 .aimring.on { stroke: #fff; stroke-width: 2.8; opacity: 1; }
+
+/* Cards on the move (cardmotion.ts): backs dealt off the draw pile, faces swept to the discard pile, wounds, prizes, mana. */
+.cardback { border-radius: 9px; background: radial-gradient(circle at 50% 50%, #e8b85a 0 9%, transparent 10%), repeating-linear-gradient(45deg, #ffffff10 0 4px, transparent 4px 9px), linear-gradient(160deg, #6b3a1e, #2e170a); border: 2px solid #e8b85a; box-shadow: 0 6px 16px #000b, inset 0 0 0 3px #0006; position: relative; }
+.cardback i { position: absolute; inset: 18%; border: 1.5px solid #e8b85aaa; border-radius: 5px; transform: rotate(45deg); }
+.mini .cardback, .cardback[style*="22px"] { border-radius: 4px; border-width: 1px; }
+.flycard { transform-style: preserve-3d; } .flycard .face { margin: 0; }
+.flycard.dealt .cardback { box-shadow: 0 10px 22px #000c, 0 0 0 1px #e8b85a66; }
+.flycard.tossed .face { box-shadow: 0 8px 20px #000c; }
+.flycard.wounding .face, .flycard.prize .face, .flycard.healed .face, .flycard.burnt .face { box-shadow: 0 0 0 2px var(--glow), 0 0 26px 6px var(--glow), 0 10px 26px #000c; }
+.flycard.prize { z-index: 2; }
+.orb i { display: block; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, var(--mana) 45%, color-mix(in srgb, var(--mana) 60%, #000)); box-shadow: 0 0 10px 3px var(--mana), 0 0 3px #fff; }
+.spark { width: 7px; height: 7px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px 2px var(--spark, #ffe08a), 0 0 2px var(--spark, #ffe08a); }
+.rays { width: 300px; height: 300px; border-radius: 50%; background: repeating-conic-gradient(#ffe08a55 0 8deg, transparent 8deg 22deg); -webkit-mask: radial-gradient(circle, #000 20%, transparent 68%); mask: radial-gradient(circle, #000 20%, transparent 68%); }
+.pileview.opening { animation: pileopen .22s cubic-bezier(.2,.8,.3,1) backwards; }
+.pileview.opening .pilecards .card { animation: deal .34s cubic-bezier(.2,.8,.3,1) backwards; animation-delay: calc(var(--i, 0) * 22ms + 90ms); }
+@keyframes pileopen { from { opacity: 0; transform: translateY(14px) scale(.98); } }
+@keyframes deal { from { opacity: 0; transform: translateY(-26px) rotate(-6deg) scale(.85); } }
+.inspect.opening { animation: slidein .2s cubic-bezier(.2,.8,.3,1); }
+@keyframes slidein { from { opacity: 0; transform: translateX(16px); } }
+@media (prefers-reduced-motion: reduce) { .pileview.opening, .pileview.opening .pilecards .card, .inspect.opening { animation: none; } }
