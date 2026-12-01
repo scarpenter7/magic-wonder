@@ -904,11 +904,11 @@ The top rung: the most spectacular pictures among the cards, as costly magic sho
 Batch prompts:
 
 ```
-{a huge fireball exploding over a battlefield, a wall of flame rising before charging enemies, a warrior behind a shield of fire, a castle wall shattering under a spell, a blizzard summoned by a mage, a bolt of pure blue energy, a warrior frozen in a block of ice, a beam of light revealing a hidden enemy's weakness, a whirlwind lifting an armoured knight, the earth splitting under a fortress}, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+{a huge fireball exploding over a battlefield, a wall of flame rising before charging enemies, a warrior behind a shield of fire, a castle wall shattering under a spell, a blizzard summoned by a mage, a bolt of pure blue energy, a warrior frozen in a block of ice, a beam of light revealing a hidden enemy's weakness, a whirlwind lifting an armoured knight, the earth splitting under a fortress}, spectacular high magic, grand scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 ```
-{a radiant healing light over a wounded army}, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+{a radiant healing light over a wounded army}, spectacular high magic, grand scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 Single prompts:
@@ -916,67 +916,67 @@ Single prompts:
 `card-fireball.png`
 
 ```
-a huge fireball exploding over a battlefield, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a huge fireball exploding over a battlefield, spectacular high magic, grand scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-flame-wall.png`
 
 ```
-a wall of flame rising before charging enemies, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a wall of flame rising before charging enemies, spectacular high magic, grand scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-burning-shield.png`
 
 ```
-a warrior behind a shield of fire, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a warrior behind a shield of fire, spectacular high magic, grand scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-demolish.png`
 
 ```
-a castle wall shattering under a spell, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a castle wall shattering under a spell, spectacular high magic, grand scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-snowstorm.png`
 
 ```
-a blizzard summoned by a mage, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a blizzard summoned by a mage, spectacular high magic, grand scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-mana-bolt.png`
 
 ```
-a bolt of pure blue energy, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a bolt of pure blue energy, spectacular high magic, grand scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-chill.png`
 
 ```
-a warrior frozen in a block of ice, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a warrior frozen in a block of ice, spectacular high magic, grand scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-expose.png`
 
 ```
-a beam of light revealing a hidden enemy's weakness, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a beam of light revealing a hidden enemy's weakness, spectacular high magic, grand scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-whirlwind.png`
 
 ```
-a whirlwind lifting an armoured knight, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a whirlwind lifting an armoured knight, spectacular high magic, grand scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-tremor.png`
 
 ```
-the earth splitting under a fortress, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+the earth splitting under a fortress, spectacular high magic, grand scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-restoration.png`
 
 ```
-a radiant healing light over a wounded army, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a radiant healing light over a wounded army, spectacular high magic, grand scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 ### Artifact cards
@@ -1282,7 +1282,7 @@ The last four are the base game's interactive Spells, which only matter with riv
 Batch prompt:
 
 ```
-{a mage stepping through a fold in space between two distant hills, a traveller soaring over the land on wings of swirling wind, a glowing war banner summoning spectral soldiers to a hero, a hero walking through a magical tunnel opening in the earth, a mage meditating cross-legged as glowing runes orbit around, mana crystals cracking and melting into molten light, a spectral hand seizing a glowing blue crystal from a stone well of magic, a mage with glowing eyes drawing ghostly thoughts from a rival, streams of green life energy flowing from one band of warriors to another}, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+{a mage stepping through a fold in space between two distant hills, a traveller soaring over the land on wings of swirling wind, a glowing war banner summoning spectral soldiers to a hero, a hero walking through a magical tunnel opening in the earth, a mage meditating cross-legged as glowing runes orbit around, mana crystals cracking and melting into molten light, a spectral hand seizing a glowing blue crystal from a stone well of magic, a mage with glowing eyes drawing ghostly thoughts from a rival, streams of green life energy flowing from one band of warriors to another}, spectacular high magic, grand scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 Single prompts:
@@ -1290,55 +1290,55 @@ Single prompts:
 `card-space-bending.png`
 
 ```
-a mage stepping through a fold in space between two distant hills, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a mage stepping through a fold in space between two distant hills, spectacular high magic, grand scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-wings-of-wind.png`
 
 ```
-a traveller soaring over the land on wings of swirling wind, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a traveller soaring over the land on wings of swirling wind, spectacular high magic, grand scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-call-to-arms.png`
 
 ```
-a glowing war banner summoning spectral soldiers to a hero, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a glowing war banner summoning spectral soldiers to a hero, spectacular high magic, grand scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-underground-travel.png`
 
 ```
-a hero walking through a magical tunnel opening in the earth, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a hero walking through a magical tunnel opening in the earth, spectacular high magic, grand scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-meditation.png`
 
 ```
-a mage meditating cross-legged as glowing runes orbit around, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a mage meditating cross-legged as glowing runes orbit around, spectacular high magic, grand scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-mana-meltdown.png`
 
 ```
-mana crystals cracking and melting into molten light, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+mana crystals cracking and melting into molten light, spectacular high magic, grand scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-mana-claim.png`
 
 ```
-a spectral hand seizing a glowing blue crystal from a stone well of magic, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a spectral hand seizing a glowing blue crystal from a stone well of magic, spectacular high magic, grand scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-mind-read.png`
 
 ```
-a mage with glowing eyes drawing ghostly thoughts from a rival, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a mage with glowing eyes drawing ghostly thoughts from a rival, spectacular high magic, grand scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `card-energy-flow.png`
 
 ```
-streams of green life energy flowing from one band of warriors to another, spectacular world-shaking magic, immense scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+streams of green life energy flowing from one band of warriors to another, spectacular high magic, grand scale, blinding arcane light, awe-inspiring, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 ### Artifact cards not yet in play
