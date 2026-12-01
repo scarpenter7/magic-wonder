@@ -15,7 +15,7 @@ STYLE = 'hand-painted fantasy storybook illustration, rich oil-paint texture, wa
 SCENE = '{}, wide scene'
 SPELL = '{}, arcane and dramatic, wide scene'
 ARTIFACT = '{} resting on a stone pedestal in a treasure vault, wide scene'
-ENEMY = 'portrait of {}, seen from the waist up, head near the top of the frame, simple dark painted backdrop'
+ENEMY = 'portrait of {}, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop'
 EMBLEM = 'round token emblem of {}, embossed, centred, simple dark painted backdrop'
 
 # ------------------------------------------------------------------ part 1: the game shows these today
@@ -34,36 +34,36 @@ READY = [
     # (Fame for a win): orcs 2-4, keep 3-4, mage tower and dungeon 4-5, city 7-8, Draconum 7-9.
     # A seventh value on a section is extra Midjourney parameters for its prompts.
     ('Enemies: marauding orcs', 'enemy', '1:1', ENEMY.format('{}, shabby and underfed, crude patched gear, hunched posture, wary uncertain look, muted earthy colours'), {
-        'prowlers': 'a scrawny orc scavenger in rags clutching a chipped dagger',
-        'diggers': 'a small grimy goblin tunneller with a worn pick and a dim lantern',
-        'cursed-hags': 'a frail hunched swamp hag in tattered shawls leaning on a crooked stick',
-        'wolf-riders': 'a wiry orc scout on a lean mangy wolf',
-        'ironclads': 'a stocky orc bruiser in dented scrap-iron plates',
-        'orc-summoners': 'a gaunt orc hedge-shaman in a cracked skull mask with a wisp of purple smoke in one hand',
+        'prowlers': 'a scrawny orc scavenger in rags holding up a chipped dagger in plain view',
+        'diggers': 'a small grimy goblin tunneller with a worn pick raised over one shoulder and a dim lantern',
+        'cursed-hags': 'a frail hunched swamp hag in tattered shawls brandishing a crooked stick',
+        'wolf-riders': 'a wiry orc scout on a lean mangy wolf holding a short spear upright',
+        'ironclads': 'a stocky orc bruiser in dented scrap-iron plates with a heavy cleaver raised in plain view',
+        'orc-summoners': 'a gaunt orc hedge-shaman in a cracked skull mask raising a bone wand that trails a wisp of purple smoke',
     }, 'Green tokens, the bottom rung (Fame 2 to 4): the first enemies a hero meets, and the easiest to beat. They should look like rabble, not champions.',
        '--no glowing eyes, magic aura, ornate armour, flames'),
     ('Enemies: keep garrison', 'enemy', '1:1', ENEMY.format('{}, ordinary and workmanlike, plain well-worn gear, steady watchful look, muted steel and stone colours'), {
-        'crossbowmen': 'a keep guard in a padded jack levelling a crossbow',
-        'guardsmen': 'a stout halberdier in a plain steel cap and mail',
-        'swordsmen': 'a seasoned swordsman in mail with a sword and a scarred shield',
-        'golems': 'a squat weathered stone golem with faint amber runes',
+        'crossbowmen': 'a keep guard in a padded jack levelling a crossbow in plain view',
+        'guardsmen': 'a stout guard in a plain steel cap and mail holding a halberd upright with its blade beside his head',
+        'swordsmen': 'a seasoned swordsman in mail with a drawn sword held up and a scarred shield',
+        'golems': 'a squat weathered stone golem with faint amber runes and heavy stone fists raised',
     }, 'Grey tokens, the second rung (Fame 3 to 4): competent everyday soldiers, a step above the orcs and nothing special.',
        '--no glowing eyes, magic aura, ornate armour'),
     ('Enemies: mage tower', 'enemy', '1:1', ENEMY.format('{}, skilled and dangerous, power held in check, cold confident presence'), {
-        'monks': 'a lean hooded battle monk with a quarterstaff', 'illusionists': 'a sly illusionist in violet robes with two faint mirror images',
-        'ice-mages': 'a white-bearded mage with shards of ice circling his hand', 'ice-golems': 'a golem of jagged blue ice',
-        'fire-mages': 'a red-robed mage with flame coiling around one arm', 'fire-golems': 'a golem of cracked black rock with molten veins',
+        'monks': 'a lean hooded battle monk holding a quarterstaff across his chest', 'illusionists': 'a sly illusionist in violet robes with two faint mirror images and a slender wand raised',
+        'ice-mages': 'a white-bearded mage raising a staff with shards of ice circling its tip', 'ice-golems': 'a golem of jagged blue ice with spiked fists raised',
+        'fire-mages': 'a red-robed mage raising a staff with flame coiling around its tip', 'fire-golems': 'a golem of cracked black rock with molten veins and burning fists raised',
     }, 'Violet tokens, the middle rung (Fame 4 to 5): trained and clearly dangerous, with real magic but held in check.'),
     ('Enemies: dungeon monsters', 'enemy', '1:1', ENEMY.format('{}, a fearsome lone monster, powerful build, feral snarl, half in shadow'), {
-        'minotaur': 'a heavy-set minotaur with a notched great axe', 'gargoyle': 'a crouching winged stone gargoyle with dimly glowing eyes',
-        'medusa': 'a serpent-haired gorgon drawing a bow', 'crypt-worm': 'a giant pale worm with a ring of teeth bursting from the earth',
-        'werewolf': 'a snarling werewolf under moonlight',
+        'minotaur': 'a heavy-set minotaur holding a notched great axe up in plain view', 'gargoyle': 'a crouching winged stone gargoyle with dimly glowing eyes and stone claws raised',
+        'medusa': 'a serpent-haired gorgon drawing a bow with the arrow in plain view', 'crypt-worm': 'a giant pale worm with a ring of teeth bursting from the earth',
+        'werewolf': 'a snarling werewolf under moonlight with claws bared and raised',
     }, 'Brown tokens, the middle rung beside the mage tower (Fame 4 to 5): frightening single monsters.'),
     ('Enemies: city garrison', 'enemy', '1:1', ENEMY.format('{}, an elite imperial champion, towering and immaculate, ornate and gleaming, radiating power, fearless commanding gaze, brilliant rim light'), {
-        'freezers': 'an elite soldier in frost-covered plate with a great ice lance wreathed in freezing mist',
-        'gunners': 'an elite soldier in engraved bronze plate with a massive fire cannon glowing at the muzzle',
-        'altem-guardsmen': 'a towering royal guardian in white and gold plate with a huge greatsword',
-        'altem-mages': 'an archmage in white and gold robes wielding crackling violet fire and frost at once',
+        'freezers': 'an elite soldier in frost-covered plate holding a great ice lance upright in plain view wreathed in freezing mist',
+        'gunners': 'an elite soldier in engraved bronze plate shouldering a massive fire cannon in plain view glowing at the muzzle',
+        'altem-guardsmen': 'a towering royal guardian in white and gold plate holding a huge greatsword upright before him',
+        'altem-mages': 'an archmage in white and gold robes raising a staff that crackles with violet fire and frost at once',
     }, 'White tokens, the fourth rung (Fame 7 to 8): the finest troops in the land, far beyond anything in a keep.'),
     ('Enemies: Draconum', 'enemy', '1:1', 'portrait of {}, a colossal ancient dragon, immense horned head and jaws filling the frame, overwhelming and terrifying, blazing light, head near the top of the frame, simple dark painted backdrop', {
         'swamp-dragon': 'a huge moss-green swamp dragon rising from mire and dripping venom',
