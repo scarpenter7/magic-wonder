@@ -754,6 +754,7 @@ function draw(): void {
       <div class="sidefoot">
       ${s.combat ? combatBox(s) : ''}
       <div class="box turnbox"><h2>${prompt}</h2>
+        ${!replay && s.phase === 'tactics' && s.players.length > 1 ? `<div class="order" ${tip(`<b class="ttitle">Who chooses a tactic first</b>${line(kw('In the first Round the order is drawn by lot when the game is set up. In every later Round the hero with the least Fame chooses first; on a tie, whoever played later in the Round before.'))}${line(kw('The tactic chosen then sets the order of turns: lowest number first.'), 'dim')}`)}>${s.round === 1 ? 'Order drawn by lot' : 'Least Fame chooses first'}: ${[...s.players.filter((x) => x.tactic !== null && !s.tacticsQueue.includes(x.id)).map((x) => `<s>${esc(x.name)}</s>`), ...s.tacticsQueue.map((id, i) => (i === 0 ? `<b>${esc(s.players[id].name)}</b>` : esc(s.players[id].name)))].join(' → ')}</div>` : ''}
         ${combos.map((c) => setView(c.family, c.acts.map(leaf), ticks?.family === c.family ? ticks.chosen : [], s)).join('')}
         ${plain.length ? `<div class="actions">${tree(plain, 'side')}</div>` : ''}
         ${human && !tutorial ? `<div class="bar" style="margin-top:8px"><button id="undo" ${game.canUndo() ? '' : 'disabled'}>Undo</button><small class="dim">Click a glowing space to move; the dashed ones are further off and are walked to step by step. Click a bright dashed outline at the edge of the land to explore. Point at anything to see what it is. ${LOCK} marks what cannot be undone.</small></div>` : ''}
@@ -1107,6 +1108,7 @@ export function startGame(players: PlayerSetup[], seed: number, totalRounds = 6,
   aiOptions = { playouts, maxMs: playouts > 200 ? 3000 : 800 };
   if (online) leaveOnline(false, false);
   show(new Game(createGame({ seed, players, totalRounds })));
+  if (players.length > 1) log.push(`Drawn by lot, the order to choose tactics: ${game!.state.tacticsQueue.map((id) => game!.state.players[id].name).join(', then ')}`);
   render();
 }
 
@@ -1146,6 +1148,8 @@ function seatViewer(): void {
 const hooks: Hooks = {
   load(g: Game) {
     show(g);
+    const st = g.state;
+    if (st.round === 1 && st.phase === 'tactics' && st.players.length > 1 && st.players.every((x) => x.tactic === null)) log.push(`Drawn by lot, the order to choose tactics: ${st.tacticsQueue.map((id) => st.players[id].name).join(', then ')}`);
     seatViewer();
     render();
   },

@@ -248,3 +248,6 @@ button.sidetab { position: absolute; right: 4px; top: 4px; display: none; paddin
 .foldhead:hover { filter: brightness(1.25); } .fold.closed > .foldbody { display: none; } .fold.closed > .foldhead { margin-bottom: 0; }
 .foldhead .sum { display: none; margin-left: auto; font-weight: 400; text-transform: none; letter-spacing: 0; opacity: .75; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fold.closed > .foldhead .sum { display: inline; }
 .offers .fold + .fold { margin-top: 8px; } .offers .fold > h2 { margin-top: 0; }
+
+/* Who chooses a tactic, and in what order */
+.turnbox .order { font-size: 12.5px; color: var(--muted); margin: -2px 0 7px; } .turnbox .order b { color: var(--ink); } .turnbox .order s { opacity: .6; }

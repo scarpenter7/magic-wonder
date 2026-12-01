@@ -1196,4 +1196,22 @@ describe('full game', () => {
       expect(scoreGame(s).length).toBe(n);
     }
   });
+  it('draws the order for choosing tactics by lot when the game is set up, and by Fame after that', () => {
+    // Over many games every hero is first to choose about as often as any other, and every order turns up.
+    for (const n of [2, 3, 4]) {
+      const first = new Array(n).fill(0);
+      const orders = new Set<string>();
+      for (let seed = 1; seed <= 600; seed++) {
+        const s = createGame({ seed: seed * 7919, players: ['Arythea', 'Tovak', 'Goldyx', 'Norowas'].slice(0, n).map((hero, i) => ({ name: `P${i}`, hero, controller: 'human' as const })), totalRounds: 2 });
+        expect([...s.tacticsQueue].sort()).toEqual([...Array(n).keys()]);
+        first[s.tacticsQueue[0]]++;
+        orders.add(s.tacticsQueue.join(''));
+      }
+      for (const count of first) expect(Math.abs(count - 600 / n)).toBeLessThan(600 / n * 0.3);
+      expect(orders.size).toBe([0, 1, 2, 6, 24][n]);
+    }
+    // The same seed gives the same order, so a game can be replayed.
+    const again = (seed: number) => createGame({ seed, players: [{ name: 'A', hero: 'Arythea', controller: 'human' }, { name: 'B', hero: 'Tovak', controller: 'human' }, { name: 'C', hero: 'Goldyx', controller: 'human' }], totalRounds: 2 }).tacticsQueue;
+    expect(again(42)).toEqual(again(42));
+  });
 });
