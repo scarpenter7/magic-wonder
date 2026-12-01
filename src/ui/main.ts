@@ -667,18 +667,22 @@ function draw(): void {
     <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}<div class="mapctl"><button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, legal)}${step ? coach() : ''}</div>
     <div class="tray">${tray}</div>
     <div class="side">
+      <div class="sidescroll">
+      <div class="box"><h2>${replay ? 'This turn so far' : 'Log'}</h2><div class="log">${steps.map(esc).join('<br>')}</div></div>
+      ${online && !replay ? onlineBox() : ''}
+      <div class="box"><h2>Heroes</h2>${s.players.map((x) => playerBox(s, x, x.id === pid)).join('')}</div>
+      <div class="box offers">${offers}</div>
+      ${credit()}
+      </div>
+      <div class="sidefoot">
+      ${s.combat ? combatBox(s) : ''}
       <div class="box turnbox"><h2>${prompt}</h2>
         ${combos.map((c) => setView(c.family, c.acts.map(leaf), ticks?.family === c.family ? ticks.chosen : [], s)).join('')}
         ${plain.length ? `<div class="actions">${tree(plain, 'side')}</div>` : ''}
         ${human && !tutorial ? `<div class="bar" style="margin-top:8px"><button id="undo" ${game.canUndo() ? '' : 'disabled'}>Undo</button><small class="dim">Click a glowing space to move; the dashed ones are further off and are walked to step by step. Click a bright dashed outline at the edge of the land to explore. Point at anything to see what it is.</small></div>` : ''}
         ${replay ? '<small class="dim">The turn plays back step by step. The game itself has not changed.</small>' : ''}
       </div>
-      ${s.combat ? combatBox(s) : ''}
-      ${online && !replay ? onlineBox() : ''}
-      <div class="box"><h2>Heroes</h2>${s.players.map((x) => playerBox(s, x, x.id === pid)).join('')}</div>
-      <div class="box offers">${offers}</div>
-      <div class="box"><h2>${replay ? 'This turn so far' : 'Log'}</h2><div class="log">${steps.map(esc).join('<br>')}</div></div>
-      ${credit()}
+      </div>
     </div></div>`;
 
   const act = (a: Action) => { perform(a); };

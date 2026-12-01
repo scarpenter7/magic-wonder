@@ -192,3 +192,14 @@ button.branch .more { opacity: .65; margin-left: 2px; } button.branch { border-s
 
 /* A game kept from last time, on the first screen */
 .keptgame { margin: 10px 0 14px; }
+
+/* The right-hand column: the record of play on top, and what you can do now kept in view at the foot */
+.side { overflow: hidden; padding-right: 0; }
+.sidescroll { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 2px; }
+.sidefoot { flex: 0 0 auto; max-height: 68%; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 2px; }
+.sidescroll .log { max-height: 112px; overflow: auto; }
+@media (max-width: 900px) {
+  .side, .sidescroll, .sidefoot { display: contents; }
+  .topbar { order: 0; } .mapwrap { order: 1; } .tray { order: 2; } .sidefoot > * { order: 3; } .sidescroll > * { order: 4; }
+  .sidescroll .log { max-height: 180px; }
+}

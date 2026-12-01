@@ -198,6 +198,17 @@ button.branch .more { opacity: .65; margin-left: 2px; } button.branch { border-s
 
 /* A game kept from last time, on the first screen */
 .keptgame { margin: 10px 0 14px; }
+
+/* The right-hand column: the record of play on top, and what you can do now kept in view at the foot */
+.side { overflow: hidden; padding-right: 0; }
+.sidescroll { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 2px; }
+.sidefoot { flex: 0 0 auto; max-height: 68%; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 2px; }
+.sidescroll .log { max-height: 112px; overflow: auto; }
+@media (max-width: 900px) {
+  .side, .sidescroll, .sidefoot { display: contents; }
+  .topbar { order: 0; } .mapwrap { order: 1; } .tray { order: 2; } .sidefoot > * { order: 3; } .sidescroll > * { order: 4; }
+  .sidescroll .log { max-height: 180px; }
+}
 </style>
 <style data-css="storybook">/* A storybook look: aged wood and leather for the frame of the screen, parchment for the map and the cards, gold for what matters. */
 :root {
@@ -408,6 +419,17 @@ button.branch .more { opacity: .65; margin-left: 2px; } button.branch { border-s
 
 /* A game kept from last time, on the first screen */
 .keptgame { margin: 10px 0 14px; }
+
+/* The right-hand column: the record of play on top, and what you can do now kept in view at the foot */
+.side { overflow: hidden; padding-right: 0; }
+.sidescroll { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 2px; }
+.sidefoot { flex: 0 0 auto; max-height: 68%; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 2px; }
+.sidescroll .log { max-height: 112px; overflow: auto; }
+@media (max-width: 900px) {
+  .side, .sidescroll, .sidefoot { display: contents; }
+  .topbar { order: 0; } .mapwrap { order: 1; } .tray { order: 2; } .sidefoot > * { order: 3; } .sidescroll > * { order: 4; }
+  .sidescroll .log { max-height: 180px; }
+}
 </style>
 </head>
 <body>
@@ -457,18 +479,22 @@ button.branch .more { opacity: .65; margin-left: 2px; } button.branch { border-s
     <div class="mapwrap${e.time==="night"?" night":""}">${$i(e,s,o,B?t:null)}<div class="mapctl"><button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">\u2212</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${x}${Wi(e,s)}${r?sl():""}</div>
     <div class="tray">${H}</div>
     <div class="side">
+      <div class="sidescroll">
+      <div class="box"><h2>${B?"This turn so far":"Log"}</h2><div class="log">${R.map(b).join("<br>")}</div></div>
+      ${O&&!B?pl():""}
+      <div class="box"><h2>Heroes</h2>${e.players.map(v=>nl(e,v,v.id===t)).join("")}</div>
+      <div class="box offers">${P}</div>
+      ${Is()}
+      </div>
+      <div class="sidefoot">
+      ${e.combat?al(e):""}
       <div class="box turnbox"><h2>${z}</h2>
         ${h.map(v=>qr(v.family,v.acts.map(k),it?.family===v.family?it.chosen:[],e)).join("")}
         ${w.length?`<div class="actions">${u(w,"side")}</div>`:""}
         ${o&&!ae?`<div class="bar" style="margin-top:8px"><button id="undo" ${D.canUndo()?"":"disabled"}>Undo</button><small class="dim">Click a glowing space to move; the dashed ones are further off and are walked to step by step. Click a bright dashed outline at the edge of the land to explore. Point at anything to see what it is.</small></div>`:""}
         ${B?'<small class="dim">The turn plays back step by step. The game itself has not changed.</small>':""}
       </div>
-      ${e.combat?al(e):""}
-      ${O&&!B?pl():""}
-      <div class="box"><h2>Heroes</h2>${e.players.map(v=>nl(e,v,v.id===t)).join("")}</div>
-      <div class="box offers">${P}</div>
-      <div class="box"><h2>${B?"This turn so far":"Log"}</h2><div class="log">${R.map(b).join("<br>")}</div></div>
-      ${Is()}
+      </div>
     </div></div>`;let F=v=>{TA(v)};re().querySelectorAll("[data-act]").forEach(v=>v.onclick=()=>F(s[Number(v.dataset.act)])),re().querySelectorAll("[data-card]").forEach(v=>v.onclick=()=>{Be=Be===Number(v.dataset.card)?null:Number(v.dataset.card),hn=null,N()}),re().querySelectorAll("[data-pick]").forEach(v=>v.onclick=()=>{let G=GA[Number(v.dataset.pick)];hn=G&&G.path.length?G:null,N()}),re().querySelectorAll("[data-tick]").forEach(v=>v.onclick=()=>{let G=v.closest(".pickset").dataset.family,Ge=G==="challenge"?v.dataset.tick:Number(v.dataset.tick);it&&it.family!==G&&(it=null);let He=it?.family===G?it.chosen:[];it={family:G,chosen:He.includes(Ge)?He.filter(ct=>ct!==Ge):[...He,Ge]},N()});let Z=v=>{Ke=v,N(B?null:350)};re().querySelectorAll("#map [data-hex]").forEach(v=>{v.onclick=()=>{qt||Z(Ke===v.dataset.hex?null:v.dataset.hex)},v.oncontextmenu=G=>{G.preventDefault(),Z(v.dataset.hex)}});let M=re().querySelector("[data-inspect-close]");M&&(M.onclick=()=>Z(null));let fe=re().querySelector("[data-movehere]");fe&&(fe.onclick=()=>{let v=s.find(G=>G.type==="move"&&`${G.q},${G.r}`===Ke);v?F(v):Ke&&ds(Ke)}),re().querySelectorAll("[data-move]").forEach(v=>v.onclick=()=>{qt||F(s.find(G=>G.type==="move"&&`${G.q},${G.r}`===v.dataset.move))}),re().querySelectorAll("[data-walk]").forEach(v=>v.onclick=()=>{qt||ds(v.dataset.walk)});let Se=s.filter(v=>v.type==="explore");re().querySelectorAll("[data-explore]").forEach(v=>v.onclick=()=>{qt||F(Se[Number(v.dataset.explore)])}),re().querySelectorAll("[data-replay]").forEach(v=>v.onclick=()=>cl(Number(v.dataset.replay))),re().querySelectorAll("[data-rp]").forEach(v=>v.onclick=()=>fl(v.dataset.rp)),document.getElementById("anim").onclick=()=>{Mr(!Ga()),N(B?null:350)},document.getElementById("reload").onclick=()=>{Ti()};let en=document.getElementById("menu");en&&(en.onclick=()=>{to(),Oe&&clearTimeout(Oe),$e&&clearTimeout($e),B=null,ae=null,D=null,N()}),zs(),Vi(),r&&il();let Kn=document.getElementById("undo");O&&kl(),Kn&&(Kn.onclick=()=>{D.undo(),O?.local({type:"undo"}),De?.steps.length&&De.steps.pop(),Be=null,N()})}function ds(e){if(!D||B)return;let t=[...RA(D.state).get(e)?.path??[]],n=()=>{let A=t.shift();if(!A||!D||B)return;let o=TA(A),a=D.state;t.length&&setTimeout(()=>{D?.state===a&&!B&&n()},Math.max(240,Math.round(o*.82)))};n()}function TA(e,t=!1){if(!D||B)return 0;let n=D.state,A=T(n);if(O&&!t&&(kn(A)==="remote"||!O.mayAct()))return 0;let o=so(e,n),a="handIndex"in e?n.players[A].hand[e.handIndex]:void 0,r=hs===A,s=Ha();bn.push(`${n.players[A].name}: ${o}`),D.act(e),hn=null,it=null,t||O?.local(e);let i=D.state;if(oo[A]?.observe(!D.canUndo()),Qs(n,e,i,A,o,a),ae){let c=st[ae.i];if(c.after){let f=structuredClone(D.state);c.after(f),D=new tt(f)}ae.i=Math.min(ae.i+1,st.length-1)}Ve={pid:A,text:o},Be=null,N(null);let l=ja(s,{prev:n,next:D.state,action:e,actor:A,cardId:a,fromHand:r,colors:he});return Ps(Math.max(350,l)),l}function Qs(e,t,n,A,o,a){if(e.phase!=="turns")return;(!De||De.pid!==A)&&(De={pid:A,round:e.round,start:e,steps:[],ended:!1}),De.steps.push({action:t,state:n,text:o,cardId:a}),t.type==="endTurn"&&(De.ended=!0),!n.endOfTurn&&(De.ended||n.phase!=="turns"||T(n)!==A)&&(LA[A]=De,De=null)}function rl(){if(!D||B||D.state.phase==="gameOver")return;let e=T(D.state);kn(e)==="ai"&&TA((oo[e]??=new mA(Vn)).choose(D.state))}function sl(){let e=ae.i,t=st[e],n=e===st.length-1;return`<div class="coach"><span class="n">Tutorial \xB7 ${e+1} of ${st.length}</span><h3>${b(t.title)}</h3><p>${U(t.text)}</p>
     <div class="bar">${t.want?'<span class="do">Do it to go on.</span>':`<button class="primary" data-tut="next">${n?"Finish":"Next"}</button>`}${e>0&&!t.want?'<button data-tut="back">Back</button>':""}<button data-tut="exit">Leave the tutorial</button></div></div>`}function il(){let e=st[ae.i],t=[];if(e.spot&&t.push(...document.querySelectorAll(e.spot)),e.button&&t.push(...[...document.querySelectorAll("[data-act]")].filter(n=>n.textContent.includes(e.button))),e.card){let n=document.querySelector(`.hand .card[data-cardid="${e.card}"]`),A=document.querySelector(".choices");A?t.push(A):n&&t.push(n)}t.forEach(n=>n.classList.add("spot")),re().querySelectorAll("[data-tut]").forEach(n=>n.onclick=()=>{let A=n.dataset.tut;if(A==="exit"||A==="next"&&ae.i===st.length-1)return ae=null,D=null,N();A==="back"?st[ae.i-1].want||ae.i--:ae.i++,Be=null,N()})}function ll(){O&&Ot(!1,!1),NA(new tt(jr())),ae={i:0},Re=0,N()}function cl(e){let t=LA[e];if(!D||!t||B)return;Oe&&clearTimeout(Oe),B={rec:t,k:0,paused:!1,speed:1,saved:{...Y}},Y.auto=!0,Ve=null,Be=null,N(null);let n=t.start.players[e],A=Ja(`${At(n.hero,he[e],34)} Replay: ${b(n.name)}'s last turn`,700);$e=setTimeout(YA,Math.max(700,A))}function YA(){if($e&&clearTimeout($e),!B)return;let{rec:e}=B;if(B.k>=e.steps.length)return;let t=B.k===0?e.start:e.steps[B.k-1].state,n=e.steps[B.k],A=Ha();B.k++,Ve={pid:e.pid,text:n.text},N(null);let o=ja(A,{prev:t,next:n.state,action:n.action,actor:e.pid,cardId:n.cardId,fromHand:!1,colors:he,replay:!0});!B.paused&&B.k<e.steps.length&&($e=setTimeout(YA,Math.max(800,o+200)/B.speed))}function fl(e){if(B){if($e&&clearTimeout($e),e==="stop")return Y=B.saved,B=null,Ve=null,N();if(e==="next")return B.paused=!0,YA();e==="again"&&(B.k=0,B.paused=!1,Ve=null),e==="pause"&&(B.paused=!B.paused),e==="speed"&&(B.speed=B.speed===1?2:B.speed===2?.5:1),N(null),B.paused||($e=setTimeout(YA,e==="again"?600:300))}}function dl(e){let t=ca(e).sort((o,a)=>a.total-o.total),n=t.map(o=>{let a=e.players[o.playerId];return`<tr><td>${At(a.hero,he[a.id],30)} ${b(a.name)}</td><td>${o.fame}</td><td>${o.knowledge}</td><td>${o.loot}</td><td>${o.leader}</td><td>${o.conqueror}</td><td>${o.adventurer}</td><td>${o.beating}</td><td>${o.cities}</td><td>${o.titles}</td><td><b>${o.total}</b></td></tr>`}).join(""),A=e.players[t[0].playerId];re().innerHTML=`<div class="setup wide">${Xt(A.hero,he[A.id],150)}<h1>${b(A.name)} wins</h1><table><tr><th>Hero</th><th>Fame</th><th>Knowledge</th><th>Loot</th><th>Leader</th><th>Conqueror</th><th>Adventurer</th><th>Beating</th><th>Cities</th><th>Titles</th><th>Total</th></tr>${n}</table><p><button class="primary" id="again">New game</button></p></div>`,O||qe(_t),document.getElementById("again").onclick=()=>{if(O)return Ot(O.role==="host");D=null,N()}}function us(e){let t=Pn(e).filter(n=>!tA.includes(n));return`<b class="ttitle">${b(e)}</b>${q(`Starts with the usual sixteen cards, except for ${t.length===1?"one":"two"} of their own:`)}${t.map(n=>q(`<b>${b(j[n].name)}</b>`)).join("")}`}var Is=()=>sn().set?'<p class="credits">Painted artwork from <a href="https://www.wesnoth.org" target="_blank" rel="noopener">The Battle for Wesnoth</a> by its contributors, under GPL v2+ / CC BY-SA 4.0. An unofficial fan project.</p>':'<p class="credits">An unofficial fan project.</p>',Bs=()=>`<select class="visuals" title="Change how the game looks">${Tt.map(e=>`<option value="${e.id}"${e.id===sn().id?" selected":""}>Visuals: ${b(e.name)}</option>`).join("")}</select>`;function zs(){document.querySelectorAll("select.visuals").forEach(e=>e.onchange=()=>{qo(e.value),Y.auto=!0,jA=null,N(B?null:350)})}function ul(){let e=(s,i=yn[s])=>`<div class="row" data-row="${s}"><span class="fig" ${oe(us(i))}>${Xt(i,he[s],78)}</span><input value="${s===0?"Player 1":`Rival ${s}`}" size="12"><select class="hero">${yn.map(l=>`<option${l===i?" selected":""}>${l}</option>`).join("")}</select><select class="ctl"><option value="human"${s===0?" selected":""}>Human</option><option value="ai"${s>0?" selected":""}>AI</option>${$?.mayHost()?'<option value="remote">Online player</option>':""}</select></div>`,t=vs();re().innerHTML=`<div class="setup"><h1>Magic Wonder</h1><p class="dim">A personal-use digital take on Mage Knight: competitive conquest against AI heroes, or pass-and-play on one screen.</p>
     ${t?`<div class="gamerow keptgame"><div><b>Your game in progress</b><br><span class="dim">Round ${t.state.round} of ${t.state.totalRounds} \xB7 ${t.state.players.map(s=>b(s.name)).join(", ")}</span></div><div class="bar"><button class="primary" id="continue">Continue</button><button id="discard">Discard</button></div></div>`:""}
