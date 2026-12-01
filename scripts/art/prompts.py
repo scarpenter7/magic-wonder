@@ -16,8 +16,8 @@ SCENE = '{}, wide scene'
 WORLD = 'medieval fantasy world, figures large in the foreground'
 BASIC = '{}, ' + WORLD + ', weathered period clothing, grounded and unglamorous, low hazy natural light, muted earthy colours, atmospheric background'
 HEROCARD = '{}, ' + WORLD + ', a practised personal knack, grounded and unshowy, low natural light, atmospheric background'
-ADVANCED = '{}, ' + WORLD + ', a heroic feat, dynamic action, vivid colour, strong dramatic light, impressive'
-SPELL = '{}, medieval fantasy world, spectacular high magic, grand scale, blinding arcane light, awe-inspiring'
+ADVANCED = '{}, ' + WORLD
+SPELL = '{}, medieval fantasy world, magic lighting the whole scene'
 TACTIC = '{}, ' + WORLD + ', atmospheric light'
 ARTIFACT = '{} resting on a stone pedestal in a treasure vault, wide scene'
 ENEMY = 'portrait of {}, seen from the waist up with both hands in view, head near the top of the frame, simple dark painted backdrop'
@@ -126,21 +126,21 @@ READY = [
         'one-with-the-land': 'a druid resting a hand on roots and stone as moss creeps up his arm', 'druidic-paths': 'a hidden forest path opening before a druid',
     }, 'Half a step up: the one or two starting cards that belong to a single hero. A practised knack, still a starting card.'),
     ('Advanced Action cards', 'card', '16:9', ADVANCED, {
-        'fire-bolt': "a bolt of fire streaking from a mage's hand", 'blood-rage': 'a berserker roaring in war paint', 'intimidate': 'a dark knight looming over cowering foes',
-        'blood-ritual': 'a dark altar with a chalice of glowing red liquid', 'decompose': 'a spellbook crumbling into glowing motes', 'ice-bolt': 'a spear of ice flying through frozen air',
-        'ice-shield': 'a shimmering shield of ice blocking a blow', 'frost-bridge': 'a bridge of ice forming across a lake', 'pure-magic': 'four swirling streams of red blue green and white magic',
-        'steady-tempo': "a soldier marching to a drummer's steady beat", 'crystal-mastery': 'a mage juggling floating crystals of many colours', 'swift-bolt': 'a lightning-fast arrow of white light',
-        'agility': 'an acrobatic duelist leaping between enemies', 'song-of-wind': 'a bard playing a harp as wind lifts travellers', 'heroic-tale': 'a storyteller by a campfire with ghostly heroes above',
-        'diplomacy': 'envoys feasting together under banners', 'mana-storm': 'a storm cloud raining coloured crystals', 'learning': 'a scholar studying glowing tomes in a library',
+        'fire-bolt': "a bolt of fire streaking from a mage's hand", 'blood-rage': 'a berserker roaring in war paint', 'intimidate': 'a knight in black armour looming over cowering foes',
+        'blood-ritual': 'an altar with a chalice of red liquid', 'decompose': 'a spellbook crumbling into motes of light', 'ice-bolt': 'a spear of ice flying through the air',
+        'ice-shield': 'a shield of ice blocking a blow', 'frost-bridge': 'a bridge of ice forming across a lake', 'pure-magic': 'four streams of red blue green and white magic',
+        'steady-tempo': "a soldier marching to a drummer's beat", 'crystal-mastery': 'a mage juggling crystals of many colours', 'swift-bolt': 'an arrow of white light',
+        'agility': 'a duelist leaping between enemies', 'song-of-wind': 'a bard playing a harp as wind lifts travellers', 'heroic-tale': 'a storyteller by a campfire with the ghosts of heroes above',
+        'diplomacy': 'envoys feasting together under banners', 'mana-storm': 'a storm cloud raining crystals', 'learning': 'a scholar studying tomes in a library',
         'crushing-bolt': 'a boulder wreathed in green magic smashing a wall', 'refreshing-walk': 'a cloaked wanderer on a forest path as green light mends his wounds', 'path-finding': 'a cloaked ranger reading a parchment map at a mountain pass',
-        'regeneration': 'wounds closing under green healing light', 'in-need': 'a healer rushing to a fallen soldier', 'ambush': 'archers hidden in undergrowth above a road',
-    }, 'The third rung: cards a hero earns by levelling up. Each should look like a feat, clearly beyond the starting cards.'),
+        'regeneration': 'wounds closing under green light', 'in-need': 'a healer rushing to a fallen soldier', 'ambush': 'archers hidden in undergrowth above a road',
+    }, 'The third rung: cards a hero earns by levelling up. The prompts are kept lean: the subject carries the picture, and the Basic Actions are held down so these read as stronger.'),
     ('Spell cards', 'card', '16:9', SPELL, {
-        'fireball': 'a huge fireball exploding over a battlefield', 'flame-wall': 'a wall of flame rising before charging enemies', 'burning-shield': 'a warrior behind a shield of fire',
-        'demolish': 'a castle wall shattering under a spell', 'snowstorm': 'a blizzard summoned by a mage', 'mana-bolt': 'a bolt of pure blue energy', 'chill': 'a warrior frozen in a block of ice',
-        'expose': "a beam of light revealing a hidden enemy's weakness", 'whirlwind': 'a whirlwind lifting an armoured knight', 'tremor': 'the earth splitting under a fortress',
-        'restoration': 'a radiant healing light over a wounded army',
-    }, 'The top rung: the most spectacular pictures among the cards, as costly magic should be.'),
+        'fireball': 'a fireball exploding over a battlefield', 'flame-wall': 'a wall of flame rising before charging enemies', 'burning-shield': 'a warrior behind a shield of fire',
+        'demolish': 'a castle wall shattering under a spell', 'snowstorm': 'a blizzard summoned by a mage', 'mana-bolt': 'a bolt of blue energy', 'chill': 'a warrior frozen in a block of ice',
+        'expose': "a beam of light revealing an enemy's weakness", 'whirlwind': 'a whirlwind lifting a knight', 'tremor': 'the earth splitting under a fortress',
+        'restoration': 'a healing light over a wounded army',
+    }, 'The top rung. The prompts are kept lean here too: the Spell itself is the spectacle, lit by its own magic.'),
     ('Artifact cards', 'card', '16:9', ARTIFACT, {
         'ruby-ring': 'a gold ring with a blazing ruby', 'sapphire-ring': 'a silver ring with a deep sapphire', 'diamond-ring': 'a platinum ring with a brilliant diamond',
         'emerald-ring': 'a gold ring with a bright emerald', 'horn-of-wrath': 'an ancient carved war horn glowing red', 'golden-grail': 'a golden grail overflowing with light',
@@ -168,20 +168,20 @@ READY = [
 LATER = [
     ('Advanced Action cards not yet in play', 'card', '16:9', ADVANCED, {
         'into-the-heat': 'a commander charging into flames with soldiers rallying behind',
-        'maximal-effect': 'a mage pouring all his power into one blinding blast',
-        'magic-talent': 'a young apprentice effortlessly levitating glowing spell scrolls',
-        'training': 'a veteran knight drilling a recruit with wooden swords in a castle courtyard',
+        'maximal-effect': 'a mage pouring all his power into one blast',
+        'magic-talent': 'an apprentice levitating spell scrolls',
+        'training': 'a knight drilling a recruit with wooden swords in a castle courtyard',
     }),
     ('Spell cards not yet in play', 'card', '16:9', SPELL, {
-        'space-bending': 'a mage stepping through a fold in space between two distant hills',
-        'wings-of-wind': 'a cloaked wanderer soaring over the land on wings of swirling wind',
-        'call-to-arms': 'a glowing war banner summoning spectral soldiers to a hero',
-        'underground-travel': 'a hero walking through a magical tunnel opening in the earth',
-        'meditation': 'a mage meditating cross-legged as glowing runes orbit around',
-        'mana-meltdown': 'mana crystals cracking and melting into molten light',
-        'mana-claim': 'a spectral hand seizing a glowing blue crystal from a stone well of magic',
-        'mind-read': 'a mage with glowing eyes drawing ghostly thoughts from a rival',
-        'energy-flow': 'streams of green life energy flowing from one band of warriors to another',
+        'space-bending': 'a mage stepping through a fold in space between two hills',
+        'wings-of-wind': 'a cloaked wanderer soaring over the land on wings of wind',
+        'call-to-arms': 'a war banner summoning spectral soldiers to a hero',
+        'underground-travel': 'a hero walking through a tunnel opening in the earth',
+        'meditation': 'a mage meditating cross-legged as runes orbit around',
+        'mana-meltdown': 'mana crystals cracking and melting into light',
+        'mana-claim': 'a spectral hand seizing a blue crystal from a stone well',
+        'mind-read': "a mage drawing thoughts like smoke from a rival's head",
+        'energy-flow': 'streams of green energy flowing from one band of warriors to another',
     }, 'The last four are the base game\'s interactive Spells, which only matter with rival players. '
        'The game\'s card list does not have them yet; they are here so the set of twenty is complete.'),
     ('Artifact cards not yet in play', 'card', '16:9', ARTIFACT, {
