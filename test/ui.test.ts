@@ -76,24 +76,35 @@ describe('UI', () => {
     point(document.querySelector('.chip[data-kw="reputation"]')!);
     expect(tipText()).toContain('Reputation');
     expect(tipText()).toContain('locals');
-    // A card in hand shows the whole card, and nothing more: its terms are defined only when pointed at, in a tip of their own.
+    // A card in hand is magnified while it is pointed at, and only then: off the card, it goes at once.
     point(document.querySelector('.hand .card')!);
-    expect(document.querySelector('#tip .face.big')).not.toBeNull();
-    expect(document.querySelectorAll('#tip .tipbox.term').length).toBe(0);
-    expect(document.getElementById('tip1')?.style.display ?? 'none').toBe('none');
-    // The pointer can move onto the tip and point at a term there, which opens the term's own tip beside it.
+    expect(document.querySelector('#tippeek .face.big')).not.toBeNull();
+    expect(document.getElementById('tippeek')!.style.display).toBe('flex');
+    point(document.body);
+    expect(document.getElementById('tippeek')!.style.display).toBe('none');
+    // A tip's terms are defined only when pointed at, each in a tip of its own.
+    point(document.querySelector('.chip[data-kw="reputation"]')!);
+    expect(document.querySelectorAll('#tip .tipbox.term').length).toBe(1);
     const term = document.querySelector('#tip .kw')!;
     point(term);
     expect(document.getElementById('tip')!.classList.contains('held')).toBe(true);
-    expect(document.querySelector('#tip .face.big')).not.toBeNull();
     expect(document.getElementById('tip1')!.style.display).toBe('flex');
     expect(document.querySelector('#tip1 .tipbox.term b')!.textContent).toBe(GLOSSARY[term.getAttribute('data-kw')!].name);
-    // Both stay up whatever the pointer passes over next, until a click lands somewhere else.
+    expect(term.classList.contains('tip-src')).toBe(true);
+    // Both stay up whatever the pointer passes over next, a card in hand still magnifies, and a click elsewhere puts them away.
     point(document.querySelector('.offers .ucard')!);
+    point(document.querySelector('.hand .card')!);
+    expect(document.getElementById('tippeek')!.style.display).toBe('flex');
     point(document.body);
     expect(document.getElementById('tip')!.style.display).toBe('flex');
     expect(document.getElementById('tip1')!.style.display).toBe('flex');
     const press = (el: Element) => el.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: 10, clientY: 10 }));
+    press(document.body);
+    expect(document.getElementById('tip')!.style.display).toBe('none');
+    expect(document.getElementById('tip1')!.style.display).toBe('none');
+    // With nothing up, pointing shows at once: an offered Unit shows its abilities.
+    point(document.querySelector('.offers .ucard')!);
+    expect(tipText()).toContain('Recruited at');
     press(document.body);
     expect(document.getElementById('tip')!.style.display).toBe('none');
     expect(document.getElementById('tip1')!.style.display).toBe('none');

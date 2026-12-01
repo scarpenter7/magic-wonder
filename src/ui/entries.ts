@@ -380,7 +380,7 @@ function basicEntries(): Entry[] {
 
 // ---------------------------------------------------------------- skills, tactics
 
-const HERO_TINT: Record<string, string> = { Arythea: '#d9432f', Tovak: '#3b86d4', Goldyx: '#2f9f4a', Norowas: '#e8e2cc', Wolfhawk: '#8a8f99', Krang: '#b0702c', Braevalar: '#5a9a8a' };
+export const HERO_TINT: Record<string, string> = { Arythea: '#d9432f', Tovak: '#3b86d4', Goldyx: '#2f9f4a', Norowas: '#e8e2cc', Wolfhawk: '#8a8f99', Krang: '#b0702c', Braevalar: '#5a9a8a' };
 const FREQ_LABEL = { turn: 'Once a turn', round: 'Once a Round', passive: 'Always on' } as const;
 
 function skillEntries(): Entry[] {

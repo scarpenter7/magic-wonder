@@ -228,7 +228,7 @@ describe('the piles of cards', () => {
     expect(shown).not.toEqual(deck.map((id) => CARDS[id].name));
     // Pointing at a card there shows it in full, as in the hand.
     hover(view().querySelector('.pilecards .card'));
-    expect(document.querySelector('#tip .face.big')).not.toBeNull();
+    expect(document.querySelector('#tippeek .face.big')).not.toBeNull();
     // The discard pile, by its tab in the view; Wounds are counted.
     click([...view().querySelectorAll('.piletabs button')].find((b) => b.textContent === 'Discard pile'));
     expect(view().querySelector('.pilehead b')!.textContent).toMatch(/^(Sam|Ann): discard pile$/);

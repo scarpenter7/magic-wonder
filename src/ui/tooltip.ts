@@ -12,6 +12,13 @@ import { GLOSSARY, kw } from './glossary';
  * something else shows that instead, except while the pointer is heading for the tip, when it waits a moment
  * in case it is only passing over on the way.
  *
+ * A term's definition goes towards a corner of the map (or of the screen), where it covers least, stacking
+ * down from the corner as more are followed; the word it explains stays lit while it is up. Only when no corner
+ * has room does it sit beside the tip it came from.
+ *
+ * A card marked `data-peek` (cards in hand and in a pile being looked through) is only magnified while the
+ * pointer is on it: the big card goes the moment the pointer leaves, and never stays.
+ *
  * Elements marked `data-terms` have no tip of their own: their terms are highlighted where they are written.
  * A finger gets the same: a tap shows a tip, a tap on a term in it opens the next, a tap elsewhere puts them away.
  */
@@ -64,6 +71,8 @@ interface Layer {
   /** How far the pointer was from the tip last time, to tell whether it is heading there. */
   dist: number;
   holdTimer: ReturnType<typeof setTimeout> | null;
+  /** Set when the tip was put in a corner: which side of the map it keeps to. */
+  docked: 'left' | 'right' | null;
 }
 const stack: Layer[] = [];
 let pending: { level: number; anchor: Element; timer: ReturnType<typeof setTimeout> } | null = null;
@@ -85,6 +94,7 @@ function closeFrom(level: number): void {
   while (stack.length > level) {
     const l = stack.pop()!;
     if (l.holdTimer) clearTimeout(l.holdTimer);
+    l.anchor.classList.remove('tip-src');
     l.box.style.display = 'none';
     l.box.classList.remove('held');
   }
@@ -107,9 +117,13 @@ function open(level: number, anchor: Element, x: number, y: number): void {
   }
   box.classList.remove('held');
   box.style.display = 'flex';
-  const layer: Layer = { anchor, box, held: false, dist: Infinity, holdTimer: null };
+  const layer: Layer = { anchor, box, held: false, dist: Infinity, holdTimer: null, docked: null };
   stack.push(layer);
-  place(level, anchor, x, y);
+  if (anchor.hasAttribute('data-kw')) {
+    anchor.classList.add('tip-src');
+    layer.docked = dock(level);
+  }
+  if (!layer.docked) place(box, level, anchor, x, y);
   layer.dist = distance(box, x, y);
 }
 
@@ -123,9 +137,65 @@ function distance(el: Element, x: number, y: number): number {
 
 const clamp = (v: number, size: number, max: number) => Math.max(6, Math.min(max - size - 6, v));
 
+type Box = { left: number; top: number; right: number; bottom: number };
+const overlaps = (a: Box, b: Box): boolean => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+/** The space definitions are tucked into the corners of: the map, when it is on screen, else the whole window. */
+function region(): Box {
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const map = document.getElementById('encyclopedia') ? null : document.querySelector('.mapwrap');
+  const r = map?.getBoundingClientRect();
+  return r && r.width > 260 && r.height > 200 ? { left: Math.max(0, r.left), top: Math.max(0, r.top), right: Math.min(vw, r.right), bottom: Math.min(vh, r.bottom) } : { left: 0, top: 0, right: vw, bottom: vh };
+}
+
+/**
+ * Put a definition in a corner: below the definition it was followed from if there is room, else in a fresh column
+ * beside that one; the first goes to a top corner on the side away from what it explains (a bottom corner failing
+ * that). Nothing it belongs to is covered: not the word, not the tips before it, not the open space panel.
+ */
+function dock(level: number): 'left' | 'right' | null {
+  const { box, anchor } = stack[level];
+  const w = box.offsetWidth;
+  const h = box.offsetHeight;
+  if (!w || !h) return null;
+  const R = region();
+  const pad = 8;
+  const gap = 8;
+  const avoid: Box[] = [anchor.getBoundingClientRect(), ...stack.slice(0, level).map((l) => l.box.getBoundingClientRect())];
+  const panel = document.querySelector('.inspect');
+  if (panel) avoid.push(panel.getBoundingClientRect());
+  const tries: { left: number; top: number; side: 'left' | 'right' }[] = [];
+  const prev = level > 0 ? stack[level - 1] : null;
+  if (prev?.docked) {
+    const p = prev.box.getBoundingClientRect();
+    const side = prev.docked;
+    tries.push({ left: side === 'right' ? p.right - w : p.left, top: p.bottom + gap, side });
+    tries.push({ left: side === 'right' ? p.left - gap - w : p.right + gap, top: R.top + pad, side });
+  }
+  const ref = prev ? prev.box.getBoundingClientRect() : anchor.getBoundingClientRect();
+  const away: 'left' | 'right' = (ref.left + ref.right) / 2 < (R.left + R.right) / 2 ? 'right' : 'left';
+  for (const side of [away, away === 'right' ? 'left' : 'right'] as const) {
+    tries.push({ left: side === 'right' ? R.right - pad - w : R.left + pad, top: R.top + pad, side });
+  }
+  for (const side of [away, away === 'right' ? 'left' : 'right'] as const) {
+    tries.push({ left: side === 'right' ? R.right - pad - w : R.left + pad, top: R.bottom - pad - h, side });
+  }
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  for (const t of tries) {
+    const b = { left: t.left, top: t.top, right: t.left + w, bottom: t.top + h };
+    if (b.left < 4 || b.top < 4 || b.right > vw - 4 || b.bottom > vh - 4) continue;
+    if (avoid.some((a) => overlaps(a, b))) continue;
+    box.style.left = `${b.left}px`;
+    box.style.top = `${b.top}px`;
+    return t.side;
+  }
+  return null;
+}
+
 /** Put a tip beside what it belongs to: the first beside the thing on the page, each later one beside the tip before. */
-function place(level: number, anchor: Element, x: number, y: number): void {
-  const el = stack[level].box;
+function place(el: HTMLElement, level: number, anchor: Element, x: number, y: number): void {
   const w = el.offsetWidth;
   const h = el.offsetHeight;
   const vw = window.innerWidth;
@@ -158,6 +228,37 @@ function place(level: number, anchor: Element, x: number, y: number): void {
   el.style.top = `${top}px`;
 }
 
+// ---------------------------------------------------------------- cards magnified while pointed at
+
+let peek: { anchor: Element; box: HTMLElement } | null = null;
+
+const peekAt = (target: Element | null): Element | null => {
+  const a = target?.closest('[data-peek]') ?? null;
+  return a && !a.closest('.tiplayer') && contentFor(a) ? a : null;
+};
+
+function showPeek(anchor: Element, x: number, y: number): void {
+  const html = contentFor(anchor)!;
+  let box = document.getElementById('tippeek');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'tippeek';
+    box.className = 'tiplayer peek';
+    box.style.zIndex = '70';
+    document.body.appendChild(box);
+  }
+  if (box.dataset.html !== html) { box.innerHTML = html; box.dataset.html = html; }
+  box.style.display = 'flex';
+  peek = { anchor, box };
+  place(box, 0, anchor, x, y);
+}
+
+function hidePeek(): void {
+  if (!peek) return;
+  peek.box.style.display = 'none';
+  peek = null;
+}
+
 /** The tip-bearing element under the pointer, counting only those of the page or of the tip the pointer is on. */
 function anchorAt(target: Element | null): { k: number; anchor: Element | null } {
   let k = -1;
@@ -183,6 +284,13 @@ const inside = (el: Element, x: number, y: number): boolean => {
 
 /** The pointer has moved: show what it points at, without ever taking away a tip it has rested on. */
 function update(target: Element | null, x: number, y: number): void {
+  // A card is magnified only while it is pointed at; that leaves the other tips as they are.
+  const card = peekAt(target);
+  if (card) {
+    if (peek?.anchor !== card) showPeek(card, x, y);
+    return;
+  }
+  hidePeek();
   const { k, anchor } = anchorAt(target);
   for (let i = 0; i <= k; i++) if (!stack[i].held) hold(stack[i]);
   // Over a tip that has not been rested on yet: it stays while the pointer is on it, and is held if it stays a moment.
@@ -234,6 +342,12 @@ function update(target: Element | null, x: number, y: number): void {
 
 /** A click or tap: on a term in a tip, open it; anywhere outside the tips, put them away (and, by touch, show what was tapped). */
 function press(target: Element | null, x: number, y: number, touch: boolean): void {
+  const card = peekAt(target);
+  if (card) {
+    if (touch) showPeek(card, x, y);
+    return;
+  }
+  hidePeek();
   const { k, anchor } = anchorAt(target);
   if (k >= 0) {
     if (anchor && stack[k + 1]?.anchor !== anchor) open(k + 1, anchor, x, y);
@@ -251,6 +365,7 @@ const pointAt = (x: number, y: number): Element | null => (typeof document.eleme
 export function hideTips(): void {
   cancelPending();
   closeFrom(0);
+  hidePeek();
 }
 const hide = hideTips;
 
@@ -259,6 +374,7 @@ export function refreshTip(): void {
   if (!last || last.touch || typeof document.elementFromPoint !== 'function') return;
   // A tip whose element was redrawn away, and that the pointer never went onto, gives way to the new one.
   if (stack[0] && !stack[0].held && !stack[0].anchor.isConnected) closeFrom(0);
+  if (peek && !peek.anchor.isConnected) hidePeek();
   update(pointAt(last.x, last.y), last.x, last.y);
 }
 

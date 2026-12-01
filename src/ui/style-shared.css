@@ -168,5 +168,28 @@ button.encbtn { white-space: nowrap; }
 .tiplayer.held > .tipmain:not(.bare), .tiplayer.held > .tipbox { border-color: var(--accent); }
 .tiplayer .kw { cursor: help; }
 .tiplayer .kw:hover { text-decoration: underline; text-underline-offset: 2px; }
+/* The word a definition explains stays lit while its definition is up, wherever on screen that is. */
+.kw.tip-src { background: color-mix(in srgb, var(--accent) 30%, transparent); border-radius: 3px; box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
+/* A card magnified while pointed at never takes the pointer. */
+.tiplayer.peek, #tippeek.tiplayer { pointer-events: none; }
 /* Terms on buttons are marked quietly, so the button still reads as one thing. */
 button .kw, .then .kw { color: inherit; font-weight: inherit; text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+
+/* ---- end-of-turn choices made from the things themselves (main.ts rewardView) */
+.lvlup { display: flex; flex-direction: column; gap: 6px; }
+.lvlup .ask { font-weight: 700; color: var(--accent); }
+button.skillpick { display: flex; gap: 9px; align-items: flex-start; padding: 7px 9px; text-align: left; white-space: normal; }
+button.skillpick .portrait { flex: none; margin-top: 2px; }
+.skillbody { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.skillhead { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.skillhead b { font: 700 14.5px var(--serif); color: var(--ink); }
+.skillhead .chip { font-size: 10.5px; padding: 0 7px; }
+.skillfx { font-size: 13px; line-height: 1.38; }
+.skillpick small { font-size: 11px; }
+.skillsoon { font-size: 11px; color: #f0b4a4; }
+.rewardcards { display: flex; flex-wrap: wrap; gap: 8px; }
+.rewardpick { position: relative; cursor: pointer; border-radius: 9px; transition: transform .1s; }
+.rewardpick:hover { transform: translateY(-3px); }
+.rewardpick:hover .face { box-shadow: 0 0 0 2px var(--accent), 0 6px 14px #000c; }
+.rewardpick .face { width: 112px; }
+.rewardpick > .lock { position: absolute; top: 4px; right: 4px; }

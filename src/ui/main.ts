@@ -10,13 +10,14 @@ import { TUTORIAL, tutorialGame } from './tutorial';
 import { ELEMENT, actionText, cap, esc, opText, payText } from './text';
 import { installTips, refreshTip, resetTips, tip } from './tooltip';
 import './encyclopedia';
+import { HERO_TINT } from './entries';
 import { reachable, type Reach } from './reach';
 import { FAMILIES, LOCK, decisionPath, distinct, setView, treeView, type Family, type Leaf } from './choices';
 import { connect } from '../net/platform';
 import { type Entry, type GameInfo, type Net, type Seat } from '../net/protocol';
 import { Session, type Hooks } from '../net/session';
 import {
-  BASIC_DECK, CARDS, ENEMY, Game, HEROES, LEVEL_FAME, RUIN, SKILL, SKILL_EFFECTS, TACTICS, commandTokens, createGame, currentPlayerId, deckFor, enemyAbilities,
+  BASIC_DECK, CARDS, ENEMY, Game, HEROES, LEVEL_FAME, RUIN, SKILL, SKILL_EFFECTS, TACTICS, UNIT, commandTokens, createGame, currentPlayerId, deckFor, enemyAbilities,
   applyAction, levelStats, enemyArmor, enemyAttack, enemyResists, neighbors, scoreGame, slotHexes, slotInWedge, terrainCost,
   type Action, type CombatEnemy, type GameState, type Hex, type Payment, type Player, type PlayerSetup,
 } from '../engine';
@@ -66,6 +67,8 @@ let replayTimer: ReturnType<typeof setTimeout> | null = null;
 let caption: { pid: number; text: string } | null = null;
 /** Decisions taken so far in a long list of choices: which list, and the way through it. */
 let picks: { scope: string; path: string[] } | null = null;
+/** At a level-up: the Skill picked so far, before the Advanced Action to go with it. */
+let levelSkill: string | null = null;
 /** What each step button on screen leads to. */
 let pickTargets: { scope: string; path: string[] }[] = [];
 /** The panels beside the map that the player has folded away, remembered from one visit to the next. */
@@ -641,7 +644,7 @@ function pileView(p: Player): string {
   if (!pile) return '';
   let dealt = 0;
   const cards = (ids: string[]): string => ids.length
-    ? `<div class="pilecards">${ids.map((id) => cardFace(id, { cls: 'card', attrs: `${opening ? `style="--i:${Math.min(dealt++, 30)}" ` : ''}${tip(cardFace(id, { cls: 'big', terms: true }))}` })).join('')}</div>`
+    ? `<div class="pilecards">${ids.map((id) => cardFace(id, { cls: 'card', attrs: `${opening ? `style="--i:${Math.min(dealt++, 30)}" ` : ''}data-peek ${tip(cardFace(id, { cls: 'big', terms: true }))}` })).join('')}</div>`
     : '<div class="pilenone">No cards here.</div>';
   const part = (name: string, ids: string[], note = ''): string => `<h3>${name} <span>${ids.length}</span>${note ? `<small>${note}</small>` : ''}</h3>${cards(ids)}`;
   const set = p.tacticStore.length ? ` ${p.tacticStore.length} of them ${p.tacticStore.length === 1 ? 'is' : 'are'} set aside under Sparing Power.` : '';
@@ -749,6 +752,54 @@ function scheduleAi(delay: number): void {
   if (pid !== null && control(pid) === 'ai') aiTimer = setTimeout(aiStep, delay);
 }
 
+// ---------------------------------------------------------------- end-of-turn choices, shown as what they are
+
+const FREQ = { turn: 'Once a turn', round: 'Once a Round', passive: 'Always on' } as const;
+
+/** One Skill as a card to pick: who it belongs to, how often it works, and what it does in full. */
+function skillCard(id: string, from: string, attrs: string): string {
+  const def = SKILL[id];
+  const later = SKILL_EFFECTS[id] ? '' : '<div class="skillsoon">Not in the rules engine yet: it does nothing in play for now.</div>';
+  return `<button class="skillpick" ${attrs}>${heroPortrait(def.hero, HERO_TINT[def.hero] ?? '#888', 38)}<span class="skillbody"><span class="skillhead"><b>${esc(def.name)}</b><span class="chip">${FREQ[def.frequency]}</span></span>
+    <span class="skillfx">${kw(def.effect)}</span><small class="dim">${esc(from)}${def.interactive ? ' · also affects the other players' : ''}</small>${later}</span></button>`;
+}
+
+/**
+ * The end-of-turn choices drawn as the things being chosen, not as their names: a level-up asks for the Skill
+ * first (each with its full text) and then the Advanced Action (as cards); a reward Spell, Advanced Action,
+ * Artifact or Unit is picked from the cards themselves. Pointing at a card magnifies it.
+ */
+function rewardView(s: GameState, p: Player, claims: Action[], legal: Action[]): string {
+  const head = p.pending[0];
+  const lock = (a: Action) => (fixedOf(a) ? LOCK : '');
+  const pickCard = (a: Action, face: string) => `<div class="rewardpick" data-act="${legal.indexOf(a)}" role="button" tabindex="0">${face}${lock(a)}</div>`;
+  const cardOf = (id: string, a: Action) => pickCard(a, cardFace(id, { cls: 'card', attrs: `data-peek ${tip(cardFace(id, { cls: 'big', terms: true }))}` }));
+  const none = claims.filter((a) => a.type === 'claim' && a.index < 0 && !a.skill).map((a) => `<button data-act="${legal.indexOf(a)}">Take nothing${lock(a)}</button>`).join('');
+  if (head.kind === 'levelUp') {
+    const skills = [...new Set(claims.map((a) => (a.type === 'claim' ? a.skill : undefined)).filter((x): x is string => !!x))];
+    if (levelSkill && !skills.includes(levelSkill)) levelSkill = null;
+    if (!levelSkill || !skills.length) {
+      const drawn = head.skills ?? [];
+      return `<div class="lvlup"><span class="ask">Pick a new Skill</span>${skills.map((id) => skillCard(id, drawn.includes(id) ? `Drawn for you: comes with any Advanced Action on offer` : `From the common offer: comes with the first Advanced Action on offer`, `data-levelskill="${id}"`)).join('')}
+        ${skills.length ? '' : claims.filter((a) => a.type === 'claim' && a.index >= 0).map((a) => a.type === 'claim' ? cardOf(s.offers.advanced[a.index], a) : '').join('')}${none}</div>`;
+    }
+    const withIt = claims.filter((a) => a.type === 'claim' && a.skill === levelSkill);
+    return `<div class="lvlup"><span class="crumbs"><button class="back" data-levelback title="Pick another Skill">◂</button><span>Skill: ${esc(SKILL[levelSkill].name)}</span></span>
+      <span class="ask">Pick the Advanced Action that comes with it</span><div class="rewardcards">${withIt.map((a) => (a.type === 'claim' && a.index >= 0 ? cardOf(s.offers.advanced[a.index], a) : `<button data-act="${legal.indexOf(a)}">No Advanced Action${lock(a)}</button>`)).join('')}</div></div>`;
+  }
+  const ask = { spell: 'Pick a Spell', advancedAction: 'Pick an Advanced Action', artifact: 'Pick the Artifact to keep (the other goes back under the deck)', unit: 'Pick a Unit to join you' }[head.kind];
+  const faces = claims.map((a) => {
+    if (a.type !== 'claim' || a.index < 0) return '';
+    if (head.kind === 'spell') return cardOf(s.offers.spells[a.index], a);
+    if (head.kind === 'advancedAction') return cardOf(s.offers.advanced[a.index], a);
+    if (head.kind === 'artifact') return cardOf(head.options![a.index], a);
+    const id = s.offers.units[a.index];
+    const face = unitFace(id, { cls: 'card', attrs: `data-peek ${tip(unitFace(id, { cls: 'big', terms: true }) + unitNotes(id))}` });
+    return pickCard(a, a.disband !== undefined ? `${face}<small class="dim">disbanding ${esc(UNIT[p.units[a.disband].id].name)}</small>` : face);
+  }).join('');
+  return `<div class="lvlup"><span class="ask">${ask}</span><div class="rewardcards">${faces}</div>${none}</div>`;
+}
+
 function draw(): void {
   if (!game) return online ? renderLobby() : renderSetup();
   if (!replay) keepGame();
@@ -834,7 +885,7 @@ function draw(): void {
     const usable = human && cardActs(i).length > 0;
     const note = !human ? '' : usable ? 'Click the upper half for the basic effect, the lower half for the strong one, or the Sideways tab to turn the card for 1 point.' : id === 'wound' ? '' : 'Nothing to do with this card right now.';
     const areas = usable && id !== 'wound' ? `${zone(i, id, 'basic')}${zone(i, id, 'strong')}${sideTab(i)}` : '';
-    return cardFace(id, { extra: areas, cls: `card${areas ? ' halves' : ''}${selectedCard === i ? ' sel' : ''}${sideMenu === i ? ' menu' : ''}${usable ? '' : ' dead'}`, attrs: `data-card="${i}" data-cardid="${id}" data-key="card-${i}" ${tip(cardFace(id, { cls: 'big', terms: true }) + (note ? `<div class="tipnote">${note}</div>` : ''))}` });
+    return cardFace(id, { extra: areas, cls: `card${areas ? ' halves' : ''}${selectedCard === i ? ' sel' : ''}${sideMenu === i ? ' menu' : ''}${usable ? '' : ' dead'}`, attrs: `data-card="${i}" data-cardid="${id}" data-key="card-${i}" data-peek ${tip(cardFace(id, { cls: 'big', terms: true }) + (note ? `<div class="tipnote">${note}</div>` : ''))}` });
   }).join('') : '';
   // Half a card was clicked: only that half's choices are offered, not every way to play the card.
   const selected = human && selectedCard !== null && selectedCard < p.hand.length ? cardActs(selectedCard).filter((a) => !selectedPart || a.mode === selectedPart) : [];
@@ -857,6 +908,10 @@ function draw(): void {
   };
   const combos = FAMILIES.map((family) => ({ family, acts: others.filter((a) => a.type === family) })).filter((c) => c.acts.length > 3);
   const plain = others.filter((a) => !combos.some((c) => c.family === a.type));
+  // End-of-turn choices are made from the things themselves.
+  const choosing = human && !replay && !!s.endOfTurn && !s.endOfTurn.confirm && !!p.pending.length && plain.length > 0 && plain.every((a) => a.type === 'claim');
+  // The Skill picked stays picked through a take-back, so Undo steps back one choice, not two.
+  if (!s.endOfTurn || replay) levelSkill = null;
 
   const unitKeys = copies(s.offers.units);
   const offers = fold('units', 'Units for hire', `<div class="minis">${s.offers.units.map((id, i) => unitMini(id, `offer-${unitKeys[i]}`)).join('') || '<span class="dim">none</span>'}</div>`, { term: 'unit', sum: `${s.offers.units.length}` })
@@ -906,7 +961,7 @@ function draw(): void {
       <div class="box turnbox"><h2>${prompt}</h2>
         ${!replay && s.phase === 'tactics' && s.players.length > 1 ? `<div class="order" ${tip(`<b class="ttitle">Who chooses a tactic first</b>${line(kw('In the first Round the order is drawn by lot when the game is set up. In every later Round the hero with the least Fame chooses first; on a tie, whoever played later in the Round before.'))}${line(kw('The tactic chosen then sets the order of turns: lowest number first.'), 'dim')}`)}>${s.round === 1 ? 'Order drawn by lot' : 'Least Fame chooses first'}: ${[...s.players.filter((x) => x.tactic !== null && !s.tacticsQueue.includes(x.id)).map((x) => `<s>${esc(x.name)}</s>`), ...s.tacticsQueue.map((id, i) => (i === 0 ? `<b>${esc(s.players[id].name)}</b>` : esc(s.players[id].name)))].join(' → ')}</div>` : ''}
         ${combos.map((c) => setView(c.family, c.acts.map(leaf), ticks?.family === c.family ? ticks.chosen : [], s)).join('')}
-        ${plain.length ? `<div class="actions">${tree(plain, 'side')}</div>` : ''}
+        ${choosing ? rewardView(s, p, plain, legal) : plain.length ? `<div class="actions">${tree(plain, 'side')}</div>` : ''}
         ${rests.length ? `<div class="actions rest">${restRow()}</div>` : ''}
         ${human && !tutorial ? `<div class="bar" style="margin-top:8px"><button id="undo" ${game.canUndo() ? '' : 'disabled'}>Undo</button><small class="dim">Click a glowing space to move; the dashed ones are further off and are walked to step by step. Click a bright dashed outline at the edge of the land to explore. Point at anything to see what it is. ${LOCK} marks what cannot be undone.</small></div>` : ''}
         ${replay ? '<small class="dim">The turn plays back step by step. The game itself has not changed.</small>' : ''}
@@ -919,6 +974,8 @@ function draw(): void {
   // Buttons that sit on a card act for themselves; the click is not also a click on the card.
   app().querySelectorAll<HTMLElement>('.hand [data-act]').forEach((el) => (el.onclick = (e) => { e.stopPropagation(); act(legal[Number(el.dataset.act)]); }));
   app().querySelectorAll<HTMLElement>('.hand [data-sidemenu]').forEach((el) => (el.onclick = (e) => { if (!(e.target as HTMLElement).closest('button')) e.stopPropagation(); }));
+  app().querySelectorAll<HTMLElement>('[data-levelskill]').forEach((el) => (el.onclick = () => { levelSkill = el.dataset.levelskill!; render(null); }));
+  app().querySelectorAll<HTMLElement>('[data-levelback]').forEach((el) => (el.onclick = () => { levelSkill = null; render(null); }));
   app().querySelectorAll<HTMLElement>('[data-closechoices]').forEach((el) => (el.onclick = () => { selectedCard = null; picks = null; render(); }));
   // Panels fold away and open at a click on their heading; nothing else on screen changes.
   app().querySelectorAll<HTMLElement>('.foldhead').forEach((el) => (el.onclick = () => {
