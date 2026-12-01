@@ -35,7 +35,10 @@ Every component of the game, in four parts. Only Part 1 changes what you see tod
 | Part 1 | Enemies: dungeon monsters | 5 | 1:1 | `enemy-NAME` |
 | Part 1 | Enemies: city garrison | 4 | 1:1 | `enemy-NAME` |
 | Part 1 | Enemies: Draconum | 4 | 1:1 | `enemy-NAME` |
-| Part 1 | Units | 20 | 16:9 | `unit-NAME` |
+| Part 1 | Units: village folk | 3 | 16:9 | `unit-NAME` |
+| Part 1 | Units: regular troops | 8 | 16:9 | `unit-NAME` |
+| Part 1 | Units: elite troops | 7 | 16:9 | `unit-NAME` |
+| Part 1 | Units: Altem champions | 2 | 16:9 | `unit-NAME` |
 | Part 1 | Basic and hero cards | 23 | 16:9 | `card-NAME` |
 | Part 1 | Advanced Action cards | 24 | 16:9 | `card-NAME` |
 | Part 1 | Spell cards | 11 | 16:9 | `card-NAME` |
@@ -379,18 +382,16 @@ portrait of an enormous pale blue ice dragon breathing a storm of frost, a colos
 portrait of a majestic purple and gold elder dragon crowned with horns and wreathed in fire and frost, a colossal ancient dragon, immense horned head and jaws filling the frame, overwhelming and terrifying, blazing light, head near the top of the frame, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1
 ```
 
-### Units
+### Units: village folk
 
 Aspect ratio 16:9. Save as `unit-NAME.png` (JPG and WebP also work).
 
-Batch prompts:
+Level I, the bottom rung (4, 3 and 5 Influence): whoever a village can spare. They should look brave rather than able.
+
+Batch prompt:
 
 ```
-{village militia with pitchforks, woodland rangers with longbows, village healers with herb pouches and flasks, town crossbowmen in red-brown tabards on a wall, town guardsmen with spears and shields, town swordsmen in chain mail, stone guardian golems at a gate, illusionists in violet robes conjuring lights, warrior monks in red capes with flaming fists, warrior monks in pale blue robes with frost on their staffs}, two or three figures, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
-```
-
-```
-{fierce monks with heavy maces, fire golems of molten rock, ice golems of blue crystal, fire mages hurling fireballs, ice mages raising walls of ice, bronze-armoured gunners with fire cannons, frost-armoured soldiers with ice lances, a wooden siege catapult with its crew, white and gold archmages casting a great spell, white and gold royal guardians with tower shields}, two or three figures, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+{nervous village farmers gripping pitchforks and a wood axe, gentle village healers carrying herb baskets and small flasks, lean woodsmen in worn green cloaks with hunting bows in hand}, two or three figures, humble untrained common folk, patched homespun clothes, makeshift gear, earnest nervous faces, muted earthy colours, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no plate armour, glowing eyes, magic aura
 ```
 
 Single prompts:
@@ -398,121 +399,163 @@ Single prompts:
 `unit-peasants.png`
 
 ```
-village militia with pitchforks, two or three figures, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
-```
-
-`unit-foresters.png`
-
-```
-woodland rangers with longbows, two or three figures, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+nervous village farmers gripping pitchforks and a wood axe, two or three figures, humble untrained common folk, patched homespun clothes, makeshift gear, earnest nervous faces, muted earthy colours, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no plate armour, glowing eyes, magic aura
 ```
 
 `unit-herbalists.png`
 
 ```
-village healers with herb pouches and flasks, two or three figures, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+gentle village healers carrying herb baskets and small flasks, two or three figures, humble untrained common folk, patched homespun clothes, makeshift gear, earnest nervous faces, muted earthy colours, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no plate armour, glowing eyes, magic aura
 ```
+
+`unit-foresters.png`
+
+```
+lean woodsmen in worn green cloaks with hunting bows in hand, two or three figures, humble untrained common folk, patched homespun clothes, makeshift gear, earnest nervous faces, muted earthy colours, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no plate armour, glowing eyes, magic aura
+```
+
+### Units: regular troops
+
+Aspect ratio 16:9. Save as `unit-NAME.png` (JPG and WebP also work).
+
+Level II, the second rung (5 to 7 Influence): trained soldiers and monks, solid and unremarkable.
+
+Batch prompt:
+
+```
+{town crossbowmen in red-brown tabards aiming crossbows from a wall, town guardsmen with spears held upright and plain shields, town swordsmen in chain mail with swords drawn, squat stone guardian golems with heavy fists standing at a gate, illusionists in violet robes conjuring small drifting lights, warrior monks in red capes with small flames around their raised fists, warrior monks in pale blue robes holding staffs rimed with frost, fierce monks with heavy maces held ready}, two or three figures, capable but ordinary, plain practical gear, steady and dependable, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+```
+
+Single prompts:
 
 `unit-utem-crossbowmen.png`
 
 ```
-town crossbowmen in red-brown tabards on a wall, two or three figures, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+town crossbowmen in red-brown tabards aiming crossbows from a wall, two or three figures, capable but ordinary, plain practical gear, steady and dependable, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `unit-utem-guardsmen.png`
 
 ```
-town guardsmen with spears and shields, two or three figures, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+town guardsmen with spears held upright and plain shields, two or three figures, capable but ordinary, plain practical gear, steady and dependable, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `unit-utem-swordsmen.png`
 
 ```
-town swordsmen in chain mail, two or three figures, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+town swordsmen in chain mail with swords drawn, two or three figures, capable but ordinary, plain practical gear, steady and dependable, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `unit-guardian-golems.png`
 
 ```
-stone guardian golems at a gate, two or three figures, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+squat stone guardian golems with heavy fists standing at a gate, two or three figures, capable but ordinary, plain practical gear, steady and dependable, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `unit-illusionists.png`
 
 ```
-illusionists in violet robes conjuring lights, two or three figures, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+illusionists in violet robes conjuring small drifting lights, two or three figures, capable but ordinary, plain practical gear, steady and dependable, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `unit-red-cape-monks.png`
 
 ```
-warrior monks in red capes with flaming fists, two or three figures, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+warrior monks in red capes with small flames around their raised fists, two or three figures, capable but ordinary, plain practical gear, steady and dependable, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `unit-northern-monks.png`
 
 ```
-warrior monks in pale blue robes with frost on their staffs, two or three figures, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+warrior monks in pale blue robes holding staffs rimed with frost, two or three figures, capable but ordinary, plain practical gear, steady and dependable, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `unit-savage-monks.png`
 
 ```
-fierce monks with heavy maces, two or three figures, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+fierce monks with heavy maces held ready, two or three figures, capable but ordinary, plain practical gear, steady and dependable, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
+
+### Units: elite troops
+
+Aspect ratio 16:9. Save as `unit-NAME.png` (JPG and WebP also work).
+
+Level III, the third rung (8 to 9 Influence): the first Elite Units, clearly a class above the regulars.
+
+Batch prompt:
+
+```
+{towering fire golems of molten rock with blazing fists raised, towering ice golems of blue crystal with jagged fists raised, battle mages in red hurling great fireballs from their staffs, battle mages in blue raising their staffs to throw up walls of ice, bronze-armoured gunners levelling heavy fire cannons, frost-armoured soldiers with great ice lances lowered to charge, a great wooden siege catapult loaded with a burning stone and its crew}, two or three figures, elite veterans, imposing and battle-hardened, fine heavy gear, formidable, striking light, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+```
+
+Single prompts:
 
 `unit-fire-golems.png`
 
 ```
-fire golems of molten rock, two or three figures, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+towering fire golems of molten rock with blazing fists raised, two or three figures, elite veterans, imposing and battle-hardened, fine heavy gear, formidable, striking light, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `unit-ice-golems.png`
 
 ```
-ice golems of blue crystal, two or three figures, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+towering ice golems of blue crystal with jagged fists raised, two or three figures, elite veterans, imposing and battle-hardened, fine heavy gear, formidable, striking light, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `unit-fire-mages.png`
 
 ```
-fire mages hurling fireballs, two or three figures, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+battle mages in red hurling great fireballs from their staffs, two or three figures, elite veterans, imposing and battle-hardened, fine heavy gear, formidable, striking light, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `unit-ice-mages.png`
 
 ```
-ice mages raising walls of ice, two or three figures, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+battle mages in blue raising their staffs to throw up walls of ice, two or three figures, elite veterans, imposing and battle-hardened, fine heavy gear, formidable, striking light, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `unit-amotep-gunners.png`
 
 ```
-bronze-armoured gunners with fire cannons, two or three figures, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+bronze-armoured gunners levelling heavy fire cannons, two or three figures, elite veterans, imposing and battle-hardened, fine heavy gear, formidable, striking light, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `unit-amotep-freezers.png`
 
 ```
-frost-armoured soldiers with ice lances, two or three figures, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+frost-armoured soldiers with great ice lances lowered to charge, two or three figures, elite veterans, imposing and battle-hardened, fine heavy gear, formidable, striking light, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `unit-catapults.png`
 
 ```
-a wooden siege catapult with its crew, two or three figures, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+a great wooden siege catapult loaded with a burning stone and its crew, two or three figures, elite veterans, imposing and battle-hardened, fine heavy gear, formidable, striking light, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
+
+### Units: Altem champions
+
+Aspect ratio 16:9. Save as `unit-NAME.png` (JPG and WebP also work).
+
+Level IV, the top rung (12 and 11 Influence): found only in cities. Nothing a hero can recruit should look grander.
+
+Batch prompt:
+
+```
+{archmages in white and gold robes raising their staffs to cast one vast spell together, royal guardians in white and gold plate with tower shields locked and greatswords raised}, two or three figures, the finest champions of the empire, towering and immaculate, ornate and gleaming, radiating power, brilliant light, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+```
+
+Single prompts:
 
 `unit-altem-mages.png`
 
 ```
-white and gold archmages casting a great spell, two or three figures, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+archmages in white and gold robes raising their staffs to cast one vast spell together, two or three figures, the finest champions of the empire, towering and immaculate, ornate and gleaming, radiating power, brilliant light, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 `unit-altem-guardians.png`
 
 ```
-white and gold royal guardians with tower shields, two or three figures, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
+royal guardians in white and gold plate with tower shields locked and greatswords raised, two or three figures, the finest champions of the empire, towering and immaculate, ornate and gleaming, radiating power, brilliant light, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
 ### Basic and hero cards

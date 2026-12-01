@@ -147,8 +147,8 @@ const keyOf = new Map();
 DATA.parts.forEach((part) => part.sections.forEach((sec) => sec.items.forEach(([file, prompt]) => keyOf.set(file, `${file}#${hash(prompt)}`))));
 let done = new Set();
 try {
-  // Marks saved before prompts carried a wording: keep them, except the enemies, whose prompts were rewritten then.
-  done = new Set(JSON.parse(store.get('mw-prompts-copied', '[]')).map((k) => (k.includes('#') ? k : k.startsWith('enemy-') ? '' : keyOf.get(k) ?? '')).filter(Boolean));
+  // Marks saved before prompts carried a wording: keep them, except the enemies and Units, whose prompts were rewritten then.
+  done = new Set(JSON.parse(store.get('mw-prompts-copied', '[]')).map((k) => (k.includes('#') ? k : /^(enemy|unit)-/.test(k) ? '' : keyOf.get(k) ?? '')).filter(Boolean));
 } catch { done = new Set(); }
 const saveDone = () => store.set('mw-prompts-copied', JSON.stringify([...done]));
 const has = (file) => done.has(keyOf.get(file));
