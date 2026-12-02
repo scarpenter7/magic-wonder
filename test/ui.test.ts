@@ -287,6 +287,22 @@ describe('UI', () => {
     expect(document.querySelector('.credits')!.textContent).toContain('Wesnoth');
     expect(snapshot()).toEqual(later);
     expect(localStorage.getItem('mw-visuals')).toBe('wesnoth');
+
+    // The Midjourney look lays its own ground across the map: one soft-edged patch for every space, each filled
+    // from a picture that repeats in map coordinates, lowest terrain first, and no space cut out on its own.
+    choose('midjourney');
+    const patches = [...document.querySelectorAll<SVGElement>('#map [data-key^="hex-"] rect[fill^="url(#gp-g-midjourney-"]')];
+    expect(patches.length).toBe(later.spaces);
+    expect(patches.every((r) => r.parentElement!.getAttribute('mask')!.startsWith('url(#m-soft-'))).toBe(true);
+    const terrainOf = (r: SVGElement) => r.getAttribute('fill')!.split('-')[3];
+    const order = ['lake', 'swamp', 'plains', 'desert', 'wasteland', 'hills', 'forest', 'mountain'];
+    const laid = patches.map((r) => order.indexOf(terrainOf(r)));
+    expect(laid).toEqual([...laid].sort((a, b) => a - b));
+    // Its sites and trees are cut-outs standing on that ground.
+    expect(document.querySelectorAll('#map use[href^="#a-t-midjourney-site-"]').length).toBeGreaterThan(0);
+    expect(document.querySelectorAll('#map use[href^="#a-t-midjourney-prop-"]').length).toBeGreaterThan(0);
+    expect(snapshot()).toEqual(later);
+    choose('wesnoth');
   });
 
   it('has a tutorial whose every step can be taken, in the rules and on the screen', async () => {

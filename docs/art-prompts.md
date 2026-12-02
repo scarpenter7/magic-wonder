@@ -27,7 +27,7 @@ Style line: `hand-painted fantasy storybook illustration, rich oil-paint texture
 
 ## What is in this list
 
-Every component of the game, in five parts. Only Part 1 changes what you see today.
+Every component of the game, in five parts. Parts 1 and 2 change what you see today.
 
 | Part | Section | Pictures | Shape | File names |
 | --- | --- | --- | --- | --- |
@@ -1179,15 +1179,15 @@ a silver longsword with a golden hilt shaped like a pair of scales held upright 
 a leather tome with a glowing eye on its cover held in two hands, true to size, close view, medieval fantasy world, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
-## Part 2: the map, being rebuilt
+## Part 2: the map
 
-The map is changing so that terrain joins without seams and sites stand on the ground instead of covering it. These prompts are written for that. The game does not draw the map the new way yet, so make only `terrain-plains` and `site-village` for now: they are tried in the test (`scripts/art/map_preview.py`) before the rest are made.
+The map is put together from parts: ground for each terrain that repeats without a seam and melts into its neighbours, and sites and terrain features that stand on it as cut-outs. Make several of each terrain and feature and number them (`terrain-plains-1`, `-2`, `-3`): the map mixes them. The game shows them as soon as the build has run.
 
 ### Terrain
 
 Aspect ratio 1:1. Save as `terrain-NAME.png` (JPG and WebP also work).
 
-Ground only: the trees, peaks and hillocks are separate pictures (next section) set on top. `--tile` asks Midjourney for a picture whose edges meet; if your version refuses it, delete it and the build will make the picture repeat.
+Ground only: the trees, peaks and hillocks are separate pictures (next section) set on top. `--tile` asks Midjourney for a picture whose edges meet. Save two or three of each as `terrain-plains-1`, `terrain-plains-2` and so on; pictures of one terrain should be close in colour.
 
 Batch prompt:
 

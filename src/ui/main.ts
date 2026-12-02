@@ -4,7 +4,7 @@ import { artDefs, crystalSvg, dieSvg, effectIcon, enemyToken, hexArt, iconSvg, m
 import { cardFace, enemyCard, skillTip, unitFace, unitNotes } from './cards';
 import { heroPiece, heroPortrait, heroStanding } from './figures';
 import { CITY_INFO, GROUP_INFO, GROUP_NAME, SITE_INFO, TERRAIN_INFO, kw } from './glossary';
-import { growthArt, siteFillsSpace } from './painted';
+import { groundRank, growthArt, seamless, siteFillsSpace, softGround } from './painted';
 import { THEMES, applyTheme, setTheme, theme } from './theme';
 import { TUTORIAL, tutorialGame } from './tutorial';
 import { guideSource } from './guide';
@@ -525,8 +525,13 @@ function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead: numbe
     });
   }
   // Terrain first, then outlines, then everything standing on the land, so nothing is hidden by a neighbouring space.
-  for (const h of hexes) {
+  // Seamless ground is laid lowest terrain first, each patch reaching softly past its space and carrying its own share of the night.
+  for (const h of [...hexes].sort((a, b) => groundRank(a.terrain, a.q, a.r) - groundRank(b.terrain, b.q, b.r))) {
     const [x, y] = px(h.q, h.r);
+    if (seamless(h.terrain)) {
+      out += `<g class="in" data-key="hex-${h.q},${h.r}">${softGround(h.terrain, h.q, h.r, x, y, night ? 'fill="#0a1440" opacity=".34"' : '')}</g>`;
+      continue;
+    }
     out += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><g class="in" data-key="hex-${h.q},${h.r}">${h.site && siteFillsSpace(h.site) ? '' : hexArt(h.terrain, h.q, h.r)}${night ? `<polygon points="${corners(0, 0)}" fill="#0a1440" opacity=".34"/>` : ''}</g></g>`;
   }
   const about = new Map<string, string>();

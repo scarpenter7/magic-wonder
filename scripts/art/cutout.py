@@ -52,6 +52,18 @@ def cutout(im, reach=96, grain=14, guard=True, trim=True):
     seen = subject(im) if guard else None
     if seen is not None:
         alpha = np.where(ndimage.binary_erosion(seen > 0.5, iterations=2), 1.0, alpha)
+    # Backdrop shut in by the object (between branches, through an arch) is not joined to the edge. Such a patch is
+    # cleared when the neural model calls it backdrop or, without the model, when it is perfectly flat; snow and
+    # white stone, which are part of the object, are shaded and are kept.
+    away = np.abs(rgb - back).max(axis=2)
+    pockets, count = ndimage.label((away < grain + 6) & ~outside)
+    if count:
+        ids = np.arange(1, count + 1)
+        area = ndimage.sum(np.ones_like(away), pockets, ids)
+        empty = (ndimage.mean(seen, pockets, ids) < 0.5) if seen is not None else (ndimage.standard_deviation(away, pockets, ids) < 2.5)
+        clear = np.isin(pockets, ids[(area >= 30) & empty])
+        clear = ndimage.binary_dilation(clear, iterations=2) & (away < reach) & (alpha >= 1 if seen is None else True)
+        alpha = np.where(clear, np.minimum(alpha, veil), alpha)
     thin = (alpha > 0) & (alpha < 1)
     colour = np.where(thin[..., None], back + (rgb - back) / alpha.clip(0.02, None)[..., None], rgb).clip(0, 255)
 

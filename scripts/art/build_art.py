@@ -18,15 +18,19 @@ under art/ (art/midjourney/, say; its name appears in the game's Visuals menu), 
 after what they show, and run this script again. Anything the folder lacks keeps its picture from here:
     hero-Arythea.png   enemy-prowlers.png     square; a figure from the waist up, head near the top
     card-rage.png      unit-peasants.png      wide (16:9); the whole picture is shown on the card
-    terrain-plains.png (or -1, -2 ... for variety)   square, seen from above; it is cut to the space's shape
-    site-village.png                                  square; a building or landmark on a plain background
+    terrain-plains-1.png (-2, -3 ... for variety)    square ground seen from above, whose edges meet when it repeats;
+                                                     it runs on across neighbouring spaces and melts into other terrain
+    prop-forest-1.png (-2, -3 ...)                   what grows or rises on that terrain: trees, peaks, hillocks, reeds
+    site-village.png                                 a building or landmark
+  Sites and props stand on the ground as cut-outs. Give them a see-through background, or paint them alone on plain
+  white and the build lifts them off it (cutout.py; that needs numpy and scipy, and rembg if it is installed).
 PNG, JPG and WebP all work. docs/art-prompts.md lists every name.
 A hero's or enemy's round token shows the top middle of its picture. Where the face is elsewhere, name the spot in a
 faces.json in the folder: {"enemy-minotaur": [0.66, 0.42, 0.48]} is the centre across, the centre down, and the size,
 each as a part of the picture.
 """
-import base64, colorsys, glob, io, json, os, re, sys
-from PIL import Image
+import base64, colorsys, glob, io, json, math, os, random, re, sys
+from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = (sys.argv[1].rstrip('/') + '/') if len(sys.argv) > 1 else None
 FLAT = (sys.argv[2].rstrip('/') + '/') if len(sys.argv) > 2 else None
@@ -117,6 +121,58 @@ SITES = {
 # Cards the game cannot play yet. They have no Wesnoth picture; one of your own is taken in now, so it shows the day the card arrives.
 AWAITED = ('mana-meltdown', 'mana-claim', 'mind-read', 'energy-flow')
 
+# Your own map pictures. A ground picture covers GROUND_SPAN map units each way before it repeats (a space is 72 across).
+# Sites and props are sized by their width in map units; none may rise more than TALLEST.
+GROUND_SPAN = 216
+SITE_WIDTH = {'city-red': 86, 'city-blue': 86, 'city-green': 86, 'city-white': 86, 'keep': 70, 'monastery': 68, 'monastery-burned': 68, 'village': 66, 'village2': 66, 'village3': 66,
+              'portal': 62, 'glade': 60, 'ruins': 58, 'mine': 56, 'den': 56, 'dungeon': 56, 'tomb': 54, 'spawningGrounds': 54, 'mageTower': 40}
+PROP_WIDTH = {'forest': 44, 'mountain': 74, 'hills': 58, 'swamp': 40, 'wasteland': 46, 'desert': 56}
+TALLEST = 84
+SITE_HEIGHT = {'mageTower': 74}   # a thin tower is sized by its height, or it would cover the space behind it
+
+
+def lift(im, name):
+    """A site or prop painted on a plain backdrop, lifted off it. One that already has a see-through background is left alone."""
+    if not opaque(im): return im
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from cutout import cutout
+    except ImportError as e:
+        sys.exit(f'{name} has no see-through background, and lifting it off its backdrop needs numpy and scipy ({e}).')
+    return cutout(im)
+
+
+def fitted(im, width, tallest=TALLEST):
+    """Scale a cut-out to a width in map units (drawn at twice that many pixels), no taller than `tallest`."""
+    box = im.getchannel('A').point(lambda v: 255 if v > 24 else 0).getbbox()
+    if box: im = im.crop(box)
+    k = min(width * 2 / im.width, tallest * 2 / im.height)
+    return im.resize((max(2, round(im.width * k)), max(2, round(im.height * k))), Image.LANCZOS)
+
+
+def soft_edges(count=4):
+    """
+    Masks that give a space's ground a soft, wandering edge: white over the whole space and fading out a little way
+    beyond it. Ground is painted 96 units square around each 72-unit space, so every terrain spills softly onto
+    the ones beneath it and no hard hexagon shows.
+    """
+    rng = random.Random(7)
+    for n in range(count):
+        size, half = 384, 192                                  # four pixels to a map unit, then halved
+        m = Image.new('L', (size, size), 0)
+        bumps = [(rng.uniform(1.5, 5.5), rng.uniform(0, math.tau), f) for f in (2, 3, 5, 7, 11)]
+        pts = []
+        for i in range(360):
+            a = math.tau * i / 360
+            # how far the outline of a flat-topped space, 36 units from centre to corner and to its flat sides, lies in this direction
+            edge = min(36 / max(abs(math.sin(a)), 1e-6), 36 / max(abs(math.cos(a)) + abs(math.sin(a)) / 2, 1e-6))
+            reach = edge + 5 + sum(h * (0.5 + 0.5 * math.sin(f * a + ph)) for h, ph, f in bumps) / 3
+            pts.append((half + math.cos(a) * reach * 4, half + math.sin(a) * reach * 4))
+        ImageDraw.Draw(m).polygon(pts, fill=255)
+        m = m.filter(ImageFilter.GaussianBlur(9)).resize((192, 192), Image.LANCZOS)
+        buf = io.BytesIO(); m.save(buf, 'PNG', optimize=True)
+        art[f'm-soft-{n}'] = ('data:image/png;base64,' + base64.b64encode(buf.getvalue()).decode(), 96, 96)
+
 
 def find(rel):
     if ROOT is None: raise FileNotFoundError(f'{rel}: not among the pictures already built; run again with the Wesnoth images folder')
@@ -174,7 +230,7 @@ def face_box(rel, im):
 art = {}
 if ROOT is None:
     # Keep every picture already built, except those of your own sets, which are made again below.
-    mine = tuple(f'{kind}-{d}-' for d in (os.listdir(ARTDIR) if os.path.isdir(ARTDIR) else []) if os.path.isdir(os.path.join(ARTDIR, d)) for kind in 'cpft')
+    mine = tuple(f'{kind}-{d}-' for d in (os.listdir(ARTDIR) if os.path.isdir(ARTDIR) else []) if os.path.isdir(os.path.join(ARTDIR, d)) for kind in 'cpftg')
     for k, d, w, h in re.findall(r'^  "([^"]+)": \["([^"]+)", (\d+), (\d+)\],$', open(OUT).read(), re.M):
         if not k.startswith(mine): art[k] = (d, int(w), int(h))
 key = lambda rel: rel.replace('/', '-').replace('+', '_').replace('.', '_')
@@ -279,36 +335,41 @@ def make_set(folder):
                 pic[group][name] = portrait(rel, 320 if group == 'hero' else 256)
                 if group in ('hero', 'enemy'): face(rel)
 
-    terrain, overlay = {}, {}
+    own = lambda pattern: sorted(p for ext in IMAGES for p in glob.glob(os.path.join(ARTDIR, folder, f'{pattern}.{ext}'))) if folder else []
+    terrain, overlay, ground, stand = {}, {}, {}, []
     for name, rels in TERRAIN.items():
-        mine = sorted(p for ext in IMAGES for p in glob.glob(os.path.join(ARTDIR, folder, f'terrain-{name}*.{ext}'))) if folder else []
-        if mine:
-            # Your own ground is cut to the shape of a space, and nothing is planted on top of it.
-            terrain[name] = []
-            for path in mine:
-                im = cover(Image.open(path).convert('RGBA'), 144, 144)
-                im.putalpha(space_shape())
-                k = f't-{folder}-{name}-{len(terrain[name])}'
-                art[k] = (uri(im, 86), 72, 72)
-                terrain[name].append(k)
-        else:
-            terrain[name] = [tile(r) for r in rels]
-            if name in OVERLAY: overlay[name] = [tile(r) if r else '' for r in OVERLAY[name]]
+        terrain[name] = [tile(r) for r in rels]
+        if name in OVERLAY: overlay[name] = [tile(r) if r else '' for r in OVERLAY[name]]
+        mine = own(f'terrain-{name}*')
+        if not mine: continue
+        # Your own ground repeats without a seam and runs on across spaces; several pictures of one terrain are mixed.
+        ground[name] = []
+        for path in mine:
+            k = f'g-{folder}-{name}-{len(ground[name])}'
+            art[k] = (uri(Image.open(path).convert('RGB').resize((512, 512), Image.LANCZOS), 80), GROUND_SPAN, GROUND_SPAN)
+            ground[name].append(k)
+        # What grows on your ground is yours too: the props you made for this terrain, or nothing.
+        overlay.pop(name, None)
+        for path in own(f'prop-{name}*'):
+            im = fitted(lift(Image.open(path).convert('RGBA'), os.path.basename(path)), PROP_WIDTH.get(name, 48))
+            k = f't-{folder}-prop-{name}-{len(overlay.get(name, []))}'
+            art[k] = (uri(im, 86), im.width / 2, im.height / 2)
+            overlay.setdefault(name, []).append(k); stand.append(k)
 
     sites = {name: tile(*v) if isinstance(v, tuple) else tile(v) for name, v in SITES.items()}
+    mine = set()
     for name in list(sites):
         im = custom(folder, f'site-{name}')
         if im is None: continue
-        # A picture with its own background becomes a whole space, cut to shape; a cut-out stands on the ground as it is.
-        if opaque(im):
-            im = cover(im, 144, 144)
-            im.putalpha(space_shape())
-        else:
-            im.thumbnail((192, 192), Image.LANCZOS)
-        art[f't-{folder}-site-{name}'] = (uri(im, 86), im.width // 2, im.height // 2)
+        # A site stands on the ground as a cut-out, so the same village serves plains, swamp and desert alike.
+        im = fitted(lift(im, f'site-{name}'), SITE_WIDTH.get(name, 60), SITE_HEIGHT.get(name, TALLEST))
+        art[f't-{folder}-site-{name}'] = (uri(im, 88), im.width / 2, im.height / 2)
         sites[name] = f't-{folder}-site-{name}'
-    if custom(folder, 'site-village') is not None: sites['village2'] = sites['village3'] = sites['village']
-    return {'pic': pic, 'terrain': terrain, 'overlay': overlay, 'sites': sites, 'flat': flat}
+        stand.append(sites[name]); mine.add(name)
+    for extra in ('village2', 'village3'):
+        if 'village' in mine and extra not in mine: sites[extra] = sites['village']
+    if ground: soft_edges()
+    return {'pic': pic, 'terrain': terrain, 'overlay': overlay, 'sites': sites, 'flat': flat, 'ground': ground, 'stand': stand}
 
 
 # The Wesnoth set always; then one more for each folder under art/ that holds pictures.
@@ -326,10 +387,12 @@ with open(OUT, 'w') as f:
     f.write('/** One set of visuals: which picture shows each thing. */\n')
     f.write('export interface ArtSet {\n  name: string;\n  /** The picture for each hero, Unit, enemy and card. */\n  pic: Record<string, Record<string, string>>;\n')
     f.write('  terrain: Record<string, string[]>;\n  overlay: Record<string, string[]>;\n  sites: Record<string, string>;\n')
-    f.write('  /** Pictures that fill their frame, with no see-through background. */\n  flat: string[];\n}\n\n')
+    f.write('  /** Pictures that fill their frame, with no see-through background. */\n  flat: string[];\n')
+    f.write('  /** Terrains painted as one ground that repeats without a seam and runs on across spaces: its pictures. */\n  ground: Record<string, string[]>;\n')
+    f.write('  /** Cut-out sites and props, which stand on the ground from their base. */\n  stand: string[];\n}\n\n')
     f.write('export const SETS: Record<string, ArtSet> = {\n')
     for name, data in sets.items():
-        f.write(f'  "{name}": {{ name: {js(data["name"])}, pic: {js(data["pic"])},\n    terrain: {js(data["terrain"])},\n    overlay: {js(data["overlay"])},\n    sites: {js(data["sites"])},\n    flat: {js(data["flat"])} }},\n')
+        f.write(f'  "{name}": {{ name: {js(data["name"])}, pic: {js(data["pic"])},\n    terrain: {js(data["terrain"])},\n    overlay: {js(data["overlay"])},\n    sites: {js(data["sites"])},\n    flat: {js(data["flat"])},\n    ground: {js(data["ground"])},\n    stand: {js(data["stand"])} }},\n')
     f.write('};\n\n')
     f.write('/** Every picture: [data, width, height]. */\n')
     f.write('export const ART: Record<string, [string, number, number]> = {\n')

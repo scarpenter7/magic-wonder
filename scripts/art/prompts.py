@@ -184,7 +184,7 @@ MAP = [
         'wasteland': 'cracked barren earth', 'desert': 'rippled sand', 'swamp': 'murky green water with duckweed and mud',
         'lake': 'blue lake water with ripples', 'mountain': 'bare grey rock and scree with patches of snow',
     }, 'Ground only: the trees, peaks and hillocks are separate pictures (next section) set on top. `--tile` asks Midjourney for a picture whose '
-       'edges meet; if your version refuses it, delete it and the build will make the picture repeat.',
+       'edges meet. Save two or three of each as `terrain-plains-1`, `terrain-plains-2` and so on; pictures of one terrain should be close in colour.',
        '--tile --no horizon, sky, shadows, trees, buildings, people'),
     ('Terrain features', 'prop', '1:1', ALONE.format('{}', 'terrain feature'), {
         'forest-1': 'a clump of pine trees', 'forest-2': 'a clump of oak trees', 'forest-3': 'a clump of pines and oaks',
@@ -396,10 +396,10 @@ OPTIONAL = [(f"{hero}'s Skills", 'skill', '1:1', SKILL_FRAME, {skill_id(hero, n)
 PARTS = [
     ('Part 1: ready now', READY,
      'The game shows each of these as soon as its file is in your folder and the build has run.'),
-    ('Part 2: the map, being rebuilt', MAP,
-     'The map is changing so that terrain joins without seams and sites stand on the ground instead of covering it. These prompts are written for '
-     'that. The game does not draw the map the new way yet, so make only `terrain-plains` and `site-village` for now: they are tried in the test '
-     '(`scripts/art/map_preview.py`) before the rest are made.'),
+    ('Part 2: the map', MAP,
+     'The map is put together from parts: ground for each terrain that repeats without a seam and melts into its neighbours, and sites and terrain '
+     'features that stand on it as cut-outs. Make several of each terrain and feature and number them (`terrain-plains-1`, `-2`, `-3`): the map mixes them. '
+     'The game shows them as soon as the build has run.'),
     ('Part 3: cards not yet in play', LATER,
      'These cards are in the board game\'s box but cannot be played in the game yet, so nothing shows them. '
      'The names follow the same pattern as the other cards; each picture needs its name added to `scripts/art/build_art.py` when its card arrives.'),
@@ -433,7 +433,7 @@ out = ['# Art prompts', '',
        '`--no text, letters, frame, border` to the end of that prompt and run it again.', '',
        f'Style line: `{STYLE}`', '',
        '## What is in this list', '',
-       'Every component of the game, in five parts. Only Part 1 changes what you see today.', '',
+       'Every component of the game, in five parts. Parts 1 and 2 change what you see today.', '',
        '| Part | Section | Pictures | Shape | File names |', '| --- | --- | --- | --- | --- |']
 count = lambda sections: sum(len(s[4]) for s in sections)
 for title, sections, _ in PARTS:
@@ -448,7 +448,7 @@ out += ['', ', '.join(f'{count(s)} in {t.split(":")[0].lower()}' for t, s, _ in 
         'numbers on tokens and cards, card frames, the Fame, level and Reputation counters, and the effects that play when something',
         'happens. These need to stay crisp at small sizes and to match each other exactly, which generated pictures do not do well.', '']
 
-STATUS = ['now', 'map', 'card', 'place', 'optional']
+STATUS = ['now', 'now', 'card', 'place', 'optional']
 # Midjourney lights most fantasy scenes with flames unless told otherwise. Every prompt rules fire out,
 # except these, where fire is what the picture is of.
 NO_FIRE = ['fire', 'flames', 'embers', 'torches']
