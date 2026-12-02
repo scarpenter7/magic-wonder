@@ -1813,12 +1813,12 @@ heraldic shield emblem showing a pair of antlers wreathed in moss-green leaves, 
 
 Aspect ratio 5:7. Save as `back-NAME.png` (JPG and WebP also work).
 
-For decks, offers that are still face down, and the cards other players hold. Each deck is told apart by its colour and its emblem. The design is kept between bare and gilded: a medallion, a border and a faint pattern, printed rather than sculpted. To turn it up or down, change the number after `--stylize` (25 was bare, the shared prompts run at Midjourney's default) before touching the words. This page leaves your style reference off these.
+For decks, offers that are still face down, and the cards other players hold. Each deck is told apart by its colour and its emblem. The design is kept between bare and gilded: a medallion ringed with runes, a border and a faint pattern, painted rather than sculpted. To turn it up or down, change the number after `--stylize` (25 was bare leather, 60 with `--raw` looked like a printed book cover) before touching the words. This page leaves your style reference off these.
 
 Batch prompt:
 
 ```
-back of a playing card, {brown leather with a crossed sword and quill emblem, dark green leather with a star emblem, violet cloth with an open eye emblem, dark red cloth with a chalice emblem, grey cloth with a shield emblem, dark blue cloth with a crowned shield emblem, sky blue cloth with a sun emblem, midnight blue cloth with a crescent moon emblem}, the emblem large inside a round medallion in the centre, a double-line border with a small flourish in each corner, a faint repeating pattern across the ground, printed in cream and gold ink, symmetrical, flat, seen straight on, the card fills the whole frame edge to edge, hand-painted, muted colours, soft even light --ar 5:7 --raw --stylize 60 --no filigree, gems, jewels, metalwork, sculpted relief, glow, table, wood, background, fire, flames, embers, torches
+painted fantasy card back, {brown leather with a crossed sword and quill emblem, dark green leather with a star emblem, violet cloth with an open eye emblem, dark red cloth with a chalice emblem, grey cloth with a shield emblem, dark blue cloth with a crowned shield emblem, sky blue cloth with a sun emblem, midnight blue cloth with a crescent moon emblem}, the emblem large and faintly glowing inside a round medallion ringed with small runes in the centre, a double-line border with a small flourish in each corner, a faint repeating pattern across the ground, painted in cream and gold, symmetrical, flat, seen straight on, the card fills the whole frame edge to edge, hand-painted fantasy illustration, visible brushwork, rich colour, soft even light --ar 5:7 --stylize 100 --no filigree, gems, jewels, metalwork, sculpted relief, photograph, book cover, table, wood, background, margin, fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -1826,49 +1826,49 @@ Single prompts:
 `back-deed.png`
 
 ```
-back of a playing card, brown leather with a crossed sword and quill emblem, the emblem large inside a round medallion in the centre, a double-line border with a small flourish in each corner, a faint repeating pattern across the ground, printed in cream and gold ink, symmetrical, flat, seen straight on, the card fills the whole frame edge to edge, hand-painted, muted colours, soft even light --ar 5:7 --raw --stylize 60 --no filigree, gems, jewels, metalwork, sculpted relief, glow, table, wood, background, fire, flames, embers, torches
+painted fantasy card back, brown leather with a crossed sword and quill emblem, the emblem large and faintly glowing inside a round medallion ringed with small runes in the centre, a double-line border with a small flourish in each corner, a faint repeating pattern across the ground, painted in cream and gold, symmetrical, flat, seen straight on, the card fills the whole frame edge to edge, hand-painted fantasy illustration, visible brushwork, rich colour, soft even light --ar 5:7 --stylize 100 --no filigree, gems, jewels, metalwork, sculpted relief, photograph, book cover, table, wood, background, margin, fire, flames, embers, torches
 ```
 
 `back-advanced.png`
 
 ```
-back of a playing card, dark green leather with a star emblem, the emblem large inside a round medallion in the centre, a double-line border with a small flourish in each corner, a faint repeating pattern across the ground, printed in cream and gold ink, symmetrical, flat, seen straight on, the card fills the whole frame edge to edge, hand-painted, muted colours, soft even light --ar 5:7 --raw --stylize 60 --no filigree, gems, jewels, metalwork, sculpted relief, glow, table, wood, background, fire, flames, embers, torches
+painted fantasy card back, dark green leather with a star emblem, the emblem large and faintly glowing inside a round medallion ringed with small runes in the centre, a double-line border with a small flourish in each corner, a faint repeating pattern across the ground, painted in cream and gold, symmetrical, flat, seen straight on, the card fills the whole frame edge to edge, hand-painted fantasy illustration, visible brushwork, rich colour, soft even light --ar 5:7 --stylize 100 --no filigree, gems, jewels, metalwork, sculpted relief, photograph, book cover, table, wood, background, margin, fire, flames, embers, torches
 ```
 
 `back-spell.png`
 
 ```
-back of a playing card, violet cloth with an open eye emblem, the emblem large inside a round medallion in the centre, a double-line border with a small flourish in each corner, a faint repeating pattern across the ground, printed in cream and gold ink, symmetrical, flat, seen straight on, the card fills the whole frame edge to edge, hand-painted, muted colours, soft even light --ar 5:7 --raw --stylize 60 --no filigree, gems, jewels, metalwork, sculpted relief, glow, table, wood, background, fire, flames, embers, torches
+painted fantasy card back, violet cloth with an open eye emblem, the emblem large and faintly glowing inside a round medallion ringed with small runes in the centre, a double-line border with a small flourish in each corner, a faint repeating pattern across the ground, painted in cream and gold, symmetrical, flat, seen straight on, the card fills the whole frame edge to edge, hand-painted fantasy illustration, visible brushwork, rich colour, soft even light --ar 5:7 --stylize 100 --no filigree, gems, jewels, metalwork, sculpted relief, photograph, book cover, table, wood, background, margin, fire, flames, embers, torches
 ```
 
 `back-artifact.png`
 
 ```
-back of a playing card, dark red cloth with a chalice emblem, the emblem large inside a round medallion in the centre, a double-line border with a small flourish in each corner, a faint repeating pattern across the ground, printed in cream and gold ink, symmetrical, flat, seen straight on, the card fills the whole frame edge to edge, hand-painted, muted colours, soft even light --ar 5:7 --raw --stylize 60 --no filigree, gems, jewels, metalwork, sculpted relief, glow, table, wood, background, fire, flames, embers, torches
+painted fantasy card back, dark red cloth with a chalice emblem, the emblem large and faintly glowing inside a round medallion ringed with small runes in the centre, a double-line border with a small flourish in each corner, a faint repeating pattern across the ground, painted in cream and gold, symmetrical, flat, seen straight on, the card fills the whole frame edge to edge, hand-painted fantasy illustration, visible brushwork, rich colour, soft even light --ar 5:7 --stylize 100 --no filigree, gems, jewels, metalwork, sculpted relief, photograph, book cover, table, wood, background, margin, fire, flames, embers, torches
 ```
 
 `back-unit-regular.png`
 
 ```
-back of a playing card, grey cloth with a shield emblem, the emblem large inside a round medallion in the centre, a double-line border with a small flourish in each corner, a faint repeating pattern across the ground, printed in cream and gold ink, symmetrical, flat, seen straight on, the card fills the whole frame edge to edge, hand-painted, muted colours, soft even light --ar 5:7 --raw --stylize 60 --no filigree, gems, jewels, metalwork, sculpted relief, glow, table, wood, background, fire, flames, embers, torches
+painted fantasy card back, grey cloth with a shield emblem, the emblem large and faintly glowing inside a round medallion ringed with small runes in the centre, a double-line border with a small flourish in each corner, a faint repeating pattern across the ground, painted in cream and gold, symmetrical, flat, seen straight on, the card fills the whole frame edge to edge, hand-painted fantasy illustration, visible brushwork, rich colour, soft even light --ar 5:7 --stylize 100 --no filigree, gems, jewels, metalwork, sculpted relief, photograph, book cover, table, wood, background, margin, fire, flames, embers, torches
 ```
 
 `back-unit-elite.png`
 
 ```
-back of a playing card, dark blue cloth with a crowned shield emblem, the emblem large inside a round medallion in the centre, a double-line border with a small flourish in each corner, a faint repeating pattern across the ground, printed in cream and gold ink, symmetrical, flat, seen straight on, the card fills the whole frame edge to edge, hand-painted, muted colours, soft even light --ar 5:7 --raw --stylize 60 --no filigree, gems, jewels, metalwork, sculpted relief, glow, table, wood, background, fire, flames, embers, torches
+painted fantasy card back, dark blue cloth with a crowned shield emblem, the emblem large and faintly glowing inside a round medallion ringed with small runes in the centre, a double-line border with a small flourish in each corner, a faint repeating pattern across the ground, painted in cream and gold, symmetrical, flat, seen straight on, the card fills the whole frame edge to edge, hand-painted fantasy illustration, visible brushwork, rich colour, soft even light --ar 5:7 --stylize 100 --no filigree, gems, jewels, metalwork, sculpted relief, photograph, book cover, table, wood, background, margin, fire, flames, embers, torches
 ```
 
 `back-tactic-day.png`
 
 ```
-back of a playing card, sky blue cloth with a sun emblem, the emblem large inside a round medallion in the centre, a double-line border with a small flourish in each corner, a faint repeating pattern across the ground, printed in cream and gold ink, symmetrical, flat, seen straight on, the card fills the whole frame edge to edge, hand-painted, muted colours, soft even light --ar 5:7 --raw --stylize 60 --no filigree, gems, jewels, metalwork, sculpted relief, glow, table, wood, background, fire, flames, embers, torches
+painted fantasy card back, sky blue cloth with a sun emblem, the emblem large and faintly glowing inside a round medallion ringed with small runes in the centre, a double-line border with a small flourish in each corner, a faint repeating pattern across the ground, painted in cream and gold, symmetrical, flat, seen straight on, the card fills the whole frame edge to edge, hand-painted fantasy illustration, visible brushwork, rich colour, soft even light --ar 5:7 --stylize 100 --no filigree, gems, jewels, metalwork, sculpted relief, photograph, book cover, table, wood, background, margin, fire, flames, embers, torches
 ```
 
 `back-tactic-night.png`
 
 ```
-back of a playing card, midnight blue cloth with a crescent moon emblem, the emblem large inside a round medallion in the centre, a double-line border with a small flourish in each corner, a faint repeating pattern across the ground, printed in cream and gold ink, symmetrical, flat, seen straight on, the card fills the whole frame edge to edge, hand-painted, muted colours, soft even light --ar 5:7 --raw --stylize 60 --no filigree, gems, jewels, metalwork, sculpted relief, glow, table, wood, background, fire, flames, embers, torches
+painted fantasy card back, midnight blue cloth with a crescent moon emblem, the emblem large and faintly glowing inside a round medallion ringed with small runes in the centre, a double-line border with a small flourish in each corner, a faint repeating pattern across the ground, painted in cream and gold, symmetrical, flat, seen straight on, the card fills the whole frame edge to edge, hand-painted fantasy illustration, visible brushwork, rich colour, soft even light --ar 5:7 --stylize 100 --no filigree, gems, jewels, metalwork, sculpted relief, photograph, book cover, table, wood, background, margin, fire, flames, embers, torches
 ```
 
 ### Unexplored land and sea
