@@ -12,7 +12,9 @@ import json, os, re, sys
 ROOT = os.path.join(os.path.dirname(__file__), '..', '..')
 STYLE = 'hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style'
 PLAIN = 'hand-painted fantasy illustration, visible brushwork, rich colour, soft even light'
-OWN_STYLE = {'Card backs': PLAIN}   # sections that do not take the shared style line
+# Sections that do not take the shared style line. Unexplored land drops only its 'warm dramatic lighting', which fights the dark.
+OWN_STYLE = {'Card backs': PLAIN, 'Unexplored land and sea': STYLE.replace('warm dramatic lighting, ', '')}
+NO_REFERENCE = {'Card backs'}   # sections the page keeps your style reference off
 
 SCENE = '{}, wide scene'
 WORLD = 'medieval fantasy world, figures large in the foreground'
@@ -482,7 +484,7 @@ for (title, sections, intro), status in zip(PARTS, STATUS):
         for b in batches: out += ['```', b['prompt'], '```', '']
         out += ['Single prompts:', '']
         for n in names: out += [f'`{group}-{n}.png`', '', '```', full(items[n], n), '```', '']
-        page[-1]['sections'].append({'name': name, 'group': group, 'ar': ar, 'note': note.replace('`', ''), 'batches': batches, 'suffix': name not in OWN_STYLE,
+        page[-1]['sections'].append({'name': name, 'group': group, 'ar': ar, 'note': note.replace('`', ''), 'batches': batches, 'suffix': name not in NO_REFERENCE,
                                      'items': [[f'{group}-{n}', full(items[n], n)] for n in names]})
 
 template = open(os.path.join(os.path.dirname(__file__), 'prompts-page.html')).read()
