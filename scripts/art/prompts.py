@@ -271,13 +271,13 @@ SLOTS = [
        'number after `--stylize` (25 was bare leather, 60 with `--raw` looked like a printed book cover) before touching the words. This page leaves your style reference off these.',
        '--stylize 100 --no filigree, gems, jewels, metalwork, sculpted relief, photograph, book cover, table, wood, background, margin'),
     ('Unexplored land and sea', 'tile', '1:1', 'seamless texture of {}, seen straight down from above, even all over', {
-        'countryside': 'heavy dark grey clouds in dim light with faint glimpses of green countryside far below',
-        'core': 'heavy black storm clouds in dim light with faint glimpses of barren rock far below',
+        'countryside': 'soft pale fog drifting over green countryside faintly visible below in muted colours and low contrast',
+        'core': 'soft grey fog drifting over barren brown rock faintly visible below in muted colours and low contrast',
         'sea': 'open sea with gentle waves',
-    }, 'The first two lie over spaces where a countryside or core map tile may still be laid: dark cloud, with only a hint of what is under it. '
+    }, 'The first two lie over spaces where a countryside or core map tile may still be laid: soft muted fog, with only a hint of what is under it. '
        'The sea lies beyond the coast. Like the terrain, they are asked for with `--tile` so they run on across spaces without a seam; if your '
        'version refuses it, delete it.',
-       '--tile --no horizon, sun, lightning, buildings, people'),
+       '--tile --no storm clouds, black clouds, horizon, sun, lightning, buildings, people'),
     ('Site scenes', 'scene', '16:9', SCENE, {
         'portal': 'a hero stepping out of a glowing magic portal among standing stones', 'village': 'villagers greeting a hero in a thatched village square',
         'monastery': 'robed monks in a quiet monastery cloister', 'glade': 'a hero resting in a glowing magical glade at dusk',

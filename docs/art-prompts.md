@@ -1875,12 +1875,12 @@ painted fantasy card back, midnight blue cloth with a crescent moon emblem, the 
 
 Aspect ratio 1:1. Save as `tile-NAME.png` (JPG and WebP also work).
 
-The first two lie over spaces where a countryside or core map tile may still be laid: dark cloud, with only a hint of what is under it. The sea lies beyond the coast. Like the terrain, they are asked for with `--tile` so they run on across spaces without a seam; if your version refuses it, delete it.
+The first two lie over spaces where a countryside or core map tile may still be laid: soft muted fog, with only a hint of what is under it. The sea lies beyond the coast. Like the terrain, they are asked for with `--tile` so they run on across spaces without a seam; if your version refuses it, delete it.
 
 Batch prompt:
 
 ```
-seamless texture of {heavy dark grey clouds in dim light with faint glimpses of green countryside far below, heavy black storm clouds in dim light with faint glimpses of barren rock far below, open sea with gentle waves}, seen straight down from above, even all over, hand-painted fantasy storybook illustration, rich oil-paint texture, detailed, cohesive art style --ar 1:1 --tile --no horizon, sun, lightning, buildings, people, fire, flames, embers, torches
+seamless texture of {soft pale fog drifting over green countryside faintly visible below in muted colours and low contrast, soft grey fog drifting over barren brown rock faintly visible below in muted colours and low contrast, open sea with gentle waves}, seen straight down from above, even all over, hand-painted fantasy storybook illustration, rich oil-paint texture, detailed, cohesive art style --ar 1:1 --tile --no storm clouds, black clouds, horizon, sun, lightning, buildings, people, fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -1888,19 +1888,19 @@ Single prompts:
 `tile-countryside.png`
 
 ```
-seamless texture of heavy dark grey clouds in dim light with faint glimpses of green countryside far below, seen straight down from above, even all over, hand-painted fantasy storybook illustration, rich oil-paint texture, detailed, cohesive art style --ar 1:1 --tile --no horizon, sun, lightning, buildings, people, fire, flames, embers, torches
+seamless texture of soft pale fog drifting over green countryside faintly visible below in muted colours and low contrast, seen straight down from above, even all over, hand-painted fantasy storybook illustration, rich oil-paint texture, detailed, cohesive art style --ar 1:1 --tile --no storm clouds, black clouds, horizon, sun, lightning, buildings, people, fire, flames, embers, torches
 ```
 
 `tile-core.png`
 
 ```
-seamless texture of heavy black storm clouds in dim light with faint glimpses of barren rock far below, seen straight down from above, even all over, hand-painted fantasy storybook illustration, rich oil-paint texture, detailed, cohesive art style --ar 1:1 --tile --no horizon, sun, lightning, buildings, people, fire, flames, embers, torches
+seamless texture of soft grey fog drifting over barren brown rock faintly visible below in muted colours and low contrast, seen straight down from above, even all over, hand-painted fantasy storybook illustration, rich oil-paint texture, detailed, cohesive art style --ar 1:1 --tile --no storm clouds, black clouds, horizon, sun, lightning, buildings, people, fire, flames, embers, torches
 ```
 
 `tile-sea.png`
 
 ```
-seamless texture of open sea with gentle waves, seen straight down from above, even all over, hand-painted fantasy storybook illustration, rich oil-paint texture, detailed, cohesive art style --ar 1:1 --tile --no horizon, sun, lightning, buildings, people, fire, flames, embers, torches
+seamless texture of open sea with gentle waves, seen straight down from above, even all over, hand-painted fantasy storybook illustration, rich oil-paint texture, detailed, cohesive art style --ar 1:1 --tile --no storm clouds, black clouds, horizon, sun, lightning, buildings, people, fire, flames, embers, torches
 ```
 
 ### Site scenes
