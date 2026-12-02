@@ -1328,7 +1328,7 @@ Each is painted alone on white and lifted off it, so the same village can stand 
 Batch prompts:
 
 ```
-{a ring of standing stones around a glowing magic portal, a cluster of thatched cottages, a walled stone monastery with a chapel, a ring of glowing mushrooms and flowers around a spring, a timber-framed mine entrance in a rock outcrop with crystals, a stone keep with towers and a gate, a tall wizard's tower topped with a crystal, a cave mouth in a rock outcrop littered with bones, a nest of monstrous eggs among rocks, a stone stairway descending into the ground through an iron gate}, a single game map landmark seen from above at a three-quarter angle, the whole of it in view with space all round, alone on a plain white backdrop, lit from the upper left, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no landscape, horizon, sky, scenery, text, fire, flames, embers, torches
+{a ring of standing stones around a glowing magic portal, a cluster of thatched cottages, a walled stone monastery with a chapel, a ring of glowing mushrooms and flowers around a spring, a timber-framed mine entrance in a rock outcrop with crystals, a stone keep with towers and a gate, a tall wizard's tower topped with a crystal, a cave mouth in a rock outcrop littered with bones, a large nest of ordinary pale speckled eggs among rocks, a stone stairway descending into the ground through an iron gate}, a single game map landmark seen from above at a three-quarter angle, the whole of it in view with space all round, alone on a plain white backdrop, lit from the upper left, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no landscape, horizon, sky, scenery, text, fire, flames, embers, torches
 ```
 
 ```
@@ -1388,7 +1388,7 @@ a cave mouth in a rock outcrop littered with bones, a single game map landmark s
 `site-spawningGrounds.png`
 
 ```
-a nest of monstrous eggs among rocks, a single game map landmark seen from above at a three-quarter angle, the whole of it in view with space all round, alone on a plain white backdrop, lit from the upper left, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no landscape, horizon, sky, scenery, text, fire, flames, embers, torches
+a large nest of ordinary pale speckled eggs among rocks, a single game map landmark seen from above at a three-quarter angle, the whole of it in view with space all round, alone on a plain white backdrop, lit from the upper left, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no landscape, horizon, sky, scenery, text, fire, flames, embers, torches
 ```
 
 `site-dungeon.png`
@@ -1912,7 +1912,7 @@ A picture of what it is like to be there, for the panel that describes a map spa
 Batch prompts:
 
 ```
-{a hero stepping out of a glowing magic portal among standing stones, villagers greeting a hero in a thatched village square, robed monks in a quiet monastery cloister, a hero resting in a glowing magical glade at dusk, miners prying glowing crystals from a tunnel wall, soldiers manning the battlements of a stone keep, the cluttered study at the top of a wizard's tower crackling with magic, glowing eyes in the dark mouth of a monster den, monstrous eggs hatching in a steaming rocky hollow, a dungeon corridor lit by a shaft of pale light with a shadow looming ahead}, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+{a hero stepping out of a glowing magic portal among standing stones, villagers greeting a hero in a thatched village square, robed monks in a quiet monastery cloister, a hero resting in a glowing magical glade at dusk, miners prying glowing crystals from a tunnel wall, soldiers manning the battlements of a stone keep, the cluttered study at the top of a wizard's tower crackling with magic, glowing eyes in the dark mouth of a monster den, a large nest of ordinary pale speckled eggs in a rocky hollow with one egg beginning to crack, a dungeon corridor lit by a shaft of pale light with a shadow looming ahead}, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 ```
@@ -1972,7 +1972,7 @@ glowing eyes in the dark mouth of a monster den, wide scene, hand-painted fantas
 `scene-spawningGrounds.png`
 
 ```
-monstrous eggs hatching in a steaming rocky hollow, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+a large nest of ordinary pale speckled eggs in a rocky hollow with one egg beginning to crack, wide scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
 `scene-dungeon.png`

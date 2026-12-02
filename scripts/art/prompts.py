@@ -196,7 +196,7 @@ MAP = [
     ('Sites', 'site', '1:1', ALONE.format('{}', 'landmark'), {
         'portal': 'a ring of standing stones around a glowing magic portal', 'village': 'a cluster of thatched cottages', 'monastery': 'a walled stone monastery with a chapel',
         'glade': 'a ring of glowing mushrooms and flowers around a spring', 'mine': 'a timber-framed mine entrance in a rock outcrop with crystals', 'keep': 'a stone keep with towers and a gate',
-        'mageTower': "a tall wizard's tower topped with a crystal", 'den': 'a cave mouth in a rock outcrop littered with bones', 'spawningGrounds': 'a nest of monstrous eggs among rocks',
+        'mageTower': "a tall wizard's tower topped with a crystal", 'den': 'a cave mouth in a rock outcrop littered with bones', 'spawningGrounds': 'a large nest of ordinary pale speckled eggs among rocks',
         'dungeon': 'a stone stairway descending into the ground through an iron gate', 'tomb': 'a stone tomb with a dragon carved on its door', 'ruins': 'ruins with broken columns overgrown with ivy',
         'city-red': 'a walled city with red roofs and banners', 'city-blue': 'a walled city with blue roofs and banners', 'city-green': 'a walled city with green roofs and banners',
         'city-white': 'a walled city of white marble towers with banners',
@@ -285,7 +285,7 @@ SLOTS = [
         'monastery': 'robed monks in a quiet monastery cloister', 'glade': 'a hero resting in a glowing magical glade at dusk',
         'mine': 'miners prying glowing crystals from a tunnel wall', 'keep': 'soldiers manning the battlements of a stone keep',
         'mageTower': "the cluttered study at the top of a wizard's tower crackling with magic", 'den': 'glowing eyes in the dark mouth of a monster den',
-        'spawningGrounds': 'monstrous eggs hatching in a steaming rocky hollow', 'dungeon': 'a dungeon corridor lit by a shaft of pale light with a shadow looming ahead',
+        'spawningGrounds': 'a large nest of ordinary pale speckled eggs in a rocky hollow with one egg beginning to crack', 'dungeon': 'a dungeon corridor lit by a shaft of pale light with a shadow looming ahead',
         'tomb': 'a dragon coiled around a sarcophagus in a vast tomb', 'ruins': 'a hero exploring moonlit ancient ruins with a glowing altar',
         'city': 'a hero entering the grand gates of a fantasy city under banners',
         'orc': 'an orc warband blocking a mountain road', 'draconum': 'a dragon circling above a scorched hillside',
