@@ -11,6 +11,8 @@ import json, os, re, sys
 
 ROOT = os.path.join(os.path.dirname(__file__), '..', '..')
 STYLE = 'hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style'
+PLAIN = 'hand-painted, simple, muted colours, soft even light'
+OWN_STYLE = {'Card backs': PLAIN}   # sections that do not take the shared style line
 
 SCENE = '{}, wide scene'
 WORLD = 'medieval fantasy world, figures large in the foreground'
@@ -250,12 +252,21 @@ SLOTS = [
         'Norowas': 'a shining staff among white and gold leaves', 'Wolfhawk': 'a wolf head beneath a hawk in grey', 'Krang': 'a tusked skull hung with bone charms',
         'Braevalar': 'a pair of antlers wreathed in moss-green leaves',
     }, 'The marker a hero leaves on a keep, mage tower, city or other site they hold.'),
-    ('Card backs', 'back', '5:7', 'ornate fantasy card back with {}, symmetrical, centred, filling the whole frame', {
-        'deed': 'a crossed sword and quill emblem in bronze on dark leather', 'advanced': 'a rising star emblem in gold on deep green leather',
-        'spell': 'an arcane eye in a ring of runes in violet and silver', 'artifact': 'a golden chalice emblem on rich red velvet',
-        'unit-regular': 'a silver shield and spear emblem on grey steel', 'unit-elite': 'a golden crowned shield emblem on dark blue',
-        'tactic-day': 'a golden sun emblem on sky blue', 'tactic-night': 'a silver crescent moon emblem on midnight blue',
-    }, 'For decks, offers that are still face down, and the cards other players hold.'),
+    # Card backs are plain on purpose: one flat ground, one small mark. They get their own style line (PLAIN), because the
+    # shared one asks for rich texture, dramatic light and detail, which is what made them come out as gilded filigree.
+    ('Card backs', 'back', '5:7', 'plain back of a playing card, {}, a thin line border near the edge, everything else left empty, flat, seen straight on, filling the whole frame', {
+        'deed': 'worn brown leather with one small crossed sword and quill stamped in the centre',
+        'advanced': 'worn dark green leather with one small star stamped in the centre',
+        'spell': 'worn violet cloth with one small open eye stamped in the centre',
+        'artifact': 'worn dark red cloth with one small chalice stamped in the centre',
+        'unit-regular': 'worn grey cloth with one small shield stamped in the centre',
+        'unit-elite': 'worn dark blue cloth with one small crowned shield stamped in the centre',
+        'tactic-day': 'worn sky blue cloth with one small sun stamped in the centre',
+        'tactic-night': 'worn midnight blue cloth with one small crescent moon stamped in the centre',
+    }, 'For decks, offers that are still face down, and the cards other players hold. Each deck is told apart by its colour and its one mark, so they are '
+       'kept plain. Make these with your personal profile switched off, and with no style reference (this page leaves yours off them): both pull towards ornament. If Midjourney refuses '
+       '`--raw` or `--stylize 25`, delete it.',
+       '--raw --stylize 25 --no filigree, scrollwork, ornament, engraving, gold trim, gems, metalwork, relief, glow'),
     ('Unexplored land and sea', 'tile', '1:1', 'top-down view of {}, game map terrain filling the whole frame, no horizon', {
         'countryside': 'rolling green countryside half hidden under drifting mist', 'core': 'dark rocky highlands half hidden under drifting mist',
         'sea': 'open sea with gentle waves',
@@ -450,7 +461,8 @@ for (title, sections, intro), status in zip(PARTS, STATUS):
         def tail(n):
             no = avoid + ([] if (group, n) in FIRE else NO_FIRE)
             return f' --ar {ar}' + (f' {flags.strip()}' if flags.strip() else '') + (f' --no {", ".join(no)}' if no else '')
-        full = lambda subject, n: f'{frame.format(subject)}, {STYLE}{tail(n)}'
+        style = OWN_STYLE.get(name, STYLE)
+        full = lambda subject, n: f'{frame.format(subject)}, {style}{tail(n)}'
         out += [f'### {name}', '', f'Aspect ratio {ar}. Save as `{group}-NAME.png` (JPG and WebP also work).', '']
         if note: out += [note, '']
         names = list(items)
@@ -465,7 +477,7 @@ for (title, sections, intro), status in zip(PARTS, STATUS):
         for b in batches: out += ['```', b['prompt'], '```', '']
         out += ['Single prompts:', '']
         for n in names: out += [f'`{group}-{n}.png`', '', '```', full(items[n], n), '```', '']
-        page[-1]['sections'].append({'name': name, 'group': group, 'ar': ar, 'note': note.replace('`', ''), 'batches': batches,
+        page[-1]['sections'].append({'name': name, 'group': group, 'ar': ar, 'note': note.replace('`', ''), 'batches': batches, 'suffix': name not in OWN_STYLE,
                                      'items': [[f'{group}-{n}', full(items[n], n)] for n in names]})
 
 template = open(os.path.join(os.path.dirname(__file__), 'prompts-page.html')).read()

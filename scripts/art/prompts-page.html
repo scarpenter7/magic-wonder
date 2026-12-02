@@ -214,7 +214,7 @@ DATA.parts.forEach((part, pi) => {
         const name = sec.batches.length > 1 ? `Copy batch ${bi + 1} (${batch.files.length})` : `Copy batch of ${batch.files.length}`;
         const btn = el('button', 'copy ghost', name); btn.type = 'button';
         btn.title = `One paste starts a job for each of: ${batch.files.join(', ')} — in that order. Needs permutation prompts (Standard plan or higher, Fast mode).`;
-        btn.addEventListener('click', async () => { const ok = await copyText(withSuffix(batch.prompt)); flash(btn, ok, () => name); if (ok) mark(batch.files); });
+        btn.addEventListener('click', async () => { const ok = await copyText(sec.suffix ? withSuffix(batch.prompt) : batch.prompt); flash(btn, ok, () => name); if (ok) mark(batch.files); });
         b.append(btn);
       });
       s.append(b);
@@ -226,9 +226,9 @@ DATA.parts.forEach((part, pi) => {
       const hint = el('small', '', 'file name');
       fb.append(hint);
       fb.addEventListener('click', async () => { const ok = await copyText(file); hint.textContent = ok ? 'name copied' : 'file name'; setTimeout(() => { hint.textContent = 'file name'; }, 1400); });
-      const p = el('p', 'prompt'); p.append(document.createTextNode(prompt), el('span', 'tail'));
+      const p = el('p', 'prompt'); p.append(document.createTextNode(prompt)); if (sec.suffix) p.append(el('span', 'tail'));   // a section with its own style takes no addition
       const btn = el('button', 'copy', label(file)); btn.type = 'button';
-      btn.addEventListener('click', async () => { const ok = await copyText(withSuffix(prompt), p); if (ok) mark([file]); flash(btn, ok, () => label(file)); });
+      btn.addEventListener('click', async () => { const ok = await copyText(sec.suffix ? withSuffix(prompt) : prompt, p); if (ok) mark([file]); flash(btn, ok, () => label(file)); });
       row.append(fb, p, btn);
       rows.set(file, { row, btn, sec: s, part: box });
       s.append(row);

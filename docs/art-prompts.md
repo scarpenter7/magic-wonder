@@ -1813,12 +1813,12 @@ heraldic shield emblem showing a pair of antlers wreathed in moss-green leaves, 
 
 Aspect ratio 5:7. Save as `back-NAME.png` (JPG and WebP also work).
 
-For decks, offers that are still face down, and the cards other players hold.
+For decks, offers that are still face down, and the cards other players hold. Each deck is told apart by its colour and its one mark, so they are kept plain. Make these with your personal profile switched off, and with no style reference (this page leaves yours off them): both pull towards ornament. If Midjourney refuses `--raw` or `--stylize 25`, delete it.
 
 Batch prompt:
 
 ```
-ornate fantasy card back with {a crossed sword and quill emblem in bronze on dark leather, a rising star emblem in gold on deep green leather, an arcane eye in a ring of runes in violet and silver, a golden chalice emblem on rich red velvet, a silver shield and spear emblem on grey steel, a golden crowned shield emblem on dark blue, a golden sun emblem on sky blue, a silver crescent moon emblem on midnight blue}, symmetrical, centred, filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 5:7 --no fire, flames, embers, torches
+plain back of a playing card, {worn brown leather with one small crossed sword and quill stamped in the centre, worn dark green leather with one small star stamped in the centre, worn violet cloth with one small open eye stamped in the centre, worn dark red cloth with one small chalice stamped in the centre, worn grey cloth with one small shield stamped in the centre, worn dark blue cloth with one small crowned shield stamped in the centre, worn sky blue cloth with one small sun stamped in the centre, worn midnight blue cloth with one small crescent moon stamped in the centre}, a thin line border near the edge, everything else left empty, flat, seen straight on, filling the whole frame, hand-painted, simple, muted colours, soft even light --ar 5:7 --raw --stylize 25 --no filigree, scrollwork, ornament, engraving, gold trim, gems, metalwork, relief, glow, fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -1826,49 +1826,49 @@ Single prompts:
 `back-deed.png`
 
 ```
-ornate fantasy card back with a crossed sword and quill emblem in bronze on dark leather, symmetrical, centred, filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 5:7 --no fire, flames, embers, torches
+plain back of a playing card, worn brown leather with one small crossed sword and quill stamped in the centre, a thin line border near the edge, everything else left empty, flat, seen straight on, filling the whole frame, hand-painted, simple, muted colours, soft even light --ar 5:7 --raw --stylize 25 --no filigree, scrollwork, ornament, engraving, gold trim, gems, metalwork, relief, glow, fire, flames, embers, torches
 ```
 
 `back-advanced.png`
 
 ```
-ornate fantasy card back with a rising star emblem in gold on deep green leather, symmetrical, centred, filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 5:7 --no fire, flames, embers, torches
+plain back of a playing card, worn dark green leather with one small star stamped in the centre, a thin line border near the edge, everything else left empty, flat, seen straight on, filling the whole frame, hand-painted, simple, muted colours, soft even light --ar 5:7 --raw --stylize 25 --no filigree, scrollwork, ornament, engraving, gold trim, gems, metalwork, relief, glow, fire, flames, embers, torches
 ```
 
 `back-spell.png`
 
 ```
-ornate fantasy card back with an arcane eye in a ring of runes in violet and silver, symmetrical, centred, filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 5:7 --no fire, flames, embers, torches
+plain back of a playing card, worn violet cloth with one small open eye stamped in the centre, a thin line border near the edge, everything else left empty, flat, seen straight on, filling the whole frame, hand-painted, simple, muted colours, soft even light --ar 5:7 --raw --stylize 25 --no filigree, scrollwork, ornament, engraving, gold trim, gems, metalwork, relief, glow, fire, flames, embers, torches
 ```
 
 `back-artifact.png`
 
 ```
-ornate fantasy card back with a golden chalice emblem on rich red velvet, symmetrical, centred, filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 5:7 --no fire, flames, embers, torches
+plain back of a playing card, worn dark red cloth with one small chalice stamped in the centre, a thin line border near the edge, everything else left empty, flat, seen straight on, filling the whole frame, hand-painted, simple, muted colours, soft even light --ar 5:7 --raw --stylize 25 --no filigree, scrollwork, ornament, engraving, gold trim, gems, metalwork, relief, glow, fire, flames, embers, torches
 ```
 
 `back-unit-regular.png`
 
 ```
-ornate fantasy card back with a silver shield and spear emblem on grey steel, symmetrical, centred, filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 5:7 --no fire, flames, embers, torches
+plain back of a playing card, worn grey cloth with one small shield stamped in the centre, a thin line border near the edge, everything else left empty, flat, seen straight on, filling the whole frame, hand-painted, simple, muted colours, soft even light --ar 5:7 --raw --stylize 25 --no filigree, scrollwork, ornament, engraving, gold trim, gems, metalwork, relief, glow, fire, flames, embers, torches
 ```
 
 `back-unit-elite.png`
 
 ```
-ornate fantasy card back with a golden crowned shield emblem on dark blue, symmetrical, centred, filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 5:7 --no fire, flames, embers, torches
+plain back of a playing card, worn dark blue cloth with one small crowned shield stamped in the centre, a thin line border near the edge, everything else left empty, flat, seen straight on, filling the whole frame, hand-painted, simple, muted colours, soft even light --ar 5:7 --raw --stylize 25 --no filigree, scrollwork, ornament, engraving, gold trim, gems, metalwork, relief, glow, fire, flames, embers, torches
 ```
 
 `back-tactic-day.png`
 
 ```
-ornate fantasy card back with a golden sun emblem on sky blue, symmetrical, centred, filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 5:7 --no fire, flames, embers, torches
+plain back of a playing card, worn sky blue cloth with one small sun stamped in the centre, a thin line border near the edge, everything else left empty, flat, seen straight on, filling the whole frame, hand-painted, simple, muted colours, soft even light --ar 5:7 --raw --stylize 25 --no filigree, scrollwork, ornament, engraving, gold trim, gems, metalwork, relief, glow, fire, flames, embers, torches
 ```
 
 `back-tactic-night.png`
 
 ```
-ornate fantasy card back with a silver crescent moon emblem on midnight blue, symmetrical, centred, filling the whole frame, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 5:7 --no fire, flames, embers, torches
+plain back of a playing card, worn midnight blue cloth with one small crescent moon stamped in the centre, a thin line border near the edge, everything else left empty, flat, seen straight on, filling the whole frame, hand-painted, simple, muted colours, soft even light --ar 5:7 --raw --stylize 25 --no filigree, scrollwork, ornament, engraving, gold trim, gems, metalwork, relief, glow, fire, flames, embers, torches
 ```
 
 ### Unexplored land and sea
