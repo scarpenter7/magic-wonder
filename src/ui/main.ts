@@ -11,6 +11,7 @@ import { guideSource } from './guide';
 import { ELEMENT, actionText, cap, esc, opText, payText } from './text';
 import { installTips, refreshTip, resetTips, tip } from './tooltip';
 import './encyclopedia';
+import { applySizes, grips, onResize } from './resize';
 import { HERO_TINT } from './entries';
 import { reachable, type Reach } from './reach';
 import { FAMILIES, LOCK, decisionPath, distinct, setView, treeView, type Family, type Leaf } from './choices';
@@ -1081,7 +1082,7 @@ function draw(): void {
   app().innerHTML = `<div class="layout${replay ? ' replaying' : ''}">
     <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${extraOf(`time-${s.time}`) ? `<span class="chip ${s.time} painted" data-kw="${s.time}">${pictureSvg(extraOf(`time-${s.time}`)!, 20)}${s.time === 'day' ? 'Day' : 'Night'}</span>` : chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}<span class="source" data-kw="source">Source</span><span class="dice">${dice(s)}</span>${chip('map', `${s.tileStack.length} tiles left`, 'explore', '', watch('tiles', s.tileStack.length))}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn">${heroPortrait(p.hero, heroColor(p.hero, p.id), 26)} ${prompt}</span><button class="scorebtn" data-guide-open title="How to win: the score so far, what every point comes from, and what wins games">★ Score</button><button class="encbtn" data-enc-open="" title="Encyclopedia: every monster, site, Unit, card and Skill, to search and read (E)">📖 Encyclopedia</button>${visualsMenu()}<button id="anim" title="Turn the animations on or off">Animations: ${animationsOn() ? 'on' : 'off'}</button><button id="reload" title="Reload the page, for instance to get a newer version. The game carries on from where it is.">⟳ Reload</button>${online ? '' : `<button id="menu" title="${tutorial ? 'Leave the tutorial for the first screen.' : 'Back to the first screen. This game is kept, and can be continued from there.'}">Menu</button>`}</div>
     <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}<div class="mapctl"><button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, legal)}${step ? coach() : ''}${shown && !replay ? pileView(shown) : (pileOpen = null, '')}</div>
-    <div class="tray">${tray}</div>
+    <div class="tray">${tray}</div>${grips()}
     <div class="side">
       <div class="sidescroll">
       ${fold('log', replay ? 'This turn so far' : 'Log', `<div class="log">${steps.map((t) => namesIn(s, esc(t))).join('<br>')}</div>`, { box: true, sum: steps.length ? esc(steps[0]) : '' })}
@@ -1106,6 +1107,8 @@ function draw(): void {
       ${rewardView(s, p, plain, legal)}
       <div class="rewardfoot">${game.canUndo() ? '<button data-rewardundo>Undo</button>' : ''}<small class="dim">Point at a card to see it whole. ${LOCK} marks a choice that cannot be undone.</small></div></div></div>` : ''}${popHidden ? `<button class="rewardfab primary" data-rewardshow data-key="reward-fab">${iconSvg('level', 16)} Choose ${esc(choiceName)}</button>` : ''}`;
 
+  // The sizes the borders were dragged to (resize.ts), kept within their limits for this window.
+  applySizes();
   const act = (a: Action) => { perform(a); };
   app().querySelectorAll<HTMLElement>('[data-act]').forEach((el) => (el.onclick = () => act(legal[Number(el.dataset.act)])));
   // Buttons that sit on a card act for themselves; the click is not also a click on the card.
@@ -1350,6 +1353,7 @@ function wireCoach(): void {
 }
 
 // The guide to winning reads the game on screen, whatever it is at the moment it is opened.
+onResize(() => { if (game) render(null); });
 guideSource(() => ({ state: game?.state ?? null, portrait: (id, size) => (game ? heroPortrait(game.state.players[id].hero, heroColor(game.state.players[id].hero, id), size) : '') }));
 
 /** Begin the guided playthrough: one hero, a prepared position, and the coach at step one. */

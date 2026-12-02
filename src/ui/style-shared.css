@@ -279,3 +279,21 @@ body.rewardopen .coach { position: fixed; z-index: 41; left: 50%; top: 10px; tra
   .rewardpop .rewardpick .face { width: 140px; }
   .rewardfab { right: 10px; bottom: 10px; }
 }
+
+/* ---- G10: the map, the hand and the side column can be resized by dragging the borders between them (resize.ts) */
+@media (min-width: 901px) {
+  .layout { grid-template-columns: minmax(0, 1fr) var(--side-w, 420px); }
+  .tray .hand { zoom: var(--hand-scale, 1); }
+  .grip { position: relative; z-index: 8; touch-action: none; }
+  .grip::after { content: ''; position: absolute; border-radius: 3px; background: var(--accent); opacity: 0; transition: opacity .12s; }
+  .grip:hover::after, .grip:focus-visible::after, body.resizing-side .grip-v::after, body.resizing-hand .grip-h::after { opacity: .75; }
+  .grip:focus-visible { outline: none; }
+  .grip-v { grid-column: 1; grid-row: 1 / span 3; justify-self: end; width: 10px; margin-right: -9px; cursor: col-resize; }
+  .grip-v::after { left: 4px; width: 3px; top: 30%; bottom: 30%; }
+  .grip-h { grid-column: 1; grid-row: 3; align-self: start; height: 10px; margin-top: -9px; cursor: row-resize; }
+  .grip-h::after { top: 4px; height: 3px; left: 35%; right: 35%; }
+  body.resizing { user-select: none; }
+  body.resizing-side, body.resizing-side * { cursor: col-resize !important; }
+  body.resizing-hand, body.resizing-hand * { cursor: row-resize !important; }
+}
+@media (max-width: 900px) { .grip { display: none; } }

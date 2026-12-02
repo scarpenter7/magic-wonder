@@ -5,7 +5,7 @@ import { cardFace, unitFace } from '../src/ui/cards';
 import { effectText, terrainText } from '../src/ui/text';
 
 /** Phrases that do not say what they do. Each was once on a card: none may come back. */
-const VAGUE = [/cheaper terrain/i, /easier terrain/i, /per enemy feature/i, /set a die:/i, /resist everything/i, /per recruit\b/i, /strong effect free,/i, /\(min \d/i, /if you interact/i, /dice for crystals/i, /pay mana: \w+ pay mana/i];
+const VAGUE = [/cheaper terrain/i, /easier terrain/i, /per enemy feature/i, /set a die:/i, /resist everything/i, /per recruit\b/i, /strong effect free,/i, /if you interact/i, /dice for crystals/i, /pay mana: \w+ pay mana/i];
 
 const plain = (html: string): string => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 
@@ -20,6 +20,15 @@ describe('card wording', () => {
   it('no card, Unit, Skill or tactic uses a phrase that does not say what it does', () => {
     const bad = texts.filter(([, t]) => VAGUE.some((re) => re.test(t)));
     expect(bad).toEqual([]);
+  });
+
+  it('a card in hand says it in short, still naming the terrains and costs; the card pointed at says it in full', () => {
+    expect(effectText(CARDS['path-finding'].basic, true)).toBe('Move 2, all terrain −1 Move (min 2)');
+    expect(effectText(CARDS['frost-bridge'].strong, true)).toBe('Move 4; swamps, lakes: 1 Move (lakes crossable)');
+    const small = plain(cardFace('path-finding', { cls: 'card' }));
+    const big = plain(cardFace('path-finding', { cls: 'big' }));
+    expect(small).toContain('all terrain −1 Move (min 2)');
+    expect(big).toContain('all terrain costs 1 less (not below 2) this turn');
   });
 
   it('every terrain effect names its terrains and what they cost', () => {
