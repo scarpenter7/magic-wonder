@@ -1,0 +1,11 @@
+{
+  "enemy-fire-dragon": [0.36, 0.34, 0.60],
+  "enemy-swamp-dragon": [0.50, 0.56, 0.60],
+  "enemy-high-dragon": [0.52, 0.60, 0.78],
+  "enemy-ice-dragon": [0.44, 0.50, 0.62],
+  "enemy-gunners": [0.70, 0.24, 0.42],
+  "enemy-minotaur": [0.66, 0.42, 0.48],
+  "enemy-golems": [0.50, 0.36, 0.70],
+  "enemy-ironclads": [0.36, 0.30, 0.50],
+  "enemy-werewolf": [0.40, 0.22, 0.46]
+}

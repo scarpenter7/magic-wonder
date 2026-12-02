@@ -28,3 +28,8 @@ Icons, card frames, tokens' rims, effects and the drawn fallback figures are ori
 
 This is an unofficial, personal-use fan project. It is not affiliated with or endorsed by the
 Battle for Wesnoth project, nor by the designer or publishers of the Mage Knight board game.
+
+## Midjourney set
+
+The pictures in `art/midjourney/` (heroes, enemies, Units and cards of the "Midjourney" visuals) were made for this
+game with Midjourney from the prompts in `docs/art-prompts.md`. They are not Wesnoth artwork and are not covered by its licences.

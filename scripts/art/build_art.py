@@ -9,6 +9,10 @@ Unit, enemy, card, terrain and site, shrinks and crops it, and writes the lot in
 Usage:  python3 scripts/art/build_art.py /path/to/wesnoth/data/core/images [/path/to/extra/terrain]
 The terrain folder may be flattened (grass__green.png) or the original tree (terrain/grass/green.png).
 
+        python3 scripts/art/build_art.py
+With no Wesnoth folder, the Wesnoth pictures already in src/ui/artdata.ts are kept exactly as they are and
+only the sets made from your own pictures are rebuilt. Use this after adding to a folder under art/.
+
 Your own pictures make further sets of visuals, selectable in the game beside this one. Make a folder
 under art/ (art/midjourney/, say; its name appears in the game's Visuals menu), put images in it named
 after what they show, and run this script again. Anything the folder lacks keeps its picture from here:
@@ -17,11 +21,14 @@ after what they show, and run this script again. Anything the folder lacks keeps
     terrain-plains.png (or -1, -2 ... for variety)   square, seen from above; it is cut to the space's shape
     site-village.png                                  square; a building or landmark on a plain background
 PNG, JPG and WebP all work. docs/art-prompts.md lists every name.
+A hero's or enemy's round token shows the top middle of its picture. Where the face is elsewhere, name the spot in a
+faces.json in the folder: {"enemy-minotaur": [0.66, 0.42, 0.48]} is the centre across, the centre down, and the size,
+each as a part of the picture.
 """
-import base64, colorsys, glob, io, os, sys
+import base64, colorsys, glob, io, json, os, re, sys
 from PIL import Image
 
-ROOT = sys.argv[1].rstrip('/') + '/'
+ROOT = (sys.argv[1].rstrip('/') + '/') if len(sys.argv) > 1 else None
 FLAT = (sys.argv[2].rstrip('/') + '/') if len(sys.argv) > 2 else None
 OUT = os.path.join(os.path.dirname(__file__), '..', '..', 'src', 'ui', 'artdata.ts')
 ARTDIR = os.path.join(os.path.dirname(__file__), '..', '..', 'art')
@@ -107,8 +114,12 @@ SITES = {
     'city-red': 'terrain/castle/keep-tile', 'city-green': 'terrain/castle/elven/keep-tile', 'city-white': 'terrain/castle/snowy/keep-tile', 'city-blue': ('terrain/castle/keep-tile', 0.6),
 }
 
+# Cards the game cannot play yet. They have no Wesnoth picture; one of your own is taken in now, so it shows the day the card arrives.
+AWAITED = ('mana-meltdown', 'mana-claim', 'mind-read', 'energy-flow')
+
 
 def find(rel):
+    if ROOT is None: raise FileNotFoundError(f'{rel}: not among the pictures already built; run again with the Wesnoth images folder')
     for ext in ('.webp', '.png'):
         p = ROOT + rel + ext
         if os.path.exists(p): return p
@@ -161,6 +172,11 @@ def face_box(rel, im):
 
 
 art = {}
+if ROOT is None:
+    # Keep every picture already built, except those of your own sets, which are made again below.
+    mine = tuple(f'{kind}-{d}-' for d in (os.listdir(ARTDIR) if os.path.isdir(ARTDIR) else []) if os.path.isdir(os.path.join(ARTDIR, d)) for kind in 'cpft')
+    for k, d, w, h in re.findall(r'^  "([^"]+)": \["([^"]+)", (\d+), (\d+)\],$', open(OUT).read(), re.M):
+        if not k.startswith(mine): art[k] = (d, int(w), int(h))
 key = lambda rel: rel.replace('/', '-').replace('+', '_').replace('.', '_')
 IMAGES = ('png', 'jpg', 'jpeg', 'webp')
 
@@ -188,7 +204,8 @@ def opaque(im):
 
 
 def space_shape(size=144):
-    return Image.open(find('terrain/grass/green')).convert('RGBA').resize((size, size), Image.LANCZOS).getchannel('A')
+    src = io.BytesIO(base64.b64decode(art['t-grass-green'][0].split(',', 1)[1])) if ROOT is None else find('terrain/grass/green')
+    return Image.open(src).convert('RGBA').resize((size, size), Image.LANCZOS).getchannel('A')
 
 
 def portrait(rel, size=256):
@@ -222,6 +239,7 @@ def tile(rel, hue=None):
 
 
 for name, (rel, hue) in OBJECTS.items():
+    if 'o-' + name in art: continue
     im = Image.open(find(rel)).convert('RGBA')
     if hue is not None: im = recolour(im, hue, rel.startswith('flags/'))
     box = im.getchannel('A').getbbox()
@@ -234,8 +252,10 @@ for name, (rel, hue) in OBJECTS.items():
 def make_set(folder):
     """One set of visuals: the Wesnoth pictures, with those from a folder of your own (if given) in their place."""
     flat = []   # pictures with no see-through background: shown whole, not as a cut-out figure
+    spots_file = os.path.join(ARTDIR, folder, 'faces.json') if folder else ''
+    spots = json.load(open(spots_file)) if os.path.exists(spots_file) else {}
     pic = {'hero': {}, 'unit': {}, 'enemy': {}, 'card': {}}
-    for group, table in (('hero', HEROES), ('unit', UNITS), ('enemy', ENEMIES), ('card', CARDS), ('card', {k: None for k in OBJECTS})):
+    for group, table in (('hero', HEROES), ('unit', UNITS), ('enemy', ENEMIES), ('card', CARDS), ('card', {k: None for k in OBJECTS}), ('card', {k: None for k in AWAITED})):
         for name, rel in table.items():
             im = custom(folder, f'{group}-{name}')
             if im is not None:
@@ -245,8 +265,14 @@ def make_set(folder):
                 art['p-' + k] = (uri(cover(im, size, size, 0.1)), size, size)
                 if opaque(im): flat.append('p-' + k)
                 if group in ('hero', 'enemy'):
-                    side = int(min(im.size) * 0.5)
-                    x, y = (im.width - side) // 2, int(im.height * 0.06)
+                    # The round token shows the face: by default the top middle of the picture, or the spot faces.json names.
+                    if f'{group}-{name}' in spots:
+                        cx, cy, part = spots[f'{group}-{name}']
+                        side = int(min(im.size) * part)
+                        x, y = int(cx * im.width - side / 2), int(cy * im.height - side / 2)
+                    else:
+                        side = int(min(im.size) * 0.5)
+                        x, y = (im.width - side) // 2, int(im.height * 0.06)
                     art['f-' + k] = (uri(im.crop((x, y, x + side, y + side)).resize((112, 112), Image.LANCZOS), 80), 112, 112)
                 pic[group][name] = k
             elif rel:

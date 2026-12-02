@@ -229,8 +229,8 @@ describe('UI', () => {
   it('changes its visuals at any moment without touching the game', async () => {
     const ui = await import('../src/ui/main');
     const { THEMES, theme, setTheme } = await import('../src/ui/theme');
-    // Two looks today; a folder of your own pictures under art/ adds another when the art is rebuilt.
-    expect(THEMES.map((t) => [t.id, t.layout, t.css])).toEqual([['drawn', 'pointy', 'classic'], ['wesnoth', 'flat', 'storybook']]);
+    // Three looks: the drawn one, the Wesnoth paintings, and the Midjourney set built from the pictures in art/midjourney.
+    expect(THEMES.map((t) => [t.id, t.layout, t.css])).toEqual([['drawn', 'pointy', 'classic'], ['wesnoth', 'flat', 'storybook'], ['midjourney', 'flat', 'storybook']]);
     // With nothing chosen before, the hand-drawn look is the one in use.
     expect(theme().id).toBe('drawn');
     setTheme('wesnoth');
