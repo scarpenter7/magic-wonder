@@ -4,7 +4,8 @@ import { applyAction, createGame, legalActions, type Action, type GameState } fr
  * The guided playthrough. It is the real game on a small prepared position, taken one step at a time:
  * each step either explains something (read it and press Next) or asks for one particular action, and
  * while it does, that action is the only one the screen offers. Two short turns teach moving, mana,
- * dealing with locals, recruiting a Unit, and a whole combat.
+ * dealing with locals, recruiting a Unit, and a whole combat; the end of the second brings a new Level, and
+ * the lesson closes on what the score is made of and what wins the game.
  */
 export interface TutorialStep {
   title: string;
@@ -24,6 +25,11 @@ export interface TutorialStep {
 const HERO = 'Goldyx';
 const VILLAGE = '1,0';
 const ORCS = '2,-1';
+// Places on the prepared map that the last chapter points at.
+const KEEP = '2,-4';
+const MINE = '1,-2';
+const GLADE = '2,-2';
+const MONASTERY = '4,-3';
 
 /** Playing a given card from the hand in a given way. */
 const plays = (card: string, mode: 'basic' | 'strong') => (a: Action, s: GameState): boolean =>
@@ -37,6 +43,8 @@ export function tutorialGame(): GameState {
   const p = s.players[0];
   p.hand = ['march', 'promise', 'stamina', 'tranquility', 'swiftness'];
   p.crystals.blue = 1;
+  // One Fame from an earlier deed: the fight of this lesson then brings the second Level within reach.
+  p.fame = 1;
   s.source = (['white', 'red', 'green'] as const).map((color) => ({ color, takenBy: null, noReroll: false }));
   s.offers.units = ['peasants', 'foresters', 'utem-guardsmen'];
   Object.assign(s.hexes[VILLAGE], { terrain: 'plains', site: 'village' });
@@ -47,7 +55,11 @@ export function tutorialGame(): GameState {
 export const TUTORIAL: TutorialStep[] = [
   {
     title: 'Welcome',
-    text: 'You are a Mage Knight, sent to explore this land and bend it to your will. In a full game you race rival heroes for Fame over several Rounds. This lesson is two short turns. Nothing can go wrong: while a step asks for something, that is the only thing the game will let you do.',
+    text: 'You are a Mage Knight, sent to explore this land and bend it to your will. In a full game you race rival heroes over several Rounds, and the highest score at the end wins. This lesson is two short turns, then what wins the game. Nothing can go wrong: while a step asks for something, that is the only thing the game will let you do.',
+  },
+  {
+    title: 'How you win', spot: '.player .phead',
+    text: 'Your score is mostly Fame, the star beside your portrait. You earn Fame by beating enemies. Fame also raises your Level, which makes you stronger, so that you can beat bigger enemies for more Fame. Everything else in the game serves that loop: moving gets you to a fight, mana and Units win it.',
   },
   {
     title: 'The map', spot: '.mapwrap',
@@ -131,15 +143,51 @@ export const TUTORIAL: TutorialStep[] = [
     text: 'The Prowlers are beaten. End the combat to take what you have won.',
   },
   {
-    title: 'Fame and Reputation', spot: '.player .phead',
-    text: 'You gained Fame, shown by the star beside your portrait. Fame is your score, and enough of it raises your Level, which brings Skills, stronger cards, more Armor and more Units. Beating marauders also raises your Reputation, and a good Reputation adds to your Influence whenever you deal with locals.',
+    title: 'Fame', spot: '.player .phead',
+    text: 'The Prowlers were worth 2 Fame. With the 1 you came with, that makes 3: enough for Level 2. Point at the star to see what every Level takes and what it brings. Beating marauders also raised your Reputation, and a good Reputation adds to your Influence whenever you deal with locals.',
+  },
+  {
+    title: 'Claim the Level', button: 'End turn', want: (a) => a.type === 'endTurn',
+    text: 'A new Level is claimed when the turn ends. End your turn.',
+  },
+  {
+    title: 'Level up', spot: '.lvlup', want: (a) => a.type === 'claim',
+    text: 'Level 2 brings a Skill, a power that stays with you for the rest of the game, and an Advanced Action, a card stronger than the ones you began with. Read them, then pick the Skill and the card you like best. This choice is yours.',
+  },
+  {
+    title: 'Keep them', button: 'End turn', want: (a) => a.type === 'finishTurn',
+    text: 'In a game of your own, what you choose at the end of a turn can be taken back until the turn is ended. End the turn to keep your new Skill and card.',
+  },
+  {
+    title: 'A stronger deck', spot: '.pilebtn[data-pile="deck"], .player .chip.skill',
+    text: 'Your new card went on top of your deck, so it is in your hand already. Your deck is everything you can do, and every card won makes each later Round stronger. The Deck button beside your hand shows all of it. That is the game in small: fight, gain Fame, grow, and come back for a bigger fight.',
+  },
+  {
+    title: 'The score', spot: '.topbar .scorebtn',
+    text: 'When the game ends, points are added to your Fame for what you have built: Spells and Advanced Actions, Artifacts and crystals, your Units, and the places that carry your Shield. Every Wound still in your deck costs 2. The Score button in the top bar shows where every hero stands at any moment and what each number counts. Open it whenever you wonder what to do next.',
+  },
+  {
+    title: 'The clock', spot: '.topbar .round',
+    text: 'A game is a set number of Rounds, by turns Day and Night; the top bar counts them. A Round ends soon after a hero runs out of cards to draw and announces it: everyone else then gets one more turn. Time is short, and a turn has room for one fight or one deal with locals. A turn spent only walking scores nothing, so plan each walk to end in a fight you can win.',
+  },
+  {
+    title: 'Where Fame is', spot: `.mapwrap [data-enemy="orc-summoners"], polygon.hex[data-hex="${KEEP}"]`,
+    text: 'Every enemy is worth Fame, and stronger ones are worth more. Marauders such as the Orc Summoners to the east roam in the open. The keep to the north is defended: take it and it carries your Shield, gives you a larger hand whenever you end a turn beside it, and scores 2 at the end. Mage towers give a Spell; dungeons, tombs and monster dens hold Artifacts, Spells and crystals. Point at any place to see what holds it and what it gives.',
+  },
+  {
+    title: 'Mana every turn', spot: `.topbar .dice, polygon.hex[data-hex="${MINE}"]`,
+    text: 'One die from the Source is yours every turn, for nothing. The strong half of a card is often twice the basic half, so a turn without mana is a turn at half strength. Crystals keep mana for the turn that needs two: end a turn on a mine, like the one lit on the map, and you gain one. By day gold mana stands in for any colour.',
+  },
+  {
+    title: 'Units and Wounds', spot: `.player .ucard, polygon.hex[data-hex="${GLADE}"], polygon.hex[data-hex="${MONASTERY}"]`,
+    text: 'Units win fights without costing you a card: each acts once a Round and is ready again when the next Round begins, and a Unit can take a blow meant for you. Recruit early. Wounds are the price of a fight gone badly: a dead card in your hand, and 2 off your score if it is still in your deck at the end. Block the whole attack, or kill at range before the enemy strikes. Villages and monasteries sell Healing, and a magical glade removes a Wound when you end your turn there.',
   },
   {
     title: 'The wider game',
-    text: 'A game lasts several Rounds, by turns Day and Night. Each Round begins with choosing a Tactic, which sets the order of play, and ends when somebody\'s deck runs out. To explore, walk to the edge of the map and pay 2 Move to turn over a new tile. Out there are keeps and mage towers to conquer, dungeons and monster dens to raid, and cities. The hero with the most Fame at the end wins.',
+    text: 'Each Round begins with choosing a Tactic, which sets the order of play and gives a small gift. To explore, walk to the edge of the map and pay 2 Move to turn over a new tile: the dashed outlines show where tiles can go. Further out the enemies are stronger and the places richer, and furthest of all are the cities, worth more than anything else to the hero who leads their conquest.',
   },
   {
-    title: 'Handy things', spot: '[data-replay], select.visuals, #undo',
-    text: 'Replay, beside a hero, plays that hero\'s last turn again, which helps after a rival has moved. Undo takes back your last step, until something is revealed or rolled. The Visuals menu changes how the game looks. That is all: press Finish, then start a game of your own.',
+    title: 'Handy things', spot: '[data-replay], .encbtn',
+    text: 'Replay, beside a hero, plays that hero\'s last turn again, which helps after a rival has moved. Undo takes back your last step, until something is revealed or rolled. The Encyclopedia has every monster, card and place. A space in red marked FIGHT starts a fight if you walk there. That is all: press Finish, then start a game of your own, and keep an eye on the Score.',
   },
 ];
