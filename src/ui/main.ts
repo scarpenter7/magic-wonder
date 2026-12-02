@@ -715,6 +715,8 @@ function playerBox(s: GameState, p: Player, current: boolean): string {
     p.ignoreReputation ? note('Arcane Disguise', 'Reputation is ignored this turn.') : '',
     ce.vengeance === p.id ? note("Nature's Vengeance", `Until ${p.name}'s next turn, every attack is 1 harder for the others to block.`) : '',
     ce.suppression?.owner === p.id ? note(`Mana Suppression${ce.suppression.tokens.length ? `: ${ce.suppression.tokens.join(', ')}` : ''}`, `Until ${p.name}'s next turn, the first basic mana each of the others uses in a turn costs one more of its colour, left on this Skill. Then ${p.name} gains a crystal of one of those colours.`) : '',
+    ...(p.claims ?? []).map((claim) => { const color = s.source[claim.die]?.color ?? 'a'; return note(`Mana Claim: ${color} die`, `${p.name} holds the ${color} die until the Round ends${claim.each ? `, and gains a ${color} mana token at the start of each turn` : ''}.`); }),
+    ...(s.curses ?? []).filter((curse) => curse.owner === p.id).map((curse) => note(`Mana Curse: ${curse.color}`, `Until the Round ends, each other hero takes a Wound, once a turn, for using ${curse.color} mana.`)),
     ...(p.puppets ?? []).map((id) => note(`Kept: ${ENEMY[id].name}`, 'An enemy token kept by Puppet Master. In a fight it can be given up for Attack of half its attack, or Block of half its Armor.')),
     p.unitBoost ? note('Leadership ready', 'The next Unit used gets Block +3, Attack +2 or Ranged Attack +1.') : '',
     p.shapeshift ? note('Shapeshift ready', 'The next Basic Action may give Move, Attack or Block in place of one another.') : '',
@@ -952,6 +954,7 @@ function draw(): void {
   const prompt = replay ? `Replay: ${esc(p.name)}'s last turn`
     : mine && !human ? esc(online!.status())
     : !human ? (control(pid) === 'ai' || !online ? `${esc(p.name)} is thinking…` : online.info.seats[pid].kind === 'remote' && online.info.seats[pid].who === null ? `${esc(p.name)}'s seat is open — waiting for a player` : `Waiting for ${esc(p.name)}`)
+    : s.mindRead ? (s.mindRead.queue.length ? `${esc(s.players[s.mindRead.by].name)} cast ${s.mindRead.steal ? 'Mind Steal' : 'Mind Read'}: give up a ${s.mindRead.color} card` : 'Mind Steal: keep one of the cards given up?')
     : s.endOfTurn ? (s.endOfTurn.confirm || !p.pending.length ? 'End of turn: all chosen. Undo to change your mind, or end the turn' : `End of turn: choose your ${p.pending[0].kind === 'levelUp' ? 'level-up' : p.pending[0].kind}`)
     : s.phase === 'tactics' ? 'Choose a tactic' : `${esc(p.name)}'s turn${tactic ? ` — ${tactic}` : ''}`;
   const tokens = { ...p.tokens, gold: p.goldTokens, black: p.blackTokens };
@@ -1168,10 +1171,12 @@ function perform(a: Action, heard = false): number {
 /** Keep the step as part of the acting player's turn, and file the turn once it is over. */
 function remember(before: GameState, action: Action, after: GameState, pid: number, text: string, cardId?: string): void {
   if (before.phase !== 'turns') return;
+  // What the others give up to a Mind Read is part of its caster's turn.
+  if (before.mindRead) pid = before.mindRead.by;
   if (!recording || recording.pid !== pid) recording = { pid, round: before.round, start: before, steps: [], ended: false };
   recording.steps.push({ action, state: after, text, cardId });
   if (action.type === 'endTurn' || action.type === 'finishTurn') recording.ended = true;
-  const over = !after.endOfTurn && (recording.ended || after.phase !== 'turns' || currentPlayerId(after) !== pid);
+  const over = !after.endOfTurn && !after.mindRead && (recording.ended || after.phase !== 'turns' || currentPlayerId(after) !== pid);
   if (over) {
     lastTurn[pid] = recording;
     recording = null;

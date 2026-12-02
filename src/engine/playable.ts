@@ -39,7 +39,7 @@ export const ADVANCED_CARDS: CardDef[] = [
   A('Blood Ritual', 'red', all(wound, token('red'), anyToken), all(wound, { kind: 'tokens', count: 3, any: true })),
   A('Decompose', 'red', { kind: 'decompose', others: false }, { kind: 'decompose', others: true }),
   A('Ice Bolt', 'blue', crystal('blue'), atk(3, { ranged: true, element: 'ice' })),
-  A('Ice Shield', 'blue', blk(3, 'ice'), all(blk(3, 'ice'), { kind: 'blockFlag', armor: -3 })),
+  A('Ice Shield', 'blue', blk(3, 'ice'), all(blk(3, 'ice'), { kind: 'blockFlag', armor: -3, resisted: 'ice' })),
   A('Frost Bridge', 'blue', all(move(2), { kind: 'terrain', set: { swamp: 1 } }), all(move(4), { kind: 'terrain', set: { swamp: 1, lake: 1 } })),
   A('Pure Magic', 'blue',
     { kind: 'payFor', options: { green: move(4), white: inf(4), blue: blk(4), red: atk(4) } },
@@ -82,15 +82,15 @@ export const SPELL_CARDS: CardDef[] = [
   S('Flame Wall', 'red',
     choice(atk(5, { element: 'fire' }), blk(7, 'fire')),
     choice({ kind: 'perEnemy', effect: atk(5, { element: 'fire' }), bonus: 2 }, { kind: 'perEnemy', effect: blk(7, 'fire'), bonus: 2 })),
-  S('Burning Shield', 'red', all(blk(4, 'fire'), { kind: 'blockFlag', fireAttack: 4 }), all(blk(4, 'fire'), { kind: 'blockFlag', destroy: true })),
+  S('Burning Shield', 'red', all(blk(4, 'fire'), { kind: 'blockFlag', fireAttack: 4 }), all(blk(4, 'fire'), { kind: 'blockFlag', destroy: true, resisted: 'fire' })),
   S('Demolish', 'red',
-    { kind: 'enemies', armor: -1, ignoreSiteFort: true },
-    all({ kind: 'enemy', destroy: true }, { kind: 'enemies', armor: -1 })),
+    { kind: 'enemies', armor: -1, ignoreSiteFort: true, resisted: 'fire' },
+    all({ kind: 'enemy', destroy: true, resisted: 'fire' }, { kind: 'enemies', armor: -1, resisted: 'fire' })),
   S('Snowstorm', 'blue', atk(5, { ranged: true, element: 'ice' }), all(wound, atk(8, { siege: true, element: 'ice' }))),
   S('Mana Bolt', 'blue',
     { kind: 'payFor', options: { blue: atk(8, { element: 'ice' }), red: atk(7, { element: 'coldFire' }), white: atk(6, { ranged: true, element: 'ice' }), green: atk(5, { siege: true, element: 'ice' }) } },
     { kind: 'payFor', options: { blue: atk(11, { element: 'ice' }), red: atk(10, { element: 'coldFire' }), white: atk(9, { ranged: true, element: 'ice' }), green: atk(8, { siege: true, element: 'ice' }) } }),
-  S('Chill', 'blue', { kind: 'enemy', noAttack: true, loseResist: 'fire' }, { kind: 'enemy', noAttack: true, armor: -4 }),
+  S('Chill', 'blue', { kind: 'enemy', noAttack: true, loseResist: 'fire', resisted: 'ice' }, { kind: 'enemy', noAttack: true, armor: -4, resisted: 'ice' }),
   S('Expose', 'white',
     all({ kind: 'enemy', loseFort: true, loseRes: true }, atk(2, { ranged: true })),
     choice(all({ kind: 'enemies', loseFort: true }, atk(3, { ranged: true })), all({ kind: 'enemies', loseRes: true }, atk(3, { ranged: true })))),
@@ -107,6 +107,11 @@ export const SPELL_CARDS: CardDef[] = [
     { kind: 'flight', max: 3, cost: 'free', avoid: ['swamp', 'lake'] },
     { kind: 'flight', max: 3, cost: 'free', avoid: ['swamp', 'lake'], assault: true }),
   S('Meditation', 'green', { kind: 'meditation', choose: false }, { kind: 'meditation', choose: true }),
+  // Rules 4: the four Spells that reach the other heroes (night names: Mana Radiance, Mana Curse, Mind Steal, Energy Steal).
+  S('Mana Meltdown', 'red', { kind: 'meltdown' }, { kind: 'radiance' }),
+  S('Mana Claim', 'blue', { kind: 'manaClaim', curse: false }, { kind: 'manaClaim', curse: true }),
+  S('Mind Read', 'white', { kind: 'mindRead', steal: false }, { kind: 'mindRead', steal: true }),
+  S('Energy Flow', 'green', { kind: 'energyFlow', maxLevel: 2, heal: false }, { kind: 'energyFlow', maxLevel: 3, heal: true }),
 ];
 
 const ring = (name: string, color: BasicColor) => R(name, all(token(color), crystal(color), { kind: 'fame', amount: 1 }), { kind: 'endless', color });
@@ -172,7 +177,7 @@ export const UNIT_ABILITIES: Record<string, UnitAbility[]> = {
   'fire-mages': [ab(atk(3, { ranged: true, element: 'fire' })), ab(either(6, 'fire'), 'red'), ab(all(token('red'), crystal('red')))],
   'ice-mages': [ab(either(4, 'ice')), ab(atk(4, { siege: true, element: 'ice' }), 'blue'), ab(all(token('blue'), crystal('blue')))],
   'amotep-gunners': [ab(either(5)), ab(atk(6, { ranged: true, element: 'fire' }), 'red')],
-  'amotep-freezers': [ab(either(5)), ab({ kind: 'enemy', noAttack: true, armor: -3 }, 'blue')],
+  'amotep-freezers': [ab(either(5)), ab({ kind: 'enemy', noAttack: true, armor: -3, resisted: 'ice' }, 'blue')],
   'catapults': [ab(atk(3, { siege: true })), ab(atk(5, { siege: true, element: 'fire' }), 'red'), ab(atk(5, { siege: true, element: 'ice' }), 'blue')],
   'altem-mages': [
     ab({ kind: 'tokens', count: 2, any: true }),
@@ -278,6 +283,9 @@ export const SKILL_EFFECTS: Record<string, Effect> = {
  * What came with rules 2. A game set up under rules 1 (and any game still being replayed from its record) leaves
  * these out of its decks, so that it runs exactly as it did.
  */
+/** What came with rules 4: the Spells that reach the other heroes. They are dealt only when two or more heroes play. */
+export const NEW_IN_RULES_4: ReadonlySet<string> = new Set(['mana-meltdown', 'mana-claim', 'mind-read', 'energy-flow']);
+
 export const NEW_IN_RULES_2: ReadonlySet<string> = new Set([
   'into-the-heat', 'maximal-effect', 'magic-talent', 'training',
   'space-bending', 'wings-of-wind', 'call-to-arms', 'underground-travel', 'meditation',

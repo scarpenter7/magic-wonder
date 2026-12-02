@@ -242,6 +242,8 @@ export function resolutions(state: GameState, p: Player, effect: Effect): Op[][]
     // Under Agility, Move gathered in a fight is kept to be spent as Attack.
     case 'move':
       if (phase && p.agility && (phase === 'attack' || phase === 'ranged')) return [[{ op: 'moveInCombat', n: effect.amount }]];
+      // Once Wings of Night is in play, Move gathered in the fight pays for the further enemies it stops.
+      if (c && c.wings > 0 && (phase === 'ranged' || phase === 'block')) return [[{ op: 'moveInCombat', n: effect.amount }]];
       return phase && !(phase === 'block' && cumbersomeHere(c!)) ? [] : [[{ op: 'move', n: effect.amount }]];
     case 'influence': return phase ? [] : [[{ op: 'influence', n: effect.amount }]];
     case 'draw': return [[{ op: 'draw', n: effect.amount }]];
@@ -266,8 +268,8 @@ export function resolutions(state: GameState, p: Player, effect: Effect): Op[][]
     case 'featureBlock':
       return phase === 'block' ? [[{ op: 'block', n: effect.amount, element: 'ice' }, { op: 'featureBlock' }]] : [];
     case 'blockFlag': {
-      const { kind: _k, ...flags } = effect;
-      return phase === 'block' ? [[{ op: 'blockFlag', ...flags }]] : [];
+      const { kind: _k, resisted, ...flags } = effect;
+      return phase === 'block' ? [[{ op: 'blockFlag', ...flags, ...(resisted && state.rules >= 4 ? { resisted } : {}) }]] : [];
     }
     case 'courtesy': return [[{ op: 'courtesy', reputation: effect.reputation }]];
     case 'gainCrystal': return [[{ op: 'crystal', color: effect.color }]];
@@ -367,6 +369,8 @@ export function resolutions(state: GameState, p: Player, effect: Effect): Op[][]
         const e = c.enemies[target];
         const fortified = fortLayers(c, e) > 0;
         if (effect.unfortifiedOnly && fortified) continue;
+        // Fire Resistance shrugs off what a red card does besides attacking; Ice Resistance, a blue one.
+        if (effect.resisted && state.rules >= 4 && enemyResists(e).includes(effect.resisted)) continue;
         if (effect.loseResist) {
           // Chill: stops the attack, takes the resistance away, or both, whichever there is to do.
           const stops = !!effect.noAttack && phase !== 'attack' && !!enemyAttack(e) && !e.noAttack && !e.blocked;
@@ -388,8 +392,8 @@ export function resolutions(state: GameState, p: Player, effect: Effect): Op[][]
     }
     case 'enemies': {
       if (!c || phase === 'damage') return [];
-      const { kind: _k, ...rest } = effect;
-      return [[{ op: 'enemies', ...rest }]];
+      const { kind: _k, resisted, ...rest } = effect;
+      return [[{ op: 'enemies', ...rest, ...(resisted && state.rules >= 4 ? { resisted } : {}) }]];
     }
     case 'payFor': {
       const out: Op[][] = [];
@@ -715,8 +719,10 @@ export function resolutions(state: GameState, p: Player, effect: Effect): Op[][]
     case 'wingsOfNight': {
       if (!c || (phase !== 'ranged' && phase !== 'block')) return [];
       const attackers = standing(c).filter((i) => enemyAttack(c.enemies[i]) && !c.enemies[i].noAttack && !c.enemies[i].blocked);
+      // One enemy is stopped as the Spell is played. More can follow while the fight lasts, for 1 Move, then 2, and so on.
+      if (state.rules >= 4) return c.wings ? [] : attackers.map((target) => [{ op: 'enemy', target, noAttack: true }, { op: 'wings' }]);
       const out: Op[][] = [];
-      // The first enemy is free; the second costs 1 Move, the third 2 more, and so on.
+      // (Before rules 4 every enemy was chosen at once, and paid for with the Move left from before the fight.)
       for (const targets of subsets(attackers)) {
         const cost = (targets.length * (targets.length - 1)) / 2;
         if (cost > c.moveLeft) continue;
@@ -775,14 +781,55 @@ export function resolutions(state: GameState, p: Player, effect: Effect): Op[][]
       if (!effect.choose) {
         return p.discard.length ? places.map((where) => [{ op: 'undiscardRandom', n: 2, where }, bonus]) : [[bonus]];
       }
-      // Chosen cards: any two that are not Wounds (or the only one there is).
-      const cards = [...new Set(p.discard.filter((id) => id !== WOUND))].sort();
+      // Chosen cards: any two (or the only one there is). Before rules 4 Wounds could not be chosen.
+      const cards = [...new Set(p.discard.filter((id) => state.rules >= 4 || id !== WOUND))].sort();
       const count = (id: string) => p.discard.filter((x) => x === id).length;
       const picks: string[][] = [];
       cards.forEach((a, i) => cards.slice(i).forEach((b) => { if (a !== b || count(a) > 1) picks.push([a, b]); }));
       if (!picks.length) cards.forEach((a) => picks.push([a]));
       if (!picks.length) return [[bonus]];
       return picks.flatMap((pick) => places.map((where) => [...pick.map((card) => ({ op: 'undiscard', card, where }) as Op), bonus]));
+    }
+    // ---------------------------------------------------------------- rules 4
+    case 'meltdown': return state.players.length > 1 ? [[{ op: 'meltdown' }]] : [];
+    case 'radiance': return BASIC_COLORS.map((color) => [{ op: 'radiance', color } as Op]);
+    case 'manaClaim': {
+      const seen = new Set<string>();
+      const out: Op[][] = [];
+      state.source.forEach((d, index) => {
+        if (d.takenBy !== null || !isBasic(d.color) || seen.has(d.color)) return;
+        seen.add(d.color);
+        for (const burst of [true, false]) out.push([{ op: 'manaClaim', index, burst, curse: effect.curse }]);
+      });
+      return out;
+    }
+    case 'mindRead': return state.mindRead ? [] : BASIC_COLORS.map((color) => [{ op: 'mindRead', color, steal: effect.steal } as Op]);
+    case 'energyFlow': {
+      // (Healing has no place in a fight.)
+      if (effect.heal && phase) return [];
+      // For each other hero: nothing, or one of their ready Units of a low enough level.
+      let drains: Op[][] = [[]];
+      for (const other of state.players) {
+        if (other.id === p.id) continue;
+        const seen = new Set<string>();
+        const picks: Op[][] = [[]];
+        other.units.forEach((u, unit) => {
+          if (u.spent || UNIT[u.id].level > effect.maxLevel || seen.has(u.id)) return;
+          seen.add(u.id);
+          picks.push([{ op: 'spendUnit', player: other.id, unit }]);
+        });
+        drains = drains.flatMap((sofar) => picks.map((pick) => [...sofar, ...pick]));
+      }
+      const seen = new Set<string>();
+      const out: Op[][] = [];
+      p.units.forEach((u, unit) => {
+        const sig = `${u.id} ${effect.heal ? u.wounds : ''}`;
+        if (!u.spent || seen.has(sig)) return;
+        seen.add(sig);
+        const mine: Op[] = [{ op: 'readyUnit', unit }, ...Array.from({ length: effect.heal ? u.wounds : 0 }, () => ({ op: 'healUnit', unit }) as Op)];
+        for (const drain of drains) out.push([...mine, ...drain]);
+      });
+      return out;
     }
     case 'banner': {
       const seen = new Set<string>();
@@ -903,6 +950,42 @@ export function resolutions(state: GameState, p: Player, effect: Effect): Op[][]
 
 // ---------------------------------------------------------------- applying resolved steps
 
+/** Whether a card is an Action card or a Spell: what Mind Read can take from a hand. */
+const actionOrSpell = (id: string): boolean => id !== WOUND && (CARDS[id].type ?? 'basic') !== 'artifact';
+/** Whether a card is an Action card, basic or advanced: what Mind Steal can keep. */
+const actionCard = (id: string): boolean => id !== WOUND && ['basic', 'advanced'].includes(CARDS[id].type ?? 'basic');
+
+/** The cards a hero could give up to a Mind Read of this colour, one of each kind. */
+export function mindReadCards(p: Player, color: BasicColor): string[] {
+  return [...new Set(p.hand.filter((id) => actionOrSpell(id) && CARDS[id].color === color))];
+}
+
+/** The Action cards a Mind Steal could keep: indices into what was given up, one of each. */
+export function mindStealPicks(state: GameState): number[] {
+  const m = state.mindRead;
+  if (!m?.steal) return [];
+  const seen = new Set<string>();
+  return m.discarded.flatMap((d, i) => {
+    const sig = `${d.player} ${d.card}`;
+    if (!actionCard(d.card) || seen.has(sig)) return [];
+    seen.add(sig);
+    return [i];
+  });
+}
+
+/** One hero gives up a card to Mind Read. */
+export function mindReadYield(state: GameState, victim: Player, card: string): void {
+  victim.hand.splice(victim.hand.indexOf(card), 1);
+  victim.discard.push(card);
+  state.mindRead!.discarded.push({ player: victim.id, card });
+}
+
+/** Mind Read is over once everyone has answered and, for Mind Steal, there is nothing left to take. */
+export function mindReadSettle(state: GameState): void {
+  const m = state.mindRead;
+  if (m && !m.queue.length && !mindStealPicks(state).length) state.mindRead = null;
+}
+
 function takeWound(state: GameState, p: Player): void {
   p.hand.push(WOUND);
   p.woundsThisTurn++;
@@ -952,6 +1035,12 @@ export function applyOps(state: GameState, p: Player, ops: Op[], preview = false
             hit.push(used);
             takeWound(state, p);
           }
+        }
+        // Mana Curse: a Wound, once a turn, for using mana of the cursed colour.
+        for (const curse of state.curses ?? []) {
+          if (curse.owner === p.id || used !== curse.color || p.curseHits.includes(curse.color)) continue;
+          p.curseHits.push(curse.color);
+          takeWound(state, p);
         }
         break;
       }
@@ -1080,9 +1169,14 @@ export function applyOps(state: GameState, p: Player, ops: Op[], preview = false
       case 'featureBlock': c!.featureBlock = true; break;
       case 'blockFlag':
         if (o.ignoreSwift) c!.blockIgnoresSwift = true;
+        c!.blockFireAttack += o.fireAttack ?? 0;
+        // What a resistant enemy would shrug off is weighed when the block lands on one.
+        if (o.resisted) {
+          if (o.armor || o.destroy) c!.blockExtras.push({ ...(o.armor ? { armor: o.armor } : {}), ...(o.destroy ? { destroy: true } : {}), resisted: o.resisted });
+          break;
+        }
         if (o.destroy) c!.blockDestroys = true;
         c!.blockArmor += o.armor ?? 0;
-        c!.blockFireAttack += o.fireAttack ?? 0;
         break;
       case 'enemy': {
         const e = c!.enemies[o.target];
@@ -1213,11 +1307,70 @@ export function applyOps(state: GameState, p: Player, ops: Op[], preview = false
         if (o.ignoreSiteFort) c!.ignoreSiteFort = true;
         for (const i of standing(c!)) {
           const e = c!.enemies[i];
+          if (o.resisted && enemyResists(e).includes(o.resisted)) continue;
           e.armorMod += (o.fortifiedArmor && fortLayers(c!, e) > 0 ? o.fortifiedArmor : o.armor) ?? 0;
           if (o.loseFort) e.loseFort = true;
           if (o.loseRes) e.loseRes = true;
         }
         break;
+      // ---------------------------------------------------------------- rules 4
+      case 'wings': c!.wings = 1; break;
+      case 'meltdown': {
+        if (preview) break;
+        const rng = new Rng(state);
+        const lost: BasicColor[] = [];
+        for (const other of state.players) {
+          if (other.id === p.id) continue;
+          const held = BASIC_COLORS.flatMap((color) => Array<BasicColor>(other.crystals[color]).fill(color));
+          // A hero with no crystal to lose takes a Wound instead.
+          if (!held.length) { other.hand.push(WOUND); continue; }
+          const color = rng.pick(held);
+          other.crystals[color]--;
+          lost.push(color);
+        }
+        // One of the crystals lost may be kept: its colour is a choice when more than one was lost.
+        const colors = BASIC_COLORS.filter((color) => lost.includes(color));
+        if (colors.length === 1) applyOps(state, p, [{ op: 'crystal', color: colors[0] }]);
+        else if (colors.length) {
+          p.crystalChoices.push(colors);
+          p.pendingCrystals++;
+        }
+        break;
+      }
+      case 'radiance':
+        for (const other of state.players) {
+          for (let k = other.crystals[o.color]; k > 0; k--) {
+            if (other.id === p.id) takeWound(state, p);
+            else other.hand.push(WOUND);
+          }
+        }
+        applyOps(state, p, [{ op: 'crystal', color: o.color }, { op: 'crystal', color: o.color }]);
+        break;
+      case 'manaClaim': {
+        const die = state.source[o.index];
+        const color = die.color as BasicColor;
+        die.takenBy = p.id;
+        p.claims.push({ die: o.index, each: !o.burst });
+        if (o.burst) p.tokens[color] += 3;
+        if (o.curse) state.curses.push({ owner: p.id, color });
+        break;
+      }
+      case 'mindRead': {
+        applyOps(state, p, [{ op: 'crystal', color: o.color }]);
+        state.mindRead = { by: p.id, color: o.color, steal: o.steal, queue: [], discarded: [] };
+        // The others answer in turn order. One with a single card of the colour has no choice to make; one with none shows their hand.
+        const order = state.turnOrder.length ? state.turnOrder : state.players.map((x) => x.id);
+        const from = order.indexOf(p.id);
+        for (let k = 1; k < order.length; k++) {
+          const other = state.players[order[(from + k) % order.length]];
+          const cards = mindReadCards(other, o.color);
+          if (cards.length === 1) mindReadYield(state, other, cards[0]);
+          else if (cards.length) state.mindRead.queue.push(other.id);
+        }
+        mindReadSettle(state);
+        break;
+      }
+      case 'spendUnit': state.players[o.player].units[o.unit].spent = true; break;
     }
   }
 }

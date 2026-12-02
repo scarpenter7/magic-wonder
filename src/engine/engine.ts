@@ -1,8 +1,8 @@
 import { CARDS, EXPLORE_COST, HEALING_COST, MAX_CRYSTALS, WOUND, levelFor, levelStats, reputationModifier } from './content';
 import type { EnemyGroup } from './enemies';
 import {
-  CHAOS, applyOps, attackerDef, baseDef, blackPayments, canBlock, canDefeat, cumbersomeHere, dropNonWounds, enemyAbilities, enemyAttack,
-  paymentOptions, paymentSets, resolutions, rollCrystals, standing,
+  CHAOS, applyOps, attackerDef, baseDef, blackPayments, canBlock, canDefeat, cumbersomeHere, dropNonWounds, enemyAbilities, enemyAttack, enemyResists,
+  mindReadCards, mindReadSettle, mindReadYield, mindStealPicks, paymentOptions, paymentSets, resolutions, rollCrystals, standing,
 } from './effects';
 import { distance, key, neighbors, slotHexes, slotInWedge } from './hex';
 import { Rng } from './rng';
@@ -536,6 +536,13 @@ export function legalActions(state: GameState): Action[] {
   const pid = currentPlayerId(state);
   if (pid === null) return [];
   const p = state.players[pid];
+  const read = state.mindRead;
+  if (read) {
+    // Mind Read: a hero with more than one card of the colour picks which to give up.
+    if (read.queue.length) return mindReadCards(p, read.color).map((card) => ({ type: 'yield', handIndex: p.hand.indexOf(card) }));
+    // Mind Steal: its caster may keep one of the Action cards given up.
+    return [...mindStealPicks(state).map((index): Action => ({ type: 'mindSteal', index })), { type: 'mindSteal', index: -1 }];
+  }
   if (state.endOfTurn) return state.endOfTurn.confirm ? [{ type: 'finishTurn' }] : claimActions(state, p);
   if (state.pendingTactic) return pendingTacticActions(state, p);
   if (state.phase === 'tactics') return state.availableTactics.map((tactic) => ({ type: 'chooseTactic', tactic }));
@@ -559,6 +566,13 @@ export function legalActions(state: GameState): Action[] {
     // Agility: Move kept for the fight becomes Attack, one for one, or (strong) Ranged Attack, two for one.
     if (p.agility && c.moveLeft > 0 && c.phase === 'attack') actions.push({ type: 'agility', to: 'melee' });
     if (p.agility?.ranged && c.moveLeft >= 2 && c.phase === 'ranged') actions.push({ type: 'agility', to: 'ranged' });
+    // Wings of Night: each further enemy stopped costs 1 Move more than the one before.
+    if (c.wings > 0 && c.moveLeft >= c.wings && (c.phase === 'ranged' || c.phase === 'block')) {
+      for (const i of standing(c)) {
+        const e = c.enemies[i];
+        if (enemyAttack(e) && !e.noAttack && !e.blocked) actions.push({ type: 'wings', target: i });
+      }
+    }
     if (c.phase === 'block') {
       // Diplomacy: Influence kept for the fight becomes Block.
       if (p.diplomacy && c.influenceLeft > 0) actions.push({ type: 'parley' });
@@ -739,6 +753,7 @@ function clearBlock(c: Combat): void {
   c.points.block = zeroPool();
   c.featureBlock = c.blockIgnoresSwift = c.blockDestroys = false;
   c.blockArmor = c.blockFireAttack = 0;
+  c.blockExtras = [];
 }
 
 /** Damage an unblocked enemy deals: its Attack, doubled if Brutal. */
@@ -962,6 +977,8 @@ function beginTurn(state: GameState): void {
     center.suppression = null;
     owed(left.length ? left : [...BASIC_COLORS]);
   }
+  // Mana Claim, the slow way: one mana of the die's colour each turn.
+  for (const claim of p.claims) if (claim.each) p.tokens[state.source[claim.die].color as BasicColor]++;
   if (state.hexes[key(p.q, p.r)].site !== 'glade') return;
   if (state.time === 'day') p.goldTokens++;
   else p.blackTokens++;
@@ -1006,12 +1023,15 @@ function beginEndOfTurn(state: GameState, p: Player, rng: Rng): void {
     }
   }
   p.woundsThisTurn = p.famePerEnemy = 0;
+  p.curseHits = [];
   p.taxState = 0;
   p.unitBoost = p.flight = p.cardAttackBonus = null;
   p.shapeshift = p.gloryAll = p.shedWounds = p.spaceBending = p.timeBending = false;
   p.defeated = [];
   state.source.forEach((d, index) => {
     if (d.takenBy !== p.id) return;
+    // A die held by Mana Claim stays out of the Source until the Round ends.
+    if (p.claims.some((claim) => claim.die === index)) return;
     // A stolen die stays set aside until its mana has been used.
     if (index === p.stolenDie && !p.stolenUsed) return;
     if (index === p.stolenDie) p.stolenDie = null;
@@ -1151,6 +1171,8 @@ function endRound(state: GameState, rng: Rng): void {
     p.setAside = [];
     p.tacticFlipped = p.stolenUsed = p.extraTurn = p.manaSearchUsed = p.sparingDone = false;
     p.stolenDie = null;
+    p.claims = [];
+    p.curseHits = [];
     p.hand = [];
     p.discard = [];
     p.playArea = [];
@@ -1165,6 +1187,9 @@ function endRound(state: GameState, rng: Rng): void {
   }
   // Interactive Skills still out come back with the rest.
   state.center = emptyCenter();
+  // So do the dice held by Mana Claim, and a Mana Curse ends.
+  state.curses = [];
+  state.mindRead = null;
   rollSource(state, rng);
   dealUnitOffer(state);
   // Each card offer loses its lowest card and gains a new one on top.
@@ -1195,7 +1220,7 @@ export interface ApplyResult {
   irreversible: boolean;
 }
 
-const RANDOM_OPS = new Set(['draw', 'rollWound', 'rollCrystals', 'dieCrystal', 'woundDraw', 'takeOffer', 'undiscardRandom', 'healingRitual', 'manaStorm', 'rollWounds']);
+const RANDOM_OPS = new Set(['meltdown', 'mindRead', 'draw', 'rollWound', 'rollCrystals', 'dieCrystal', 'woundDraw', 'takeOffer', 'undiscardRandom', 'healingRitual', 'manaStorm', 'rollWounds']);
 
 /**
  * Carry out an action. It is checked against the rules first, unless the caller vouches for it (`trusted`): the
@@ -1545,6 +1570,29 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
       c!.points.block[p.diplomacy!] += c!.influenceLeft;
       c!.influenceLeft = 0;
       break;
+    case 'wings':
+      c!.enemies[action.target].noAttack = true;
+      c!.moveLeft -= c!.wings;
+      c!.wings++;
+      break;
+    case 'yield':
+      mindReadYield(state, p, p.hand[action.handIndex]);
+      state.mindRead!.queue.shift();
+      mindReadSettle(state);
+      // A card shown to the table cannot be taken back.
+      irreversible = true;
+      break;
+    case 'mindSteal': {
+      const taken = action.index >= 0 ? state.mindRead!.discarded[action.index] : null;
+      if (taken) {
+        const pile = state.players[taken.player].discard;
+        pile.splice(pile.lastIndexOf(taken.card), 1);
+        p.hand.push(taken.card);
+      }
+      state.mindRead = null;
+      irreversible = true;
+      break;
+    }
     case 'cumber': {
       const e = c!.enemies[action.target];
       e.attackBonus -= Math.min(p.movePoints, enemyAttack(e)!.value);
@@ -1566,6 +1614,12 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
       // Extras riding on this block: Ice Shield weakens the enemy, Burning Shield strikes back or destroys it.
       e.armorMod += c!.blockArmor;
       if (c!.blockDestroys) e.defeated = true;
+      for (const extra of c!.blockExtras) {
+        // (Exploding Shield does nothing to an enemy that resists fire, Ice Shield nothing to one that resists ice.)
+        if (enemyResists(e).includes(extra.resisted)) continue;
+        e.armorMod += extra.armor ?? 0;
+        if (extra.destroy) e.defeated = true;
+      }
       c!.points.melee.fire += c!.blockFireAttack;
       clearBlock(c!);
       break;

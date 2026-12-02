@@ -61,7 +61,7 @@ function pass(s: GameState): GameState {
 
 describe('rules 2: what is in the game', () => {
   it('every Skill of every hero and every card in the library can be played', () => {
-    expect(RULES).toBe(3);
+    expect(RULES).toBe(4);
     expect(SKILLS.filter((k) => !SKILL_EFFECTS[k.id]).map((k) => k.id)).toEqual([]);
     for (const hero of HEROES) expect(SKILLS.filter((k) => k.hero === hero && SKILL_EFFECTS[k.id]).length).toBe(10);
     expect([...ADVANCED_ACTIONS, ...SPELLS, ...ARTIFACTS].filter((c) => !CARDS[c.id]).map((c) => c.id)).toEqual([]);
@@ -636,7 +636,9 @@ describe('rules 2: Spells', () => {
     expect(s.players[id].movePoints).toBe(0);
     expect(s.combat).toBeNull();
 
+    // Wings of Night as it was before rules 4: every enemy named at once, paid with Move left from before the fight.
     let n = turn(['wings-of-wind']);
+    n.s.rules = 3;
     n.s.time = 'night';
     Object.assign(n.s.players[n.id], { blackTokens: 1, movePoints: 1 });
     n.s.players[n.id].crystals.white = 1;
@@ -707,7 +709,9 @@ describe('rules 2: Spells', () => {
     s = applyAction(s, { type: 'endTurn' }).state;
     expect(s.players[id].hand.length).toBe(7);
 
+    // Trance as it was before rules 4: Wounds could not be chosen.
     let n = turn(['meditation']);
+    n.s.rules = 3;
     const q = n.s.players[n.id];
     n.s.time = 'night';
     q.blackTokens = 1;

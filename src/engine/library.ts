@@ -129,6 +129,11 @@ export const SPELLS: SpellDef[] = [
   Sp('Underground Travel', 'Underground Attack', 'green', 'Move up to 3 revealed spaces, not through swamps or lakes, ending on a safe space; no provoking.', 'The same, but ending on a fortified site or another player as an assault that ignores fortifications; withdraw to the starting space.'),
   Sp('Restoration', 'Rebirth', 'green', 'Heal 3, or 5 in a forest.', 'The same, and ready up to 3 levels of Units, or 5 in a forest.'),
   Sp('Meditation', 'Trance', 'green', 'Put two random cards from the discard pile on top or bottom of the deck. Draw two over the hand limit at end of turn.', 'The same, choosing the cards.'),
+  // The four that reach the other heroes. They are dealt only when two or more heroes play.
+  Sp('Mana Meltdown', 'Mana Radiance', 'red', 'Each other hero loses a crystal at random; one with no crystal takes a Wound instead. You may gain one of the crystals lost.', 'Name a basic colour: every hero, you too, takes a Wound for each crystal of it they hold. Gain two crystals of that colour.'),
+  Sp('Mana Claim', 'Mana Curse', 'blue', 'Take a die of a basic colour from the Source and keep it until the Round ends: three mana tokens of its colour this turn, or one at the start of each of your later turns this Round.', 'The same, and until the Round ends each other hero takes a Wound, once a turn, for using mana of that colour.'),
+  Sp('Mind Read', 'Mind Steal', 'white', 'Name a colour and gain a crystal of it. Each other hero discards a Spell or Action card of that colour from hand, or shows a hand that has none.', 'The same, and you may take one Action card (not a Spell) discarded this way into your hand, for good.'),
+  Sp('Energy Flow', 'Energy Steal', 'green', 'Ready one of your Units. If you do, you may spend one Unit of level I or II of each other hero.', 'Ready one of your Units and heal it. If you do, you may spend one Unit of level III or less of each other hero.'),
 ];
 
 export interface ArtifactDef {

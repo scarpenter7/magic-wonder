@@ -4,7 +4,7 @@ import type { Element, EnemyAbility, EnemyGroup } from './enemies';
  * The newest content set. 1: before every Skill and card was in. 2: all of them in, some with their main effect
  * only. 3: every card and Skill whole.
  */
-export const RULES = 3;
+export const RULES = 4;
 
 export type BasicColor = 'red' | 'blue' | 'green' | 'white';
 export type ManaColor = BasicColor | 'gold' | 'black';
@@ -47,8 +47,8 @@ export type Effect =
   | { kind: 'readyUnit'; maxLevel: number }
   | { kind: 'healUnit' }
   /** Affect one enemy in the current fight. */
-  | { kind: 'enemy'; noAttack?: boolean; attack?: number; armor?: number; fortifiedArmor?: number; armorPerResistance?: boolean; loseFort?: boolean; loseRes?: boolean; destroy?: boolean; unfortifiedOnly?: boolean; loseResist?: 'physical' | 'fire' | 'ice' }
-  | { kind: 'enemies'; armor?: number; fortifiedArmor?: number; loseFort?: boolean; loseRes?: boolean; ignoreSiteFort?: boolean }
+  | { kind: 'enemy'; noAttack?: boolean; attack?: number; armor?: number; fortifiedArmor?: number; armorPerResistance?: boolean; loseFort?: boolean; loseRes?: boolean; destroy?: boolean; unfortifiedOnly?: boolean; loseResist?: 'physical' | 'fire' | 'ice'; resisted?: Resisted }
+  | { kind: 'enemies'; armor?: number; fortifiedArmor?: number; loseFort?: boolean; loseRes?: boolean; ignoreSiteFort?: boolean; resisted?: Resisted }
   | { kind: 'influencePerWound'; base: number; per: number }
   /** An attack or block that grows by `bonus` for each enemy faced. */
   | { kind: 'perEnemy'; effect: Effect; bonus: number }
@@ -59,7 +59,7 @@ export type Effect =
   | { kind: 'decompose'; others: boolean }
   | { kind: 'dieCrystal' }
   /** Modifies the block being built: it ignores Swift, weakens or destroys the enemy blocked, or leaves an attack behind. */
-  | { kind: 'blockFlag'; ignoreSwift?: boolean; armor?: number; destroy?: boolean; fireAttack?: number }
+  | { kind: 'blockFlag'; ignoreSwift?: boolean; armor?: number; destroy?: boolean; fireAttack?: number; resisted?: Resisted }
   | { kind: 'unitsResistAll' }
   | { kind: 'recruitBonus'; fame: number; reputation: number }
   | { kind: 'moveByUnits'; max: number }
@@ -172,6 +172,17 @@ export type Effect =
   | { kind: 'beguile' }
   /** Forked Lightning: a Ranged Cold Fire Attack 1 against each of up to so many enemies. */
   | { kind: 'forked'; max: number }
+  // ---- rules 4: the four Spells that reach the other heroes.
+  /** Mana Meltdown: every other hero loses a crystal at random, or takes a Wound for having none; one crystal lost may be kept. */
+  | { kind: 'meltdown' }
+  /** Mana Radiance: a Wound to every hero for each crystal of a colour, then two crystals of it. */
+  | { kind: 'radiance' }
+  /** Mana Claim: a die of a basic colour is held until the Round ends, for three mana now or one each later turn. Mana Curse also Wounds rivals who use that colour. */
+  | { kind: 'manaClaim'; curse: boolean }
+  /** Mind Read: a crystal of a colour, and every other hero discards a Spell or Action card of it. Mind Steal: one Action card discarded may be taken. */
+  | { kind: 'mindRead'; steal: boolean }
+  /** Energy Flow: ready a Unit (Energy Steal: and heal it), then spend one Unit of each other hero up to a level. */
+  | { kind: 'energyFlow'; maxLevel: number; heal: boolean }
   | { kind: 'draw'; amount: number }
   | { kind: 'reputation'; amount: number }
   | { kind: 'gainToken'; colors: BasicColor[] }
@@ -237,13 +248,13 @@ export type Op =
       loseAbility?: EnemyAbility; loseResist?: 'physical' | 'fire' | 'ice'; element?: Element; cumbersome?: boolean;
       /** The Armor lost stands for an attack of that size on this enemy alone (Forked Lightning). */
       strike?: true }
-  | { op: 'enemies'; armor?: number; fortifiedArmor?: number; loseFort?: boolean; loseRes?: boolean; ignoreSiteFort?: boolean }
+  | { op: 'enemies'; armor?: number; fortifiedArmor?: number; loseFort?: boolean; loseRes?: boolean; ignoreSiteFort?: boolean; /** Enemies with this resistance are not touched. */ resisted?: Resisted }
   | { op: 'fame'; n: number }
   | { op: 'rollWound' }
   | { op: 'rollCrystals'; n: number }
   | { op: 'throwAway'; handIndex: number }
   | { op: 'dieCrystal'; index: number }
-  | { op: 'blockFlag'; ignoreSwift?: boolean; armor?: number; destroy?: boolean; fireAttack?: number }
+  | { op: 'blockFlag'; ignoreSwift?: boolean; armor?: number; destroy?: boolean; fireAttack?: number; resisted?: Resisted }
   | { op: 'unitsResistAll' }
   | { op: 'recruitBonus'; fame: number; reputation: number }
   | { op: 'woundDraw' }
@@ -314,7 +325,20 @@ export type Op =
   | { op: 'flip'; skill: string }
   /** `action`: turning it back is the turn's action (Shamanic Ritual). */
   | { op: 'unflip'; skill: string; action?: true }
-  | { op: 'ignoreReputation' };
+  | { op: 'ignoreReputation' }
+  // ---- rules 4
+  /** Wings of Night is in play: more enemies can be stopped for Move. */
+  | { op: 'wings' }
+  | { op: 'meltdown' }
+  | { op: 'radiance'; color: BasicColor }
+  /** `burst`: three mana now; otherwise one at the start of each later turn this Round. */
+  | { op: 'manaClaim'; index: number; burst: boolean; curse: boolean }
+  | { op: 'mindRead'; color: BasicColor; steal: boolean }
+  /** A Unit of another hero is spent. */
+  | { op: 'spendUnit'; player: number; unit: number };
+
+/** Fire Resistance shrugs off what red cards do besides attacking, Ice Resistance what blue ones do. */
+export type Resisted = 'fire' | 'ice';
 
 export type AttackKind = 'melee' | 'ranged' | 'siege';
 
@@ -333,6 +357,12 @@ export type Action =
   | { type: 'agility'; to: 'melee' | 'ranged' }
   /** Diplomacy: spend the Influence kept for this fight as Block. */
   | { type: 'parley' }
+  /** Wings of Night: stop one more enemy, for 1 Move more than the last. */
+  | { type: 'wings'; target: number }
+  /** Mind Read: the card a hero gives up (an index into their hand). */
+  | { type: 'yield'; handIndex: number }
+  /** Mind Steal: take one of the Action cards given up (an index into the list), or -1 for none. */
+  | { type: 'mindSteal'; index: number }
   | { type: 'explore'; i: number; j: number }
   /** Slow Recovery: with only Wounds in hand, discard one of them. */
   | { type: 'slowRecovery' }
@@ -553,6 +583,11 @@ export interface Player {
   /** End-of-turn choices still to make. */
   pending: PendingChoice[];
   actionsTaken: number;
+  // ---- rules 4
+  /** Source dice held by Mana Claim until the Round ends; `each`: one mana of its colour at the start of every turn. */
+  claims: { die: number; each: boolean }[];
+  /** Colours a Mana Curse has already Wounded this hero for, this turn. */
+  curseHits: BasicColor[];
 }
 
 export interface PlayerSkill {
@@ -663,6 +698,11 @@ export interface Combat {
   influenceLeft: number;
   allColdFire: boolean;
   allSiege: boolean;
+  // ---- rules 4
+  /** Enemies stopped by Wings of Night so far: the next one costs this much Move. */
+  wings: number;
+  /** Extras riding on the current block that an enemy with the named resistance shrugs off. */
+  blockExtras: { armor?: number; destroy?: boolean; resisted: Resisted }[];
 }
 
 /** Interactive Skills lying in the centre of the table: each lasts until its owner's next turn. */
@@ -683,6 +723,13 @@ export interface GameState {
   /** Which set of cards and Skills the game was set up with: 1 is the set before every Skill and card was in. */
   rules: number;
   center: Center;
+  /** Mana Curse: until the Round ends, rivals of `owner` take a Wound, once a turn, for using mana of the colour. */
+  curses: { owner: number; color: BasicColor }[];
+  /**
+   * Mind Read being answered: the heroes in `queue` each give up a card of the colour, one after another; then,
+   * for Mind Steal, its caster may take one Action card from those given up.
+   */
+  mindRead: { by: number; color: BasicColor; steal: boolean; queue: number[]; discarded: { player: number; card: string }[] } | null;
   combat: Combat | null;
   /** Face-down pile of ancient ruins tokens. */
   ruinPile: string[];

@@ -65,6 +65,7 @@ CARDS = {
     'into-the-heat': 'humans/cavalier', 'maximal-effect': 'humans/lancer', 'magic-talent': 'undead/lich', 'training': 'humans/lieutenant',
     'space-bending': 'undead/shadow', 'wings-of-wind': 'monsters/roc', 'call-to-arms': 'humans/marshal-2', 'underground-travel': 'dwarves/scout',
     'meditation': 'saurians/augur',
+    'mana-meltdown': 'drakes/enforcer', 'mana-claim': 'merfolk/initiate', 'mind-read': 'undead/spectre', 'energy-flow': 'woses/ancient-wose',
 }
 # Artifacts are objects, not people: small painted icons, enlarged. A third value recolours the picture.
 OBJECTS = {

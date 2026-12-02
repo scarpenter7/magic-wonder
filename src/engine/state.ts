@@ -5,7 +5,7 @@ import { ENEMIES, type Element, type EnemyDef, type EnemyGroup } from './enemies
 import { key, slotHexes } from './hex';
 import { UNITS, type UnitDef } from './library';
 import {
-  ADVANCED_CARDS, ARTIFACT_CARDS, LEGACY_CARDS, LEGACY_SKILL_EFFECTS, LEGACY_UNIT_ABILITIES, NEW_IN_RULES_2, SKILL_EFFECTS, SPELL_CARDS, UNIT_ABILITIES,
+  ADVANCED_CARDS, ARTIFACT_CARDS, LEGACY_CARDS, LEGACY_SKILL_EFFECTS, LEGACY_UNIT_ABILITIES, NEW_IN_RULES_2, NEW_IN_RULES_4, SKILL_EFFECTS, SPELL_CARDS, UNIT_ABILITIES,
   type UnitAbility,
 } from './playable';
 import { Rng } from './rng';
@@ -72,18 +72,21 @@ const PLAYER_DEFAULTS = (): Partial<Player> => ({
   taxState: 0, crystalChoices: [],
   tempo: [], crystalsReturn: false, spentCrystals: zeroColors(), agility: null, diplomacy: null, stormDice: false, learning: null, ambush: null,
   endless: [], healFame: 0, healDraw: false, daySight: false, blackAnytime: false, ignoreReputation: false,
+  claims: [], curseHits: [],
 });
-export const COMBAT_DEFAULTS = (): Pick<Combat, 'unitBonus' | 'unitsNoDamage' | 'shrugs' | 'duel' | 'unitsInvolved' | 'doublePhysical' | 'moveLeft' | 'blockPenalty' | 'influenceLeft' | 'allColdFire' | 'allSiege'> => ({
+export const COMBAT_DEFAULTS = (): Pick<Combat, 'unitBonus' | 'unitsNoDamage' | 'shrugs' | 'duel' | 'unitsInvolved' | 'doublePhysical' | 'moveLeft' | 'blockPenalty' | 'influenceLeft' | 'allColdFire' | 'allSiege' | 'wings' | 'blockExtras'> => ({
   unitBonus: 0, unitsNoDamage: false, shrugs: [], duel: null, unitsInvolved: false, doublePhysical: false, moveLeft: 0, blockPenalty: 0,
-  influenceLeft: 0, allColdFire: false, allSiege: false,
+  influenceLeft: 0, allColdFire: false, allSiege: false, wings: 0, blockExtras: [],
 });
 
 /** Bring a game kept by an older version of the page up to date: it goes on with the cards and Skills it began with. */
 export function upgrade(state: GameState): GameState {
-  if (state.rules && state.center?.howl !== undefined && state.players.every((p) => p.endless !== undefined)) return state;
+  if (state.rules && state.center?.howl !== undefined && state.curses && state.players.every((p) => p.endless !== undefined && p.claims !== undefined)) return state;
   const s = clone(state);
   s.rules ??= 1;
   s.center = { ...emptyCenter(), ...s.center };
+  s.curses ??= [];
+  s.mindRead ??= null;
   s.players = s.players.map((p) => ({ ...PLAYER_DEFAULTS(), ...p }) as Player);
   if (s.combat) s.combat = { ...COMBAT_DEFAULTS(), ...s.combat };
   return s;
@@ -111,6 +114,8 @@ export function terrainCost(state: GameState, p: Player, terrain: Terrain): numb
 
 export function currentPlayerId(state: GameState): number | null {
   if (state.phase === 'gameOver') return null;
+  // Mind Read: the heroes asked for a card answer first, then its caster picks what to keep.
+  if (state.mindRead) return state.mindRead.queue[0] ?? state.mindRead.by;
   if (state.endOfTurn) return state.endOfTurn.playerId;
   if (state.pendingTactic) return state.pendingTactic.playerId;
   if (state.phase === 'tactics') return state.tacticsQueue[0] ?? null;
@@ -199,10 +204,13 @@ export function createGame(options: SetupOptions): GameState {
   const n = options.players.length;
   const rules = options.rules ?? RULES;
   // A game is played to the end with the cards and Skills it was set up with.
-  const inRules = (id: string): boolean => rules >= 2 || !NEW_IN_RULES_2.has(id);
+  // (The four Spells that reach other heroes are left in the box when a hero plays alone, as in the board game.)
+  const inRules = (id: string): boolean => (rules >= 2 || !NEW_IN_RULES_2.has(id)) && (!NEW_IN_RULES_4.has(id) || (rules >= 4 && n >= 2));
   const state: GameState = {
     rules,
     center: emptyCenter(),
+    curses: [],
+    mindRead: null,
     seed: options.seed,
     rngState: options.seed | 0,
     phase: 'tactics',
