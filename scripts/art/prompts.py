@@ -268,10 +268,14 @@ SLOTS = [
        'kept between bare and gilded: a medallion ringed with runes, a border and a faint pattern, painted rather than sculpted. To turn it up or down, change the '
        'number after `--stylize` (25 was bare leather, 60 with `--raw` looked like a printed book cover) before touching the words. This page leaves your style reference off these.',
        '--stylize 100 --no filigree, gems, jewels, metalwork, sculpted relief, photograph, book cover, table, wood, background, margin'),
-    ('Unexplored land and sea', 'tile', '1:1', 'top-down view of {}, game map terrain filling the whole frame, no horizon', {
-        'countryside': 'rolling green countryside half hidden under drifting mist', 'core': 'dark rocky highlands half hidden under drifting mist',
+    ('Unexplored land and sea', 'tile', '1:1', 'seamless texture of {}, seen straight down from above, even all over', {
+        'countryside': 'heavy dark grey clouds in dim light with faint glimpses of green countryside far below',
+        'core': 'heavy black storm clouds in dim light with faint glimpses of barren rock far below',
         'sea': 'open sea with gentle waves',
-    }, 'The first two stand where a countryside or core map tile may still be laid; the sea lies beyond the coast.'),
+    }, 'The first two lie over spaces where a countryside or core map tile may still be laid: dark cloud, with only a hint of what is under it. '
+       'The sea lies beyond the coast. Like the terrain, they are asked for with `--tile` so they run on across spaces without a seam; if your '
+       'version refuses it, delete it.',
+       '--tile --no horizon, sun, lightning, buildings, people'),
     ('Site scenes', 'scene', '16:9', SCENE, {
         'portal': 'a hero stepping out of a glowing magic portal among standing stones', 'village': 'villagers greeting a hero in a thatched village square',
         'monastery': 'robed monks in a quiet monastery cloister', 'glade': 'a hero resting in a glowing magical glade at dusk',
