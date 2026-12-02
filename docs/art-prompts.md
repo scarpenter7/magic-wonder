@@ -1813,12 +1813,12 @@ heraldic shield emblem showing a pair of antlers wreathed in moss-green leaves, 
 
 Aspect ratio 5:7. Save as `back-NAME.png` (JPG and WebP also work).
 
-For decks, offers that are still face down, and the cards other players hold. Each deck is told apart by its colour and its one mark, so they are kept plain. Make these with your personal profile switched off, and with no style reference (this page leaves yours off them): both pull towards ornament. If Midjourney refuses `--raw` or `--stylize 25`, delete it.
+For decks, offers that are still face down, and the cards other players hold. Each deck is told apart by its colour and its emblem. The design is kept between bare and gilded: a medallion, a border and a faint pattern, printed rather than sculpted. To turn it up or down, change the number after `--stylize` (25 was bare, the shared prompts run at Midjourney's default) before touching the words. This page leaves your style reference off these.
 
 Batch prompt:
 
 ```
-plain back of a playing card, {worn brown leather with one small crossed sword and quill stamped in the centre, worn dark green leather with one small star stamped in the centre, worn violet cloth with one small open eye stamped in the centre, worn dark red cloth with one small chalice stamped in the centre, worn grey cloth with one small shield stamped in the centre, worn dark blue cloth with one small crowned shield stamped in the centre, worn sky blue cloth with one small sun stamped in the centre, worn midnight blue cloth with one small crescent moon stamped in the centre}, a thin line border near the edge, everything else left empty, flat, seen straight on, filling the whole frame, hand-painted, simple, muted colours, soft even light --ar 5:7 --raw --stylize 25 --no filigree, scrollwork, ornament, engraving, gold trim, gems, metalwork, relief, glow, fire, flames, embers, torches
+back of a playing card, {brown leather with a crossed sword and quill emblem, dark green leather with a star emblem, violet cloth with an open eye emblem, dark red cloth with a chalice emblem, grey cloth with a shield emblem, dark blue cloth with a crowned shield emblem, sky blue cloth with a sun emblem, midnight blue cloth with a crescent moon emblem}, the emblem large inside a round medallion in the centre, a double-line border with a small flourish in each corner, a faint repeating pattern across the ground, printed in cream and gold ink, symmetrical, flat, seen straight on, the card fills the whole frame edge to edge, hand-painted, muted colours, soft even light --ar 5:7 --raw --stylize 60 --no filigree, gems, jewels, metalwork, sculpted relief, glow, table, wood, background, fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -1826,49 +1826,49 @@ Single prompts:
 `back-deed.png`
 
 ```
-plain back of a playing card, worn brown leather with one small crossed sword and quill stamped in the centre, a thin line border near the edge, everything else left empty, flat, seen straight on, filling the whole frame, hand-painted, simple, muted colours, soft even light --ar 5:7 --raw --stylize 25 --no filigree, scrollwork, ornament, engraving, gold trim, gems, metalwork, relief, glow, fire, flames, embers, torches
+back of a playing card, brown leather with a crossed sword and quill emblem, the emblem large inside a round medallion in the centre, a double-line border with a small flourish in each corner, a faint repeating pattern across the ground, printed in cream and gold ink, symmetrical, flat, seen straight on, the card fills the whole frame edge to edge, hand-painted, muted colours, soft even light --ar 5:7 --raw --stylize 60 --no filigree, gems, jewels, metalwork, sculpted relief, glow, table, wood, background, fire, flames, embers, torches
 ```
 
 `back-advanced.png`
 
 ```
-plain back of a playing card, worn dark green leather with one small star stamped in the centre, a thin line border near the edge, everything else left empty, flat, seen straight on, filling the whole frame, hand-painted, simple, muted colours, soft even light --ar 5:7 --raw --stylize 25 --no filigree, scrollwork, ornament, engraving, gold trim, gems, metalwork, relief, glow, fire, flames, embers, torches
+back of a playing card, dark green leather with a star emblem, the emblem large inside a round medallion in the centre, a double-line border with a small flourish in each corner, a faint repeating pattern across the ground, printed in cream and gold ink, symmetrical, flat, seen straight on, the card fills the whole frame edge to edge, hand-painted, muted colours, soft even light --ar 5:7 --raw --stylize 60 --no filigree, gems, jewels, metalwork, sculpted relief, glow, table, wood, background, fire, flames, embers, torches
 ```
 
 `back-spell.png`
 
 ```
-plain back of a playing card, worn violet cloth with one small open eye stamped in the centre, a thin line border near the edge, everything else left empty, flat, seen straight on, filling the whole frame, hand-painted, simple, muted colours, soft even light --ar 5:7 --raw --stylize 25 --no filigree, scrollwork, ornament, engraving, gold trim, gems, metalwork, relief, glow, fire, flames, embers, torches
+back of a playing card, violet cloth with an open eye emblem, the emblem large inside a round medallion in the centre, a double-line border with a small flourish in each corner, a faint repeating pattern across the ground, printed in cream and gold ink, symmetrical, flat, seen straight on, the card fills the whole frame edge to edge, hand-painted, muted colours, soft even light --ar 5:7 --raw --stylize 60 --no filigree, gems, jewels, metalwork, sculpted relief, glow, table, wood, background, fire, flames, embers, torches
 ```
 
 `back-artifact.png`
 
 ```
-plain back of a playing card, worn dark red cloth with one small chalice stamped in the centre, a thin line border near the edge, everything else left empty, flat, seen straight on, filling the whole frame, hand-painted, simple, muted colours, soft even light --ar 5:7 --raw --stylize 25 --no filigree, scrollwork, ornament, engraving, gold trim, gems, metalwork, relief, glow, fire, flames, embers, torches
+back of a playing card, dark red cloth with a chalice emblem, the emblem large inside a round medallion in the centre, a double-line border with a small flourish in each corner, a faint repeating pattern across the ground, printed in cream and gold ink, symmetrical, flat, seen straight on, the card fills the whole frame edge to edge, hand-painted, muted colours, soft even light --ar 5:7 --raw --stylize 60 --no filigree, gems, jewels, metalwork, sculpted relief, glow, table, wood, background, fire, flames, embers, torches
 ```
 
 `back-unit-regular.png`
 
 ```
-plain back of a playing card, worn grey cloth with one small shield stamped in the centre, a thin line border near the edge, everything else left empty, flat, seen straight on, filling the whole frame, hand-painted, simple, muted colours, soft even light --ar 5:7 --raw --stylize 25 --no filigree, scrollwork, ornament, engraving, gold trim, gems, metalwork, relief, glow, fire, flames, embers, torches
+back of a playing card, grey cloth with a shield emblem, the emblem large inside a round medallion in the centre, a double-line border with a small flourish in each corner, a faint repeating pattern across the ground, printed in cream and gold ink, symmetrical, flat, seen straight on, the card fills the whole frame edge to edge, hand-painted, muted colours, soft even light --ar 5:7 --raw --stylize 60 --no filigree, gems, jewels, metalwork, sculpted relief, glow, table, wood, background, fire, flames, embers, torches
 ```
 
 `back-unit-elite.png`
 
 ```
-plain back of a playing card, worn dark blue cloth with one small crowned shield stamped in the centre, a thin line border near the edge, everything else left empty, flat, seen straight on, filling the whole frame, hand-painted, simple, muted colours, soft even light --ar 5:7 --raw --stylize 25 --no filigree, scrollwork, ornament, engraving, gold trim, gems, metalwork, relief, glow, fire, flames, embers, torches
+back of a playing card, dark blue cloth with a crowned shield emblem, the emblem large inside a round medallion in the centre, a double-line border with a small flourish in each corner, a faint repeating pattern across the ground, printed in cream and gold ink, symmetrical, flat, seen straight on, the card fills the whole frame edge to edge, hand-painted, muted colours, soft even light --ar 5:7 --raw --stylize 60 --no filigree, gems, jewels, metalwork, sculpted relief, glow, table, wood, background, fire, flames, embers, torches
 ```
 
 `back-tactic-day.png`
 
 ```
-plain back of a playing card, worn sky blue cloth with one small sun stamped in the centre, a thin line border near the edge, everything else left empty, flat, seen straight on, filling the whole frame, hand-painted, simple, muted colours, soft even light --ar 5:7 --raw --stylize 25 --no filigree, scrollwork, ornament, engraving, gold trim, gems, metalwork, relief, glow, fire, flames, embers, torches
+back of a playing card, sky blue cloth with a sun emblem, the emblem large inside a round medallion in the centre, a double-line border with a small flourish in each corner, a faint repeating pattern across the ground, printed in cream and gold ink, symmetrical, flat, seen straight on, the card fills the whole frame edge to edge, hand-painted, muted colours, soft even light --ar 5:7 --raw --stylize 60 --no filigree, gems, jewels, metalwork, sculpted relief, glow, table, wood, background, fire, flames, embers, torches
 ```
 
 `back-tactic-night.png`
 
 ```
-plain back of a playing card, worn midnight blue cloth with one small crescent moon stamped in the centre, a thin line border near the edge, everything else left empty, flat, seen straight on, filling the whole frame, hand-painted, simple, muted colours, soft even light --ar 5:7 --raw --stylize 25 --no filigree, scrollwork, ornament, engraving, gold trim, gems, metalwork, relief, glow, fire, flames, embers, torches
+back of a playing card, midnight blue cloth with a crescent moon emblem, the emblem large inside a round medallion in the centre, a double-line border with a small flourish in each corner, a faint repeating pattern across the ground, printed in cream and gold ink, symmetrical, flat, seen straight on, the card fills the whole frame edge to edge, hand-painted, muted colours, soft even light --ar 5:7 --raw --stylize 60 --no filigree, gems, jewels, metalwork, sculpted relief, glow, table, wood, background, fire, flames, embers, torches
 ```
 
 ### Unexplored land and sea

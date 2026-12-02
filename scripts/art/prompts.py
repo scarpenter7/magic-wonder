@@ -11,7 +11,7 @@ import json, os, re, sys
 
 ROOT = os.path.join(os.path.dirname(__file__), '..', '..')
 STYLE = 'hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style'
-PLAIN = 'hand-painted, simple, muted colours, soft even light'
+PLAIN = 'hand-painted, muted colours, soft even light'
 OWN_STYLE = {'Card backs': PLAIN}   # sections that do not take the shared style line
 
 SCENE = '{}, wide scene'
@@ -252,21 +252,21 @@ SLOTS = [
         'Norowas': 'a shining staff among white and gold leaves', 'Wolfhawk': 'a wolf head beneath a hawk in grey', 'Krang': 'a tusked skull hung with bone charms',
         'Braevalar': 'a pair of antlers wreathed in moss-green leaves',
     }, 'The marker a hero leaves on a keep, mage tower, city or other site they hold.'),
-    # Card backs are plain on purpose: one flat ground, one small mark. They get their own style line (PLAIN), because the
-    # shared one asks for rich texture, dramatic light and detail, which is what made them come out as gilded filigree.
-    ('Card backs', 'back', '5:7', 'plain back of a playing card, {}, a thin line border near the edge, everything else left empty, flat, seen straight on, filling the whole frame', {
-        'deed': 'worn brown leather with one small crossed sword and quill stamped in the centre',
-        'advanced': 'worn dark green leather with one small star stamped in the centre',
-        'spell': 'worn violet cloth with one small open eye stamped in the centre',
-        'artifact': 'worn dark red cloth with one small chalice stamped in the centre',
-        'unit-regular': 'worn grey cloth with one small shield stamped in the centre',
-        'unit-elite': 'worn dark blue cloth with one small crowned shield stamped in the centre',
-        'tactic-day': 'worn sky blue cloth with one small sun stamped in the centre',
-        'tactic-night': 'worn midnight blue cloth with one small crescent moon stamped in the centre',
-    }, 'For decks, offers that are still face down, and the cards other players hold. Each deck is told apart by its colour and its one mark, so they are '
-       'kept plain. Make these with your personal profile switched off, and with no style reference (this page leaves yours off them): both pull towards ornament. If Midjourney refuses '
-       '`--raw` or `--stylize 25`, delete it.',
-       '--raw --stylize 25 --no filigree, scrollwork, ornament, engraving, gold trim, gems, metalwork, relief, glow'),
+    # Card backs sit between two tries: 'ornate ... emblem' with the shared style line came out as gilded filigree, and
+    # 'plain ... one small mark stamped' at --stylize 25 came out as bare leather. They keep their own style line (PLAIN).
+    ('Card backs', 'back', '5:7', 'back of a playing card, {}, the emblem large inside a round medallion in the centre, a double-line border with a small flourish in each corner, a faint repeating pattern across the ground, printed in cream and gold ink, symmetrical, flat, seen straight on, the card fills the whole frame edge to edge', {
+        'deed': 'brown leather with a crossed sword and quill emblem',
+        'advanced': 'dark green leather with a star emblem',
+        'spell': 'violet cloth with an open eye emblem',
+        'artifact': 'dark red cloth with a chalice emblem',
+        'unit-regular': 'grey cloth with a shield emblem',
+        'unit-elite': 'dark blue cloth with a crowned shield emblem',
+        'tactic-day': 'sky blue cloth with a sun emblem',
+        'tactic-night': 'midnight blue cloth with a crescent moon emblem',
+    }, 'For decks, offers that are still face down, and the cards other players hold. Each deck is told apart by its colour and its emblem. The design is '
+       'kept between bare and gilded: a medallion, a border and a faint pattern, printed rather than sculpted. To turn it up or down, change the number '
+       'after `--stylize` (25 was bare, the shared prompts run at Midjourney\'s default) before touching the words. This page leaves your style reference off these.',
+       '--raw --stylize 60 --no filigree, gems, jewels, metalwork, sculpted relief, glow, table, wood, background'),
     ('Unexplored land and sea', 'tile', '1:1', 'top-down view of {}, game map terrain filling the whole frame, no horizon', {
         'countryside': 'rolling green countryside half hidden under drifting mist', 'core': 'dark rocky highlands half hidden under drifting mist',
         'sea': 'open sea with gentle waves',
