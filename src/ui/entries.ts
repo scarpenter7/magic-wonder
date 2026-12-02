@@ -6,6 +6,7 @@ import { crystalSvg, enemyToken, hexArt, inlineSvg, siteArt } from './art';
 import { cardArt, unitArt } from './cardart';
 import { cardFace, unitFace } from './cards';
 import { heroPortrait } from './figures';
+import { extraOf, pictureSvg, tacticPicture } from './painted';
 import { CITY_INFO, GLOSSARY, SITE_INFO, TERRAIN_INFO, kw } from './glossary';
 import { cap, effectText, esc } from './text';
 
@@ -223,7 +224,8 @@ function siteEntries(): Entry[] {
         const foes = defenders ? defenders.map((g) => ENEMIES.filter((e) => e.group === g)).flat() : [];
         const cities = site === 'city' ? `<div class="enc-cities">${COLORS.map(([c, label]) => `<div class="enc-city">${sitePic('city', 46, c)}<div><b>${label} city</b>${para(cap(CITY_INFO[c].replace(/^\w+ city: /, '')))}</div></div>`).join('')}</div>` : '';
         const mines = site === 'mine' ? `<div class="enc-links">${COLORS.map(([c]) => sitePic('mine', 46, c)).join('')}</div>` : '';
-        return `<div class="enc-hero">${sitePic(site, 140)}</div>
+        const scene = extraOf(`scene-${site}`);
+        return `<div class="enc-hero">${scene ? pictureSvg(scene, 300, 170, 'scene') : ''}${sitePic(site, 140)}</div>
           ${section('What happens here', para(info.text))}
           ${cities}${mines}
           ${site === 'ruins' ? section('Ruins tokens', `<ul class="enc-list-plain">${ruinTokens()}</ul>`) : ''}
@@ -410,7 +412,7 @@ function tacticEntries(): Entry[] {
     text: [t.name, time, t.effect].join(' '),
     status: t.implemented ? 'in' : 'out',
     thumb: () => `<span class="enc-tactic ${time}"><i>${time === 'day' ? '☀' : '☾'}</i>${t.number}</span>`,
-    detail: () => `<div class="enc-hero"><span class="enc-tactic big ${time}"><i>${time === 'day' ? '☀' : '☾'}</i>${t.number}</span></div>
+    detail: () => `<div class="enc-hero">${tacticPicture(t.name) ? pictureSvg(tacticPicture(t.name)!, 300, 170, 'scene') : ''}<span class="enc-tactic big ${time}"><i>${time === 'day' ? '☀' : '☾'}</i>${t.number}</span></div>
       ${section('Effect', para(t.effect))}
       ${section('Tactics', para(`${GLOSSARY.tactic.text} Number ${t.number} goes ${t.number === 1 ? 'first' : `after anyone with a lower number`}.`))}`,
   })));

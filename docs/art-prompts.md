@@ -27,7 +27,7 @@ Style line: `hand-painted fantasy storybook illustration, rich oil-paint texture
 
 ## What is in this list
 
-Every component of the game, in five parts. Parts 1 and 2 change what you see today.
+Every component of the game, in five parts. Parts 1, 2 and 4 change what you see today.
 
 | Part | Section | Pictures | Shape | File names |
 | --- | --- | --- | --- | --- |
@@ -1481,9 +1481,9 @@ a mage drawing thoughts like smoke from a rival's head, medieval fantasy world, 
 streams of green energy flowing from one band of warriors to another, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
-## Part 4: on screen today, without a place for a picture
+## Part 4: tokens, card backs, scenes and backdrops
 
-The game shows all of these already, but draws them itself (a symbol, a coloured chip or a plain backdrop). Pictures made now will wait in the folder until the game is given a place for them; the file names here are the ones to use.
+The smaller things and the big ones. The game shows each where it belongs as soon as the build has run: tactics as cards to choose from, gems on the mana dice and beside crystals, the sun or moon by the Round, the back of a face-down enemy token, the tokens on ruins, a hero's Shield on what they hold, card backs by the offers and on cards in flight, fog over land not yet explored and sea beyond the coast, a site's scene at the head of its tip and its panel, and the backdrops behind the first screen, the map, a fight and the end of the game. Mana, Shields, the sun and moon, ruins tokens and token backs are emblems: cut each out of its backdrop (a see-through background) before it goes in the folder, a round token to its own circle.
 
 ### Tactic cards
 
@@ -2057,7 +2057,7 @@ a triumphant hero raising a banner on city walls at sunrise as crowds cheer, wid
 
 ## Part 5: optional
 
-The board game's Skill tokens carry words only, so these are an extra: one small picture for each Skill, ten to a hero. Like Part 4, the game has no place for them yet.
+The board game's Skill tokens carry words only, so these are an extra: one small picture for each Skill, ten to a hero. The game has no place for them yet.
 
 ### Arythea's Skills
 

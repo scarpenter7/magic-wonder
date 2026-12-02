@@ -31,5 +31,5 @@ Battle for Wesnoth project, nor by the designer or publishers of the Mage Knight
 
 ## Midjourney set
 
-The pictures in `art/midjourney/` (heroes, enemies, Units and cards of the "Midjourney" visuals) were made for this
+The pictures in `art/midjourney/` (everything the "Midjourney" visuals show: heroes, enemies, Units, cards, the map, tokens, card backs, scenes and backdrops) were made for this
 game with Midjourney from the prompts in `docs/art-prompts.md`. They are not Wesnoth artwork and are not covered by its licences.

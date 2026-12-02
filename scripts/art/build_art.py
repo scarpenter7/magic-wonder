@@ -22,6 +22,14 @@ after what they show, and run this script again. Anything the folder lacks keeps
                                                      it runs on across neighbouring spaces and melts into other terrain
     prop-forest-1.png (-2, -3 ...)                   what grows or rises on that terrain: trees, peaks, hillocks, reeds
     site-village.png                                 a building or landmark
+    mana-red.png   shield-Tovak.png   time-day.png   ruin-back.png   ruin-altar-red.png   ruin-enemies.png
+                                                     small emblems with a see-through background: a mana gem, a hero's
+                                                     Shield, the sun and moon, the ruins tokens
+    token-orc.png                                    the round back of a face-down enemy token, cut to its circle
+    tactic-early-bird.png   scene-village.png        wide (16:9): a tactic card; what a site looks like close up
+    back-deed.png                                    upright (5:7): a card back
+    tile-countryside.png  tile-core.png  tile-sea.png   square, repeating: the fog over unexplored land, and the sea beyond the coast
+    screen-title.png  screen-map-day.png ...         wide (16:9): the backdrops behind the first screen, the map, a fight and the end
   Sites and props stand on the ground as cut-outs. Give them a see-through background, or paint them alone on plain
   white and the build lifts them off it (cutout.py; that needs numpy and scipy, and rembg if it is installed).
 PNG, JPG and WebP all work. docs/art-prompts.md lists every name.
@@ -131,6 +139,14 @@ TALLEST = 84
 SITE_HEIGHT = {'mageTower': 74}   # a thin tower is sized by its height, or it would cover the space behind it
 
 
+# The smaller things, one picture each: how every kind is cut and how big it is kept.
+#   emblem: a cut-out, fitted inside a square of this many pixels     wide / upright: cropped to fill this size
+#   fog: square and repeating, a pattern on the map                   screen: a backdrop for the page, never drawn on the map
+EXTRA = {'mana': ('emblem', 88), 'shield': ('emblem', 120), 'time': ('emblem', 88), 'ruin': ('emblem', 120), 'token': ('emblem', 128),
+         'tactic': ('wide', (480, 272)), 'scene': ('wide', (480, 272)), 'back': ('upright', (240, 340)),
+         'tile': ('fog', 384), 'screen': ('screen', (1280, 718))}
+
+
 def lift(im, name):
     """A site or prop painted on a plain backdrop, lifted off it. One that already has a see-through background is left alone."""
     if not opaque(im): return im
@@ -230,7 +246,7 @@ def face_box(rel, im):
 art = {}
 if ROOT is None:
     # Keep every picture already built, except those of your own sets, which are made again below.
-    mine = tuple(f'{kind}-{d}-' for d in (os.listdir(ARTDIR) if os.path.isdir(ARTDIR) else []) if os.path.isdir(os.path.join(ARTDIR, d)) for kind in 'cpftg')
+    mine = tuple(f'{kind}-{d}-' for d in (os.listdir(ARTDIR) if os.path.isdir(ARTDIR) else []) if os.path.isdir(os.path.join(ARTDIR, d)) for kind in 'cpftgxb')
     for k, d, w, h in re.findall(r'^  "([^"]+)": \["([^"]+)", (\d+), (\d+)\],$', open(OUT).read(), re.M):
         if not k.startswith(mine): art[k] = (d, int(w), int(h))
 key = lambda rel: rel.replace('/', '-').replace('+', '_').replace('.', '_')
@@ -317,9 +333,10 @@ def make_set(folder):
             if im is not None:
                 k = f'{folder}-{group}-{name}'
                 if group in ('card', 'unit'): art['c-' + k] = (uri(cover(im, 480, 272, 0.25), 80), 480, 272)
-                size = 320 if group == 'hero' else 256
-                art['p-' + k] = (uri(cover(im, size, size, 0.1)), size, size)
-                if opaque(im): flat.append('p-' + k)
+                # The square picture is what stands on the map, and only a hero does; cards and Units show the wide one, enemies their token.
+                if group == 'hero':
+                    art['p-' + k] = (uri(cover(im, 320, 320, 0.1)), 320, 320)
+                    if opaque(im): flat.append('p-' + k)
                 if group in ('hero', 'enemy'):
                     # The round token shows the face: by default the top middle of the picture, or the spot faces.json names.
                     if f'{group}-{name}' in spots:
@@ -368,8 +385,27 @@ def make_set(folder):
         stand.append(sites[name]); mine.add(name)
     for extra in ('village2', 'village3'):
         if 'village' in mine and extra not in mine: sites[extra] = sites['village']
-    if ground: soft_edges()
-    return {'pic': pic, 'terrain': terrain, 'overlay': overlay, 'sites': sites, 'flat': flat, 'ground': ground, 'stand': stand}
+    extra = {}
+    for kind, (how, dims) in EXTRA.items():
+        for path in own(f'{kind}-*'):
+            name = os.path.splitext(os.path.basename(path))[0]
+            im = Image.open(path)
+            if how == 'emblem':
+                im = im.convert('RGBA')
+                box = im.getchannel('A').point(lambda v: 255 if v > 24 else 0).getbbox()
+                if box: im = im.crop(box)
+                im.thumbnail((dims, dims), Image.LANCZOS)
+                k = f'x-{folder}-{name}'
+                art[k] = (uri(im, 88), im.width, im.height)
+            elif how == 'fog':
+                k = f'g-{folder}-{name}'
+                art[k] = (uri(im.convert('RGB').resize((dims, dims), Image.LANCZOS), 74), GROUND_SPAN, GROUND_SPAN)
+            else:
+                k = f'{"b" if how == "screen" else "x"}-{folder}-{name}'
+                art[k] = (uri(cover(im.convert('RGB'), *dims, 0.5), 72 if how == 'screen' else 78), *dims)
+            extra[name] = k
+    if ground or any(k.startswith('tile-') for k in extra): soft_edges()
+    return {'pic': pic, 'terrain': terrain, 'overlay': overlay, 'sites': sites, 'flat': flat, 'ground': ground, 'stand': stand, 'extra': extra}
 
 
 # The Wesnoth set always; then one more for each folder under art/ that holds pictures.
@@ -389,10 +425,11 @@ with open(OUT, 'w') as f:
     f.write('  terrain: Record<string, string[]>;\n  overlay: Record<string, string[]>;\n  sites: Record<string, string>;\n')
     f.write('  /** Pictures that fill their frame, with no see-through background. */\n  flat: string[];\n')
     f.write('  /** Terrains painted as one ground that repeats without a seam and runs on across spaces: its pictures. */\n  ground: Record<string, string[]>;\n')
-    f.write('  /** Cut-out sites and props, which stand on the ground from their base. */\n  stand: string[];\n}\n\n')
+    f.write('  /** Cut-out sites and props, which stand on the ground from their base. */\n  stand: string[];\n')
+    f.write('  /** The smaller things by name, where the set has a picture: mana-red, shield-Tovak, token-orc, ruin-back, time-day, tactic-early-bird, back-deed, tile-sea, scene-village, screen-title. */\n  extra: Record<string, string>;\n}\n\n')
     f.write('export const SETS: Record<string, ArtSet> = {\n')
     for name, data in sets.items():
-        f.write(f'  "{name}": {{ name: {js(data["name"])}, pic: {js(data["pic"])},\n    terrain: {js(data["terrain"])},\n    overlay: {js(data["overlay"])},\n    sites: {js(data["sites"])},\n    flat: {js(data["flat"])},\n    ground: {js(data["ground"])},\n    stand: {js(data["stand"])} }},\n')
+        f.write(f'  "{name}": {{ name: {js(data["name"])}, pic: {js(data["pic"])},\n    terrain: {js(data["terrain"])},\n    overlay: {js(data["overlay"])},\n    sites: {js(data["sites"])},\n    flat: {js(data["flat"])},\n    ground: {js(data["ground"])},\n    stand: {js(data["stand"])},\n    extra: {js(data["extra"])} }},\n')
     f.write('};\n\n')
     f.write('/** Every picture: [data, width, height]. */\n')
     f.write('export const ART: Record<string, [string, number, number]> = {\n')

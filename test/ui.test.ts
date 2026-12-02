@@ -301,8 +301,23 @@ describe('UI', () => {
     // Its sites and trees are cut-outs standing on that ground.
     expect(document.querySelectorAll('#map use[href^="#a-t-midjourney-site-"]').length).toBeGreaterThan(0);
     expect(document.querySelectorAll('#map use[href^="#a-t-midjourney-prop-"]').length).toBeGreaterThan(0);
+    // Beyond the land it paints the sea past the coast, and fog on every space a tile can still be laid.
+    expect(document.querySelectorAll('#map rect[fill="url(#gp-g-midjourney-tile-sea)"]').length).toBeGreaterThan(0);
+    const fogged = document.querySelectorAll('#map polygon.fog').length;
+    expect(fogged).toBeGreaterThan(0);
+    expect(document.querySelectorAll('#map rect[fill^="url(#gp-g-midjourney-tile-co"]').length).toBeGreaterThanOrEqual(fogged);
+    // Its smaller pictures are in their places: gems on the dice, the sun or moon by the Round, a card back by each offer.
+    expect(document.querySelectorAll('.dice use[href^="#a-x-midjourney-mana-"]').length).toBe(document.querySelectorAll('.dice [data-key^="die-"]').length);
+    expect(document.querySelector('.topbar .chip.painted use[href^="#a-x-midjourney-time-"]')).not.toBeNull();
+    expect(document.querySelectorAll('.offers use[href^="#a-x-midjourney-back-"]').length).toBe(4);
+    // And its backdrops and card back are handed to the stylesheet.
+    expect(document.body.classList.contains('screens') && document.body.classList.contains('backs')).toBe(true);
+    for (const name of ['screen-title', 'screen-map-day', 'screen-map-night', 'screen-combat', 'screen-victory', 'back-deed']) expect(document.body.style.getPropertyValue(`--${name}`)).toMatch(/^url\("data:image/);
+    expect(document.querySelector('.credits')!.textContent).toContain('Midjourney');
     expect(snapshot()).toEqual(later);
     choose('wesnoth');
+    expect(document.body.classList.contains('screens')).toBe(false);
+    expect(document.body.style.getPropertyValue('--screen-title')).toBe('');
   });
 
   it('has a tutorial whose every step can be taken, in the rules and on the screen', async () => {

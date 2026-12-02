@@ -1,6 +1,6 @@
 import { ENEMY, type Effect, type EnemyGroup, type Site, type Terrain } from '../engine';
 import { cardArtDefs } from './cardart';
-import { faceOf, groundArt, picture, pictureDefs, sitePicture } from './painted';
+import { extraOf, faceOf, fitted, groundArt, picture, pictureDefs, pictureSvg, sitePicture } from './painted';
 import { artSet, theme } from './theme';
 import { enemyBust } from './figures';
 
@@ -186,6 +186,9 @@ export function enemyToken(id: string, r: number, revealed = true, stats = true)
   const def = ENEMY[id];
   const [fill, ink] = GROUP_COLOR[def.group];
   if (!revealed) {
+    // Face down, a token shows the painted back of its kind where the set has one.
+    const back = extraOf(`token-${def.group}`);
+    if (back) return `<g transform="scale(${r / 10})" filter="url(#soft)">${fitted(back, 0, 0, 20)}<circle r="9.9" fill="none" stroke="${ink}" stroke-width=".6"/></g>`;
     return `<g transform="scale(${r / 10})" filter="url(#soft)"><circle r="10" fill="#3d3f47" stroke="${ink}" stroke-width="1"/><circle r="6.6" fill="none" stroke="${fill}" stroke-width="2.2"/><text y="2.6" style="font:700 7.5px system-ui;fill:${fill}">?</text></g>`;
   }
   const [bg, fg] = ATTACK_COLOR[def.attack?.element ?? 'physical'];
@@ -204,7 +207,10 @@ export function enemyToken(id: string, r: number, revealed = true, stats = true)
 }
 
 /** A small Shield marker showing who holds a site. */
-export function shieldMark(color: string, r = 5): string {
+export function shieldMark(color: string, r = 5, hero = ''): string {
+  // The hero's own painted Shield, on a small disc of the player's colour so that two players with one hero are told apart.
+  const own = extraOf(`shield-${hero}`);
+  if (own) return `<g transform="scale(${r / 10})" filter="url(#soft)"><circle r="12.5" fill="${color}" stroke="#fff" stroke-width="1.6"/>${fitted(own, 0, 0.5, 21)}</g>`;
   return `<g transform="scale(${r / 10})" filter="url(#soft)"><path d="M-9-10H9V1Q9 9 0 13Q-9 9-9 1Z" fill="${color}" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M-9-10H9V-5H-9Z" fill="#fff" opacity=".25"/></g>`;
 }
 
@@ -216,7 +222,18 @@ export const iconSvg = (name: string, size: number, color = 'currentColor'): str
   `<svg class="art" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${color}"><use href="#i-${name}"/></svg>`;
 
 /** A mana crystal or a Source die face. */
-export const crystalSvg = (color: string, size = 16): string =>
+export const crystalSvg = (color: string, size = 16): string => {
+  const gem = extraOf(`mana-${color}`);
+  return gem ? pictureSvg(gem, size, size, 'gem') : crystalDrawn(color, size);
+};
+const crystalDrawn = (color: string, size: number): string =>
   `<svg class="art" width="${size}" height="${size}" viewBox="0 0 24 24"><path d="M12 1 20 9 12 23 4 9Z" fill="${manaColor(color)}" stroke="#0007" stroke-width="1.2"/><path d="M4 9h16M12 1 9 9l3 14 3-14Z" fill="none" stroke="#fff" stroke-width="1" opacity=".55"/></svg>`;
-export const dieSvg = (color: string, taken: boolean, size = 20): string =>
+export const dieSvg = (color: string, taken: boolean, size = 20): string => {
+  const gem = extraOf(`mana-${color}`);
+  // A painted gem sits on the face of the die.
+  return gem
+    ? `<svg class="art" width="${size}" height="${size}" viewBox="0 0 24 24" opacity="${taken ? 0.3 : 1}"><rect x="1.5" y="1.5" width="21" height="21" rx="5" fill="#2a2018" stroke="#c9a257" stroke-width="1.2"/><rect x="3" y="3" width="18" height="18" rx="3.6" fill="#f3e9d2" opacity=".16"/>${fitted(gem, 12, 12, 18)}</svg>`
+    : dieDrawn(color, taken, size);
+};
+const dieDrawn = (color: string, taken: boolean, size: number): string =>
   `<svg class="art" width="${size}" height="${size}" viewBox="0 0 24 24" opacity="${taken ? 0.3 : 1}"><rect x="2" y="2" width="20" height="20" rx="5" fill="#f6f1e6" stroke="#0008" stroke-width="1.2"/><circle cx="12" cy="12" r="6.5" fill="${manaColor(color)}" stroke="#0006"/><circle cx="10" cy="10" r="2" fill="#fff" opacity=".45"/></svg>`;

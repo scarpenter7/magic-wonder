@@ -10,7 +10,8 @@ import { artSet } from './theme';
 export const pictureDefs = (): string =>
   Object.entries(ART).map(([k, [data, w, h]]) =>
     // A soft edge is a mask stretched over whatever it is applied to; a ground picture is also a pattern that repeats across the map.
-    k.startsWith('m-') ? `<mask id="${k}" maskContentUnits="objectBoundingBox"><image href="${data}" width="1" height="1" preserveAspectRatio="none"/></mask>`
+    k.startsWith('b-') ? ''   // a backdrop for the page: shown by the stylesheet, never drawn as a picture
+      : k.startsWith('m-') ? `<mask id="${k}" maskContentUnits="objectBoundingBox"><image href="${data}" width="1" height="1" preserveAspectRatio="none"/></mask>`
       : `<symbol id="a-${k}" viewBox="0 0 ${w} ${h}"><image href="${data}" width="${w}" height="${h}"/></symbol>`
         + (k.startsWith('g-') ? `<pattern id="gp-${k}" patternUnits="userSpaceOnUse" width="${w}" height="${h}"><use href="#a-${k}" width="${w}" height="${h}"/></pattern>` : '')).join('');
 
@@ -69,11 +70,39 @@ export const groundRank = (terrain: string, q: number, r: number): number => {
  * The soft-edged patch of seamless ground for the space centred at (x, y) on the map. A `shade` (night) is laid on
  * the patch itself, under the same soft edge, so the part that reaches past the space is darkened with the rest.
  */
-export function softGround(terrain: string, q: number, r: number, x: number, y: number, shade = ''): string {
-  const [key] = groundOf(terrain, q, r)!;
+export const softGround = (terrain: string, q: number, r: number, x: number, y: number, shade = ''): string => patch(groundOf(terrain, q, r)![0], q, r, x, y, shade);
+const patch = (key: string, q: number, r: number, x: number, y: number, shade: string): string => {
   const box = `x="${(x - REACH).toFixed(1)}" y="${(y - REACH).toFixed(1)}" width="${REACH * 2}" height="${REACH * 2}"`;
   return `<g mask="url(#m-soft-${pick(q, r, SOFT, 9)})"><rect ${box} fill="url(#gp-${key})"/>${shade ? `<rect ${box} ${shade}/>` : ''}</g>`;
-}
+};
+
+/**
+ * One of the set's smaller pictures, by name, if it has it: a mana gem (mana-red), a hero's Shield (shield-Tovak), the back
+ * of an enemy token (token-orc), a ruins token (ruin-back), the sun and moon (time-day), a tactic (tactic-early-bird), a card
+ * back (back-deed), what a site looks like close up (scene-village), the fog over land not yet explored (tile-countryside).
+ */
+export const extraOf = (name: string): string | null => {
+  const k = artSet()?.extra?.[name];
+  return k && ART[k] ? k : null;
+};
+/** A picture fitted inside a box and centred on (x, y), keeping its shape. For the map and for tokens. */
+export const fitted = (key: string, x: number, y: number, box: number, extra = ''): string => {
+  const [w, h] = size(key);
+  const k = box / Math.max(w, h);
+  return picture(key, x - (w * k) / 2, y - (h * k) / 2, w * k, h * k, extra);
+};
+/** A picture standing on its own in the page, outside the map: w by h on screen, keeping its shape. */
+export const pictureSvg = (key: string, w: number, h: number = w, cls = ''): string => {
+  const [pw, ph] = size(key);
+  return `<svg class="art ${cls}" width="${w}" height="${h}" viewBox="0 0 ${pw} ${ph}"><use href="#a-${key}" width="${pw}" height="${ph}"/></svg>`;
+};
+/** The name a tactic's picture goes by: "The Right Moment" is tactic-the-right-moment. */
+export const tacticPicture = (name: string): string | null => extraOf(`tactic-${name.toLowerCase().replace(/[^a-z]+/g, '-')}`);
+/** A soft-edged patch of fog (or of sea) over the space centred at (x, y): land the map has not reached yet. */
+export const fogPatch = (name: string, q: number, r: number, x: number, y: number, shade = ''): string => {
+  const key = extraOf(name);
+  return key ? patch(key, q, r, x, y, shade) : '';
+};
 
 /** The ground of one space on its own: one of the painted tiles for its terrain, 72 units across. */
 export function groundArt(terrain: string, q: number, r: number): string {

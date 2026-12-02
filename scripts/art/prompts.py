@@ -403,12 +403,16 @@ PARTS = [
     ('Part 3: cards not yet in play', LATER,
      'These cards are in the board game\'s box but cannot be played in the game yet, so nothing shows them. '
      'The names follow the same pattern as the other cards; each picture needs its name added to `scripts/art/build_art.py` when its card arrives.'),
-    ('Part 4: on screen today, without a place for a picture', SLOTS,
-     'The game shows all of these already, but draws them itself (a symbol, a coloured chip or a plain backdrop). '
-     'Pictures made now will wait in the folder until the game is given a place for them; the file names here are the ones to use.'),
+    ('Part 4: tokens, card backs, scenes and backdrops', SLOTS,
+     'The smaller things and the big ones. The game shows each where it belongs as soon as the build has run: tactics as cards to choose from, '
+     'gems on the mana dice and beside crystals, the sun or moon by the Round, the back of a face-down enemy token, the tokens on ruins, a hero\'s '
+     'Shield on what they hold, card backs by the offers and on cards in flight, fog over land not yet explored and sea beyond the coast, a site\'s '
+     'scene at the head of its tip and its panel, and the backdrops behind the first screen, the map, a fight and the end of the game. '
+     'Mana, Shields, the sun and moon, ruins tokens and token backs are emblems: cut each out of its backdrop (a see-through background) before it '
+     'goes in the folder, a round token to its own circle.'),
     ('Part 5: optional', OPTIONAL,
      'The board game\'s Skill tokens carry words only, so these are an extra: one small picture for each Skill, ten to a hero. '
-     'Like Part 4, the game has no place for them yet.'),
+     'The game has no place for them yet.'),
 ]
 
 # ------------------------------------------------------------------ the document
@@ -433,7 +437,7 @@ out = ['# Art prompts', '',
        '`--no text, letters, frame, border` to the end of that prompt and run it again.', '',
        f'Style line: `{STYLE}`', '',
        '## What is in this list', '',
-       'Every component of the game, in five parts. Parts 1 and 2 change what you see today.', '',
+       'Every component of the game, in five parts. Parts 1, 2 and 4 change what you see today.', '',
        '| Part | Section | Pictures | Shape | File names |', '| --- | --- | --- | --- | --- |']
 count = lambda sections: sum(len(s[4]) for s in sections)
 for title, sections, _ in PARTS:
@@ -448,7 +452,7 @@ out += ['', ', '.join(f'{count(s)} in {t.split(":")[0].lower()}' for t, s, _ in 
         'numbers on tokens and cards, card frames, the Fame, level and Reputation counters, and the effects that play when something',
         'happens. These need to stay crisp at small sizes and to match each other exactly, which generated pictures do not do well.', '']
 
-STATUS = ['now', 'now', 'card', 'place', 'optional']
+STATUS = ['now', 'now', 'card', 'now', 'optional']
 # Midjourney lights most fantasy scenes with flames unless told otherwise. Every prompt rules fire out,
 # except these, where fire is what the picture is of.
 NO_FIRE = ['fire', 'flames', 'embers', 'torches']

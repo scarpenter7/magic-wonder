@@ -15,7 +15,21 @@ beside the built-in ones. For example, make `art/midjourney/` and put images in 
   Props and sites stand on the ground as cut-outs, so they need a see-through background. One painted alone on plain
   white is lifted off it by the build (`scripts/art/cutout.py`; needs numpy and scipy, and uses rembg if installed).
   `python3 scripts/art/map_preview.py art/midjourney` draws a test patch of map from a folder.
-- Whatever the folder lacks keeps its Wesnoth picture, so a set can be built up a few pictures at a time.
+- The smaller things, and the big ones behind everything:
+  - `mana-red.webp`, `shield-Tovak.webp`, `time-day.webp`, `ruin-back.webp`, `ruin-altar-red.webp`, `ruin-enemies.webp`:
+    emblems with a see-through background. Gems sit on the mana dice and beside crystals, a Shield marks what its hero
+    holds, the sun or moon stands by the Round, and the ruins tokens lie on ruins.
+  - `token-orc.webp` and the other five: the round back of a face-down enemy token, cut to its own circle.
+  - `tactic-early-bird.webp`: wide. Tactics are then chosen from cards.
+  - `scene-village.webp`: wide. What a site looks like close up, at the head of its tip, its panel and its encyclopedia page.
+    `scene-orc` and `scene-draconum` are for the bands that roam the land.
+  - `back-deed.webp`, `back-unit-regular`, `back-unit-elite`, `back-advanced`, `back-spell`, `back-artifact`,
+    `back-tactic-day`, `back-tactic-night`: upright card backs, shown by each offer and on cards in flight.
+  - `tile-countryside.webp`, `tile-core.webp`, `tile-sea.webp`: square and repeating. Fog over the land a tile can still be
+    laid on (of the kind of tile that is next) and sea beyond the coast.
+  - `screen-title.webp`, `screen-map-day`, `screen-map-night`, `screen-combat`, `screen-victory`: wide backdrops for the first
+    screen, the table the map lies on, a fight and the end of the game.
+- Whatever the folder lacks keeps its Wesnoth picture, or is drawn by the game as before, so a set can be built up a few pictures at a time.
 - A hero's or enemy's round token on the map shows the top middle of its picture. Where the face is somewhere else,
   name the spot in a `faces.json` in the folder: `{"enemy-minotaur": [0.66, 0.42, 0.48]}` gives the centre across,
   the centre down and the size, each as a part of the picture.

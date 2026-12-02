@@ -317,3 +317,30 @@ button.pilebtn.on { border-color: #e9c25a; box-shadow: inset 0 0 0 1px #e9c25a; 
 .inspect.opening { animation: slidein .2s cubic-bezier(.2,.8,.3,1); }
 @keyframes slidein { from { opacity: 0; transform: translateX(16px); } }
 @media (prefers-reduced-motion: reduce) { .pileview.opening, .pileview.opening .pilecards .card, .inspect.opening { animation: none; } }
+
+/* Pictures a set of visuals may bring beyond the map, the cards and the figures (see art/README.md). */
+svg.scene { display: block; width: 100%; max-width: 280px; height: auto; border-radius: 5px; margin: 0 0 6px; box-shadow: 0 0 0 1px #000a, 0 0 0 2px #6a5330; }
+svg.scene.burned { filter: grayscale(.85) brightness(.6); } .inspect svg.scene { max-width: none; margin: 2px 0 4px; flex: none; }
+.deckmark { vertical-align: -5px; margin-right: 5px; border-radius: 2px; box-shadow: 0 0 0 1px #000a, 0 1px 3px #000a; }
+.chip.painted { padding-left: 2px; gap: 4px; } .chip.painted svg { opacity: 1; margin: -3px 0; }
+.maybe.fog { fill: #fff0; } .maybe.fog:hover { fill: #fff3; }
+.ghost.fog { fill: #fff0; stroke: #fff8e0; stroke-opacity: .9; } .ghost.fog:hover { fill: #ffe9a066; } .night .ghost.fog { fill: #fff0; } .night .ghost.fog:hover { fill: #c9ccff55; }
+.tacticshead { font-size: 12.5px; color: var(--muted); margin: 0 0 6px; }
+.tactics { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 7px; }
+.tacticpick { cursor: pointer; display: flex; flex-direction: column; overflow: hidden; border: 1px solid #6a5330; border-radius: 6px; background: #17110b; box-shadow: 0 2px 6px #000a; transition: transform .12s, border-color .12s; }
+.tacticpick:hover, .tacticpick:focus-visible { border-color: var(--accent); transform: translateY(-2px); outline: none; }
+.tacticpick svg { display: block; width: 100%; height: auto; }
+.tacticpick b { padding: 4px 7px 0; font-size: 13px; line-height: 1.2; color: #f6e2ae; }
+.tacticpick b i { display: inline-grid; place-items: center; width: 17px; height: 17px; margin-right: 5px; border-radius: 50%; font-style: normal; font-size: 11.5px; background: #e8b85a; color: #2a1c10; }
+.tacticpick small { padding: 2px 7px 6px; font-size: 11px; line-height: 1.3; color: var(--muted); }
+body.backs .cardback { background: var(--back-deed) center / cover; border-width: 1px; } body.backs .cardback i { display: none; }
+/* Backdrops: the first screen, the end of the game, the table the map lies on, and the field of a fight. */
+body.screens:has(#app > .setup.title) { background: linear-gradient(#0b070455, #0b0704c8) fixed, var(--screen-title) center / cover fixed; }
+body.screens:has(#app > .setup.victory) { background: linear-gradient(#0b070433, #0b0704c0) fixed, var(--screen-victory) center 22% / cover fixed; }
+body.screens .setup.title, body.screens .setup.victory { background: linear-gradient(#241a10ee, #17100aee); backdrop-filter: blur(4px); }
+body.screens .mapwrap, body.screens .mapwrap.night { isolation: isolate; background: #150f09; }
+body.screens .mapwrap::before { content: ''; position: absolute; inset: -28px; z-index: -1; pointer-events: none; background: var(--screen-map-day) center / cover; filter: blur(7px) brightness(.5) saturate(.85); }
+body.screens .mapwrap.night::before { background-image: var(--screen-map-night); filter: blur(7px) brightness(.6) saturate(.9); }
+body.screens .box.combat > h2 { margin: -10px -12px 8px; padding: 46px 12px 6px; border-radius: 5px 5px 0 0; background: linear-gradient(#0000 30%, #1d150df2), var(--screen-combat) center 60% / cover; text-shadow: 0 1px 4px #000, 0 0 10px #000; }
+body.screens .setup.victory { margin-top: max(40px, 48vh); }
+.enc-hero { flex-wrap: wrap; gap: 10px; align-items: center; } .enc-hero svg.scene { width: 250px; max-width: 100%; margin: 0; flex: none; }

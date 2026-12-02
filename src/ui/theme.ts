@@ -1,4 +1,4 @@
-import { SETS } from './artdata';
+import { ART, SETS } from './artdata';
 
 /**
  * The visuals on offer. A theme decides three things: which pictures are shown (a set of painted art, or
@@ -44,4 +44,13 @@ export function applyTheme(): void {
   document.querySelectorAll<HTMLStyleElement>('style[data-css]').forEach((el) => { el.disabled = el.dataset.css !== current.css; });
   document.body.dataset.theme = current.id;
   document.body.dataset.css = current.css;
+  // The set's backdrops and its card back are handed to the stylesheet, which shows them where it sees fit.
+  const extra = artSet()?.extra ?? {};
+  for (const name of BACKDROPS) {
+    const data = ART[extra[name]]?.[0];
+    if (data) document.body.style.setProperty(`--${name}`, `url("${data}")`); else document.body.style.removeProperty(`--${name}`);
+  }
+  document.body.classList.toggle('screens', BACKDROPS.some((name) => name.startsWith('screen-') && extra[name]));
+  document.body.classList.toggle('backs', !!extra['back-deed']);
 }
+const BACKDROPS = ['screen-title', 'screen-map-day', 'screen-map-night', 'screen-combat', 'screen-victory', 'back-deed'];
