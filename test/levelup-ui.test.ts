@@ -24,6 +24,22 @@ describe('choosing a level-up', () => {
     await import('../src/ui/main');
     click(document.getElementById('ready'));
     click(button('End turn'));
+    // The choice opens in a large pop-up over the game. It can be put away, which does not make the choice,
+    // and brought back from the button in the corner, or from the turn box. Esc puts it away too.
+    expect(document.querySelector('.rewardpop .skillpick')).not.toBeNull();
+    click(document.querySelector('[data-rewardhide]'));
+    expect(document.querySelector('.rewardpop')).toBeNull();
+    expect(document.querySelector('.rewardfab')!.textContent).toContain('Choose your level-up');
+    expect(document.querySelector('.turnbox .rewardnote')!.textContent).toContain('cannot go on');
+    expect(kept().players[pid].pending.length).toBe(1);
+    expect([...document.querySelectorAll('button')].some((b) => b.textContent!.trim() === 'End turn')).toBe(false);
+    click(document.querySelector('.rewardfab'));
+    expect(document.querySelector('.rewardpop')).not.toBeNull();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(document.querySelector('.rewardpop')).toBeNull();
+    click(document.querySelector('.turnbox [data-rewardshow]'));
+    expect(document.querySelector('.rewardpop')).not.toBeNull();
     // Two Skills drawn for the hero, each with its whole text and how often it works.
     const picks = [...document.querySelectorAll<HTMLElement>('.skillpick')];
     const drawn = (kept().players[pid].pending[0] as { skills: string[] }).skills;

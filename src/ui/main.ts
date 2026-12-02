@@ -70,6 +70,11 @@ let caption: { pid: number; text: string } | null = null;
 let picks: { scope: string; path: string[] } | null = null;
 /** At a level-up: the Skill picked so far, before the Advanced Action to go with it. */
 let levelSkill: string | null = null;
+/**
+ * The reward pop-up, put away to look at the game: which choice it was put away for. A new choice due opens it
+ * again by itself, and so does reloading the page.
+ */
+let rewardHidden: string | null = null;
 /** What each step button on screen leads to. */
 let pickTargets: { scope: string; path: string[] }[] = [];
 /** The panels beside the map that the player has folded away, remembered from one visit to the next. */
@@ -1033,6 +1038,11 @@ function draw(): void {
     : [];
   // End-of-turn choices are made from the things themselves.
   const choosing = human && !replay && !!s.endOfTurn && !s.endOfTurn.confirm && !!p.pending.length && plain.length > 0 && plain.every((a) => a.type === 'claim');
+  // Which choice is due: the pop-up put away for one choice opens again for the next.
+  const choiceKey = choosing ? `${s.round}.${p.id}.${p.pending.length}.${p.pending[0].kind}.${levelSkill ?? ''}` : '';
+  if (rewardHidden !== null && rewardHidden.split('.').slice(0, 4).join('.') !== choiceKey.split('.').slice(0, 4).join('.')) rewardHidden = null;
+  const popHidden = choosing && rewardHidden !== null;
+  const choiceName = choosing ? ({ levelUp: 'your level-up', spell: 'your Spell', advancedAction: 'your Advanced Action', artifact: 'your Artifact', unit: 'your Unit' } as Record<string, string>)[p.pending[0].kind] ?? 'your reward' : '';
   // The Skill picked stays picked through a take-back, so Undo steps back one choice, not two.
   if (!s.endOfTurn || replay) levelSkill = null;
 
@@ -1085,13 +1095,16 @@ function draw(): void {
       <div class="box turnbox"><h2>${prompt}</h2>
         ${!replay && s.phase === 'tactics' && s.players.length > 1 ? `<div class="order" ${tip(`<b class="ttitle">Who chooses a tactic first</b>${line(kw('In the first Round the order is drawn by lot when the game is set up. In every later Round the hero with the least Fame chooses first; on a tie, whoever played later in the Round before.'))}${line(kw('The tactic chosen then sets the order of turns: lowest number first.'), 'dim')}`)}>${s.round === 1 ? 'Order drawn by lot' : 'Least Fame chooses first'}: ${[...s.players.filter((x) => x.tactic !== null && !s.tacticsQueue.includes(x.id)).map((x) => `<s>${esc(x.name)}</s>`), ...s.tacticsQueue.map((id, i) => (i === 0 ? `<b>${esc(s.players[id].name)}</b>` : esc(s.players[id].name)))].join(' → ')}</div>` : ''}
         ${combos.map((c) => setView(c.family, c.acts.map(leaf), ticks?.family === c.family ? ticks.chosen : [], s)).join('')}
-        ${choosing ? rewardView(s, p, plain, legal) : tacticCards.length ? `<div class="tacticshead">${deckMark(`tactic-${s.time}`)}${s.time === 'day' ? 'Day' : 'Night'} tactics: the lowest number plays first</div><div class="tactics">${tacticCards.join('')}</div>${plain.length > tacticCards.length ? `<div class="actions">${tree(plain.filter((a) => a.type !== 'chooseTactic'), 'side')}</div>` : ''}` : plain.length ? `<div class="actions">${tree(plain, 'side')}</div>` : ''}
+        ${choosing ? `<div class="rewardnote"><span>${popHidden ? 'The choice is put away. Bring it back to choose; the turn cannot go on until you do.' : 'Make your choice in the window over the game.'}</span>${popHidden ? `<button class="primary" data-rewardshow>Choose ${esc(choiceName)}</button>` : ''}</div>` : tacticCards.length ? `<div class="tacticshead">${deckMark(`tactic-${s.time}`)}${s.time === 'day' ? 'Day' : 'Night'} tactics: the lowest number plays first</div><div class="tactics">${tacticCards.join('')}</div>${plain.length > tacticCards.length ? `<div class="actions">${tree(plain.filter((a) => a.type !== 'chooseTactic'), 'side')}</div>` : ''}` : plain.length ? `<div class="actions">${tree(plain, 'side')}</div>` : ''}
         ${rests.length ? `<div class="actions rest">${restRow()}</div>` : ''}
         ${human && !tutorial ? `<div class="bar" style="margin-top:8px"><button id="undo" ${game.canUndo() ? '' : 'disabled'}>Undo</button><small class="dim">Click a glowing space to move; the dashed ones are further off and are walked to step by step. Click a bright dashed outline at the edge of the land to explore. Point at anything to see what it is. ${LOCK} marks what cannot be undone.</small></div>` : ''}
         ${replay ? '<small class="dim">The turn plays back step by step. The game itself has not changed.</small>' : ''}
       </div>
       </div>
-    </div></div>`;
+    </div></div>${choosing && !popHidden ? `<div class="rewardpop${tutorial ? ' withcoach' : ''}" data-key="reward-pop" role="dialog" aria-modal="true" aria-label="Choose ${esc(choiceName)}">
+      <div class="rewardpanel"><div class="rewardhead"><h2>${esc(cap(prompt.replace(/^End of turn: /, '')))}</h2><button data-rewardhide title="Put it away to look at the map or your hand (Esc). It comes back from the button in the bottom right corner.">Hide ▾</button></div>
+      ${rewardView(s, p, plain, legal)}
+      <div class="rewardfoot">${game.canUndo() ? '<button data-rewardundo>Undo</button>' : ''}<small class="dim">Point at a card to see it whole. ${LOCK} marks a choice that cannot be undone.</small></div></div></div>` : ''}${popHidden ? `<button class="rewardfab primary" data-rewardshow data-key="reward-fab">${iconSvg('level', 16)} Choose ${esc(choiceName)}</button>` : ''}`;
 
   const act = (a: Action) => { perform(a); };
   app().querySelectorAll<HTMLElement>('[data-act]').forEach((el) => (el.onclick = () => act(legal[Number(el.dataset.act)])));
@@ -1100,6 +1113,10 @@ function draw(): void {
   app().querySelectorAll<HTMLElement>('.hand [data-sidemenu]').forEach((el) => (el.onclick = (e) => { if (!(e.target as HTMLElement).closest('button')) e.stopPropagation(); }));
   app().querySelectorAll<HTMLElement>('[data-levelskill]').forEach((el) => (el.onclick = () => { levelSkill = el.dataset.levelskill!; render(null); }));
   app().querySelectorAll<HTMLElement>('[data-levelback]').forEach((el) => (el.onclick = () => { levelSkill = null; render(null); }));
+  app().querySelectorAll<HTMLElement>('[data-rewardhide]').forEach((el) => (el.onclick = () => { rewardHidden = choiceKey; render(null); }));
+  app().querySelectorAll<HTMLElement>('[data-rewardshow]').forEach((el) => (el.onclick = () => { rewardHidden = null; render(null); }));
+  app().querySelectorAll<HTMLElement>('[data-rewardundo]').forEach((el) => (el.onclick = () => document.getElementById('undo')?.click()));
+  document.body.classList.toggle('rewardopen', choosing && !popHidden);
   app().querySelectorAll<HTMLElement>('[data-closechoices]').forEach((el) => (el.onclick = () => { selectedCard = null; picks = null; render(); }));
   // Panels fold away and open at a click on their heading; nothing else on screen changes.
   app().querySelectorAll<HTMLElement>('.foldhead').forEach((el) => (el.onclick = () => {
@@ -1696,6 +1713,11 @@ function wireOnline(): void {
 
 // Esc puts the space panel away.
 if (typeof document !== 'undefined') {
+  // Esc puts the reward pop-up away too; it comes back from its button.
+  document.addEventListener('keydown', (e) => {
+    const pop = document.querySelector<HTMLElement>('.rewardpop [data-rewardhide]');
+    if (e.key === 'Escape' && pop && !document.getElementById('encyclopedia')) { e.stopImmediatePropagation(); pop.click(); }
+  }, true);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && game && (inspect || sideMenu !== null || pile)) { if (pile) pile = null; else { inspect = null; sideMenu = null; } render(replay ? null : 350); } });
   // A click anywhere else puts the Sideways menu away. Whatever was clicked acts first; the menu is redrawn away
   // only if that did not already redraw the screen.

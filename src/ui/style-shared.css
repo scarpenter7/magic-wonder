@@ -237,3 +237,45 @@ button.chip.count:hover { border-color: var(--accent); }
 button.chip.count.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 /* ---- G12: each hero's place in this Round's order */
 .chip.order { font-size: 10.5px; padding: 0 7px; margin-right: 4px; border-color: var(--accent); color: var(--accent); vertical-align: 1px; }
+
+/* ---- G8: rewards are chosen in a large pop-up over the game, which can be put away and brought back */
+.rewardpop { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 24px; background: #05070bb8; animation: rp-in .16s ease-out; }
+body[data-css="storybook"] .rewardpop { background: #0a0603c4; }
+@keyframes rp-in { from { opacity: 0; } to { opacity: 1; } }
+.rewardpanel { width: min(1100px, 100%); max-height: 100%; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 14px 18px 12px; border-radius: 12px;
+  background: var(--panel, #1b1f29); border: 1px solid var(--accent); box-shadow: 0 20px 70px #000d; animation: rp-up .18s ease-out; }
+body[data-css="storybook"] .rewardpanel { background: var(--grain, none), linear-gradient(#2e2216, #1d150d); border-color: #a5803f; box-shadow: inset 0 0 0 1px #000a, inset 0 0 0 3px #4d3b22, 0 20px 70px #000d; }
+@keyframes rp-up { from { transform: translateY(14px) scale(.98); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .rewardpop, .rewardpanel { animation: none; } }
+.rewardhead { display: flex; align-items: center; gap: 12px; }
+.rewardhead h2 { margin: 0; flex: 1; font: 700 24px var(--serif, Georgia, serif); text-transform: none; letter-spacing: 0; color: var(--ink); }
+.rewardhead button { flex: none; }
+.rewardfoot { display: flex; align-items: center; gap: 10px; }
+.rewardpop .lvlup { gap: 10px; }
+.rewardpop .lvlup .ask { font-size: 16px; }
+.rewardpop .lvlup:not(:has(.rewardcards)) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); align-items: stretch; }
+.rewardpop .lvlup:not(:has(.rewardcards)) > .ask { grid-column: 1 / -1; }
+.rewardpop button.skillpick { padding: 12px 14px; gap: 14px; height: 100%; }
+.rewardpop button.skillpick .skillhead b { font-size: 19px; }
+.rewardpop .skillfx { font-size: 15px; line-height: 1.45; }
+.rewardpop .skillpick small { font-size: 12.5px; }
+.rewardpop .skillface svg.skillart { width: 120px; height: 120px; }
+.rewardpop .rewardcards { gap: 16px; justify-content: center; }
+.rewardpop .rewardpick .face { width: 190px; font-size: 1.35em; }
+.rewardpop .rewardpick .face.ucard, .rewardpop .rewardpick .ucard { width: 190px; }
+.rewardpop .crumbs { font-size: 14px; }
+/* While it is put away, the turn box says why the game waits, and a button in the corner brings it back. */
+.rewardnote { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.rewardnote button { align-self: flex-start; }
+.rewardfab { position: fixed; right: 18px; bottom: 18px; z-index: 39; display: inline-flex; align-items: center; gap: 7px; padding: 10px 18px; font-size: 15px; font-weight: 700; border-radius: 999px; box-shadow: 0 6px 22px #000c, 0 0 0 2px var(--accent); animation: rp-pulse 2.4s ease-in-out infinite; }
+@keyframes rp-pulse { 50% { box-shadow: 0 6px 22px #000c, 0 0 0 5px color-mix(in srgb, var(--accent) 45%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .rewardfab { animation: none; } }
+/* In the tutorial its words stay readable above the pop-up. */
+body.rewardopen .coach { position: fixed; z-index: 41; left: 50%; top: 10px; transform: translateX(-50%); }
+.rewardpop.withcoach { padding-top: 150px; }
+@media (max-width: 700px) {
+  .rewardpop { padding: 0; }
+  .rewardpanel { border-radius: 0; height: 100%; }
+  .rewardpop .rewardpick .face { width: 140px; }
+  .rewardfab { right: 10px; bottom: 10px; }
+}
