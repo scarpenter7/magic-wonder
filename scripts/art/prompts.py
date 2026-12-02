@@ -256,7 +256,7 @@ SLOTS = [
     # 'plain ... one small mark stamped' at --raw --stylize 25 as bare leather; the layout below 'printed in ink' at --raw
     # --stylize 60 had the right amount of design but looked like a photographed book cover. They keep their own style line.
     ('Card backs', 'back', '5:7', 'painted fantasy card back, {}, the emblem large and faintly glowing inside a round medallion ringed with small runes in the centre, a double-line border with a small flourish in each corner, a faint repeating pattern across the ground, painted in cream and gold, symmetrical, flat, seen straight on, the card fills the whole frame edge to edge', {
-        'deed': 'brown leather with a crossed sword and quill emblem',
+        'deed': 'brown leather with a plain sword and compass emblem',
         'advanced': 'dark green leather with a star emblem',
         'spell': 'violet cloth with an open eye emblem',
         'artifact': 'dark red cloth with a chalice emblem',

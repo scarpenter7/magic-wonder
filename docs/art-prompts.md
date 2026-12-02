@@ -1818,7 +1818,7 @@ For decks, offers that are still face down, and the cards other players hold. Ea
 Batch prompt:
 
 ```
-painted fantasy card back, {brown leather with a crossed sword and quill emblem, dark green leather with a star emblem, violet cloth with an open eye emblem, dark red cloth with a chalice emblem, grey cloth with a shield emblem, dark blue cloth with a crowned shield emblem, sky blue cloth with a sun emblem, midnight blue cloth with a crescent moon emblem}, the emblem large and faintly glowing inside a round medallion ringed with small runes in the centre, a double-line border with a small flourish in each corner, a faint repeating pattern across the ground, painted in cream and gold, symmetrical, flat, seen straight on, the card fills the whole frame edge to edge, hand-painted fantasy illustration, visible brushwork, rich colour, soft even light --ar 5:7 --stylize 100 --no filigree, gems, jewels, metalwork, sculpted relief, photograph, book cover, table, wood, background, margin, fire, flames, embers, torches
+painted fantasy card back, {brown leather with a plain sword and compass emblem, dark green leather with a star emblem, violet cloth with an open eye emblem, dark red cloth with a chalice emblem, grey cloth with a shield emblem, dark blue cloth with a crowned shield emblem, sky blue cloth with a sun emblem, midnight blue cloth with a crescent moon emblem}, the emblem large and faintly glowing inside a round medallion ringed with small runes in the centre, a double-line border with a small flourish in each corner, a faint repeating pattern across the ground, painted in cream and gold, symmetrical, flat, seen straight on, the card fills the whole frame edge to edge, hand-painted fantasy illustration, visible brushwork, rich colour, soft even light --ar 5:7 --stylize 100 --no filigree, gems, jewels, metalwork, sculpted relief, photograph, book cover, table, wood, background, margin, fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -1826,7 +1826,7 @@ Single prompts:
 `back-deed.png`
 
 ```
-painted fantasy card back, brown leather with a crossed sword and quill emblem, the emblem large and faintly glowing inside a round medallion ringed with small runes in the centre, a double-line border with a small flourish in each corner, a faint repeating pattern across the ground, painted in cream and gold, symmetrical, flat, seen straight on, the card fills the whole frame edge to edge, hand-painted fantasy illustration, visible brushwork, rich colour, soft even light --ar 5:7 --stylize 100 --no filigree, gems, jewels, metalwork, sculpted relief, photograph, book cover, table, wood, background, margin, fire, flames, embers, torches
+painted fantasy card back, brown leather with a plain sword and compass emblem, the emblem large and faintly glowing inside a round medallion ringed with small runes in the centre, a double-line border with a small flourish in each corner, a faint repeating pattern across the ground, painted in cream and gold, symmetrical, flat, seen straight on, the card fills the whole frame edge to edge, hand-painted fantasy illustration, visible brushwork, rich colour, soft even light --ar 5:7 --stylize 100 --no filigree, gems, jewels, metalwork, sculpted relief, photograph, book cover, table, wood, background, margin, fire, flames, embers, torches
 ```
 
 `back-advanced.png`
