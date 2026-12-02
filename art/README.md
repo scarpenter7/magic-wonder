@@ -29,6 +29,8 @@ beside the built-in ones. For example, make `art/midjourney/` and put images in 
     laid on (of the kind of tile that is next) and sea beyond the coast.
   - `screen-title.webp`, `screen-map-day`, `screen-map-night`, `screen-combat`, `screen-victory`: wide backdrops for the first
     screen, the table the map lies on, a fight and the end of the game.
+  - `skill-tovak-motivation.webp`: square, one per Skill, named by its id (the hero, then the Skill's name). Shown on the
+    Skill's chip in the hero's panel, in its tip, among the Skills to pick at a level-up, and in the encyclopedia.
 - Whatever the folder lacks keeps its Wesnoth picture, or is drawn by the game as before, so a set can be built up a few pictures at a time.
 - A hero's or enemy's round token on the map shows the top middle of its picture. Where the face is somewhere else,
   name the spot in a `faces.json` in the folder: `{"enemy-minotaur": [0.66, 0.42, 0.48]}` gives the centre across,

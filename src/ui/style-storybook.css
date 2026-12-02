@@ -344,3 +344,9 @@ body.screens .mapwrap.night::before { background-image: var(--screen-map-night);
 body.screens .box.combat > h2 { margin: -10px -12px 8px; padding: 46px 12px 6px; border-radius: 5px 5px 0 0; background: linear-gradient(#0000 30%, #1d150df2), var(--screen-combat) center 60% / cover; text-shadow: 0 1px 4px #000, 0 0 10px #000; }
 body.screens .setup.victory { margin-top: max(40px, 48vh); }
 .enc-hero { flex-wrap: wrap; gap: 10px; align-items: center; } .enc-hero svg.scene { width: 250px; max-width: 100%; margin: 0; flex: none; }
+/* Skills: a small painting on the chip, a larger one in the tip, the choice and the encyclopedia. */
+svg.skillart { display: block; flex: none; border-radius: 6px; box-shadow: 0 0 0 1px #000a, 0 0 0 2px #8a6fb0aa, 0 2px 6px #000a; }
+[id^="tip"] svg.skillart { float: left; margin: 2px 10px 4px 0; }
+svg.skillthumb { flex: none; border-radius: 4px; margin: -3px 1px -3px -5px; box-shadow: 0 0 0 1px #000a; }
+.chip.skill.used svg.skillthumb { filter: grayscale(1); }
+.skillface { position: relative; flex: none; margin-top: 2px; } .skillface .portrait, .skillface > svg:last-child { position: absolute; right: -6px; bottom: -6px; }

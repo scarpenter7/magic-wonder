@@ -4,7 +4,7 @@ import { artDefs, crystalSvg, dieSvg, effectIcon, enemyToken, hexArt, iconSvg, m
 import { cardFace, enemyCard, skillTip, unitFace, unitNotes } from './cards';
 import { heroPiece, heroPortrait, heroStanding } from './figures';
 import { CITY_INFO, GROUP_INFO, GROUP_NAME, SITE_INFO, TERRAIN_INFO, kw } from './glossary';
-import { extraOf, fitted, fogPatch, groundRank, growthArt, pictureSvg, seamless, siteFillsSpace, softGround, tacticPicture } from './painted';
+import { extraOf, fitted, fogPatch, groundRank, growthArt, pictureSvg, seamless, siteFillsSpace, skillPicture, softGround, tacticPicture } from './painted';
 import { THEMES, applyTheme, setTheme, theme } from './theme';
 import { TUTORIAL, tutorialGame } from './tutorial';
 import { guideSource } from './guide';
@@ -727,7 +727,7 @@ function playerBox(s: GameState, p: Player, current: boolean): string {
   const record = lastTurn[p.id];
   // Master of Chaos shows where its marker stands and where it goes next.
   const chaosNote = (k: Player['skills'][number]) => (k.chaos ? `The marker is on ${k.chaos}; the next step takes it to ${CHAOS_WHEEL[(CHAOS_WHEEL.indexOf(k.chaos) + 1) % CHAOS_WHEEL.length]}.${k.idle ? ' Unused last turn: it may be turned one step for nothing.' : ''}` : '');
-  const skills = p.skills.map((k) => `<span class="chip skill${k.flipped ? ' used' : ''}" data-key="skill-${p.id}-${k.id}" data-state="${k.flipped}" ${tip(skillTip(k.id, k.flipped, chaosNote(k)))}>${iconSvg(effectIcon(SKILL_EFFECTS[k.id]), 13)}${esc(SKILL[k.id].name)}${k.chaos ? ` · ${k.chaos}` : ''}</span>`).join('');
+  const skills = p.skills.map((k) => `<span class="chip skill${k.flipped ? ' used' : ''}" data-key="skill-${p.id}-${k.id}" data-state="${k.flipped}" ${tip(skillTip(k.id, k.flipped, chaosNote(k)))}>${skillPicture(k.id) ? pictureSvg(skillPicture(k.id)!, 20, 20, 'skillthumb') : iconSvg(effectIcon(SKILL_EFFECTS[k.id]), 13)}${esc(SKILL[k.id].name)}${k.chaos ? ` · ${k.chaos}` : ''}</span>`).join('');
   // What lasts beyond the action that made it: Skills lying in the centre of the table, tokens kept, things made ready.
   const note = (text: string, about: string) => `<span class="chip" ${tip(`<b class="ttitle">${esc(text)}</b>${line(kw(about))}`)}>${esc(text)}</span>`;
   const ce = s.center;
@@ -745,6 +745,8 @@ function playerBox(s: GameState, p: Player, current: boolean): string {
     p.ignoreReputation ? note('Arcane Disguise', 'Reputation is ignored this turn.') : '',
     ce.vengeance === p.id ? note("Nature's Vengeance", `Until ${p.name}'s next turn, every attack is 1 harder for the others to block.`) : '',
     ce.suppression?.owner === p.id ? note(`Mana Suppression${ce.suppression.tokens.length ? `: ${ce.suppression.tokens.join(', ')}` : ''}`, `Until ${p.name}'s next turn, the first basic mana each of the others uses in a turn costs one more of its colour, left on this Skill. Then ${p.name} gains a crystal of one of those colours.`) : '',
+    ...(p.claims ?? []).map((claim) => { const color = s.source[claim.die]?.color ?? 'a'; return note(`Mana Claim: ${color} die`, `${p.name} holds the ${color} die until the Round ends${claim.each ? `, and gains a ${color} mana token at the start of each turn` : ''}.`); }),
+    ...(s.curses ?? []).filter((curse) => curse.owner === p.id).map((curse) => note(`Mana Curse: ${curse.color}`, `Until the Round ends, each other hero takes a Wound, once a turn, for using ${curse.color} mana.`)),
     ...(p.puppets ?? []).map((id) => note(`Kept: ${ENEMY[id].name}`, 'An enemy token kept by Puppet Master. In a fight it can be given up for Attack of half its attack, or Block of half its Armor.')),
     p.unitBoost ? note('Leadership ready', 'The next Unit used gets Block +3, Attack +2 or Ranged Attack +1.') : '',
     p.shapeshift ? note('Shapeshift ready', 'The next Basic Action may give Move, Attack or Block in place of one another.') : '',
@@ -821,7 +823,10 @@ const FREQ = { turn: 'Once a turn', round: 'Once a Round', passive: 'Always on' 
 function skillCard(id: string, from: string, attrs: string): string {
   const def = SKILL[id];
   const later = SKILL_EFFECTS[id] ? '' : '<div class="skillsoon">Not in the rules engine yet: it does nothing in play for now.</div>';
-  return `<button class="skillpick" ${attrs}>${heroPortrait(def.hero, HERO_TINT[def.hero] ?? '#888', 38)}<span class="skillbody"><span class="skillhead"><b>${esc(def.name)}</b><span class="chip">${FREQ[def.frequency]}</span></span>
+  // A painted Skill shows its picture, with its hero's face in the corner to say whose it is.
+  const painted = skillPicture(id);
+  const face = painted ? `<span class="skillface">${pictureSvg(painted, 72, 72, 'skillart')}${heroPortrait(def.hero, HERO_TINT[def.hero] ?? '#888', 26)}</span>` : heroPortrait(def.hero, HERO_TINT[def.hero] ?? '#888', 38);
+  return `<button class="skillpick" ${attrs}>${face}<span class="skillbody"><span class="skillhead"><b>${esc(def.name)}</b><span class="chip">${FREQ[def.frequency]}</span></span>
     <span class="skillfx">${kw(def.effect)}</span><small class="dim">${esc(from)}${def.interactive ? ' · also affects the other players' : ''}</small>${later}</span></button>`;
 }
 
@@ -988,6 +993,7 @@ function draw(): void {
   const prompt = replay ? `Replay: ${esc(p.name)}'s last turn`
     : mine && !human ? esc(online!.status())
     : !human ? (control(pid) === 'ai' || !online ? `${esc(p.name)} is thinking…` : online.info.seats[pid].kind === 'remote' && online.info.seats[pid].who === null ? `${esc(p.name)}'s seat is open — waiting for a player` : `Waiting for ${esc(p.name)}`)
+    : s.mindRead ? (s.mindRead.queue.length ? `${esc(s.players[s.mindRead.by].name)} cast ${s.mindRead.steal ? 'Mind Steal' : 'Mind Read'}: give up a ${s.mindRead.color} card` : 'Mind Steal: keep one of the cards given up?')
     : s.endOfTurn ? (s.endOfTurn.confirm || !p.pending.length ? 'End of turn: all chosen. Undo to change your mind, or end the turn' : `End of turn: choose your ${p.pending[0].kind === 'levelUp' ? 'level-up' : p.pending[0].kind}`)
     : s.phase === 'tactics' ? 'Choose a tactic' : `${esc(p.name)}'s turn${tactic ? ` — ${tactic}` : ''}`;
   const tokens = { ...p.tokens, gold: p.goldTokens, black: p.blackTokens };
@@ -1204,10 +1210,12 @@ function perform(a: Action, heard = false): number {
 /** Keep the step as part of the acting player's turn, and file the turn once it is over. */
 function remember(before: GameState, action: Action, after: GameState, pid: number, text: string, cardId?: string): void {
   if (before.phase !== 'turns') return;
+  // What the others give up to a Mind Read is part of its caster's turn.
+  if (before.mindRead) pid = before.mindRead.by;
   if (!recording || recording.pid !== pid) recording = { pid, round: before.round, start: before, steps: [], ended: false };
   recording.steps.push({ action, state: after, text, cardId });
   if (action.type === 'endTurn' || action.type === 'finishTurn') recording.ended = true;
-  const over = !after.endOfTurn && (recording.ended || after.phase !== 'turns' || currentPlayerId(after) !== pid);
+  const over = !after.endOfTurn && !after.mindRead && (recording.ended || after.phase !== 'turns' || currentPlayerId(after) !== pid);
   if (over) {
     lastTurn[pid] = recording;
     recording = null;

@@ -80,6 +80,16 @@ export function decisionPath(a: Action, s: GameState): string[] {
           const gain = steps(a.ops.slice(price + 1), s, rest).join(', ') || 'no effect';
           return [MODE[a.mode], ...steps(a.ops.slice(0, price), s, rest), effect!.kind === 'payFor' ? `${gain}, for ${colour} mana` : gain, ...steps([pay], s, rest)];
         }
+        // A Spell taken from the offer for mana of its colour (Magic Talent): which Spell first, then what it is paid with.
+        const taken = effect?.kind === 'gainFromOffer' && effect.cost === 'mana' ? a.ops.findIndex((o) => o.op === 'takeOffer') : -1;
+        if (taken >= 0) return [MODE[a.mode], ...steps([a.ops[taken]], s, rest), ...steps(a.ops.filter((_, i) => i !== taken), s, rest)];
+        // Energy Flow: each other hero in turn is an answer of its own, "none of theirs" among them.
+        if (effect?.kind === 'energyFlow') {
+          const { maxLevel } = effect;
+          const drained = (id: number) => a.ops.find((o): o is Extract<Op, { op: 'spendUnit' }> => o.op === 'spendUnit' && o.player === id);
+          const others = s.players.filter((x) => x.id !== p.id && x.units.some((u) => !u.spent && UNIT[u.id].level <= maxLevel));
+          return [MODE[a.mode], ...steps(a.ops.filter((o) => o.op !== 'spendUnit'), s, rest), ...others.map((x) => { const o = drained(x.id); return o ? opText(o, s, rest) : `spend none of ${x.name}'s Units`; })];
+        }
         const ops = steps(a.ops, s, rest);
         return [MODE[a.mode], ...(ops.length ? ops : ['no effect'])];
       }

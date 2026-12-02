@@ -6,7 +6,7 @@ import { crystalSvg, enemyToken, hexArt, inlineSvg, siteArt } from './art';
 import { cardArt, unitArt } from './cardart';
 import { cardFace, unitFace } from './cards';
 import { heroPortrait } from './figures';
-import { extraOf, pictureSvg, tacticPicture } from './painted';
+import { extraOf, pictureSvg, skillPicture, tacticPicture } from './painted';
 import { CITY_INFO, GLOSSARY, SITE_INFO, TERRAIN_INFO, kw } from './glossary';
 import { cap, effectText, esc } from './text';
 
@@ -394,8 +394,8 @@ function skillEntries(): Entry[] {
     nums: { hero: HEROES.indexOf(s.hero) },
     text: [s.name, s.hero, s.effect, FREQ_LABEL[s.frequency]].join(' '),
     status: SKILL_EFFECTS[s.id] ? 'in' : 'out',
-    thumb: () => heroPortrait(s.hero, HERO_TINT[s.hero] ?? '#888', 50),
-    detail: () => `<div class="enc-hero">${heroPortrait(s.hero, HERO_TINT[s.hero] ?? '#888', 110)}</div>${statusNote(SKILL_EFFECTS[s.id] ? 'in' : 'out')}
+    thumb: () => (skillPicture(s.id) ? pictureSvg(skillPicture(s.id)!, 50, 50, 'skillart') : heroPortrait(s.hero, HERO_TINT[s.hero] ?? '#888', 50)),
+    detail: () => `<div class="enc-hero">${skillPicture(s.id) ? pictureSvg(skillPicture(s.id)!, 170, 170, 'skillart') : ''}${heroPortrait(s.hero, HERO_TINT[s.hero] ?? '#888', 110)}</div>${statusNote(SKILL_EFFECTS[s.id] ? 'in' : 'out')}
       ${section('Effect', para(s.effect))}
       ${section('Use', para(`${FREQ_LABEL[s.frequency]}.${s.interactive ? ' It also affects the other players.' : ''} ${GLOSSARY.skill.text}`))}
       ${section('Hero', `<p class="enc-links">${link(`skills?hero=${s.hero}`, `All of ${esc(s.hero)}'s Skills`)}</p>`)}`,

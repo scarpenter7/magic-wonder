@@ -27,7 +27,7 @@ Style line: `hand-painted fantasy storybook illustration, rich oil-paint texture
 
 ## What is in this list
 
-Every component of the game, in five parts. Parts 1, 2 and 4 change what you see today.
+Every component of the game, in four parts. Each changes what you see as soon as its pictures are in the folder and the build has run.
 
 | Part | Section | Pictures | Shape | File names |
 | --- | --- | --- | --- | --- |
@@ -45,25 +45,24 @@ Every component of the game, in five parts. Parts 1, 2 and 4 change what you see
 | Part 1 | Basic Action cards | 13 | 16:9 | `card-NAME` |
 | Part 1 | Hero cards | 10 | 16:9 | `card-NAME` |
 | Part 1 | Advanced Action cards | 28 | 16:9 | `card-NAME` |
-| Part 1 | Spell cards | 16 | 16:9 | `card-NAME` |
+| Part 1 | Spell cards | 20 | 16:9 | `card-NAME` |
 | Part 1 | Artifact cards | 16 | 16:9 | `card-NAME` |
 | Part 2 | Terrain | 8 | 1:1 | `terrain-NAME` |
 | Part 2 | Terrain features | 10 | 1:1 | `prop-NAME` |
 | Part 2 | Sites | 17 | 1:1 | `site-NAME` |
-| Part 3 | Spell cards not yet in play | 4 | 16:9 | `card-NAME` |
-| Part 4 | Tactic cards | 12 | 16:9 | `tactic-NAME` |
-| Part 4 | Mana | 6 | 1:1 | `mana-NAME` |
-| Part 4 | Day and Night | 2 | 1:1 | `time-NAME` |
-| Part 4 | Enemy token backs | 6 | 1:1 | `token-NAME` |
-| Part 4 | Ruins tokens | 6 | 1:1 | `ruin-NAME` |
-| Part 4 | Hero shields | 7 | 1:1 | `shield-NAME` |
-| Part 4 | Card backs | 8 | 5:7 | `back-NAME` |
-| Part 4 | Unexplored land and sea | 3 | 1:1 | `tile-NAME` |
-| Part 4 | Site scenes | 15 | 16:9 | `scene-NAME` |
-| Part 4 | Screens | 5 | 16:9 | `screen-NAME` |
-| Part 5 | Skills, ten for each of the seven heroes | 70 | 1:1 | `skill-HERO-NAME` |
+| Part 3 | Tactic cards | 12 | 16:9 | `tactic-NAME` |
+| Part 3 | Mana | 6 | 1:1 | `mana-NAME` |
+| Part 3 | Day and Night | 2 | 1:1 | `time-NAME` |
+| Part 3 | Enemy token backs | 6 | 1:1 | `token-NAME` |
+| Part 3 | Ruins tokens | 6 | 1:1 | `ruin-NAME` |
+| Part 3 | Hero shields | 7 | 1:1 | `shield-NAME` |
+| Part 3 | Card backs | 8 | 5:7 | `back-NAME` |
+| Part 3 | Unexplored land and sea | 3 | 1:1 | `tile-NAME` |
+| Part 3 | Site scenes | 15 | 16:9 | `scene-NAME` |
+| Part 3 | Screens | 5 | 16:9 | `screen-NAME` |
+| Part 4 | Skills, ten for each of the seven heroes | 70 | 1:1 | `skill-HERO-NAME` |
 
-139 in part 1, 35 in part 2, 4 in part 3, 70 in part 4, 70 in part 5: 318 pictures in all.
+143 in part 1, 35 in part 2, 70 in part 3, 70 in part 4: 318 pictures in all.
 
 **Left as the game draws them, on purpose:** the small symbols for Move, Attack, Block, Influence, Healing and the like, the
 numbers on tokens and cards, card frames, the Fame, level and Reputation counters, and the effects that play when something
@@ -958,18 +957,42 @@ The top rung. The prompts are kept lean here too: the Spell itself is the specta
 Batch prompts:
 
 ```
+{mana crystals cracking and melting into light, a spectral hand seizing a blue crystal from a stone well, a mage drawing thoughts like smoke from a rival's head, streams of green energy flowing from one band of warriors to another, a castle wall shattering under a spell, a blizzard summoned by a mage, a bolt of blue energy, a warrior frozen in a block of ice, a beam of light revealing an enemy's weakness, a whirlwind lifting a knight}, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+```
+
+```
+{the earth splitting under a fortress, a healing light over a wounded army, a mage stepping through a fold in space between two hills, a cloaked wanderer soaring over the land on wings of wind, a war banner summoning spectral soldiers to a hero, a hero walking through a tunnel opening in the earth, a mage meditating cross-legged as runes orbit around}, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+```
+
+```
 {a fireball exploding over a battlefield, a wall of flame rising before charging enemies, a warrior behind a shield of fire}, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9
 ```
 
-```
-{a castle wall shattering under a spell, a blizzard summoned by a mage, a bolt of blue energy, a warrior frozen in a block of ice, a beam of light revealing an enemy's weakness, a whirlwind lifting a knight, the earth splitting under a fortress, a healing light over a wounded army, a mage stepping through a fold in space between two hills, a cloaked wanderer soaring over the land on wings of wind}, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
-```
-
-```
-{a war banner summoning spectral soldiers to a hero, a hero walking through a tunnel opening in the earth, a mage meditating cross-legged as runes orbit around}, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
-```
-
 Single prompts:
+
+`card-mana-meltdown.png`
+
+```
+mana crystals cracking and melting into light, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+```
+
+`card-mana-claim.png`
+
+```
+a spectral hand seizing a blue crystal from a stone well, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+```
+
+`card-mind-read.png`
+
+```
+a mage drawing thoughts like smoke from a rival's head, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+```
+
+`card-energy-flow.png`
+
+```
+streams of green energy flowing from one band of warriors to another, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+```
 
 `card-fireball.png`
 
@@ -1439,49 +1462,7 @@ a walled city of white marble towers with banners, a single game map landmark se
 the burned-out shell of a walled stone monastery with charred beams, a single game map landmark seen from above at a three-quarter angle, the whole of it in view with space all round, alone on a plain white backdrop, lit from the upper left, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no landscape, horizon, sky, scenery, text, fire, flames, embers, torches
 ```
 
-## Part 3: cards not yet in play
-
-These cards are in the board game's box but cannot be played in the game yet, so nothing shows them. The names follow the same pattern as the other cards; each picture needs its name added to `scripts/art/build_art.py` when its card arrives.
-
-### Spell cards not yet in play
-
-Aspect ratio 16:9. Save as `card-NAME.png` (JPG and WebP also work).
-
-The base game's four interactive Spells, which only matter with rival players. They are the last cards in the box that the game cannot play yet.
-
-Batch prompt:
-
-```
-{mana crystals cracking and melting into light, a spectral hand seizing a blue crystal from a stone well, a mage drawing thoughts like smoke from a rival's head, streams of green energy flowing from one band of warriors to another}, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
-```
-
-Single prompts:
-
-`card-mana-meltdown.png`
-
-```
-mana crystals cracking and melting into light, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
-```
-
-`card-mana-claim.png`
-
-```
-a spectral hand seizing a blue crystal from a stone well, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
-```
-
-`card-mind-read.png`
-
-```
-a mage drawing thoughts like smoke from a rival's head, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
-```
-
-`card-energy-flow.png`
-
-```
-streams of green energy flowing from one band of warriors to another, medieval fantasy world, magic lighting the whole scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
-```
-
-## Part 4: tokens, card backs, scenes and backdrops
+## Part 3: tokens, card backs, scenes and backdrops
 
 The smaller things and the big ones. The game shows each where it belongs as soon as the build has run: tactics as cards to choose from, gems on the mana dice and beside crystals, the sun or moon by the Round, the back of a face-down enemy token, the tokens on ruins, a hero's Shield on what they hold, card backs by the offers and on cards in flight, fog over land not yet explored and sea beyond the coast, a site's scene at the head of its tip and its panel, and the backdrops behind the first screen, the map, a fight and the end of the game. Mana, Shields, the sun and moon, ruins tokens and token backs are emblems: cut each out of its backdrop (a see-through background) before it goes in the folder, a round token to its own circle.
 
@@ -2055,9 +2036,9 @@ a dusty battlefield clearing under dramatic clouds with torn banners at the edge
 a triumphant hero raising a banner on city walls at sunrise as crowds cheer, wide establishing scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
 ```
 
-## Part 5: optional
+## Part 4: Skills
 
-The board game's Skill tokens carry words only, so these are an extra: one small picture for each Skill, ten to a hero. The game has no place for them yet.
+The board game's Skill tokens carry words only, so these are an extra: one small picture for each Skill, ten to a hero. The game shows each on its Skill: on the chip in the hero's panel, in its tip, among the Skills to pick at a level-up, and in the encyclopedia.
 
 ### Arythea's Skills
 

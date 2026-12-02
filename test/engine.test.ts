@@ -1201,7 +1201,7 @@ describe('reference data', () => {
     expect([copies(false), copies(true)]).toEqual([20, 20]);
     for (const color of BASIC_COLORS) {
       expect(ADVANCED_ACTIONS.filter((c) => c.color === color).length).toBe(7);
-      expect(SPELLS.filter((c) => c.color === color).length).toBe(4);
+      expect(SPELLS.filter((c) => c.color === color).length).toBe(5);
     }
     expect(ARTIFACTS.length).toBe(16);
     expect(RUIN_TOKENS.length).toBe(12);

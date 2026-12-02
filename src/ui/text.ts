@@ -62,6 +62,8 @@ export const bannerText = (id: string): string => (BANNER[id] ?? '').replace(/^G
 const TIMES = ['', 'once', 'twice', 'three times'];
 const TERRAIN_SET = (set: Record<string, number | undefined>): string => { const [terrain, cost] = Object.entries(set)[0]; return `${terrain === 'lake' ? 'lakes can be crossed for' : `${terrain}s cost`} ${cost} Move this turn`; };
 
+const UNLESS = (r?: 'fire' | 'ice'): string => (r ? ` (nothing to an enemy with ${cap(r)} Resistance)` : '');
+
 export function opText(o: Op, s: GameState, p: Player): string {
   switch (o.op) {
     case 'pay': return `pay ${payText(o.payment, s)}`;
@@ -90,7 +92,19 @@ export function opText(o: Op, s: GameState, p: Player): string {
     case 'healUnit': return `heal ${UNIT[p.units[o.unit].id].name}`;
     case 'terrain': return o.set && Object.keys(o.set).length === 1 && !o.reduce ? TERRAIN_SET(o.set) : o.reduce && o.reduce.terrains.length === 1 ? `${o.reduce.terrains[0]} costs ${o.reduce.by} less this turn` : 'easier terrain this turn';
     case 'featureBlock': return '+1 per enemy feature';
-    case 'blockFlag': return [o.ignoreSwift && 'ignores Swift', o.armor && `blocked enemy Armor ${o.armor}`, o.destroy && 'destroys the blocked enemy', o.fireAttack && `then Fire Attack ${o.fireAttack}`].filter(Boolean).join(', ');
+    case 'blockFlag': return [o.ignoreSwift && 'ignores Swift', o.armor && `blocked enemy Armor ${o.armor}${UNLESS(o.resisted)}`, o.destroy && `destroys the blocked enemy${UNLESS(o.resisted)}`, o.fireAttack && `then Fire Attack ${o.fireAttack}`].filter(Boolean).join(', ');
+    case 'wings': return 'while this fight lasts more enemies can be stopped, for 1 Move, then 2, and so on';
+    case 'meltdown': return 'each other hero loses a crystal at random, or takes a Wound for having none; you may keep one crystal lost';
+    case 'radiance': {
+      const wounds = s.players.map((x) => (x.crystals[o.color] ? `${x.id === p.id ? 'you' : x.name} ${x.crystals[o.color]}` : '')).filter(Boolean);
+      return `${o.color}: ${wounds.length ? `Wounds for its crystals (${wounds.join(', ')})` : 'nobody holds a crystal of it'}; then 2 ${o.color} crystals`;
+    }
+    case 'manaClaim': {
+      const color = s.source[o.index]?.color ?? 'a';
+      return `hold the ${color} die until the Round ends: ${o.burst ? `3 ${color} mana tokens now` : `1 ${color} mana token at the start of each of your later turns`}${o.curse ? `; the others take a Wound, once a turn, for using ${color} mana` : ''}`;
+    }
+    case 'mindRead': return `${o.color} crystal; each other hero discards a ${o.color} Spell or Action card from hand, or shows a hand with none${o.steal ? '; you may keep one Action card discarded' : ''}`;
+    case 'spendUnit': return `spend ${s.players[o.player].name}'s ${UNIT[s.players[o.player].units[o.unit]?.id]?.name ?? 'Unit'}`;
     case 'enemy': {
       const name = s.combat ? ENEMY[s.combat.enemies[o.target].enemyId].name : 'enemy';
       if (o.strike) return `Ranged Cold Fire Attack 1 on ${name}`;
@@ -152,7 +166,7 @@ export function opText(o: Op, s: GameState, p: Player): string {
     case 'shedWounds': return 'at end of turn, throw away every Wound received this turn';
     case 'famePerEnemy': return 'Fame +1 for each enemy defeated this turn';
     case 'justice': return 'physical attacks count double in the Attack phase; enemies lose Physical Resistance';
-    case 'enemies': return `all enemies: ${[o.armor && `Armor ${o.armor}`, o.loseFort && 'lose fortification', o.loseRes && 'lose resistances', o.ignoreSiteFort && 'walls ignored'].filter(Boolean).join(', ')}`;
+    case 'enemies': return `all enemies: ${[o.armor && `Armor ${o.armor}`, o.loseFort && 'lose fortification', o.loseRes && 'lose resistances'].filter(Boolean).join(', ')}${UNLESS(o.armor || o.loseFort || o.loseRes ? o.resisted : undefined)}${o.ignoreSiteFort ? '; walls ignored' : ''}`.replace('all enemies: ;', 'all enemies:');
     case 'unitsResistAll': return 'Units gain all resistances';
     case 'recruitBonus': return 'bonus for each Unit recruited';
     case 'courtesy': return 'Fame if you deal with locals';
@@ -250,7 +264,12 @@ export function effectText(e: Effect): string {
     }
     case 'spaceBending': return 'this turn spaces two away count as next to you, for moving and exploring; no enemy is provoked';
     case 'timeBending': return 'set this aside for the Round; at end of turn take back the other cards played, draw nothing, and take another turn';
-    case 'wingsOfNight': return 'one enemy does not attack; each further enemy costs Move left from before the fight: 1, then 2, and so on';
+    case 'wingsOfNight': return 'one enemy does not attack; further enemies can be stopped for Move kept from before the fight or played in it: 1 for the second, 2 for the third, and so on';
+    case 'meltdown': return 'each other hero loses a crystal at random, or takes a Wound for having none; you may keep one of the crystals lost';
+    case 'radiance': return 'name a basic colour: every hero, you too, takes a Wound for each crystal of it they hold; then gain 2 crystals of it';
+    case 'manaClaim': return `hold a basic-colour die from the Source until the Round ends: 3 mana tokens of its colour now, or 1 at the start of each of your later turns${e.curse ? '; until then each other hero takes a Wound, once a turn, for using mana of that colour' : ''}`;
+    case 'mindRead': return `name a colour and gain a crystal of it; each other hero discards a Spell or Action card of that colour from hand, or shows a hand with none${e.steal ? '; you may take one Action card discarded this way into your hand, for good' : ''}`;
+    case 'energyFlow': return `ready one of your spent Units${e.heal ? ' and heal it' : ''}; then you may spend one Unit of level ${e.maxLevel === 2 ? 'I or II' : 'III or less'} of each other hero`;
     case 'offerUnitAbility': return 'use one ability of a Unit in the offer';
     case 'freeRecruit': return 'recruit one Unit from the offer for free';
     case 'meditation': return `${e.choose ? 'two cards of your choice' : 'two random cards'} from the discard pile go on top of or under the deck; draw 2 more at end of turn`;
@@ -313,6 +332,12 @@ export function actionText(a: Action, s: GameState): string {
     case 'slowRecovery': return 'Slow recovery (discard one Wound)';
     case 'move': return a.fly ? `Fly to ${a.q},${a.r}` : `Move to ${a.q},${a.r}`;
     case 'agility': return a.to === 'melee' ? `Agility: spend ${c!.moveLeft} Move as Attack ${c!.moveLeft}` : `Agility: spend ${c!.moveLeft - (c!.moveLeft % 2)} Move as Ranged Attack ${Math.floor(c!.moveLeft / 2)}`;
+    case 'wings': return `Wings of Night: ${enemyName(a.target)} does not attack (${c!.wings} Move)`;
+    case 'yield': return `${s.mindRead!.steal ? 'Mind Steal' : 'Mind Read'}: give up ${CARDS[p.hand[a.handIndex]].name}`;
+    case 'mindSteal': {
+      const d = a.index >= 0 ? s.mindRead!.discarded[a.index] : null;
+      return d ? `Mind Steal: take ${CARDS[d.card].name} from ${s.players[d.player].name}` : 'Mind Steal: take nothing';
+    }
     case 'parley': return `Diplomacy: spend ${c!.influenceLeft} Influence as ${ELEMENT[p.diplomacy ?? 'physical']}Block ${c!.influenceLeft}`;
     case 'cumber': return `Slow ${enemyName(a.target)}: its attack drops by ${Math.min(p.movePoints, enemyAttack(c!.enemies[a.target])?.value ?? 0)} for the Move spent`;
     case 'explore': return 'Explore a new tile';

@@ -96,6 +96,8 @@ export const pictureSvg = (key: string, w: number, h: number = w, cls = ''): str
   const [pw, ph] = size(key);
   return `<svg class="art ${cls}" width="${w}" height="${h}" viewBox="0 0 ${pw} ${ph}"><use href="#a-${key}" width="${pw}" height="${ph}"/></svg>`;
 };
+/** A Skill's painting, where the set has one: skill-tovak-motivation for Tovak's Motivation. */
+export const skillPicture = (id: string): string | null => extraOf(`skill-${id}`);
 /** The name a tactic's picture goes by: "The Right Moment" is tactic-the-right-moment. */
 export const tacticPicture = (name: string): string | null => extraOf(`tactic-${name.toLowerCase().replace(/[^a-z]+/g, '-')}`);
 /** A soft-edged patch of fog (or of sea) over the space centred at (x, y): land the map has not reached yet. */

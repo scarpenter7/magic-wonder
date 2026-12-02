@@ -1,6 +1,7 @@
 import { CARDS, ENEMY, SKILL, UNIT, UNITS, UNIT_ABILITIES, type PlayerUnit } from '../engine';
 import { crystalSvg, enemyToken, iconSvg } from './art';
 import { cardArt, unitArt } from './cardart';
+import { pictureSvg, skillPicture } from './painted';
 import { GROUP_INFO, kw } from './glossary';
 import { bannerText, cap, effectText, esc } from './text';
 
@@ -92,6 +93,7 @@ export function enemyCard(id: string, live?: { armor: number; attack: { value: n
 export function skillTip(id: string, flipped = false, note = ''): string {
   const def = SKILL[id];
   const when = id === 'norowas-bonds-of-loyalty' ? 'Always in effect' : def.frequency === 'turn' ? 'Once a turn' : def.frequency === 'round' ? 'Once a Round' : 'Flip to use';
-  return `<b class="ttitle">${esc(def.name)}</b><div class="tsub">${esc(def.hero)}'s Skill · ${kw(when)}${flipped ? ' · used this Round' : ''}</div><div class="tline">${kw(def.effect)}</div>${note ? `<div class="tline">${kw(note)}</div>` : ''}`;
+  const painted = skillPicture(id);
+  return `${painted ? pictureSvg(painted, 84, 84, 'skillart') : ''}<b class="ttitle">${esc(def.name)}</b><div class="tsub">${esc(def.hero)}'s Skill · ${kw(when)}${flipped ? ' · used this Round' : ''}</div><div class="tline">${kw(def.effect)}</div>${note ? `<div class="tline">${kw(note)}</div>` : ''}`;
 }
 

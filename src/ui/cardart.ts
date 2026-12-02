@@ -214,6 +214,11 @@ const SCENES: Record<string, Part[]> = {
   'call-to-arms': [['horn', '', 0.9, -5, 2], ['swords', '', 0.5, 12, -8]],
   'underground-travel': [['crack', '', 1, 0, 3], ['boot', '', 0.55, 10, -9]],
   'meditation': [['lotus', '', 1.1]],
+  // The Spells of rules 4.
+  'mana-meltdown': [['crystals', RED, 1, -2, 1], ['flame', '', 0.5, 12, -9]],
+  'mana-claim': [['die', BLUE, 1, -3, 1], ['hand', '', 0.5, 12, 8]],
+  'mind-read': [['eye', '#b9a4e8', 1, 0, 2], ['scroll', '', 0.42, 13, -11]],
+  'energy-flow': [['bolt', GREEN, 1, -4, 0], ['heart', '#e86a8a', 0.42, 12, 8]],
   'banner-of-glory': [['shield', GOLDC], ['star', '#fff', 0.5]],
   'banner-of-fear': [['shield', '#5a4a6a'], ['skull', '', 0.55]],
   'banner-of-protection': [['shield', BLUE], ['shield', '#f4f8ff', 0.45]],

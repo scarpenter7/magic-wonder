@@ -29,6 +29,7 @@ after what they show, and run this script again. Anything the folder lacks keeps
     tactic-early-bird.png   scene-village.png        wide (16:9): a tactic card; what a site looks like close up
     back-deed.png                                    upright (5:7): a card back
     tile-countryside.png  tile-core.png  tile-sea.png   square, repeating: the fog over unexplored land, and the sea beyond the coast
+    skill-tovak-motivation.png                       square: a hero's Skill, named by its id (hero, then the Skill's name)
     screen-title.png  screen-map-day.png ...         wide (16:9): the backdrops behind the first screen, the map, a fight and the end
   Sites and props stand on the ground as cut-outs. Give them a see-through background, or paint them alone on plain
   white and the build lifts them off it (cutout.py; that needs numpy and scipy, and rembg if it is installed).
@@ -84,6 +85,7 @@ CARDS = {
     'into-the-heat': 'humans/cavalier', 'maximal-effect': 'humans/lancer', 'magic-talent': 'undead/lich', 'training': 'humans/lieutenant',
     'space-bending': 'undead/shadow', 'wings-of-wind': 'monsters/roc', 'call-to-arms': 'humans/marshal-2', 'underground-travel': 'dwarves/scout',
     'meditation': 'saurians/augur',
+    'mana-meltdown': 'drakes/enforcer', 'mana-claim': 'merfolk/initiate', 'mind-read': 'undead/spectre', 'energy-flow': 'woses/ancient-wose',
 }
 # Artifacts are objects, not people: small painted icons, enlarged. A third value recolours the picture.
 OBJECTS = {
@@ -127,7 +129,6 @@ SITES = {
 }
 
 # Cards the game cannot play yet. They have no Wesnoth picture; one of your own is taken in now, so it shows the day the card arrives.
-AWAITED = ('mana-meltdown', 'mana-claim', 'mind-read', 'energy-flow')
 
 # Your own map pictures. A ground picture covers GROUND_SPAN map units each way before it repeats (a space is 72 across).
 # Sites and props are sized by their width in map units; none may rise more than TALLEST.
@@ -144,7 +145,7 @@ SITE_HEIGHT = {'mageTower': 74}   # a thin tower is sized by its height, or it w
 #   fog: square and repeating, a pattern on the map                   screen: a backdrop for the page, never drawn on the map
 EXTRA = {'mana': ('emblem', 88), 'shield': ('emblem', 120), 'time': ('emblem', 88), 'ruin': ('emblem', 120), 'token': ('emblem', 128),
          'tactic': ('wide', (480, 272)), 'scene': ('wide', (480, 272)), 'back': ('upright', (240, 340)),
-         'tile': ('fog', 384), 'screen': ('screen', (1280, 718))}
+         'tile': ('fog', 384), 'screen': ('screen', (1280, 718)), 'skill': ('square', (192, 192))}
 
 
 def lift(im, name):
@@ -327,7 +328,7 @@ def make_set(folder):
     spots_file = os.path.join(ARTDIR, folder, 'faces.json') if folder else ''
     spots = json.load(open(spots_file)) if os.path.exists(spots_file) else {}
     pic = {'hero': {}, 'unit': {}, 'enemy': {}, 'card': {}}
-    for group, table in (('hero', HEROES), ('unit', UNITS), ('enemy', ENEMIES), ('card', CARDS), ('card', {k: None for k in OBJECTS}), ('card', {k: None for k in AWAITED})):
+    for group, table in (('hero', HEROES), ('unit', UNITS), ('enemy', ENEMIES), ('card', CARDS), ('card', {k: None for k in OBJECTS})):
         for name, rel in table.items():
             im = custom(folder, f'{group}-{name}')
             if im is not None:
@@ -426,7 +427,7 @@ with open(OUT, 'w') as f:
     f.write('  /** Pictures that fill their frame, with no see-through background. */\n  flat: string[];\n')
     f.write('  /** Terrains painted as one ground that repeats without a seam and runs on across spaces: its pictures. */\n  ground: Record<string, string[]>;\n')
     f.write('  /** Cut-out sites and props, which stand on the ground from their base. */\n  stand: string[];\n')
-    f.write('  /** The smaller things by name, where the set has a picture: mana-red, shield-Tovak, token-orc, ruin-back, time-day, tactic-early-bird, back-deed, tile-sea, scene-village, screen-title. */\n  extra: Record<string, string>;\n}\n\n')
+    f.write('  /** The smaller things by name, where the set has a picture: mana-red, shield-Tovak, token-orc, ruin-back, time-day, tactic-early-bird, back-deed, tile-sea, scene-village, screen-title, skill-tovak-motivation. */\n  extra: Record<string, string>;\n}\n\n')
     f.write('export const SETS: Record<string, ArtSet> = {\n')
     for name, data in sets.items():
         f.write(f'  "{name}": {{ name: {js(data["name"])}, pic: {js(data["pic"])},\n    terrain: {js(data["terrain"])},\n    overlay: {js(data["overlay"])},\n    sites: {js(data["sites"])},\n    flat: {js(data["flat"])},\n    ground: {js(data["ground"])},\n    stand: {js(data["stand"])},\n    extra: {js(data["extra"])} }},\n')

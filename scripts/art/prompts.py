@@ -147,6 +147,10 @@ READY = [
         'training': 'a knight drilling a recruit with wooden swords in a castle courtyard',
     }, 'The third rung: cards a hero earns by levelling up. The prompts are kept lean: the subject carries the picture, and the Basic Actions are held down so these read as stronger.'),
     ('Spell cards', 'card', '16:9', SPELL, {
+        'mana-meltdown': 'mana crystals cracking and melting into light',
+        'mana-claim': 'a spectral hand seizing a blue crystal from a stone well',
+        'mind-read': "a mage drawing thoughts like smoke from a rival's head",
+        'energy-flow': 'streams of green energy flowing from one band of warriors to another',
         'fireball': 'a fireball exploding over a battlefield', 'flame-wall': 'a wall of flame rising before charging enemies', 'burning-shield': 'a warrior behind a shield of fire',
         'demolish': 'a castle wall shattering under a spell', 'snowstorm': 'a blizzard summoned by a mage', 'mana-bolt': 'a bolt of blue energy', 'chill': 'a warrior frozen in a block of ice',
         'expose': "a beam of light revealing an enemy's weakness", 'whirlwind': 'a whirlwind lifting a knight', 'tremor': 'the earth splitting under a fortress',
@@ -206,18 +210,10 @@ MAP = [
        '--no landscape, horizon, sky, scenery, text'),
 ]
 
-# ------------------------------------------------------------------ part 3: cards in the box that cannot be played yet
+# Cards in the box the game cannot play yet would go here, in a part of their own. Every card is in play today.
+LATER = []
 
-LATER = [
-    ('Spell cards not yet in play', 'card', '16:9', SPELL, {
-        'mana-meltdown': 'mana crystals cracking and melting into light',
-        'mana-claim': 'a spectral hand seizing a blue crystal from a stone well',
-        'mind-read': "a mage drawing thoughts like smoke from a rival's head",
-        'energy-flow': 'streams of green energy flowing from one band of warriors to another',
-    }, 'The base game\'s four interactive Spells, which only matter with rival players. They are the last cards in the box that the game cannot play yet.'),
-]
-
-# ------------------------------------------------------------------ part 4: on screen today, drawn by the game itself
+# ------------------------------------------------------------------ part 3: on screen today, drawn by the game itself
 
 SLOTS = [
     ('Tactic cards', 'tactic', '16:9', TACTIC, {
@@ -400,19 +396,16 @@ PARTS = [
      'The map is put together from parts: ground for each terrain that repeats without a seam and melts into its neighbours, and sites and terrain '
      'features that stand on it as cut-outs. Make several of each terrain and feature and number them (`terrain-plains-1`, `-2`, `-3`): the map mixes them. '
      'The game shows them as soon as the build has run.'),
-    ('Part 3: cards not yet in play', LATER,
-     'These cards are in the board game\'s box but cannot be played in the game yet, so nothing shows them. '
-     'The names follow the same pattern as the other cards; each picture needs its name added to `scripts/art/build_art.py` when its card arrives.'),
-    ('Part 4: tokens, card backs, scenes and backdrops', SLOTS,
+    ('Part 3: tokens, card backs, scenes and backdrops', SLOTS,
      'The smaller things and the big ones. The game shows each where it belongs as soon as the build has run: tactics as cards to choose from, '
      'gems on the mana dice and beside crystals, the sun or moon by the Round, the back of a face-down enemy token, the tokens on ruins, a hero\'s '
      'Shield on what they hold, card backs by the offers and on cards in flight, fog over land not yet explored and sea beyond the coast, a site\'s '
      'scene at the head of its tip and its panel, and the backdrops behind the first screen, the map, a fight and the end of the game. '
      'Mana, Shields, the sun and moon, ruins tokens and token backs are emblems: cut each out of its backdrop (a see-through background) before it '
      'goes in the folder, a round token to its own circle.'),
-    ('Part 5: optional', OPTIONAL,
+    ('Part 4: Skills', OPTIONAL,
      'The board game\'s Skill tokens carry words only, so these are an extra: one small picture for each Skill, ten to a hero. '
-     'The game has no place for them yet.'),
+     'The game shows each on its Skill: on the chip in the hero\'s panel, in its tip, among the Skills to pick at a level-up, and in the encyclopedia.'),
 ]
 
 # ------------------------------------------------------------------ the document
@@ -437,7 +430,7 @@ out = ['# Art prompts', '',
        '`--no text, letters, frame, border` to the end of that prompt and run it again.', '',
        f'Style line: `{STYLE}`', '',
        '## What is in this list', '',
-       'Every component of the game, in five parts. Parts 1, 2 and 4 change what you see today.', '',
+       'Every component of the game, in four parts. Each changes what you see as soon as its pictures are in the folder and the build has run.', '',
        '| Part | Section | Pictures | Shape | File names |', '| --- | --- | --- | --- | --- |']
 count = lambda sections: sum(len(s[4]) for s in sections)
 for title, sections, _ in PARTS:
@@ -452,7 +445,7 @@ out += ['', ', '.join(f'{count(s)} in {t.split(":")[0].lower()}' for t, s, _ in 
         'numbers on tokens and cards, card frames, the Fame, level and Reputation counters, and the effects that play when something',
         'happens. These need to stay crisp at small sizes and to match each other exactly, which generated pictures do not do well.', '']
 
-STATUS = ['now', 'now', 'card', 'now', 'optional']
+STATUS = ['now', 'now', 'now', 'now']
 # Midjourney lights most fantasy scenes with flames unless told otherwise. Every prompt rules fire out,
 # except these, where fire is what the picture is of.
 NO_FIRE = ['fire', 'flames', 'embers', 'torches']
