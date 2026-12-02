@@ -1880,7 +1880,7 @@ The first two lie over spaces where a countryside or core map tile may still be 
 Batch prompt:
 
 ```
-seamless texture of {soft pale fog drifting over green countryside faintly visible below in muted colours and low contrast, soft grey fog drifting over barren brown rock faintly visible below in muted colours and low contrast, open sea with gentle waves}, seen straight down from above, even all over, hand-painted fantasy storybook illustration, rich oil-paint texture, detailed, cohesive art style --ar 1:1 --tile --no storm clouds, black clouds, horizon, sun, lightning, buildings, people, fire, flames, embers, torches
+seamless painting of {soft enchanted mist swirling over green countryside faintly visible below in muted colours and low contrast, soft grey enchanted mist swirling over barren brown rock faintly visible below in muted colours and low contrast, open sea with gentle waves}, seen straight down from above, even all over, smooth fantasy concept painting, soft blended brushwork, gentle gradients, cohesive art style --ar 1:1 --tile --no storm clouds, black clouds, photograph, satellite photo, rough texture, horizon, sun, lightning, buildings, people, fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -1888,19 +1888,19 @@ Single prompts:
 `tile-countryside.png`
 
 ```
-seamless texture of soft pale fog drifting over green countryside faintly visible below in muted colours and low contrast, seen straight down from above, even all over, hand-painted fantasy storybook illustration, rich oil-paint texture, detailed, cohesive art style --ar 1:1 --tile --no storm clouds, black clouds, horizon, sun, lightning, buildings, people, fire, flames, embers, torches
+seamless painting of soft enchanted mist swirling over green countryside faintly visible below in muted colours and low contrast, seen straight down from above, even all over, smooth fantasy concept painting, soft blended brushwork, gentle gradients, cohesive art style --ar 1:1 --tile --no storm clouds, black clouds, photograph, satellite photo, rough texture, horizon, sun, lightning, buildings, people, fire, flames, embers, torches
 ```
 
 `tile-core.png`
 
 ```
-seamless texture of soft grey fog drifting over barren brown rock faintly visible below in muted colours and low contrast, seen straight down from above, even all over, hand-painted fantasy storybook illustration, rich oil-paint texture, detailed, cohesive art style --ar 1:1 --tile --no storm clouds, black clouds, horizon, sun, lightning, buildings, people, fire, flames, embers, torches
+seamless painting of soft grey enchanted mist swirling over barren brown rock faintly visible below in muted colours and low contrast, seen straight down from above, even all over, smooth fantasy concept painting, soft blended brushwork, gentle gradients, cohesive art style --ar 1:1 --tile --no storm clouds, black clouds, photograph, satellite photo, rough texture, horizon, sun, lightning, buildings, people, fire, flames, embers, torches
 ```
 
 `tile-sea.png`
 
 ```
-seamless texture of open sea with gentle waves, seen straight down from above, even all over, hand-painted fantasy storybook illustration, rich oil-paint texture, detailed, cohesive art style --ar 1:1 --tile --no storm clouds, black clouds, horizon, sun, lightning, buildings, people, fire, flames, embers, torches
+seamless painting of open sea with gentle waves, seen straight down from above, even all over, smooth fantasy concept painting, soft blended brushwork, gentle gradients, cohesive art style --ar 1:1 --tile --no storm clouds, black clouds, photograph, satellite photo, rough texture, horizon, sun, lightning, buildings, people, fire, flames, embers, torches
 ```
 
 ### Site scenes

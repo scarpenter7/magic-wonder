@@ -12,8 +12,10 @@ import json, os, re, sys
 ROOT = os.path.join(os.path.dirname(__file__), '..', '..')
 STYLE = 'hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style'
 PLAIN = 'hand-painted fantasy illustration, visible brushwork, rich colour, soft even light'
-# Sections that do not take the shared style line. Unexplored land drops only its 'warm dramatic lighting', which fights the dark.
-OWN_STYLE = {'Card backs': PLAIN, 'Unexplored land and sea': STYLE.replace('warm dramatic lighting, ', '')}
+# Sections that do not take the shared style line. On mist, 'rich oil-paint texture, detailed' came out rough and photographic
+# and 'warm dramatic lighting' fought the muted look, so unexplored land asks for smooth, blended fantasy painting instead.
+SMOOTH = 'smooth fantasy concept painting, soft blended brushwork, gentle gradients, cohesive art style'
+OWN_STYLE = {'Card backs': PLAIN, 'Unexplored land and sea': SMOOTH}
 NO_REFERENCE = {'Card backs'}   # sections the page keeps your style reference off
 
 SCENE = '{}, wide scene'
@@ -270,14 +272,14 @@ SLOTS = [
        'kept between bare and gilded: a medallion ringed with runes, a border and a faint pattern, painted rather than sculpted. To turn it up or down, change the '
        'number after `--stylize` (25 was bare leather, 60 with `--raw` looked like a printed book cover) before touching the words. This page leaves your style reference off these.',
        '--stylize 100 --no filigree, gems, jewels, metalwork, sculpted relief, photograph, book cover, table, wood, background, margin'),
-    ('Unexplored land and sea', 'tile', '1:1', 'seamless texture of {}, seen straight down from above, even all over', {
-        'countryside': 'soft pale fog drifting over green countryside faintly visible below in muted colours and low contrast',
-        'core': 'soft grey fog drifting over barren brown rock faintly visible below in muted colours and low contrast',
+    ('Unexplored land and sea', 'tile', '1:1', 'seamless painting of {}, seen straight down from above, even all over', {
+        'countryside': 'soft enchanted mist swirling over green countryside faintly visible below in muted colours and low contrast',
+        'core': 'soft grey enchanted mist swirling over barren brown rock faintly visible below in muted colours and low contrast',
         'sea': 'open sea with gentle waves',
     }, 'The first two lie over spaces where a countryside or core map tile may still be laid: soft muted fog, with only a hint of what is under it. '
        'The sea lies beyond the coast. Like the terrain, they are asked for with `--tile` so they run on across spaces without a seam; if your '
        'version refuses it, delete it.',
-       '--tile --no storm clouds, black clouds, horizon, sun, lightning, buildings, people'),
+       '--tile --no storm clouds, black clouds, photograph, satellite photo, rough texture, horizon, sun, lightning, buildings, people'),
     ('Site scenes', 'scene', '16:9', SCENE, {
         'portal': 'a hero stepping out of a glowing magic portal among standing stones', 'village': 'villagers greeting a hero in a thatched village square',
         'monastery': 'robed monks in a quiet monastery cloister', 'glade': 'a hero resting in a glowing magical glade at dusk',
