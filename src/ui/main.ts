@@ -5,7 +5,7 @@ import { cardFace, enemyCard, skillTip, unitFace, unitNotes } from './cards';
 import { heroPiece, heroPortrait, heroStanding } from './figures';
 import { CITY_INFO, GROUP_INFO, GROUP_NAME, SITE_INFO, TERRAIN_INFO, kw } from './glossary';
 import { extraOf, fitted, fogPatch, groundRank, growthArt, pictureSvg, seamless, siteFillsSpace, skillPicture, softGround, tacticPicture } from './painted';
-import { THEMES, applyTheme, setTheme, theme } from './theme';
+import { THEMES, applyTheme, heroColor, heroColors, setTheme, theme } from './theme';
 import { TUTORIAL, tutorialGame } from './tutorial';
 import { guideSource } from './guide';
 import { ELEMENT, actionText, cap, esc, opText, payText } from './text';
@@ -168,7 +168,6 @@ const control = (pid: number): 'local' | 'ai' | 'remote' =>
 
 // ---------------------------------------------------------------- map
 
-const HERO_COLOR = ['#d9432f', '#3b86d4', '#2f9f4a', '#9a5cd0'];
 
 /**
  * How the map is laid out on screen. The rules use pointy-topped axial coordinates. The drawn look shows
@@ -324,7 +323,7 @@ function hexPanel(s: GameState, legal: Action[]): string {
       : row(tokenPic(g.enemyId, 40, false), `Face-down ${GROUP_NAME[ENEMY[g.enemyId].group]}`, 'Which one stays hidden until it is revealed', hiddenTip(g.enemyId), GROUP_INFO[ENEMY[g.enemyId].group], `monsters?group=${ENEMY[g.enemyId].group}`));
   }
   for (const p of s.players.filter((x) => x.q === h.q && x.r === h.r)) {
-    rows.push(row(heroPortrait(p.hero, HERO_COLOR[p.id], 40), esc(p.name), `Hero · Level ${p.level} · Fame ${p.fame}${p.id === pid ? ' · their turn' : ''}`, heroTip(s, p), '', `skills?hero=${p.hero}`));
+    rows.push(row(heroPortrait(p.hero, heroColor(p.hero, p.id), 40), esc(p.name), `Hero · Level ${p.level} · Fame ${p.fame}${p.id === pid ? ' · their turn' : ''}`, heroTip(s, p), '', `skills?hero=${p.hero}`));
   }
   const move = legal.find((a) => a.type === 'move' && `${a.q},${a.r}` === k);
   const walkTo = !move && !tutorial && !replay && legal.some((a) => a.type === 'move') ? reachable(s).get(k) : undefined;
@@ -364,7 +363,7 @@ function levelTip(p: Player): string {
 
 function heroTip(s: GameState, p: Player): string {
   const own = deckFor(p.hero).filter((c) => !BASIC_DECK.includes(c)).map((c) => CARDS[c].name);
-  return `<div class="trow top">${heroStanding(p.hero, HERO_COLOR[p.id], 104)}<div><b class="ttitle">${esc(p.name)}</b><div class="tsub">${esc(p.hero)}${p.controller === 'ai' ? ' · computer player' : ''}</div>
+  return `<div class="trow top">${heroStanding(p.hero, heroColor(p.hero, p.id), 104)}<div><b class="ttitle">${esc(p.name)}</b><div class="tsub">${esc(p.hero)}${p.controller === 'ai' ? ' · computer player' : ''}</div>
     ${line(kw(`Level ${p.level} · Fame ${p.fame}${nextLevelAt(p) === null ? '' : ` of the ${nextLevelAt(p)} that Level ${p.level + 1} takes`} · Reputation ${p.reputation}`))}${nextLevelAt(p) === null ? '' : line(kw(`Level ${p.level + 1} brings ${levelGain(p.level + 1)}.`), 'dim')}${line(kw(`Armor ${p.armor} · hand limit ${p.handLimit} · ${p.units.length} of ${commandTokens(p)} Units`))}
     ${own.length ? line(`Own cards: ${own.map(esc).join(', ')}`, 'dim') : ''}</div></div>`;
 }
@@ -573,7 +572,7 @@ function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead: numbe
     out += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">`;
     if (h.site) out += `<g ${about.get(k)}>${siteArt(h.site, h.color, !!h.burned, h.q, h.r)}</g>`;
     else if (theme().set) out += `<g pointer-events="none">${growthArt(h.terrain, h.q, h.r)}</g>`;
-    if (h.owner !== undefined) out += `<g transform="translate(${g.shield[0]} ${g.shield[1]})" data-key="own-${k}-${h.owner}" data-hex="${k}" ${tip(`Held by <b>${esc(s.players[h.owner].name)}</b>`)}><g class="in">${shieldMark(HERO_COLOR[h.owner], 5, s.players[h.owner].hero)}</g></g>`;
+    if (h.owner !== undefined) out += `<g transform="translate(${g.shield[0]} ${g.shield[1]})" data-key="own-${k}-${h.owner}" data-hex="${k}" ${tip(`Held by <b>${esc(s.players[h.owner].name)}</b>`)}><g class="in">${shieldMark(heroColor(s.players[h.owner].hero, h.owner), 5, s.players[h.owner].hero)}</g></g>`;
     const tokens = [...(h.enemy ? [{ enemyId: h.enemy, revealed: true }] : []), ...(h.garrison ?? [])];
     tokens.forEach((g, i) => {
       const r = h.site ? 10 : 13;
@@ -633,7 +632,7 @@ function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead: numbe
     const dx = (here.indexOf(p) - (here.length - 1) / 2) * g.heroGap;
     const k = `${p.q},${p.r}`;
     const move = ` data-hex="${k}"${interactive && moves.has(k) ? ` data-move="${k}"` : walk(k) ? ` data-walk="${k}"` : ''}`;
-    out += `<g transform="translate(${(x + dx).toFixed(1)} ${(y + g.heroY).toFixed(1)})" data-key="hero-${p.id}" data-state="${(x + dx).toFixed(1)},${(y + g.heroY).toFixed(1)}" ${tip(heroTip(s, p))}${move}><g class="in">${p.id === (lead ?? pid) ? `<ellipse class="turnring" cy="${g.ring[0]}" rx="${g.ring[1]}" ry="${g.ring[2]}"/>` : ''}${heroPiece(p.hero, HERO_COLOR[p.id])}</g></g>`;
+    out += `<g transform="translate(${(x + dx).toFixed(1)} ${(y + g.heroY).toFixed(1)})" data-key="hero-${p.id}" data-state="${(x + dx).toFixed(1)},${(y + g.heroY).toFixed(1)}" ${tip(heroTip(s, p))}${move}><g class="in">${p.id === (lead ?? pid) ? `<ellipse class="turnring" cy="${g.ring[0]}" rx="${g.ring[1]}" ry="${g.ring[2]}"/>` : ''}${heroPiece(p.hero, heroColor(p.hero, p.id))}</g></g>`;
   });
   return out + '</svg>';
 }
@@ -665,7 +664,7 @@ function pileBar(p: Player): string {
     discard: 'The cards you have discarded this Round. They are shuffled back into your deck when the Round ends.',
     deck: 'Every card you own: in hand, still to draw, played this turn and discarded.',
   };
-  const count: Record<Pile, number> = { draw: p.deck.length, discard: p.discard.length, deck: owned(p).length };
+  const count: Record<Pile, number> = { draw: unseen(p).length, discard: p.discard.length, deck: owned(p).length };
   return `<span class="piles">${(['draw', 'discard', 'deck'] as Pile[]).map((kind) => `<button class="pilebtn${pile === kind ? ' on' : ''}" data-pile="${kind}" ${tip(`<b class="ttitle">${PILE_NAME[kind]}</b>${line(kw(note[kind]))}${line('Click to look through it.', 'dim')}`)}>${pileIcon(kind)}${kind === 'deck' ? 'Deck' : kind === 'draw' ? 'Draw' : 'Discard'} <b>${count[kind]}</b></button>`).join('')}</span>`;
 }
 
@@ -687,7 +686,7 @@ function pileView(p: Player): string {
     : `${part('In hand', sorted(p.hand))}${part('Draw pile', sorted(unseen(p)), 'in no particular order')}${p.playArea.length ? part('Played this turn', sorted(p.playArea)) : ''}${part('Discard pile', sorted(p.discard))}`;
   const total = pile === 'draw' ? unseen(p).length : pile === 'discard' ? p.discard.length : owned(p).length;
   const wounds = (pile === 'draw' ? unseen(p) : pile === 'discard' ? p.discard : owned(p)).filter((id) => id === 'wound').length;
-  return `<div class="pileview${opening ? ' opening' : ''}" data-pileview="${pile}"><div class="pilehead">${heroPortrait(p.hero, HERO_COLOR[p.id], 24)}<b>${esc(p.name)}: ${PILE_NAME[pile].toLowerCase()}</b><span class="chip">${total} card${total === 1 ? '' : 's'}</span>${wounds ? `<span class="chip bad" data-kw="wound">${wounds} Wound${wounds === 1 ? '' : 's'}</span>` : ''}
+  return `<div class="pileview${opening ? ' opening' : ''}" data-pileview="${pile}"><div class="pilehead">${heroPortrait(p.hero, heroColor(p.hero, p.id), 24)}<b>${esc(p.name)}: ${PILE_NAME[pile].toLowerCase()}</b><span class="chip">${total} card${total === 1 ? '' : 's'}</span>${wounds ? `<span class="chip bad" data-kw="wound">${wounds} Wound${wounds === 1 ? '' : 's'}</span>` : ''}
     <span class="piletabs">${(['draw', 'discard', 'deck'] as Pile[]).map((kind) => `<button class="${pile === kind ? 'on' : ''}" data-pile="${kind}">${PILE_NAME[kind]}</button>`).join('')}</span><button data-pile-close title="Close (Esc)">✕</button></div>
     <div class="pilebody">${body}</div></div>`;
 }
@@ -721,7 +720,59 @@ function whoPlays(p: Player): string {
   return `${esc(seat.name)}${online.present().has(seat.who) ? '' : ' · away'}`;
 }
 
-function playerBox(s: GameState, p: Player, current: boolean): string {
+/** Three counts for a hero: cards in hand, still to draw, and discarded. The hero whose hand is on screen can open the piles from them. */
+function pileChips(p: Player, own: boolean, w: (name: string, value: number, flag?: string) => string): string {
+  const set = p.tacticStore.length ? ` ${p.tacticStore.length} of them ${p.tacticStore.length === 1 ? 'is' : 'are'} set aside under Sparing Power.` : '';
+  const counts: { key: string; label: string; n: number; icon: string; title: string; text: string; pile?: Pile }[] = [
+    { key: 'hand', label: 'Hand', n: p.hand.length, icon: iconSvg('hand', 13), title: `${p.hand.length} card${p.hand.length === 1 ? '' : 's'} in hand`,
+      text: `Hand limit ${p.handLimit}: at the end of each turn, cards are drawn back up to ${p.handLimit}. Keeps owned nearby and a conquered city raise the hand limit.` },
+    { key: 'draw', label: 'Draw', n: unseen(p).length, icon: pileIcon('draw'), title: `Draw pile: ${unseen(p).length} card${unseen(p).length === 1 ? '' : 's'}`,
+      text: `The cards still to be drawn this Round.${set}`, pile: 'draw' },
+    { key: 'discard', label: 'Discard', n: p.discard.length, icon: pileIcon('discard'), title: `Discard pile: ${p.discard.length} card${p.discard.length === 1 ? '' : 's'}`,
+      text: 'The cards played or discarded this Round. They are shuffled back into the deck when the Round ends.', pile: 'discard' },
+  ];
+  return counts.map((c) => {
+    const about = tip(`<b class="ttitle">${c.title}</b>${line(kw(c.text))}${own && c.pile ? line('Click to look through it.', 'dim') : ''}`);
+    const body = `${c.icon}<span class="clabel">${c.label}</span> ${c.n}`;
+    return own && c.pile
+      ? `<button class="chip count${pile === c.pile ? ' on' : ''}" data-count="${c.key}" data-pile="${c.pile}"${w(c.key, c.n)} ${about}>${body}</button>`
+      : `<span class="chip count" data-count="${c.key}"${w(c.key, c.n)} ${about}>${body}</span>`;
+  }).join('');
+}
+
+/** Escaped text with each hero's name marked, so it can be shown in the hero's colour. */
+function namesIn(s: GameState, html: string): string {
+  const names = s.players.map((p) => ({ name: esc(p.name), color: heroColor(p.hero, p.id) })).filter((x) => x.name).sort((a, b) => b.name.length - a.name.length);
+  if (!names.length) return html;
+  const re = new RegExp(`(^|[^\\w])(${names.map((x) => x.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\w])`, 'g');
+  return html.replace(re, (_, pre: string, name: string) => `${pre}<span class="hname" style="--hero:${names.find((x) => x.name === name)!.color}">${name}</span>`);
+}
+
+const ORDINAL = ['1st', '2nd', '3rd', '4th', '5th', '6th'];
+
+/**
+ * The heroes in the order they play this Round, each with a word on their place in it. While tactics are being
+ * chosen, those who have chosen come first, in the order their tactics give them, then those still to choose,
+ * in the order they choose.
+ */
+export function heroOrder(s: GameState): { id: number; place: string; about: string }[] {
+  if (s.phase === 'tactics') {
+    const chosen = s.players.filter((p) => p.tactic !== null && !s.tacticsQueue.includes(p.id)).sort((a, b) => a.tactic! - b.tactic!);
+    const waiting = s.tacticsQueue.filter((id) => s.players[id]);
+    return [
+      ...chosen.map((p, i) => ({ id: p.id, place: ORDINAL[i], about: `Has chosen tactic ${p.tactic}: plays ${ORDINAL[i]} of those who have chosen so far. Lower tactics play first.` })),
+      ...waiting.map((id, i) => ({ id, place: i === 0 ? 'choosing' : `chooses ${ORDINAL[i]}`, about: i === 0 ? 'Choosing a tactic now. The hero with the least Fame chooses first.' : `Still to choose a tactic: chooses ${ORDINAL[i]} of those left. The hero with the least Fame chooses first.` })),
+    ];
+  }
+  const order = s.turnOrder.length === s.players.length ? s.turnOrder : s.players.map((p) => p.id);
+  return order.map((id, i) => ({ id, place: ORDINAL[i], about: `Plays ${ORDINAL[i]} this Round, set by the tactics: the lowest tactic number goes first.` }));
+}
+
+/**
+ * One hero in the Heroes panel. `own`: the hero whose hand is on screen, whose piles can be opened from here.
+ * `place`: where the hero plays this Round.
+ */
+function playerBox(s: GameState, p: Player, current: boolean, own = false, place?: { place: string; about: string }): string {
   const units = p.units.map((u, i) => unitMini(u.id, `unit-${p.id}-${i}-${u.id}`, u)).join('');
   const w = (name: string, value: number, flag = '') => watch(`p${p.id}-${name}`, value, flag);
   const record = lastTurn[p.id];
@@ -758,9 +809,9 @@ function playerBox(s: GameState, p: Player, current: boolean): string {
   ].join('');
   const wounds = [...p.deck, ...p.hand, ...p.discard].filter((id) => id === 'wound').length;
   const tactic = p.tactic ? TACTICS[s.time].find((t) => t.number === p.tactic) : null;
-  return `<div class="player${current ? ' cur' : ''}"><div class="phead"><span data-key="portrait-${p.id}" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, HERO_COLOR[p.id], 46)}</span>
-    <div class="pname"><b>${esc(p.name)}</b> <span class="dim">${whoPlays(p)}</span>${tactic ? `<span class="chip tac" data-key="tac-${p.id}" data-state="${tactic.number}" ${tip(`${tacticPicture(tactic.name) ? pictureSvg(tacticPicture(tactic.name)!, 240, 136, 'scene') : ''}<b class="ttitle">Tactic ${tactic.number}: ${esc(tactic.name)}</b>${line(kw(tactic.effect))}`)}>${tactic.number} ${esc(tactic.name)}</span>` : ''}
-    <div class="bar">${chip('fame', `${p.fame}${nextLevelAt(p) === null ? '' : `/${nextLevelAt(p)}`}`, '', '', `${w('fame', p.fame)} ${tip(levelTip(p))}`)}${chip('level', `Lv ${p.level}`, '', '', `${w('level', p.level)} ${tip(levelTip(p))}`)}${chip('reputation', `${p.reputation > 0 ? '+' : ''}${p.reputation}`, 'reputation', '', w('rep', p.reputation))}${chip('block', `${p.armor}`, 'armor', '', w('armor', p.armor))}${chip('hand', `${p.hand.length}/${p.handLimit}`, 'handLimit', '', w('hand', p.hand.length))}${chip('deck', `${p.deck.length}`, 'discard', '', w('deck', p.deck.length))}${wounds ? chip('wound', `${wounds}`, 'wound', 'bad', w('wounds', wounds, 'bad')) : ''}${chip('unit', `${p.units.length}/${commandTokens(p) + (p.skills.some((k) => k.id === 'norowas-bonds-of-loyalty') ? 1 : 0)}`, 'command', '', w('units', p.units.length))}</div></div>
+  return `<div class="player${current ? ' cur' : ''}"><div class="phead"><span data-key="portrait-${p.id}" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, heroColor(p.hero, p.id), 46)}</span>
+    <div class="pname">${place ? `<span class="chip order" data-key="order-${p.id}" data-state="${esc(place.place)}" ${tip(`<b class="ttitle">${esc(cap(place.place))}</b>${line(kw(place.about))}`)}>${esc(place.place)}</span> ` : ''}<b class="hname" style="--hero:${heroColor(p.hero, p.id)}">${esc(p.name)}</b> <span class="dim">${whoPlays(p)}</span>${tactic ? `<span class="chip tac" data-key="tac-${p.id}" data-state="${tactic.number}" ${tip(`${tacticPicture(tactic.name) ? pictureSvg(tacticPicture(tactic.name)!, 240, 136, 'scene') : ''}<b class="ttitle">Tactic ${tactic.number}: ${esc(tactic.name)}</b>${line(kw(tactic.effect))}`)}>${tactic.number} ${esc(tactic.name)}</span>` : ''}
+    <div class="bar">${chip('fame', `${p.fame}${nextLevelAt(p) === null ? '' : `/${nextLevelAt(p)}`}`, '', '', `${w('fame', p.fame)} ${tip(levelTip(p))}`)}${chip('level', `Lv ${p.level}`, '', '', `${w('level', p.level)} ${tip(levelTip(p))}`)}${chip('reputation', `${p.reputation > 0 ? '+' : ''}${p.reputation}`, 'reputation', '', w('rep', p.reputation))}${chip('block', `${p.armor}`, 'armor', '', w('armor', p.armor))}${pileChips(p, own, w)}${wounds ? chip('wound', `${wounds}`, 'wound', 'bad', w('wounds', wounds, 'bad')) : ''}${chip('unit', `${p.units.length}/${commandTokens(p) + (p.skills.some((k) => k.id === 'norowas-bonds-of-loyalty') ? 1 : 0)}`, 'command', '', w('units', p.units.length))}</div></div>
     <button class="rp" data-replay="${p.id}" ${record && !replay ? '' : 'disabled'} title="${record ? `Watch ${esc(p.name)}'s last turn again` : 'No finished turn to replay yet'}">▶ Replay</button></div>
     ${Object.values(p.crystals).some((n) => n > 0) ? `<div class="bar"><span class="lbl" style="margin-left:0" data-kw="crystal">Crystals</span> ${mana(p.crystals, 'crystal', `c${p.id}`)}</div>` : ''}${skills ? `<div class="bar">${skills}</div>` : ''}${lasting ? `<div class="bar">${lasting}</div>` : ''}${units ? `<div class="minis">${units}</div>` : ''}</div>`;
 }
@@ -879,7 +930,7 @@ function draw(): void {
   const human = mine && (!online || online.mayAct());
   const humans = s.players.filter((x) => control(x.id) === 'local').length;
   if (mine && humans > 1 && viewer !== pid) {
-    app().innerHTML = `<div class="cover">${heroStanding(p.hero, HERO_COLOR[p.id], 150)}<h1>Pass the screen to ${esc(p.name)}</h1><button class="primary" id="ready">I'm ${esc(p.name)} — show my turn</button></div>`;
+    app().innerHTML = `<div class="cover">${heroStanding(p.hero, heroColor(p.hero, p.id), 150)}<h1>Pass the screen to ${esc(p.name)}</h1><button class="primary" id="ready">I'm ${esc(p.name)} — show my turn</button></div>`;
     document.getElementById('ready')!.onclick = () => { viewer = pid; render(); };
     return;
   }
@@ -1005,7 +1056,7 @@ function draw(): void {
     const { rec, k } = replay;
     const played = rec.steps.slice(0, k).filter((x) => x.cardId).map((x, i, all) => cardFace(x.cardId!, { cls: `card dead${i === all.length - 1 && rec.steps[k - 1]?.cardId ? ' latest' : ''}`, attrs: tip(cardFace(x.cardId!, { cls: 'big', terms: true }) + `<div class="tipnote">${esc(x.text)}</div>`) })).join('');
     const done = k >= rec.steps.length;
-    tray = `<div class="res replaybar"><b>Replay</b><span class="chip big">${heroPortrait(p.hero, HERO_COLOR[p.id], 22)} ${esc(p.name)} · Round ${rec.round}</span><span class="chip big">Step ${Math.min(k, rec.steps.length)} of ${rec.steps.length}</span>
+    tray = `<div class="res replaybar"><b>Replay</b><span class="chip big">${heroPortrait(p.hero, heroColor(p.hero, p.id), 22)} ${esc(p.name)} · Round ${rec.round}</span><span class="chip big">Step ${Math.min(k, rec.steps.length)} of ${rec.steps.length}</span>
       <button data-rp="pause"${done ? ' disabled' : ''}>${replay.paused ? '▶ Resume' : '❚❚ Pause'}</button><button data-rp="next"${done ? ' disabled' : ''}>Next step ▸</button><button data-rp="speed">Speed ${replay.speed}×</button><button data-rp="again">↺ From the start</button><button data-rp="stop" class="primary">Back to the game</button></div>
       <div class="hand played">${played || '<span class="dim">Cards played this turn will gather here.</span>'}</div>`;
   } else {
@@ -1014,18 +1065,18 @@ function draw(): void {
       ${selected.length ? `<div class="choices">${tree(selected, `card-${selectedCard}`, `<b>${esc(CARDS[p.hand[selectedCard!]].name)}</b>`)}<button class="closex" data-closechoices title="Close without playing the card">✕</button></div>` : ''}
       ${shown ? `<div class="hand" data-handof="${shown.id}">${hand || '<span class="dim">No cards in hand.</span>'}</div>` : ''}`;
   }
-  const said = caption && (replay || !human) ? `<div class="caption">${heroPortrait(s.players[caption.pid].hero, HERO_COLOR[caption.pid], 24)}<b>${esc(s.players[caption.pid].name)}</b> ${esc(caption.text)}</div>` : '';
+  const said = caption && (replay || !human) ? `<div class="caption">${heroPortrait(s.players[caption.pid].hero, heroColor(s.players[caption.pid].hero, caption.pid), 24)}<b>${esc(s.players[caption.pid].name)}</b> ${esc(caption.text)}</div>` : '';
   const steps = replay ? replay.rec.steps.slice(0, replay.k).map((x) => x.text).reverse() : log.slice(-40).reverse();
 
   app().innerHTML = `<div class="layout${replay ? ' replaying' : ''}">
-    <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${extraOf(`time-${s.time}`) ? `<span class="chip ${s.time} painted" data-kw="${s.time}">${pictureSvg(extraOf(`time-${s.time}`)!, 20)}${s.time === 'day' ? 'Day' : 'Night'}</span>` : chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}<span class="source" data-kw="source">Source</span><span class="dice">${dice(s)}</span>${chip('map', `${s.tileStack.length} tiles left`, 'explore', '', watch('tiles', s.tileStack.length))}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn">${heroPortrait(p.hero, HERO_COLOR[p.id], 26)} ${prompt}</span><button class="scorebtn" data-guide-open title="How to win: the score so far, what every point comes from, and what wins games">★ Score</button><button class="encbtn" data-enc-open="" title="Encyclopedia: every monster, site, Unit, card and Skill, to search and read (E)">📖 Encyclopedia</button>${visualsMenu()}<button id="anim" title="Turn the animations on or off">Animations: ${animationsOn() ? 'on' : 'off'}</button><button id="reload" title="Reload the page, for instance to get a newer version. The game carries on from where it is.">⟳ Reload</button>${online ? '' : `<button id="menu" title="${tutorial ? 'Leave the tutorial for the first screen.' : 'Back to the first screen. This game is kept, and can be continued from there.'}">Menu</button>`}</div>
+    <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${extraOf(`time-${s.time}`) ? `<span class="chip ${s.time} painted" data-kw="${s.time}">${pictureSvg(extraOf(`time-${s.time}`)!, 20)}${s.time === 'day' ? 'Day' : 'Night'}</span>` : chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}<span class="source" data-kw="source">Source</span><span class="dice">${dice(s)}</span>${chip('map', `${s.tileStack.length} tiles left`, 'explore', '', watch('tiles', s.tileStack.length))}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn">${heroPortrait(p.hero, heroColor(p.hero, p.id), 26)} ${prompt}</span><button class="scorebtn" data-guide-open title="How to win: the score so far, what every point comes from, and what wins games">★ Score</button><button class="encbtn" data-enc-open="" title="Encyclopedia: every monster, site, Unit, card and Skill, to search and read (E)">📖 Encyclopedia</button>${visualsMenu()}<button id="anim" title="Turn the animations on or off">Animations: ${animationsOn() ? 'on' : 'off'}</button><button id="reload" title="Reload the page, for instance to get a newer version. The game carries on from where it is.">⟳ Reload</button>${online ? '' : `<button id="menu" title="${tutorial ? 'Leave the tutorial for the first screen.' : 'Back to the first screen. This game is kept, and can be continued from there.'}">Menu</button>`}</div>
     <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}<div class="mapctl"><button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, legal)}${step ? coach() : ''}${shown && !replay ? pileView(shown) : (pileOpen = null, '')}</div>
     <div class="tray">${tray}</div>
     <div class="side">
       <div class="sidescroll">
-      ${fold('log', replay ? 'This turn so far' : 'Log', `<div class="log">${steps.map(esc).join('<br>')}</div>`, { box: true, sum: steps.length ? esc(steps[0]) : '' })}
+      ${fold('log', replay ? 'This turn so far' : 'Log', `<div class="log">${steps.map((t) => namesIn(s, esc(t))).join('<br>')}</div>`, { box: true, sum: steps.length ? esc(steps[0]) : '' })}
       ${online && !replay ? onlineBox() : ''}
-      ${fold('heroes', 'Heroes', s.players.map((x) => playerBox(s, x, x.id === pid)).join(''), { box: true, sum: s.players.map((x) => `${esc(x.name)} ${x.fame}`).join(' · ') })}
+      ${fold('heroes', 'Heroes', heroOrder(s).map((o) => playerBox(s, s.players[o.id], o.id === pid, o.id === shown?.id, o)).join(''), { box: true, sum: heroOrder(s).map((o) => `${esc(s.players[o.id].name)} ${s.players[o.id].fame}`).join(' · ') })}
       <div class="box offers">${offers}</div>
       ${credit()}
       </div>
@@ -1147,7 +1198,7 @@ function draw(): void {
     selectedCard = null;
     render();
     // Things go back where they came from: a card to the hand, the hero to the space they left.
-    if (actor !== null) play(snap, { prev: before, next: game!.state, action: { type: 'endPhase' }, actor, colors: HERO_COLOR, undo: true });
+    if (actor !== null) play(snap, { prev: before, next: game!.state, action: { type: 'endPhase' }, actor, colors: heroColors(game!.state.players), undo: true });
   };
 }
 
@@ -1201,7 +1252,7 @@ function perform(a: Action, heard = false): number {
   caption = { pid, text };
   selectedCard = null;
   render(null);
-  const ms = play(snap, { prev: before, next: game.state, action: a, actor: pid, cardId, fromHand, colors: HERO_COLOR });
+  const ms = play(snap, { prev: before, next: game.state, action: a, actor: pid, cardId, fromHand, colors: heroColors(game!.state.players) });
   // The next hero waits for the motion to finish; planning a turn would otherwise freeze it half way.
   scheduleAi(Math.max(350, ms));
   return ms;
@@ -1282,7 +1333,7 @@ function wireCoach(): void {
 }
 
 // The guide to winning reads the game on screen, whatever it is at the moment it is opened.
-guideSource(() => ({ state: game?.state ?? null, portrait: (id, size) => (game ? heroPortrait(game.state.players[id].hero, HERO_COLOR[id], size) : '') }));
+guideSource(() => ({ state: game?.state ?? null, portrait: (id, size) => (game ? heroPortrait(game.state.players[id].hero, heroColor(game.state.players[id].hero, id), size) : '') }));
 
 /** Begin the guided playthrough: one hero, a prepared position, and the coach at step one. */
 export function startTutorial(): void {
@@ -1305,7 +1356,7 @@ function startReplay(pid: number): void {
   selectedCard = null;
   render(null);
   const p = rec.start.players[pid];
-  const ms = announce(`${heroPortrait(p.hero, HERO_COLOR[pid], 34)} Replay: ${esc(p.name)}'s last turn`, 700);
+  const ms = announce(`${heroPortrait(p.hero, heroColor(p.hero, pid), 34)} Replay: ${esc(p.name)}'s last turn`, 700);
   replayTimer = setTimeout(replayStep, Math.max(700, ms));
 }
 
@@ -1321,7 +1372,7 @@ function replayStep(): void {
   replay.k++;
   caption = { pid: rec.pid, text: step.text };
   render(null);
-  const ms = play(snap, { prev, next: step.state, action: step.action, actor: rec.pid, cardId: step.cardId, fromHand: false, colors: HERO_COLOR, replay: true });
+  const ms = play(snap, { prev, next: step.state, action: step.action, actor: rec.pid, cardId: step.cardId, fromHand: false, colors: heroColors(game!.state.players), replay: true });
   if (!replay.paused && replay.k < rec.steps.length) replayTimer = setTimeout(replayStep, Math.max(800, ms + 200) / replay.speed);
 }
 
@@ -1344,9 +1395,9 @@ function replayControl(what: string): void {
 
 function renderGameOver(s: GameState): void {
   const scores = scoreGame(s).sort((a, b) => b.total - a.total);
-  const rows = scores.map((x) => { const p = s.players[x.playerId]; return `<tr><td>${heroPortrait(p.hero, HERO_COLOR[p.id], 30)} ${esc(p.name)}</td><td>${x.fame}</td><td>${x.knowledge}</td><td>${x.loot}</td><td>${x.leader}</td><td>${x.conqueror}</td><td>${x.adventurer}</td><td>${x.beating}</td><td>${x.cities}</td><td>${x.titles}</td><td><b>${x.total}</b></td></tr>`; }).join('');
+  const rows = scores.map((x) => { const p = s.players[x.playerId]; return `<tr><td>${heroPortrait(p.hero, heroColor(p.hero, p.id), 30)} ${esc(p.name)}</td><td>${x.fame}</td><td>${x.knowledge}</td><td>${x.loot}</td><td>${x.leader}</td><td>${x.conqueror}</td><td>${x.adventurer}</td><td>${x.beating}</td><td>${x.cities}</td><td>${x.titles}</td><td><b>${x.total}</b></td></tr>`; }).join('');
   const winner = s.players[scores[0].playerId];
-  app().innerHTML = `<div class="setup wide victory">${heroStanding(winner.hero, HERO_COLOR[winner.id], 150)}<h1>${esc(winner.name)} wins</h1><table><tr><th>Hero</th><th>Fame</th><th>Knowledge</th><th>Loot</th><th>Leader</th><th>Conqueror</th><th>Adventurer</th><th>Beating</th><th>Cities</th><th>Titles</th><th>Total</th></tr>${rows}</table><p><button class="primary" id="again">New game</button> <button class="scorebtn" data-guide-open title="What every column counts">★ What the score counts</button></p></div>`;
+  app().innerHTML = `<div class="setup wide victory">${heroStanding(winner.hero, heroColor(winner.hero, winner.id), 150)}<h1>${esc(winner.name)} wins</h1><table><tr><th>Hero</th><th>Fame</th><th>Knowledge</th><th>Loot</th><th>Leader</th><th>Conqueror</th><th>Adventurer</th><th>Beating</th><th>Cities</th><th>Titles</th><th>Total</th></tr>${rows}</table><p><button class="primary" id="again">New game</button> <button class="scorebtn" data-guide-open title="What every column counts">★ What the score counts</button></p></div>`;
   if (!online) forget(SAVE);
   if (celebrated !== s) { celebrated = s; celebrate(); }
   document.getElementById('again')!.onclick = () => { if (online) return leaveOnline(online.role === 'host'); game = null; render(); };
@@ -1379,7 +1430,7 @@ function wireVisuals(): void {
 }
 
 function renderSetup(): void {
-  const row = (i: number, hero = HEROES[i]) => `<div class="row" data-row="${i}"><span class="fig" ${tip(heroBlurb(hero))}>${heroStanding(hero, HERO_COLOR[i], 78)}</span><input value="${i === 0 ? 'Player 1' : `Rival ${i}`}" size="12"><select class="hero">${HEROES.map((h) => `<option${h === hero ? ' selected' : ''}>${h}</option>`).join('')}</select><select class="ctl"><option value="human"${i === 0 ? ' selected' : ''}>Human</option><option value="ai"${i > 0 ? ' selected' : ''}>AI</option>${net?.mayHost() ? '<option value="remote">Online player</option>' : ''}</select></div>`;
+  const row = (i: number, hero = HEROES[i]) => `<div class="row" data-row="${i}"><span class="fig" ${tip(heroBlurb(hero))}>${heroStanding(hero, heroColor(hero, i), 78)}</span><input value="${i === 0 ? 'Player 1' : `Rival ${i}`}" size="12"><select class="hero">${HEROES.map((h) => `<option${h === hero ? ' selected' : ''}>${h}</option>`).join('')}</select><select class="ctl"><option value="human"${i === 0 ? ' selected' : ''}>Human</option><option value="ai"${i > 0 ? ' selected' : ''}>AI</option>${net?.mayHost() ? '<option value="remote">Online player</option>' : ''}</select></div>`;
   const saved = keptGame();
   app().innerHTML = `<div class="setup title"><h1>Magic Wonder</h1><p class="dim">A personal-use digital take on Mage Knight: competitive conquest against AI heroes, or pass-and-play on one screen.</p>
     ${saved ? `<div class="gamerow keptgame"><div><b>Your game in progress</b><br><span class="dim">Round ${saved.state.round} of ${saved.state.totalRounds} · ${saved.state.players.map((x) => esc(x.name)).join(', ')}</span></div><div class="bar"><button class="primary" id="continue">Continue</button><button id="discard">Discard</button></div></div>` : ''}
@@ -1408,7 +1459,7 @@ function renderSetup(): void {
     const sel = e.target as HTMLSelectElement;
     if (!sel.classList.contains('hero')) return;
     const el = sel.closest<HTMLElement>('[data-row]')!;
-    el.querySelector('.fig')!.outerHTML = `<span class="fig" ${tip(heroBlurb(sel.value))}>${heroStanding(sel.value, HERO_COLOR[Number(el.dataset.row)], 78)}</span>`;
+    el.querySelector('.fig')!.outerHTML = `<span class="fig" ${tip(heroBlurb(sel.value))}>${heroStanding(sel.value, heroColor(sel.value, Number(el.dataset.row)), 78)}</span>`;
   });
   document.getElementById('start')!.onclick = () => {
     const rows = [...document.querySelectorAll<HTMLElement>('[data-row]')];
@@ -1598,7 +1649,7 @@ function renderLobby(): void {
       : seat.who === null ? '<span class="dim">open seat</span>' : `<b>${esc(seat.name)}</b>${seat.who === net!.key ? ' <span class="dim">· you</span>' : here.has(seat.who) ? '' : ' <span class="dim">· away</span>'}`;
     const act = host ? `<select data-seat="${i}"><option value="remote"${seat.kind === 'remote' ? ' selected' : ''}>Online player</option><option value="ai"${seat.kind === 'ai' ? ' selected' : ''}>AI</option><option value="local"${seat.kind === 'local' ? ' selected' : ''}>This screen</option></select>`
       : seat.kind === 'remote' && seat.who === null && net!.live ? `<button class="primary" data-take="${i}">Take this seat</button>` : i === mySeat ? '<button data-take="-1">Give it up</button>' : '';
-    return `<div class="row"><span class="fig">${heroStanding(seat.hero, HERO_COLOR[i], 78)}</span><span class="seatname"><b>${esc(seat.hero)}</b><br>${who}</span>${act}</div>`;
+    return `<div class="row"><span class="fig">${heroStanding(seat.hero, heroColor(seat.hero, i), 78)}</span><span class="seatname"><b>${esc(seat.hero)}</b><br>${who}</span>${act}</div>`;
   }).join('');
   const trouble = host && s.saveTrouble ? '<p class="warn">This game cannot be saved to the shared page, so nobody else can see it. Only the page\'s owner, or someone they have let edit it, can host. Ask them to host, and join their game.</p>' : '';
   app().innerHTML = `<div class="setup lobby"><h1>Online game</h1><p class="dim">${host ? 'Anyone else who can open this page will find this game under <b>Play online</b> and can take an open seat. Seats nobody has taken when you start are played by the AI.' : s.gone ? 'The host has closed this game.' : mySeat >= 0 ? 'You have a seat. The game begins when the host starts it.' : 'Take an open seat to play, or stay to watch.'}</p>

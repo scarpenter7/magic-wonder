@@ -1,3 +1,4 @@
+import { HERO_HUE } from './theme';
 import {
   ADVANCED_ACTIONS, ARTIFACTS, CARDS, CITY_GARRISON, ENEMIES, HERO_CARDS, HEROES, RUIN_TOKENS, SKILLS, SKILL_EFFECTS, SPELLS, TACTICS,
   TERRAIN_COST, UNITS, UNIT_ABILITIES, type CardDef, type Effect, type EnemyDef, type EnemyGroup, type Site, type Terrain,
@@ -382,7 +383,8 @@ function basicEntries(): Entry[] {
 
 // ---------------------------------------------------------------- skills, tactics
 
-export const HERO_TINT: Record<string, string> = { Arythea: '#d9432f', Tovak: '#3b86d4', Goldyx: '#2f9f4a', Norowas: '#e8e2cc', Wolfhawk: '#8a8f99', Krang: '#b0702c', Braevalar: '#5a9a8a' };
+/** A hero's own colour, where no seat is known (the Midjourney set's colours). */
+export const HERO_TINT: Record<string, string> = HERO_HUE;
 const FREQ_LABEL = { turn: 'Once a turn', round: 'Once a Round', passive: 'Always on' } as const;
 
 function skillEntries(): Entry[] {

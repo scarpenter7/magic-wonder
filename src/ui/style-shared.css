@@ -221,3 +221,19 @@ button.scorebtn { white-space: nowrap; }
 
 /* The tutorial's coach moves to another corner of the map when it would cover what it points at */
 .coach.bl { top: auto; bottom: 10px; } .coach.tr { left: auto; right: 10px; } .coach.br { top: auto; bottom: 10px; left: auto; right: 10px; }
+
+/* ---- G5: in the Midjourney set each hero owns a colour, shown on their name wherever it is written */
+body[data-theme="midjourney"] .hname { color: var(--hero); text-shadow: 0 1px 2px #000c; }
+body[data-theme="midjourney"] .log .hname { font-weight: 700; }
+
+/* ---- G7: in the Midjourney set the picture in a help panel is centred */
+body[data-theme="midjourney"] svg.scene { margin-left: auto; margin-right: auto; }
+body[data-theme="midjourney"] .tiplayer svg.skillart { float: none; margin: 2px auto 8px; }
+
+/* ---- G11: the counts in the Heroes panel; the hero's own can be clicked to open the pile */
+.chip.count .clabel { font-size: .86em; opacity: .8; margin-right: 1px; }
+button.chip.count { font: inherit; font-size: 12.5px; color: inherit; cursor: pointer; box-shadow: none; line-height: inherit; }
+button.chip.count:hover { border-color: var(--accent); }
+button.chip.count.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+/* ---- G12: each hero's place in this Round's order */
+.chip.order { font-size: 10.5px; padding: 0 7px; margin-right: 4px; border-color: var(--accent); color: var(--accent); vertical-align: 1px; }

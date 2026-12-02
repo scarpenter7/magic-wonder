@@ -54,3 +54,19 @@ export function applyTheme(): void {
   document.body.classList.toggle('backs', !!extra['back-deed']);
 }
 const BACKDROPS = ['screen-title', 'screen-map-day', 'screen-map-night', 'screen-combat', 'screen-victory', 'back-deed'];
+
+/** Seat colours, by player number: the hand-drawn and Wesnoth sets colour a hero by where they sit. */
+export const SEAT_COLOR = ['#d9432f', '#3b86d4', '#2f9f4a', '#9a5cd0'];
+/**
+ * In the Midjourney set each hero owns a colour, the same in every game: the board game's for the four base
+ * heroes, and three more that are easy to tell from those and from each other.
+ */
+export const HERO_HUE: Record<string, string> = {
+  Arythea: '#d9432f', Tovak: '#3b86d4', Goldyx: '#2f9f4a', Norowas: '#e9e4d4', Wolfhawk: '#e8b923', Krang: '#9a5cd0', Braevalar: '#ec7a1c',
+};
+/** The colour a hero is shown in: their own in the Midjourney set, their seat's in the others. */
+export function heroColor(hero: string, seat: number): string {
+  return current.id === 'midjourney' ? HERO_HUE[hero] ?? SEAT_COLOR[seat % SEAT_COLOR.length] : SEAT_COLOR[seat % SEAT_COLOR.length];
+}
+/** Every player's colour, by player number. */
+export const heroColors = (players: { hero: string }[]): string[] => players.map((p, i) => heroColor(p.hero, i));
