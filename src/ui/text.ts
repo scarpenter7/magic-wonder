@@ -60,7 +60,36 @@ const BANNER: Record<string, string> = {
 /** What a Banner does for the Unit that carries it, for the Unit's own tooltip. */
 export const bannerText = (id: string): string => (BANNER[id] ?? '').replace(/^Give it to a Unit: /, '');
 const TIMES = ['', 'once', 'twice', 'three times'];
-const TERRAIN_SET = (set: Record<string, number | undefined>): string => { const [terrain, cost] = Object.entries(set)[0]; return `${terrain === 'lake' ? 'lakes can be crossed for' : `${terrain}s cost`} ${cost} Move this turn`; };
+const TERRAIN_PLURAL: Record<string, string> = { plains: 'plains', hills: 'hills', forest: 'forests', wasteland: 'wastelands', desert: 'deserts', swamp: 'swamps', lake: 'lakes', mountain: 'mountains' };
+/** Every terrain a hero can walk onto without help. */
+const LAND = ['plains', 'hills', 'forest', 'wasteland', 'desert', 'swamp'];
+const andList = (xs: string[]): string => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+const terrainWords = (ts: string[]): string => (ts.length === LAND.length && LAND.every((t) => ts.includes(t)) ? 'all terrain' : andList(ts.map((t) => TERRAIN_PLURAL[t] ?? t)));
+const costVerb = (words: string): string => (words === 'all terrain' ? 'costs' : 'cost');
+
+/**
+ * What a terrain effect does, said in full: which terrains, and what they cost this turn. Never "cheaper terrain".
+ * Path Finding: "all terrain costs 1 less (not below 2) this turn".
+ */
+export function terrainText(e: { set?: Partial<Record<string, number>>; reduce?: { terrains: string[]; by: number; min: number } }): string {
+  const parts: string[] = [];
+  if (e.set) {
+    const byCost = new Map<number, string[]>();
+    for (const [t, cost] of Object.entries(e.set)) if (cost !== undefined) byCost.set(cost, [...(byCost.get(cost) ?? []), t]);
+    const lakes = 'lake' in e.set;
+    for (const [cost, ts] of byCost) {
+      if (ts.length === 1 && ts[0] === 'lake') { parts.push(`lakes can be crossed for ${cost} Move`); continue; }
+      const words = terrainWords(ts);
+      parts.push(`${lakes && ts.includes('lake') ? 'lakes can be crossed, and ' : ''}${words} ${costVerb(words)} ${cost} Move`);
+    }
+  }
+  if (e.reduce) {
+    const words = terrainWords(e.reduce.terrains);
+    parts.push(`${words} ${costVerb(words)} ${e.reduce.by} less${e.reduce.min > 0 ? ` (not below ${e.reduce.min})` : ''}`);
+  }
+  return `${parts.join('; ')} this turn`;
+}
+
 
 const UNLESS = (r?: 'fire' | 'ice'): string => (r ? ` (nothing to an enemy with ${cap(r)} Resistance)` : '');
 
@@ -90,7 +119,7 @@ export function opText(o: Op, s: GameState, p: Player): string {
     case 'woundDraw': return 'discard a Wound, draw a card';
     case 'readyUnit': return `ready ${UNIT[p.units[o.unit].id].name}`;
     case 'healUnit': return `heal ${UNIT[p.units[o.unit].id].name}`;
-    case 'terrain': return o.set && Object.keys(o.set).length === 1 && !o.reduce ? TERRAIN_SET(o.set) : o.reduce && o.reduce.terrains.length === 1 ? `${o.reduce.terrains[0]} costs ${o.reduce.by} less this turn` : 'easier terrain this turn';
+    case 'terrain': return terrainText(o);
     case 'featureBlock': return '+1 per enemy feature';
     case 'blockFlag': return [o.ignoreSwift && 'ignores Swift', o.armor && `blocked enemy Armor ${o.armor}${UNLESS(o.resisted)}`, o.destroy && `destroys the blocked enemy${UNLESS(o.resisted)}`, o.fireAttack && `then Fire Attack ${o.fireAttack}`].filter(Boolean).join(', ');
     case 'wings': return 'while this fight lasts more enemies can be stopped, for 1 Move, then 2, and so on';
@@ -196,42 +225,47 @@ export function effectText(e: Effect): string {
     case 'specialToken': return `${e.color} token`;
     case 'tokens': return e.any ? `${e.count} mana tokens of any colours, gold and black too` : `${e.count} tokens of any colours`;
     case 'crystallize': return e.free ? 'crystal of any colour' : 'pay mana for a crystal of its colour';
-    case 'crystalOwned': return 'crystal of a colour you own';
+    case 'crystalOwned': return 'a crystal of a colour you already have a crystal of';
     case 'extraDie': return 'use one more Source die';
-    case 'setDieForTokens': return 'set a die: 2 tokens of that colour';
+    case 'setDieForTokens': return 'take a Source die and turn it to any basic colour: 2 mana tokens of that colour';
     case 'discardFor': return `discard a card: Move, Influence, Attack or Block ${e.amount}`;
-    case 'boost': return `another Action's strong effect free, +${e.bonus}`;
-    case 'featureBlock': return `Ice Block ${e.amount}, +1 per enemy feature`;
-    case 'courtesy': return `Fame +1${e.reputation ? ', Reputation +1' : ''} if you interact`;
+    case 'boost': return `play another Action card's strong effect for free, with +${e.bonus} to its Move, Influence, Attack or Block`;
+    case 'featureBlock': return `Ice Block ${e.amount}, +1 for each ability, resistance and attack element of the enemy blocked`;
+    case 'courtesy': return `if you spend Influence at a site this turn: Fame +1${e.reputation ? ' and Reputation +1' : ''}`;
     case 'byTime': return !effectText(e.day) ? `at night: ${effectText(e.night)}` : !effectText(e.night) ? `by day: ${effectText(e.day)}` : `${effectText(e.day)} by day, ${effectText(e.night)} at night`;
     case 'takeWound': return 'take a Wound';
-    case 'terrain': return e.set && !e.reduce && Object.keys(e.set).length === 1 ? TERRAIN_SET(e.set).replace(' this turn', '') : 'cheaper terrain';
-    case 'payFor': return `pay mana: ${Object.entries(e.options).map(([c, x]) => `${c} ${effectText(x!)}`).join('; ')}`;
+    case 'terrain': return terrainText(e);
+    case 'payFor': {
+      // A payment that asks for a second one (Altem Mages: blue, then red) is said as one: "blue and red: ...".
+      const flat = (opts: Partial<Record<string, Effect>>, paid: string[]): string[] => Object.entries(opts).flatMap(([c, x]) =>
+        x!.kind === 'payFor' ? flat(x!.options, [...paid, c]) : [`${andList([...paid, c])} for ${effectText(x!)}`]);
+      return `pay mana: ${flat(e.options, []).join('; ')}`;
+    }
     case 'readyUnit': return `ready a Unit up to level ${e.maxLevel}`;
     case 'healUnit': return 'heal a Unit';
     case 'enemy': return `one enemy: ${[e.noAttack && 'no attack', e.loseResist && `loses ${cap(e.loseResist)} Resistance`, e.attack && `attack ${e.attack > 0 ? '+' : ''}${e.attack}`, e.armor && `Armor ${e.armor}`, e.armorPerResistance && 'Armor -1 per resistance', e.loseFort && 'no fortification', e.loseRes && 'no resistances', e.destroy && 'destroyed'].filter(Boolean).join(', ')}`;
     case 'enemies': return `all enemies: ${[e.armor && `Armor ${e.armor}`, e.loseFort && 'no fortification', e.loseRes && 'no resistances', e.ignoreSiteFort && 'ignore walls'].filter(Boolean).join(', ')}`;
     case 'influencePerWound': return `Influence ${e.base}, +${e.per} per Wound`;
     case 'perEnemy': return `${effectText(e.effect)}, +${e.bonus} per enemy`;
-    case 'rollWound': return 'roll: Wound on red or black';
-    case 'rollCrystals': return `roll ${e.rolls} dice for crystals`;
+    case 'rollWound': return 'roll a mana die: a Wound if it shows red or black';
+    case 'rollCrystals': return `roll a mana die ${e.rolls === 2 ? 'twice' : `${e.rolls} times`}: a crystal of each basic colour rolled, one of your choice for gold, Fame +1 for black`;
     case 'decompose': return e.others ? 'throw away an Action: a crystal of each other colour' : 'throw away an Action: 2 crystals of its colour';
-    case 'dieCrystal': return 'crystal from a Source die';
+    case 'dieCrystal': return 'a crystal of the colour of a basic-colour Source die, which is then re-rolled';
     case 'blockFlag': return [e.ignoreSwift && 'ignores Swift', e.armor && `blocked enemy Armor ${e.armor}`, e.destroy && 'destroys the blocked enemy', e.fireAttack && `then Fire Attack ${e.fireAttack}`].filter(Boolean).join(', ');
-    case 'unitsResistAll': return 'Units resist everything';
-    case 'recruitBonus': return `${e.fame ? 'Fame and ' : ''}Reputation per recruit`;
+    case 'unitsResistAll': return 'all your Units gain Physical, Fire and Ice Resistance this turn';
+    case 'recruitBonus': return `${e.fame ? 'Fame +1 and ' : ''}Reputation +1 for each Unit recruited this turn`;
     case 'moveByUnits': return `Move 1 per ready Unit (max ${e.max})`;
     case 'influencePerCrystalColor': return 'Influence 1 per crystal colour';
     case 'woundDraw': return 'discard a Wound, draw';
     case 'ifLeastFame': return `if last in Fame: ${effectText(e.effect)}`;
-    case 'goldAnytime': return 'gold works at night';
+    case 'goldAnytime': return 'gold mana can be used at night';
     case 'moveBonus': return e.persistent ? 'every other Move card gives +1' : 'the next Move card gives +1';
     case 'harvest': return e.charges > 1 ? 'after each space moved, may discard a card for a crystal of its colour' : 'once, after moving a space, may discard a card for a crystal of its colour';
     case 'coercion': return 'Influence 6, Reputation -1; may ready level I-II Units for 2 Influence per level';
     case 'recruitDiscount': return `next Unit costs ${e.amount} less (Reputation ${e.reputation} if used)`;
     case 'landBlock': return "Block equal to your space's Move cost (Fire by day, Ice at night)";
-    case 'terrainOnce': return `the next space costs ${e.by} less (min ${e.min})`;
-    case 'terrainChoice': return `one terrain type costs ${e.by} less (min ${e.min})`;
+    case 'terrainOnce': return `the next space you enter costs ${e.by} less (not below ${e.min})`;
+    case 'terrainChoice': return `one terrain of your choice costs ${e.by} less this turn (not below ${e.min})`;
     case 'noRecruit': return 'no recruiting this turn';
     case 'sideways': return e.perEmptyCommand ? `the next card played sideways gives +${e.value}, and 1 more for each Command token with no Unit` : e.colorValue ? `the next card played sideways gives +${e.value}, or +${e.colorValue} if it is an Action or Spell of that colour` : 'next sideways card is worth more';
     case 'woundSideways': return `play one Wound sideways, for ${e.value}`;
@@ -311,7 +345,18 @@ export function effectText(e: Effect): string {
     case 'all': {
       const texts = e.effects.map(effectText).filter(Boolean);
       // What one may do comes after what the card does anyway.
-      return [...texts.filter((t) => !t.startsWith('may ')), ...texts.filter((t) => t.startsWith('may '))].join(', ');
+      const ordered = [...texts.filter((t) => !t.startsWith('may ')), ...texts.filter((t) => t.startsWith('may '))];
+      // The same thing more than once is said once, with how many times.
+      const merged: string[] = [];
+      for (const t of ordered) {
+        const last = merged[merged.length - 1];
+        const m = last?.match(/^(.*) ×(\d+)$/);
+        if (last === t) merged[merged.length - 1] = `${t} ×2`;
+        else if (m && m[1] === t) merged[merged.length - 1] = `${t} ×${Number(m[2]) + 1}`;
+        else merged.push(t);
+      }
+      // A part that holds commas of its own is set off with semicolons, so the list still reads.
+      return merged.map((t, i) => (i === 0 ? t : `${t.includes(',') || merged[i - 1].includes(',') ? '; ' : ', '}${t}`)).join('');
     }
     case 'unimplemented': return 'not in the game yet';
   }
