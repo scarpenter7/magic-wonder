@@ -25,7 +25,8 @@ describe('the hand panel scene', () => {
     expect(document.querySelector('.tray')!.classList.contains('night')).toBe(false);
     for (const name of ['screen-map-day', 'screen-map-night']) expect(document.body.style.getPropertyValue(`--${name}`)).toMatch(/^url\("data:image/);
     const { ART } = await import('../src/ui/artdata');
-    expect(ART['b-midjourney-screen-map-day'].slice(1)).toEqual([1456, 816]);
+    // Upscaled and kept 2560 wide, sharp on a wide window (G34).
+    expect(ART['b-midjourney-screen-map-day'][1]).toBeGreaterThanOrEqual(2560);
 
     vi.resetModules();
     document.body.innerHTML = '<div id="app"></div>';

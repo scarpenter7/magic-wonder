@@ -357,47 +357,42 @@ svg.skillthumb { flex: none; border-radius: 4px; margin: -3px 1px -3px -5px; box
 /* G21: an enemy's whole picture heads its encyclopedia entry, as wide as the entry allows. */
 .enc-hero.enc-whole svg.scene.whole { width: 100%; max-width: 520px; height: auto; border-radius: 6px; }
 
-/* G2: cards with depth. Where the set paints card materials (body.cardtex), each kind of card has a frame of its own
-   material, tinted by its colour and lit from above: plain oak for Basic Actions, engraved bronze rimmed in gold for
-   Advanced Actions, bronze with a violet glow and a night-sky text panel for Spells, beaten gold for Artifacts, worn
-   red leather for Wounds, steel for Units and gold for elite Units. The text lies on real parchment set into the frame,
-   the name on a raised plate, the colour gem between the halves in a small gold bezel. Sizes and places are unchanged. */
-body.cardtex .face { --mat: var(--mat-wood); --tint: overlay;
-  background: linear-gradient(170deg, #ffffff40, #ffffff00 38%, #00000000 62%, #0000004d), var(--mat) center / 150px, linear-gradient(150deg, var(--f1, #8a7a5a), var(--f2, #3d3322) 60%, var(--f1, #8a7a5a));
-  background-blend-mode: soft-light, var(--tint), normal; }
+/* G2: cards with depth, kept quiet. Where the set paints card materials (body.cardtex), the frame keeps its colour and
+   takes a faint grain of its material (oak for Basic Actions, steel for Advanced Actions, Spells and Units, gold for
+   Artifacts, leather for Wounds), lit from above and bevelled at its edge. Advanced Actions, Spells, Artifacts and elite
+   Units add a thin gold rim. The text lies on parchment set into the frame (Spells on deep indigo), the name on a raised
+   plate. Sizes and places are unchanged. */
+body.cardtex .face { --mat: var(--mat-wood);
+  background: linear-gradient(172deg, #ffffff33, #ffffff00 30%, #00000000 70%, #00000038), var(--mat) center / 260px, linear-gradient(155deg, var(--f1, #8a7a5a), var(--f2, #3d3322) 62%, var(--f1, #8a7a5a));
+  background-blend-mode: normal, soft-light, normal; }
 body.cardtex .face::before { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-  box-shadow: inset 1px 1px 0 #ffffff70, inset -1px -1px 0 #00000090, inset 0 0 0 3px #00000026, inset 0 0 6px 2px #00000040; }
-body.cardtex .face.t-advanced { --mat: var(--mat-metal); }
-body.cardtex .face.t-spell { --mat: var(--mat-metal); }
-body.cardtex .face.t-artifact { --mat: var(--mat-gold); --tint: multiply; }
-body.cardtex .face.k-wound { --mat: var(--mat-leather); --tint: multiply; }
-body.cardtex .face.ucard { --mat: var(--mat-steel); } body.cardtex .face.ucard.elite { --mat: var(--mat-gold); }
-/* Basic cards are the plainer: no gold, a flatter light. Advanced Actions and Spells get a gold rim and a brighter edge. */
+  box-shadow: inset 0 1px 0 #ffffff59, inset 0 -1px 0 #00000080, inset 0 0 0 1px #0000004d, inset 0 0 5px 1px #0000002e; }
+body.cardtex .face.t-advanced, body.cardtex .face.t-spell, body.cardtex .face.ucard { --mat: var(--mat-steel); }
+body.cardtex .face.t-artifact, body.cardtex .face.ucard.elite { --mat: var(--mat-gold); }
+body.cardtex .face.k-wound { --mat: var(--mat-leather); }
 body.cardtex .face.t-advanced::before, body.cardtex .face.t-spell::before, body.cardtex .face.t-artifact::before, body.cardtex .face.ucard.elite::before {
-  box-shadow: inset 0 0 0 1px #f3d98a, inset 1px 1px 0 2px #fff1c070, inset -1px -1px 0 2px #4a300a99, inset 0 0 0 4px #00000030, inset 0 0 8px 3px #00000045; }
+  box-shadow: inset 0 0 0 1px #3a2608b3, inset 0 0 0 2px #e6c770cc, inset 0 1px 0 2px #fff3c859, inset 0 0 6px 2px #00000033; }
 /* The picture sits in a recessed window. */
-body.cardtex .face .cart { box-shadow: 0 0 0 1px #000d, 0 1px 0 1.5px #ffffff38, 0 -1px 0 1.5px #00000066; }
-body.cardtex .face .cart::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 2px 5px #000a, inset 0 0 0 1px #0008; border-radius: inherit; }
-body.cardtex .face.t-advanced .cart, body.cardtex .face.t-spell .cart, body.cardtex .face.t-artifact .cart { box-shadow: 0 0 0 1px #000d, 0 0 0 2px #d9b45a, 0 0 0 2.6px #3a2608; }
+body.cardtex .face .cart { box-shadow: 0 0 0 1px #000c, 0 1px 0 1px #ffffff26; }
+body.cardtex .face .cart::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 1px 4px #0009; border-radius: inherit; }
 /* The name on a raised parchment plate. */
-body.cardtex .face .cname { background: linear-gradient(#ffffff55, #ffffff00 45%, #00000014 55%, #0000002e), var(--mat-parch) center / 120px, #ecdcb2;
-  border: 1px solid #3e2c12; box-shadow: 0 2px 3px #000b, inset 0 1px 0 #fffc, inset 0 -1px 0 #6b4a1f66; text-shadow: 0 1px 0 #fff8; }
-body.cardtex .face.t-advanced .cname, body.cardtex .face.t-spell .cname, body.cardtex .face.t-artifact .cname, body.cardtex .face.ucard.elite .cname { border-color: #8a6420; box-shadow: 0 2px 3px #000b, 0 0 0 1px #e9c86a, inset 0 1px 0 #fffc, inset 0 -1px 0 #6b4a1f66; }
-/* The text on parchment, set into the frame with a shadow along its top and a soft darkening towards its edges. */
-body.cardtex .face .cfx { background: radial-gradient(ellipse at 50% 40%, #fff3d000 55%, #7a5a2a40), var(--mat-parch) center / 160px, #ecdcb2;
-  box-shadow: inset 0 2px 4px #4a300f80, inset 0 0 10px #6b4a1f55, 0 0 0 1px #000a, 0 1px 0 1.5px #ffffff2a; }
-body.cardtex .face.t-spell .cfx { background: radial-gradient(ellipse at 50% 30%, #6d5ab02e, #0000 70%), linear-gradient(#1d1733e8, #2a2149e0), var(--mat-arcane) center / 260px, #241d3a; color: #f1ecff; text-shadow: 0 1px 2px #000c;
-  box-shadow: inset 0 2px 5px #000c, inset 0 0 12px #000a, 0 0 0 1px #000c, 0 0 0 2px #b79cff55; }
-body.cardtex .face.t-artifact .cfx { background: radial-gradient(ellipse at 50% 40%, #fff6d000 50%, #8a6a1a4d), var(--mat-parch) center / 160px, #f2dfa4; }
-body.cardtex .face.k-wound .cfx { background: radial-gradient(ellipse at 50% 40%, #fff0f000 50%, #6a1a1a55), var(--mat-parch) center / 160px, #e9cfc8; background-blend-mode: normal, multiply, normal; }
-/* Between the halves: a fine engraved rule, with the colour gem set in a small gold bezel. */
-body.cardtex .face .rule::before, body.cardtex .face .rule::after { height: 2px; background: linear-gradient(90deg, transparent, #6b4a1fbb 40%, #b08a3a); box-shadow: 0 1px 0 #fff8; }
-body.cardtex .face.t-spell .rule::before, body.cardtex .face.t-spell .rule::after { background: linear-gradient(90deg, transparent, #b79cffaa 40%, #e9dcff); box-shadow: 0 1px 0 #0008; }
-body.cardtex .face .rule .pay:not(.word) { padding: 1.5px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #3a2a14, #120b05); box-shadow: 0 0 0 1px #e1bd62, 0 0 0 2px #5a3e10, 0 1px 3px #000b; margin: 0; }
-body.cardtex .face .rule .pay:not(.word) svg { display: block; }
-/* The kind of card, engraved in the frame. */
-body.cardtex .face .ctype { color: #f6e9c8e6; text-shadow: 0 -1px 0 #000c, 0 1px 0 #ffffff30; font-weight: 700; }
-body.cardtex .face.k-white .ctype, body.cardtex .face.t-artifact .ctype, body.cardtex .face.ucard.elite .ctype { color: #3a2a12; text-shadow: 0 1px 0 #ffffff80, 0 -1px 0 #0000004d; }
+body.cardtex .face .cname { background: linear-gradient(#ffffff4d, #ffffff00 50%, #0000001a), var(--mat-parch) center / 140px, #ecdcb2;
+  border: 1px solid #4a3618; box-shadow: 0 1px 3px #0009, inset 0 1px 0 #ffffffb3; }
+body.cardtex .face.t-advanced .cname, body.cardtex .face.t-spell .cname, body.cardtex .face.t-artifact .cname, body.cardtex .face.ucard.elite .cname { border-color: #7a5a1c; box-shadow: 0 1px 3px #0009, inset 0 1px 0 #ffffffb3, inset 0 0 0 1px #e9c86a66; }
+/* The text on parchment, set a little into the frame. */
+body.cardtex .face .cfx { background: radial-gradient(ellipse 120% 90% at 50% 35%, #fff4d800 60%, #8a66301f), var(--mat-parch) center / 180px, #ecdcb2;
+  box-shadow: inset 0 1px 3px #4a300f59, 0 0 0 1px #0009, 0 1px 0 1px #ffffff1f; }
+body.cardtex .face.t-spell .cfx { background: radial-gradient(ellipse 110% 80% at 50% 20%, #5a4a9a40, #0000 70%), linear-gradient(#231c3e, #2c2450); color: #f1ecff;
+  box-shadow: inset 0 1px 4px #000a, 0 0 0 1px #000c, 0 1px 0 1px #ffffff1f; }
+body.cardtex .face.t-artifact .cfx { background: radial-gradient(ellipse 120% 90% at 50% 35%, #fff6d000 55%, #8a6a1a2a), var(--mat-parch) center / 180px, #f2dfa4; }
+body.cardtex .face.k-wound .cfx { background: radial-gradient(ellipse 120% 90% at 50% 35%, #fff0f000 55%, #6a1a1a2a), var(--mat-parch) center / 180px, #e9cfc8; }
+/* Between the halves: a fine rule, and the colour gem with a soft glow. */
+body.cardtex .face .rule::before, body.cardtex .face .rule::after { height: 1px; background: linear-gradient(90deg, transparent, #6b4a1f99 45%, #8a6a2c); }
+body.cardtex .face.t-spell .rule::before, body.cardtex .face.t-spell .rule::after { background: linear-gradient(90deg, transparent, #c9b8ff80 45%, #e0d6ff); }
+body.cardtex .face .rule .pay svg { filter: drop-shadow(0 1px 1px #0008); }
+/* The kind of card, pressed into the frame. */
+body.cardtex .face .ctype { color: #fbefd2d9; text-shadow: 0 -1px 0 #0009; }
+body.cardtex .face.k-white .ctype, body.cardtex .face.t-artifact .ctype, body.cardtex .face.ucard.elite .ctype { color: #3a2a12d9; text-shadow: 0 1px 0 #ffffff66; }
 
 /* G3: the small marks drawn on the map and in the text, given weight and light where the set paints its icons. */
 .mcost circle { fill: url(#g-medal); stroke: #e8c46a; stroke-width: .9; } .mcost text { fill: #ffe9a0; paint-order: stroke; stroke: #0008; stroke-width: .6px; }
