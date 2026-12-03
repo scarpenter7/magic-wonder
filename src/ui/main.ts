@@ -801,6 +801,54 @@ function sharedSide(a: [number, number], b: [number, number]): string {
 }
 
 /**
+ * The paper map around the known world (G14): an old cartographer's sketch that fills everything beyond the ocean.
+ * It lies in map coordinates, so it pans, zooms and turns with the land, and reaches far enough that dragging past the
+ * edge (G26) never finds its end. By night it is lit as if by a lamp: dimmer and cooler, not lost.
+ */
+function paperArt(box: number[], night: boolean): string {
+  const paper = extraOf('tile-paper');
+  if (!paper) return '';
+  const far = Math.max(box[2], box[3]) * 2 + 400;
+  const area = `x="${(box[0] - far).toFixed(0)}" y="${(box[1] - far).toFixed(0)}" width="${(box[2] + far * 2).toFixed(0)}" height="${(box[3] + far * 2).toFixed(0)}"`;
+  return `<g class="paper" pointer-events="none"><rect ${area} fill="url(#gp-${paper})"/>${night ? `<rect ${area} fill="#141a3c" opacity=".46"/>` : ''}</g>`;
+}
+
+/**
+ * The dark ocean (G6): a soft-edged patch of deep water on every ocean space, like the ground's own patches, so its
+ * outer edge melts into the paper map; and round that edge, a thin wavering ink line, as a cartographer marks where
+ * the known sea ends. No filters: the soft edge comes from the same painted masks the ground uses, so panning and
+ * zooming stay quick.
+ */
+function oceanArt(spaces: [number, number][], land: Set<string>, dusk: string): string {
+  if (!extraOf('tile-ocean') || !spaces.length) return '';
+  const all = new Set(spaces.map(([q, r]) => `${q},${r}`));
+  // Only the spaces on the outer edge need a soft patch; the rest are plain spaces of deep water, which are cheap to draw.
+  const deep = `url(#gp-${extraOf('tile-ocean')})`;
+  const inner = (q: number, r: number) => neighbors(q, r).every(([nq, nr]) => all.has(`${nq},${nr}`));
+  const big = (x: number, y: number) => geo().shape.map(([dx, dy]) => `${(x + dx * 1.04).toFixed(1)},${(y + dy * 1.04).toFixed(1)}`).join(' ');
+  const open = spaces.filter(([q, r]) => !land.has(`${q},${r}`));
+  const plain = open.filter(([q, r]) => inner(q, r)).map(([q, r]) => `<polygon points="${big(...px(q, r))}"/>`).join('');
+  const patches = `<g fill="${deep}">${plain}</g>${dusk ? `<g ${dusk}>${plain}</g>` : ''}` + open.filter(([q, r]) => !inner(q, r)).map(([q, r]) => fogPatch('tile-ocean', q, r, ...px(q, r), dusk)).join('');
+  const edge: [number, number, number, number][] = [];
+  for (const [q, r] of spaces) for (const [nq, nr] of neighbors(q, r)) if (!all.has(`${nq},${nr}`)) edge.push([...px(q, r), ...px(nq, nr)]);
+  return `<g class="ocean" pointer-events="none">${patches}<path d="${wavySides(edge, 9, 3)}" fill="none" stroke="#3b2a17" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" opacity=".42"/></g>`;
+}
+
+/** A gentle wander that depends only on where it is, so neighbouring sides agree where they meet. */
+const wander = (x: number, y: number) => Math.sin(x * 0.19 + y * 0.11) + 0.55 * Math.sin(x * 0.43 - y * 0.37 + 1.7) + 0.3 * Math.sin(x * 0.91 + y * 0.83 + 4.1);
+/** Each side between two spaces (given by their centres, inside first), slid `k` units outward and wandering by about `amp`. */
+const wavySides = (sides: [number, number, number, number][], k: number, amp: number): string => sides.map(([ax, ay, bx, by]) => {
+  const d = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / d, uy = (by - ay) / d;
+  const [p, q] = geo().shape.map(([dx, dy]) => [ax + dx, ay + dy]).sort((u, v) => Math.hypot(u[0] - bx, u[1] - by) - Math.hypot(v[0] - bx, v[1] - by));
+  const pts: string[] = [];
+  for (let i = 0; i <= 10; i++) {
+    const x = p[0] + (q[0] - p[0]) * i / 10, y = p[1] + (q[1] - p[1]) * i / 10, o = k + amp * wander(x, y) / 1.85;
+    pts.push(`${(x + ux * o).toFixed(1)} ${(y + uy * o).toFixed(1)}`);
+  }
+  return `M${pts.join('L')}`;
+}).join('');
+
+/**
  * Sand along the coast, where the set paints a beach: a band straddling each side where explored land meets the sea,
  * reaching a little onto the land and further into the shallows, with a soft edge and a faint line of surf offshore.
  * `sides` holds, for each such side, the centres of the land space and the sea space.
@@ -846,7 +894,10 @@ const TILE_SIDES: [number, number][] = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, -1
  * The shape the land can still take: the places where a map tile may yet be laid, and the coast on either side
  * of the wedge, past which none ever can be.
  */
-export function frontier(s: GameState): { open: [number, number][]; outlines: string; coast: string; sea: [number, number][]; beach: [number, number, number, number][]; shore: [number, number, number, number][]; sides: { beach: string[][]; shore: string[][] } } {
+/** How many spaces the ocean reaches out from the land before the paper map takes over (G6, G14). */
+const OCEAN_REACH = 3;
+
+export function frontier(s: GameState): { open: [number, number][]; outlines: string; coast: string; sea: [number, number][]; ocean: [number, number][]; beach: [number, number, number, number][]; shore: [number, number, number, number][]; sides: { beach: string[][]; shore: string[][] } } {
   const placed = Object.keys(s.placedTiles).map((k) => k.split(',').map(Number) as [number, number]);
   const has = new Set(Object.keys(s.placedTiles));
   const open = new Map<string, [number, number]>();
@@ -894,7 +945,24 @@ export function frontier(s: GameState): { open: [number, number][]; outlines: st
       if (other && other.terrain !== 'lake') { shore.push([...px(nq, nr), ...px(h.q, h.r)]); sides.shore.push([`${nq},${nr}`, `${h.q},${h.r}`]); }
     }
   }
-  return { open: [...open.values()], outlines, coast, sea: [...sea.values()], beach, shore, sides };
+  // The ocean (G6): every space a few steps out from the land and the places still open, but none of the wedge's
+  // land not reached yet, which is left to the paper map around it (G14). The land itself is included, so the
+  // ocean runs on unbroken under the coast and only its outer edge shows.
+  const known = new Set(land.flatMap(([i, j]) => slotHexes(i, j).map(([q, r]) => `${q},${r}`)));
+  const ocean = new Map<string, [number, number]>();
+  let ring = [...known].map((k) => k.split(',').map(Number) as [number, number]);
+  ring.forEach(([q, r]) => ocean.set(`${q},${r}`, [q, r]));
+  for (let step = 0; step < OCEAN_REACH; step++) {
+    const next: [number, number][] = [];
+    for (const [q, r] of ring) for (const [nq, nr] of neighbors(q, r)) {
+      const k = `${nq},${nr}`;
+      const slot = slotOf.get(k);
+      if (ocean.has(k) || (slot && slotInWedge(slot[0], slot[1]))) continue;
+      ocean.set(k, [nq, nr]); next.push([nq, nr]);
+    }
+    ring = next;
+  }
+  return { open: [...open.values()], outlines, coast, sea: [...sea.values()], ocean: [...ocean.values()], beach, shore, sides };
 }
 
 export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead: number | null): string {
@@ -927,7 +995,10 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
   const dusk = night ? 'fill="#0a1440" opacity=".34"' : '';
   const fog = `tile-${s.tileStack[s.tileStack.length - 1]?.kind ?? 'countryside'}`;
   const foggy = extraOf(fog) ? ' fog' : '';
-  if (extraOf('tile-sea')) out += `<g pointer-events="none" opacity=".9">${edge.sea.map(([q, r]) => fogPatch('tile-sea', q, r, ...px(q, r), dusk)).join('')}</g>`;
+  // Beyond everything, a paper map (G14), then the dark ocean (G6) fading into it, then the shallow sea along the coast.
+  out += paperArt(box, night);
+  out += oceanArt(edge.ocean, new Set(hexes.map((h) => `${h.q},${h.r}`)), dusk);
+  if (extraOf('tile-sea')) out += `<g pointer-events="none" opacity="${extraOf('tile-ocean') ? '.72' : '.9'}">${edge.sea.map(([q, r]) => fogPatch('tile-sea', q, r, ...px(q, r), dusk)).join('')}</g>`;
   out += beachArt(edge.beach, dusk);
   if (foggy) out += `<g pointer-events="none">${edge.open.flatMap(([i, j]) => slotHexes(i, j)).map(([q, r]) => fogPatch(fog, q, r, ...px(q, r), dusk)).join('')}</g>`;
   for (const [i, j] of edge.open) {
@@ -993,7 +1064,9 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
       if (!extraOf('ruin-back')) out += `<g transform="translate(0 18) scale(${textScale()})" data-key="ruin-${k}" data-state="${h.ruin.revealed ? 'up' : 'down'}" ${tip(`<b class="ttitle">Ruins token</b>${line(kw(ruinText(h)))}`)}${move}><rect x="-17" y="-7" width="34" height="12" rx="6" fill="${token?.kind === 'altar' ? manaColor(token.color) : '#f1d36a'}" stroke="#0007"/><text y="2.5" style="font-size:8px;font-weight:700;fill:${token?.kind === 'altar' && token.color !== 'white' ? '#fff' : '#222'}">${label}</text></g>`;
     }
     // A padlock beside the cost where going there cannot be taken back: something would be revealed, or a fight begun.
-    const padlock = '<g class="mlock" transform="translate(6.5 -5.5)"><circle r="4.2"/><path d="M-1.6-.4v-1a1.6 1.6 0 0 1 3.2 0v1" fill="none"/><rect x="-2.3" y="-.5" width="4.6" height="3.4" rx=".7"/></g>';
+    const lock = extraOf('icon-lock');
+    const padlock = lock ? `<g class="mlock painted" transform="translate(6.8 -5.5)"><circle r="4.4"/>${fitted(lock, 0, 0, 7.2)}</g>`
+      : '<g class="mlock" transform="translate(6.5 -5.5)"><circle r="4.2"/><path d="M-1.6-.4v-1a1.6 1.6 0 0 1 3.2 0v1" fill="none"/><rect x="-2.3" y="-.5" width="4.6" height="3.4" rx=".7"/></g>';
     if (go) {
       const cost = terrainCost(s, s.players[pid!], h.terrain);
       out += `<g class="mcost${fight(k) ? ' fight' : ''}" transform="translate(0 ${g.costY}) scale(${textScale()})"><circle r="6"/><text y="2.9">${cost}</text>${fixedOf(moves.get(k)!) ? padlock : ''}</g>`;
@@ -1002,7 +1075,7 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
       out += `<g class="mcost far${fight(k) ? ' fight' : ''}" transform="translate(0 ${g.costY}) scale(${textScale()})"><circle r="6"/><text y="2.9">${walk(k)!.cost}</text>${walk(k)!.fixed ? padlock : ''}</g>`;
     }
     // Arriving here starts a fight: said on the space itself, in red, with crossed swords.
-    if (fight(k)) out += `<g class="mfight" transform="translate(0 ${g.costY + 13 * textScale()}) scale(${textScale()})"><rect x="-20" y="-5.8" width="40" height="11.6" rx="5.8"/><g transform="translate(-13 0)"><path d="M-2.8 2.8 2.8-2.8M2.8 2.8-2.8-2.8"/><path class="hilt" d="M-3.4 1.3-1.3 3.4M3.4 1.3 1.3 3.4"/></g><text x="4.5" y="2.5">FIGHT</text></g>`;
+    if (fight(k)) out += `<g class="mfight" transform="translate(0 ${g.costY + 13 * textScale()}) scale(${textScale()})"><rect x="-20" y="-5.8" width="40" height="11.6" rx="5.8"/>${extraOf('icon-swords') ? `<g transform="translate(-13 0)">${fitted(extraOf('icon-swords')!, 0, 0, 10)}</g>` : '<g transform="translate(-13 0)"><path d="M-2.8 2.8 2.8-2.8M2.8 2.8-2.8-2.8"/><path class="hilt" d="M-3.4 1.3-1.3 3.4M3.4 1.3 1.3 3.4"/></g>'}<text x="4.5" y="2.5">FIGHT</text></g>`;
     out += '</g>';
   }
   // From every space where arriving provokes an enemy, an arrow to that enemy, and a ring around it: who it is
@@ -1055,7 +1128,10 @@ const sorted = (ids: string[]): string[] => [...ids].sort((a, b) => {
 const unseen = (p: Player): string[] => [...p.deck, ...p.tacticStore];
 const owned = (p: Player): string[] => [...p.hand, ...p.deck, ...p.tacticStore, ...p.playArea, ...p.discard];
 const PILE_NAME: Record<Pile, string> = { draw: 'Draw pile', discard: 'Discard pile', deck: 'Whole deck' };
-const pileIcon = (kind: Pile): string => `<svg class="pileicon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">${
+/** The set's painted pile, where it has one (G4): a neat face-down stack to draw from, a loose heap of discards, the whole deck. */
+const PILE_ICON: Record<Pile, string> = { draw: 'icon-drawpile', discard: 'icon-discardpile', deck: 'icon-deck' };
+const pileIcon = (kind: Pile): string => (extraOf(PILE_ICON[kind]) ? pictureSvg(extraOf(PILE_ICON[kind])!, 14, 14, 'pileicon picon') : drawnPile(kind));
+const drawnPile = (kind: Pile): string => `<svg class="pileicon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">${
   kind === 'deck' ? '<rect x="1.5" y="4.5" width="7" height="10" rx="1.4" transform="rotate(-12 5 9.5)"/><rect x="4.5" y="3" width="7" height="10" rx="1.4"/><rect x="7.5" y="4.5" width="7" height="10" rx="1.4" transform="rotate(12 11 9.5)"/>'
   : kind === 'draw' ? '<rect x="3" y="4.5" width="8" height="10.5" rx="1.4"/><rect x="5" y="2.5" width="8" height="10.5" rx="1.4"/><path d="M9 5.5v4.5M7 8l2 2 2-2" fill="none"/>'
   : '<rect x="3" y="4.5" width="8" height="10.5" rx="1.4"/><rect x="5" y="2.5" width="8" height="10.5" rx="1.4"/><path d="M9 10V5.5M7 7.5l2-2 2 2" fill="none"/>'}</svg>`;
@@ -1095,7 +1171,8 @@ function pileView(p: Player): string {
 }
 
 /** Crossed swords: the mark of a move that starts a fight. */
-const swords = (size: number): string => `<svg class="swords" viewBox="-5 -5 10 10" width="${size}" height="${size}" aria-hidden="true"><path d="M-3.4 3.4 3.4-3.4M3.4 3.4-3.4-3.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M-4.2 1.6-1.6 4.2M4.2 1.6 1.6 4.2" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>`;
+const swords = (size: number): string => (extraOf('icon-swords') ? pictureSvg(extraOf('icon-swords')!, size, size, 'swords picon') : drawnSwords(size));
+const drawnSwords = (size: number): string => `<svg class="swords" viewBox="-5 -5 10 10" width="${size}" height="${size}" aria-hidden="true"><path d="M-3.4 3.4 3.4-3.4M3.4 3.4-3.4-3.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M-4.2 1.6-1.6 4.2M4.2 1.6 1.6 4.2" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>`;
 
 const chip = (icon: string, text: string, term = '', cls = '', attrs = ''): string =>
   `<span class="chip ${cls}"${term ? ` data-kw="${term}"` : ''}${attrs}>${icon ? iconSvg(icon, 13) : ''}${text}</span>`;

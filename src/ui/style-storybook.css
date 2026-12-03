@@ -341,6 +341,10 @@ body.screens .setup.title, body.screens .setup.victory { background: linear-grad
 body.screens .mapwrap, body.screens .mapwrap.night { isolation: isolate; background: #150f09; }
 body.screens .mapwrap::before { content: ''; position: absolute; inset: -28px; z-index: -1; pointer-events: none; background: var(--screen-map-day) center / cover; filter: blur(7px) brightness(.5) saturate(.85); }
 body.screens .mapwrap.night::before { background-image: var(--screen-map-night); filter: blur(7px) brightness(.6) saturate(.9); }
+/* G14: the paper map drawn on the map itself fills the panel, so nothing blurred lies behind it. G6: the beach and the
+   dark ocean mark the coast, so its line is not drawn, though pointing at it still explains it. */
+body.paper .mapwrap::before { display: none; } body.paper .mapwrap, body.paper .mapwrap.night { background: #4a3a24; }
+body.paper .coast { stroke: transparent; stroke-width: 8; } body.paper .coast.under { display: none; }
 body.screens .box.combat > h2 { margin: -10px -12px 8px; padding: 46px 12px 6px; border-radius: 5px 5px 0 0; background: linear-gradient(#0000 30%, #1d150df2), var(--screen-combat) center 60% / cover; text-shadow: 0 1px 4px #000, 0 0 10px #000; }
 body.screens .setup.victory { margin-top: max(40px, 48vh); }
 .enc-hero { flex-wrap: wrap; gap: 10px; align-items: center; } .enc-hero svg.scene { width: 250px; max-width: 100%; margin: 0; flex: none; }
@@ -352,3 +356,16 @@ svg.skillthumb { flex: none; border-radius: 4px; margin: -3px 1px -3px -5px; box
 .skillface { position: relative; flex: none; margin-top: 2px; } .skillface .portrait, .skillface > svg:last-child { position: absolute; right: -6px; bottom: -6px; }
 /* G21: an enemy's whole picture heads its encyclopedia entry, as wide as the entry allows. */
 .enc-hero.enc-whole svg.scene.whole { width: 100%; max-width: 520px; height: auto; border-radius: 6px; }
+
+/* G3: the small marks drawn on the map and in the text, given weight and light where the set paints its icons. */
+.mcost circle { fill: url(#g-medal); stroke: #e8c46a; stroke-width: .9; } .mcost text { fill: #ffe9a0; paint-order: stroke; stroke: #0008; stroke-width: .6px; }
+.mcost.far circle { fill: url(#g-medal); fill-opacity: .82; }
+.mcost.fight circle { stroke: #ff6a52; }
+.mfight rect { fill: url(#g-ribbon); stroke: #f3d98a; stroke-width: .7; } .mfight text { paint-order: stroke; stroke: #4a0a05; stroke-width: .8px; }
+.mlock.painted circle { fill: url(#g-medal); stroke: #ffb37a; stroke-width: .6; }
+body.plock .lock svg { display: none; }
+body.plock .lock::before { content: ''; display: inline-block; width: 12px; height: 13px; background: var(--icon-lock) center / contain no-repeat; filter: drop-shadow(0 1px 1px #000a); }
+svg.picon { overflow: visible; filter: drop-shadow(0 1px 1px #0009); vertical-align: middle; }
+/* Painted icons carry detail, so they are shown a little larger than the drawn ones they replace (G4). */
+.chip svg.picon, .pilebtn svg.picon, .stat svg.picon { width: 18px; height: 18px; margin: -3px 0 -3px -2px; }
+.player .chip svg.picon { width: 19px; height: 19px; }
