@@ -4,7 +4,7 @@ import { artDefs, crystalSvg, dieSvg, effectIcon, enemyToken, hexArt, iconSvg, m
 import { cardFace, enemyCard, skillTip, unitFace, unitNotes } from './cards';
 import { heroPiece, heroPortrait, heroStanding } from './figures';
 import { CITY_INFO, GROUP_INFO, GROUP_NAME, SITE_INFO, TERRAIN_INFO, kw } from './glossary';
-import { extraOf, fitted, fogPatch, groundRank, growthArt, pictureSvg, seamless, siteFillsSpace, skillPicture, softGround, tacticPicture } from './painted';
+import { bandSvg, extraOf, fitted, fogPatch, groundRank, growthArt, pictureSvg, seamless, siteFillsSpace, skillPicture, softGround, tacticPicture } from './painted';
 import { THEMES, applyTheme, heroColor, heroColors, setTheme, theme } from './theme';
 import { TUTORIAL, tutorialGame } from './tutorial';
 import { guideSource } from './guide';
@@ -255,7 +255,7 @@ function fightWarning(s: GameState, k: string, at: Reach): { head: string; text:
 /** The picture of what a space holds, seen close up, for the head of its tip and its panel: the site, or the band that roams there. */
 function sceneOf(h: Hex): string {
   const key = extraOf(`scene-${h.site ?? (h.enemy ? ENEMY[h.enemy].group : '')}`);
-  return key ? pictureSvg(key, 240, 136, `scene${h.burned ? ' burned' : ''}`) : '';
+  return key ? bandSvg(key, 480 / 272, 0.5, h.burned ? 'burned' : '') : '';
 }
 /** The painted token lying on a ruin: its back while face down, then the altar of its colour or the treasure its guardians keep. */
 const ruinPicture = (h: Hex): string | null => {
@@ -818,7 +818,7 @@ function playerBox(s: GameState, p: Player, current: boolean, own = false, place
   // The hero whose turn it is (or who is choosing a tactic) stands out in their own colour, with a word on why.
   const now = current ? (s.phase === 'tactics' ? 'Choosing a tactic' : 'Playing now') : '';
   return `<div class="player${current ? ' cur' : ''}" data-key="player-${p.id}" style="--hero:${heroColor(p.hero, p.id)}">${now ? `<span class="nowtag">${now}</span>` : ''}<div class="phead"><span data-key="portrait-${p.id}" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, heroColor(p.hero, p.id), 46)}</span>
-    <div class="pname">${place ? `<span class="chip order" data-key="order-${p.id}" data-state="${esc(place.place)}" ${tip(`<b class="ttitle">${esc(cap(place.place))}</b>${line(kw(place.about))}`)}>${esc(place.place)}</span> ` : ''}<b class="hname" style="--hero:${heroColor(p.hero, p.id)}">${esc(p.name)}</b> <span class="dim">${whoPlays(p)}</span>${tactic ? `<span class="chip tac" data-key="tac-${p.id}" data-state="${tactic.number}" ${tip(`${tacticPicture(tactic.name) ? pictureSvg(tacticPicture(tactic.name)!, 240, 136, 'scene') : ''}<b class="ttitle">Tactic ${tactic.number}: ${esc(tactic.name)}</b>${line(kw(tactic.effect))}`)}>${tactic.number} ${esc(tactic.name)}</span>` : ''}
+    <div class="pname">${place ? `<span class="chip order" data-key="order-${p.id}" data-state="${esc(place.place)}" ${tip(`<b class="ttitle">${esc(cap(place.place))}</b>${line(kw(place.about))}`)}>${esc(place.place)}</span> ` : ''}<b class="hname" style="--hero:${heroColor(p.hero, p.id)}">${esc(p.name)}</b> <span class="dim">${whoPlays(p)}</span>${tactic ? `<span class="chip tac" data-key="tac-${p.id}" data-state="${tactic.number}" ${tip(`${tacticPicture(tactic.name) ? bandSvg(tacticPicture(tactic.name)!, 480 / 272, 0.5) : ''}<b class="ttitle">Tactic ${tactic.number}: ${esc(tactic.name)}</b>${line(kw(tactic.effect))}`)}>${tactic.number} ${esc(tactic.name)}</span>` : ''}
     <div class="bar">${chip('fame', `${p.fame}${nextLevelAt(p) === null ? '' : `/${nextLevelAt(p)}`}`, '', '', `${w('fame', p.fame)} ${tip(levelTip(p))}`)}${chip('level', `Lv ${p.level}`, '', '', `${w('level', p.level)} ${tip(levelTip(p))}`)}${chip('reputation', `${p.reputation > 0 ? '+' : ''}${p.reputation}`, 'reputation', '', w('rep', p.reputation))}${chip('block', `${p.armor}`, 'armor', '', w('armor', p.armor))}${pileChips(p, own, w)}${wounds ? chip('wound', `${wounds}`, 'wound', 'bad', w('wounds', wounds, 'bad')) : ''}${chip('unit', `${p.units.length}/${commandTokens(p) + (p.skills.some((k) => k.id === 'norowas-bonds-of-loyalty') ? 1 : 0)}`, 'command', '', w('units', p.units.length))}</div></div>
     <button class="rp" data-replay="${p.id}" ${record && !replay ? '' : 'disabled'} title="${record ? `Watch ${esc(p.name)}'s last turn again` : 'No finished turn to replay yet'}">▶ Replay</button></div>
     ${Object.values(p.crystals).some((n) => n > 0) ? `<div class="bar"><span class="lbl" style="margin-left:0" data-kw="crystal">Crystals</span> ${mana(p.crystals, 'crystal', `c${p.id}`)}</div>` : ''}${skills ? `<div class="bar">${skills}</div>` : ''}${lasting ? `<div class="bar">${lasting}</div>` : ''}${units ? `<div class="minis">${units}</div>` : ''}</div>`;
@@ -1472,10 +1472,8 @@ function heroBlurb(hero: string): string {
 }
 
 /** Where the painted pictures come from; shown wherever they are. */
-const credit = (): string => (theme().set && theme().set !== 'wesnoth'
-  ? `<p class="credits">${esc(theme().name)} pictures made for this game. Any picture the set lacks is artwork from <a href="https://www.wesnoth.org" target="_blank" rel="noopener">The Battle for Wesnoth</a> by its contributors, under GPL v2+ / CC BY-SA 4.0. An unofficial fan project.</p>`
-  : theme().set
-  ? '<p class="credits">Painted artwork from <a href="https://www.wesnoth.org" target="_blank" rel="noopener">The Battle for Wesnoth</a> by its contributors, under GPL v2+ / CC BY-SA 4.0. An unofficial fan project.</p>'
+const credit = (): string => (theme().set
+  ? `<p class="credits">${esc(theme().name)} pictures made for this game. An unofficial fan project.</p>`
   : '<p class="credits">An unofficial fan project.</p>');
 
 /** The menu that changes the visuals. It can be used at any moment; nothing about the game changes. */

@@ -22,10 +22,16 @@ export const THEMES: Theme[] = [
   ...Object.entries(SETS).map(([id, set]): Theme => ({ id, name: set.name, set: id, layout: 'flat', css: 'storybook' })),
 ];
 
+/**
+ * Sets that were retired, and the one a player who chose them now sees: the paintings from The Battle for Wesnoth
+ * gave way to the Midjourney set on 2026-12-02 (G13).
+ */
+const RETIRED: Record<string, string> = { wesnoth: 'midjourney' };
+const find = (id: string | null): Theme => THEMES.find((t) => t.id === (id && RETIRED[id] && THEMES.some((u) => u.id === RETIRED[id]) ? RETIRED[id] : id)) ?? THEMES[0];
+
 let current: Theme = THEMES[0];
 try {
-  const saved = localStorage.getItem('mw-visuals');
-  current = THEMES.find((t) => t.id === saved) ?? THEMES[0];
+  current = find(localStorage.getItem('mw-visuals'));
 } catch { /* storage may be unavailable */ }
 
 export const theme = (): Theme => current;
@@ -33,7 +39,7 @@ export const theme = (): Theme => current;
 export const artSet = () => (current.set ? SETS[current.set] : null);
 
 export function setTheme(id: string): void {
-  current = THEMES.find((t) => t.id === id) ?? THEMES[0];
+  current = find(id);
   try { localStorage.setItem('mw-visuals', current.id); } catch { /* ignore */ }
   applyTheme();
 }

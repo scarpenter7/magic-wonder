@@ -322,3 +322,14 @@ body.rewardopen .coach { position: fixed; z-index: 43; left: 50%; top: 10px; tra
 @keyframes yt-in { from { opacity: 0; transform: translate(-50%, -50%) scaleX(.5); } }
 @keyframes yt-out { to { opacity: 0; transform: translate(-50%, -50%) translateY(-14px); } }
 @media (prefers-reduced-motion: reduce) { .yourturn, .yourturn.out { animation: none; } }
+
+/* ---- G20, G21: in the Midjourney set a help panel's picture runs edge to edge across its head, with the panel's
+   rounded corners; the text below keeps the panel's padding. Enemies show their whole picture there (cards.ts). */
+body[data-theme="midjourney"] .tipmain:has(> svg.scene:first-child), body[data-theme="midjourney"] .tipmain:has(> .ecard:first-child > svg.scene:first-child) { width: 320px; overflow: hidden; }
+body[data-theme="midjourney"] .tipmain > svg.scene:first-child,
+body[data-theme="midjourney"] .tipmain > .ecard:first-child > svg.scene:first-child {
+  display: block; width: calc(100% + 22px); max-width: none; height: auto; margin: -8px -11px 8px; border-radius: 5px 5px 0 0; box-shadow: none; border-bottom: 1px solid #8a6c38; }
+body[data-theme="midjourney"] .tipmain > .ecard:first-child > svg.scene:first-child { margin-bottom: 6px; }
+body[data-theme="midjourney"] .inspect > svg.scene:first-child, body[data-theme="midjourney"] .inspect > .ihead + svg.scene {
+  display: block; width: calc(100% + 20px); max-width: none; height: auto; margin: -8px -10px 6px; border-radius: 0; box-shadow: none; border-bottom: 1px solid #8a6c38; }
+svg.scene.band { aspect-ratio: auto; }

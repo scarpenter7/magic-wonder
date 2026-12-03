@@ -229,17 +229,21 @@ describe('UI', () => {
   it('changes its visuals at any moment without touching the game', async () => {
     const ui = await import('../src/ui/main');
     const { THEMES, theme, setTheme } = await import('../src/ui/theme');
-    // Three looks: the drawn one, the Wesnoth paintings, and the Midjourney set built from the pictures in art/midjourney.
-    expect(THEMES.map((t) => [t.id, t.layout, t.css])).toEqual([['drawn', 'pointy', 'classic'], ['wesnoth', 'flat', 'storybook'], ['midjourney', 'flat', 'storybook']]);
+    // Two looks: the drawn one and the Midjourney set built from the pictures in art/midjourney (the Wesnoth
+    // paintings were retired, G13).
+    expect(THEMES.map((t) => [t.id, t.layout, t.css])).toEqual([['drawn', 'pointy', 'classic'], ['midjourney', 'flat', 'storybook']]);
     // With nothing chosen before, the hand-drawn look is the one in use.
     expect(theme().id).toBe('drawn');
+    // A player who had chosen the retired Wesnoth set is shown the Midjourney one, without an error.
     setTheme('wesnoth');
+    expect(theme().id).toBe('midjourney');
     ui.startGame([
       { name: 'Sam', hero: 'Goldyx', controller: 'human' },
       { name: 'Bot', hero: 'Norowas', controller: 'ai' },
     ], 9, 2);
     for (let i = 0; i < 40 && !document.querySelector('.hand .card:not(.dead)'); i++) {
-      const tactic = [...document.querySelectorAll<HTMLElement>('[data-act]')].find((b) => b.textContent!.startsWith('Tactic'));
+      // The Midjourney set offers its tactics as pictures.
+      const tactic = [...document.querySelectorAll<HTMLElement>('[data-act]')].find((b) => b.textContent!.startsWith('Tactic') || b.classList.contains('tacticpick'));
       if (tactic) tactic.click();
       else vi.advanceTimersByTime(400);
     }
@@ -257,7 +261,8 @@ describe('UI', () => {
     });
     const choose = (id: string) => { menu().value = id; menu().dispatchEvent(new Event('change')); };
 
-    expect(menu().value).toBe('wesnoth');
+    expect(menu().value).toBe('midjourney');
+    expect([...menu().options].map((o) => o.textContent)).toEqual(['Visuals: Hand-drawn (original)', 'Visuals: Midjourney']);
     expect(painted('.mapwrap')).toBeGreaterThanOrEqual(21);
     expect(painted('.hand')).toBeGreaterThan(0);
     expect(document.body.dataset.css).toBe('storybook');
@@ -282,11 +287,8 @@ describe('UI', () => {
     expect(step).toBeNull();
     const later = snapshot();
     expect(later.move).toBe('2');
-    choose('wesnoth');
-    expect(painted('.mapwrap')).toBeGreaterThanOrEqual(21);
-    expect(document.querySelector('.credits')!.textContent).toContain('Wesnoth');
-    expect(snapshot()).toEqual(later);
-    expect(localStorage.getItem('mw-visuals')).toBe('wesnoth');
+    choose('drawn');
+    expect(localStorage.getItem('mw-visuals')).toBe('drawn');
 
     // The Midjourney look lays its own ground across the map: one soft-edged patch for every space, each filled
     // from a picture that repeats in map coordinates, lowest terrain first, and no space cut out on its own.
@@ -314,8 +316,10 @@ describe('UI', () => {
     expect(document.body.classList.contains('screens') && document.body.classList.contains('backs')).toBe(true);
     for (const name of ['screen-title', 'screen-map-day', 'screen-map-night', 'screen-combat', 'screen-victory', 'back-deed']) expect(document.body.style.getPropertyValue(`--${name}`)).toMatch(/^url\("data:image/);
     expect(document.querySelector('.credits')!.textContent).toContain('Midjourney');
+    expect(document.querySelector('.credits')!.textContent).not.toContain('Wesnoth');
     expect(snapshot()).toEqual(later);
-    choose('wesnoth');
+    expect(localStorage.getItem('mw-visuals')).toBe('midjourney');
+    choose('drawn');
     expect(document.body.classList.contains('screens')).toBe(false);
     expect(document.body.style.getPropertyValue('--screen-title')).toBe('');
   });
@@ -406,15 +410,17 @@ describe('UI', () => {
       for (const ability of e.abilities) expect(termsIn(ability), ability).toHaveLength(1);
     }
     for (const hero of HEROES) expect(hero in HERO_LOOK, hero).toBe(true);
-    // The painted artwork covers everything too: a portrait or an object for every card, a portrait for every
-    // Unit, and a portrait and a face for every hero and enemy.
-    (await import('../src/ui/theme')).setTheme('wesnoth');
-    const { faceOf, objectOf, portraitOf, groundArt, sitePicture } = await import('../src/ui/painted');
-    for (const id of Object.keys(CARDS)) expect(!!portraitOf('card', id) || !!objectOf(id), id).toBe(true);
-    for (const u of UNITS) expect(portraitOf('unit', u.id), u.id).not.toBeNull();
-    for (const e of ENEMIES) { expect(portraitOf('enemy', e.id), e.id).not.toBeNull(); expect(faceOf('enemy', e.id), e.id).not.toBeNull(); }
+    // The painted artwork covers everything too: a picture for every card and Unit, a face and a whole picture for
+    // every enemy, and a portrait and a face for every hero.
+    (await import('../src/ui/theme')).setTheme('midjourney');
+    const { faceOf, portraitOf, wholeOf, groundArt, sitePicture } = await import('../src/ui/painted');
+    const { ART, SETS } = await import('../src/ui/artdata');
+    const pic = SETS.midjourney.pic;
+    for (const id of Object.keys(CARDS)) expect(ART[`c-${pic.card[id]}`], id).toBeDefined();
+    for (const u of UNITS) expect(ART[`c-${pic.unit[u.id]}`], u.id).toBeDefined();
+    for (const e of ENEMIES) { expect(wholeOf(e.id), e.id).not.toBeNull(); expect(faceOf('enemy', e.id), e.id).not.toBeNull(); }
     for (const hero of HEROES) { expect(portraitOf('hero', hero), hero).not.toBeNull(); expect(faceOf('hero', hero), hero).not.toBeNull(); }
-    for (const terrain of Object.keys(TERRAIN_INFO)) expect(groundArt(terrain, 1, -2), terrain).toContain('href="#a-t-');
+    for (const terrain of Object.keys(TERRAIN_INFO)) expect(groundArt(terrain, 1, -2), terrain).toContain('url(#gp-g-midjourney-');
     for (const site of Object.keys(SITE_INFO)) expect(sitePicture(site, site === 'city' ? 'blue' : undefined, false, 0, 0), site).toContain('href="#a-t-');
     expect(Object.keys(SITE_INFO).length).toBe(13);
     expect(Object.keys(TERRAIN_INFO).length).toBe(8);
