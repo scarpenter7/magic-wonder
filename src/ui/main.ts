@@ -21,7 +21,7 @@ import { type Entry, type GameInfo, type Net, type Seat } from '../net/protocol'
 import { Session, type Hooks } from '../net/session';
 import {
   BASIC_DECK, CARDS, CHAOS_WHEEL, ENEMY, Game, HEROES, LEVEL_FAME, RUIN, SKILL, SKILL_EFFECTS, TACTICS, UNIT, commandTokens, createGame, currentPlayerId, deckFor, enemyAbilities, upgrade,
-  applyAction, legalActions, levelStats, enemyArmor, enemyAttack, enemyResists, neighbors, scoreGame, slotHexes, slotInWedge, terrainCost,
+  applyAction, damagePreview, legalActions, levelStats, enemyArmor, enemyAttack, enemyResists, neighbors, scoreGame, slotHexes, slotInWedge, terrainCost,
   type Action, type Combat, type CombatEnemy, type GameState, type Hex, type Payment, type Player, type PlayerSetup,
 } from '../engine';
 
@@ -457,23 +457,26 @@ function blockShort(c: Combat, i: number): number {
   for (const [b, n] of Object.entries(c.points.block)) if (halved(b)) half += n; else full += n;
   return Math.max(1, needed - full - Math.floor(half / 2));
 }
-/** What an enemy's attack does if it is not blocked: its damage (Brutal doubled) and the Wounds at the hero's Armor. */
-function hurtOf(p: Player, c: Combat, i: number): { damage: number; wounds: number } {
-  const e = c.enemies[i];
-  const damage = enemyAttack(e)!.value * (enemyAbilities(e).includes('brutal') ? 2 : 1);
-  return { damage, wounds: Math.ceil(damage / Math.max(1, p.armor)) };
+/**
+ * What an enemy's attack does if it is not blocked, as the rules engine works it out (damagePreview, from Game
+ * Rules): its damage (Brutal doubled) and the Wounds at the hero's Armor, after any damage the hero shrugs off.
+ */
+function hurtOf(s: GameState, i: number): { damage: number; wounds: number } {
+  const a = damagePreview(s)?.attacks.find((x) => x.enemy === i);
+  return a ? { damage: a.damage, wounds: a.wounds } : { damage: 0, wounds: 0 };
 }
 /** Whether a Unit could take some of the damage instead of the hero. */
-const unitsCanTake = (p: Player, c: Combat): boolean => !c.unitsNoDamage && p.units.some((u) => u.wounds === 0 && !u.damaged && (!c.noUnits || u.bonded));
+const unitsCanTake = (s: GameState): boolean => !!damagePreview(s)?.unitsCanTake;
 /** Whether, with this attack and those already accepted, the Wounds this fight reach the hand limit. */
-function knocksOut(p: Player, c: Combat, i: number, taken: Set<number>): boolean {
-  const others = [...taken].filter((j) => j !== i && attackers(c).includes(j)).reduce((n, j) => n + hurtOf(p, c, j).wounds, 0);
-  return c.woundsTaken + others + hurtOf(p, c, i).wounds >= p.handLimit;
+function knocksOut(s: GameState, i: number, taken: Set<number>): boolean {
+  const left = damagePreview(s)?.woundsToKnockout ?? Infinity;
+  const others = [...taken].filter((j) => j !== i && attackers(s.combat!).includes(j)).reduce((n, j) => n + hurtOf(s, j).wounds, 0);
+  return others + hurtOf(s, i).wounds >= left;
 }
 /** A warning line: its trait in bold, then what it does, with the game's terms explained. */
 const said = (trait: string, text: string): string => `<b>${kw(trait)}</b>: ${kw(text)}`;
 /** The traits worth a warning when an enemy is not blocked, in plain words, worst first. */
-function dangers(p: Player, c: Combat, i: number, ko: boolean): { loud: boolean; lines: string[] } {
+function dangers(p: Player, c: Combat, i: number, ko: boolean, damage: number): { loud: boolean; lines: string[] } {
   const e = c.enemies[i];
   const traits = enemyAbilities(e);
   const lines: string[] = [];
@@ -482,7 +485,7 @@ function dangers(p: Player, c: Combat, i: number, ko: boolean): { loud: boolean;
   if (traits.includes('paralyze')) { loud = true; lines.push(said('Paralyze', 'one Wound and your whole hand is discarded, leaving nothing to attack with. A Unit that takes it is destroyed.')); }
   if (ko) { loud = true; lines.push(said('Knockout', `the Wounds this fight would reach your hand limit of ${p.handLimit}, and every other card in your hand is discarded.`)); }
   if (traits.includes('poison')) lines.push(said('Poison', 'each Wound also puts a Wound in your discard pile; a Unit it wounds takes two.'));
-  if (traits.includes('brutal')) lines.push(said('Brutal', `its damage is doubled, to ${hurtOf(p, c, i).damage}.`));
+  if (traits.includes('brutal')) lines.push(said('Brutal', `its damage is doubled, to ${damage}.`));
   if (traits.includes('cumbersome') && p.movePoints > 0) lines.push(said('Cumbersome', `your ${p.movePoints} Move can still weaken its attack, 1 for each Move, before this phase ends; Move is lost after blocking.`));
   return { loud, lines };
 }
@@ -490,10 +493,10 @@ function dangers(p: Player, c: Combat, i: number, ko: boolean): { loud: boolean;
 function defendCell(s: GameState, p: Player, c: Combat, i: number, legal: Action[]): string {
   const taken = acceptedIn(s);
   const block = legal.find((a) => a.type === 'block' && a.target === i);
-  const { damage, wounds } = hurtOf(p, c, i);
-  const units = unitsCanTake(p, c);
-  const ko = knocksOut(p, c, i, taken);
-  const warn = dangers(p, c, i, ko);
+  const { damage, wounds } = hurtOf(s, i);
+  const units = unitsCanTake(s);
+  const ko = knocksOut(s, i, taken);
+  const warn = dangers(p, c, i, ko, damage);
   const defend = block
     ? `<button class="defend primary" data-act="${legal.indexOf(block)}" data-defend="${i}" title="Spend the Block gathered on this enemy">Defend ✓</button>`
     : `<button class="defend" disabled title="Gather more Block, then defend">Defend: ${blockShort(c, i)} more Block</button>`;
@@ -509,7 +512,7 @@ function defendCell(s: GameState, p: Player, c: Combat, i: number, legal: Action
 /** In the damage phase, the same warnings beside the choice of who takes the attack: the hero or a Unit. */
 function damageWarning(p: Player, c: Combat): string {
   if (c.phase !== 'damage' || !c.damage) return '';
-  const warn = dangers(p, c, c.damage.enemy, false);
+  const warn = dangers(p, c, c.damage.enemy, false, c.damage.remaining);
   return warn.lines.length ? `<div class="dangers${warn.loud ? ' loud' : ''}">${warn.lines.map((l) => `<div>${l}</div>`).join('')}</div>` : '';
 }
 /** Once every attacking enemy is defended or accepted, the block phase ends by itself (not in the tutorial). */
@@ -1403,8 +1406,8 @@ function draw(): void {
     if (taken.has(i)) taken.delete(i);
     else {
       // Losing the hand to Paralyze or a knockout asks once more, unless a Unit could take the attack.
-      const ko = knocksOut(p, c, i, taken);
-      const costly = (enemyAbilities(c.enemies[i]).includes('paralyze') || ko) && !unitsCanTake(p, c);
+      const ko = knocksOut(game!.state, i, taken);
+      const costly = (enemyAbilities(c.enemies[i]).includes('paralyze') || ko) && !unitsCanTake(game!.state);
       if (costly && confirming !== i) { confirming = i; render(); return; }
       taken.add(i);
     }

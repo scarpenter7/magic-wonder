@@ -70,7 +70,7 @@ function pass(s: GameState): GameState {
 
 describe('rules 4: the set', () => {
   it('has all twenty Spells of the board game, the four that reach other heroes only when there are others', () => {
-    expect(RULES).toBe(4);
+    expect(RULES).toBeGreaterThanOrEqual(4);
     expect(SPELLS.length).toBe(20);
     for (const sp of SPELLS) expect(CARDS[sp.id]?.type, sp.id).toBe('spell');
     expect(SPELLS.filter((sp) => NEW_IN_RULES_4.has(sp.id)).map((sp) => [sp.id, sp.color, sp.nightName])).toEqual([

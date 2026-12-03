@@ -4,7 +4,7 @@ import type { Element, EnemyAbility, EnemyGroup } from './enemies';
  * The newest content set. 1: before every Skill and card was in. 2: all of them in, some with their main effect
  * only. 3: every card and Skill whole.
  */
-export const RULES = 4;
+export const RULES = 5;
 
 export type BasicColor = 'red' | 'blue' | 'green' | 'white';
 export type ManaColor = BasicColor | 'gold' | 'black';
@@ -230,7 +230,7 @@ export type Op =
   | { op: 'token'; color: BasicColor }
   | { op: 'crystal'; color: BasicColor }
   | { op: 'extraDie' }
-  | { op: 'setDie'; index: number; color: BasicColor }
+  | { op: 'setDie'; index: number; color: BasicColor | 'black' }
   | { op: 'discard'; handIndex: number }
   | { op: 'attack'; n: number; kind: AttackKind; element: Element }
   | { op: 'block'; n: number; element: Element }

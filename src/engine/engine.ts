@@ -757,6 +757,44 @@ function clearBlock(c: Combat): void {
 }
 
 /** Damage an unblocked enemy deals: its Attack, doubled if Brutal. */
+/** What one enemy still attacking would do if it is not blocked (for the screen's warnings: G33). */
+export interface DamagePreview {
+  /** Its index in the fight's enemies. */
+  enemy: number;
+  /** Its damage, Brutal doubled. */
+  damage: number;
+  /** The Wounds that damage gives the hero, at the hero's Armor (after Elemental Resistance or Battle Hardened, if unused). */
+  wounds: number;
+  brutal: boolean;
+  /** Each Wound to the hero also puts a Wound in the discard pile; a Unit it wounds takes two. */
+  poison: boolean;
+  /** A Wound to the hero discards every non-Wound card in hand; a Unit it wounds is destroyed. */
+  paralyze: boolean;
+}
+
+/**
+ * The attacks still to come in this fight, in the order they will be dealt, with what each would do unblocked; and
+ * how many more Wounds the hero can take this fight before being knocked out (every non-Wound card discarded), and
+ * whether any Unit could take some of the damage instead. Null outside the Block and damage phases.
+ */
+export function damagePreview(state: GameState): { attacks: DamagePreview[]; woundsToKnockout: number; unitsCanTake: boolean } | null {
+  const c = state.combat;
+  if (!c || (c.phase !== 'block' && c.phase !== 'damage')) return null;
+  const p = state.players[currentPlayerId(state)!];
+  const attacks = c.enemies.flatMap((e, enemy): DamagePreview[] => {
+    const attack = enemyAttack(e);
+    if (e.defeated || e.blocked || e.noAttack || e.dealt || !attack) return [];
+    const abilities = enemyAbilities(e);
+    const damage = c.damage?.enemy === enemy ? c.damage.remaining : damageOf(e);
+    let taken = damage;
+    for (const amounts of c.shrugs) taken -= amounts[attack.element];
+    taken = Math.max(0, taken);
+    return [{ enemy, damage, wounds: Math.ceil(taken / p.armor), brutal: abilities.includes('brutal'), poison: abilities.includes('poison'), paralyze: abilities.includes('paralyze') }];
+  });
+  const unitsCanTake = !c.unitsNoDamage && p.units.some((u) => u.wounds === 0 && !u.damaged && (!c.noUnits || u.bonded));
+  return { attacks, woundsToKnockout: c.knockedOut ? 0 : Math.max(0, p.handLimit - c.woundsTaken), unitsCanTake };
+}
+
 function damageOf(e: CombatEnemy): number {
   return enemyAttack(e)!.value * (enemyAbilities(e).includes('brutal') ? 2 : 1);
 }
@@ -1415,8 +1453,16 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
         p.movePoints -= flyTargets(state, p).get(key(action.q, action.r))!;
         p.flight = null;
       } else {
-        p.movePoints -= terrainCost(state, p, state.hexes[key(action.q, action.r)].terrain)!;
-        p.terrain.once = null;
+        const terrain = state.hexes[key(action.q, action.r)].terrain;
+        const cost = terrainCost(state, p, terrain)!;
+        // Druidic Paths: from rules 5 the discount waits for a space it makes cheaper (one costing more than 2). The
+        // discount is always 1 Move, so spending it on the first such space is never worse than keeping it.
+        const once = p.terrain.once;
+        if (once && state.rules >= 5) {
+          p.terrain.once = null;
+          if (terrainCost(state, p, terrain) === cost) p.terrain.once = once;
+        } else p.terrain.once = null;
+        p.movePoints -= cost;
       }
       p.harvestReady = p.harvest > 0;
       p.q = action.q;
@@ -1635,9 +1681,14 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
       break;
     }
     case 'endPhase': {
-      irreversible = true;
+      // Ending a phase can be taken back unless it turns something up: a Summoner's monster drawn as Ranged & Siege
+      // ends, or crystals rolled and monsters drawn as the fight ends. (Ending the Block phase never does.)
+      const piles = () => Object.values(state.enemyPiles).map((pile) => pile.draw.length).join();
+      const before = piles();
+      const ended = (): boolean => state.rngState !== prev.rngState || piles() !== before;
       if (c!.phase === 'attack' || standing(c!).length === 0) {
         finishCombat(state, p, c!, rng);
+        irreversible = ended();
         break;
       }
       if (c!.phase === 'ranged') {
@@ -1649,10 +1700,12 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
           if (attackerDef(e).abilities.includes('summon')) e.summonedId = drawEnemy(state, 'dungeon', rng);
         }
         c!.phase = 'block';
+        irreversible = ended();
         break;
       }
       clearBlock(c!);
       nextDamage(state, p, c!);
+      irreversible = ended();
       break;
     }
     case 'announceEndOfRound':

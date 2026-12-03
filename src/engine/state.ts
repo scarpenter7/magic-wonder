@@ -102,7 +102,7 @@ export function terrainCost(state: GameState, p: Player, terrain: Terrain): numb
   let cost = p.terrain.set[terrain] ?? (climbs ? 5 : moveCost(terrain, state.time));
   if (cost === null) return null;
   for (const r of p.terrain.reduce) if (r.terrains.includes(terrain)) cost = Math.min(cost, Math.max(r.min, cost - r.by));
-  // Druidic Paths: the next space entered is cheaper.
+  // Druidic Paths: one space entered is cheaper (before rules 5, the next one, even where that saved nothing).
   const once = p.terrain.once;
   if (once) cost = Math.min(cost, Math.max(once.min, cost - once.by));
   // Prayer of Weather: 2 less for the one who prayed (never below 1), 1 more for everyone else (never above 5).

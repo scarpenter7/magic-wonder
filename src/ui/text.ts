@@ -203,7 +203,7 @@ export function opText(o: Op, s: GameState, p: Player): string {
     case 'moveBonus': return o.persistent ? '+1 Move from every other Move card' : '+1 Move from the next Move card';
     case 'harvest': return o.charges > 1 ? 'after each step, may discard a card for a crystal' : 'after one step, may discard a card for a crystal';
     case 'recruitDiscount': return `next Unit costs ${o.amount} less (Reputation ${o.reputation} if used)`;
-    case 'terrainOnce': return `next space costs ${o.by} less`;
+    case 'terrainOnce': return `first space over ${o.min} Move costs ${o.by} less`;
     case 'noRecruit': return 'no recruiting this turn';
     case 'sideways': return 'next sideways card is worth more';
   }
@@ -225,7 +225,7 @@ function briefText(e: Effect): string | null {
       if (e.reduce) parts.push(`${terrainWords(e.reduce.terrains).replace(' and ', ', ')} −${e.reduce.by} Move${e.reduce.min > 0 ? ` (min ${e.reduce.min})` : ''}`);
       return parts.join('; ');
     }
-    case 'setDieForTokens': return "set a Source die's colour: 2 tokens of it";
+    case 'setDieForTokens': return "set a Source die to any colour but gold: 2 tokens of it";
     case 'boost': return `another Action's strong effect, free, +${e.bonus}`;
     case 'featureBlock': return `Ice Block ${e.amount}, +1 per ability, resistance and element of the enemy`;
     case 'courtesy': return `if you spend Influence at a site: Fame +1${e.reputation ? ', Reputation +1' : ''}`;
@@ -234,7 +234,7 @@ function briefText(e: Effect): string | null {
     case 'rollCrystals': return `roll ${e.rolls} dice: crystals of their colours (gold any, black Fame +1)`;
     case 'rollWound': return 'roll a die: Wound on red or black';
     case 'terrainChoice': return `one terrain of your choice −${e.by} Move (min ${e.min})`;
-    case 'terrainOnce': return `next space −${e.by} Move (min ${e.min})`;
+    case 'terrainOnce': return `first space over ${e.min} Move −${e.by}`;
     case 'unitsResistAll': return 'all your Units resist everything this turn';
     case 'crystalOwned': return 'crystal of a colour you have';
     case 'lakes': return `pay ${e.color}: lakes cost ${e.cost} Move`;
@@ -261,7 +261,7 @@ export function effectText(e: Effect, brief = false): string {
     case 'crystallize': return e.free ? 'crystal of any colour' : 'pay mana for a crystal of its colour';
     case 'crystalOwned': return 'a crystal of a colour you already have a crystal of';
     case 'extraDie': return 'use one more Source die';
-    case 'setDieForTokens': return 'take a Source die and turn it to any basic colour: 2 mana tokens of that colour';
+    case 'setDieForTokens': return 'take a Source die and turn it to any colour but gold (black only where black mana works): 2 mana tokens of that colour; it is not re-rolled when it goes back';
     case 'discardFor': return `discard a card: Move, Influence, Attack or Block ${e.amount}`;
     case 'boost': return `play another Action card's strong effect for free, with +${e.bonus} to its Move, Influence, Attack or Block`;
     case 'featureBlock': return `Ice Block ${e.amount}, +1 for each ability, resistance and attack element of the enemy blocked`;
@@ -298,7 +298,7 @@ export function effectText(e: Effect, brief = false): string {
     case 'coercion': return 'Influence 6, Reputation -1; may ready level I-II Units for 2 Influence per level';
     case 'recruitDiscount': return `next Unit costs ${e.amount} less (Reputation ${e.reputation} if used)`;
     case 'landBlock': return "Block equal to your space's Move cost (Fire by day, Ice at night)";
-    case 'terrainOnce': return `the next space you enter costs ${e.by} less (not below ${e.min})`;
+    case 'terrainOnce': return `the first space you enter this turn that costs more than ${e.min} Move costs ${e.by} less`;
     case 'terrainChoice': return `one terrain of your choice costs ${e.by} less this turn (not below ${e.min})`;
     case 'noRecruit': return 'no recruiting this turn';
     case 'sideways': return e.perEmptyCommand ? `the next card played sideways gives +${e.value}, and 1 more for each Command token with no Unit` : e.colorValue ? `the next card played sideways gives +${e.value}, or +${e.colorValue} if it is an Action or Spell of that colour` : 'next sideways card is worth more';
