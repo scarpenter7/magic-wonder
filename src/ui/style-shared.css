@@ -340,3 +340,11 @@ body[data-theme="midjourney"].screens .tray {
   background: linear-gradient(180deg, #120c06d0 0, #120c06a0 46px, #120c0640 62%, #120c0670 100%), var(--screen-map-day) center 58% / cover no-repeat, #1a120a; }
 body[data-theme="midjourney"].screens .tray.night {
   background: linear-gradient(180deg, #080a18d0 0, #080a18a0 46px, #080a1838 62%, #080a1868 100%), var(--screen-map-night) center 58% / cover no-repeat, #0c0e1c; }
+
+/* ---- G22: pointing at a card in hand lifts the card itself, above its neighbours, without moving them. It grows from
+   the line between its halves, so the half under the pointer stays the half under the pointer. */
+.tray .hand .card { transform-origin: 50% var(--split, 58%); transition: transform .15s ease-out, box-shadow .15s ease-out; }
+.tray .hand .card:hover { transform: translateY(-4px) scale(1.08); z-index: 6; box-shadow: 0 12px 24px #000b, 0 0 0 1px #0006; }
+.tray .hand .card.sel:hover { transform: translateY(-12px) scale(1.08); box-shadow: 0 0 0 3px var(--accent), 0 12px 24px #000b; }
+body.still .tray .hand .card { transition: none; }
+@media (prefers-reduced-motion: reduce) { .tray .hand .card { transition: none; } }

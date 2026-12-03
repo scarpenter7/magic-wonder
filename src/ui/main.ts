@@ -8,7 +8,7 @@ import { bandSvg, extraOf, fitted, fogPatch, groundRank, growthArt, pictureSvg, 
 import { THEMES, applyTheme, heroColor, heroColors, setTheme, theme } from './theme';
 import { TUTORIAL, tutorialGame } from './tutorial';
 import { guideSource } from './guide';
-import { ELEMENT, actionText, cap, esc, opText, payText } from './text';
+import { ELEMENT, actionText, cap, effectText, esc, opText, payText } from './text';
 import { installTips, refreshTip, resetTips, tip } from './tooltip';
 import './encyclopedia';
 import { applySizes, grips, onResize } from './resize';
@@ -238,6 +238,23 @@ function turnMap(way: -1 | 0 | 1): void {
 const corners = (x: number, y: number): string => geo().shape.map(([dx, dy]) => `${(x + dx).toFixed(1)},${(y + dy).toFixed(1)}`).join(' ');
 const line = (html: string, cls = ''): string => `<div class="tline ${cls}">${html}</div>`;
 const tokenPic = (id: string, size = 28, revealed = true): string => `<svg class="art" width="${size}" height="${size}" viewBox="-11 -11 22 22">${enemyToken(id, 10, revealed, false)}</svg>`;
+
+/** What one half of a card in hand does, in full, with what it costs (G22: in place of an enlarged copy of the card). */
+function halfTip(id: string, mode: 'basic' | 'strong', can = true): string {
+  const def = CARDS[id];
+  const type = def.type ?? 'basic';
+  const colour = def.color ?? '';
+  const cost = type === 'spell'
+    ? (mode === 'basic' ? `Costs 1 ${colour} mana.` : `Costs 1 ${colour} and 1 black mana; black mana can be used only at night.`)
+    : mode === 'strong' ? (type === 'artifact' ? 'The card is thrown away once it is used.' : colour ? `Costs 1 ${colour} mana.` : '') : '';
+  return `<b class="ttitle">${esc(def.name)}: ${mode === 'basic' ? 'basic' : 'strong'} effect</b>${line(kw(effectText(def[mode], false)))}${cost ? line(kw(cost), 'dim') : ''}<div class="tipnote">${can ? 'Click to play the card this way.' : 'Cannot be played this way right now.'}</div>`;
+}
+/** Both halves of a card in hand that cannot be played now, in full. */
+function wholeTip(id: string, note: string): string {
+  const def = CARDS[id];
+  if (id === 'wound') return `<b class="ttitle">Wound</b>${line(kw('Does nothing. It fills a place in your hand until it is healed or rested away.'))}`;
+  return `<b class="ttitle">${esc(def.name)}</b>${line(`<b>Basic:</b> ${kw(effectText(def.basic, false))}`)}${line(`<b>Strong:</b> ${kw(effectText(def.strong, false))}`)}${note ? `<div class="tipnote">${note}</div>` : ''}`;
+}
 
 function enemyRow(id: string): string {
   const def = ENEMY[id];
@@ -1065,7 +1082,7 @@ function draw(): void {
     }).join('');
     const colour = CARDS[id].color;
     const own = mode === 'strong' && colour ? `<span class="zinfo${acts.length ? '' : ' bad'}">${acts.length ? '' : 'No mana for this · '}${crystalSvg(colour, 11)} ${p.crystals[colour]} ${colour} crystal${p.crystals[colour] === 1 ? '' : 's'}</span>` : mode === 'strong' && !acts.length ? '<span class="zinfo bad">Not possible right now</span>' : '';
-    return `<div class="zone ${mode}${acts.length ? '' : ' none'}" data-zone="${n}"><span class="zlabel">${mode === 'basic' ? 'Basic' : 'Strong'}${chips && ways.size > 1 ? ': pay with' : ''}${acts.length && acts.every(fixedOf) ? LOCK : ''}</span>${own}${chips ? `<span class="chips">${chips}</span>` : ''}</div>`;
+    return `<div class="zone ${mode}${acts.length ? '' : ' none'}" data-zone="${n}" ${tip(halfTip(id, mode, acts.length > 0))}><span class="zlabel">${mode === 'basic' ? 'Basic' : 'Strong'}${chips && ways.size > 1 ? ': pay with' : ''}${acts.length && acts.every(fixedOf) ? LOCK : ''}</span>${own}${chips ? `<span class="chips">${chips}</span>` : ''}</div>`;
   };
   // Turning a card sideways: one click when there is a single use for it, a short menu on the card otherwise.
   const sideTab = (i: number): string => {
@@ -1079,9 +1096,11 @@ function draw(): void {
   };
   const hand = shown ? shown.hand.map((id, i) => {
     const usable = human && cardActs(i).length > 0;
-    const note = !human ? '' : usable ? 'Click the upper half for the basic effect, the lower half for the strong one, or the Sideways tab to turn the card for 1 point.' : id === 'wound' ? '' : 'Nothing to do with this card right now.';
+    const note = !human || usable || id === 'wound' ? '' : 'Nothing to do with this card right now.';
     const areas = usable && id !== 'wound' ? `${zone(i, id, 'basic')}${zone(i, id, 'strong')}${sideTab(i)}` : '';
-    return cardFace(id, { extra: areas, cls: `card${areas ? ' halves' : ''}${selectedCard === i ? ' sel' : ''}${sideMenu === i ? ' menu' : ''}${usable ? '' : ' dead'}`, attrs: `data-card="${i}" data-cardid="${id}" data-key="card-${i}" data-peek ${tip(cardFace(id, { cls: 'big', terms: true }) + (note ? `<div class="tipnote">${note}</div>` : ''))}` });
+    // G22: pointing at a card in hand lifts the card itself; there is no enlarged copy. Each half explains itself in
+    // full (the card in hand says it briefly); a card that cannot be played explains both halves at once.
+    return cardFace(id, { extra: areas, cls: `card${areas ? ' halves' : ''}${selectedCard === i ? ' sel' : ''}${sideMenu === i ? ' menu' : ''}${usable ? '' : ' dead'}`, attrs: `data-card="${i}" data-cardid="${id}" data-key="card-${i}"${areas ? '' : ` ${tip(wholeTip(id, note))}`}` });
   }).join('') : '';
   // Half a card was clicked: only that half's choices are offered, not every way to play the card.
   const selected = human && selectedCard !== null && selectedCard < p.hand.length ? cardActs(selectedCard).filter((a) => !selectedPart || a.mode === selectedPart) : [];
@@ -1171,7 +1190,7 @@ function draw(): void {
         ${combos.map((c) => setView(c.family, c.acts.map(leaf), ticks?.family === c.family ? ticks.chosen : [], s)).join('')}
         ${choosing ? `<div class="rewardnote"><span>${popHidden ? 'The choice is put away. Bring it back to choose; the turn cannot go on until you do.' : 'Make your choice in the window over the game.'}</span>${popHidden ? `<button class="primary" data-rewardshow>Choose ${esc(choiceName)}</button>` : ''}</div>` : tacticCards.length ? `<div class="tacticshead">${deckMark(`tactic-${s.time}`)}${s.time === 'day' ? 'Day' : 'Night'} tactics: the lowest number plays first</div><div class="tactics">${tacticCards.join('')}</div>${plain.length > tacticCards.length ? `<div class="actions">${tree(plain.filter((a) => a.type !== 'chooseTactic'), 'side')}</div>` : ''}` : plain.length ? `<div class="actions">${tree(plain, 'side')}</div>` : ''}
         ${rests.length ? `<div class="actions rest">${restRow()}</div>` : ''}
-        ${human && !tutorial ? `<div class="bar" style="margin-top:8px"><button id="undo" ${game.canUndo() ? '' : 'disabled'}>Undo</button><small class="dim">Click a glowing space to move; the dashed ones are further off and are walked to step by step. Click a bright dashed outline at the edge of the land to explore. Point at anything to see what it is. ${LOCK} marks what cannot be undone.</small></div>` : ''}
+        ${human && !tutorial ? `<div class="bar" style="margin-top:8px"><button id="undo" ${game.canUndo() ? '' : 'disabled'}>Undo</button><small class="dim">Click a card's upper half for its basic effect, its lower half for its strong one, or its Sideways tab for 1 point. Click a glowing space to move; the dashed ones are further off and are walked to step by step. Click a bright dashed outline at the edge of the land to explore. Point at anything to see what it is. ${LOCK} marks what cannot be undone.</small></div>` : ''}
         ${replay ? '<small class="dim">The turn plays back step by step. The game itself has not changed.</small>' : ''}
       </div>
       </div>
@@ -1193,6 +1212,7 @@ function draw(): void {
   app().querySelectorAll<HTMLElement>('[data-rewardshow]').forEach((el) => (el.onclick = () => { rewardHidden = null; render(null); }));
   app().querySelectorAll<HTMLElement>('[data-rewardundo]').forEach((el) => (el.onclick = () => document.getElementById('undo')?.click()));
   document.body.classList.toggle('rewardopen', choosing && !popHidden);
+  document.body.classList.toggle('still', !animationsOn());
   app().querySelectorAll<HTMLElement>('[data-closechoices]').forEach((el) => (el.onclick = () => { selectedCard = null; picks = null; render(); }));
   // Panels fold away and open at a click on their heading; nothing else on screen changes.
   app().querySelectorAll<HTMLElement>('.foldhead').forEach((el) => (el.onclick = () => {
