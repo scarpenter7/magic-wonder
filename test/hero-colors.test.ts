@@ -16,4 +16,13 @@ describe('hero colours', () => {
     for (const hero of HEROES) for (let seat = 0; seat < 4; seat++) expect(heroColor(hero, seat)).toBe(HERO_HUE[hero]);
     expect(heroColor('Goldyx', 0)).not.toBe(heroColor('Arythea', 0));
   });
+
+  it('rims a pale hero colour in dark on the hand-drawn map, so Norowas\'s white base shows on the plains', async () => {
+    setTheme('drawn');
+    const { heroPiece, light } = await import('../src/ui/figures');
+    expect(light(HERO_HUE.Norowas)).toBe(true);
+    expect(HEROES.filter((h) => light(HERO_HUE[h]))).toEqual(['Norowas']);
+    expect(heroPiece('Norowas', HERO_HUE.Norowas)).toContain('stroke="#2b2418"');
+    expect(heroPiece('Tovak', HERO_HUE.Tovak)).toContain('stroke="#fff"');
+  });
 });
