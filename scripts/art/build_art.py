@@ -130,9 +130,13 @@ SITES = {
 
 # Cards the game cannot play yet. They have no Wesnoth picture; one of your own is taken in now, so it shows the day the card arrives.
 
-# Your own map pictures. A ground picture covers GROUND_SPAN map units each way before it repeats (a space is 72 across).
-# Sites and props are sized by their width in map units; none may rise more than TALLEST.
+# Your own map pictures. A ground picture covers GROUND_SPAN map units each way before it repeats (a space is 72 across),
+# kept GROUND_PX pixels square. Sites and props are sized by their width in map units, none rising more than TALLEST,
+# and kept MAP_PX pixels to a unit: the map zooms in to about four spaces across, where a unit is some 8 screen pixels
+# on a sharp display, so nothing there is stretched. Map pictures are AVIF, which keeps that sharpness for half the size.
 GROUND_SPAN = 216
+GROUND_PX = 1280
+MAP_PX = 8
 SITE_WIDTH = {'city-red': 86, 'city-blue': 86, 'city-green': 86, 'city-white': 86, 'keep': 70, 'monastery': 68, 'monastery-burned': 68, 'village': 66, 'village2': 66, 'village3': 66,
               'portal': 62, 'glade': 60, 'ruins': 58, 'mine': 56, 'den': 56, 'dungeon': 56, 'tomb': 54, 'spawningGrounds': 54, 'mageTower': 40}
 PROP_WIDTH = {'forest': 44, 'mountain': 74, 'hills': 58, 'swamp': 40, 'wasteland': 46, 'desert': 56}
@@ -145,7 +149,7 @@ SITE_HEIGHT = {'mageTower': 74}   # a thin tower is sized by its height, or it w
 #   fog: square and repeating, a pattern on the map                   screen: a backdrop for the page, never drawn on the map
 EXTRA = {'mana': ('emblem', 88), 'shield': ('emblem', 120), 'time': ('emblem', 88), 'ruin': ('emblem', 120), 'token': ('emblem', 128),
          'tactic': ('wide', (480, 272)), 'scene': ('wide', (480, 272)), 'back': ('upright', (240, 340)),
-         'tile': ('fog', 384), 'screen': ('screen', (1280, 718)), 'skill': ('square', (192, 192))}
+         'tile': ('fog', 512), 'screen': ('screen', (1280, 718)), 'skill': ('square', (192, 192))}
 
 
 def lift(im, name):
@@ -160,10 +164,10 @@ def lift(im, name):
 
 
 def fitted(im, width, tallest=TALLEST):
-    """Scale a cut-out to a width in map units (drawn at twice that many pixels), no taller than `tallest`."""
+    """Scale a cut-out to a width in map units (kept at MAP_PX pixels to the unit), no taller than `tallest`."""
     box = im.getchannel('A').point(lambda v: 255 if v > 24 else 0).getbbox()
     if box: im = im.crop(box)
-    k = min(width * 2 / im.width, tallest * 2 / im.height)
+    k = min(width * MAP_PX / im.width, tallest * MAP_PX / im.height)
     return im.resize((max(2, round(im.width * k)), max(2, round(im.height * k))), Image.LANCZOS)
 
 
@@ -175,7 +179,7 @@ def soft_edges(count=4):
     """
     rng = random.Random(7)
     for n in range(count):
-        size, half = 384, 192                                  # four pixels to a map unit, then halved
+        size, half = 384, 192                                  # four pixels to a map unit
         m = Image.new('L', (size, size), 0)
         bumps = [(rng.uniform(1.5, 5.5), rng.uniform(0, math.tau), f) for f in (2, 3, 5, 7, 11)]
         pts = []
@@ -186,7 +190,7 @@ def soft_edges(count=4):
             reach = edge + 5 + sum(h * (0.5 + 0.5 * math.sin(f * a + ph)) for h, ph, f in bumps) / 3
             pts.append((half + math.cos(a) * reach * 4, half + math.sin(a) * reach * 4))
         ImageDraw.Draw(m).polygon(pts, fill=255)
-        m = m.filter(ImageFilter.GaussianBlur(9)).resize((192, 192), Image.LANCZOS)
+        m = m.filter(ImageFilter.GaussianBlur(9))
         buf = io.BytesIO(); m.save(buf, 'PNG', optimize=True)
         art[f'm-soft-{n}'] = ('data:image/png;base64,' + base64.b64encode(buf.getvalue()).decode(), 96, 96)
 
@@ -202,10 +206,22 @@ def find(rel):
     raise FileNotFoundError(rel)
 
 
+# Your own sets are encoded as AVIF throughout (see avif below); the Wesnoth set's small pixel-art pictures stay WebP.
+OWN_AVIF = False
+
+
 def uri(im, quality=76, lossless=False):
+    if OWN_AVIF and not lossless: return avif(im, quality - 16)
     buf = io.BytesIO()
     im.save(buf, 'WEBP', quality=quality, lossless=lossless, method=6)
     return 'data:image/webp;base64,' + base64.b64encode(buf.getvalue()).decode()
+
+
+def avif(im, quality=60):
+    """A map picture as AVIF: about 40% smaller than WebP at the same look, which is what lets the map stay sharp close up."""
+    buf = io.BytesIO()
+    im.save(buf, 'AVIF', quality=quality, speed=4)
+    return 'data:image/avif;base64,' + base64.b64encode(buf.getvalue()).decode()
 
 
 def recolour(im, hue, green=False):
@@ -364,14 +380,14 @@ def make_set(folder):
         ground[name] = []
         for path in mine:
             k = f'g-{folder}-{name}-{len(ground[name])}'
-            art[k] = (uri(Image.open(path).convert('RGB').resize((512, 512), Image.LANCZOS), 80), GROUND_SPAN, GROUND_SPAN)
+            art[k] = (avif(Image.open(path).convert('RGB').resize((GROUND_PX, GROUND_PX), Image.LANCZOS), 52), GROUND_SPAN, GROUND_SPAN)
             ground[name].append(k)
         # What grows on your ground is yours too: the props you made for this terrain, or nothing.
         overlay.pop(name, None)
         for path in own(f'prop-{name}*'):
             im = fitted(lift(Image.open(path).convert('RGBA'), os.path.basename(path)), PROP_WIDTH.get(name, 48))
             k = f't-{folder}-prop-{name}-{len(overlay.get(name, []))}'
-            art[k] = (uri(im, 86), im.width / 2, im.height / 2)
+            art[k] = (avif(im, 62), im.width / MAP_PX, im.height / MAP_PX)
             overlay.setdefault(name, []).append(k); stand.append(k)
 
     sites = {name: tile(*v) if isinstance(v, tuple) else tile(v) for name, v in SITES.items()}
@@ -381,7 +397,7 @@ def make_set(folder):
         if im is None: continue
         # A site stands on the ground as a cut-out, so the same village serves plains, swamp and desert alike.
         im = fitted(lift(im, f'site-{name}'), SITE_WIDTH.get(name, 60), SITE_HEIGHT.get(name, TALLEST))
-        art[f't-{folder}-site-{name}'] = (uri(im, 88), im.width / 2, im.height / 2)
+        art[f't-{folder}-site-{name}'] = (avif(im, 66), im.width / MAP_PX, im.height / MAP_PX)
         sites[name] = f't-{folder}-site-{name}'
         stand.append(sites[name]); mine.add(name)
     for extra in ('village2', 'village3'):
@@ -400,7 +416,9 @@ def make_set(folder):
                 art[k] = (uri(im, 88), im.width, im.height)
             elif how == 'fog':
                 k = f'g-{folder}-{name}'
-                art[k] = (uri(im.convert('RGB').resize((dims, dims), Image.LANCZOS), 74), GROUND_SPAN, GROUND_SPAN)
+                # Fog is soft by nature and stays small; the sea is crisp water like a lake, so it is kept as sharp as the ground.
+                px = GROUND_PX if name == 'tile-sea' else dims
+                art[k] = (avif(im.convert('RGB').resize((px, px), Image.LANCZOS), 52 if name == 'tile-sea' else 50), GROUND_SPAN, GROUND_SPAN)
             else:
                 k = f'{"b" if how == "screen" else "x"}-{folder}-{name}'
                 art[k] = (uri(cover(im.convert('RGB'), *dims, 0.5), 72 if how == 'screen' else 78), *dims)
@@ -415,6 +433,7 @@ for folder in sorted(os.listdir(ARTDIR)) if os.path.isdir(ARTDIR) else []:
     full = os.path.join(ARTDIR, folder)
     if not os.path.isdir(full) or not any(f.lower().endswith(IMAGES) for f in os.listdir(full)): continue
     label = os.path.join(full, 'name.txt')
+    OWN_AVIF = True
     sets[folder] = dict(make_set(folder), name=open(label).read().strip() if os.path.exists(label) else folder.replace('-', ' ').title())
 
 js = lambda v: repr(v).replace("'", '"')
