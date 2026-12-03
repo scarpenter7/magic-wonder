@@ -125,6 +125,34 @@ describe('UI', () => {
     expect(document.getElementById('tip')!.style.display).toBe('none');
   });
 
+  it('keeps the turns to replay with the saved game, so Replay still works after a reload', async () => {
+    let ui = await import('../src/ui/main');
+    ui.startGame([
+      { name: 'Ann', hero: 'Tovak', controller: 'ai' },
+      { name: 'Bot', hero: 'Arythea', controller: 'ai' },
+    ], 4, 2, 20);
+    const replayOf = (id: number) => document.querySelector<HTMLButtonElement>(`[data-replay="${id}"]`);
+    for (let i = 0; i < 400 && (!replayOf(0) || replayOf(0)!.disabled || replayOf(1)!.disabled); i++) vi.advanceTimersByTime(400);
+    expect(replayOf(0)!.disabled).toBe(false);
+    expect(replayOf(1)!.disabled).toBe(false);
+    const kept = JSON.parse(localStorage.getItem('mw-save')!);
+    expect(kept.turns.length).toBeGreaterThanOrEqual(2);
+    // A reload: the page starts again and puts the kept game back.
+    vi.clearAllTimers();
+    vi.resetModules();
+    document.body.innerHTML = '<div id="app"></div>';
+    ui = await import('../src/ui/main');
+    document.getElementById('continue')?.click();
+    expect(replayOf(0)!.disabled).toBe(false);
+    expect(replayOf(1)!.disabled).toBe(false);
+    replayOf(1)!.click();
+    const total = Number(document.querySelector('.replaybar')!.textContent!.match(/of (\d+)/)![1]);
+    expect(total).toBe(kept.turns.find((t: { pid: number; open?: boolean }) => t.pid === 1 && !t.open).steps.length);
+    vi.advanceTimersByTime(total * 1200 + 2000);
+    expect(document.querySelector('.replaybar')!.textContent).toContain(`Step ${total} of ${total}`);
+    void ui;
+  });
+
   it('replays a hero\'s last turn step by step and then returns to the game', async () => {
     const ui = await import('../src/ui/main');
     ui.startGame([

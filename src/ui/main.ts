@@ -129,7 +129,22 @@ const SAVE = 'mw-save';
 const RESTORING = 'mw-restoring';
 /** Which online game this screen was in, so that a reload goes back to it. */
 const ONLINE = 'mw-online';
-interface Kept { v: 1; state: GameState; log: string[]; ai: typeof aiOptions }
+interface Kept { v: 1; state: GameState; log: string[]; ai: typeof aiOptions; turns?: KeptTurn[] }
+/**
+ * A turn kept with the game, so Replay still works after a reload: where it began and what was done, without the
+ * states in between, which are worked out again from the actions.
+ */
+interface KeptTurn { pid: number; round: number; start: GameState; steps: { action: Action; text: string; cardId?: string }[]; ended: boolean; open?: boolean }
+const keepTurn = (r: TurnRecord, open = false): KeptTurn => ({ pid: r.pid, round: r.round, start: r.start, steps: r.steps.map((x) => ({ action: x.action, text: x.text, cardId: x.cardId })), ended: r.ended, ...(open ? { open } : {}) });
+/** A kept turn played out again, step by step; null if it no longer plays (a game kept by an older page). */
+function turnBack(k: KeptTurn): TurnRecord | null {
+  try {
+    let s = upgrade(k.start);
+    const start = s;
+    const steps = k.steps.map((x) => { s = applyAction(s, x.action, true).state; return { action: x.action, state: s, text: String(x.text), cardId: x.cardId }; });
+    return { pid: k.pid, round: k.round, start, steps, ended: !!k.ended };
+  } catch { return null; }
+}
 let keptState: GameState | null = null;
 const forget = (key: string): void => { try { localStorage.removeItem(key); } catch { /* nothing kept */ } };
 
@@ -138,8 +153,12 @@ function keepGame(): void {
   if (!game || online || tutorial || game.state === keptState) return;
   keptState = game.state;
   if (game.state.phase === 'gameOver') return forget(SAVE);
-  const kept: Kept = { v: 1, state: game.state, log: log.slice(-60), ai: aiOptions };
-  try { localStorage.setItem(SAVE, JSON.stringify(kept)); } catch { /* storage full or unavailable: the game simply is not kept */ }
+  const turns = [...Object.values(lastTurn).map((r) => keepTurn(r)), ...(recording ? [keepTurn(recording, true)] : [])];
+  const kept: Kept = { v: 1, state: game.state, log: log.slice(-60), ai: aiOptions, turns };
+  try { localStorage.setItem(SAVE, JSON.stringify(kept)); } catch {
+    // Too much to keep: the game first, without the turns to replay.
+    try { localStorage.setItem(SAVE, JSON.stringify({ ...kept, turns: [] })); } catch { /* storage full or unavailable: the game simply is not kept */ }
+  }
 }
 
 function keptGame(): Kept | null {
@@ -159,6 +178,13 @@ function continueGame(kept: Kept): void {
   show(new Game(kept.state));
   log = Array.isArray(kept.log) ? kept.log.map(String) : [];
   if (kept.ai && Number.isFinite(kept.ai.playouts) && Number.isFinite(kept.ai.maxMs)) aiOptions = { playouts: kept.ai.playouts, maxMs: kept.ai.maxMs };
+  // The turns that can be replayed, and the one under way, come back with the game.
+  for (const k of Array.isArray(kept.turns) ? kept.turns : []) {
+    const r = turnBack(k);
+    if (!r) continue;
+    if (k.open) recording = r;
+    else lastTurn[r.pid] = r;
+  }
   keptState = game!.state;
   render();
 }
