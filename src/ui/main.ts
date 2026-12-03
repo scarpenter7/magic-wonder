@@ -608,8 +608,9 @@ export function frontier(s: GameState): { open: [number, number][]; outlines: st
         if (!other || (other[0] === i && other[1] === j)) continue;
         if (!slotInWedge(other[0], other[1])) {
           coast += sharedSide(px(q, r), px(nq, nr)); sea.set(`${nq},${nr}`, [nq, nr]);
-          // Sand only where land meets the sea: a lake on the coast is water meeting water (G25).
-          if (!isOpen && s.hexes[`${q},${r}`] && s.hexes[`${q},${r}`].terrain !== 'lake') { beach.push([...px(q, r), ...px(nq, nr)]); sides.beach.push([`${q},${r}`, `${nq},${nr}`]); }
+          // Sand only where land meets the sea: a lake on the coast is water meeting water (G25). Land still to be
+          // explored has its shore too, under the fog (G30).
+          if (s.hexes[`${q},${r}`]?.terrain !== 'lake') { beach.push([...px(q, r), ...px(nq, nr)]); sides.beach.push([`${q},${r}`, `${nq},${nr}`]); }
         }
         else if (isOpen) outlines += sharedSide(px(q, r), px(nq, nr));
       }
@@ -665,7 +666,10 @@ function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead: numbe
     for (const [q, r] of slotHexes(i, j)) { const [x, y] = px(q, r); out += `<polygon class="maybe${foggy}" ${maybe} points="${corners(x, y)}"/>`; }
   }
   if (edge.outlines) out += `<path class="tileline" d="${edge.outlines}"/>`;
-  if (edge.coast) out += `<path class="coast under" d="${edge.coast}"/><path class="coast" d="${edge.coast}" ${tip(`<b class="ttitle">The coast</b>${line('The land is a wedge that widens from the portal. No map tile can ever be laid beyond this line.')}`)}/>`;
+  const coastTip = tip(`<b class="ttitle">The coast</b>${line('The land is a wedge that widens from the portal. No map tile can ever be laid beyond this line.')}`);
+  // Where the set paints a beach, the beach is the coast: no line is drawn, and pointing at the shore explains it (G30).
+  if (edge.coast && extraOf('tile-beach')) out += `<path class="coasthit" d="${edge.coast}" fill="none" stroke="transparent" stroke-width="12" pointer-events="stroke" ${coastTip}/>`;
+  else if (edge.coast) out += `<path class="coast under" d="${edge.coast}"/><path class="coast" d="${edge.coast}" ${coastTip}/>`;
   if (interactive) {
     const unknown = tip(`<b class="ttitle">Unexplored land</b>${line(kw('Click to explore: pay 2 Move and the next map tile is laid here.'))}${line(`${LOCK} ${kw('Turning over a tile cannot be undone.')}`)}`);
     explores.forEach((e, k) => {
