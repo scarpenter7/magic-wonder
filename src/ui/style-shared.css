@@ -391,3 +391,20 @@ body { --ts: 1; }
 .combat .dangers { margin-top: 5px; font-size: 12px; line-height: 1.35; color: var(--muted); }
 .combat .dangers.loud { color: #ffb9a8; }
 .combat .dangers > div + div { margin-top: 2px; }
+
+/* ---- G37: the Mana tokens, Crystals and Source dice above the hand read as one clear group: large gems with bold
+   counts, each kind in a box of its own with a readable label. */
+.res .poolbox { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px 2px 8px; border-radius: 8px; background: #0000004d; border: 1px solid #ffffff1f; white-space: nowrap; min-height: 38px; }
+.res .poolbox .lbl { margin: 0; font-size: 14px; letter-spacing: .02em; }
+.res .poolbox .mana { gap: 2px; }
+.res .poolbox .mana b { font-size: 20px; line-height: 1; min-width: .6em; }
+.res .poolbox .dim { font-size: 14px; }
+.res .srcbox { margin-left: 0; }
+
+/* ---- G39: each hero in the Heroes panel folds to one line: portrait, name, Fame and Level, and the Hand, Draw and
+   Discard counts; the current hero keeps its highlight. */
+.player .pfold { border: none; background: none; padding: 0 4px 0 0; color: var(--muted); font-size: 13px; cursor: pointer; line-height: 1; vertical-align: 1px; }
+.player .pfold:hover { color: var(--hero, #fff); }
+.player.pclosed > .bar, .player.pclosed > .minis, .player.pclosed .phead .rp, .player.pclosed .phead .chip.more, .player.pclosed .phead .chip.tac { display: none; }
+.player.pclosed .phead [data-key^="portrait-"] svg { width: 30px; height: 30px; }
+.player.pclosed .phead .bar { margin-top: 2px; }

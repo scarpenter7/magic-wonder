@@ -801,11 +801,14 @@ function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead: numbe
     if (h.owner !== undefined) out += `<g transform="translate(${g.shield[0]} ${g.shield[1]})" data-key="own-${k}-${h.owner}" data-hex="${k}" ${tip(`Held by <b>${esc(s.players[h.owner].name)}</b>`)}><g class="in">${shieldMark(heroColor(s.players[h.owner].hero, h.owner), 5, s.players[h.owner].hero)}</g></g>`;
     const tokens = [...(h.enemy ? [{ enemyId: h.enemy, revealed: true }] : []), ...(h.garrison ?? [])];
     tokens.forEach((g, i) => {
-      const r = h.site ? 10 : 13;
-      const tx = -(tokens.length - 1) * (r - 1) + i * (2 * r - 2);
+      // A site's guards are tokens as large as a roaming monster's, standing side by side at the top of the space,
+      // above the building (G38); up to four fit, overlapping a little.
+      const r = 13;
+      const step = tokens.length <= 2 ? 2 * r - 2 : Math.max(17, 62 / (tokens.length - 1));
+      const tx = -((tokens.length - 1) * step) / 2 + i * step;
       // Keyed by which copy of the enemy it is, so a token keeps its identity when a neighbour falls.
       const nth = tokens.slice(0, i).filter((o) => o.enemyId === g.enemyId).length;
-      out += `<g transform="translate(${tx} ${h.site ? 16 : 3})" data-key="tok-${k}-${g.enemyId}-${nth}" data-tokhex="${k}" data-enemy="${g.enemyId}" data-state="${g.revealed ? 'up' : 'down'}" ${tip(g.revealed ? enemyCard(g.enemyId) : hiddenTip(g.enemyId))}${move}><g class="in">${enemyToken(g.enemyId, r, g.revealed)}</g></g>`;
+      out += `<g transform="translate(${tx.toFixed(1)} ${h.site ? (theme().layout === 'flat' ? -17 : -22) : 3})" data-key="tok-${k}-${g.enemyId}-${nth}" data-tokhex="${k}" data-enemy="${g.enemyId}" data-state="${g.revealed ? 'up' : 'down'}" ${tip(g.revealed ? enemyCard(g.enemyId) : hiddenTip(g.enemyId))}${move}><g class="in">${enemyToken(g.enemyId, r, g.revealed)}</g></g>`;
     });
     if (h.ruin) {
       const token = h.ruin.revealed ? RUIN[h.ruin.token] : null;
@@ -927,9 +930,9 @@ const watch = (key: string, value: number, flag = ''): string => ` data-watch="$
 /** Keys for a list that may hold the same thing twice: the name plus which copy it is. */
 const copies = (ids: string[]): string[] => ids.map((id, i) => `${id}-${ids.slice(0, i).filter((o) => o === id).length}`);
 const dice = (s: GameState): string =>
-  s.source.map((d, i) => `<span data-key="die-${i}" data-state="${d.color}-${d.takenBy !== null}" ${tip(`<b class="ttitle">${cap(d.color)} die</b>${line(kw(`One of the mana dice in the Source. ${d.takenBy !== null ? 'Already taken this turn.' : `Free to use as ${d.color} mana.`}`))}`)}>${dieSvg(d.color, d.takenBy !== null, 26)}</span>`).join('');
-const mana = (rec: Record<string, number>, term: string, key: string): string =>
-  Object.entries(rec).filter(([, n]) => n > 0).map(([c, n]) => `<span class="mana" data-kw="${c === 'gold' || c === 'black' ? c : term}"${watch(`${key}-${c}`, n, 'pop')}>${crystalSvg(c)}×${n}</span>`).join(' ') || '<span class="dim">none</span>';
+  s.source.map((d, i) => `<span data-key="die-${i}" data-state="${d.color}-${d.takenBy !== null}" ${tip(`<b class="ttitle">${cap(d.color)} die</b>${line(kw(`One of the mana dice in the Source. ${d.takenBy !== null ? 'Already taken this turn.' : `Free to use as ${d.color} mana.`}`))}`)}>${dieSvg(d.color, d.takenBy !== null, 30)}</span>`).join('');
+const mana = (rec: Record<string, number>, term: string, key: string, size = 16): string =>
+  Object.entries(rec).filter(([, n]) => n > 0).map(([c, n]) => `<span class="mana" data-kw="${c === 'gold' || c === 'black' ? c : term}"${watch(`${key}-${c}`, n, 'pop')}>${crystalSvg(c, size)}${size > 16 ? `<b>${n}</b>` : `×${n}`}</span>`).join(' ') || '<span class="dim">none</span>';
 
 const unitMini = (id: string, key: string, unit?: Player['units'][number]): string =>
   unitFace(id, { cls: 'mini', unit, attrs: `data-key="${key}"${unit ? ` data-state="${unit.spent}-${unit.wounds}"` : ''} ${tip(unitFace(id, { cls: 'big', terms: true, unit }) + unitNotes(id, unit))}` });
@@ -1037,9 +1040,11 @@ function playerBox(s: GameState, p: Player, current: boolean, own = false, place
   const tactic = p.tactic ? TACTICS[s.time].find((t) => t.number === p.tactic) : null;
   // The hero whose turn it is (or who is choosing a tactic) stands out in their own colour, with a word on why.
   const now = current ? (s.phase === 'tactics' ? 'Choosing a tactic' : 'Playing now') : '';
-  return `<div class="player${current ? ' cur' : ''}" data-key="player-${p.id}" style="--hero:${heroColor(p.hero, p.id)}">${now ? `<span class="nowtag">${now}</span>` : ''}<div class="phead"><span data-key="portrait-${p.id}" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, heroColor(p.hero, p.id), 46)}</span>
-    <div class="pname">${place ? `<span class="chip order" data-key="order-${p.id}" data-state="${esc(place.place)}" ${tip(`<b class="ttitle">${esc(cap(place.place))}</b>${line(kw(place.about))}`)}>${esc(place.place)}</span> ` : ''}<b class="hname" style="--hero:${heroColor(p.hero, p.id)}">${esc(p.name)}</b> <span class="dim">${whoPlays(p)}</span>${tactic ? `<span class="chip tac" data-key="tac-${p.id}" data-state="${tactic.number}" ${tip(`${tacticPicture(tactic.name) ? bandSvg(tacticPicture(tactic.name)!, 480 / 272, 0.5) : ''}<b class="ttitle">Tactic ${tactic.number}: ${esc(tactic.name)}</b>${line(kw(tactic.effect))}`)}>${tactic.number} ${esc(tactic.name)}</span>` : ''}
-    <div class="bar">${chip('fame', `${p.fame}${nextLevelAt(p) === null ? '' : `/${nextLevelAt(p)}`}`, '', '', `${w('fame', p.fame)} ${tip(levelTip(p))}`)}${chip('level', `Lv ${p.level}`, '', '', `${w('level', p.level)} ${tip(levelTip(p))}`)}${chip('reputation', `${p.reputation > 0 ? '+' : ''}${p.reputation}`, 'reputation', '', w('rep', p.reputation))}${chip('block', `${p.armor}`, 'armor', '', w('armor', p.armor))}${pileChips(p, own, w)}${wounds ? chip('wound', `${wounds}`, 'wound', 'bad', w('wounds', wounds, 'bad')) : ''}${chip('unit', `${p.units.length}/${commandTokens(p) + (p.skills.some((k) => k.id === 'norowas-bonds-of-loyalty') ? 1 : 0)}`, 'command', '', w('units', p.units.length))}</div></div>
+  // Each hero folds on its own to one line (G39), remembered per seat; the tutorial keeps them open.
+  const shut = folded.has(`hero-${p.id}`) && !tutorial;
+  return `<div class="player${current ? ' cur' : ''}${shut ? ' pclosed' : ''}" data-key="player-${p.id}" style="--hero:${heroColor(p.hero, p.id)}">${now ? `<span class="nowtag">${now}</span>` : ''}<div class="phead"><span data-key="portrait-${p.id}" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, heroColor(p.hero, p.id), 46)}</span>
+    <div class="pname"><button class="pfold" data-pfold="${p.id}" aria-expanded="${!shut}" title="${shut ? 'Open' : 'Fold'} ${esc(p.name)}">${shut ? '▸' : '▾'}</button>${place ? `<span class="chip order" data-key="order-${p.id}" data-state="${esc(place.place)}" ${tip(`<b class="ttitle">${esc(cap(place.place))}</b>${line(kw(place.about))}`)}>${esc(place.place)}</span> ` : ''}<b class="hname" style="--hero:${heroColor(p.hero, p.id)}">${esc(p.name)}</b> <span class="dim">${whoPlays(p)}</span>${tactic ? `<span class="chip tac" data-key="tac-${p.id}" data-state="${tactic.number}" ${tip(`${tacticPicture(tactic.name) ? bandSvg(tacticPicture(tactic.name)!, 480 / 272, 0.5) : ''}<b class="ttitle">Tactic ${tactic.number}: ${esc(tactic.name)}</b>${line(kw(tactic.effect))}`)}>${tactic.number} ${esc(tactic.name)}</span>` : ''}
+    <div class="bar">${chip('fame', `${p.fame}${nextLevelAt(p) === null ? '' : `/${nextLevelAt(p)}`}`, '', '', `${w('fame', p.fame)} ${tip(levelTip(p))}`)}${chip('level', `Lv ${p.level}`, '', '', `${w('level', p.level)} ${tip(levelTip(p))}`)}${chip('reputation', `${p.reputation > 0 ? '+' : ''}${p.reputation}`, 'reputation', 'more', w('rep', p.reputation))}${chip('block', `${p.armor}`, 'armor', 'more', w('armor', p.armor))}${pileChips(p, own, w)}${wounds ? chip('wound', `${wounds}`, 'wound', 'bad more', w('wounds', wounds, 'bad')) : ''}${chip('unit', `${p.units.length}/${commandTokens(p) + (p.skills.some((k) => k.id === 'norowas-bonds-of-loyalty') ? 1 : 0)}`, 'command', 'more', w('units', p.units.length))}</div></div>
     <button class="rp" data-replay="${p.id}" ${record && !replay ? '' : 'disabled'} title="${record ? `Watch ${esc(p.name)}'s last turn again` : 'No finished turn to replay yet'}">▶ Replay</button></div>
     ${Object.values(p.crystals).some((n) => n > 0) ? `<div class="bar"><span class="lbl" style="margin-left:0" data-kw="crystal">Crystals</span> ${mana(p.crystals, 'crystal', `c${p.id}`)}</div>` : ''}${skills ? `<div class="bar">${skills}</div>` : ''}${lasting ? `<div class="bar">${lasting}</div>` : ''}${units ? `<div class="minis">${units}</div>` : ''}</div>`;
 }
@@ -1346,9 +1351,9 @@ function draw(): void {
       <button data-rp="pause"${done ? ' disabled' : ''}>${replay.paused ? '▶ Resume' : '❚❚ Pause'}</button><button data-rp="next"${done ? ' disabled' : ''}>Next step ▸</button><button data-rp="speed">Speed ${replay.speed}×</button><button data-rp="again">↺ From the start</button><button data-rp="stop" class="primary">Back to the game</button></div>
       <div class="hand played">${played || '<span class="dim">Cards played this turn will gather here.</span>'}</div>`;
   } else {
-    const counters = human ? `${chip('move', `Move ${p.movePoints}`, 'move', 'big', res('move', p.movePoints))}${chip('influence', `Influence ${p.influencePoints}`, 'influence', 'big', res('influence', p.influencePoints))}${p.healPoints ? chip('heal', `Healing ${p.healPoints}`, 'heal', 'big', res('heal', p.healPoints, 'pop')) : ''}<span class="lbl" data-kw="token">Mana</span> ${mana(tokens, 'token', `t${p.id}`)}<span class="lbl" data-kw="crystal">Crystals</span> ${mana(p.crystals, 'crystal', `tc${p.id}`)}` : '';
+    const counters = human ? `${chip('move', `Move ${p.movePoints}`, 'move', 'big', res('move', p.movePoints))}${chip('influence', `Influence ${p.influencePoints}`, 'influence', 'big', res('influence', p.influencePoints))}${p.healPoints ? chip('heal', `Healing ${p.healPoints}`, 'heal', 'big', res('heal', p.healPoints, 'pop')) : ''}<span class="poolbox"><span class="lbl" data-kw="token">Mana</span>${mana(tokens, 'token', `t${p.id}`, 30)}</span><span class="poolbox"><span class="lbl" data-kw="crystal">Crystals</span>${mana(p.crystals, 'crystal', `tc${p.id}`, 30)}</span>` : '';
     // The Source is shared, so its dice show above the hand whoever's turn it is, beside the Mana and Crystals (G29).
-    const source = `<span class="srcbox"><span class="lbl" data-kw="source">Source</span><span class="dice">${dice(s)}</span></span>`;
+    const source = `<span class="srcbox poolbox"><span class="lbl" data-kw="source">Source</span><span class="dice">${dice(s)}</span></span>`;
     tray = `<div class="res">${counters}${source}${shown ? pileBar(shown) : ''}</div>
       ${selected.length ? `<div class="choices">${tree(selected, `card-${selectedCard}`, `<b>${esc(CARDS[p.hand[selectedCard!]].name)}</b>`)}<button class="closex" data-closechoices title="Close without playing the card">✕</button></div>` : ''}
       ${shown ? `<div class="hand" data-handof="${shown.id}">${hand || '<span class="dim">No cards in hand.</span>'}</div>` : ''}`;
@@ -1419,6 +1424,14 @@ function draw(): void {
   document.body.classList.toggle('still', !animationsOn());
   app().querySelectorAll<HTMLElement>('[data-closechoices]').forEach((el) => (el.onclick = () => { selectedCard = null; picks = null; render(); }));
   // Panels fold away and open at a click on their heading; nothing else on screen changes.
+  // One hero in the Heroes panel folds or opens by itself (G39).
+  app().querySelectorAll<HTMLElement>('[data-pfold]').forEach((el) => (el.onclick = (e) => {
+    e.stopPropagation();
+    const id = `hero-${el.dataset.pfold}`;
+    if (folded.has(id)) folded.delete(id); else folded.add(id);
+    try { localStorage.setItem('mw-folded', JSON.stringify([...folded])); } catch { /* not remembered */ }
+    render();
+  }));
   app().querySelectorAll<HTMLElement>('.foldhead').forEach((el) => (el.onclick = () => {
     const panel = el.parentElement!;
     const id = panel.dataset.fold!;
