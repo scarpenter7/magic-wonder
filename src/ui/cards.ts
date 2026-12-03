@@ -33,11 +33,13 @@ export function cardFace(id: string, o: FaceOptions = {}): string {
   if (id === 'wound') {
     return `<div class="face k-wound t-wound ${o.cls ?? ''}" ${o.attrs ?? ''}>${head}<div class="cfx"><div class="fx">${say('Does nothing. It fills a place in your hand until it is healed or rested away.')}</div></div><div class="ctype">Wound</div></div>`;
   }
+  // A card in hand is small: it says each effect in its short form; the card pointed at says it in full.
+  const brief = !o.cls?.includes('big');
   const gem = def.color ? crystalSvg(def.color, 13) : '';
   const basicCost = type === 'spell' ? `<span class="pay">${gem}</span>` : '';
   const strongCost = type === 'artifact' ? '<span class="pay word">Throw away</span>' : type === 'spell' ? `<span class="pay">${gem}${crystalSvg('black', 13)}</span>` : `<span class="pay">${gem}</span>`;
   return `<div class="face k-${def.color ?? 'none'} t-${type} ${o.cls ?? ''}" ${o.attrs ?? ''}>${head}
-    <div class="cfx"><div class="fx">${basicCost}${say(effectText(def.basic))}</div><div class="rule">${strongCost}</div><div class="fx strong">${say(effectText(def.strong))}</div></div>
+    <div class="cfx"><div class="fx">${basicCost}${say(effectText(def.basic, brief))}</div><div class="rule">${strongCost}</div><div class="fx strong">${say(effectText(def.strong, brief))}</div></div>
     <div class="ctype">${TYPE_NAME[type]}</div>${o.extra ?? ''}</div>`;
 }
 
