@@ -372,3 +372,22 @@ body { --ts: 1; }
 .inspect > svg.scene, .inspect > .ihead + svg.scene { max-height: clamp(40px, 24cqh, 170px); flex: none; }
 .inspect .irows, .inspect .irow { flex: none; }
 .inspect > * { flex-shrink: 0; }
+
+/* ---- G35: on the first screen the buttons and the two menus each stand apart, in rows of their own, wrapping with
+   the same gaps on a narrow window. */
+.setup .setupbtns, .setup .setupmenus { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+.setup .setupbtns { margin: 16px 0 0; }
+.setup .setupmenus { margin: 14px 0 6px; }
+.setup .setupmenus select { margin: 0; }
+
+/* ---- G33: under each attacking enemy, Defend and Take side by side, and what its attack would do. */
+.combat tr.defendrow td { padding: 2px 4px 8px; border-top: none; }
+.combat .defendbar { display: flex; flex-wrap: wrap; gap: 6px; }
+.combat .defendbar button { padding: 3px 10px; font-size: 12.5px; }
+.combat .defendbar button.take.danger { border-color: #d0503a; color: #ffd0c4; background: #5a1d14; }
+.combat .defendbar button.take.confirm { background: #8a2414; color: #fff; }
+.combat .defendbar button.take.on { border-color: #c9a45a; background: #00000055; }
+.combat .defendbar button.take.on i { font-style: normal; opacity: .7; margin-left: 4px; }
+.combat .dangers { margin-top: 5px; font-size: 12px; line-height: 1.35; color: var(--muted); }
+.combat .dangers.loud { color: #ffb9a8; }
+.combat .dangers > div + div { margin-top: 2px; }
