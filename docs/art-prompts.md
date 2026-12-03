@@ -27,7 +27,7 @@ Style line: `hand-painted fantasy storybook illustration, rich oil-paint texture
 
 ## What is in this list
 
-Every component of the game, in four parts. Each changes what you see as soon as its pictures are in the folder and the build has run.
+Every component of the game, in five parts. Each changes what you see as soon as its pictures are in the folder and the build has run.
 
 | Part | Section | Pictures | Shape | File names |
 | --- | --- | --- | --- | --- |
@@ -61,12 +61,13 @@ Every component of the game, in four parts. Each changes what you see as soon as
 | Part 3 | Site scenes | 15 | 16:9 | `scene-NAME` |
 | Part 3 | Screens | 5 | 16:9 | `screen-NAME` |
 | Part 4 | Skills, ten for each of the seven heroes | 70 | 1:1 | `skill-HERO-NAME` |
+| Part 5 | Symbols | 20 | 1:1 | `icon-NAME` |
+| Part 5 | Piles of cards | 5 | 1:1 | `icon-NAME` |
 
-143 in part 1, 35 in part 2, 70 in part 3, 70 in part 4: 318 pictures in all.
+143 in part 1, 35 in part 2, 70 in part 3, 70 in part 4, 25 in part 5: 343 pictures in all.
 
-**Left as the game draws them, on purpose:** the small symbols for Move, Attack, Block, Influence, Healing and the like, the
-numbers on tokens and cards, card frames, the Fame, level and Reputation counters, and the effects that play when something
-happens. These need to stay crisp at small sizes and to match each other exactly, which generated pictures do not do well.
+**Left as the game draws them, on purpose:** the numbers on tokens and cards and the effects that play when something
+happens. The card frames are painted materials (wood, bronze, gold, leather, steel, parchment) made locally, not prompts.
 
 ## Part 1: ready now
 
@@ -2554,4 +2555,190 @@ close-up of bark and green moss knitting a wound closed, emblem-like, centred, s
 
 ```
 close-up of thorned vines erupting from the earth to entangle a soldier, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+```
+
+## Part 5: symbols
+
+The small symbols for Move, Attack, Block, Fame, Level, Reputation and the rest, and the piles of cards. Painted locally for now; these prompts make a set that matches the Midjourney gems and the sun and moon. Each replaces the one in the game as soon as the build has run.
+
+### Symbols
+
+Aspect ratio 1:1. Save as `icon-NAME.png` (JPG and WebP also work).
+
+Small symbols beside numbers: keep each one simple and bold, one object, so it still reads at the size of a letter. Cut each out of its backdrop (a see-through background).
+
+Batch prompts:
+
+```
+a single {worn leather travelling boot, steel longsword held upright, longbow with an arrow nocked, small wooden catapult, round wooden shield with an iron rim and boss, rolled parchment scroll with a red wax seal, small glass flask of glowing red healing draught, faceted crystal glowing violet, torn linen bandage stained dark red, golden four-pointed star sigil}, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+```
+
+```
+a single {small bronze balance scale, golden laurel wreath, golden heraldic badge with three rising chevrons, steel knight helmet with a red plume, radiant golden sun, silver crescent moon with small stars, two hexagonal map tiles of painted countryside stacked one on another, old black iron padlock, two crossed steel swords, blank carved ivory die seen from above}, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+```
+
+Single prompts:
+
+`icon-move.png`
+
+```
+a single worn leather travelling boot, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+```
+
+`icon-attack.png`
+
+```
+a single steel longsword held upright, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+```
+
+`icon-ranged.png`
+
+```
+a single longbow with an arrow nocked, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+```
+
+`icon-siege.png`
+
+```
+a single small wooden catapult, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+```
+
+`icon-block.png`
+
+```
+a single round wooden shield with an iron rim and boss, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+```
+
+`icon-influence.png`
+
+```
+a single rolled parchment scroll with a red wax seal, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+```
+
+`icon-heal.png`
+
+```
+a single small glass flask of glowing red healing draught, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+```
+
+`icon-mana.png`
+
+```
+a single faceted crystal glowing violet, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+```
+
+`icon-wound.png`
+
+```
+a single torn linen bandage stained dark red, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+```
+
+`icon-special.png`
+
+```
+a single golden four-pointed star sigil, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+```
+
+`icon-reputation.png`
+
+```
+a single small bronze balance scale, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+```
+
+`icon-fame.png`
+
+```
+a single golden laurel wreath, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+```
+
+`icon-level.png`
+
+```
+a single golden heraldic badge with three rising chevrons, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+```
+
+`icon-unit.png`
+
+```
+a single steel knight helmet with a red plume, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+```
+
+`icon-day.png`
+
+```
+a single radiant golden sun, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+```
+
+`icon-night.png`
+
+```
+a single silver crescent moon with small stars, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+```
+
+`icon-map.png`
+
+```
+a single two hexagonal map tiles of painted countryside stacked one on another, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+```
+
+`icon-lock.png`
+
+```
+a single old black iron padlock, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+```
+
+`icon-swords.png`
+
+```
+a single two crossed steel swords, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+```
+
+`icon-die.png`
+
+```
+a single blank carved ivory die seen from above, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+```
+
+### Piles of cards
+
+Aspect ratio 1:1. Save as `icon-NAME.png` (JPG and WebP also work).
+
+The Hand, Draw and Discard counts beside every hero and the pile buttons beside the hand. The draw and discard piles must be easy to tell apart. Cut each out of its backdrop.
+
+Batch prompt:
+
+```
+a single {single card with a plain dark blue back and a gold edge, three cards with plain dark blue backs fanned out in a hand, neat stack of face-down cards with plain dark blue backs, loose heap of face-up cards with painted pictures, tall stack of cards with dark red backs tied with a leather strap}, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no letters, numbers, card suits, playing cards, fire, flames, embers, torches
+```
+
+Single prompts:
+
+`icon-draw.png`
+
+```
+a single single card with a plain dark blue back and a gold edge, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no letters, numbers, card suits, playing cards, fire, flames, embers, torches
+```
+
+`icon-hand.png`
+
+```
+a single three cards with plain dark blue backs fanned out in a hand, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no letters, numbers, card suits, playing cards, fire, flames, embers, torches
+```
+
+`icon-drawpile.png`
+
+```
+a single neat stack of face-down cards with plain dark blue backs, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no letters, numbers, card suits, playing cards, fire, flames, embers, torches
+```
+
+`icon-discardpile.png`
+
+```
+a single loose heap of face-up cards with painted pictures, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no letters, numbers, card suits, playing cards, fire, flames, embers, torches
+```
+
+`icon-deck.png`
+
+```
+a single tall stack of cards with dark red backs tied with a leather strap, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no letters, numbers, card suits, playing cards, fire, flames, embers, torches
 ```

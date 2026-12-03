@@ -389,6 +389,26 @@ SKILLS = {
 skill_id = lambda hero, name: f'{hero.lower()}-' + re.sub(r'-$', '', re.sub(r'[^a-z]+', '-', name.lower()))
 OPTIONAL = [(f"{hero}'s Skills", 'skill', '1:1', SKILL_FRAME, {skill_id(hero, n): d for n, d in skills.items()}) for hero, skills in SKILLS.items()]
 
+# Part 5: the small symbols, painted to match the mana gems and the sun and moon (G3, G4). The game shows each in place
+# of its drawn symbol as soon as the build has run; a symbol with no picture keeps the drawn one.
+ICON = 'a single {}, game icon, centred, simple dark painted backdrop'
+ICONS = [
+    ('Symbols', 'icon', '1:1', ICON, {
+        'move': 'worn leather travelling boot', 'attack': 'steel longsword held upright', 'ranged': 'longbow with an arrow nocked',
+        'siege': 'small wooden catapult', 'block': 'round wooden shield with an iron rim and boss', 'influence': 'rolled parchment scroll with a red wax seal',
+        'heal': 'small glass flask of glowing red healing draught', 'mana': 'faceted crystal glowing violet', 'wound': 'torn linen bandage stained dark red',
+        'special': 'golden four-pointed star sigil', 'reputation': 'small bronze balance scale', 'fame': 'golden laurel wreath',
+        'level': 'golden heraldic badge with three rising chevrons', 'unit': 'steel knight helmet with a red plume', 'day': 'radiant golden sun',
+        'night': 'silver crescent moon with small stars', 'map': 'two hexagonal map tiles of painted countryside stacked one on another',
+        'lock': 'old black iron padlock', 'swords': 'two crossed steel swords', 'die': 'blank carved ivory die seen from above',
+    }, 'Small symbols beside numbers: keep each one simple and bold, one object, so it still reads at the size of a letter. Cut each out of its backdrop (a see-through background).'),
+    ('Piles of cards', 'icon', '1:1', ICON, {
+        'draw': 'single card with a plain dark blue back and a gold edge', 'hand': 'three cards with plain dark blue backs fanned out in a hand',
+        'drawpile': 'neat stack of face-down cards with plain dark blue backs', 'discardpile': 'loose heap of face-up cards with painted pictures',
+        'deck': 'tall stack of cards with dark red backs tied with a leather strap',
+    }, 'The Hand, Draw and Discard counts beside every hero and the pile buttons beside the hand. The draw and discard piles must be easy to tell apart. Cut each out of its backdrop.', '--no letters, numbers, card suits, playing cards'),
+]
+
 PARTS = [
     ('Part 1: ready now', READY,
      'The game shows each of these as soon as its file is in your folder and the build has run.'),
@@ -406,6 +426,9 @@ PARTS = [
     ('Part 4: Skills', OPTIONAL,
      'The board game\'s Skill tokens carry words only, so these are an extra: one small picture for each Skill, ten to a hero. '
      'The game shows each on its Skill: on the chip in the hero\'s panel, in its tip, among the Skills to pick at a level-up, and in the encyclopedia.'),
+    ('Part 5: symbols', ICONS,
+     'The small symbols for Move, Attack, Block, Fame, Level, Reputation and the rest, and the piles of cards. Painted locally for now; these prompts '
+     'make a set that matches the Midjourney gems and the sun and moon. Each replaces the one in the game as soon as the build has run.'),
 ]
 
 # ------------------------------------------------------------------ the document
@@ -430,7 +453,7 @@ out = ['# Art prompts', '',
        '`--no text, letters, frame, border` to the end of that prompt and run it again.', '',
        f'Style line: `{STYLE}`', '',
        '## What is in this list', '',
-       'Every component of the game, in four parts. Each changes what you see as soon as its pictures are in the folder and the build has run.', '',
+       'Every component of the game, in five parts. Each changes what you see as soon as its pictures are in the folder and the build has run.', '',
        '| Part | Section | Pictures | Shape | File names |', '| --- | --- | --- | --- | --- |']
 count = lambda sections: sum(len(s[4]) for s in sections)
 for title, sections, _ in PARTS:
@@ -441,11 +464,10 @@ for title, sections, _ in PARTS:
     for s in sections:
         out.append(f'| {short} | {s[0]} | {len(s[4])} | {s[2]} | `{s[1]}-NAME` |')
 out += ['', ', '.join(f'{count(s)} in {t.split(":")[0].lower()}' for t, s, _ in PARTS).capitalize() + f': {sum(count(s) for _, s, _ in PARTS)} pictures in all.', '',
-        '**Left as the game draws them, on purpose:** the small symbols for Move, Attack, Block, Influence, Healing and the like, the',
-        'numbers on tokens and cards, card frames, the Fame, level and Reputation counters, and the effects that play when something',
-        'happens. These need to stay crisp at small sizes and to match each other exactly, which generated pictures do not do well.', '']
+        '**Left as the game draws them, on purpose:** the numbers on tokens and cards and the effects that play when something',
+        'happens. The card frames are painted materials (wood, bronze, gold, leather, steel, parchment) made locally, not prompts.', '']
 
-STATUS = ['now', 'now', 'now', 'now']
+STATUS = ['now', 'now', 'now', 'now', 'now']
 # Midjourney lights most fantasy scenes with flames unless told otherwise. Every prompt rules fire out,
 # except these, where fire is what the picture is of.
 NO_FIRE = ['fire', 'flames', 'embers', 'torches']

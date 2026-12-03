@@ -22,6 +22,16 @@ beside the built-in ones. For example, make `art/midjourney/` and put images in 
   it was painted locally with SDXL in ComfyUI at 1024 pixels, made to repeat with `tileable()` in `map_preview.py`,
   then enlarged 4x with the 4x-UltraSharp model (padded with its own wrapped edges first, so it still repeats without a
   seam), and is kept here at 1536. `tile-beach.webp` is the sand drawn along the coast where land meets the sea.
+  `tile-ocean.webp` is the deep water a few spaces out from the coast (G6), made from `tile-sea` darkened, so the two
+  share their brushwork. `tile-paper.webp` is the old cartographer's map that fills everything beyond (G14), painted
+  locally with SDXL, made to repeat and enlarged 4x; it repeats over 540 map units, so its drawings are not seen to repeat.
+- `icon-move.webp` and the rest (`icon-attack`, `-block`, `-fame`, `-level`, `-reputation`, `-hand`, `-drawpile`,
+  `-discardpile`, `-deck`, `-lock`, `-swords`, ...): the small symbols beside numbers (G3, G4), cut out. Each replaces the
+  game's drawn symbol of that name. Painted locally with SDXL for now; Part 5 of the prompts doc makes a Midjourney set.
+  `icon-hand`, `-draw`, `-drawpile`, `-discardpile` and `-map` were put together from other pictures (see CREDITS.md).
+- `mat-parch.webp`, `mat-wood`, `mat-metal`, `mat-gold`, `mat-arcane`, `mat-leather`, `mat-steel`: repeating materials for
+  the cards (G2): parchment for the text, oak for Basic Actions, bronze for Advanced Actions and Spells, gold for
+  Artifacts and elite Units, night sky behind Spell text, leather for Wounds, steel for Units. All seven are needed.
 - The smaller things, and the big ones behind everything:
   - `mana-red.webp`, `shield-Tovak.webp`, `time-day.webp`, `ruin-back.webp`, `ruin-altar-red.webp`, `ruin-enemies.webp`:
     emblems with a see-through background. Gems sit on the mana dice and beside crystals, a Shield marks what its hero
