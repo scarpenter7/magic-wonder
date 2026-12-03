@@ -273,7 +273,9 @@ describe('UI', () => {
 
     expect(menu().value).toBe('midjourney');
     expect([...menu().options].map((o) => o.textContent)).toEqual(['Visuals: Hand-drawn (original)', 'Visuals: Midjourney']);
-    expect(painted('.mapwrap')).toBeGreaterThanOrEqual(21);
+    // Sites and mountain peaks are pictures; every other terrain is told by its painted ground.
+    expect(painted('.mapwrap')).toBeGreaterThanOrEqual(8);
+    expect(document.querySelectorAll('#app .mapwrap [fill^="url(#gp-"]').length).toBeGreaterThanOrEqual(7);
     expect(painted('.hand')).toBeGreaterThan(0);
     expect(document.body.dataset.css).toBe('storybook');
     const game = snapshot();
