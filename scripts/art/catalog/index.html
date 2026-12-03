@@ -65,9 +65,10 @@ main .wrap{padding:8px max(5vw,16px) 64px;max-width:calc(1240px + 10vw)}
 .pic{position:relative;margin:0;cursor:zoom-in;border:0;padding:0;background:none;text-align:start;color:inherit;font:inherit}
 .it.one .pics{grid-template-columns:minmax(0,1fr)}
 .pic img{width:100%;aspect-ratio:var(--ar,1);object-fit:contain;display:block;border-radius:6px;background:light-dark(#e4dfd6,#15111d)}
+.pic img.sym{width:auto;max-width:100%;max-height:110px;margin:0 auto;padding:8px;box-sizing:content-box}
 .pic .l{display:flex;gap:6px;align-items:center;font-size:13px;margin-top:4px;line-height:1.25}
 .dot{width:9px;height:9px;border-radius:50%;flex:none}
-.st-live{background:var(--green)}.st-merge{background:var(--gold)}.st-iterate{background:var(--red)}.st-unused{background:#8a8495}
+.st-live{background:var(--green)}.st-merge{background:var(--gold)}.st-iterate{background:var(--red)}.st-unused{background:#8a8495}.st-drawn{background:var(--blue)}.st-replaced{background:linear-gradient(90deg,var(--blue) 50%,var(--gold) 50%)}
 .none{padding:22px;text-align:center;border:1px dashed var(--line);border-radius:8px;color:var(--mute);font-size:14px}
 .empty{padding:60px 0;text-align:center;color:var(--mute)}
 dialog{border:0;padding:14px;background:#1b1726;color:#eee;border-radius:12px;width:min(96vw,1100px);max-height:96vh;overflow:auto}
@@ -105,10 +106,10 @@ footer{font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
 <header class="band"><div class="wrap top">
  <div>
   <h1>Magic Wonder illustrations</h1>
-  <p>Every in-game component of the Midjourney set and the pictures it uses today: what is live on main, what is finished and waiting to merge, and what is still being iterated. Filter by kind, search by name, or tap a picture to see it larger, mark it as needing work and comment on it.</p>
+  <p>Every in-game component of the Midjourney set and the pictures it uses today, down to the drawn icons and button symbols that have no illustration yet: what is live on main, what is finished and waiting to merge, and what is still being iterated. Filter by kind, search by name, or tap a picture to see it larger, mark it as needing work and comment on it.</p>
   <p class="bt" id="bt"></p>
   <div class="counts" id="counts"></div>
-  <div class="legend"><span><i class="dot st-live" style="display:inline-block"></i> In the game (main)</span><span><i class="dot st-merge" style="display:inline-block"></i> Done, waiting to merge</span><span><i class="dot st-iterate" style="display:inline-block"></i> Still iterating</span><span><i class="dot st-unused" style="display:inline-block"></i> Made, not used</span></div>
+  <div class="legend"><span><i class="dot st-live" style="display:inline-block"></i> In the game (main)</span><span><i class="dot st-merge" style="display:inline-block"></i> Done, waiting to merge</span><span><i class="dot st-iterate" style="display:inline-block"></i> Still iterating</span><span><i class="dot st-unused" style="display:inline-block"></i> Made, not used</span><span><i class="dot st-drawn" style="display:inline-block"></i> Drawn, no illustration</span></div>
  </div>
  <div class="heroes" id="heroes"></div>
 </div></header>
@@ -116,7 +117,7 @@ footer{font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
  <div class="cats" id="cats" role="toolbar" aria-label="Kinds of component"></div>
  <div class="ctl">
   <input id="q" type="search" placeholder="Search a component or file name" aria-label="Search">
-  <label>Status <select id="st"><option value="">Any</option><option value="live">In the game</option><option value="merge">Waiting to merge</option><option value="iterate">Still iterating</option><option value="unused">Made, not used</option><option value="marked">Marked: needs work</option><option value="fixed">Marked: fixed, to check</option></select></label>
+  <label>Status <select id="st"><option value="">Any</option><option value="live">In the game</option><option value="merge">Waiting to merge</option><option value="iterate">Still iterating</option><option value="unused">Made, not used</option><option value="drawn">Drawn, no illustration</option><option value="replaced">Drawn now, painting waiting</option><option value="marked">Marked: needs work</option><option value="fixed">Marked: fixed, to check</option></select></label>
   <label>Sort <select id="sort"><option value="game">Game order</option><option value="name">Name A–Z</option><option value="status">Newest work first</option><option value="pics">Most pictures</option></select></label>
   <span class="shown"><span id="shown"></span> <span id="load">Loading pictures…</span></span>
  </div>
@@ -126,11 +127,11 @@ footer{font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
 <dialog id="dlg"><button class="x" id="dx" aria-label="Close">×</button><img id="dimg" alt=""><div class="cap" id="dcap"></div><div class="mark" id="mark"></div></dialog>
 <script>
 {
-const CATS=['Heroes','Skills','Cards','Tactics','Units','Enemies','Map sites','Terrain','Mana & time','Icons','Screens','Other','In play'];
-const ST={live:'In the game',merge:'Waiting to merge',iterate:'Still iterating',unused:'Made, not used'};
-const RANK={iterate:0,merge:1,unused:2,live:3};
+const CATS=['Heroes','Skills','Cards','Tactics','Units','Enemies','Map sites','Terrain','Mana & time','Icons','Drawn symbols','Screens','Other','In play'];
+const ST={live:'In the game',merge:'Waiting to merge',iterate:'Still iterating',unused:'Made, not used',drawn:'Drawn by the game, no illustration',replaced:'Drawn now, painting waiting to merge'};
+const RANK={iterate:0,merge:1,replaced:2,drawn:3,unused:4,live:5};
 let DB=null,MARKS={},dbState='loading',cur=null;
-const mkey=p=>p.file.replace(/\.[^.]+$/,'').replace(/[^A-Za-z0-9_.~:@+-]/g,'-');
+const mkey=p=>p.key||p.file.replace(/\.[^.]+$/,'').replace(/[^A-Za-z0-9_.~:@+-]/g,'-');
 const markable=p=>p.px!=='screenshot';
 const markOf=p=>markable(p)?MARKS[mkey(p)]:null;
 let items=[],cat='',q='',st='',sort='game';
@@ -156,7 +157,7 @@ function tile(it){
  const one=it.imgs.length===1;
  const ms=it.imgs.map(p=>[p,markOf(p)]).filter(x=>x[1]);
  const notes=ms.map(([p,m])=>{const cs=m.comments||[],last=cs[cs.length-1];return `<p class="mk${m.status==='fixed'?' fx':''}"><b>${m.status==='fixed'?'Fixed, check it':'Needs work'} (${esc(p.label)})${cs.length>1?` · ${cs.length} comments`:''}:</b> ${last?`${esc(WHO[last.who]||'Someone')}: ${esc(last.text)}`:'no comment yet'}</p>`}).join('');
- const pics=it.imgs.length?`<div class="pics">${it.imgs.map((p,k)=>`<button class="pic" data-i="${it.id}" data-k="${k}" aria-label="${esc(it.name+', '+p.label)}"><img data-s="${esc(p.src)}" alt="" style="--ar:${esc(p.ar||'1')}">${(m=>m?`<span class="flag${m.status==='fixed'?' fx':''}">${m.status==='fixed'?'Fixed':'Needs work'}</span>`:'')(markOf(p))}<span class="l"><i class="dot st-${p.st}" title="${esc(p.cap||ST[p.st])}"></i>${esc(p.label)}</span></button>`).join('')}</div>`:`<div class="none">No painting yet</div>`;
+ const pics=it.imgs.length?`<div class="pics">${it.imgs.map((p,k)=>`<button class="pic" data-i="${it.id}" data-k="${k}" aria-label="${esc(it.name+', '+p.label)}"><img data-s="${esc(p.src)}" alt=""${p.key&&p.key.startsWith('sym-')?' class="sym"':''} style="--ar:${esc(p.ar||'1')}">${(m=>m?`<span class="flag${m.status==='fixed'?' fx':''}">${m.status==='fixed'?'Fixed':'Needs work'}</span>`:'')(markOf(p))}<span class="l"><i class="dot st-${p.st}" title="${esc(p.cap||ST[p.st])}"></i>${esc(p.label)}</span></button>`).join('')}</div>`:`<div class="none">No painting yet</div>`;
  return `<article class="it${one?' one':''}${ms.some(x=>x[1].status!=='fixed')?' has-mark':''}"><h3>${esc(it.name)}</h3>${pics}${notes}<p class="w">${esc(it.where)}</p>${it.note?`<p class="n">${esc(it.note)}</p>`:''}</article>`;
 }
 function render(){
@@ -227,7 +228,7 @@ fetch('items.json').then(r=>r.json()).then(d=>{
  for(const it of items)for(const p of it.imgs)if(!p.ar&&p.px.includes('×')){const [w,h]=p.px.split('×').map(Number);p.ar=`${w}/${h}`}
  const pics=items.reduce((a,i)=>a+i.imgs.length,0)-PLAY.length;
  const by=s=>items.filter(i=>i.cat!=='In play').reduce((a,i)=>a+i.imgs.filter(p=>p.st===s).length,0);
- $('#counts').innerHTML=`<div><b>${items.length-PLAY.length}</b>components</div><div><b>${pics}</b>pictures</div><div><b>${by('merge')}</b>waiting to merge</div><div><b>${by('iterate')}</b>still iterating</div><button id="mkc" type="button" title="Show marked pictures"><b>0</b>marked for work</button>`;
+ $('#counts').innerHTML=`<div><b>${items.length-PLAY.length}</b>components</div><div><b>${pics}</b>pictures</div><div><b>${by('merge')}</b>waiting to merge</div><div><b>${by('iterate')}</b>still iterating</div><div><b>${by('drawn')+by('replaced')}</b>drawn, no illustration</div><button id="mkc" type="button" title="Show marked pictures"><b>0</b>marked for work</button>`;
  $('#mkc').onclick=()=>{st='marked';$('#st').value='marked';cat='';history.replaceState(null,'',location.pathname+location.search);render();$('main').scrollIntoView({block:'start'})};
  $('#heroes').innerHTML=items.filter(i=>i.cat==='Heroes').map(i=>`<figure><img data-s="${esc(i.imgs[0].src)}" alt="${esc(i.name)}"><figcaption>${esc(i.name)}</figcaption></figure>`).join('');
  loadPics();load();startMarks();$('#st').value=st;$('#sort').value=sort;fromHash();render();

@@ -73,7 +73,8 @@ def main():
     args = ap.parse_args()
     OUT = args.out
     shutil.rmtree(OUT, ignore_errors=True); os.makedirs(OUT + '/pics')
-    work = tempfile.mkdtemp()
+    work = os.environ.get('CATALOG_WORK') or tempfile.mkdtemp()  # CATALOG_WORK reuses screenshots and symbols from an earlier run
+    os.makedirs(work, exist_ok=True)
 
     branches = refs_to_show()
     REFS = ['origin/main'] + [f'origin/{b}' for b in branches]
@@ -262,8 +263,8 @@ def main():
             page = os.path.join(work, r.replace('/', '-') + '.html')
             open(page, 'wb').write(git('show', f'{r}:dist/index.html', text=False))
             pre = os.path.join(work, r.replace('/', '-'))
-            res = subprocess.run([sys.executable, os.path.join(HERE, 'shots.py'), page, pre], capture_output=True, text=True)
-            if res.returncode: print('screenshots failed for', r, res.stderr[-400:], file=sys.stderr); continue
+            res = subprocess.run([sys.executable, os.path.join(HERE, 'shots.py'), page, pre], capture_output=True, text=True) if not os.path.exists(pre + '-terrain.png') else None
+            if res and res.returncode: print('screenshots failed for', r, res.stderr[-400:], file=sys.stderr); continue
             b = r.split('/', 1)[1]
             for k, (sub, w) in WHAT.items():
                 im = Image.open(f'{pre}-{k}.png').convert('RGB'); im.thumbnail((1600, 1600))
@@ -275,6 +276,92 @@ def main():
                               'imgs': [{'src': src, 'label': label, 'file': f'{b} build', 'px': 'screenshot', 'st': STATUS[r], 'ar': f'{im.width}/{im.height}',
                                         'cap': {'live': 'in the game', 'merge': 'waiting to merge', 'iterate': 'still iterating'}[STATUS[r]]}]})
     shots.sort(key=lambda s: ['Cards', 'Map', 'Terrain test'].index(s['sub']))
+
+    # Drawn symbols: every icon, mark and button glyph a build shows that is not a painting (harvest.py).
+    if not args.no_shots:
+        SYM = {}
+        for r in REFS:
+            page = os.path.join(work, r.replace('/', '-') + '.html')
+            if not os.path.exists(page): open(page, 'wb').write(git('show', f'{r}:dist/index.html', text=False))
+            hd = os.path.join(work, 'h-' + r.replace('/', '-'))
+            res = subprocess.run([sys.executable, os.path.join(HERE, 'harvest.py'), page, hd], capture_output=True, text=True) if not os.path.exists(os.path.join(hd, 'symbols.json')) else None
+            if res and res.returncode: print('symbol harvest failed for', r, res.stderr[-400:], file=sys.stderr); continue
+            SYM[r] = json.load(open(os.path.join(hd, 'symbols.json'))), hd
+
+        KINDS = {'i': 'Icon', 's': 'Site symbol', 'e': 'Enemy group symbol', 't': 'Terrain symbol'}
+        SITE_NAMES = {'mageTower': 'mage tower', 'spawningGrounds': 'spawning grounds', 'den': 'monster den', 'glade': 'magical glade', 'mine': 'crystal mine'}
+
+        TERRAINS = ['plains', 'hills', 'forest', 'wasteland', 'desert', 'swamp', 'lake', 'mountain']
+        GLYPH_NAMES = {'☀': 'Day tactic mark', '☾': 'Night tactic mark'}
+
+        def plain_name(x):
+            t, txt = x['title'].strip(), re.sub(r'\s+', ' ', x['text']).strip()
+            return (t if t and len(t) <= 40 else re.sub(r'\d+(/\d+)?', '', txt).strip(' :/·-')[:40]).lower()
+
+        def sym_name(x):
+            t, txt = x['title'].strip(), re.sub(r'\s+', ' ', x['text']).strip()
+            if x['kind'] == 'glyph':
+                g = x['glyph']
+                if g in GLYPH_NAMES: return f"{g}  {GLYPH_NAMES[g]}"
+                label = txt.replace(g, '').strip() if txt and len(txt) <= 30 else ''
+                label = label or re.split(r'[:(]', t)[0].strip()[:48] or ('in the ' + x['screens'][0].lower())
+                return f"{g}  {label}"
+            uses = re.findall(r'href="#([iset])-([A-Za-z]+)"', x['key'])
+            if len(uses) == 1:
+                k, n = uses[0]
+                return f"{KINDS[k]}: {SITE_NAMES.get(n, n)}"
+            first = txt.split(' ')[0].lower() if txt else ''
+            for tn in TERRAINS:
+                if first.startswith(tn): return f"Terrain symbol: {tn}" + (' (space info)' if 'Space info' in x['screens'] else '')
+            if t and len(t) <= 40: return t[0].upper() + t[1:]
+            core = re.sub(r'\d+(/\d+)?', '', txt).strip(' :/·-')
+            return (core[:40] or t[:60] or 'Drawn symbol')
+
+        def sym_group(x):
+            sc = x['screens'][0]
+            return {'Title screen': 'Title screen', 'Tactic choice': 'Tactic choice', 'Board': 'Board and panels', 'Card menu': 'Board and panels',
+                    'Offer cards': 'Cards and offers', 'Space info': 'Map info', 'How to win': 'Score guide', 'Encyclopedia': 'Encyclopedia',
+                    'Encyclopedia entry': 'Encyclopedia'}.get(sc, sc)
+
+        # Which builds draw a picture where main draws a symbol: their painted icons, by tip or name.
+        painted_on = {}
+        for r, (syms, hd) in SYM.items():
+            for x in syms:
+                if x['kind'] == 'painted' and plain_name(x): painted_on.setdefault(plain_name(x), set()).add(r.split('/', 1)[1])
+        # Branches whose interface code differs from main can show symbols main does not.
+        ui_changed = {r for r in REFS[1:] if git('diff', '--name-only', f'origin/main...{r}', '--', 'src/ui', ':!src/ui/artdata.ts').strip()}
+        merged = {}
+        for r in REFS:
+            if r not in SYM or (r != 'origin/main' and r not in ui_changed): continue
+            syms, hd = SYM[r]
+            for x in syms:
+                if x['kind'] == 'painted': continue
+                k = (x['kind'], x['key'] if x['kind'] == 'svg' else x.get('glyph', '') + sym_name(x))
+                if k not in merged and r != 'origin/main' and any(k[0] == 'svg' and sym_name(x) == sym_name(m['x']) for m in merged.values()): continue
+                merged.setdefault(k, {'x': x, 'refs': {}})['refs'][r] = (x, hd)
+        for (kind, _), m in merged.items():
+            x = m['x']; imgs = []; name = sym_name(x); glyph = x.get('glyph', '')
+            first = next(r for r in REFS if r in m['refs'])
+            sx, hd = m['refs'][first]
+            if sx.get('png'):
+                im = Image.open(os.path.join(hd, sx['png'])).convert('RGBA'); im.thumbnail((220, 220))
+                buf = io.BytesIO(); im.save(buf, 'WEBP', quality=80, method=6)
+                src = f"sym/{first.split('/', 1)[1]}/{len(pics)}.webp"
+                pics[('sym', src)] = (src, 'data:image/webp;base64,' + base64.b64encode(buf.getvalue()).decode(), f'{im.width}×{im.height}')
+                gone = []
+                if first == 'origin/main' and kind == 'svg':
+                    if name.startswith('Icon: '):
+                        gone = [b.split('/', 1)[1] for b in REFS[1:] if f"icon-{name[6:]}.webp" in USED[b]]
+                    elif not name.startswith(('Site symbol', 'Terrain symbol', 'Enemy group')) and plain_name(x):
+                        gone = sorted(painted_on.get(plain_name(x), set()) - {'main'})
+                cap = 'drawn by the game, no illustration' + (f' (only on {first.split("/", 1)[1]})' if first != 'origin/main' else '')
+                if gone: cap += '; painted on ' + ', '.join(gone)
+                imgs.append({'src': src, 'label': 'Drawn' if kind == 'svg' else 'Glyph', 'file': f'drawn symbol ({kind})', 'px': f'{im.width}×{im.height}',
+                             'st': 'replaced' if gone and first == 'origin/main' else 'drawn', 'cap': cap, 'ar': f'{im.width}/{im.height}',
+                             'key': 'sym-' + re.sub(r'[^A-Za-z0-9_.~:@+-]+', '-', f'{kind}-{ord(glyph) if glyph else 0}-{name}')[:150]})
+            where = ('Seen on: ' + ', '.join(x['screens']) + '.') + (f" Its tip: “{x['title']}”." if x['title'] and len(x['title']) > 40 else '') + (f" Next to: {x['text'][:60]}." if x['text'] and kind == 'svg' else '')
+            items.append({'cat': 'Drawn symbols', 'sub': sym_group(x), 'name': name, 'where': where, 'imgs': imgs,
+                          'note': '' if imgs else 'Drawn by CSS; no picture captured.'})
 
     stamp = {r: git('rev-parse', r).strip() for r in REFS}
     meta = {'built': subprocess.run(['date', '+%-d %B %Y, %H:%M %Z'], capture_output=True, text=True, env={**os.environ, 'TZ': 'America/Los_Angeles'}).stdout.strip(),

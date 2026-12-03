@@ -18,18 +18,22 @@ It fetches origin, reads main and every unmerged branch that changes `art/midjou
 `--out`, with `publish.json` listing the files. Publish them all to the slug above with the artifact tool's
 `publish_files` (mode `patch`, base_version from `get_artifact`). `stamp.json` holds the commits the build came
 from: if the published `stamp.json` already matches, there is nothing to publish. `--no-shots` skips the
-screenshots (Playwright and Chromium are needed for them).
+screenshots and the drawn symbols (Playwright and Chromium are needed for them). `CATALOG_WORK=<dir>` keeps them
+between runs.
 
 - `branches.json`: list a branch under `iterating` while its art is still being worked on (the rest show as
   waiting to merge), under `ignore` to leave it out; `notes` adds a line to a component by its catalogue name
   (for example a batch that is still generating).
+- Drawn symbols (icons, marks and button glyphs with no illustration) are found by `harvest.py`, which plays each
+  build through the title, board, offers, space info, score guide and encyclopedia and records every small SVG with no
+  painting and every symbol character. A screen it does not visit is not covered: add it there.
 - New heroes, cards, Units, enemies, Skills and tactics appear on their own (from `dump.ts`). A picture no component
   claims shows under "Other": give it a home in `build_catalog.py`.
 
 ## Marks: pictures that need work
 
-The page keeps marks in its own database, collection `marks`, one document per picture file (its name without the
-extension): `{file, component, cat, sub, label, status: "open" | "fixed", marked, at, comments: [{who, text, at}]}`,
+The page keeps marks in its own database, collection `marks`, one document per picture: its file name without the extension,
+or `sym-…` for a drawn symbol: `{file, component, cat, sub, label, status: "open" | "fixed", marked, at, comments: [{who, text, at}]}`,
 `who` being `owner` (Sam), `claude` or `other`.
 
 - Read them with `db_list` (slug above, collection `marks`).
