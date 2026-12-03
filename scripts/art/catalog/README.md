@@ -27,6 +27,8 @@ between runs.
 - Drawn symbols (icons, marks and button glyphs with no illustration) are found by `harvest.py`, which plays each
   build through the title, board, offers, space info, score guide and encyclopedia and records every small SVG with no
   painting and every symbol character. A screen it does not visit is not covered: add it there.
+- `templates.py` captures a whole card face of each kind and colour from each build that draws cards differently;
+  `hexes.py` captures one space of each terrain close up on the board, from main and each branch that changes the land.
 - New heroes, cards, Units, enemies, Skills and tactics appear on their own (from `dump.ts`). A picture no component
   claims shows under "Other": give it a home in `build_catalog.py`.
 

@@ -64,6 +64,7 @@ main .wrap{padding:8px max(5vw,16px) 64px;max-width:calc(1240px + 10vw)}
 .pics{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
 .pic{position:relative;margin:0;cursor:zoom-in;border:0;padding:0;background:none;text-align:start;color:inherit;font:inherit}
 .it.one .pics{grid-template-columns:minmax(0,1fr)}
+.pic.board{grid-column:span 2;grid-row:span 2}
 .pic img{width:100%;aspect-ratio:var(--ar,1);object-fit:contain;display:block;border-radius:6px;background:light-dark(#e4dfd6,#15111d)}
 .pic img.sym{width:auto;max-width:100%;max-height:110px;margin:0 auto;padding:8px;box-sizing:content-box}
 .pic .l{display:flex;gap:6px;align-items:center;font-size:13px;margin-top:4px;line-height:1.25}
@@ -127,7 +128,7 @@ footer{font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
 <dialog id="dlg"><button class="x" id="dx" aria-label="Close">×</button><img id="dimg" alt=""><div class="cap" id="dcap"></div><div class="mark" id="mark"></div></dialog>
 <script>
 {
-const CATS=['Heroes','Skills','Cards','Tactics','Units','Enemies','Map sites','Terrain','Mana & time','Icons','Drawn symbols','Screens','Other','In play'];
+const CATS=['Heroes','Skills','Card templates','Cards','Tactics','Units','Enemies','Map sites','Terrain','Mana & time','Icons','Drawn symbols','Screens','Other','In play'];
 const ST={live:'In the game',merge:'Waiting to merge',iterate:'Still iterating',unused:'Made, not used',drawn:'Drawn by the game, no illustration',replaced:'Drawn now, painting waiting to merge'};
 const RANK={iterate:0,merge:1,replaced:2,drawn:3,unused:4,live:5};
 let DB=null,MARKS={},dbState='loading',cur=null;
@@ -157,7 +158,7 @@ function tile(it){
  const one=it.imgs.length===1;
  const ms=it.imgs.map(p=>[p,markOf(p)]).filter(x=>x[1]);
  const notes=ms.map(([p,m])=>{const cs=m.comments||[],last=cs[cs.length-1];return `<p class="mk${m.status==='fixed'?' fx':''}"><b>${m.status==='fixed'?'Fixed, check it':'Needs work'} (${esc(p.label)})${cs.length>1?` · ${cs.length} comments`:''}:</b> ${last?`${esc(WHO[last.who]||'Someone')}: ${esc(last.text)}`:'no comment yet'}</p>`}).join('');
- const pics=it.imgs.length?`<div class="pics">${it.imgs.map((p,k)=>`<button class="pic" data-i="${it.id}" data-k="${k}" aria-label="${esc(it.name+', '+p.label)}"><img data-s="${esc(p.src)}" alt=""${p.key&&p.key.startsWith('sym-')?' class="sym"':''} style="--ar:${esc(p.ar||'1')}">${(m=>m?`<span class="flag${m.status==='fixed'?' fx':''}">${m.status==='fixed'?'Fixed':'Needs work'}</span>`:'')(markOf(p))}<span class="l"><i class="dot st-${p.st}" title="${esc(p.cap||ST[p.st])}"></i>${esc(p.label)}</span></button>`).join('')}</div>`:`<div class="none">No painting yet</div>`;
+ const pics=it.imgs.length?`<div class="pics">${it.imgs.map((p,k)=>`<button class="pic${p.board?' board':''}" data-i="${it.id}" data-k="${k}" aria-label="${esc(it.name+', '+p.label)}"><img data-s="${esc(p.src)}" alt=""${p.key&&p.key.startsWith('sym-')?' class="sym"':''} style="--ar:${esc(p.ar||'1')}">${(m=>m?`<span class="flag${m.status==='fixed'?' fx':''}">${m.status==='fixed'?'Fixed':'Needs work'}</span>`:'')(markOf(p))}<span class="l"><i class="dot st-${p.st}" title="${esc(p.cap||ST[p.st])}"></i>${esc(p.label)}</span></button>`).join('')}</div>`:`<div class="none">No painting yet</div>`;
  return `<article class="it${one?' one':''}${ms.some(x=>x[1].status!=='fixed')?' has-mark':''}"><h3>${esc(it.name)}</h3>${pics}${notes}<p class="w">${esc(it.where)}</p>${it.note?`<p class="n">${esc(it.note)}</p>`:''}</article>`;
 }
 function render(){

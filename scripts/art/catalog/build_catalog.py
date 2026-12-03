@@ -218,7 +218,7 @@ def main():
     for t, n in TN.items():
         imgs = sum((versions(f, 'Ground') for f in pref(f'terrain-{t}-')), []) + sum((versions(f, 'Peak' if t == 'mountain' else 'Prop') for f in pref(f'prop-{t}-')), [])
         imgs = [i for i in imgs if i['st'] != 'unused' or i['file'].startswith('terrain-')] + [i for i in imgs if i['st'] == 'unused' and not i['file'].startswith('terrain-')]
-        add('Terrain', 'Terrain', n, 'Painted ground that runs on across neighbouring spaces; props or peaks stand on it where a build uses them.', imgs, wide=True)
+        add('Terrain', 'Terrain', n, 'First, one space as it finally looks on the board in each build; then the painted ground that runs on across neighbouring spaces, and the props or peaks a build stands on it.', imgs, wide=True)
     AROUND = {'tile-sea': ('Sea', 'Water spaces along the coast.'), 'tile-beach': ('Beach', 'Sand where land meets the sea.'),
               'tile-ocean': ('Ocean', 'Dark open water a few spaces beyond the land.'), 'tile-paper': ('Paper map', 'The old map sheet beyond the ocean.'),
               'tile-countryside': ('Fog: countryside', 'Fog over land not explored yet, while countryside tiles remain.'),
@@ -276,6 +276,84 @@ def main():
                               'imgs': [{'src': src, 'label': label, 'file': f'{b} build', 'px': 'screenshot', 'st': STATUS[r], 'ar': f'{im.width}/{im.height}',
                                         'cap': {'live': 'in the game', 'merge': 'waiting to merge', 'iterate': 'still iterating'}[STATUS[r]]}]})
     shots.sort(key=lambda s: ['Cards', 'Map', 'Terrain test'].index(s['sub']))
+
+    # Each terrain as it finally looks on the board: one space close up, from every build.
+    if not args.no_shots:
+        BOARD = {}
+        for r in REFS:
+            # A branch shows its own board only if it changes how the land is drawn.
+            if r != 'origin/main' and not git('diff', '--name-only', f'origin/main...{r}', '--', f'{ART}/terrain-*', f'{ART}/prop-*', 'src/ui/painted.ts').strip():
+                continue
+            page = os.path.join(work, r.replace('/', '-') + '.html')
+            if not os.path.exists(page): open(page, 'wb').write(git('show', f'{r}:dist/index.html', text=False))
+            xd = os.path.join(work, 'x-' + r.replace('/', '-'))
+            if not os.path.exists(os.path.join(xd, 'hexes.json')):
+                res = subprocess.run([sys.executable, os.path.join(HERE, 'hexes.py'), page, xd], capture_output=True, text=True)
+                if res.returncode: print('board spaces failed for', r, res.stderr[-400:], file=sys.stderr); continue
+            BOARD[r] = json.load(open(os.path.join(xd, 'hexes.json'))), xd
+        for t, n in TN.items():
+            it = next((i for i in items if i['cat'] == 'Terrain' and i['name'] == n), None)
+            if not it: continue
+            board, prev = [], None
+            for r, (hx, xd) in BOARD.items():
+                if t not in hx: continue
+                im = Image.open(os.path.join(xd, hx[t])).convert('RGB')
+                sm = im.convert('L').resize((48, 48))
+                if prev is not None and ImageStat.Stat(ImageChops.difference(prev, sm)).mean[0] < 4: continue
+                prev = sm
+                im.thumbnail((640, 640)); buf = io.BytesIO(); im.save(buf, 'WEBP', quality=80, method=6)
+                b = r.split('/', 1)[1]; src = f'board/{b}/{t}.webp'
+                pics[('board', src)] = (src, 'data:image/webp;base64,' + base64.b64encode(buf.getvalue()).decode(), f'{im.width}×{im.height}')
+                board.append({'src': src, 'label': 'On the board' + ('' if r == 'origin/main' else f' ({b})'), 'file': f'{n} space on the board ({b} build)',
+                              'px': 'board view', 'st': STATUS[r], 'ar': f'{im.width}/{im.height}', 'key': f'board-{t}-{b}', 'board': 1,
+                              'cap': {'live': 'in the game', 'merge': f'waiting to merge on {b}', 'iterate': f'iterating on {b}'}[STATUS[r]]})
+            it['imgs'] = board + it['imgs']
+
+    # Card templates: one whole card face for each kind and colour, from each build that draws cards differently.
+    if not args.no_shots:
+        firstof = lambda ids, col: next((c for c in ids if C.get(c, {}).get('color') == col), None)
+        TPL = []
+        for col in ('green', 'red', 'blue', 'white'):
+            basic = next((c for c in dict.fromkeys(D['basic']) if C[c].get('color') == col), None)
+            for kind, cid in (('Basic Action', basic), ('Advanced Action', firstof(D['adv'], col)), ('Spell', firstof(D['spells'], col))):
+                if cid: TPL.append((col.title(), f'{col.title()} {kind}', cid, C[cid]['name']))
+        if D['arts']: TPL.append(('Other kinds', 'Artifact', D['arts'][0], C[D['arts'][0]]['name']))
+        TPL.append(('Other kinds', 'Wound', 'wound', C['wound']['name']))
+        units = [(u, 'Elite Unit' if u['elite'] else 'Regular Unit') for u in D['units']]
+        for want in ('Regular Unit', 'Elite Unit'):
+            u = next((u for u, k in units if k == want), None)
+            if u: TPL.append(('Other kinds', want, '@' + u['id'], u['name']))
+        want = {'cards': [t[2] for t in TPL if not t[2].startswith('@')], 'units': [t[2][1:] for t in TPL if t[2].startswith('@')]}
+        cards_changed = {r for r in REFS[1:] if git('diff', '--name-only', f'origin/main...{r}', '--', 'src/ui', ':!src/ui/artdata.ts').strip()}
+        FACES = {}
+        for r in REFS:
+            if r != 'origin/main' and r not in cards_changed: continue
+            page = os.path.join(work, r.replace('/', '-') + '.html')
+            if not os.path.exists(page): open(page, 'wb').write(git('show', f'{r}:dist/index.html', text=False))
+            td = os.path.join(work, 't-' + r.replace('/', '-'))
+            if not os.path.exists(os.path.join(td, 'templates.json')):
+                res = subprocess.run([sys.executable, os.path.join(HERE, 'templates.py'), page, td, json.dumps(want)], capture_output=True, text=True)
+                if res.returncode: print('card templates failed for', r, res.stderr[-400:], file=sys.stderr); continue
+            FACES[r] = json.load(open(os.path.join(td, 'templates.json'))), td
+        for sub, kind, cid, cname in TPL:
+            imgs, prev = [], None
+            for r, (faces, td) in FACES.items():
+                fn = faces.get(cname)
+                if not fn: continue
+                im = Image.open(os.path.join(td, fn)).convert('RGB')
+                smallim = im.convert('L').resize((48, 64))
+                if prev is not None and ImageStat.Stat(ImageChops.difference(prev, smallim)).mean[0] < 3: continue
+                prev = smallim
+                im.thumbnail((560, 560)); buf = io.BytesIO(); im.save(buf, 'WEBP', quality=80, method=6)
+                b = r.split('/', 1)[1]
+                src = f'tpl/{b}/{slug(kind)}.webp'
+                pics[('tpl', src)] = (src, 'data:image/webp;base64,' + base64.b64encode(buf.getvalue()).decode(), f'{im.width}×{im.height}')
+                st = STATUS[r]
+                imgs.append({'src': src, 'label': 'In the game' if r == 'origin/main' else b, 'file': f'{kind} card face ({b} build)', 'px': 'card face',
+                             'st': st, 'ar': f'{im.width}/{im.height}', 'key': f'tpl-{slug(kind)}-{b}',
+                             'cap': {'live': 'in the game', 'merge': f'waiting to merge on {b}', 'iterate': f'iterating on {b}'}[st]})
+            items.append({'cat': 'Card templates', 'sub': sub, 'name': kind, 'where': f'The whole card as the game draws it, shown with {cname}: frame, title bar, text box and colour.',
+                          'imgs': imgs, 'note': '' if imgs else 'Could not capture this card.', 'wide': 1})
 
     # Drawn symbols: every icon, mark and button glyph a build shows that is not a painting (harvest.py).
     if not args.no_shots:
