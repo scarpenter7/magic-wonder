@@ -30,6 +30,23 @@ export const faceOf = (group: 'hero' | 'enemy', id: string): string | null => {
   const k = artSet()?.pic[group]?.[id];
   return k && ART[`f-${k}`] ? `f-${k}` : null;
 };
+/** An enemy's whole picture, for its help panel (not only the face its token shows), if the set has one. */
+export const wholeOf = (id: string): string | null => {
+  const k = artSet()?.pic.enemy?.[id];
+  return k && ART[`e-${k}`] ? `e-${k}` : null;
+};
+/**
+ * A picture shown as a wide band across the head of a help panel: the whole width, cropped to `ratio` (width to
+ * height) about the point `focus` of its height (0 the top, 1 the bottom).
+ */
+/** An enemy's whole picture, uncropped, filling the width it is given (G21). */
+export const wholeSvg = (key: string, cls = ''): string => { const [w, h] = size(key); return bandSvg(key, w / h, 0.5, `whole ${cls}`.trim()); };
+export const bandSvg = (key: string, ratio: number, focus = 0.4, cls = ''): string => {
+  const [pw, ph] = size(key);
+  const h = Math.min(ph, pw / ratio);
+  const y = Math.max(0, Math.min(ph - h, ph * focus - h / 2));
+  return `<svg class="art scene band ${cls}" viewBox="0 ${y.toFixed(1)} ${pw} ${h.toFixed(1)}" preserveAspectRatio="xMidYMid slice"><use href="#a-${key}" width="${pw}" height="${ph}"/></svg>`;
+};
 /** A picture made to fill a card's whole frame (your own art), if this card or Unit has one. */
 export const sceneOf = (group: 'unit' | 'card', id: string): string | null => {
   const k = artSet()?.pic[group]?.[id];
@@ -111,8 +128,11 @@ export function groundArt(terrain: string, q: number, r: number): string {
   const set = artSet()!;
   const own = groundOf(terrain, q, r);
   if (own) return `<polygon points="36,0 18,36 -18,36 -36,0 -18,-36 18,-36" fill="url(#gp-${own[0]})"/>`;
-  const tiles = set.terrain[terrain] ?? set.terrain.plains;
-  return picture(tiles[pick(q, r, tiles.length)], -36, -36, 72, 72);
+  // A set without painted ground for this terrain (none today) borrows plains', or leaves the space to its fill.
+  const tiles = set.terrain[terrain] ?? set.terrain.plains ?? [];
+  if (tiles.length) return picture(tiles[pick(q, r, tiles.length)], -36, -36, 72, 72);
+  const plain = groundOf('plains', q, r);
+  return plain ? `<polygon points="36,0 18,36 -18,36 -36,0 -18,-36 18,-36" fill="url(#gp-${plain[0]})"/>` : '';
 }
 
 /** Where the foot of a cut-out rests, below the centre of its space. */

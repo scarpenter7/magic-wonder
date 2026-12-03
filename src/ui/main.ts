@@ -4,11 +4,11 @@ import { artDefs, crystalSvg, dieSvg, effectIcon, enemyToken, hexArt, iconSvg, m
 import { cardFace, enemyCard, skillTip, unitFace, unitNotes } from './cards';
 import { heroPiece, heroPortrait, heroStanding } from './figures';
 import { CITY_INFO, GROUP_INFO, GROUP_NAME, SITE_INFO, TERRAIN_INFO, kw } from './glossary';
-import { extraOf, fitted, fogPatch, groundRank, growthArt, pictureSvg, seamless, siteFillsSpace, skillPicture, softGround, tacticPicture } from './painted';
+import { bandSvg, extraOf, fitted, fogPatch, groundRank, growthArt, pictureSvg, seamless, siteFillsSpace, skillPicture, softGround, tacticPicture } from './painted';
 import { THEMES, applyTheme, heroColor, heroColors, setTheme, theme } from './theme';
 import { TUTORIAL, tutorialGame } from './tutorial';
 import { guideSource } from './guide';
-import { ELEMENT, actionText, cap, esc, opText, payText } from './text';
+import { ELEMENT, actionText, cap, effectText, esc, opText, payText } from './text';
 import { installTips, refreshTip, resetTips, tip } from './tooltip';
 import './encyclopedia';
 import { applySizes, grips, onResize } from './resize';
@@ -207,10 +207,54 @@ const LAYOUTS: Record<'pointy' | 'flat', Layout> = {
   },
 };
 const geo = (): Layout => LAYOUTS[theme().layout];
-const px = (q: number, r: number): [number, number] => geo().px(q, r);
+/**
+ * How far the map is turned, in sixths of a full turn (G16), remembered in this browser. Only where each space lies
+ * turns: a space turned by 60 degrees is the same shape, and everything standing on it is drawn upright as ever.
+ */
+const TURN_KEY = 'mw-map-turn';
+let mapTurn = 0;
+try { mapTurn = ((Number(localStorage.getItem(TURN_KEY)) || 0) % 6 + 6) % 6; } catch { /* not kept */ }
+/** A space's place on the turned map: its axial coordinates turned by one hex side `n` times. */
+const turned = (q: number, r: number, n = mapTurn): [number, number] => { for (let i = 0; i < n; i++) [q, r] = [-r, q + r]; return [q, r]; };
+const px = (q: number, r: number): [number, number] => geo().px(...turned(q, r));
+/** Turn the map by one hex side to the left (counter-clockwise, -1) or right (+1), or back to the usual view (0). */
+function turnMap(way: -1 | 0 | 1): void {
+  // Which way one step of `turned` goes on screen depends on the layout, so measure it.
+  const [ax, ay] = geo().px(1, 0); const [bx, by] = geo().px(...turned(1, 0, 1));
+  const clockwise = ax * by - ay * bx > 0;
+  const step = way === 0 ? (6 - mapTurn) % 6 : (way > 0) === clockwise ? 1 : 5;
+  if (!step) return;
+  // Keep the same land in the middle of the view: its centre turns with the spaces. The painted layout's spaces are not
+  // regular hexagons, so this is done in the map's own coordinates rather than as a turn on the screen.
+  const [ux, uy] = geo().px(1, 0); const [vx, vy] = geo().px(0, 1);
+  const det = ux * vy - vx * uy;
+  const q = (view.cx * vy - vx * view.cy) / det, r = (ux * view.cy - view.cx * uy) / det;
+  const [tq, tr] = turned(q, r, step);
+  [view.cx, view.cy] = [ux * tq + vx * tr, uy * tq + vy * tr];
+  mapTurn = (mapTurn + step) % 6;
+  try { localStorage.setItem(TURN_KEY, String(mapTurn)); } catch { /* not kept */ }
+  draw();
+}
 const corners = (x: number, y: number): string => geo().shape.map(([dx, dy]) => `${(x + dx).toFixed(1)},${(y + dy).toFixed(1)}`).join(' ');
 const line = (html: string, cls = ''): string => `<div class="tline ${cls}">${html}</div>`;
 const tokenPic = (id: string, size = 28, revealed = true): string => `<svg class="art" width="${size}" height="${size}" viewBox="-11 -11 22 22">${enemyToken(id, 10, revealed, false)}</svg>`;
+
+/** What one half of a card in hand does, in full, with what it costs (G22: in place of an enlarged copy of the card). */
+function halfTip(id: string, mode: 'basic' | 'strong', can = true): string {
+  const def = CARDS[id];
+  const type = def.type ?? 'basic';
+  const colour = def.color ?? '';
+  const cost = type === 'spell'
+    ? (mode === 'basic' ? `Costs 1 ${colour} mana.` : `Costs 1 ${colour} and 1 black mana; black mana can be used only at night.`)
+    : mode === 'strong' ? (type === 'artifact' ? 'The card is thrown away once it is used.' : colour ? `Costs 1 ${colour} mana.` : '') : '';
+  return `<b class="ttitle">${esc(def.name)}: ${mode === 'basic' ? 'basic' : 'strong'} effect</b>${line(kw(effectText(def[mode], false)))}${cost ? line(kw(cost), 'dim') : ''}<div class="tipnote">${can ? 'Click to play the card this way.' : 'Cannot be played this way right now.'}</div>`;
+}
+/** Both halves of a card in hand that cannot be played now, in full. */
+function wholeTip(id: string, note: string): string {
+  const def = CARDS[id];
+  if (id === 'wound') return `<b class="ttitle">Wound</b>${line(kw('Does nothing. It fills a place in your hand until it is healed or rested away.'))}`;
+  return `<b class="ttitle">${esc(def.name)}</b>${line(`<b>Basic:</b> ${kw(effectText(def.basic, false))}`)}${line(`<b>Strong:</b> ${kw(effectText(def.strong, false))}`)}${note ? `<div class="tipnote">${note}</div>` : ''}`;
+}
 
 function enemyRow(id: string): string {
   const def = ENEMY[id];
@@ -255,7 +299,7 @@ function fightWarning(s: GameState, k: string, at: Reach): { head: string; text:
 /** The picture of what a space holds, seen close up, for the head of its tip and its panel: the site, or the band that roams there. */
 function sceneOf(h: Hex): string {
   const key = extraOf(`scene-${h.site ?? (h.enemy ? ENEMY[h.enemy].group : '')}`);
-  return key ? pictureSvg(key, 240, 136, `scene${h.burned ? ' burned' : ''}`) : '';
+  return key ? bandSvg(key, 480 / 272, 0.5, h.burned ? 'burned' : '') : '';
 }
 /** The painted token lying on a ruin: its back while face down, then the altar of its colour or the treasure its guardians keep. */
 const ruinPicture = (h: Hex): string | null => {
@@ -452,6 +496,10 @@ function wireMap(): void {
   const end = () => { start = null; };
   wrap.addEventListener('pointerup', end);
   wrap.addEventListener('pointercancel', end);
+  wrap.querySelectorAll<HTMLElement>('[data-turn]').forEach((b) => {
+    b.onclick = (e) => { if (e.detail < 2) turnMap(Number(b.dataset.turn) as -1 | 0 | 1); };
+    b.ondblclick = () => turnMap(0);
+  });
   wrap.querySelectorAll<HTMLElement>('[data-zoom]').forEach((b) => (b.onclick = () => {
     const k = b.dataset.zoom!;
     if (k === 'in') zoom(1 / 1.3);
@@ -852,8 +900,10 @@ function playerBox(s: GameState, p: Player, current: boolean, own = false, place
   ].join('');
   const wounds = [...p.deck, ...p.hand, ...p.discard].filter((id) => id === 'wound').length;
   const tactic = p.tactic ? TACTICS[s.time].find((t) => t.number === p.tactic) : null;
-  return `<div class="player${current ? ' cur' : ''}"><div class="phead"><span data-key="portrait-${p.id}" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, heroColor(p.hero, p.id), 46)}</span>
-    <div class="pname">${place ? `<span class="chip order" data-key="order-${p.id}" data-state="${esc(place.place)}" ${tip(`<b class="ttitle">${esc(cap(place.place))}</b>${line(kw(place.about))}`)}>${esc(place.place)}</span> ` : ''}<b class="hname" style="--hero:${heroColor(p.hero, p.id)}">${esc(p.name)}</b> <span class="dim">${whoPlays(p)}</span>${tactic ? `<span class="chip tac" data-key="tac-${p.id}" data-state="${tactic.number}" ${tip(`${tacticPicture(tactic.name) ? pictureSvg(tacticPicture(tactic.name)!, 240, 136, 'scene') : ''}<b class="ttitle">Tactic ${tactic.number}: ${esc(tactic.name)}</b>${line(kw(tactic.effect))}`)}>${tactic.number} ${esc(tactic.name)}</span>` : ''}
+  // The hero whose turn it is (or who is choosing a tactic) stands out in their own colour, with a word on why.
+  const now = current ? (s.phase === 'tactics' ? 'Choosing a tactic' : 'Playing now') : '';
+  return `<div class="player${current ? ' cur' : ''}" data-key="player-${p.id}" style="--hero:${heroColor(p.hero, p.id)}">${now ? `<span class="nowtag">${now}</span>` : ''}<div class="phead"><span data-key="portrait-${p.id}" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, heroColor(p.hero, p.id), 46)}</span>
+    <div class="pname">${place ? `<span class="chip order" data-key="order-${p.id}" data-state="${esc(place.place)}" ${tip(`<b class="ttitle">${esc(cap(place.place))}</b>${line(kw(place.about))}`)}>${esc(place.place)}</span> ` : ''}<b class="hname" style="--hero:${heroColor(p.hero, p.id)}">${esc(p.name)}</b> <span class="dim">${whoPlays(p)}</span>${tactic ? `<span class="chip tac" data-key="tac-${p.id}" data-state="${tactic.number}" ${tip(`${tacticPicture(tactic.name) ? bandSvg(tacticPicture(tactic.name)!, 480 / 272, 0.5) : ''}<b class="ttitle">Tactic ${tactic.number}: ${esc(tactic.name)}</b>${line(kw(tactic.effect))}`)}>${tactic.number} ${esc(tactic.name)}</span>` : ''}
     <div class="bar">${chip('fame', `${p.fame}${nextLevelAt(p) === null ? '' : `/${nextLevelAt(p)}`}`, '', '', `${w('fame', p.fame)} ${tip(levelTip(p))}`)}${chip('level', `Lv ${p.level}`, '', '', `${w('level', p.level)} ${tip(levelTip(p))}`)}${chip('reputation', `${p.reputation > 0 ? '+' : ''}${p.reputation}`, 'reputation', '', w('rep', p.reputation))}${chip('block', `${p.armor}`, 'armor', '', w('armor', p.armor))}${pileChips(p, own, w)}${wounds ? chip('wound', `${wounds}`, 'wound', 'bad', w('wounds', wounds, 'bad')) : ''}${chip('unit', `${p.units.length}/${commandTokens(p) + (p.skills.some((k) => k.id === 'norowas-bonds-of-loyalty') ? 1 : 0)}`, 'command', '', w('units', p.units.length))}</div></div>
     <button class="rp" data-replay="${p.id}" ${record && !replay ? '' : 'disabled'} title="${record ? `Watch ${esc(p.name)}'s last turn again` : 'No finished turn to replay yet'}">▶ Replay</button></div>
     ${Object.values(p.crystals).some((n) => n > 0) ? `<div class="bar"><span class="lbl" style="margin-left:0" data-kw="crystal">Crystals</span> ${mana(p.crystals, 'crystal', `c${p.id}`)}</div>` : ''}${skills ? `<div class="bar">${skills}</div>` : ''}${lasting ? `<div class="bar">${lasting}</div>` : ''}${units ? `<div class="minis">${units}</div>` : ''}</div>`;
@@ -960,6 +1010,45 @@ function rewardView(s: GameState, p: Player, claims: Action[], legal: Action[]):
   return `<div class="lvlup"><span class="ask">${ask}</span><div class="rewardcards">${faces}</div>${none}</div>`;
 }
 
+// ---------------------------------------------------------------- "Your turn" (G19)
+
+/** The turn last announced, so each turn and each tactic choice is announced once. */
+let announced = '';
+
+/**
+ * When a turn or a tactic choice begins for a hero this screen plays, a banner across the map says so: "Your
+ * turn", or the hero's name when several people share the screen. It never takes a click, goes by itself after a
+ * moment or at any click, and stands still when animations are off. Never for AI heroes, rivals online, replays
+ * or the tutorial.
+ */
+function yourTurn(s: GameState, p: Player, shared: boolean): void {
+  const choosing = s.phase === 'tactics';
+  if (!choosing && (s.phase !== 'turns' || s.endOfTurn)) return;
+  const key = `${s.round}.${s.phase}.${s.turnIndex}.${p.id}`;
+  if (key === announced) return;
+  announced = key;
+  document.getElementById('yourturn')?.remove();
+  const who = shared ? `<span class="hname" style="--hero:${heroColor(p.hero, p.id)}">${esc(p.name)}</span>` : '';
+  const words = choosing ? (shared ? `${who}, choose your tactic` : 'Choose your tactic') : (shared ? `${who}'s turn` : 'Your turn');
+  const el = document.createElement('div');
+  el.id = 'yourturn';
+  el.className = `yourturn${animationsOn() ? '' : ' still'}`;
+  el.setAttribute('role', 'status');
+  el.style.pointerEvents = 'none';
+  el.style.setProperty('--hero', heroColor(p.hero, p.id));
+  el.innerHTML = `${heroPortrait(p.hero, heroColor(p.hero, p.id), 40)}<span>${words}</span>`;
+  const map = document.querySelector('.mapwrap')?.getBoundingClientRect();
+  if (map && map.width) { el.style.left = `${map.left + map.width / 2}px`; el.style.top = `${map.top + Math.min(120, map.height * 0.22)}px`; }
+  document.body.appendChild(el);
+  const gone = (): void => {
+    el.classList.add('out');
+    setTimeout(() => el.remove(), animationsOn() ? 260 : 0);
+    document.removeEventListener('pointerdown', gone, true);
+  };
+  document.addEventListener('pointerdown', gone, true);
+  setTimeout(gone, 1800);
+}
+
 function draw(): void {
   if (!game) return online ? renderLobby() : renderSetup();
   if (!replay) keepGame();
@@ -978,6 +1067,7 @@ function draw(): void {
     return;
   }
   if (mine) viewer = pid;
+  if (!replay && human && !tutorial) yourTurn(s, p, humans > 1);
   // In the tutorial a step that asks for an action offers only that action; a step that explains offers none.
   const step = tutorial && !replay ? TUTORIAL[tutorial.i] : null;
   const legal = human ? game.legal().filter((a) => !step || (step.want ? step.want(a, s) : false)) : [];
@@ -1029,7 +1119,7 @@ function draw(): void {
     }).join('');
     const colour = CARDS[id].color;
     const own = mode === 'strong' && colour ? `<span class="zinfo${acts.length ? '' : ' bad'}">${acts.length ? '' : 'No mana for this · '}${crystalSvg(colour, 11)} ${p.crystals[colour]} ${colour} crystal${p.crystals[colour] === 1 ? '' : 's'}</span>` : mode === 'strong' && !acts.length ? '<span class="zinfo bad">Not possible right now</span>' : '';
-    return `<div class="zone ${mode}${acts.length ? '' : ' none'}" data-zone="${n}"><span class="zlabel">${mode === 'basic' ? 'Basic' : 'Strong'}${chips && ways.size > 1 ? ': pay with' : ''}${acts.length && acts.every(fixedOf) ? LOCK : ''}</span>${own}${chips ? `<span class="chips">${chips}</span>` : ''}</div>`;
+    return `<div class="zone ${mode}${acts.length ? '' : ' none'}" data-zone="${n}" ${tip(halfTip(id, mode, acts.length > 0))}><span class="zlabel">${mode === 'basic' ? 'Basic' : 'Strong'}${chips && ways.size > 1 ? ': pay with' : ''}${acts.length && acts.every(fixedOf) ? LOCK : ''}</span>${own}${chips ? `<span class="chips">${chips}</span>` : ''}</div>`;
   };
   // Turning a card sideways: one click when there is a single use for it, a short menu on the card otherwise.
   const sideTab = (i: number): string => {
@@ -1043,9 +1133,11 @@ function draw(): void {
   };
   const hand = shown ? shown.hand.map((id, i) => {
     const usable = human && cardActs(i).length > 0;
-    const note = !human ? '' : usable ? 'Click the upper half for the basic effect, the lower half for the strong one, or the Sideways tab to turn the card for 1 point.' : id === 'wound' ? '' : 'Nothing to do with this card right now.';
+    const note = !human || usable || id === 'wound' ? '' : 'Nothing to do with this card right now.';
     const areas = usable && id !== 'wound' ? `${zone(i, id, 'basic')}${zone(i, id, 'strong')}${sideTab(i)}` : '';
-    return cardFace(id, { extra: areas, cls: `card${areas ? ' halves' : ''}${selectedCard === i ? ' sel' : ''}${sideMenu === i ? ' menu' : ''}${usable ? '' : ' dead'}`, attrs: `data-card="${i}" data-cardid="${id}" data-key="card-${i}" data-peek ${tip(cardFace(id, { cls: 'big', terms: true }) + (note ? `<div class="tipnote">${note}</div>` : ''))}` });
+    // G22: pointing at a card in hand lifts the card itself; there is no enlarged copy. Each half explains itself in
+    // full (the card in hand says it briefly); a card that cannot be played explains both halves at once.
+    return cardFace(id, { extra: areas, cls: `card${areas ? ' halves' : ''}${selectedCard === i ? ' sel' : ''}${sideMenu === i ? ' menu' : ''}${usable ? '' : ' dead'}`, attrs: `data-card="${i}" data-cardid="${id}" data-key="card-${i}"${areas ? '' : ` ${tip(wholeTip(id, note))}`}` });
   }).join('') : '';
   // Half a card was clicked: only that half's choices are offered, not every way to play the card.
   const selected = human && selectedCard !== null && selectedCard < p.hand.length ? cardActs(selectedCard).filter((a) => !selectedPart || a.mode === selectedPart) : [];
@@ -1118,13 +1210,13 @@ function draw(): void {
 
   app().innerHTML = `<div class="layout${replay ? ' replaying' : ''}">
     <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${extraOf(`time-${s.time}`) ? `<span class="chip ${s.time} painted" data-kw="${s.time}">${pictureSvg(extraOf(`time-${s.time}`)!, 20)}${s.time === 'day' ? 'Day' : 'Night'}</span>` : chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}<span class="source" data-kw="source">Source</span><span class="dice">${dice(s)}</span>${chip('map', `${s.tileStack.length} tiles left`, 'explore', '', watch('tiles', s.tileStack.length))}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn">${heroPortrait(p.hero, heroColor(p.hero, p.id), 26)} ${prompt}</span><button class="scorebtn" data-guide-open title="How to win: the score so far, what every point comes from, and what wins games">★ Score</button><button class="encbtn" data-enc-open="" title="Encyclopedia: every monster, site, Unit, card and Skill, to search and read (E)">📖 Encyclopedia</button>${visualsMenu()}<button id="anim" title="Turn the animations on or off">Animations: ${animationsOn() ? 'on' : 'off'}</button><button id="reload" title="Reload the page, for instance to get a newer version. The game carries on from where it is.">⟳ Reload</button>${online ? '' : `<button id="menu" title="${tutorial ? 'Leave the tutorial for the first screen.' : 'Back to the first screen. This game is kept, and can be continued from there.'}">Menu</button>`}</div>
-    <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}<div class="mapctl"><button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, legal)}${step ? coach() : ''}${shown && !replay ? pileView(shown) : (pileOpen = null, '')}</div>
-    <div class="tray">${tray}</div>${grips()}
+    <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}<div class="mapctl"><button data-turn="-1" title="Turn the map left by one side (double-click: back to the usual view)" aria-label="Turn the map left">⟲</button><button data-turn="1" title="Turn the map right by one side (double-click: back to the usual view)" aria-label="Turn the map right">⟳</button>${mapTurn ? `<button data-turn="0" class="turnback" title="Turn the map back to the usual view">${mapTurn <= 3 ? mapTurn * 60 : (mapTurn - 6) * 60}° ✕</button>` : ''}<button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, legal)}${step ? coach() : ''}${shown && !replay ? pileView(shown) : (pileOpen = null, '')}</div>
+    <div class="tray${s.time === 'night' ? ' night' : ''}">${tray}</div>${grips()}
     <div class="side">
       <div class="sidescroll">
       ${fold('log', replay ? 'This turn so far' : 'Log', `<div class="log">${steps.map((t) => namesIn(s, esc(t))).join('<br>')}</div>`, { box: true, sum: steps.length ? esc(steps[0]) : '' })}
       ${online && !replay ? onlineBox() : ''}
-      ${fold('heroes', 'Heroes', heroOrder(s).map((o) => playerBox(s, s.players[o.id], o.id === pid, o.id === shown?.id, o)).join(''), { box: true, sum: heroOrder(s).map((o) => `${esc(s.players[o.id].name)} ${s.players[o.id].fame}`).join(' · ') })}
+      ${fold('heroes', 'Heroes', heroOrder(s).map((o) => playerBox(s, s.players[o.id], o.id === pid, o.id === shown?.id, o)).join(''), { box: true, sum: heroOrder(s).map((o) => (o.id === pid ? `<b class="sumnow" style="--hero:${heroColor(s.players[o.id].hero, o.id)}">▶ ${esc(s.players[o.id].name)} ${s.players[o.id].fame}</b>` : `${esc(s.players[o.id].name)} ${s.players[o.id].fame}`)).join(' · ') })}
       <div class="box offers">${offers}</div>
       ${credit()}
       </div>
@@ -1135,7 +1227,7 @@ function draw(): void {
         ${combos.map((c) => setView(c.family, c.acts.map(leaf), ticks?.family === c.family ? ticks.chosen : [], s)).join('')}
         ${choosing ? `<div class="rewardnote"><span>${popHidden ? 'The choice is put away. Bring it back to choose; the turn cannot go on until you do.' : 'Make your choice in the window over the game.'}</span>${popHidden ? `<button class="primary" data-rewardshow>Choose ${esc(choiceName)}</button>` : ''}</div>` : tacticCards.length ? `<div class="tacticshead">${deckMark(`tactic-${s.time}`)}${s.time === 'day' ? 'Day' : 'Night'} tactics: the lowest number plays first</div><div class="tactics">${tacticCards.join('')}</div>${plain.length > tacticCards.length ? `<div class="actions">${tree(plain.filter((a) => a.type !== 'chooseTactic'), 'side')}</div>` : ''}` : plain.length ? `<div class="actions">${tree(plain, 'side')}</div>` : ''}
         ${rests.length ? `<div class="actions rest">${restRow()}</div>` : ''}
-        ${human && !tutorial ? `<div class="bar" style="margin-top:8px"><button id="undo" ${game.canUndo() ? '' : 'disabled'}>Undo</button><small class="dim">Click a glowing space to move; the dashed ones are further off and are walked to step by step. Click a bright dashed outline at the edge of the land to explore. Point at anything to see what it is. ${LOCK} marks what cannot be undone.</small></div>` : ''}
+        ${human && !tutorial ? `<div class="bar" style="margin-top:8px"><button id="undo" ${game.canUndo() ? '' : 'disabled'}>Undo</button><small class="dim">Click a card's upper half for its basic effect, its lower half for its strong one, or its Sideways tab for 1 point. Click a glowing space to move; the dashed ones are further off and are walked to step by step. Click a bright dashed outline at the edge of the land to explore. Point at anything to see what it is. ${LOCK} marks what cannot be undone.</small></div>` : ''}
         ${replay ? '<small class="dim">The turn plays back step by step. The game itself has not changed.</small>' : ''}
       </div>
       </div>
@@ -1157,6 +1249,7 @@ function draw(): void {
   app().querySelectorAll<HTMLElement>('[data-rewardshow]').forEach((el) => (el.onclick = () => { rewardHidden = null; render(null); }));
   app().querySelectorAll<HTMLElement>('[data-rewardundo]').forEach((el) => (el.onclick = () => document.getElementById('undo')?.click()));
   document.body.classList.toggle('rewardopen', choosing && !popHidden);
+  document.body.classList.toggle('still', !animationsOn());
   app().querySelectorAll<HTMLElement>('[data-closechoices]').forEach((el) => (el.onclick = () => { selectedCard = null; picks = null; render(); }));
   // Panels fold away and open at a click on their heading; nothing else on screen changes.
   app().querySelectorAll<HTMLElement>('.foldhead').forEach((el) => (el.onclick = () => {
@@ -1309,7 +1402,7 @@ function perform(a: Action, heard = false): number {
   caption = { pid, text };
   selectedCard = null;
   render(null);
-  const ms = play(snap, { prev: before, next: game.state, action: a, actor: pid, cardId, fromHand, colors: heroColors(game!.state.players) });
+  const ms = play(snap, { prev: before, next: game.state, action: a, actor: pid, cardId, fromHand, colors: heroColors(game!.state.players), ownTurn: (b: number) => control(b) === 'local' && !tutorial });
   // The next hero waits for the motion to finish; planning a turn would otherwise freeze it half way.
   scheduleAi(Math.max(350, ms));
   return ms;
@@ -1467,10 +1560,8 @@ function heroBlurb(hero: string): string {
 }
 
 /** Where the painted pictures come from; shown wherever they are. */
-const credit = (): string => (theme().set && theme().set !== 'wesnoth'
-  ? `<p class="credits">${esc(theme().name)} pictures made for this game. Any picture the set lacks is artwork from <a href="https://www.wesnoth.org" target="_blank" rel="noopener">The Battle for Wesnoth</a> by its contributors, under GPL v2+ / CC BY-SA 4.0. An unofficial fan project.</p>`
-  : theme().set
-  ? '<p class="credits">Painted artwork from <a href="https://www.wesnoth.org" target="_blank" rel="noopener">The Battle for Wesnoth</a> by its contributors, under GPL v2+ / CC BY-SA 4.0. An unofficial fan project.</p>'
+const credit = (): string => (theme().set
+  ? `<p class="credits">${esc(theme().name)} pictures made for this game; the map ground painted with Stable Diffusion XL. An unofficial fan project.</p>`
   : '<p class="credits">An unofficial fan project.</p>');
 
 /** The menu that changes the visuals. It can be used at any moment; nothing about the game changes. */

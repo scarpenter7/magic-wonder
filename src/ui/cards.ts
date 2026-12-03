@@ -1,7 +1,7 @@
 import { CARDS, ENEMY, SKILL, UNIT, UNITS, UNIT_ABILITIES, type PlayerUnit } from '../engine';
 import { crystalSvg, enemyToken, iconSvg } from './art';
 import { cardArt, unitArt } from './cardart';
-import { pictureSvg, skillPicture } from './painted';
+import { bandSvg, pictureSvg, skillPicture, wholeOf, wholeSvg } from './painted';
 import { GROUP_INFO, kw } from './glossary';
 import { bannerText, cap, effectText, esc } from './text';
 
@@ -86,7 +86,9 @@ export function enemyCard(id: string, live?: { armor: number; attack: { value: n
   const abilities = live ? live.abilities : def.abilities;
   const resists = live ? live.resists : def.resistances;
   const stat = (icon: string, label: string, value: string) => `<span class="stat">${iconSvg(icon, 15)}<b>${value}</b> ${label}</span>`;
-  return `<div class="ecard"><div class="ehead"><svg class="art" width="54" height="54" viewBox="-11 -11 22 22">${enemyToken(id, 10, true, false)}</svg><div><b class="ttitle">${esc(def.name)}</b><div class="tsub">${kw(GROUP_INFO[def.group])}</div></div></div>
+  // A set with the enemy's whole picture shows it across the head of the panel, and the token is not needed.
+  const whole = wholeOf(id);
+  return `<div class="ecard">${whole ? wholeSvg(whole, 'enemyscene') : ''}<div class="ehead">${whole ? '' : `<svg class="art" width="54" height="54" viewBox="-11 -11 22 22">${enemyToken(id, 10, true, false)}</svg>`}<div><b class="ttitle">${esc(def.name)}</b><div class="tsub">${kw(GROUP_INFO[def.group])}</div></div></div>
     <div class="stats">${stat('attack', 'Attack', attack ? `${ELEMENT_NAME[attack.element]}${attack.value}` : 'Summons')}${stat('block', 'Armor', String(live ? live.armor : def.armor))}${stat('special', 'Fame', String(def.fame))}</div>
     ${abilities.length ? `<div class="tline">Abilities: ${abilities.map((a) => kw(cap(a))).join(', ')}</div>` : ''}
     ${resists.length ? `<div class="tline">${kw('Resists')}: ${resists.map((r) => esc(cap(r === 'physical' ? 'physical' : r))).join(', ')}</div>` : ''}</div>`;
@@ -96,6 +98,6 @@ export function skillTip(id: string, flipped = false, note = ''): string {
   const def = SKILL[id];
   const when = id === 'norowas-bonds-of-loyalty' ? 'Always in effect' : def.frequency === 'turn' ? 'Once a turn' : def.frequency === 'round' ? 'Once a Round' : 'Flip to use';
   const painted = skillPicture(id);
-  return `${painted ? pictureSvg(painted, 84, 84, 'skillart') : ''}<b class="ttitle">${esc(def.name)}</b><div class="tsub">${esc(def.hero)}'s Skill · ${kw(when)}${flipped ? ' · used this Round' : ''}</div><div class="tline">${kw(def.effect)}</div>${note ? `<div class="tline">${kw(note)}</div>` : ''}`;
+  return `${painted ? bandSvg(painted, 1.8, 0.42, 'skillscene') : ''}<b class="ttitle">${esc(def.name)}</b><div class="tsub">${esc(def.hero)}'s Skill · ${kw(when)}${flipped ? ' · used this Round' : ''}</div><div class="tline">${kw(def.effect)}</div>${note ? `<div class="tline">${kw(note)}</div>` : ''}`;
 }
 

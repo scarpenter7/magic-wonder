@@ -7,7 +7,7 @@ import { crystalSvg, enemyToken, hexArt, inlineSvg, siteArt } from './art';
 import { cardArt, unitArt } from './cardart';
 import { cardFace, unitFace } from './cards';
 import { heroPortrait } from './figures';
-import { extraOf, pictureSvg, skillPicture, tacticPicture } from './painted';
+import { extraOf, pictureSvg, skillPicture, tacticPicture, wholeOf, wholeSvg } from './painted';
 import { CITY_INFO, GLOSSARY, SITE_INFO, TERRAIN_INFO, kw } from './glossary';
 import { cap, effectText, esc } from './text';
 
@@ -169,7 +169,8 @@ function monsterEntries(): Entry[] {
           ...(e.group === 'dungeon' ? [para('Also called up by summoners, such as Orc Summoners and Illusionists, to attack in their place.')] : []),
         ].join('');
         const abilities = [...e.abilities.map((a) => defn(a === 'summon' ? 'Summons' : cap(a), GLOSSARY[a]?.text ?? '')), ...(e.resistances.length ? [defn(`Resists ${e.resistances.join(', ')}`, GLOSSARY.resistance.text)] : [])].join('');
-        return `<div class="enc-hero">${tokenPic(e.id, 132)}</div>
+        const whole = wholeOf(e.id);
+        return `<div class="enc-hero${whole ? ' enc-whole' : ''}">${whole ? wholeSvg(whole) : tokenPic(e.id, 132)}</div>
           ${statBox([['Attack', esc(attack)], ['Armor', String(e.armor)], ['Fame', String(e.fame)], ['Tokens', String(e.copies)]])}
           ${section('Abilities', abilities)}
           ${section('How to beat it', beatIt(e))}

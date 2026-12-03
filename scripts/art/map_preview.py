@@ -15,7 +15,7 @@ Usage:  python3 scripts/art/map_preview.py [folder of your pictures] [out.html]
 
 From the folder it takes terrain-NAME.* (ground textures), site-NAME.* and prop-NAME.* (painted on a plain
 white backdrop; cutout.py removes it). Whatever is missing is a stand-in: ground made by this script, and the
-Wesnoth cut-outs already in the game. The page is drawn with the same SVG the game uses, so what works here
+Midjourney set's cut-outs already in the game. The page is drawn with the same SVG the game uses, so what works here
 will work there.
 """
 import base64, glob, io, json, os, re, sys
@@ -90,11 +90,11 @@ def own(folder, name):
     return None
 
 
-def wesnoth():
-    """The cut-outs already in the game (see CREDITS.md): name -> (data, width, height)."""
+def in_game():
+    """The cut-outs already in the game, from the Midjourney set: name -> (data, width, height), and its sites."""
     text = open(os.path.join(ROOT, 'src', 'ui', 'artdata.ts')).read()
-    art = {k: (d, int(w), int(h)) for k, d, w, h in re.findall(r'^  "(t-[^"]+)": \["([^"]+)", (\d+), (\d+)\]', text, re.M)}
-    sites = json.loads(re.search(r'"wesnoth": \{.*?sites: (\{.*?\}),', text, re.S).group(1))
+    art = {k: (d, float(w), float(h)) for k, d, w, h in re.findall(r'^  "(t-[^"]+)": \["([^"]+)", ([0-9.]+), ([0-9.]+)\]', text, re.M)}
+    sites = json.loads(re.search(r'"midjourney": \{.*?sites: (\{.*?\}),', text, re.S).group(1))
     return art, sites
 
 # ------------------------------------------------------------------ the page
@@ -105,7 +105,7 @@ hexagon = lambda x, y, k=1.0: ' '.join(f'{x + dx * k:.1f},{y + dy * k:.1f}' for 
 
 
 def build(folder):
-    art, wes_sites = wesnoth()
+    art, wes_sites = in_game()
     notes, ground = [], {}
     for t in ORDER:
         mine = own(folder, f'terrain-{t}')
@@ -121,7 +121,7 @@ def build(folder):
     defs = ''.join(f'<pattern id="g-{t}" patternUnits="userSpaceOnUse" width="180" height="180"><image href="{uri(ground[t], quality=86)}" width="180" height="180" preserveAspectRatio="none"/></pattern>' for t in ORDER)
 
     def standing(key_or_im, x, y):
-        """A cut-out on a space, with its shadow. Wesnoth pictures keep their own size; yours are fitted to the space."""
+        """A cut-out on a space, with its shadow. Pictures already in the game keep their own size; yours are fitted to the space."""
         if isinstance(key_or_im, str):
             d, pw, ph = art[key_or_im]; top = y - 60 if (pw, ph) == (72, 96) else y - ph / 2
             return f'<ellipse cx="{x}" cy="{y + 20}" rx="24" ry="7" fill="#000" opacity=".3" filter="url(#shade)"/><image href="{d}" x="{x - pw / 2}" y="{top}" width="{pw}" height="{ph}"/>'
@@ -163,7 +163,7 @@ def build(folder):
                '<feDisplacementMap in="SourceGraphic" in2="n" scale="14" xChannelSelector="R" yChannelSelector="G"/><feGaussianBlur stdDeviation="3.2"/></filter>'
                '<filter id="shade" x="-50%" y="-100%" width="200%" height="300%"><feGaussianBlur stdDeviation="2.4"/></filter>')
     real = sorted(n.split(':')[0] for n in notes)
-    used = f'Your pictures: {", ".join(real)}. Everything else is a stand-in.' if real else 'All stand-ins: the ground is made by the script, and the buildings and trees are the Wesnoth cut-outs already in the game.'
+    used = f'Your pictures: {", ".join(real)}. Everything else is a stand-in.' if real else 'All stand-ins: the ground is made by the script, and the buildings and trees are the Midjourney cut-outs already in the game.'
     svg = lambda inner: f'<svg {box} xmlns="http://www.w3.org/2000/svg"><defs>{defs}{filters}{masks}</defs><rect {area} fill="#211c16"/>{inner}</svg>'
     page = f'''<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Map test</title><style>
 body{{margin:0;padding:24px;background:#15120e;color:#e9e2d2;font:15px/1.45 system-ui,sans-serif}} h1{{font-size:20px;margin:0 0 4px}} p{{margin:0 0 16px;color:#b9b09c;max-width:980px}}

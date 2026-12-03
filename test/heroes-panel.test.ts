@@ -45,6 +45,23 @@ describe('the Heroes panel', () => {
     // The hero whose turn it is is marked.
     const now = g.state.players[currentPlayerId(g.state)!].name;
     expect(nameOf(heroes().find((el) => el.classList.contains('cur'))!)).toBe(now);
+    // G17: only that hero's panel is marked, with a word on why, and the folded summary says it too.
+    expect(heroes().filter((el) => el.classList.contains('cur'))).toHaveLength(1);
+    expect(document.querySelector('.player.cur .nowtag')!.textContent).toBe('Playing now');
+    expect(document.querySelector('[data-fold="heroes"] .sum .sumnow')!.textContent).toContain(now);
+    // The mark follows the turn as it passes.
+    // Play a card sideways, then end the turn.
+    g.act(g.legal().find((a) => a.type === 'playCard')!);
+    for (let i = 0; i < 20 && g.state.players[currentPlayerId(g.state)!].name === now; i++) {
+      const end = g.legal().find((a) => a.type === 'endTurn' || a.type === 'finishTurn');
+      g.act(end ?? g.legal()[0]);
+    }
+    const next = g.state.players[currentPlayerId(g.state)!].name;
+    expect(next).not.toBe(now);
+    document.body.innerHTML = '<div id="app"></div>';
+    vi.resetModules();
+    await show(g.state);
+    expect(heroes().filter((el) => el.classList.contains('cur')).map(nameOf)).toEqual([next]);
   });
 
   it('while tactics are chosen, lists those who have chosen by their tactics, then those still to choose', async () => {
@@ -57,6 +74,8 @@ describe('the Heroes panel', () => {
     const names = heroes().map(nameOf);
     expect(names).toEqual([first, second, third].map((id) => g.state.players[id].name));
     expect(heroes().map((el) => el.querySelector('.chip.order')!.textContent)).toEqual(['1st', 'choosing', 'chooses 2nd']);
+    expect(nameOf(heroes().find((el) => el.classList.contains('cur'))!)).toBe(g.state.players[second].name);
+    expect(document.querySelector('.player.cur .nowtag')!.textContent).toBe('Choosing a tactic');
   });
 
   it('shows each hero\'s hand, draw pile and discard pile, matching the game, and opens the piles of the hero on screen', async () => {

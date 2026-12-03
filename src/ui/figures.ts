@@ -165,9 +165,16 @@ const STRANGER: Look = { head: 'hood', headColor: '#555b66', body: '#555b66', cl
 export const heroLook = (hero: string): Look => HERO_LOOK[hero] ?? STRANGER;
 
 /** A hero's playing piece: a painted standee on a base in the player's colour (or the drawn figure, without a painting). */
+/** Whether a colour is pale enough that white drawn round it would not show. */
+export const light = (hex: string): boolean => {
+  const n = parseInt(hex.slice(1), 16);
+  return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 200;
+};
+
 export function heroPiece(hero: string, color: string, scale = 0.6): string {
   const p = portraitOf('hero', hero);
-  if (!p) return `<g filter="url(#soft)"><ellipse cy="1" rx="10.5" ry="4.2" fill="${color}" stroke="#fff" stroke-width="1.3"/><ellipse cy="1" rx="6.5" ry="2.2" fill="#000" opacity=".25"/><g transform="scale(${scale})">${figure(heroLook(hero))}</g></g>`;
+  // A light hero colour (Norowas's white) would melt into a white rim on the pale plains, so it gets a dark one (G18).
+  if (!p) return `<g filter="url(#soft)"><ellipse cy="1" rx="10.5" ry="4.2" fill="${color}" stroke="${light(color) ? '#2b2418' : '#fff'}" stroke-width="1.3"/><ellipse cy="1" rx="6.5" ry="2.2" fill="#000" opacity=".25"/><g transform="scale(${scale})">${figure(heroLook(hero))}</g></g>`;
   const f = faceOf('hero', hero);
   // A picture with a painted background cannot stand as a cut-out, so it becomes a medallion on a stem.
   if (isFlat(p) && f) return `<g filter="url(#soft)"><ellipse cy="1.5" rx="10" ry="4" fill="${color}" stroke="#fff" stroke-width="1"/><path d="M-1.6 1V-9h3.2V1Z" fill="${shade(color, 0.6)}"/><clipPath id="hm-${hero}"><circle cy="-22" r="13"/></clipPath><circle cy="-22" r="14.5" fill="${color}" stroke="#1b1410" stroke-width=".8"/><g clip-path="url(#hm-${hero})">${picture(f, -13, -35, 26, 26)}</g><circle cy="-22" r="13.6" fill="none" stroke="url(#g-rim)" stroke-width="1.8"/></g>`;

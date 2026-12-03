@@ -2,8 +2,8 @@
 
 Your own pictures become a new set of visuals in the game, selectable from the Visuals menu beside the built-in looks.
 Make a folder under `art/` (for example `art/midjourney/`; its name is what the menu shows), save each picture there under
-the file name given here, and run `python3 scripts/art/build_art.py <wesnoth images folder>` then `npm run build`.
-Pictures you have not made yet keep their Wesnoth art in that set, so you can go a few at a time.
+the file name given here, and run `python3 scripts/art/build_art.py` then `npm run build`.
+Pictures you have not made yet are drawn by the game as before, so you can go a few at a time.
 
 **Keeping one style.** Every prompt ends with the same style line. For a tighter match, make one picture you love first and
 pass it as a style reference on all the others (in Midjourney, `--sref` followed by its link).

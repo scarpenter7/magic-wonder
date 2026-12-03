@@ -2,20 +2,12 @@
 """
 Builds src/ui/artdata.ts: the painted artwork the game shows, embedded as web-sized images.
 
-The pictures come from The Battle for Wesnoth (https://www.wesnoth.org), whose artwork is free
-to reuse under GPL v2+ / CC BY-SA 4.0 (see CREDITS.md). This script picks one image for each hero,
-Unit, enemy, card, terrain and site, shrinks and crops it, and writes the lot into one module.
-
-Usage:  python3 scripts/art/build_art.py /path/to/wesnoth/data/core/images [/path/to/extra/terrain]
-The terrain folder may be flattened (grass__green.png) or the original tree (terrain/grass/green.png).
+Every folder under art/ that holds pictures (art/midjourney/, say; its name, or the words in its name.txt,
+appear in the game's Visuals menu) makes one set of visuals, beside the hand-drawn look the game draws itself.
+Put images in it named after what they show, and run:
 
         python3 scripts/art/build_art.py
-With no Wesnoth folder, the Wesnoth pictures already in src/ui/artdata.ts are kept exactly as they are and
-only the sets made from your own pictures are rebuilt. Use this after adding to a folder under art/.
 
-Your own pictures make further sets of visuals, selectable in the game beside this one. Make a folder
-under art/ (art/midjourney/, say; its name appears in the game's Visuals menu), put images in it named
-after what they show, and run this script again. Anything the folder lacks keeps its picture from here:
     hero-Arythea.png   enemy-prowlers.png     square; a figure from the waist up, head near the top
     card-rage.png      unit-peasants.png      wide (16:9); the whole picture is shown on the card
     terrain-plains-1.png (-2, -3 ... for variety)    square ground seen from above, whose edges meet when it repeats;
@@ -33,102 +25,29 @@ after what they show, and run this script again. Anything the folder lacks keeps
     screen-title.png  screen-map-day.png ...         wide (16:9): the backdrops behind the first screen, the map, a fight and the end
   Sites and props stand on the ground as cut-outs. Give them a see-through background, or paint them alone on plain
   white and the build lifts them off it (cutout.py; that needs numpy and scipy, and rembg if it is installed).
-PNG, JPG and WebP all work. docs/art-prompts.md lists every name.
+PNG, JPG and WebP all work. docs/art-prompts.md lists every name. A picture a set lacks is reported, and the game
+draws its own in its place.
 A hero's or enemy's round token shows the top middle of its picture. Where the face is elsewhere, name the spot in a
 faces.json in the folder: {"enemy-minotaur": [0.66, 0.42, 0.48]} is the centre across, the centre down, and the size,
-each as a part of the picture.
+each as a part of the picture. An enemy's whole picture is kept too, for its help panel.
+
+(The set painted from The Battle for Wesnoth's artwork was retired on 2026-12-02; its pictures are no longer built.)
 """
-import base64, colorsys, glob, io, json, math, os, random, re, sys
+
+import base64, glob, io, json, math, os, random, sys
 from PIL import Image, ImageDraw, ImageFilter
 
-ROOT = (sys.argv[1].rstrip('/') + '/') if len(sys.argv) > 1 else None
-FLAT = (sys.argv[2].rstrip('/') + '/') if len(sys.argv) > 2 else None
 OUT = os.path.join(os.path.dirname(__file__), '..', '..', 'src', 'ui', 'artdata.ts')
 ARTDIR = os.path.join(os.path.dirname(__file__), '..', '..', 'art')
 
-HEROES = {
-    'Arythea': 'humans/dark-adept+female', 'Tovak': 'humans/royal-guard', 'Goldyx': 'drakes/glider', 'Norowas': 'elves/high-lord',
-    'Wolfhawk': 'elves/ranger+female', 'Krang': 'orcs/ruler', 'Braevalar': 'elves/lord',
-}
-UNITS = {
-    'peasants': 'humans/peasant', 'foresters': 'humans/woodsman', 'herbalists': 'dunefolk/herbalist', 'utem-crossbowmen': 'humans/longbowman',
-    'utem-guardsmen': 'humans/spearman', 'utem-swordsmen': 'humans/swordsman', 'guardian-golems': 'trolls/troll', 'illusionists': 'humans/dark-adept',
-    'red-cape-monks': 'humans/mage-red', 'northern-monks': 'humans/mage-white', 'savage-monks': 'humans/outlaw', 'fire-golems': 'monsters/fire_guardian',
-    'ice-golems': 'monsters/yeti', 'fire-mages': 'humans/mage-red+female', 'ice-mages': 'humans/mage-silver+female', 'amotep-gunners': 'dwarves/dragonguard',
-    'amotep-freezers': 'merfolk/triton', 'catapults': 'dwarves/sentinel', 'altem-mages': 'humans/mage-arch+female', 'altem-guardians': 'humans/royal-warrior',
-}
-ENEMIES = {
-    'prowlers': 'orcs/grunt', 'diggers': 'goblins/spearman', 'cursed-hags': 'humans/necromancer+female', 'wolf-riders': 'goblins/wolf-rider',
-    'ironclads': 'orcs/warlord', 'orc-summoners': 'orcs/sovereign', 'crossbowmen': 'humans/bowman', 'guardsmen': 'humans/halberdier',
-    'swordsmen': 'humans/swordsman-2', 'golems': 'trolls/whelp', 'monks': 'humans/mage', 'illusionists': 'humans/necromancer',
-    'ice-mages': 'humans/mage-silver', 'ice-golems': 'monsters/yeti', 'fire-mages': 'humans/mage-red', 'fire-golems': 'monsters/fire_wraith_A',
-    'minotaur': 'monsters/ogre', 'gargoyle': 'monsters/bat-dread', 'medusa': 'nagas/naga-ophidian', 'crypt-worm': 'monsters/deep-tentacle',
-    'werewolf': 'wolves/wolf-dark', 'freezers': 'merfolk/hoplite', 'gunners': 'dwarves/thunderer', 'altem-guardsmen': 'humans/general',
-    'altem-mages': 'humans/mage-arch', 'swamp-dragon': 'monsters/wyvern', 'fire-dragon': 'monsters/fire-dragon', 'ice-dragon': 'monsters/sea-serpent',
-    'high-dragon': 'drakes/inferno',
-}
-CARDS = {
-    'march': 'humans/javelineer', 'stamina': 'humans/footpad', 'swiftness': 'elves/scout', 'rage': 'dwarves/ulfserker', 'determination': 'humans/heavy-infantry',
-    'tranquility': 'elves/druid', 'promise': 'elves/lady', 'threaten': 'humans/thug', 'crystallize': 'dwarves/runemaster', 'mana-draw': 'humans/mage-light',
-    'concentration': 'humans/mage-light+female', 'improvisation': 'humans/thief', 'battle-versatility': 'humans/assassin+female', 'cold-toughness': 'humans/iron-mauler',
-    'will-focus': 'drakes/hurricane', 'noble-manners': 'elves/captain', 'swift-reflexes': 'elves/marksman+female', 'tirelessness': 'humans/huntsman',
-    'savage-harvesting': 'goblins/pillager', 'ruthless-coercion': 'orcs/grunt-5', 'one-with-the-land': 'woses/wose', 'druidic-paths': 'elves/shaman',
-    'wound': 'undead/walking-corpse',
-    'fire-bolt': 'drakes/burner', 'blood-rage': 'trolls/troll-warrior', 'intimidate': 'undead/death-knight', 'blood-ritual': 'undead/ancient-lich', 'decompose': 'undead/ghoul',
-    'ice-bolt': 'merfolk/enchantress', 'ice-shield': 'merfolk/fighter', 'frost-bridge': 'merfolk/priestess', 'pure-magic': 'elves/sylph', 'steady-tempo': 'humans/sergeant',
-    'crystal-mastery': 'dwarves/lord', 'swift-bolt': 'elves/archer', 'agility': 'humans/duelist', 'song-of-wind': 'dunefolk/falconer', 'heroic-tale': 'humans/marshal',
-    'diplomacy': 'humans/master-at-arms', 'mana-storm': 'monsters/jinn', 'learning': 'humans/mage+female', 'crushing-bolt': 'trolls/troll-rocklobber',
-    'refreshing-walk': 'elves/ranger', 'path-finding': 'dwarves/explorer', 'regeneration': 'trolls/troll-hero', 'in-need': 'humans/mage-white+female', 'ambush': 'humans/assassin',
-    'fireball': 'drakes/flameheart', 'flame-wall': 'monsters/fire_guardian', 'burning-shield': 'drakes/clasher', 'demolish': 'dwarves/fighter-2', 'snowstorm': 'monsters/small-icemonax',
-    'mana-bolt': 'elves/sorceress', 'chill': 'undead/ghost', 'expose': 'elves/marksman', 'whirlwind': 'monsters/gryphon', 'tremor': 'monsters/mudcrawler', 'restoration': 'elves/shyde',
-    'horn-of-wrath': 'goblins/rouser-2',
-    'into-the-heat': 'humans/cavalier', 'maximal-effect': 'humans/lancer', 'magic-talent': 'undead/lich', 'training': 'humans/lieutenant',
-    'space-bending': 'undead/shadow', 'wings-of-wind': 'monsters/roc', 'call-to-arms': 'humans/marshal-2', 'underground-travel': 'dwarves/scout',
-    'meditation': 'saurians/augur',
-    'mana-meltdown': 'drakes/enforcer', 'mana-claim': 'merfolk/initiate', 'mind-read': 'undead/spectre', 'energy-flow': 'woses/ancient-wose',
-}
-# Artifacts are objects, not people: small painted icons, enlarged. A third value recolours the picture.
-OBJECTS = {
-    'ruby-ring': ('icons/jewelry_ring_prismatic', 0.0), 'sapphire-ring': ('icons/jewelry_ring_prismatic', 0.6), 'emerald-ring': ('icons/jewelry_ring_prismatic', 0.35),
-    'diamond-ring': ('icons/stone_ring', None), 'golden-grail': ('items/ornate1', None), 'endless-bag-of-gold': ('items/gold-coins-large', None),
-    'endless-gem-pouch': ('icons/bag', None), 'amulet-of-the-sun': ('icons/jewelry_necklace_amber', None), 'amulet-of-darkness': ('icons/ankh_necklace', None),
-    'banner-of-glory': ('flags/loyalist-flag-1', 0.12), 'banner-of-fear': ('flags/undead-flag-1', 0.76), 'banner-of-protection': ('flags/knalgan-flag-1', 0.6),
-    'banner-of-courage': ('flags/long-flag-1', 0.0), 'sword-of-justice': ('items/sword-holy', None), 'book-of-wisdom': ('items/book2', None),
-}
-# Where the face is, for portraits the automatic guess gets wrong: (centre x, centre y, size) as fractions of the picture.
-FACES = {
-    'drakes/glider': (0.72, 0.50, 0.42), 'orcs/ruler': (0.38, 0.38, 0.40), 'orcs/sovereign': (0.48, 0.52, 0.46), 'humans/halberdier': (0.38, 0.38, 0.38),
-    'dwarves/thunderer': (0.62, 0.32, 0.44), 'humans/mage-arch': (0.36, 0.34, 0.44), 'drakes/inferno': (0.42, 0.52, 0.48), 'humans/royal-guard': (0.52, 0.22, 0.42),
-}
-WHOLE = ('monsters/', 'wolves/', 'woses/')
-
-TERRAIN = {
-    'plains': ['grass/green', 'grass/green2', 'grass/green3', 'grass/green4', 'grass/green5', 'grass/green6'],
-    'hills': ['hills/regular', 'hills/regular2', 'hills/regular3'],
-    'forest': ['grass/green', 'grass/green3'],
-    'wasteland': ['flat/dirt-dark', 'flat/dirt-dark2', 'flat/dirt-dark3', 'flat/dirt-dark4'],
-    'desert': ['sand/desert', 'sand/desert2', 'sand/desert3', 'sand/desert4', 'sand/desert5'],
-    'swamp': ['swamp/water-tile'],
-    'lake': ['water/coast-tile'],
-    'mountain': ['mountains/basic-tile'],
-}
-# Pictures laid over a space: trees, rocks and the like for terrain, and one for each kind of site.
-OVERLAY = {
-    'forest': ['forest/pine', 'forest/pine2', 'forest/mixed-summer', 'forest/pine3', 'forest/mixed-summer2', 'forest/deciduous-summer'],
-    'wasteland': ['misc/rubble', 'embellishments/plants/desert-bones', 'misc/rubble2', 'embellishments/rocks'],
-    'desert': ['embellishments/plants/desert-plant', '', 'embellishments/plants/desert-plant2', ''],
-    'swamp': ['embellishments/water-lilies', 'embellishments/water-lilies-flower', ''],
-    'plains': ['', '', 'embellishments/flowers-mixed', ''],
-}
-SITES = {
-    'portal': 'scenery/summoning-center', 'village': 'terrain/village/human', 'village2': 'terrain/village/human2', 'village3': 'terrain/village/human3',
-    'monastery': 'scenery/temple1', 'monastery-burned': 'scenery/village-human-burned2', 'glade': 'terrain/forest/mushrooms', 'mine': 'scenery/mine-abandoned',
-    'keep': 'terrain/castle/castle-tile', 'mageTower': 'scenery/lighthouse', 'den': 'terrain/village/cave', 'spawningGrounds': 'scenery/nest-full',
-    'dungeon': 'scenery/dwarven-doors-closed', 'tomb': 'scenery/mausoleum01', 'ruins': 'scenery/temple-cracked3',
-    'city-red': 'terrain/castle/keep-tile', 'city-green': 'terrain/castle/elven/keep-tile', 'city-white': 'terrain/castle/snowy/keep-tile', 'city-blue': ('terrain/castle/keep-tile', 0.6),
-}
-
-# Cards the game cannot play yet. They have no Wesnoth picture; one of your own is taken in now, so it shows the day the card arrives.
+# The pictures a set can have, by name: each is looked for as <group>-<name> in the set's folder.
+HEROES = ['Arythea', 'Tovak', 'Goldyx', 'Norowas', 'Wolfhawk', 'Krang', 'Braevalar']
+UNITS = ['peasants', 'foresters', 'herbalists', 'utem-crossbowmen', 'utem-guardsmen', 'utem-swordsmen', 'guardian-golems', 'illusionists', 'red-cape-monks', 'northern-monks', 'savage-monks', 'fire-golems', 'ice-golems', 'fire-mages', 'ice-mages', 'amotep-gunners', 'amotep-freezers', 'catapults', 'altem-mages', 'altem-guardians']
+ENEMIES = ['prowlers', 'diggers', 'cursed-hags', 'wolf-riders', 'ironclads', 'orc-summoners', 'crossbowmen', 'guardsmen', 'swordsmen', 'golems', 'monks', 'illusionists', 'ice-mages', 'ice-golems', 'fire-mages', 'fire-golems', 'minotaur', 'gargoyle', 'medusa', 'crypt-worm', 'werewolf', 'freezers', 'gunners', 'altem-guardsmen', 'altem-mages', 'swamp-dragon', 'fire-dragon', 'ice-dragon', 'high-dragon']
+# Cards, and the Artifacts (objects) among them.
+CARDS = ['march', 'stamina', 'swiftness', 'rage', 'determination', 'tranquility', 'promise', 'threaten', 'crystallize', 'mana-draw', 'concentration', 'improvisation', 'battle-versatility', 'cold-toughness', 'will-focus', 'noble-manners', 'swift-reflexes', 'tirelessness', 'savage-harvesting', 'ruthless-coercion', 'one-with-the-land', 'druidic-paths', 'wound', 'fire-bolt', 'blood-rage', 'intimidate', 'blood-ritual', 'decompose', 'ice-bolt', 'ice-shield', 'frost-bridge', 'pure-magic', 'steady-tempo', 'crystal-mastery', 'swift-bolt', 'agility', 'song-of-wind', 'heroic-tale', 'diplomacy', 'mana-storm', 'learning', 'crushing-bolt', 'refreshing-walk', 'path-finding', 'regeneration', 'in-need', 'ambush', 'fireball', 'flame-wall', 'burning-shield', 'demolish', 'snowstorm', 'mana-bolt', 'chill', 'expose', 'whirlwind', 'tremor', 'restoration', 'horn-of-wrath', 'into-the-heat', 'maximal-effect', 'magic-talent', 'training', 'space-bending', 'wings-of-wind', 'call-to-arms', 'underground-travel', 'meditation', 'mana-meltdown', 'mana-claim', 'mind-read', 'energy-flow', 'ruby-ring', 'sapphire-ring', 'emerald-ring', 'diamond-ring', 'golden-grail', 'endless-bag-of-gold', 'endless-gem-pouch', 'amulet-of-the-sun', 'amulet-of-darkness', 'banner-of-glory', 'banner-of-fear', 'banner-of-protection', 'banner-of-courage', 'sword-of-justice', 'book-of-wisdom']
+TERRAINS = ['plains', 'hills', 'forest', 'wasteland', 'desert', 'swamp', 'lake', 'mountain']
+SITES = ['portal', 'village', 'village2', 'village3', 'monastery', 'monastery-burned', 'glade', 'mine', 'keep', 'mageTower', 'den', 'spawningGrounds', 'dungeon', 'tomb', 'ruins', 'city-red', 'city-green', 'city-white', 'city-blue']
 
 # Your own map pictures. A ground picture covers GROUND_SPAN map units each way before it repeats (a space is 72 across),
 # kept GROUND_PX pixels square. Sites and props are sized by their width in map units, none rising more than TALLEST,
@@ -151,6 +70,27 @@ SITE_HEIGHT = {'mageTower': 56}   # a thin tower is sized by its height, or it w
 EXTRA = {'mana': ('emblem', 88), 'shield': ('emblem', 120), 'time': ('emblem', 88), 'ruin': ('emblem', 120), 'token': ('emblem', 128),
          'tactic': ('wide', (480, 272)), 'scene': ('wide', (480, 272)), 'back': ('upright', (240, 340)),
          'tile': ('fog', 512), 'screen': ('screen', (1280, 718)), 'skill': ('square', (192, 192))}
+# Kinds drawn at the size above but stored with more pixels, for help panels and the encyclopedia on a 2x screen (G1).
+SHARP = {'tactic': (840, 476), 'scene': (840, 476), 'skill': (384, 384)}
+
+
+art = {}
+IMAGES = ('png', 'jpg', 'jpeg', 'webp')
+# Every picture is encoded as AVIF (see avif): about 40% smaller than WebP at the same look.
+OWN_AVIF = True
+
+def uri(im, quality=76, lossless=False):
+    if OWN_AVIF and not lossless: return avif(im, quality - 16)
+    buf = io.BytesIO()
+    im.save(buf, 'WEBP', quality=quality, lossless=lossless, method=6)
+    return 'data:image/webp;base64,' + base64.b64encode(buf.getvalue()).decode()
+
+
+def avif(im, quality=60):
+    """A map picture as AVIF: about 40% smaller than WebP at the same look, which is what lets the map stay sharp close up."""
+    buf = io.BytesIO()
+    im.save(buf, 'AVIF', quality=quality, speed=4)
+    return 'data:image/avif;base64,' + base64.b64encode(buf.getvalue()).decode()
 
 
 def lift(im, name):
@@ -195,81 +135,6 @@ def soft_edges(count=4):
         art[f'm-soft-{n}'] = ('data:image/png;base64,' + base64.b64encode(buf.getvalue()).decode(), 96, 96)
 
 
-def find(rel):
-    if ROOT is None: raise FileNotFoundError(f'{rel}: not among the pictures already built; run again with the Wesnoth images folder')
-    for ext in ('.webp', '.png'):
-        p = ROOT + rel + ext
-        if os.path.exists(p): return p
-    if FLAT and rel.startswith('terrain/'):
-        p = FLAT + rel[len('terrain/'):].replace('/', '__') + '.png'
-        if os.path.exists(p): return p
-    raise FileNotFoundError(rel)
-
-
-# Your own sets are encoded as AVIF throughout (see avif below); the Wesnoth set's small pixel-art pictures stay WebP.
-OWN_AVIF = False
-
-
-def uri(im, quality=76, lossless=False):
-    if OWN_AVIF and not lossless: return avif(im, quality - 16)
-    buf = io.BytesIO()
-    im.save(buf, 'WEBP', quality=quality, lossless=lossless, method=6)
-    return 'data:image/webp;base64,' + base64.b64encode(buf.getvalue()).decode()
-
-
-def avif(im, quality=60):
-    """A map picture as AVIF: about 40% smaller than WebP at the same look, which is what lets the map stay sharp close up."""
-    buf = io.BytesIO()
-    im.save(buf, 'AVIF', quality=quality, speed=4)
-    return 'data:image/avif;base64,' + base64.b64encode(buf.getvalue()).decode()
-
-
-def recolour(im, hue, green=False):
-    """Turn the strongly coloured parts of a picture to another hue, leaving greys alone. `green`: flags, whose cloth is green."""
-    im = im.convert('RGBA')
-    px = im.load()
-    for y in range(im.height):
-        for x in range(im.width):
-            r, g, b, a = px[x, y]
-            h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
-            if a and s > 0.3 and (h < 0.08 or h > 0.9 or (0.55 < h < 0.95) or (green and 0.2 < h < 0.45)):
-                r, g, b = colorsys.hsv_to_rgb(hue, min(1, s * 1.1), v)
-                px[x, y] = (int(r * 255), int(g * 255), int(b * 255), a)
-    return im
-
-
-def face_box(rel, im):
-    w, h = im.size
-    if rel in FACES:
-        cx, cy, s = FACES[rel]
-        side = s * w
-        return (cx * w - side / 2, cy * h - side / 2, cx * w + side / 2, cy * h + side / 2)
-    box = im.getchannel('A').getbbox() or (0, 0, w, h)
-    x0, y0, x1, y1 = box
-    if rel.startswith(WHOLE):
-        side = max(x1 - x0, y1 - y0)
-        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-        return (cx - side / 2, cy - side / 2, cx + side / 2, cy + side / 2)
-    # The head is near the top: centre on the weight of the upper rows.
-    band = im.getchannel('A').crop((x0, y0, x1, y0 + int((y1 - y0) * 0.26)))
-    cols = [sum(band.getpixel((x, y)) for y in range(0, band.height, 3)) for x in range(band.width)]
-    total = sum(cols) or 1
-    cx = x0 + sum(i * c for i, c in enumerate(cols)) / total
-    side = max(130, (y1 - y0) * 0.5)
-    top = y0 - side * 0.04
-    return (cx - side / 2, top, cx + side / 2, top + side)
-
-
-art = {}
-if ROOT is None:
-    # Keep every picture already built, except those of your own sets, which are made again below.
-    mine = tuple(f'{kind}-{d}-' for d in (os.listdir(ARTDIR) if os.path.isdir(ARTDIR) else []) if os.path.isdir(os.path.join(ARTDIR, d)) for kind in 'cpftgxb')
-    for k, d, w, h in re.findall(r'^  "([^"]+)": \["([^"]+)", (\d+), (\d+)\],$', open(OUT).read(), re.M):
-        if not k.startswith(mine): art[k] = (d, int(w), int(h))
-key = lambda rel: rel.replace('/', '-').replace('+', '_').replace('.', '_')
-IMAGES = ('png', 'jpg', 'jpeg', 'webp')
-
-
 def custom(folder, name):
     """A picture of your own for this name in the given folder, if there is one."""
     if not folder: return None
@@ -292,116 +157,77 @@ def opaque(im):
     return im.getchannel('A').getextrema()[0] > 200
 
 
-def space_shape(size=144):
-    src = io.BytesIO(base64.b64decode(art['t-grass-green'][0].split(',', 1)[1])) if ROOT is None else find('terrain/grass/green')
-    return Image.open(src).convert('RGBA').resize((size, size), Image.LANCZOS).getchannel('A')
-
-
-def portrait(rel, size=256):
-    k = 'p-' + key(rel)
-    if k not in art:
-        im = Image.open(find('portraits/' + rel)).convert('RGBA')
-        art[k] = (uri(im.resize((size, size), Image.LANCZOS)), size, size)
-    return key(rel)
-
-
-def face(rel):
-    k = 'f-' + key(rel)
-    if k not in art:
-        im = Image.open(find('portraits/' + rel)).convert('RGBA')
-        x0, y0, x1, y1 = (int(v) for v in face_box(rel, im))
-        # The box may reach past the picture's edge; pad with nothing rather than stretch.
-        pad = Image.new('RGBA', (x1 - x0, y1 - y0), (0, 0, 0, 0))
-        pad.paste(im.crop((max(0, x0), max(0, y0), min(im.width, x1), min(im.height, y1))), (max(0, -x0), max(0, -y0)))
-        art[k] = (uri(pad.resize((112, 112), Image.LANCZOS), 80), 112, 112)
-
-
-def tile(rel, hue=None):
-    k = 't-' + key(rel) + ('' if hue is None else '-h')
-    if k not in art:
-        im = Image.open(find(rel if rel.startswith(('scenery/', 'items/')) else 'terrain/' + rel if not rel.startswith('terrain/') else rel)).convert('RGBA')
-        if hue is not None: im = recolour(im, hue)
-        # Twice the size, smoothly: the originals are small and would otherwise show their pixels.
-        im = im.resize((im.width * 2, im.height * 2), Image.LANCZOS)
-        art[k] = (uri(im, 88), im.width // 2, im.height // 2)
-    return k
-
-
-for name, (rel, hue) in OBJECTS.items():
-    if 'o-' + name in art: continue
-    im = Image.open(find(rel)).convert('RGBA')
-    if hue is not None: im = recolour(im, hue, rel.startswith('flags/'))
-    box = im.getchannel('A').getbbox()
-    im = im.crop(box) if box else im
-    scale = 200 / max(im.size)
-    im = im.resize((max(1, round(im.width * scale)), max(1, round(im.height * scale))), Image.LANCZOS)
-    art['o-' + name] = (uri(im, 86), im.width, im.height)
-
 
 def make_set(folder):
-    """One set of visuals: the Wesnoth pictures, with those from a folder of your own (if given) in their place."""
+    """One set of visuals, from the pictures in a folder under art/. What it lacks is reported, and left to the game."""
     flat = []   # pictures with no see-through background: shown whole, not as a cut-out figure
-    spots_file = os.path.join(ARTDIR, folder, 'faces.json') if folder else ''
+    missing = []
+    spots_file = os.path.join(ARTDIR, folder, 'faces.json')
     spots = json.load(open(spots_file)) if os.path.exists(spots_file) else {}
     pic = {'hero': {}, 'unit': {}, 'enemy': {}, 'card': {}}
-    for group, table in (('hero', HEROES), ('unit', UNITS), ('enemy', ENEMIES), ('card', CARDS), ('card', {k: None for k in OBJECTS})):
-        for name, rel in table.items():
+    for group, table in (('hero', HEROES), ('unit', UNITS), ('enemy', ENEMIES), ('card', CARDS)):
+        for name in table:
             im = custom(folder, f'{group}-{name}')
-            if im is not None:
-                k = f'{folder}-{group}-{name}'
-                if group in ('card', 'unit'): art['c-' + k] = (uri(cover(im, 480, 272, 0.25), 80), 480, 272)
-                # The square picture is what stands on the map, and only a hero does; cards and Units show the wide one, enemies their token.
-                if group == 'hero':
-                    art['p-' + k] = (uri(cover(im, 320, 320, 0.1)), 320, 320)
-                    if opaque(im): flat.append('p-' + k)
-                if group in ('hero', 'enemy'):
-                    # The round token shows the face: by default the top middle of the picture, or the spot faces.json names.
-                    if f'{group}-{name}' in spots:
-                        cx, cy, part = spots[f'{group}-{name}']
-                        side = int(min(im.size) * part)
-                        x, y = int(cx * im.width - side / 2), int(cy * im.height - side / 2)
-                    else:
-                        side = int(min(im.size) * 0.5)
-                        x, y = (im.width - side) // 2, int(im.height * 0.06)
-                    art['f-' + k] = (uri(im.crop((x, y, x + side, y + side)).resize((112, 112), Image.LANCZOS), 80), 112, 112)
-                pic[group][name] = k
-            elif rel:
-                pic[group][name] = portrait(rel, 320 if group == 'hero' else 256)
-                if group in ('hero', 'enemy'): face(rel)
+            if im is None:
+                missing.append(f'{group}-{name}')
+                continue
+            k = f'{folder}-{group}-{name}'
+            # A card's picture is drawn 480 by 272 but stored at 840 by 476: sharp on a 2x screen with the hand at its largest (G1).
+            if group in ('card', 'unit'): art['c-' + k] = (avif(cover(im.convert('RGB'), 840, 476, 0.25), 50), 480, 272)
+            # The square picture is what stands on the map, and only a hero does; cards and Units show the wide one, enemies their token.
+            if group == 'hero':
+                art['p-' + k] = (uri(cover(im, 320, 320, 0.1)), 320, 320)
+                if opaque(im): flat.append('p-' + k)
+            if group == 'enemy':
+                # The whole picture, uncropped, for the enemy's help panel: sharp across a panel 320 pixels wide on a 2x screen.
+                whole = im.convert('RGB'); whole = whole.resize((800, round(whole.height * 800 / whole.width)), Image.LANCZOS)
+                art['e-' + k] = (avif(whole, 50), 640, round(whole.height * 640 / 800))
+            if group in ('hero', 'enemy'):
+                # The round token shows the face: by default the top middle of the picture, or the spot faces.json names.
+                if f'{group}-{name}' in spots:
+                    cx, cy, part = spots[f'{group}-{name}']
+                    side = int(min(im.size) * part)
+                    x, y = int(cx * im.width - side / 2), int(cy * im.height - side / 2)
+                else:
+                    side = int(min(im.size) * 0.5)
+                    x, y = (im.width - side) // 2, int(im.height * 0.06)
+                # Drawn 112 across, stored at 256: sharp on a 2x screen at the map's closest zoom (G1).
+                art['f-' + k] = (avif(im.crop((x, y, x + side, y + side)).resize((256, 256), Image.LANCZOS), 60), 112, 112)
+            pic[group][name] = k
 
-    own = lambda pattern: sorted(p for ext in IMAGES for p in glob.glob(os.path.join(ARTDIR, folder, f'{pattern}.{ext}'))) if folder else []
-    terrain, overlay, ground, stand = {}, {}, {}, []
-    for name, rels in TERRAIN.items():
-        terrain[name] = [tile(r) for r in rels]
-        if name in OVERLAY: overlay[name] = [tile(r) if r else '' for r in OVERLAY[name]]
+    own = lambda pattern: sorted(p for ext in IMAGES for p in glob.glob(os.path.join(ARTDIR, folder, f'{pattern}.{ext}')))
+    overlay, ground, stand = {}, {}, []
+    for name in TERRAINS:
         mine = own(f'terrain-{name}*')
-        if not mine: continue
-        # Your own ground repeats without a seam and runs on across spaces; several pictures of one terrain are mixed.
+        if not mine:
+            missing.append(f'terrain-{name}')
+            continue
+        # Ground repeats without a seam and runs on across spaces; several pictures of one terrain are mixed.
         ground[name] = []
         for path in mine:
             k = f'g-{folder}-{name}-{len(ground[name])}'
             art[k] = (avif(Image.open(path).convert('RGB').resize((GROUND_PX, GROUND_PX), Image.LANCZOS), 52), GROUND_SPAN, GROUND_SPAN)
             ground[name].append(k)
-        # What grows on your ground is yours too: the props you made for this terrain, or nothing.
-        overlay.pop(name, None)
+        # What grows on the ground: the props made for this terrain, or nothing.
         for path in own(f'prop-{name}*'):
             im = fitted(lift(Image.open(path).convert('RGBA'), os.path.basename(path)), PROP_WIDTH.get(name, 48))
             k = f't-{folder}-prop-{name}-{len(overlay.get(name, []))}'
             art[k] = (avif(im, 62), im.width / MAP_PX, im.height / MAP_PX)
             overlay.setdefault(name, []).append(k); stand.append(k)
 
-    sites = {name: tile(*v) if isinstance(v, tuple) else tile(v) for name, v in SITES.items()}
-    mine = set()
-    for name in list(sites):
+    sites = {}
+    for name in SITES:
         im = custom(folder, f'site-{name}')
-        if im is None: continue
+        if im is None:
+            if name not in ('village2', 'village3'): missing.append(f'site-{name}')
+            continue
         # A site stands on the ground as a cut-out, so the same village serves plains, swamp and desert alike.
         im = fitted(lift(im, f'site-{name}'), SITE_WIDTH.get(name, 60), SITE_HEIGHT.get(name, TALLEST))
         art[f't-{folder}-site-{name}'] = (avif(im, 66), im.width / MAP_PX, im.height / MAP_PX)
         sites[name] = f't-{folder}-site-{name}'
-        stand.append(sites[name]); mine.add(name)
+        stand.append(sites[name])
     for extra in ('village2', 'village3'):
-        if 'village' in mine and extra not in mine: sites[extra] = sites['village']
+        if 'village' in sites and extra not in sites: sites[extra] = sites['village']
     extra = {}
     for kind, (how, dims) in EXTRA.items():
         for path in own(f'{kind}-*'):
@@ -422,28 +248,36 @@ def make_set(folder):
                 art[k] = (avif(im.convert('RGB').resize((px, px), Image.LANCZOS), 52 if sharp else 50), GROUND_SPAN, GROUND_SPAN)
             else:
                 k = f'{"b" if how == "screen" else "x"}-{folder}-{name}'
-                art[k] = (uri(cover(im.convert('RGB'), *dims, 0.5), 72 if how == 'screen' else 78), *dims)
+                if name in ('screen-map-day', 'screen-map-night'):
+                    # These also lie unblurred behind the hand (G15), so they keep every pixel the picture has.
+                    art[k] = (avif(im.convert('RGB'), 66), im.width, im.height)
+                elif kind in SHARP:
+                    # Shown large in help panels and the encyclopedia: stored with more pixels than the size it is drawn at (G1).
+                    w, h = SHARP[kind]
+                    art[k] = (avif(cover(im.convert('RGB'), w, h, 0.5), 50), *dims)
+                else:
+                    art[k] = (uri(cover(im.convert('RGB'), *dims, 0.5), 72 if how == 'screen' else 78), *dims)
             extra[name] = k
-    if ground or any(k.startswith('tile-') for k in extra): soft_edges()
-    return {'pic': pic, 'terrain': terrain, 'overlay': overlay, 'sites': sites, 'flat': flat, 'ground': ground, 'stand': stand, 'extra': extra}
+    if missing: print(f'{folder}: no picture for', ', '.join(missing), '(the game draws its own there)')
+    return {'pic': pic, 'terrain': {}, 'overlay': overlay, 'sites': sites, 'flat': flat, 'ground': ground, 'stand': stand, 'extra': extra}
 
 
-# The Wesnoth set always; then one more for each folder under art/ that holds pictures.
-sets = {'wesnoth': dict(make_set(None), name='Painted (Wesnoth)')}
+# One set for each folder under art/ that holds pictures.
+soft_edges()
+sets = {}
 for folder in sorted(os.listdir(ARTDIR)) if os.path.isdir(ARTDIR) else []:
     full = os.path.join(ARTDIR, folder)
     if not os.path.isdir(full) or not any(f.lower().endswith(IMAGES) for f in os.listdir(full)): continue
     label = os.path.join(full, 'name.txt')
-    OWN_AVIF = True
     sets[folder] = dict(make_set(folder), name=open(label).read().strip() if os.path.exists(label) else folder.replace('-', ' ').title())
 
 js = lambda v: repr(v).replace("'", '"')
 with open(OUT, 'w') as f:
     f.write('// Generated by scripts/art/build_art.py. Do not edit by hand.\n')
-    f.write('// Artwork from The Battle for Wesnoth, GPL v2+ / CC BY-SA 4.0. See CREDITS.md.\n\n')
+    f.write('// Pictures made for this game (see CREDITS.md).\n\n')
     f.write('/** One set of visuals: which picture shows each thing. */\n')
-    f.write('export interface ArtSet {\n  name: string;\n  /** The picture for each hero, Unit, enemy and card. */\n  pic: Record<string, Record<string, string>>;\n')
-    f.write('  terrain: Record<string, string[]>;\n  overlay: Record<string, string[]>;\n  sites: Record<string, string>;\n')
+    f.write('export interface ArtSet {\n  name: string;\n  /** The picture for each hero, Unit, enemy and card: a key whose c-, p-, f- and e- pictures are its card, portrait, token face and whole picture. */\n  pic: Record<string, Record<string, string>>;\n')
+    f.write('  /** Plain terrain tiles (no longer built: every set paints its ground). */\n  terrain: Record<string, string[]>;\n  overlay: Record<string, string[]>;\n  sites: Record<string, string>;\n')
     f.write('  /** Pictures that fill their frame, with no see-through background. */\n  flat: string[];\n')
     f.write('  /** Terrains painted as one ground that repeats without a seam and runs on across spaces: its pictures. */\n  ground: Record<string, string[]>;\n')
     f.write('  /** Cut-out sites and props, which stand on the ground from their base. */\n  stand: string[];\n')

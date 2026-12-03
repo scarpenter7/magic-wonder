@@ -11,9 +11,18 @@ describe('hero colours', () => {
     expect([heroColor('Arythea', 2), heroColor('Tovak', 0), heroColor('Goldyx', 1)]).toEqual(['#d9432f', '#3b86d4', '#2f9f4a']);
   });
 
-  it('the other sets keep colouring by seat', () => {
+  it('the hand-drawn set gives each hero the same colour too', () => {
     setTheme('drawn');
-    expect(heroColor('Goldyx', 0)).toBe(heroColor('Arythea', 0));
-    expect(heroColor('Goldyx', 0)).not.toBe(heroColor('Goldyx', 1));
+    for (const hero of HEROES) for (let seat = 0; seat < 4; seat++) expect(heroColor(hero, seat)).toBe(HERO_HUE[hero]);
+    expect(heroColor('Goldyx', 0)).not.toBe(heroColor('Arythea', 0));
+  });
+
+  it('rims a pale hero colour in dark on the hand-drawn map, so Norowas\'s white base shows on the plains', async () => {
+    setTheme('drawn');
+    const { heroPiece, light } = await import('../src/ui/figures');
+    expect(light(HERO_HUE.Norowas)).toBe(true);
+    expect(HEROES.filter((h) => light(HERO_HUE[h]))).toEqual(['Norowas']);
+    expect(heroPiece('Norowas', HERO_HUE.Norowas)).toContain('stroke="#2b2418"');
+    expect(heroPiece('Tovak', HERO_HUE.Tovak)).toContain('stroke="#fff"');
   });
 });

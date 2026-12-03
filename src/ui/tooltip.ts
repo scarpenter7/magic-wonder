@@ -16,7 +16,7 @@ import { GLOSSARY, kw } from './glossary';
  * thing explained lies under it. A definition followed from a tip stacks on that tip, and the word it explains
  * stays lit while it is up. Without the map (the first screen, the encyclopedia) a tip sits beside its thing.
  *
- * A card marked `data-peek` (cards in hand and in a pile being looked through) is only magnified while the
+ * A card marked `data-peek` (a card in a pile being looked through, or offered as a reward) is only magnified while the
  * pointer is on it: the big card goes the moment the pointer leaves, and never stays.
  *
  * Elements marked `data-terms` have no tip of their own: their terms are highlighted where they are written.

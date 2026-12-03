@@ -222,9 +222,21 @@ button.scorebtn { white-space: nowrap; }
 /* The tutorial's coach moves to another corner of the map when it would cover what it points at */
 .coach.bl { top: auto; bottom: 10px; } .coach.tr { left: auto; right: 10px; } .coach.br { top: auto; bottom: 10px; left: auto; right: 10px; }
 
-/* ---- G5: in the Midjourney set each hero owns a colour, shown on their name wherever it is written */
-body[data-theme="midjourney"] .hname, body[data-theme="midjourney"] .player.cur .pname b.hname { color: var(--hero); text-shadow: 0 1px 2px #000c; }
-body[data-theme="midjourney"] .log .hname { font-weight: 700; }
+/* ---- G5, G18: each hero owns a colour, in every set, shown on their name wherever it is written */
+.hname, .player.cur .pname b.hname { color: var(--hero); text-shadow: 0 1px 2px #000c; }
+.log .hname { font-weight: 700; }
+
+/* ---- G17: the panel of the hero whose turn it is stands out in their colour */
+.player { position: relative; }
+.player.cur { margin: 2px -8px; padding: 8px 8px 9px !important; border: 1px solid var(--hero) !important; border-radius: 9px;
+  background: linear-gradient(color-mix(in srgb, var(--hero) 16%, transparent), color-mix(in srgb, var(--hero) 6%, transparent));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--hero) 35%, transparent), 0 0 16px color-mix(in srgb, var(--hero) 40%, transparent); }
+.player.cur + .player { border-top-color: transparent; }
+.nowtag { position: absolute; top: -8px; right: 10px; z-index: 1; font: 700 10.5px system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase;
+  padding: 1px 8px; border-radius: 999px; color: #10131a; background: var(--hero); box-shadow: 0 1px 4px #000a; }
+.foldhead .sum .sumnow { color: var(--hero); font-weight: 700; }
+@media (prefers-reduced-motion: no-preference) { .player.cur { animation: cur-in .35s ease-out; } }
+@keyframes cur-in { from { box-shadow: 0 0 0 1px var(--hero), 0 0 30px var(--hero); } }
 
 /* ---- G7: in the Midjourney set the picture in a help panel is centred */
 body[data-theme="midjourney"] svg.scene { margin-left: auto; margin-right: auto; }
@@ -297,3 +309,42 @@ body.rewardopen .coach { position: fixed; z-index: 43; left: 50%; top: 10px; tra
   body.resizing-hand, body.resizing-hand * { cursor: row-resize !important; }
 }
 @media (max-width: 900px) { .grip { display: none; } }
+
+/* ---- G19: "Your turn" across the map, when a turn or tactic choice begins for a hero this screen plays */
+.yourturn { position: fixed; left: 50%; top: 22%; z-index: 44; transform: translate(-50%, -50%); pointer-events: none; display: flex; align-items: center; gap: 14px;
+  padding: 10px 46px 10px 30px; font: 700 30px var(--serif, Georgia, serif); color: #fff6dc; white-space: nowrap; text-shadow: 0 2px 6px #000;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--hero) 55%, #0c0a08) 18%, color-mix(in srgb, var(--hero) 55%, #0c0a08) 82%, transparent);
+  border-block: 2px solid; border-image: linear-gradient(90deg, transparent, var(--hero) 22%, var(--hero) 78%, transparent) 1;
+  animation: yt-in .35s cubic-bezier(.2, .9, .3, 1.2) both; }
+.yourturn .hname { color: #fff6dc; }
+.yourturn.out { animation: yt-out .26s ease-in forwards; }
+.yourturn.still, .yourturn.still.out { animation: none; }
+@keyframes yt-in { from { opacity: 0; transform: translate(-50%, -50%) scaleX(.5); } }
+@keyframes yt-out { to { opacity: 0; transform: translate(-50%, -50%) translateY(-14px); } }
+@media (prefers-reduced-motion: reduce) { .yourturn, .yourturn.out { animation: none; } }
+
+/* ---- G20, G21: in the Midjourney set a help panel's picture runs edge to edge across its head, with the panel's
+   rounded corners; the text below keeps the panel's padding. Enemies show their whole picture there (cards.ts). */
+body[data-theme="midjourney"] .tipmain:has(> svg.scene:first-child), body[data-theme="midjourney"] .tipmain:has(> .ecard:first-child > svg.scene:first-child) { width: 320px; overflow: hidden; }
+body[data-theme="midjourney"] .tipmain > svg.scene:first-child,
+body[data-theme="midjourney"] .tipmain > .ecard:first-child > svg.scene:first-child {
+  display: block; width: calc(100% + 22px); max-width: none; height: auto; margin: -8px -11px 8px; border-radius: 5px 5px 0 0; box-shadow: none; border-bottom: 1px solid #8a6c38; }
+body[data-theme="midjourney"] .tipmain > .ecard:first-child > svg.scene:first-child { margin-bottom: 6px; }
+body[data-theme="midjourney"] .inspect > svg.scene:first-child, body[data-theme="midjourney"] .inspect > .ihead + svg.scene {
+  display: block; width: calc(100% + 20px); max-width: none; height: auto; margin: -8px -10px 6px; border-radius: 0; box-shadow: none; border-bottom: 1px solid #8a6c38; }
+svg.scene.band { aspect-ratio: auto; }
+
+/* ---- G15: in the Midjourney set the hand lies on the map's own scene, by day or by night, cropped to fill the panel at
+   any size it is dragged to. A shade darkest behind the line of numbers keeps the words readable; the cards are opaque. */
+body[data-theme="midjourney"].screens .tray {
+  background: linear-gradient(180deg, #120c06d0 0, #120c06a0 46px, #120c0640 62%, #120c0670 100%), var(--screen-map-day) center 58% / cover no-repeat, #1a120a; }
+body[data-theme="midjourney"].screens .tray.night {
+  background: linear-gradient(180deg, #080a18d0 0, #080a18a0 46px, #080a1838 62%, #080a1868 100%), var(--screen-map-night) center 58% / cover no-repeat, #0c0e1c; }
+
+/* ---- G22: pointing at a card in hand lifts the card itself, above its neighbours, without moving them. It grows from
+   the line between its halves, so the half under the pointer stays the half under the pointer. */
+.tray .hand .card { transform-origin: 50% var(--split, 58%); transition: transform .15s ease-out, box-shadow .15s ease-out; }
+.tray .hand .card:hover { transform: translateY(-4px) scale(1.08); z-index: 6; box-shadow: 0 12px 24px #000b, 0 0 0 1px #0006; }
+.tray .hand .card.sel:hover { transform: translateY(-12px) scale(1.08); box-shadow: 0 0 0 3px var(--accent), 0 12px 24px #000b; }
+body.still .tray .hand .card { transition: none; }
+@media (prefers-reduced-motion: reduce) { .tray .hand .card { transition: none; } }
