@@ -9,19 +9,11 @@ const centres = (): string[] => [...document.querySelectorAll('#map polygon.hex'
   const pts = p.getAttribute('points')!.split(' ').map((xy) => xy.split(',').map(Number));
   return [pts.reduce((a, b) => a + b[0], 0) / pts.length, pts.reduce((a, b) => a + b[1], 0) / pts.length];
 }).map(([x, y]) => `${Math.round(x)},${Math.round(y)}`).sort();
-/**
- * The same centres with every space moved one hex side round the map's origin, `steps` times (negative: the other
- * way). Each layout places a space at q·u + r·v; turning moves (q, r) to (-r, q + r). On the drawn map, whose spaces
- * are regular, that is a turn of 60 degrees on screen; the painted map's spaces are wider than tall, so there the
- * land turns by one hex side but not by exactly 60 degrees.
- */
-const BASIS: Record<string, [[number, number], [number, number]]> = { drawn: [[34 * Math.sqrt(3), 0], [17 * Math.sqrt(3), 51]], midjourney: [[0, 72], [-54, 36]] };
-const turnedBy = (list: string[], steps: number, set: string): string[] => list.map((c) => {
-  const [[ux, uy], [vx, vy]] = BASIS[set];
-  const [x, y] = c.split(',').map(Number); const det = ux * vy - vx * uy;
-  let q = (x * vy - vx * y) / det, r = (ux * y - x * uy) / det;
-  for (let i = 0; i < ((steps % 6) + 6) % 6; i++) [q, r] = [-r, q + r];
-  return `${Math.round(ux * q + vx * r)},${Math.round(uy * q + vy * r)}`;
+/** The same centres turned about the map's origin by `steps` sixths of a turn, clockwise on screen. Every set's spaces
+ * are regular hexagons (G24), so one hex side is exactly 60 degrees. */
+const turnedBy = (list: string[], steps: number, _set?: string): string[] => list.map((c) => {
+  const [x, y] = c.split(',').map(Number); const a = steps * Math.PI / 3;
+  return `${Math.round(x * Math.cos(a) - y * Math.sin(a))},${Math.round(x * Math.sin(a) + y * Math.cos(a))}`;
 });
 const near = (a: string[], b: string[]) => a.length === b.length && a.every((c) => { const [x, y] = c.split(',').map(Number); return b.some((d) => { const [u, v] = d.split(',').map(Number); return Math.abs(x - u) <= 1.5 && Math.abs(y - v) <= 1.5; }); });
 
@@ -44,9 +36,17 @@ describe('turning the map', () => {
         click(next);
       }
       const start = centres();
+      // Every space is a regular hexagon (G24): its six corners as far from its centre as its sides are long.
+      for (const poly of [...document.querySelectorAll('#map polygon.hex')].slice(0, 5)) {
+        const pts = poly.getAttribute('points')!.split(' ').map((xy) => xy.split(',').map(Number));
+        const cx = pts.reduce((a, p) => a + p[0], 0) / 6, cy = pts.reduce((a, p) => a + p[1], 0) / 6;
+        const radii = pts.map(([x, y]) => Math.hypot(x - cx, y - cy));
+        const sides = pts.map(([x, y], i) => Math.hypot(x - pts[(i + 1) % 6][0], y - pts[(i + 1) % 6][1]));
+        for (const v of [...radii, ...sides]) expect(v).toBeCloseTo(radii[0], 0);
+      }
       const turn = (way: string) => click(document.querySelector(`[data-turn="${way}"]`));
 
-      // One step right and every space has gone one hex side round the map's centre, clockwise.
+      // One step right and every space has gone exactly 60 degrees round the map's centre, clockwise.
       turn('1');
       expect(near(centres(), turnedBy(start, 1, set))).toBe(true);
       expect(localStorage.getItem('mw-map-turn')).not.toBe('0');

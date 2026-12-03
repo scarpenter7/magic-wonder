@@ -68,7 +68,7 @@ const pick = (q: number, r: number, n: number, salt = 0): number => (((q * 73856
  */
 const LAYERS = ['lake', 'swamp', 'plains', 'desert', 'wasteland', 'hills', 'forest', 'mountain'];
 const SOFT = Object.keys(ART).filter((k) => k.startsWith('m-soft-')).length;
-/** How far a patch of seamless ground reaches from the centre of its space (which is 36). */
+/** How far a patch of seamless ground reaches from the centre of its space (36 to a corner). */
 const REACH = 48;
 const groundOf = (terrain: string, q: number, r: number): [string, number] | null => {
   const list = artSet()?.ground?.[terrain];
@@ -123,20 +123,22 @@ export const fogPatch = (name: string, q: number, r: number, x: number, y: numbe
   return key ? patch(key, q, r, x, y, shade) : '';
 };
 
+/** The outline of a painted map space: a regular flat-topped hexagon, 72 units across and 62.4 tall (G24). */
+const SPACE = '36,0 18,31.18 -18,31.18 -36,0 -18,-31.18 18,-31.18';
 /** The ground of one space on its own: one of the painted tiles for its terrain, 72 units across. */
 export function groundArt(terrain: string, q: number, r: number): string {
   const set = artSet()!;
   const own = groundOf(terrain, q, r);
-  if (own) return `<polygon points="36,0 18,36 -18,36 -36,0 -18,-36 18,-36" fill="url(#gp-${own[0]})"/>`;
+  if (own) return `<polygon points="${SPACE}" fill="url(#gp-${own[0]})"/>`;
   // A set without painted ground for this terrain (none today) borrows plains', or leaves the space to its fill.
   const tiles = set.terrain[terrain] ?? set.terrain.plains ?? [];
   if (tiles.length) return picture(tiles[pick(q, r, tiles.length)], -36, -36, 72, 72);
   const plain = groundOf('plains', q, r);
-  return plain ? `<polygon points="36,0 18,36 -18,36 -36,0 -18,-36 18,-36" fill="url(#gp-${plain[0]})"/>` : '';
+  return plain ? `<polygon points="${SPACE}" fill="url(#gp-${plain[0]})"/>` : '';
 }
 
-/** Where the foot of a cut-out rests, below the centre of its space. */
-const FOOT = 27;
+/** Where the foot of a cut-out rests, below the centre of its space: three quarters of the way to its bottom side. */
+const FOOT = 23;
 /** A cut-out of the set's own, which stands from its foot. */
 const stands = (key: string): boolean => !!artSet()?.stand?.includes(key);
 const onFoot = (key: string, dx = 0, dy = 0, scale = 1, extra = ''): string => {

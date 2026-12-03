@@ -11,6 +11,8 @@
  * screens, where the panels stack, have no borders to drag.
  */
 
+import { textScale } from './textsize';
+
 const KEEP = 'mw-layout';
 const SIDE_DEFAULT = 420;
 const SIDE_MIN = 340;
@@ -30,7 +32,8 @@ const save = (): void => { try { localStorage.setItem(KEEP, JSON.stringify(sizes
 export const handScale = (): number => sizes.hand;
 export const sideWidth = (): number => sizes.side;
 
-const sideMax = (): number => Math.max(SIDE_MIN, Math.min(760, window.innerWidth - MAP_MIN_W - 24));
+// The side column is kept in units of the usual text size, so a larger text size widens it with its panels (G23).
+const sideMax = (): number => Math.max(SIDE_MIN, Math.min(760, (window.innerWidth - MAP_MIN_W - 24) / textScale()));
 
 /** The two borders, drawn as part of the layout. */
 export const grips = (): string =>
@@ -41,11 +44,19 @@ export const grips = (): string =>
 export function applySizes(): void {
   if (typeof document === 'undefined') return;
   sizes.side = Math.round(Math.min(sideMax(), Math.max(SIDE_MIN, sizes.side)));
-  document.body.style.setProperty('--side-w', `${sizes.side}px`);
+  document.body.style.setProperty('--side-w', `${Math.round(sizes.side * textScale())}px`);
   document.body.style.setProperty('--hand-scale', String(sizes.hand));
   fitHand();
 }
 
+/**
+ * How far the hand is too tall: past half the screen, or leaving the map less than its least height. The map's room is
+ * measured up to where the hand begins, since the map keeps a least height of its own and would run under the hand.
+ */
+const overBy = (tray: HTMLElement, map: HTMLElement): number => {
+  const t = tray.getBoundingClientRect(), m = map.getBoundingClientRect();
+  return Math.max(t.height - window.innerHeight * HAND_MAX_SHARE, MAP_MIN_H - (t.top - 8 - m.top));
+};
 /** The largest the cards may be: the hand within half the screen, and the map no shorter than its least. */
 function fitHand(): void {
   const tray = document.querySelector<HTMLElement>('.tray');
@@ -53,12 +64,24 @@ function fitHand(): void {
   const map = document.querySelector<HTMLElement>('.mapwrap');
   if (!tray || !hand || !map || window.innerWidth <= 900) return;
   for (let k = 0; k < 8 && sizes.hand > 1; k++) {
-    const over = Math.max(tray.offsetHeight - window.innerHeight * HAND_MAX_SHARE, MAP_MIN_H - map.offsetHeight);
+    const over = overBy(tray, map);
     if (over <= 1) break;
     // How tall the hand is for each step of scale (its box on screen already counts the scale).
     const per = hand.getBoundingClientRect().height / sizes.hand;
     sizes.hand = Math.max(1, Math.round((sizes.hand - over / Math.max(per, 1) - 0.005) * 100) / 100);
     document.body.style.setProperty('--hand-scale', String(sizes.hand));
+  }
+  // With a large text size the cards grow with their text (G23); where the screen is too short for that, they give
+  // back some of it, never below their usual size, so the map keeps its least height. This is not remembered.
+  let fit = 1;
+  document.body.style.setProperty('--hand-fit', '1');
+  for (let k = 0; k < 8 && sizes.hand <= 1 && textScale() * fit > 1; k++) {
+    const over = overBy(tray, map);
+    if (over <= 1) break;
+    const zoom = textScale() * fit;
+    const per = hand.getBoundingClientRect().height / zoom;
+    fit = Math.max(1, zoom - over / Math.max(per, 1) - 0.005) / textScale();
+    document.body.style.setProperty('--hand-fit', fit.toFixed(3));
   }
 }
 
@@ -81,7 +104,7 @@ if (typeof document !== 'undefined') {
     if (!drag) return;
     if (!drag.moved && Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) < 3) return;
     drag.moved = true;
-    if (drag.kind === 'side') sizes.side = drag.side + (drag.x - e.clientX);
+    if (drag.kind === 'side') sizes.side = drag.side + (drag.x - e.clientX) / textScale();
     else sizes.hand = Math.max(1, Math.round((drag.hand + (drag.y - e.clientY) / Math.max(drag.per, 1)) * 100) / 100);
     applySizes();
   });
