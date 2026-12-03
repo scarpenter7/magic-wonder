@@ -925,6 +925,45 @@ function rewardView(s: GameState, p: Player, claims: Action[], legal: Action[]):
   return `<div class="lvlup"><span class="ask">${ask}</span><div class="rewardcards">${faces}</div>${none}</div>`;
 }
 
+// ---------------------------------------------------------------- "Your turn" (G19)
+
+/** The turn last announced, so each turn and each tactic choice is announced once. */
+let announced = '';
+
+/**
+ * When a turn or a tactic choice begins for a hero this screen plays, a banner across the map says so: "Your
+ * turn", or the hero's name when several people share the screen. It never takes a click, goes by itself after a
+ * moment or at any click, and stands still when animations are off. Never for AI heroes, rivals online, replays
+ * or the tutorial.
+ */
+function yourTurn(s: GameState, p: Player, shared: boolean): void {
+  const choosing = s.phase === 'tactics';
+  if (!choosing && (s.phase !== 'turns' || s.endOfTurn)) return;
+  const key = `${s.round}.${s.phase}.${s.turnIndex}.${p.id}`;
+  if (key === announced) return;
+  announced = key;
+  document.getElementById('yourturn')?.remove();
+  const who = shared ? `<span class="hname" style="--hero:${heroColor(p.hero, p.id)}">${esc(p.name)}</span>` : '';
+  const words = choosing ? (shared ? `${who}, choose your tactic` : 'Choose your tactic') : (shared ? `${who}'s turn` : 'Your turn');
+  const el = document.createElement('div');
+  el.id = 'yourturn';
+  el.className = `yourturn${animationsOn() ? '' : ' still'}`;
+  el.setAttribute('role', 'status');
+  el.style.pointerEvents = 'none';
+  el.style.setProperty('--hero', heroColor(p.hero, p.id));
+  el.innerHTML = `${heroPortrait(p.hero, heroColor(p.hero, p.id), 40)}<span>${words}</span>`;
+  const map = document.querySelector('.mapwrap')?.getBoundingClientRect();
+  if (map && map.width) { el.style.left = `${map.left + map.width / 2}px`; el.style.top = `${map.top + Math.min(120, map.height * 0.22)}px`; }
+  document.body.appendChild(el);
+  const gone = (): void => {
+    el.classList.add('out');
+    setTimeout(() => el.remove(), animationsOn() ? 260 : 0);
+    document.removeEventListener('pointerdown', gone, true);
+  };
+  document.addEventListener('pointerdown', gone, true);
+  setTimeout(gone, 1800);
+}
+
 function draw(): void {
   if (!game) return online ? renderLobby() : renderSetup();
   if (!replay) keepGame();
@@ -943,6 +982,7 @@ function draw(): void {
     return;
   }
   if (mine) viewer = pid;
+  if (!replay && human && !tutorial) yourTurn(s, p, humans > 1);
   // In the tutorial a step that asks for an action offers only that action; a step that explains offers none.
   const step = tutorial && !replay ? TUTORIAL[tutorial.i] : null;
   const legal = human ? game.legal().filter((a) => !step || (step.want ? step.want(a, s) : false)) : [];
@@ -1274,7 +1314,7 @@ function perform(a: Action, heard = false): number {
   caption = { pid, text };
   selectedCard = null;
   render(null);
-  const ms = play(snap, { prev: before, next: game.state, action: a, actor: pid, cardId, fromHand, colors: heroColors(game!.state.players) });
+  const ms = play(snap, { prev: before, next: game.state, action: a, actor: pid, cardId, fromHand, colors: heroColors(game!.state.players), ownTurn: (b: number) => control(b) === 'local' && !tutorial });
   // The next hero waits for the motion to finish; planning a turn would otherwise freeze it half way.
   scheduleAi(Math.max(350, ms));
   return ms;

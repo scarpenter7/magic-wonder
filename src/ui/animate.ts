@@ -39,6 +39,8 @@ export interface Step {
   replay?: boolean;
   /** A step taken back: things go back where they were, without the fanfare. */
   undo?: boolean;
+  /** Whether a hero's turn is announced by the screen itself ("Your turn", main.ts): then no ribbon here. */
+  ownTurn?: (pid: number) => boolean;
 }
 
 let enabled = true;
@@ -603,7 +605,7 @@ export function play(before: Snapshot, step: Step): number {
     if (b !== null && (a !== b || action.type === 'endTurn' || action.type === 'finishTurn')) {
       const p = next.players[b];
       const wait = total > 600 ? 500 : 0;
-      lasts(banner(`${heroPortrait(p.hero, step.colors[b], 34)} ${p.name}'s turn`, 'turn', 650, wait));
+      if (!step.ownTurn?.(b)) lasts(banner(`${heroPortrait(p.hero, step.colors[b], 34)} ${p.name}'s turn`, 'turn', 650, wait));
       // The hero whose turn it is gives a hop, so the eye finds them.
       const piece = document.querySelector(`#map [data-key="hero-${b}"] .in`);
       if (piece) run(piece, [{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(-9px) scale(1.12, .92)', offset: 0.3 }, { transform: 'translateY(0) scale(.94, 1.08)', offset: 0.6 }, { transform: 'translateY(-3px) scale(1)', offset: 0.8 }, { transform: 'translateY(0) scale(1)' }], 600, wait + 300, 'ease-out');

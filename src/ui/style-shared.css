@@ -309,3 +309,16 @@ body.rewardopen .coach { position: fixed; z-index: 43; left: 50%; top: 10px; tra
   body.resizing-hand, body.resizing-hand * { cursor: row-resize !important; }
 }
 @media (max-width: 900px) { .grip { display: none; } }
+
+/* ---- G19: "Your turn" across the map, when a turn or tactic choice begins for a hero this screen plays */
+.yourturn { position: fixed; left: 50%; top: 22%; z-index: 44; transform: translate(-50%, -50%); pointer-events: none; display: flex; align-items: center; gap: 14px;
+  padding: 10px 46px 10px 30px; font: 700 30px var(--serif, Georgia, serif); color: #fff6dc; white-space: nowrap; text-shadow: 0 2px 6px #000;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--hero) 55%, #0c0a08) 18%, color-mix(in srgb, var(--hero) 55%, #0c0a08) 82%, transparent);
+  border-block: 2px solid; border-image: linear-gradient(90deg, transparent, var(--hero) 22%, var(--hero) 78%, transparent) 1;
+  animation: yt-in .35s cubic-bezier(.2, .9, .3, 1.2) both; }
+.yourturn .hname { color: #fff6dc; }
+.yourturn.out { animation: yt-out .26s ease-in forwards; }
+.yourturn.still, .yourturn.still.out { animation: none; }
+@keyframes yt-in { from { opacity: 0; transform: translate(-50%, -50%) scaleX(.5); } }
+@keyframes yt-out { to { opacity: 0; transform: translate(-50%, -50%) translateY(-14px); } }
+@media (prefers-reduced-motion: reduce) { .yourturn, .yourturn.out { animation: none; } }
