@@ -258,7 +258,8 @@ def make_set(folder):
             elif how == 'texture':
                 # A material for the stylesheet (the cards' parchment and frames, G2): repeating, never drawn on the map.
                 k = f'b-{folder}-{name}'
-                art[k] = (avif(im.convert('RGB').resize((dims, dims), Image.LANCZOS), 62), dims, dims)
+                im = im.convert('RGBA' if 'A' in im.getbands() else 'RGB'); im.thumbnail((dims, dims), Image.LANCZOS)
+                art[k] = (avif(im, 62), im.width, im.height)
             else:
                 k = f'{"b" if how == "screen" else "x"}-{folder}-{name}'
                 if how == 'screen':

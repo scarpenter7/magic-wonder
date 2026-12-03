@@ -1,5 +1,5 @@
 import { CARDS, ENEMY, SKILL, UNIT, UNITS, UNIT_ABILITIES, type PlayerUnit } from '../engine';
-import { crystalSvg, enemyToken, iconSvg } from './art';
+import { crystalSvg, effectIcon, enemyToken, iconSvg } from './art';
 import { cardArt, unitArt } from './cardart';
 import { bandSvg, pictureSvg, skillPicture, wholeOf, wholeSvg } from './painted';
 import { GROUP_INFO, kw } from './glossary';
@@ -29,7 +29,9 @@ export function cardFace(id: string, o: FaceOptions = {}): string {
   const def = CARDS[id];
   const say = o.terms ? kw : esc;
   const type = def.type ?? 'basic';
-  const head = `<div class="cart">${cardArt(id)}${o.badge ? `<span class="badge cost">${esc(o.badge)}</span>` : ''}</div><div class="cname">${esc(def.name)}</div>`;
+  // The symbol of what the card does, in the corner of its painting as on the board game's cards (shown where the set dresses its cards).
+  const mark = id === 'wound' ? '' : `<span class="cicon">${iconSvg(effectIcon(def.basic), 16)}</span>`;
+  const head = `<div class="cart">${cardArt(id)}${mark}${o.badge ? `<span class="badge cost">${esc(o.badge)}</span>` : ''}</div><div class="cname">${esc(def.name)}</div>`;
   if (id === 'wound') {
     return `<div class="face k-wound t-wound ${o.cls ?? ''}" ${o.attrs ?? ''}>${head}<div class="cfx"><div class="fx">${say('Does nothing. It fills a place in your hand until it is healed or rested away.')}</div></div><div class="ctype">Wound</div></div>`;
   }
