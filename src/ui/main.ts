@@ -436,7 +436,13 @@ function applyView(smooth = false): void {
   }
   view.w = Math.max(4 * geo().column, Math.min(fitW * 1.1, view.w));
   const h = view.w / aspect;
-  const within = (c: number, lo: number, size: number, span: number) => (span >= size ? lo + size / 2 : Math.max(lo + span / 2, Math.min(lo + size - span / 2, c)));
+  // The view may be dragged a little past each edge of the map (G26): by a third of the view, at most about three
+  // spaces, so the edge and some of what lies beyond it can be seen, and most of the view always shows the map.
+  const within = (c: number, lo: number, size: number, span: number) => {
+    const slack = Math.min(span / 3, 3 * geo().column);
+    const [min, max] = span >= size ? [lo + size / 2, lo + size / 2] : [lo + span / 2, lo + size - span / 2];
+    return Math.max(min - slack, Math.min(max + slack, c));
+  };
   view.cx = within(view.cx, mapBox.x, mapBox.w, view.w);
   view.cy = within(view.cy, mapBox.y, mapBox.h, h);
   const target = [view.cx - view.w / 2, view.cy - h / 2, view.w, h];
