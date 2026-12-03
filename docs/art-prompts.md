@@ -2123,7 +2123,7 @@ Aspect ratio 1:1. Save as `skill-NAME.png` (JPG and WebP also work).
 Batch prompts:
 
 ```
-close-up of {a knight in blue steel armour marching at a run down a sunlit road, a knight in blue steel armour aiming a crossbow under moonlight, a greatsword coated in frost mid-swing, a greatsword shattering a glowing magical barrier, a knight in blue steel armour pulling an arrow from his shoulder with a grim smile, a knight in blue steel armour tossing a spellbook over his shoulder, a knight in blue steel armour punching through a wizard's glowing ward, a knight in blue steel armour raising his greatsword to rally, a steel gauntlet draining the light from a cracked glowing crystal}, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+close-up of {a knight in blue steel armour marching at a run down a sunlit road, a knight in blue steel armour aiming a crossbow under moonlight, a greatsword coated in frost mid-swing, a greatsword shattering a glowing magical barrier, a knight in blue steel armour pulling an arrow from his shoulder with a grim smile, a knight in blue steel armour hauling a sneering man up by the collar, a spellbook burning on a heap of glowing embers, a knight in blue steel armour raising his greatsword to rally, a steel gauntlet draining the light from a cracked glowing crystal}, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 ```
@@ -2171,13 +2171,13 @@ close-up of a knight in blue steel armour pulling an arrow from his shoulder wit
 `skill-tovak-i-don-t-give-a-damn.png`
 
 ```
-close-up of a knight in blue steel armour tossing a spellbook over his shoulder, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+close-up of a knight in blue steel armour hauling a sneering man up by the collar, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-tovak-who-needs-magic.png`
 
 ```
-close-up of a knight in blue steel armour punching through a wizard's glowing ward, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+close-up of a spellbook burning on a heap of glowing embers, emblem-like, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `skill-tovak-motivation.png`
