@@ -207,7 +207,34 @@ const LAYOUTS: Record<'pointy' | 'flat', Layout> = {
   },
 };
 const geo = (): Layout => LAYOUTS[theme().layout];
-const px = (q: number, r: number): [number, number] => geo().px(q, r);
+/**
+ * How far the map is turned, in sixths of a full turn (G16), remembered in this browser. Only where each space lies
+ * turns: a space turned by 60 degrees is the same shape, and everything standing on it is drawn upright as ever.
+ */
+const TURN_KEY = 'mw-map-turn';
+let mapTurn = 0;
+try { mapTurn = ((Number(localStorage.getItem(TURN_KEY)) || 0) % 6 + 6) % 6; } catch { /* not kept */ }
+/** A space's place on the turned map: its axial coordinates turned by one hex side `n` times. */
+const turned = (q: number, r: number, n = mapTurn): [number, number] => { for (let i = 0; i < n; i++) [q, r] = [-r, q + r]; return [q, r]; };
+const px = (q: number, r: number): [number, number] => geo().px(...turned(q, r));
+/** Turn the map by one hex side to the left (counter-clockwise, -1) or right (+1), or back to the usual view (0). */
+function turnMap(way: -1 | 0 | 1): void {
+  // Which way one step of `turned` goes on screen depends on the layout, so measure it.
+  const [ax, ay] = geo().px(1, 0); const [bx, by] = geo().px(...turned(1, 0, 1));
+  const clockwise = ax * by - ay * bx > 0;
+  const step = way === 0 ? (6 - mapTurn) % 6 : (way > 0) === clockwise ? 1 : 5;
+  if (!step) return;
+  // Keep the same land in the middle of the view: its centre turns with the spaces. The painted layout's spaces are not
+  // regular hexagons, so this is done in the map's own coordinates rather than as a turn on the screen.
+  const [ux, uy] = geo().px(1, 0); const [vx, vy] = geo().px(0, 1);
+  const det = ux * vy - vx * uy;
+  const q = (view.cx * vy - vx * view.cy) / det, r = (ux * view.cy - view.cx * uy) / det;
+  const [tq, tr] = turned(q, r, step);
+  [view.cx, view.cy] = [ux * tq + vx * tr, uy * tq + vy * tr];
+  mapTurn = (mapTurn + step) % 6;
+  try { localStorage.setItem(TURN_KEY, String(mapTurn)); } catch { /* not kept */ }
+  draw();
+}
 const corners = (x: number, y: number): string => geo().shape.map(([dx, dy]) => `${(x + dx).toFixed(1)},${(y + dy).toFixed(1)}`).join(' ');
 const line = (html: string, cls = ''): string => `<div class="tline ${cls}">${html}</div>`;
 const tokenPic = (id: string, size = 28, revealed = true): string => `<svg class="art" width="${size}" height="${size}" viewBox="-11 -11 22 22">${enemyToken(id, 10, revealed, false)}</svg>`;
@@ -452,6 +479,10 @@ function wireMap(): void {
   const end = () => { start = null; };
   wrap.addEventListener('pointerup', end);
   wrap.addEventListener('pointercancel', end);
+  wrap.querySelectorAll<HTMLElement>('[data-turn]').forEach((b) => {
+    b.onclick = (e) => { if (e.detail < 2) turnMap(Number(b.dataset.turn) as -1 | 0 | 1); };
+    b.ondblclick = () => turnMap(0);
+  });
   wrap.querySelectorAll<HTMLElement>('[data-zoom]').forEach((b) => (b.onclick = () => {
     const k = b.dataset.zoom!;
     if (k === 'in') zoom(1 / 1.3);
@@ -1123,7 +1154,7 @@ function draw(): void {
 
   app().innerHTML = `<div class="layout${replay ? ' replaying' : ''}">
     <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${extraOf(`time-${s.time}`) ? `<span class="chip ${s.time} painted" data-kw="${s.time}">${pictureSvg(extraOf(`time-${s.time}`)!, 20)}${s.time === 'day' ? 'Day' : 'Night'}</span>` : chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}<span class="source" data-kw="source">Source</span><span class="dice">${dice(s)}</span>${chip('map', `${s.tileStack.length} tiles left`, 'explore', '', watch('tiles', s.tileStack.length))}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn">${heroPortrait(p.hero, heroColor(p.hero, p.id), 26)} ${prompt}</span><button class="scorebtn" data-guide-open title="How to win: the score so far, what every point comes from, and what wins games">★ Score</button><button class="encbtn" data-enc-open="" title="Encyclopedia: every monster, site, Unit, card and Skill, to search and read (E)">📖 Encyclopedia</button>${visualsMenu()}<button id="anim" title="Turn the animations on or off">Animations: ${animationsOn() ? 'on' : 'off'}</button><button id="reload" title="Reload the page, for instance to get a newer version. The game carries on from where it is.">⟳ Reload</button>${online ? '' : `<button id="menu" title="${tutorial ? 'Leave the tutorial for the first screen.' : 'Back to the first screen. This game is kept, and can be continued from there.'}">Menu</button>`}</div>
-    <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}<div class="mapctl"><button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, legal)}${step ? coach() : ''}${shown && !replay ? pileView(shown) : (pileOpen = null, '')}</div>
+    <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}<div class="mapctl"><button data-turn="-1" title="Turn the map left by one side (double-click: back to the usual view)" aria-label="Turn the map left">⟲</button><button data-turn="1" title="Turn the map right by one side (double-click: back to the usual view)" aria-label="Turn the map right">⟳</button>${mapTurn ? `<button data-turn="0" class="turnback" title="Turn the map back to the usual view">${mapTurn <= 3 ? mapTurn * 60 : (mapTurn - 6) * 60}° ✕</button>` : ''}<button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, legal)}${step ? coach() : ''}${shown && !replay ? pileView(shown) : (pileOpen = null, '')}</div>
     <div class="tray${s.time === 'night' ? ' night' : ''}">${tray}</div>${grips()}
     <div class="side">
       <div class="sidescroll">
