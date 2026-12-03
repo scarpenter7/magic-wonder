@@ -635,7 +635,7 @@ function defendCell(s: GameState, p: Player, c: Combat, i: number, legal: Action
     ? `<button class="take on" data-accept="${i}" title="Taken back until the last enemy is settled">✓ ${label} <i>✕</i></button>`
     : confirming === i
       ? `<button class="take danger confirm" data-accept="${i}">Take ${damage} damage and lose your hand? Click again</button>`
-      : `<button class="take${warn.loud ? ' danger' : ''}" data-accept="${i}" title="Accept this attack and spend nothing on it">${label}</button>`;
+      : `<button class="take${warn.loud ? ' danger' : ''}" data-accept="${i}" ${tutorial ? 'disabled title="Not in this lesson: here the attack is blocked"' : 'title="Accept this attack and spend nothing on it"'}>${label}</button>`;
   const lines = [...warn.lines, ...(warn.loud && units && !planned ? ['A Unit can take this attack instead of you: Take asks who takes the damage.'] : [])];
   return `<div class="defendbar">${defend}${take}</div>${lines.length ? `<div class="dangers${warn.loud ? ' loud' : ''}">${lines.map((l) => `<div>${l}</div>`).join('')}</div>` : ''}`;
 }

@@ -373,6 +373,10 @@ describe('UI', () => {
       const step = TUTORIAL[Number(coach()!.querySelector('.n')!.textContent!.match(/(\d+) of/)![1]) - 1];
       expect(step.title, title).toBe(title);
       for (const part of (step.spot ?? '').split(', ').filter(Boolean)) expect(document.querySelector(part)?.classList.contains('spot'), `${title}: ${part}`).toBe(true);
+      // Taking the damage is not part of the lesson: the fight is blocked.
+      for (const take of document.querySelectorAll<HTMLButtonElement>('[data-accept]')) expect(take.disabled, title).toBe(true);
+      // The words match the screen: the Source sits above the hand now, not in the top bar.
+      expect(coach()!.textContent, title).not.toMatch(/top bar, has|see it large/);
       const choosing = document.querySelector('.lvlup');
       if (choosing) {
         // Levelling up is the one free choice of the lesson: any Skill, then any card.
