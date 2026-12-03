@@ -56,11 +56,12 @@ SITES = ['portal', 'village', 'village2', 'village3', 'monastery', 'monastery-bu
 GROUND_SPAN = 216
 GROUND_PX = 1280
 MAP_PX = 8
-SITE_WIDTH = {'city-red': 86, 'city-blue': 86, 'city-green': 86, 'city-white': 86, 'keep': 70, 'monastery': 68, 'monastery-burned': 68, 'village': 66, 'village2': 66, 'village3': 66,
-              'portal': 62, 'glade': 60, 'ruins': 58, 'mine': 56, 'den': 56, 'dungeon': 56, 'tomb': 54, 'spawningGrounds': 54, 'mageTower': 40}
-PROP_WIDTH = {'forest': 44, 'mountain': 74, 'hills': 58, 'swamp': 40, 'wasteland': 46, 'desert': 56}
-TALLEST = 84
-SITE_HEIGHT = {'mageTower': 74}   # a thin tower is sized by its height, or it would cover the space behind it
+# A site takes about half its space, so the terrain it stands on shows around it.
+SITE_WIDTH = {'city-red': 62, 'city-blue': 62, 'city-green': 62, 'city-white': 62, 'keep': 50, 'monastery': 49, 'monastery-burned': 49, 'village': 48, 'village2': 48, 'village3': 48,
+              'portal': 45, 'glade': 43, 'ruins': 42, 'mine': 40, 'den': 40, 'dungeon': 40, 'tomb': 39, 'spawningGrounds': 39, 'mageTower': 29}
+PROP_WIDTH = {'forest': 32, 'mountain': 66, 'hills': 42, 'swamp': 30, 'wasteland': 34, 'desert': 40}
+TALLEST = 64
+SITE_HEIGHT = {'mageTower': 56}   # a thin tower is sized by its height, or it would cover the space behind it
 
 
 # The smaller things, one picture each: how every kind is cut and how big it is kept.
@@ -113,9 +114,8 @@ def fitted(im, width, tallest=TALLEST):
 
 def soft_edges(count=4):
     """
-    Masks that give a space's ground a soft, wandering edge: white over the whole space and fading out a little way
-    beyond it. Ground is painted 96 units square around each 72-unit space, so every terrain spills softly onto
-    the ones beneath it and no hard hexagon shows.
+    Masks that give a space's ground a clean edge at the hex line: white over the whole space, reaching a unit past it
+    and fading over about a unit more, so neighbouring terrains meet at the line without a jagged step or a gap.
     """
     rng = random.Random(7)
     for n in range(count):
@@ -127,10 +127,10 @@ def soft_edges(count=4):
             a = math.tau * i / 360
             # how far the outline of a flat-topped space, 36 units from centre to corner and to its flat sides, lies in this direction
             edge = min(36 / max(abs(math.sin(a)), 1e-6), 36 / max(abs(math.cos(a)) + abs(math.sin(a)) / 2, 1e-6))
-            reach = edge + 5 + sum(h * (0.5 + 0.5 * math.sin(f * a + ph)) for h, ph, f in bumps) / 3
+            reach = edge + 1 + sum(h * (0.5 + 0.5 * math.sin(f * a + ph)) for h, ph, f in bumps) / 60
             pts.append((half + math.cos(a) * reach * 4, half + math.sin(a) * reach * 4))
         ImageDraw.Draw(m).polygon(pts, fill=255)
-        m = m.filter(ImageFilter.GaussianBlur(9))
+        m = m.filter(ImageFilter.GaussianBlur(2.5))
         buf = io.BytesIO(); m.save(buf, 'PNG', optimize=True)
         art[f'm-soft-{n}'] = ('data:image/png;base64,' + base64.b64encode(buf.getvalue()).decode(), 96, 96)
 
@@ -243,8 +243,9 @@ def make_set(folder):
             elif how == 'fog':
                 k = f'g-{folder}-{name}'
                 # Fog is soft by nature and stays small; the sea is crisp water like a lake, so it is kept as sharp as the ground.
-                px = GROUND_PX if name == 'tile-sea' else dims
-                art[k] = (avif(im.convert('RGB').resize((px, px), Image.LANCZOS), 52 if name == 'tile-sea' else 50), GROUND_SPAN, GROUND_SPAN)
+                sharp = name in ('tile-sea', 'tile-beach')    # the beach is crisp sand along the coast, like the ground
+                px = GROUND_PX if sharp else dims
+                art[k] = (avif(im.convert('RGB').resize((px, px), Image.LANCZOS), 52 if sharp else 50), GROUND_SPAN, GROUND_SPAN)
             else:
                 k = f'{"b" if how == "screen" else "x"}-{folder}-{name}'
                 if name in ('screen-map-day', 'screen-map-night'):

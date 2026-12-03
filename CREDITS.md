@@ -3,7 +3,7 @@
 ## Artwork
 
 The pictures in `art/midjourney/` — everything the "Midjourney" visuals show: heroes, enemies, Units, cards, Skills,
-tactics, the map's ground, buildings and trees, tokens, card backs, scenes and backdrops — were made for this game
+tactics, the map's buildings and trees, tokens, card backs, scenes and backdrops — were made for this game
 with Midjourney from the prompts in `docs/art-prompts.md`. `scripts/art/build_art.py` resizes, crops and embeds
 them as `src/ui/artdata.ts`.
 
@@ -17,3 +17,9 @@ Icons, card frames, tokens' rims, effects and the hand-drawn figures are origina
 
 This is an unofficial, personal-use fan project. It is not affiliated with or endorsed by the designer or publishers
 of the Mage Knight board game.
+
+## Map ground
+
+The map ground in `art/midjourney/`, except the mountains (`terrain-*.webp`, `tile-sea.webp`, `tile-beach.webp`), was painted
+instead on the project owner's own computer with Stable Diffusion XL (SDXL 1.0 base, CreativeML Open RAIL++-M licence) in
+ComfyUI, and enlarged with the 4x-UltraSharp upscaler by Kim2091 (CC BY-NC-SA 4.0).

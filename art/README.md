@@ -17,9 +17,11 @@ beside the built-in ones. For example, make `art/midjourney/` and put images in 
   `python3 scripts/art/map_preview.py art/midjourney` draws a test patch of map from a folder.
   Map pictures need detail, because the map zooms in to about four spaces across: the build keeps sites and props at
   8 pixels to a map unit (a city is 86 units wide, so about 700 pixels) and each ground picture at 1280 pixels for its
-  216-unit repeat, all as AVIF. Give it sources at least that big. The Midjourney ground was 1024 pixels, so it was
-  enlarged 4x with the 4x-UltraSharp model in ComfyUI (padded with its own wrapped edges first, so it still repeats
-  without a seam), and is kept here at 1536.
+  216-unit repeat, all as AVIF. Give it sources at least that big. The ground should read as land seen from very far
+  above, like the board game's tiles: painted, soft, with no blade-of-grass detail. Except the mountains (Midjourney),
+  it was painted locally with SDXL in ComfyUI at 1024 pixels, made to repeat with `tileable()` in `map_preview.py`,
+  then enlarged 4x with the 4x-UltraSharp model (padded with its own wrapped edges first, so it still repeats without a
+  seam), and is kept here at 1536. `tile-beach.webp` is the sand drawn along the coast where land meets the sea.
 - The smaller things, and the big ones behind everything:
   - `mana-red.webp`, `shield-Tovak.webp`, `time-day.webp`, `ruin-back.webp`, `ruin-altar-red.webp`, `ruin-enemies.webp`:
     emblems with a see-through background. Gems sit on the mana dice and beside crystals, a Shield marks what its hero
