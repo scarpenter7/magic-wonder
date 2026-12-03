@@ -4,6 +4,7 @@ import { artDefs, crystalSvg, dieSvg, effectIcon, enemyToken, hexArt, iconSvg, m
 import { cardFace, enemyCard, skillTip, unitFace, unitNotes } from './cards';
 import { heroPiece, heroPortrait, heroStanding } from './figures';
 import { CITY_INFO, GROUP_INFO, GROUP_NAME, SITE_INFO, TERRAIN_INFO, kw } from './glossary';
+import { GuardWords, rewardWords, ruinWords } from './ruins';
 import { bandSvg, wholeOf, wholeSvg, extraOf, fitted, fogPatch, groundRank, growthArt, pictureSvg, seamless, siteFillsSpace, skillPicture, softGround, tacticPicture } from './painted';
 import { THEMES, applyTheme, heroColor, heroColors, setTheme, theme } from './theme';
 import { TUTORIAL, tutorialGame } from './tutorial';
@@ -21,7 +22,7 @@ import { type Entry, type GameInfo, type Net, type Seat } from '../net/protocol'
 import { Session, type Hooks } from '../net/session';
 import {
   BASIC_DECK, CARDS, CHAOS_WHEEL, ENEMY, Game, HEROES, LEVEL_FAME, RUIN, SKILL, SKILL_EFFECTS, TACTICS, UNIT, commandTokens, createGame, currentPlayerId, deckFor, enemyAbilities, upgrade,
-  applyAction, damagePreview, legalActions, levelStats, enemyArmor, enemyAttack, enemyResists, neighbors, scoreGame, slotHexes, slotInWedge, terrainCost,
+  applyAction, damagePreview, legalActions, levelStats, type EnemyGroup, enemyArmor, enemyAttack, enemyResists, neighbors, scoreGame, slotHexes, slotInWedge, terrainCost,
   type Action, type Combat, type CombatEnemy, type GameState, type Hex, type Payment, type Player, type PlayerSetup,
 } from '../engine';
 
@@ -266,13 +267,8 @@ function enemyRow(id: string): string {
 const hiddenTip = (id: string): string =>
   `<b class="ttitle">Face-down enemy token</b>${line(kw(GROUP_INFO[ENEMY[id].group]))}${line(kw(`Which one it is stays hidden. ${ENEMY[id].group === 'dungeon' ? 'It is turned face up when a hero enters to fight it.' : ENEMY[id].group === 'city' ? 'It is turned face up when a hero stands next to the city.' : 'It is turned face up when a hero stands next to it by day, or assaults it.'}`))}`;
 
-function ruinText(h: Hex): string {
-  const token = h.ruin!.revealed ? RUIN[h.ruin!.token] : null;
-  if (!token) return 'A face-down ruins token: turned over at the next Day, or when a hero enters.';
-  return token.kind === 'altar'
-    ? `Altar: pay 3 ${token.color} mana here for 7 Fame.`
-    : `Guarded by ${token.enemies.map((g) => ({ orc: 'an orc', keep: 'a keep defender', mageTower: 'a mage tower defender', dungeon: 'a brown monster', city: 'a city defender', draconum: 'a Draconum' })[g]).join(' and ')}. Reward: ${token.rewards.join(' and ')}.`;
-}
+/** What lies on a ruins space, in plain words (G40). */
+const ruinText = (h: Hex): string => ruinWords(h.ruin!.revealed ? RUIN[h.ruin!.token] : null);
 
 /** Everything known about one map space. */
 /**
@@ -303,11 +299,44 @@ function sceneOf(h: Hex): string {
   const key = extraOf(`scene-${h.site ?? (h.enemy ? ENEMY[h.enemy].group : '')}`);
   return key ? bandSvg(key, 480 / 272, 0.5, h.burned ? 'burned' : '') : '';
 }
-/** The painted token lying on a ruin: its back while face down, then the altar of its colour or the treasure its guardians keep. */
-const ruinPicture = (h: Hex): string | null => {
-  const token = h.ruin!.revealed ? RUIN[h.ruin!.token] : null;
-  return extraOf(!token ? 'ruin-back' : token.kind === 'altar' ? `ruin-altar-${token.color}` : 'ruin-enemies');
+/** A small card back for a reward that is a card, painted where the set has one. */
+function cardMark(name: string, color: string): string {
+  const key = extraOf(`back-${name}`);
+  return key ? pictureSvg(key, 15, 21, 'deckmark')
+    : `<svg class="art deckmark" width="13" height="18" viewBox="0 0 13 18"><rect x=".5" y=".5" width="12" height="17" rx="2" fill="${color}" stroke="#0008"/><path d="M3 5h7M3 9h7M3 13h5" stroke="#fff8" stroke-width="1.2"/></svg>`;
+}
+const REWARD_ICON: Record<string, () => string> = {
+  spell: () => cardMark('spell', '#3b4f9a'), artifact: () => cardMark('artifact', '#a8812c'), advancedAction: () => cardMark('advanced', '#7a4a2c'),
+  unit: () => cardMark('unit-regular', '#556b3a'), crystals4: () => ['red', 'blue', 'green', 'white'].map((c) => crystalSvg(c, 14)).join(''),
 };
+/** The face-down token of a group, as a small picture. */
+const groupBack = (g: EnemyGroup): string => {
+  const id = Object.keys(ENEMY).find((e) => ENEMY[e].group === g)!;
+  return `<svg class="art" width="24" height="24" viewBox="-11 -11 22 22">${enemyToken(id, 10, false, false)}</svg>`;
+};
+
+/**
+ * The Ruins rewards box of a space's info panel: one line saying that standing on the ruins is safe and that
+ * entering them is a choice, then what lies there with icons. `fight` is true when the step there provokes a
+ * rampaging enemy, which is the step's doing and not the ruins'.
+ */
+export function ruinBox(h: Hex, fight: boolean): string {
+  const token = h.ruin!.revealed ? RUIN[h.ruin!.token] : null;
+  const what = !token ? 'Turning the token over (and fighting any guards, or using an altar)' : token.kind === 'altar' ? 'Using the altar' : 'Fighting the guards';
+  const safe = `${fight ? 'The ruins themselves start no fight.' : 'Moving here is safe.'} ${what} is an action you choose once here: Enter the ruins.`;
+  let body: string;
+  if (!token) {
+    body = `<div class="rbline"><span class="rbicons"><span class="ipic ruin">?</span></span><span>Face down. Unknown until the next Day, or until a hero enters: either an altar or guards with a reward.</span></div>`;
+  } else if (token.kind === 'altar') {
+    body = `<div class="rbline"><span class="rbicons">${crystalSvg(token.color, 14).repeat(3)}</span><span>Altar: pay 3 ${token.color} mana here…</span></div>`
+      + `<div class="rbline"><span class="rbicons">${iconSvg('fame', 16)}</span><span>…and gain 7 Fame.</span></div>`;
+  } else {
+    body = `<div class="rbline"><span class="rbicons">${token.enemies.map(groupBack).join('')}</span><span>${GuardWords(token.enemies)}. They are drawn face up when a hero enters.</span></div>`
+      + `<div class="rbline"><span class="rbicons">${token.rewards.map((r) => REWARD_ICON[r]?.() ?? '').join('')}</span><span>Reward: ${rewardWords(token.rewards)}.</span></div>`;
+  }
+  return `<div class="ruinsafe">${safe}</div><div class="ruinbox" data-ruin="${!token ? 'down' : token.kind}"><b class="rbhead">Ruins rewards</b>${body}</div>`;
+}
+
 /** A small card back beside a heading, for the deck the cards under it come from. */
 const deckMark = (...names: string[]): string => names.map((n) => extraOf(`back-${n}`)).filter(Boolean).map((k) => pictureSvg(k!, 15, 21, 'deckmark')).join('');
 
@@ -323,7 +352,7 @@ function hexTip(s: GameState, h: Hex): string {
     if (h.site === 'city' && h.color) out += line(kw(`${CITY_INFO[h.color]} Its level is ${s.cityLevel}.`));
     if (h.burned) out += line('<i>Burned to the ground. Nothing more can be done here.</i>');
   } else out += line(kw(land.text));
-  if (h.ruin) out += line(kw(ruinText(h)));
+  if (h.ruin) out += `${line(kw(ruinText(h)))}${line(kw('Moving here starts no fight; entering the ruins is a choice made once here.'), 'dim')}`;
   if (h.owner !== undefined) out += line(`Held by <b>${esc(s.players[h.owner].name)}</b>.`);
   const shields = Object.entries(h.shields ?? {}).filter(([, n]) => n > 0);
   if (shields.length) out += line(`Shields: ${shields.map(([id, n]) => `${esc(s.players[Number(id)].name)} ${n}`).join(', ')}`);
@@ -351,23 +380,19 @@ function hexPanel(s: GameState, legal: Action[]): string {
   const row = (picture: string, name: string, detail: string, about: string, text = '', look = ''): string =>
     `<div class="irow" ${tip(about)}>${picture}<span><b>${name}</b>${detail ? `<br><small>${detail}</small>` : ''}</span>${look ? `<button class="enclook" data-enc-open="${look}" title="Look it up in the encyclopedia">📖</button>` : ''}</div>${text ? `<div class="itext">${kw(text)}</div>` : ''}`;
   const rows: string[] = [];
+  let siteRow = -1;
   let title = land.name;
   if (h.site) {
     title = h.site === 'mine' && h.color ? `${cap(h.color)} crystal mine` : h.site === 'city' && h.color ? `${cap(h.color)} city` : SITE_INFO[h.site].name;
     const notes = [h.burned ? 'Burned down' : '', h.owner !== undefined ? `Held by ${esc(s.players[h.owner].name)}` : '',
       ...Object.entries(h.shields ?? {}).filter(([, n]) => n > 0).map(([id, n]) => `${esc(s.players[Number(id)].name)}: ${n} shield${n > 1 ? 's' : ''}`)].filter(Boolean).join(' · ');
     const more = `${line(kw(SITE_INFO[h.site].text))}${h.site === 'city' && h.color ? line(kw(`${CITY_INFO[h.color]} Its level is ${s.cityLevel}.`)) : ''}${h.burned ? line('<i>Burned to the ground. Nothing more can be done here.</i>') : ''}`;
+    siteRow = rows.length;
     rows.push(row(pic(`${siteFillsSpace(h.site) ? '' : hexArt(h.terrain, h.q, h.r)}${siteArt(h.site, h.color, !!h.burned, h.q, h.r)}`), esc(title), notes || 'Site', `<b class="ttitle">${esc(title)}</b>${more}`,
       `${SITE_INFO[h.site].text}${h.site === 'city' && h.color ? ` ${CITY_INFO[h.color]} Its level is ${s.cityLevel}.` : ''}`, `sites:${h.site}`));
   }
   rows.push(row(pic(hexArt(h.terrain, h.q, h.r)), esc(land.name), cost === null ? 'Cannot be entered' : `Terrain · ${cost} Move to enter`,
     `<b class="ttitle">${esc(land.name)}</b>${line(kw(land.text))}${line(cost === null ? 'Cannot be entered.' : kw(`Entering costs ${cost} Move right now.`), 'dim')}`, h.site ? '' : land.text, `terrain:${h.terrain}`));
-  if (h.ruin) {
-    const token = h.ruin.revealed ? RUIN[h.ruin.token] : null;
-    const painted = ruinPicture(h);
-    rows.push(row(painted ? pictureSvg(painted, 40) : `<span class="ipic ruin">${token ? (token.kind === 'altar' ? '✦' : '⚔') : '?'}</span>`, 'Ruins token', !token ? 'Face down' : token.kind === 'altar' ? 'Altar' : `${token.enemies.length} guardians`,
-      `<b class="ttitle">Ruins token</b>${line(kw(ruinText(h)))}`, ruinText(h), 'sites:ruins'));
-  }
   for (const g of [...(h.enemy ? [{ enemyId: h.enemy, revealed: true }] : []), ...(h.garrison ?? [])]) {
     const def = ENEMY[g.enemyId];
     rows.push(g.revealed
@@ -382,6 +407,8 @@ function hexPanel(s: GameState, legal: Action[]): string {
   // Going there starts a fight: the panel says so above the button, and the button itself says it too.
   const there = move && !replay ? reachable(s).get(k) : walkTo;
   const fight = there?.fight ? fightWarning(s, k, there) : null;
+  // Ruins: what lies there, in a box under the site, and that standing there is safe (G40).
+  if (h.ruin) rows.splice(siteRow + 1, 0, ruinBox(h, !!fight));
   const opening = k !== inspectOpen && canAnimate();
   inspectOpen = k;
   return `<div class="inspect${tutorial ? ' low' : ''}${opening ? ' opening' : ''}" data-inspect="${k}"><div class="ihead"><b>${esc(title)}</b><button data-inspect-close title="Close (Esc)">✕</button></div>
@@ -725,7 +752,7 @@ export function frontier(s: GameState): { open: [number, number][]; outlines: st
   return { open: [...open.values()], outlines, coast, sea: [...sea.values()], beach, shore, sides };
 }
 
-function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead: number | null): string {
+export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead: number | null): string {
   const hexes = Object.values(s.hexes);
   const moves = new Map(legal.filter((a) => a.type === 'move').map((a: any) => [`${a.q},${a.r}`, a]));
   // Beyond the next space: everywhere the Move in hand reaches. (The tutorial asks for one step at a time.)
@@ -816,10 +843,9 @@ function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead: numbe
     if (h.ruin) {
       const token = h.ruin.revealed ? RUIN[h.ruin.token] : null;
       const label = !token ? '?' : token.kind === 'altar' ? 'altar' : `${token.enemies.length} foes`;
-      const painted = ruinPicture(h);
-      // Painted: the token itself, and beside a guarded treasure how many guard it.
-      if (painted) out += `<g transform="translate(0 15)" data-key="ruin-${k}" data-state="${h.ruin.revealed ? 'up' : 'down'}" ${tip(`<b class="ttitle">Ruins token</b>${line(kw(ruinText(h)))}`)}${move}><g class="in" filter="url(#soft)">${fitted(painted, 0, 0, 21)}</g>${token?.kind === 'enemies' ? `<g transform="translate(9 6)"><circle r="5" fill="#2a1c10" stroke="#e8b85a" stroke-width=".8"/><text y="2.6" style="font-size:7px;font-weight:700;fill:#ffe9b0">${token.enemies.length}</text></g>` : ''}</g>`;
-      else out += `<g transform="translate(0 18) scale(${textScale()})" data-key="ruin-${k}" data-state="${h.ruin.revealed ? 'up' : 'down'}" ${tip(`<b class="ttitle">Ruins token</b>${line(kw(ruinText(h)))}`)}${move}><rect x="-17" y="-7" width="34" height="12" rx="6" fill="${token?.kind === 'altar' ? manaColor(token.color) : '#f1d36a'}" stroke="#0007"/><text y="2.5" style="font-size:8px;font-weight:700;fill:${token?.kind === 'altar' && token.color !== 'white' ? '#fff' : '#222'}">${label}</text></g>`;
+      // In a set with painted ruins every ruins space looks the same: the ruins picture alone, with nothing laid over
+      // it (G40). What lies there is told by the tip and the info panel.
+      if (!extraOf('ruin-back')) out += `<g transform="translate(0 18) scale(${textScale()})" data-key="ruin-${k}" data-state="${h.ruin.revealed ? 'up' : 'down'}" ${tip(`<b class="ttitle">Ruins token</b>${line(kw(ruinText(h)))}`)}${move}><rect x="-17" y="-7" width="34" height="12" rx="6" fill="${token?.kind === 'altar' ? manaColor(token.color) : '#f1d36a'}" stroke="#0007"/><text y="2.5" style="font-size:8px;font-weight:700;fill:${token?.kind === 'altar' && token.color !== 'white' ? '#fff' : '#222'}">${label}</text></g>`;
     }
     // A padlock beside the cost where going there cannot be taken back: something would be revealed, or a fight begun.
     const padlock = '<g class="mlock" transform="translate(6.5 -5.5)"><circle r="4.2"/><path d="M-1.6-.4v-1a1.6 1.6 0 0 1 3.2 0v1" fill="none"/><rect x="-2.3" y="-.5" width="4.6" height="3.4" rx=".7"/></g>';

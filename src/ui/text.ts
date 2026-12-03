@@ -1,5 +1,6 @@
+import { enterWords } from './ruins';
 import {
-  CARDS, ENEMY, SKILL, SPELLS, TACTICS, UNIT, currentPlayerId, enemyAttack,
+  CARDS, ENEMY, RUIN, SKILL, SPELLS, TACTICS, UNIT, currentPlayerId, enemyAttack,
   type Action, type Effect, type GameState, type Op, type Payment, type Player,
 } from '../engine';
 
@@ -425,7 +426,11 @@ export function actionText(a: Action, s: GameState): string {
     case 'block': return `Block ${enemyName(a.target)}`;
     case 'assignDamage': return a.to < 0 ? `Hero takes the damage (${c!.damage!.remaining})` : `${UNIT[p.units[a.to].id].name} takes damage`;
     case 'endPhase': return c!.phase === 'attack' ? 'End combat' : `End ${c!.phase} phase`;
-    case 'enterSite': return `Enter the ${s.hexes[`${p.q},${p.r}`].site}`;
+    case 'enterSite': {
+      const h = s.hexes[`${p.q},${p.r}`];
+      // At ruins the button names what it starts (G40).
+      return h.site === 'ruins' && h.ruin ? enterWords(h.ruin.revealed ? RUIN[h.ruin.token] : null) : `Enter the ${h.site}`;
+    }
     case 'burnMonastery': return 'Burn the monastery (Reputation -3)';
     case 'buyHealing': return 'Buy 1 Healing';
     case 'plunder': return 'Plunder the village (draw 2, Reputation -1)';

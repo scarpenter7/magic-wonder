@@ -408,3 +408,12 @@ body { --ts: 1; }
 .player.pclosed > .bar, .player.pclosed > .minis, .player.pclosed .phead .rp, .player.pclosed .phead .chip.more, .player.pclosed .phead .chip.tac { display: none; }
 .player.pclosed .phead [data-key^="portrait-"] svg { width: 30px; height: 30px; }
 .player.pclosed .phead .bar { margin-top: 2px; }
+
+/* ---------------------------------------------------------------- G40: the Ruins rewards box */
+.inspect .ruinsafe { flex: none; margin: 4px 0 2px; font-size: .92em; line-height: 1.35; opacity: .9; }
+.inspect .ruinbox { flex: none; margin: 2px 0 6px; padding: 6px 8px; border-radius: 8px; border: 1px solid #d9b35a88; background: #d9b35a1f; }
+.ruinbox .rbhead { display: block; margin-bottom: 4px; font-size: .95em; letter-spacing: .02em; }
+.ruinbox .rbline { display: flex; align-items: center; gap: 8px; margin: 3px 0; line-height: 1.3; }
+.ruinbox .rbicons { flex: none; display: inline-flex; align-items: center; gap: 2px; min-width: 50px; }
+.ruinbox .rbicons .deckmark { margin-right: 0; vertical-align: 0; }
+.ruinbox .ipic.ruin { width: 22px; height: 22px; font-size: 13px; border-radius: 50%; display: grid; place-items: center; background: #f1d36a; color: #222; }
