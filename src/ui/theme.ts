@@ -60,14 +60,10 @@ export function applyTheme(): void {
   document.body.classList.toggle('backs', !!extra['back-deed']);
   // A paper map around the land (G14) takes the place of the blurred table behind the map.
   document.body.classList.toggle('paper', !!extra['tile-paper']);
-  // Painted materials for the cards' frames and parchment (G2).
-  document.body.classList.toggle('cardtex', CARD_TEXTURES.every((name) => extra[name]));
   // A painted padlock for the words that say a choice cannot be undone (G3).
   document.body.classList.toggle('plock', !!extra['icon-lock']);
 }
-/** The materials a set may paint for its cards: parchment for the text, and a frame for each kind of card (G2). */
-const CARD_TEXTURES = ['mat-parch', 'mat-wood', 'mat-metal', 'mat-gold', 'mat-arcane', 'mat-leather', 'mat-steel'];
-const BACKDROPS = ['screen-title', 'screen-map-day', 'screen-map-night', 'screen-combat', 'screen-victory', 'back-deed', 'icon-lock', ...CARD_TEXTURES];
+const BACKDROPS = ['screen-title', 'screen-map-day', 'screen-map-night', 'screen-combat', 'screen-victory', 'back-deed', 'icon-lock'];
 
 /** Seat colours, by player number: only for a hero with no colour of its own. */
 export const SEAT_COLOR = ['#d9432f', '#3b86d4', '#2f9f4a', '#9a5cd0'];

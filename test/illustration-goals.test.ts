@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createGame, slotHexes, slotInWedge, type GameState } from '../src/engine';
 
 // G6: a dark ocean beyond the coast, and no red coast line. G14: a paper map around it all, never blurred.
-// G3, G4: painted icons. G2: painted card materials.
+// G3, G4: painted icons.
 describe('the painted surroundings of the map, icons and cards', () => {
   beforeEach(() => {
     document.body.innerHTML = '<div id="app"></div>';
@@ -29,7 +29,7 @@ describe('the painted surroundings of the map, icons and cards', () => {
     expect(ocean.length).toBeGreaterThan(sea.length);
   });
 
-  it('draws the paper map and the ocean by day and night, with the painted icons and card materials', async () => {
+  it('draws the paper map and the ocean by day and night, with the painted icons', async () => {
     const s: GameState = createGame({ seed: 11, players: [{ name: 'Sam', hero: 'Tovak', controller: 'human' }], totalRounds: 4 });
     for (const time of ['day', 'night'] as const) {
       localStorage.setItem('mw-save', JSON.stringify({ v: 1, state: { ...s, time }, log: [], ai: { playouts: 120, maxMs: 800 } }));
@@ -42,8 +42,7 @@ describe('the painted surroundings of the map, icons and cards', () => {
       // By night the paper is lit as by a lamp: dimmed, still there.
       expect(!!document.querySelector('#map g.paper rect + rect')).toBe(time === 'night');
       // The page is marked so the stylesheet hides the blurred backdrop and the coast line, and dresses the cards.
-      for (const cls of ['paper', 'cardtex', 'plock']) expect(document.body.classList.contains(cls)).toBe(true);
-      expect(document.body.style.getPropertyValue('--mat-parch')).toContain('data:image');
+      for (const cls of ['paper', 'plock']) expect(document.body.classList.contains(cls)).toBe(true);
       // Painted icons in the Heroes panel, the draw and discard piles told apart.
       expect(document.querySelector('.player .chip svg.picon')).not.toBeNull();
       const draw = document.querySelector('[data-count="draw"] svg use')?.getAttribute('href');
