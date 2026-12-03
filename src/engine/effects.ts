@@ -446,6 +446,8 @@ export function resolutions(state: GameState, p: Player, effect: Effect): Op[][]
         if (d.takenBy !== null || seen.has(d.color)) return;
         seen.add(d.color);
         for (const color of BASIC_COLORS) out.push([{ op: 'setDie', index, color }]);
+        // Rules 5: any colour but gold, as the card says. Black is offered only where black mana can be used.
+        if (state.rules >= 5 && (isNight(state) || p.blackAnytime)) out.push([{ op: 'setDie', index, color: 'black' }]);
       });
       return out;
     }
@@ -1062,7 +1064,8 @@ export function applyOps(state: GameState, p: Player, ops: Op[], preview = false
         die.color = o.color;
         die.takenBy = p.id;
         die.noReroll = true;
-        p.tokens[o.color] += 2;
+        if (o.color === 'black') p.blackTokens += 2;
+        else p.tokens[o.color] += 2;
         break;
       }
       case 'dieCrystal': {
