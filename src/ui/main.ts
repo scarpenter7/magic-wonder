@@ -12,6 +12,7 @@ import { ELEMENT, actionText, cap, effectText, esc, opText, payText } from './te
 import { installTips, refreshTip, resetTips, tip } from './tooltip';
 import './encyclopedia';
 import { applySizes, grips, onResize } from './resize';
+import { applyTextScale, setTextScale, textMenu, textScale } from './textsize';
 import { HERO_TINT } from './entries';
 import { reachable, type Reach } from './reach';
 import { FAMILIES, LOCK, decisionPath, distinct, setView, treeView, type Family, type Leaf } from './choices';
@@ -679,19 +680,19 @@ function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead: numbe
       const painted = ruinPicture(h);
       // Painted: the token itself, and beside a guarded treasure how many guard it.
       if (painted) out += `<g transform="translate(0 15)" data-key="ruin-${k}" data-state="${h.ruin.revealed ? 'up' : 'down'}" ${tip(`<b class="ttitle">Ruins token</b>${line(kw(ruinText(h)))}`)}${move}><g class="in" filter="url(#soft)">${fitted(painted, 0, 0, 21)}</g>${token?.kind === 'enemies' ? `<g transform="translate(9 6)"><circle r="5" fill="#2a1c10" stroke="#e8b85a" stroke-width=".8"/><text y="2.6" style="font-size:7px;font-weight:700;fill:#ffe9b0">${token.enemies.length}</text></g>` : ''}</g>`;
-      else out += `<g transform="translate(0 18)" data-key="ruin-${k}" data-state="${h.ruin.revealed ? 'up' : 'down'}" ${tip(`<b class="ttitle">Ruins token</b>${line(kw(ruinText(h)))}`)}${move}><rect x="-17" y="-7" width="34" height="12" rx="6" fill="${token?.kind === 'altar' ? manaColor(token.color) : '#f1d36a'}" stroke="#0007"/><text y="2.5" style="font-size:8px;font-weight:700;fill:${token?.kind === 'altar' && token.color !== 'white' ? '#fff' : '#222'}">${label}</text></g>`;
+      else out += `<g transform="translate(0 18) scale(${textScale()})" data-key="ruin-${k}" data-state="${h.ruin.revealed ? 'up' : 'down'}" ${tip(`<b class="ttitle">Ruins token</b>${line(kw(ruinText(h)))}`)}${move}><rect x="-17" y="-7" width="34" height="12" rx="6" fill="${token?.kind === 'altar' ? manaColor(token.color) : '#f1d36a'}" stroke="#0007"/><text y="2.5" style="font-size:8px;font-weight:700;fill:${token?.kind === 'altar' && token.color !== 'white' ? '#fff' : '#222'}">${label}</text></g>`;
     }
     // A padlock beside the cost where going there cannot be taken back: something would be revealed, or a fight begun.
     const padlock = '<g class="mlock" transform="translate(6.5 -5.5)"><circle r="4.2"/><path d="M-1.6-.4v-1a1.6 1.6 0 0 1 3.2 0v1" fill="none"/><rect x="-2.3" y="-.5" width="4.6" height="3.4" rx=".7"/></g>';
     if (go) {
       const cost = terrainCost(s, s.players[pid!], h.terrain);
-      out += `<g class="mcost${fight(k) ? ' fight' : ''}" transform="translate(0 ${g.costY})"><circle r="6"/><text y="2.9">${cost}</text>${fixedOf(moves.get(k)!) ? padlock : ''}</g>`;
+      out += `<g class="mcost${fight(k) ? ' fight' : ''}" transform="translate(0 ${g.costY}) scale(${textScale()})"><circle r="6"/><text y="2.9">${cost}</text>${fixedOf(moves.get(k)!) ? padlock : ''}</g>`;
     } else if (walk(k)) {
       // Further off: what the whole walk there costs.
-      out += `<g class="mcost far${fight(k) ? ' fight' : ''}" transform="translate(0 ${g.costY})"><circle r="6"/><text y="2.9">${walk(k)!.cost}</text>${walk(k)!.fixed ? padlock : ''}</g>`;
+      out += `<g class="mcost far${fight(k) ? ' fight' : ''}" transform="translate(0 ${g.costY}) scale(${textScale()})"><circle r="6"/><text y="2.9">${walk(k)!.cost}</text>${walk(k)!.fixed ? padlock : ''}</g>`;
     }
     // Arriving here starts a fight: said on the space itself, in red, with crossed swords.
-    if (fight(k)) out += `<g class="mfight" transform="translate(0 ${g.costY + 13})"><rect x="-20" y="-5.8" width="40" height="11.6" rx="5.8"/><g transform="translate(-13 0)"><path d="M-2.8 2.8 2.8-2.8M2.8 2.8-2.8-2.8"/><path class="hilt" d="M-3.4 1.3-1.3 3.4M3.4 1.3 1.3 3.4"/></g><text x="4.5" y="2.5">FIGHT</text></g>`;
+    if (fight(k)) out += `<g class="mfight" transform="translate(0 ${g.costY + 13 * textScale()}) scale(${textScale()})"><rect x="-20" y="-5.8" width="40" height="11.6" rx="5.8"/><g transform="translate(-13 0)"><path d="M-2.8 2.8 2.8-2.8M2.8 2.8-2.8-2.8"/><path class="hilt" d="M-3.4 1.3-1.3 3.4M3.4 1.3 1.3 3.4"/></g><text x="4.5" y="2.5">FIGHT</text></g>`;
     out += '</g>';
   }
   // From every space where arriving provokes an enemy, an arrow to that enemy, and a ring around it: who it is
@@ -946,6 +947,7 @@ function render(aiDelay: number | null = 350): void {
   installTips();
   resetTips();
   applyTheme();
+  applyTextScale();
   draw();
   refreshTip();
   if (aiDelay !== null) scheduleAi(aiDelay);
@@ -1210,7 +1212,7 @@ function draw(): void {
   const steps = replay ? replay.rec.steps.slice(0, replay.k).map((x) => x.text).reverse() : log.slice(-40).reverse();
 
   app().innerHTML = `<div class="layout${replay ? ' replaying' : ''}">
-    <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${extraOf(`time-${s.time}`) ? `<span class="chip ${s.time} painted" data-kw="${s.time}">${pictureSvg(extraOf(`time-${s.time}`)!, 20)}${s.time === 'day' ? 'Day' : 'Night'}</span>` : chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}<span class="source" data-kw="source">Source</span><span class="dice">${dice(s)}</span>${chip('map', `${s.tileStack.length} tiles left`, 'explore', '', watch('tiles', s.tileStack.length))}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn">${heroPortrait(p.hero, heroColor(p.hero, p.id), 26)} ${prompt}</span><button class="scorebtn" data-guide-open title="How to win: the score so far, what every point comes from, and what wins games">★ Score</button><button class="encbtn" data-enc-open="" title="Encyclopedia: every monster, site, Unit, card and Skill, to search and read (E)">📖 Encyclopedia</button>${visualsMenu()}<button id="anim" title="Turn the animations on or off">Animations: ${animationsOn() ? 'on' : 'off'}</button><button id="reload" title="Reload the page, for instance to get a newer version. The game carries on from where it is.">⟳ Reload</button>${online ? '' : `<button id="menu" title="${tutorial ? 'Leave the tutorial for the first screen.' : 'Back to the first screen. This game is kept, and can be continued from there.'}">Menu</button>`}</div>
+    <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${extraOf(`time-${s.time}`) ? `<span class="chip ${s.time} painted" data-kw="${s.time}">${pictureSvg(extraOf(`time-${s.time}`)!, 20)}${s.time === 'day' ? 'Day' : 'Night'}</span>` : chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}<span class="source" data-kw="source">Source</span><span class="dice">${dice(s)}</span>${chip('map', `${s.tileStack.length} tiles left`, 'explore', '', watch('tiles', s.tileStack.length))}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn">${heroPortrait(p.hero, heroColor(p.hero, p.id), 26)} ${prompt}</span><button class="scorebtn" data-guide-open title="How to win: the score so far, what every point comes from, and what wins games">★ Score</button><button class="encbtn" data-enc-open="" title="Encyclopedia: every monster, site, Unit, card and Skill, to search and read (E)">📖 Encyclopedia</button>${visualsMenu()}${textMenu()}<button id="anim" title="Turn the animations on or off">Animations: ${animationsOn() ? 'on' : 'off'}</button><button id="reload" title="Reload the page, for instance to get a newer version. The game carries on from where it is.">⟳ Reload</button>${online ? '' : `<button id="menu" title="${tutorial ? 'Leave the tutorial for the first screen.' : 'Back to the first screen. This game is kept, and can be continued from there.'}">Menu</button>`}</div>
     <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}<div class="mapctl"><button data-turn="-1" title="Turn the map left by one side (double-click: back to the usual view)" aria-label="Turn the map left">⟲</button><button data-turn="1" title="Turn the map right by one side (double-click: back to the usual view)" aria-label="Turn the map right">⟳</button>${mapTurn ? `<button data-turn="0" class="turnback" title="Turn the map back to the usual view">${mapTurn <= 3 ? mapTurn * 60 : (mapTurn - 6) * 60}° ✕</button>` : ''}<button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, legal)}${step ? coach() : ''}${shown && !replay ? pileView(shown) : (pileOpen = null, '')}</div>
     <div class="tray${s.time === 'night' ? ' night' : ''}">${tray}</div>${grips()}
     <div class="side">
@@ -1577,16 +1579,23 @@ function wireVisuals(): void {
     shownBox = null;
     render(replay ? null : 350);
   }));
+  // The text size (G23): the side column widens with it, so the sizes are set again before the redraw.
+  document.querySelectorAll<HTMLSelectElement>('select.textsize').forEach((el) => (el.onchange = () => {
+    setTextScale(Number(el.value));
+    applySizes();
+    if (document.querySelector('.layout')) render(replay ? null : 350); else renderSetup();
+  }));
 }
 
 function renderSetup(): void {
+  applyTextScale();
   const row = (i: number, hero = HEROES[i]) => `<div class="row" data-row="${i}"><span class="fig" ${tip(heroBlurb(hero))}>${heroStanding(hero, heroColor(hero, i), 78)}</span><input value="${i === 0 ? 'Player 1' : `Rival ${i}`}" size="12"><select class="hero">${HEROES.map((h) => `<option${h === hero ? ' selected' : ''}>${h}</option>`).join('')}</select><select class="ctl"><option value="human"${i === 0 ? ' selected' : ''}>Human</option><option value="ai"${i > 0 ? ' selected' : ''}>AI</option>${net?.mayHost() ? '<option value="remote">Online player</option>' : ''}</select></div>`;
   const saved = keptGame();
   app().innerHTML = `<div class="setup title"><h1>Magic Wonder</h1><p class="dim">A personal-use digital take on Mage Knight: competitive conquest against AI heroes, or pass-and-play on one screen.</p>
     ${saved ? `<div class="gamerow keptgame"><div><b>Your game in progress</b><br><span class="dim">Round ${saved.state.round} of ${saved.state.totalRounds} · ${saved.state.players.map((x) => esc(x.name)).join(', ')}</span></div><div class="bar"><button class="primary" id="continue">Continue</button><button id="discard">Discard</button></div></div>` : ''}
     <div class="row">Heroes <select id="count"><option>2</option><option>3</option><option>4</option></select> Rounds <select id="rounds"><option>6</option><option>4</option><option>2</option></select> Seed <input id="seed" size="8" value="${Math.floor(Math.random() * 1e6)}"></div>
     <div class="row">AI <select id="strength"><option value="120">Quick (weaker)</option><option value="320" selected>Thoughtful (a few seconds a turn)</option></select></div>
-    <div id="rows">${row(0)}${row(1)}</div><p><button class="primary" id="start">Start game</button> <button id="tutorial">Play the tutorial</button> <button class="scorebtn" data-guide-open title="What the score is made of, when the game ends, and what wins games">★ How to win</button> <button class="encbtn" data-enc-open="" title="Every monster, site, Unit, Advanced Action, Spell and more, to search and read (E)">📖 Encyclopedia</button> ${visualsMenu()}</p>
+    <div id="rows">${row(0)}${row(1)}</div><p><button class="primary" id="start">Start game</button> <button id="tutorial">Play the tutorial</button> <button class="scorebtn" data-guide-open title="What the score is made of, when the game ends, and what wins games">★ How to win</button> <button class="encbtn" data-enc-open="" title="Every monster, site, Unit, Advanced Action, Spell and more, to search and read (E)">📖 Encyclopedia</button> ${visualsMenu()}${textMenu()}</p>
     <div class="onlinebox"><h2>Play online</h2>${!netChecked ? `<p class="dim">${rejoin ? 'Going back into your online game…' : 'Looking for the other players…'}</p>` : !net ? '<p class="dim">Online play needs the shared page this game is hosted on. Opened on its own like this, the game is for one screen.</p>'
       : `<p class="dim" id="hosthint">${hostHint()}</p>
         <div class="row">Your name <input id="nick" size="14" maxlength="20" placeholder="shown to the others" value="${esc(nick)}"></div><div id="gamelist"></div>`}</div>
