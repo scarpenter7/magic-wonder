@@ -31,8 +31,8 @@ export const faceOf = (group: 'hero' | 'enemy', id: string): string | null => {
   return k && ART[`f-${k}`] ? `f-${k}` : null;
 };
 /** An enemy's whole picture, for its help panel (not only the face its token shows), if the set has one. */
-export const wholeOf = (id: string): string | null => {
-  const k = artSet()?.pic.enemy?.[id];
+export const wholeOf = (id: string, group: 'enemy' | 'hero' = 'enemy'): string | null => {
+  const k = artSet()?.pic[group]?.[id];
   return k && ART[`e-${k}`] ? `e-${k}` : null;
 };
 /**
@@ -155,18 +155,63 @@ function standing(key: string, extra = '', scale = 1): string {
   return picture(key, -w / 2, y, w, h, extra);
 }
 
-/** Woods are several clumps to a space, back to front: [across, down, size]. Everything else is one prop in the middle. */
-const SCATTER: Record<string, [number, number, number][]> = { forest: [[-16, -14, 0.8], [17, -8, 0.8], [-4, 6, 0.9]] };
-/** Out of a hundred spaces of a terrain, how many carry a prop. Bare ground between them keeps the land from looking planted. */
-const DENSITY: Record<string, number> = { swamp: 60, wasteland: 60, desert: 50 };
+/**
+ * Small trees, rocks, dunes and hillocks scattered over a space (G28). Each space gets its own steady scatter, seeded
+ * from where it is: how many, where, how big and which way round, kept inside the space and clear of its middle,
+ * where a token or a hero stands. Each sits on a soft shadow, its painted patch of ground fades out at its foot, and
+ * it takes on a little of the colour of the ground under it, more so by night. Some spaces are left bare.
+ */
+const SCATTER: Record<string, { n: [number, number]; size: [number, number] }> = {
+  forest: { n: [5, 7], size: [0.3, 0.4] }, hills: { n: [3, 4], size: [0.3, 0.38] }, mountain: { n: [2, 3], size: [0.34, 0.44] },
+  wasteland: { n: [2, 4], size: [0.3, 0.38] }, desert: { n: [2, 3], size: [0.3, 0.38] }, swamp: { n: [3, 4], size: [0.3, 0.4] },
+};
+/** Out of a hundred spaces of a terrain, how many carry props. Bare ground between them keeps the land from looking planted. */
+const DENSITY: Record<string, number> = { swamp: 70, wasteland: 70, desert: 60, hills: 85 };
+/** The colour of each terrain's ground, which its props lean towards. */
+const GROUND_TINT: Record<string, string> = { forest: '#35532a', hills: '#6c7438', mountain: '#5e5b57', wasteland: '#5f4d3a', desert: '#b98f52', swamp: '#46553a', plains: '#6b8a37' };
+/** The defs props are drawn with: a shadow, a fade at the foot, and a tint for each terrain by day and by night. */
+export const PROP_DEFS = '<radialGradient id="g-propshadow"><stop offset="0" stop-color="#000" stop-opacity=".5"/><stop offset=".55" stop-color="#000" stop-opacity=".25"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>'
+  + '<linearGradient id="g-propfade" x1="0" y1="0" x2="0" y2="1"><stop offset=".74" stop-color="#fff"/><stop offset="1" stop-color="#2a2a2a"/></linearGradient>'
+  + '<mask id="m-propfade" maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill="url(#g-propfade)"/></mask>'
+  + Object.entries(GROUND_TINT).flatMap(([t, c]) => [['', c, 0.2], ['-n', '#0a1440', 0.42]].map(([night, colour, k]) =>
+    `<filter id="tint-${t}${night}" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">`
+    + `${night ? `<feFlood flood-color="${c}" flood-opacity=".18" result="g"/><feComposite in="g" in2="SourceAlpha" operator="in" result="gt"/><feComposite in="gt" in2="SourceGraphic" operator="over" result="s"/>` : ''}`
+    + `<feFlood flood-color="${colour}" flood-opacity="${k}"/><feComposite in2="SourceAlpha" operator="in"/><feComposite in2="${night ? 's' : 'SourceGraphic'}" operator="over"/></filter>`)).join('');
+
+/** A steady stream of numbers for one space: the same every time the space is drawn. */
+const stream = (q: number, r: number): (() => number) => {
+  let a = ((q * 73856093) ^ (r * 19349663) ^ 0x5bd1e995) >>> 0;
+  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+};
+const HALF_H = 18 * Math.sqrt(3);
 
 /** Trees, rocks, reeds and flowers growing on a space. Empty for bare ground. */
-export function growthArt(terrain: string, q: number, r: number): string {
-  const list = artSet()?.overlay[terrain];
+export function growthArt(terrain: string, q: number, r: number, night = false): string {
+  const list = artSet()?.overlay[terrain]?.filter((k) => k);
   if (!list?.length) return '';
-  if (stands(list.find((k) => k) ?? '')) {
+  if (stands(list[0])) {
     if (pick(q, r, 100, 11) >= (DENSITY[terrain] ?? 100)) return '';
-    return (SCATTER[terrain] ?? [[0, 3, 1]]).map(([dx, dy, k], i) => onFoot(list[pick(q, r, list.length, 7 + i * 13)], dx, dy, k)).join('');
+    const rule = SCATTER[terrain] ?? { n: [2, 3] as [number, number], size: [0.3, 0.4] as [number, number] };
+    const rnd = stream(q, r);
+    const count = rule.n[0] + Math.floor(rnd() * (rule.n[1] - rule.n[0] + 1));
+    const spots: [number, number][] = [];
+    for (let tries = 0; spots.length < count && tries < 60; tries++) {
+      // The foot of a prop: inside the space with a little room to spare, off its middle, and apart from the others.
+      const x = (rnd() * 2 - 1) * 30, y = -HALF_H + 10 + rnd() * (2 * HALF_H - 14);
+      if (Math.abs(x) > 31 - Math.abs(y) / Math.sqrt(3)) continue;
+      if ((x / 17) ** 2 + ((y - 4) / 15) ** 2 < 1) continue;
+      if (spots.some(([u, v]) => Math.hypot(u - x, v - y) < 10)) continue;
+      spots.push([x, y]);
+    }
+    const tint = `tint-${GROUND_TINT[terrain] ? terrain : 'plains'}${night ? '-n' : ''}`;
+    return spots.sort((a, b) => a[1] - b[1]).map(([x, y]) => {
+      const key = list[Math.floor(rnd() * list.length)];
+      const k = rule.size[0] + rnd() * (rule.size[1] - rule.size[0]);
+      const flip = rnd() < 0.5;
+      const [w, h] = size(key).map((v) => v * k);
+      return `<ellipse class="propshadow" cx="${x.toFixed(1)}" cy="${(y - 0.4).toFixed(1)}" rx="${(w * 0.46).toFixed(1)}" ry="${Math.max(1.3, w * 0.14).toFixed(1)}" fill="url(#g-propshadow)"/>`
+        + `<g class="prop" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})${flip ? ' scale(-1 1)' : ''}" filter="url(#${tint})"><use href="#a-${key}" x="${(-w / 2).toFixed(1)}" y="${(-h).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" mask="url(#m-propfade)"/></g>`;
+    }).join('');
   }
   const key = list[pick(q, r, list.length, 7)];
   // Woods are drawn a little smaller than painted, so they spill less over the spaces around them.

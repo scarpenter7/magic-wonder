@@ -19,7 +19,7 @@ describe('UI', () => {
     const rand = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
     let clicks = 0;
     for (let step = 0; step < 3000 && !document.querySelector('#again'); step++) {
-      const buttons = [...document.querySelectorAll<HTMLElement>('[data-act], [data-move], [data-explore]')];
+      const buttons = [...document.querySelectorAll<HTMLElement>('[data-act], [data-move], [data-explore], [data-accept]')];
       // With little else to do: half a card, its Sideways tab, or a step of a choice that is under way.
       const cards = [...document.querySelectorAll<HTMLElement>('.hand .zone:not(.none), .hand [data-side], button.branch[data-pick]')];
       const targets = [...buttons, ...(buttons.length < 3 ? cards : [])];
@@ -539,7 +539,7 @@ describe('UI', () => {
         asked.length = 0;
         document.getElementById('fx')?.replaceChildren();
         click(act);
-        if (label.startsWith('Block ')) seen.shield = !!document.querySelector('#fx .shieldfx');
+        if (label.startsWith('Block ') || label.startsWith('Defend')) seen.shield = !!document.querySelector('#fx .shieldfx');
         if (label.startsWith('Attack ')) {
           seen.hit = !!document.querySelector('#fx .hitfx');
           // Five frames turning one way and then far the other: whatever the hero holds, swung.

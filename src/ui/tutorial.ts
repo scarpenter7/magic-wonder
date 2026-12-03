@@ -82,7 +82,7 @@ export const TUTORIAL: TutorialStep[] = [
     text: 'You are in a village. Locals deal with you for Influence. Here you can recruit Units, followers who fight beside you, and buy Healing. The Units for hire are listed in the side panel; point at one to read it.',
   },
   {
-    title: 'Mana', card: 'promise', spot: '.topbar .dice', want: plays('promise', 'strong'),
+    title: 'Mana', card: 'promise', spot: '.res .dice', want: plays('promise', 'strong'),
     text: 'Peasants cost 4 Influence. Promise gives 2, or 4 with its strong effect, which needs white mana. The Source, the dice in the top bar, has a white die, and you may take one die each turn. Click the lower half of Promise: that plays its strong effect, and takes the white die to pay for it.',
   },
   {
@@ -119,8 +119,8 @@ export const TUTORIAL: TutorialStep[] = [
     text: 'The Prowlers attack for 4. A block must cover the whole attack at once; a partial block does nothing. Determination\'s strong effect is Block 5 and costs blue mana. You hold a blue crystal: stored mana that stays with you between turns. Click the lower half of Determination for its strong effect; the crystal pays for it.',
   },
   {
-    title: 'Block', button: 'Block Prowlers', want: (a) => a.type === 'block',
-    text: 'You have Block 5 against an attack of 4. Block the Prowlers.',
+    title: 'Block', button: 'Defend', want: (a) => a.type === 'block',
+    text: 'You have Block 5 against an attack of 4. In the Prowlers\' row of the Combat box, click Defend. (Beside it, "Take 4 damage" would accept the attack instead.)',
   },
   {
     title: 'No Wounds', button: 'End block phase', want: (a) => a.type === 'endPhase',
@@ -175,7 +175,7 @@ export const TUTORIAL: TutorialStep[] = [
     text: 'Every enemy is worth Fame, and stronger ones are worth more. Marauders such as the Orc Summoners to the east roam in the open. The keep to the north is defended: take it and it carries your Shield, gives you a larger hand whenever you end a turn beside it, and scores 2 at the end. Mage towers give a Spell; dungeons, tombs and monster dens hold Artifacts, Spells and crystals. Point at any place to see what holds it and what it gives.',
   },
   {
-    title: 'Mana every turn', spot: `.topbar .dice, polygon.hex[data-hex="${MINE}"]`,
+    title: 'Mana every turn', spot: `.res .dice, polygon.hex[data-hex="${MINE}"]`,
     text: 'One die from the Source is yours every turn, for nothing. The strong half of a card is often twice the basic half, so a turn without mana is a turn at half strength. Crystals keep mana for the turn that needs two: end a turn on a mine, like the one lit on the map, and you gain one. By day gold mana stands in for any colour.',
   },
   {

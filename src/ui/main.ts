@@ -4,7 +4,8 @@ import { artDefs, crystalSvg, dieSvg, effectIcon, enemyToken, hexArt, iconSvg, m
 import { cardFace, enemyCard, skillTip, unitFace, unitNotes } from './cards';
 import { heroPiece, heroPortrait, heroStanding } from './figures';
 import { CITY_INFO, GROUP_INFO, GROUP_NAME, SITE_INFO, TERRAIN_INFO, kw } from './glossary';
-import { bandSvg, extraOf, fitted, fogPatch, groundRank, growthArt, pictureSvg, seamless, siteFillsSpace, skillPicture, softGround, tacticPicture } from './painted';
+import { GuardWords, rewardWords, ruinWords } from './ruins';
+import { bandSvg, wholeOf, wholeSvg, extraOf, fitted, fogPatch, groundRank, growthArt, pictureSvg, seamless, siteFillsSpace, skillPicture, softGround, tacticPicture } from './painted';
 import { THEMES, applyTheme, heroColor, heroColors, setTheme, theme } from './theme';
 import { TUTORIAL, tutorialGame } from './tutorial';
 import { guideSource } from './guide';
@@ -21,8 +22,8 @@ import { type Entry, type GameInfo, type Net, type Seat } from '../net/protocol'
 import { Session, type Hooks } from '../net/session';
 import {
   BASIC_DECK, CARDS, CHAOS_WHEEL, ENEMY, Game, HEROES, LEVEL_FAME, RUIN, SKILL, SKILL_EFFECTS, TACTICS, UNIT, commandTokens, createGame, currentPlayerId, deckFor, enemyAbilities, upgrade,
-  applyAction, levelStats, enemyArmor, enemyAttack, enemyResists, neighbors, scoreGame, slotHexes, slotInWedge, terrainCost,
-  type Action, type CombatEnemy, type GameState, type Hex, type Payment, type Player, type PlayerSetup,
+  applyAction, damagePreview, legalActions, levelStats, type EnemyGroup, enemyArmor, enemyAttack, enemyResists, neighbors, scoreGame, slotHexes, slotInWedge, terrainCost,
+  type Action, type Combat, type CombatEnemy, type GameState, type Hex, type Payment, type Player, type PlayerSetup,
 } from '../engine';
 
 // ---------------------------------------------------------------- session state
@@ -266,13 +267,8 @@ function enemyRow(id: string): string {
 const hiddenTip = (id: string): string =>
   `<b class="ttitle">Face-down enemy token</b>${line(kw(GROUP_INFO[ENEMY[id].group]))}${line(kw(`Which one it is stays hidden. ${ENEMY[id].group === 'dungeon' ? 'It is turned face up when a hero enters to fight it.' : ENEMY[id].group === 'city' ? 'It is turned face up when a hero stands next to the city.' : 'It is turned face up when a hero stands next to it by day, or assaults it.'}`))}`;
 
-function ruinText(h: Hex): string {
-  const token = h.ruin!.revealed ? RUIN[h.ruin!.token] : null;
-  if (!token) return 'A face-down ruins token: turned over at the next Day, or when a hero enters.';
-  return token.kind === 'altar'
-    ? `Altar: pay 3 ${token.color} mana here for 7 Fame.`
-    : `Guarded by ${token.enemies.map((g) => ({ orc: 'an orc', keep: 'a keep defender', mageTower: 'a mage tower defender', dungeon: 'a brown monster', city: 'a city defender', draconum: 'a Draconum' })[g]).join(' and ')}. Reward: ${token.rewards.join(' and ')}.`;
-}
+/** What lies on a ruins space, in plain words (G40). */
+const ruinText = (h: Hex): string => ruinWords(h.ruin!.revealed ? RUIN[h.ruin!.token] : null);
 
 /** Everything known about one map space. */
 /**
@@ -303,11 +299,44 @@ function sceneOf(h: Hex): string {
   const key = extraOf(`scene-${h.site ?? (h.enemy ? ENEMY[h.enemy].group : '')}`);
   return key ? bandSvg(key, 480 / 272, 0.5, h.burned ? 'burned' : '') : '';
 }
-/** The painted token lying on a ruin: its back while face down, then the altar of its colour or the treasure its guardians keep. */
-const ruinPicture = (h: Hex): string | null => {
-  const token = h.ruin!.revealed ? RUIN[h.ruin!.token] : null;
-  return extraOf(!token ? 'ruin-back' : token.kind === 'altar' ? `ruin-altar-${token.color}` : 'ruin-enemies');
+/** A small card back for a reward that is a card, painted where the set has one. */
+function cardMark(name: string, color: string): string {
+  const key = extraOf(`back-${name}`);
+  return key ? pictureSvg(key, 15, 21, 'deckmark')
+    : `<svg class="art deckmark" width="13" height="18" viewBox="0 0 13 18"><rect x=".5" y=".5" width="12" height="17" rx="2" fill="${color}" stroke="#0008"/><path d="M3 5h7M3 9h7M3 13h5" stroke="#fff8" stroke-width="1.2"/></svg>`;
+}
+const REWARD_ICON: Record<string, () => string> = {
+  spell: () => cardMark('spell', '#3b4f9a'), artifact: () => cardMark('artifact', '#a8812c'), advancedAction: () => cardMark('advanced', '#7a4a2c'),
+  unit: () => cardMark('unit-regular', '#556b3a'), crystals4: () => ['red', 'blue', 'green', 'white'].map((c) => crystalSvg(c, 14)).join(''),
 };
+/** The face-down token of a group, as a small picture. */
+const groupBack = (g: EnemyGroup): string => {
+  const id = Object.keys(ENEMY).find((e) => ENEMY[e].group === g)!;
+  return `<svg class="art" width="24" height="24" viewBox="-11 -11 22 22">${enemyToken(id, 10, false, false)}</svg>`;
+};
+
+/**
+ * The Ruins rewards box of a space's info panel: one line saying that standing on the ruins is safe and that
+ * entering them is a choice, then what lies there with icons. `fight` is true when the step there provokes a
+ * rampaging enemy, which is the step's doing and not the ruins'.
+ */
+export function ruinBox(h: Hex, fight: boolean): string {
+  const token = h.ruin!.revealed ? RUIN[h.ruin!.token] : null;
+  const what = !token ? 'Turning the token over (and fighting any guards, or using an altar)' : token.kind === 'altar' ? 'Using the altar' : 'Fighting the guards';
+  const safe = `${fight ? 'The ruins themselves start no fight.' : 'Moving here is safe.'} ${what} is an action you choose once here: Enter the ruins.`;
+  let body: string;
+  if (!token) {
+    body = `<div class="rbline"><span class="rbicons"><span class="ipic ruin">?</span></span><span>Face down. Unknown until the next Day, or until a hero enters: either an altar or guards with a reward.</span></div>`;
+  } else if (token.kind === 'altar') {
+    body = `<div class="rbline"><span class="rbicons">${crystalSvg(token.color, 14).repeat(3)}</span><span>Altar: pay 3 ${token.color} mana here…</span></div>`
+      + `<div class="rbline"><span class="rbicons">${iconSvg('fame', 16)}</span><span>…and gain 7 Fame.</span></div>`;
+  } else {
+    body = `<div class="rbline"><span class="rbicons">${token.enemies.map(groupBack).join('')}</span><span>${GuardWords(token.enemies)}. They are drawn face up when a hero enters.</span></div>`
+      + `<div class="rbline"><span class="rbicons">${token.rewards.map((r) => REWARD_ICON[r]?.() ?? '').join('')}</span><span>Reward: ${rewardWords(token.rewards)}.</span></div>`;
+  }
+  return `<div class="ruinsafe">${safe}</div><div class="ruinbox" data-ruin="${!token ? 'down' : token.kind}"><b class="rbhead">Ruins rewards</b>${body}</div>`;
+}
+
 /** A small card back beside a heading, for the deck the cards under it come from. */
 const deckMark = (...names: string[]): string => names.map((n) => extraOf(`back-${n}`)).filter(Boolean).map((k) => pictureSvg(k!, 15, 21, 'deckmark')).join('');
 
@@ -323,7 +352,7 @@ function hexTip(s: GameState, h: Hex): string {
     if (h.site === 'city' && h.color) out += line(kw(`${CITY_INFO[h.color]} Its level is ${s.cityLevel}.`));
     if (h.burned) out += line('<i>Burned to the ground. Nothing more can be done here.</i>');
   } else out += line(kw(land.text));
-  if (h.ruin) out += line(kw(ruinText(h)));
+  if (h.ruin) out += `${line(kw(ruinText(h)))}${line(kw('Moving here starts no fight; entering the ruins is a choice made once here.'), 'dim')}`;
   if (h.owner !== undefined) out += line(`Held by <b>${esc(s.players[h.owner].name)}</b>.`);
   const shields = Object.entries(h.shields ?? {}).filter(([, n]) => n > 0);
   if (shields.length) out += line(`Shields: ${shields.map(([id, n]) => `${esc(s.players[Number(id)].name)} ${n}`).join(', ')}`);
@@ -351,23 +380,19 @@ function hexPanel(s: GameState, legal: Action[]): string {
   const row = (picture: string, name: string, detail: string, about: string, text = '', look = ''): string =>
     `<div class="irow" ${tip(about)}>${picture}<span><b>${name}</b>${detail ? `<br><small>${detail}</small>` : ''}</span>${look ? `<button class="enclook" data-enc-open="${look}" title="Look it up in the encyclopedia">📖</button>` : ''}</div>${text ? `<div class="itext">${kw(text)}</div>` : ''}`;
   const rows: string[] = [];
+  let siteRow = -1;
   let title = land.name;
   if (h.site) {
     title = h.site === 'mine' && h.color ? `${cap(h.color)} crystal mine` : h.site === 'city' && h.color ? `${cap(h.color)} city` : SITE_INFO[h.site].name;
     const notes = [h.burned ? 'Burned down' : '', h.owner !== undefined ? `Held by ${esc(s.players[h.owner].name)}` : '',
       ...Object.entries(h.shields ?? {}).filter(([, n]) => n > 0).map(([id, n]) => `${esc(s.players[Number(id)].name)}: ${n} shield${n > 1 ? 's' : ''}`)].filter(Boolean).join(' · ');
     const more = `${line(kw(SITE_INFO[h.site].text))}${h.site === 'city' && h.color ? line(kw(`${CITY_INFO[h.color]} Its level is ${s.cityLevel}.`)) : ''}${h.burned ? line('<i>Burned to the ground. Nothing more can be done here.</i>') : ''}`;
+    siteRow = rows.length;
     rows.push(row(pic(`${siteFillsSpace(h.site) ? '' : hexArt(h.terrain, h.q, h.r)}${siteArt(h.site, h.color, !!h.burned, h.q, h.r)}`), esc(title), notes || 'Site', `<b class="ttitle">${esc(title)}</b>${more}`,
       `${SITE_INFO[h.site].text}${h.site === 'city' && h.color ? ` ${CITY_INFO[h.color]} Its level is ${s.cityLevel}.` : ''}`, `sites:${h.site}`));
   }
   rows.push(row(pic(hexArt(h.terrain, h.q, h.r)), esc(land.name), cost === null ? 'Cannot be entered' : `Terrain · ${cost} Move to enter`,
     `<b class="ttitle">${esc(land.name)}</b>${line(kw(land.text))}${line(cost === null ? 'Cannot be entered.' : kw(`Entering costs ${cost} Move right now.`), 'dim')}`, h.site ? '' : land.text, `terrain:${h.terrain}`));
-  if (h.ruin) {
-    const token = h.ruin.revealed ? RUIN[h.ruin.token] : null;
-    const painted = ruinPicture(h);
-    rows.push(row(painted ? pictureSvg(painted, 40) : `<span class="ipic ruin">${token ? (token.kind === 'altar' ? '✦' : '⚔') : '?'}</span>`, 'Ruins token', !token ? 'Face down' : token.kind === 'altar' ? 'Altar' : `${token.enemies.length} guardians`,
-      `<b class="ttitle">Ruins token</b>${line(kw(ruinText(h)))}`, ruinText(h), 'sites:ruins'));
-  }
   for (const g of [...(h.enemy ? [{ enemyId: h.enemy, revealed: true }] : []), ...(h.garrison ?? [])]) {
     const def = ENEMY[g.enemyId];
     rows.push(g.revealed
@@ -382,6 +407,8 @@ function hexPanel(s: GameState, legal: Action[]): string {
   // Going there starts a fight: the panel says so above the button, and the button itself says it too.
   const there = move && !replay ? reachable(s).get(k) : walkTo;
   const fight = there?.fight ? fightWarning(s, k, there) : null;
+  // Ruins: what lies there, in a box under the site, and that standing there is safe (G40).
+  if (h.ruin) rows.splice(siteRow + 1, 0, ruinBox(h, !!fight));
   const opening = k !== inspectOpen && canAnimate();
   inspectOpen = k;
   return `<div class="inspect${tutorial ? ' low' : ''}${opening ? ' opening' : ''}" data-inspect="${k}"><div class="ihead"><b>${esc(title)}</b><button data-inspect-close title="Close (Esc)">✕</button></div>
@@ -415,11 +442,261 @@ function levelTip(p: Player): string {
 
 function heroTip(s: GameState, p: Player): string {
   const own = deckFor(p.hero).filter((c) => !BASIC_DECK.includes(c)).map((c) => CARDS[c].name);
+  // In a set with the hero's whole painting, it heads the panel full width (G27); otherwise the hero stands beside the words.
+  const whole = wholeOf(p.hero, 'hero');
+  if (whole) return `${wholeSvg(whole, 'heroscene')}<div><b class="ttitle">${esc(p.name)}</b><div class="tsub">${esc(p.hero)}${p.controller === 'ai' ? ' · computer player' : ''}</div>
+    ${heroFacts(s, p, own)}</div>`;
   return `<div class="trow top">${heroStanding(p.hero, heroColor(p.hero, p.id), 104)}<div><b class="ttitle">${esc(p.name)}</b><div class="tsub">${esc(p.hero)}${p.controller === 'ai' ? ' · computer player' : ''}</div>
-    ${line(kw(`Level ${p.level} · Fame ${p.fame}${nextLevelAt(p) === null ? '' : ` of the ${nextLevelAt(p)} that Level ${p.level + 1} takes`} · Reputation ${p.reputation}`))}${nextLevelAt(p) === null ? '' : line(kw(`Level ${p.level + 1} brings ${levelGain(p.level + 1)}.`), 'dim')}${line(kw(`Armor ${p.armor} · hand limit ${p.handLimit} · ${p.units.length} of ${commandTokens(p)} Units`))}
-    ${own.length ? line(`Own cards: ${own.map(esc).join(', ')}`, 'dim') : ''}</div></div>`;
+    ${heroFacts(s, p, own)}</div></div>`;
+}
+/** A hero's Level, Fame, Reputation, Armor, hand limit, Units and own cards, line by line. */
+function heroFacts(s: GameState, p: Player, own: string[]): string {
+  return `${line(kw(`Level ${p.level} · Fame ${p.fame}${nextLevelAt(p) === null ? '' : ` of the ${nextLevelAt(p)} that Level ${p.level + 1} takes`} · Reputation ${p.reputation}`))}${nextLevelAt(p) === null ? '' : line(kw(`Level ${p.level + 1} brings ${levelGain(p.level + 1)}.`), 'dim')}${line(kw(`Armor ${p.armor} · hand limit ${p.handLimit} · ${p.units.length} of ${commandTokens(p)} Units`))}
+    ${own.length ? line(`Own cards: ${own.map(esc).join(', ')}`, 'dim') : ''}`;
 }
 
+
+
+// ---------------------------------------------------------------- G33: the block phase, enemy by enemy
+
+/**
+ * Which attacks the player has chosen to take in this block phase, and how: for each, the Units that take it first,
+ * in order (by kind, as the rules engine tells Units apart), the hero taking whatever is left. A choice on screen only,
+ * until the phase ends; then the damage phase is played out as planned.
+ */
+type Plan = string[];
+let accepted: { key: string; set: Map<number, Plan> } = { key: '', set: new Map() };
+/** An attack whose acceptance waits for a second click: it costs the hand. */
+let confirming: number | null = null;
+/** The attack whose damage is being shared out right now, and the Units chosen for it so far. */
+let sharing: { enemy: number; steps: Plan } | null = null;
+const fightKey = (s: GameState): string => (s.combat ? `${s.round}.${s.turnIndex}.${s.combat.playerId}.${s.combat.enemies.map((e) => e.enemyId).join(',')}.${s.combat.phase}` : '');
+function acceptedIn(s: GameState): Map<number, Plan> {
+  const key = fightKey(s);
+  if (accepted.key !== key) { accepted = { key, set: new Map() }; confirming = null; sharing = null; }
+  return accepted.set;
+}
+/** How the rules engine tells Units apart when damage is assigned: identical Units are one choice. */
+const unitKind = (u: Player['units'][number]): string => (u.banner || u.bonded ? `${u.id} ${u.banner ?? ''} ${u.bonded ? 'b' : ''}` : u.id);
+/** The damage-phase action that gives the damage to a Unit of this kind, or to the hero when there is none. */
+function assignTo(s: GameState, kind: string | undefined): Action {
+  const p = s.players[s.combat!.playerId];
+  const legal = legalActions(s).filter((a): a is Extract<Action, { type: 'assignDamage' }> => a.type === 'assignDamage');
+  return (kind !== undefined && legal.find((a) => a.to >= 0 && unitKind(p.units[a.to]) === kind)) || legal.find((a) => a.to < 0)!;
+}
+
+/** What one share of an attack does, as the rules engine plays it. */
+interface Share { kind: string | null; before: number; after: number; fate: 'unhurt' | 'wounded' | 'poisoned' | 'destroyed' | null; wounds: number; knockout: boolean }
+/**
+ * Plays an attack's damage out on a copy of the game, the way the rules engine will once the block phase ends: the
+ * attacks before it as planned, then this one's Units in order and, when `finish`, the hero for the rest. Attacks
+ * after it, and attacks not yet decided, are left out. Returns each share, and the damage still to place when the
+ * Units run out of the plan before the damage does (0 when the attack is fully dealt with).
+ */
+function shareOut(s: GameState, plans: Map<number, Plan>, enemy: number, steps: Plan, finish: boolean): { shares: Share[]; left: number } | null {
+  const c0 = s.combat;
+  if (!c0 || c0.phase !== 'block') return null;
+  let t = structuredClone(s) as GameState;
+  const tc = t.combat!;
+  for (const j of attackers(c0)) if (j > enemy || (j < enemy && !plans.has(j))) tc.enemies[j].blocked = true;
+  // A stand-in that can always take damage keeps the engine asking, so each share can be seen on its own. It is
+  // never chosen.
+  const tp = t.players[tc.playerId];
+  if (tp.units.length) tp.units.push({ ...tp.units[0], wounds: 0, damaged: false, banner: 'stand-in', bonded: true });
+  const end = legalActions(t).find((a) => a.type === 'endPhase');
+  if (!end) return null;
+  t = applyAction(t, end, true).state;
+  const used = new Map<number, number>();
+  const shares: Share[] = [];
+  for (let guard = 0; guard < 40 && t.combat?.phase === 'damage' && t.combat.damage; guard++) {
+    const d = t.combat.damage;
+    const plan = d.enemy === enemy ? steps : plans.get(d.enemy) ?? [];
+    const n = used.get(d.enemy) ?? 0;
+    used.set(d.enemy, n + 1);
+    const kind = plan[n];
+    if (d.enemy === enemy && kind === undefined && !finish) return { shares, left: d.remaining };
+    const a = assignTo(t, kind);
+    const p0 = t.players[t.combat.playerId];
+    const hurt = (q: Player, k: string) => q.units.filter((u) => unitKind(u) === k);
+    const was = a.type === 'assignDamage' && a.to >= 0 ? hurt(p0, kind!) : [];
+    const before = { remaining: d.remaining, wounds: t.combat.woundsTaken, ko: t.combat.knockedOut };
+    const next = applyAction(t, a, true).state;
+    if (d.enemy === enemy) {
+      const nc = next.combat;
+      const after = nc?.damage?.enemy === enemy ? nc.damage.remaining : 0;
+      let fate: Share['fate'] = null;
+      if (a.type === 'assignDamage' && a.to >= 0) {
+        const now = hurt(next.players[next.combat?.playerId ?? p0.id], kind!);
+        const woundsOf = (us: typeof now) => us.reduce((x, u) => x + u.wounds, 0);
+        fate = now.length < was.length ? 'destroyed' : woundsOf(now) - woundsOf(was) >= 2 ? 'poisoned' : woundsOf(now) > woundsOf(was) ? 'wounded' : 'unhurt';
+      }
+      shares.push({ kind: a.type === 'assignDamage' && a.to >= 0 ? kind! : null, before: before.remaining, after, fate,
+        wounds: (nc?.woundsTaken ?? before.wounds) - before.wounds, knockout: !!nc?.knockedOut && !before.ko });
+    }
+    t = next;
+  }
+  return { shares, left: 0 };
+}
+/** The Units that could still take part of this attack: unwounded, not already in another plan, of each kind once. */
+function freeUnits(s: GameState, plans: Map<number, Plan>, enemy: number, steps: Plan): { kind: string; name: string; armor: number; spare: number }[] {
+  const c = s.combat!;
+  const p = s.players[c.playerId];
+  if (c.unitsNoDamage) return [];
+  const booked = [...plans.entries()].filter(([j]) => j !== enemy).flatMap(([, plan]) => plan).concat(steps);
+  const out: { kind: string; name: string; armor: number; spare: number }[] = [];
+  for (const u of p.units) {
+    if (u.wounds > 0 || u.damaged || (c.noUnits && !u.bonded)) continue;
+    const kind = unitKind(u);
+    const seen = out.find((x) => x.kind === kind);
+    if (seen) { seen.spare++; continue; }
+    out.push({ kind, name: UNIT[u.id].name, armor: UNIT[u.id].armor, spare: 1 });
+  }
+  for (const k of booked) { const x = out.find((y) => y.kind === k); if (x) x.spare--; }
+  return out.filter((x) => x.spare > 0);
+}
+/** One share in words: who takes it and what it costs them. */
+function shareWords(c: Combat, enemy: number, sh: Share, name: (kind: string) => string): string {
+  const paralyze = enemyAbilities(c.enemies[enemy]).includes('paralyze');
+  if (sh.kind) {
+    const soaked = sh.before - sh.after;
+    const what = sh.fate === 'destroyed' ? 'is destroyed (Paralyze destroys a Unit instead of wounding it)'
+      : sh.fate === 'poisoned' ? 'takes two Wounds (Poison)' : sh.fate === 'unhurt' ? 'is unhurt (it resists)' : 'is wounded';
+    return `${name(sh.kind)} takes ${soaked} and ${what}`;
+  }
+  return `your hero takes ${sh.before}: ${sh.wounds} Wound${sh.wounds === 1 ? '' : 's'} into your hand${sh.wounds > 0 && paralyze ? ', and Paralyze discards the rest of your hand' : ''}${sh.knockout ? ', a knockout: every other card in your hand is discarded' : ''}`;
+}
+/** The enemies that will still strike: not defeated, not blocked, with an attack. */
+const attackers = (c: Combat): number[] =>
+  c.enemies.map((_, i) => i).filter((i) => { const e = c.enemies[i]; return !e.defeated && !e.blocked && !e.noAttack && (enemyAttack(e)?.value ?? 0) > 0; });
+/** How much more Block it takes to block an enemy, counted the way the rules count it. */
+function blockShort(c: Combat, i: number): number {
+  const e = c.enemies[i];
+  const attack = enemyAttack(e)!;
+  const el = attack.element;
+  const halved = (b: string) => (el === 'physical' ? false : el === 'fire' ? !(b === 'ice' || b === 'coldFire') : el === 'ice' ? !(b === 'fire' || b === 'coldFire') : b !== 'coldFire');
+  const swift = enemyAbilities(e).includes('swift') && !c.blockIgnoresSwift;
+  const needed = (attack.value + (attack.value > 0 ? c.blockPenalty ?? 0 : 0)) * (swift ? 2 : 1);
+  let full = 0, half = 0;
+  for (const [b, n] of Object.entries(c.points.block)) if (halved(b)) half += n; else full += n;
+  return Math.max(1, needed - full - Math.floor(half / 2));
+}
+/**
+ * What an enemy's attack does if it is not blocked, as the rules engine works it out (damagePreview, from Game
+ * Rules): its damage (Brutal doubled) and the Wounds at the hero's Armor, after any damage the hero shrugs off.
+ */
+function hurtOf(s: GameState, i: number): { damage: number; wounds: number } {
+  const a = damagePreview(s)?.attacks.find((x) => x.enemy === i);
+  return a ? { damage: a.damage, wounds: a.wounds } : { damage: 0, wounds: 0 };
+}
+/** Whether a Unit could take some of the damage instead of the hero. */
+const unitsCanTake = (s: GameState): boolean => !!damagePreview(s)?.unitsCanTake;
+/** Whether, with this attack and those already accepted, the Wounds this fight reach the hand limit. */
+function knocksOut(s: GameState, i: number, taken: Map<number, Plan>): boolean {
+  const left = damagePreview(s)?.woundsToKnockout ?? Infinity;
+  const others = [...taken.keys()].filter((j) => j !== i && attackers(s.combat!).includes(j)).reduce((n, j) => n + hurtOf(s, j).wounds, 0);
+  return others + hurtOf(s, i).wounds >= left;
+}
+/** A warning line: its trait in bold, then what it does, with the game's terms explained. */
+const said = (trait: string, text: string): string => `<b>${kw(trait)}</b>: ${kw(text)}`;
+/** The traits worth a warning when an enemy is not blocked, in plain words, worst first. */
+function dangers(p: Player, c: Combat, i: number, ko: boolean, damage: number): { loud: boolean; lines: string[] } {
+  const e = c.enemies[i];
+  const traits = enemyAbilities(e);
+  const lines: string[] = [];
+  let loud = false;
+  if (e.summonedId) lines.push(`The ${esc(ENEMY[e.summonedId].name)} it summoned attacks in its place.`);
+  if (traits.includes('paralyze')) { loud = true; lines.push(said('Paralyze', 'one Wound and your whole hand is discarded, leaving nothing to attack with. A Unit given this damage is destroyed, not wounded.')); }
+  if (ko) { loud = true; lines.push(said('Knockout', `the Wounds this fight would reach your hand limit of ${p.handLimit}, and every other card in your hand is discarded.`)); }
+  if (traits.includes('poison')) lines.push(said('Poison', 'each Wound also puts a Wound in your discard pile; a Unit it wounds takes two.'));
+  if (traits.includes('brutal')) lines.push(said('Brutal', `its damage is doubled, to ${damage}.`));
+  if (traits.includes('cumbersome') && p.movePoints > 0) lines.push(said('Cumbersome', `your ${p.movePoints} Move can still weaken its attack, 1 for each Move, before this phase ends; Move is lost after blocking.`));
+  return { loud, lines };
+}
+/** The buttons and warnings under one attacking enemy in the block phase. */
+function defendCell(s: GameState, p: Player, c: Combat, i: number, legal: Action[]): string {
+  const taken = acceptedIn(s);
+  const block = legal.find((a) => a.type === 'block' && a.target === i);
+  const { damage, wounds } = hurtOf(s, i);
+  const units = unitsCanTake(s);
+  const ko = knocksOut(s, i, taken);
+  const warn = dangers(p, c, i, ko, damage);
+  const defend = block
+    ? `<button class="defend primary" data-act="${legal.indexOf(block)}" data-defend="${i}" title="Spend the Block gathered on this enemy">Defend ✓</button>`
+    : `<button class="defend" disabled title="Gather more Block, then defend">Defend: ${blockShort(c, i)} more Block</button>`;
+  const name = (kind: string) => UNIT[kind.split(' ')[0]]?.name ?? kind;
+  const planned = taken.get(i);
+  const result = planned ? shareOut(s, taken, i, planned, true) : null;
+  const label = planned && result
+    ? `Taken: ${result.shares.map((sh) => (sh.kind ? `${name(sh.kind)} ${sh.fate === 'destroyed' ? 'destroyed' : sh.fate === 'unhurt' ? 'unhurt' : 'wounded'}` : `${sh.wounds} Wound${sh.wounds === 1 ? '' : 's'}`)).join(', ')}`
+    : `Take ${damage} damage → ${units ? 'up to ' : ''}${wounds} Wound${wounds === 1 ? '' : 's'}${ko ? ' (knockout)' : ''}`;
+  if (sharing?.enemy === i) return `<div class="defendbar">${defend}</div>${takeChooser(s, c, i, name)}${warn.lines.length ? `<div class="dangers${warn.loud ? ' loud' : ''}">${warn.lines.map((l) => `<div>${l}</div>`).join('')}</div>` : ''}`;
+  const take = taken.has(i)
+    ? `<button class="take on" data-accept="${i}" title="Taken back until the last enemy is settled">✓ ${label} <i>✕</i></button>`
+    : confirming === i
+      ? `<button class="take danger confirm" data-accept="${i}">Take ${damage} damage and lose your hand? Click again</button>`
+      : `<button class="take${warn.loud ? ' danger' : ''}" data-accept="${i}" title="Accept this attack and spend nothing on it">${label}</button>`;
+  const lines = [...warn.lines, ...(warn.loud && units && !planned ? ['A Unit can take this attack instead of you: Take asks who takes the damage.'] : [])];
+  return `<div class="defendbar">${defend}${take}</div>${lines.length ? `<div class="dangers${warn.loud ? ' loud' : ''}">${lines.map((l) => `<div>${l}</div>`).join('')}</div>` : ''}`;
+}
+/**
+ * After Take, where Units could share the damage: who takes it, one share at a time, each choice saying what it will
+ * cost as the rules engine works it out. The hero takes whatever is left.
+ */
+function takeChooser(s: GameState, c: Combat, i: number, name: (kind: string) => string): string {
+  const taken = acceptedIn(s);
+  const steps = sharing!.steps;
+  const now = shareOut(s, taken, i, steps, false);
+  const left = now?.left ?? 0;
+  const enemyName = esc(ENEMY[c.enemies[i].summonedId ?? c.enemies[i].enemyId].name);
+  const done = now?.shares.map((sh) => `<div class="tkdone">✓ ${kw(`${cap(shareWords(c, i, sh, name))}.`)}</div>`).join('') ?? '';
+  const option = (kind: string | null, title: string): string => {
+    const plan = kind === null ? steps : [...steps, kind];
+    // When no other Unit could take what this one leaves, the hero takes it at once: the button says so.
+    const last = kind === null || !freeUnits(s, taken, i, plan).length;
+    const r = shareOut(s, taken, i, plan, last);
+    const mine = r?.shares.slice(steps.length) ?? [];
+    if (!r || !mine.length) return '';
+    const said = mine.map((sh, n) => (n === 0 ? cap(shareWords(c, i, sh, name)) : `then ${shareWords(c, i, sh, name)}`)).join('; ');
+    const rest = r.left > 0 ? `; ${r.left} left to place` : '';
+    const paralyze = enemyAbilities(c.enemies[i]).includes('paralyze');
+    const costly = mine.some((sh) => sh.knockout || sh.fate === 'destroyed' || (!sh.kind && sh.wounds > 0 && paralyze));
+    return `<button class="tk${costly ? ' danger' : ''}" data-take-to="${kind === null ? '' : esc(kind)}"><b>${title}</b><span>${kw(`${said}${rest}.`)}</span></button>`;
+  };
+  const units = freeUnits(s, taken, i, steps);
+  const heroLine = option(null, 'Your hero');
+  const unitLines = units.map((u) => option(u.kind, `${esc(u.name)}${u.spare > 1 ? ` (one of ${u.spare})` : ''} · Armor ${u.armor}`)).join('');
+  const head = steps.length ? `${left} damage from ${enemyName} left: who takes it?` : `${left || hurtOf(s, i).damage} damage from ${enemyName}: who takes it?`;
+  return `<div class="takechoice"><b class="tkhead">${head}</b>${done}${heroLine}${unitLines}
+    <div class="tkfoot"><small class="dim">A Unit takes a Wound and its Armor's worth of the damage; a Unit that resists the attack takes its Armor off first and is only wounded if damage is left. Each Unit takes damage once in a fight.</small><button class="tkcancel" data-take-cancel>Cancel</button></div></div>`;
+}
+/** In the damage phase, the same warnings beside the choice of who takes the attack: the hero or a Unit. */
+function damageWarning(p: Player, c: Combat): string {
+  if (c.phase !== 'damage' || !c.damage) return '';
+  const warn = dangers(p, c, c.damage.enemy, false, c.damage.remaining);
+  return warn.lines.length ? `<div class="dangers${warn.loud ? ' loud' : ''}">${warn.lines.map((l) => `<div>${l}</div>`).join('')}</div>` : '';
+}
+/** Once every attacking enemy is defended or accepted, the block phase ends by itself (not in the tutorial). */
+function settleBlock(): void {
+  const s = game?.state;
+  const c = s?.combat;
+  if (!s || !c || c.phase !== 'block' || tutorial) return;
+  const taken = acceptedIn(s);
+  if (sharing || attackers(c).some((i) => !taken.has(i))) return;
+  const plans = new Map(taken);
+  const end = legalActions(s).find((a) => a.type === 'endPhase');
+  if (!end) return;
+  perform(end);
+  // The damage phase as planned: each attack's Units in order, then the hero for the rest.
+  const used = new Map<number, number>();
+  for (let guard = 0; guard < 40; guard++) {
+    const t = game?.state;
+    const d = t?.combat?.phase === 'damage' ? t.combat.damage : null;
+    if (!t || !d || !plans.has(d.enemy)) break;
+    const n = used.get(d.enemy) ?? 0;
+    used.set(d.enemy, n + 1);
+    perform(assignTo(t, plans.get(d.enemy)![n]));
+  }
+}
 
 /** Point the map's window at the right part of the land, and wire up zooming and dragging. */
 function applyView(smooth = false): void {
@@ -600,8 +877,9 @@ export function frontier(s: GameState): { open: [number, number][]; outlines: st
         if (!other || (other[0] === i && other[1] === j)) continue;
         if (!slotInWedge(other[0], other[1])) {
           coast += sharedSide(px(q, r), px(nq, nr)); sea.set(`${nq},${nr}`, [nq, nr]);
-          // Sand only where land meets the sea: a lake on the coast is water meeting water (G25).
-          if (!isOpen && s.hexes[`${q},${r}`] && s.hexes[`${q},${r}`].terrain !== 'lake') { beach.push([...px(q, r), ...px(nq, nr)]); sides.beach.push([`${q},${r}`, `${nq},${nr}`]); }
+          // Sand only where land meets the sea: a lake on the coast is water meeting water (G25). Land still to be
+          // explored has its shore too, under the fog (G30).
+          if (s.hexes[`${q},${r}`]?.terrain !== 'lake') { beach.push([...px(q, r), ...px(nq, nr)]); sides.beach.push([`${q},${r}`, `${nq},${nr}`]); }
         }
         else if (isOpen) outlines += sharedSide(px(q, r), px(nq, nr));
       }
@@ -619,7 +897,7 @@ export function frontier(s: GameState): { open: [number, number][]; outlines: st
   return { open: [...open.values()], outlines, coast, sea: [...sea.values()], beach, shore, sides };
 }
 
-function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead: number | null): string {
+export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead: number | null): string {
   const hexes = Object.values(s.hexes);
   const moves = new Map(legal.filter((a) => a.type === 'move').map((a: any) => [`${a.q},${a.r}`, a]));
   // Beyond the next space: everywhere the Move in hand reaches. (The tutorial asks for one step at a time.)
@@ -657,7 +935,10 @@ function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead: numbe
     for (const [q, r] of slotHexes(i, j)) { const [x, y] = px(q, r); out += `<polygon class="maybe${foggy}" ${maybe} points="${corners(x, y)}"/>`; }
   }
   if (edge.outlines) out += `<path class="tileline" d="${edge.outlines}"/>`;
-  if (edge.coast) out += `<path class="coast under" d="${edge.coast}"/><path class="coast" d="${edge.coast}" ${tip(`<b class="ttitle">The coast</b>${line('The land is a wedge that widens from the portal. No map tile can ever be laid beyond this line.')}`)}/>`;
+  const coastTip = tip(`<b class="ttitle">The coast</b>${line('The land is a wedge that widens from the portal. No map tile can ever be laid beyond this line.')}`);
+  // Where the set paints a beach, the beach is the coast: no line is drawn, and pointing at the shore explains it (G30).
+  if (edge.coast && extraOf('tile-beach')) out += `<path class="coasthit" d="${edge.coast}" fill="none" stroke="transparent" stroke-width="12" pointer-events="stroke" ${coastTip}/>`;
+  else if (edge.coast) out += `<path class="coast under" d="${edge.coast}"/><path class="coast" d="${edge.coast}" ${coastTip}/>`;
   if (interactive) {
     const unknown = tip(`<b class="ttitle">Unexplored land</b>${line(kw('Click to explore: pay 2 Move and the next map tile is laid here.'))}${line(`${LOCK} ${kw('Turning over a tile cannot be undone.')}`)}`);
     explores.forEach((e, k) => {
@@ -691,23 +972,25 @@ function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead: numbe
     const go = interactive && moves.has(k);
     out += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">`;
     if (h.site) out += `<g ${about.get(k)}>${siteArt(h.site, h.color, !!h.burned, h.q, h.r)}</g>`;
-    else if (theme().set) out += `<g pointer-events="none">${growthArt(h.terrain, h.q, h.r)}</g>`;
+    else if (theme().set) out += `<g pointer-events="none">${growthArt(h.terrain, h.q, h.r, night)}</g>`;
     if (h.owner !== undefined) out += `<g transform="translate(${g.shield[0]} ${g.shield[1]})" data-key="own-${k}-${h.owner}" data-hex="${k}" ${tip(`Held by <b>${esc(s.players[h.owner].name)}</b>`)}><g class="in">${shieldMark(heroColor(s.players[h.owner].hero, h.owner), 5, s.players[h.owner].hero)}</g></g>`;
     const tokens = [...(h.enemy ? [{ enemyId: h.enemy, revealed: true }] : []), ...(h.garrison ?? [])];
     tokens.forEach((g, i) => {
-      const r = h.site ? 10 : 13;
-      const tx = -(tokens.length - 1) * (r - 1) + i * (2 * r - 2);
+      // A site's guards are tokens as large as a roaming monster's, standing side by side at the top of the space,
+      // above the building (G38); up to four fit, overlapping a little.
+      const r = 13;
+      const step = tokens.length <= 2 ? 2 * r - 2 : Math.max(17, 62 / (tokens.length - 1));
+      const tx = -((tokens.length - 1) * step) / 2 + i * step;
       // Keyed by which copy of the enemy it is, so a token keeps its identity when a neighbour falls.
       const nth = tokens.slice(0, i).filter((o) => o.enemyId === g.enemyId).length;
-      out += `<g transform="translate(${tx} ${h.site ? 16 : 3})" data-key="tok-${k}-${g.enemyId}-${nth}" data-tokhex="${k}" data-enemy="${g.enemyId}" data-state="${g.revealed ? 'up' : 'down'}" ${tip(g.revealed ? enemyCard(g.enemyId) : hiddenTip(g.enemyId))}${move}><g class="in">${enemyToken(g.enemyId, r, g.revealed)}</g></g>`;
+      out += `<g transform="translate(${tx.toFixed(1)} ${h.site ? (theme().layout === 'flat' ? -17 : -22) : 3})" data-key="tok-${k}-${g.enemyId}-${nth}" data-tokhex="${k}" data-enemy="${g.enemyId}" data-state="${g.revealed ? 'up' : 'down'}" ${tip(g.revealed ? enemyCard(g.enemyId) : hiddenTip(g.enemyId))}${move}><g class="in">${enemyToken(g.enemyId, r, g.revealed)}</g></g>`;
     });
     if (h.ruin) {
       const token = h.ruin.revealed ? RUIN[h.ruin.token] : null;
       const label = !token ? '?' : token.kind === 'altar' ? 'altar' : `${token.enemies.length} foes`;
-      const painted = ruinPicture(h);
-      // Painted: the token itself, and beside a guarded treasure how many guard it.
-      if (painted) out += `<g transform="translate(0 15)" data-key="ruin-${k}" data-state="${h.ruin.revealed ? 'up' : 'down'}" ${tip(`<b class="ttitle">Ruins token</b>${line(kw(ruinText(h)))}`)}${move}><g class="in" filter="url(#soft)">${fitted(painted, 0, 0, 21)}</g>${token?.kind === 'enemies' ? `<g transform="translate(9 6)"><circle r="5" fill="#2a1c10" stroke="#e8b85a" stroke-width=".8"/><text y="2.6" style="font-size:7px;font-weight:700;fill:#ffe9b0">${token.enemies.length}</text></g>` : ''}</g>`;
-      else out += `<g transform="translate(0 18) scale(${textScale()})" data-key="ruin-${k}" data-state="${h.ruin.revealed ? 'up' : 'down'}" ${tip(`<b class="ttitle">Ruins token</b>${line(kw(ruinText(h)))}`)}${move}><rect x="-17" y="-7" width="34" height="12" rx="6" fill="${token?.kind === 'altar' ? manaColor(token.color) : '#f1d36a'}" stroke="#0007"/><text y="2.5" style="font-size:8px;font-weight:700;fill:${token?.kind === 'altar' && token.color !== 'white' ? '#fff' : '#222'}">${label}</text></g>`;
+      // In a set with painted ruins every ruins space looks the same: the ruins picture alone, with nothing laid over
+      // it (G40). What lies there is told by the tip and the info panel.
+      if (!extraOf('ruin-back')) out += `<g transform="translate(0 18) scale(${textScale()})" data-key="ruin-${k}" data-state="${h.ruin.revealed ? 'up' : 'down'}" ${tip(`<b class="ttitle">Ruins token</b>${line(kw(ruinText(h)))}`)}${move}><rect x="-17" y="-7" width="34" height="12" rx="6" fill="${token?.kind === 'altar' ? manaColor(token.color) : '#f1d36a'}" stroke="#0007"/><text y="2.5" style="font-size:8px;font-weight:700;fill:${token?.kind === 'altar' && token.color !== 'white' ? '#fff' : '#222'}">${label}</text></g>`;
     }
     // A padlock beside the cost where going there cannot be taken back: something would be revealed, or a fight begun.
     const padlock = '<g class="mlock" transform="translate(6.5 -5.5)"><circle r="4.2"/><path d="M-1.6-.4v-1a1.6 1.6 0 0 1 3.2 0v1" fill="none"/><rect x="-2.3" y="-.5" width="4.6" height="3.4" rx=".7"/></g>';
@@ -821,9 +1104,9 @@ const watch = (key: string, value: number, flag = ''): string => ` data-watch="$
 /** Keys for a list that may hold the same thing twice: the name plus which copy it is. */
 const copies = (ids: string[]): string[] => ids.map((id, i) => `${id}-${ids.slice(0, i).filter((o) => o === id).length}`);
 const dice = (s: GameState): string =>
-  s.source.map((d, i) => `<span data-key="die-${i}" data-state="${d.color}-${d.takenBy !== null}" ${tip(`<b class="ttitle">${cap(d.color)} die</b>${line(kw(`One of the mana dice in the Source. ${d.takenBy !== null ? 'Already taken this turn.' : `Free to use as ${d.color} mana.`}`))}`)}>${dieSvg(d.color, d.takenBy !== null, 22)}</span>`).join('');
-const mana = (rec: Record<string, number>, term: string, key: string): string =>
-  Object.entries(rec).filter(([, n]) => n > 0).map(([c, n]) => `<span class="mana" data-kw="${c === 'gold' || c === 'black' ? c : term}"${watch(`${key}-${c}`, n, 'pop')}>${crystalSvg(c)}×${n}</span>`).join(' ') || '<span class="dim">none</span>';
+  s.source.map((d, i) => `<span data-key="die-${i}" data-state="${d.color}-${d.takenBy !== null}" ${tip(`<b class="ttitle">${cap(d.color)} die</b>${line(kw(`One of the mana dice in the Source. ${d.takenBy !== null ? 'Already taken this turn.' : `Free to use as ${d.color} mana.`}`))}`)}>${dieSvg(d.color, d.takenBy !== null, 30)}</span>`).join('');
+const mana = (rec: Record<string, number>, term: string, key: string, size = 16): string =>
+  Object.entries(rec).filter(([, n]) => n > 0).map(([c, n]) => `<span class="mana" data-kw="${c === 'gold' || c === 'black' ? c : term}"${watch(`${key}-${c}`, n, 'pop')}>${crystalSvg(c, size)}${size > 16 ? `<b>${n}</b>` : `×${n}`}</span>`).join(' ') || '<span class="dim">none</span>';
 
 const unitMini = (id: string, key: string, unit?: Player['units'][number]): string =>
   unitFace(id, { cls: 'mini', unit, attrs: `data-key="${key}"${unit ? ` data-state="${unit.spent}-${unit.wounds}"` : ''} ${tip(unitFace(id, { cls: 'big', terms: true, unit }) + unitNotes(id, unit))}` });
@@ -931,29 +1214,36 @@ function playerBox(s: GameState, p: Player, current: boolean, own = false, place
   const tactic = p.tactic ? TACTICS[s.time].find((t) => t.number === p.tactic) : null;
   // The hero whose turn it is (or who is choosing a tactic) stands out in their own colour, with a word on why.
   const now = current ? (s.phase === 'tactics' ? 'Choosing a tactic' : 'Playing now') : '';
-  return `<div class="player${current ? ' cur' : ''}" data-key="player-${p.id}" style="--hero:${heroColor(p.hero, p.id)}">${now ? `<span class="nowtag">${now}</span>` : ''}<div class="phead"><span data-key="portrait-${p.id}" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, heroColor(p.hero, p.id), 46)}</span>
-    <div class="pname">${place ? `<span class="chip order" data-key="order-${p.id}" data-state="${esc(place.place)}" ${tip(`<b class="ttitle">${esc(cap(place.place))}</b>${line(kw(place.about))}`)}>${esc(place.place)}</span> ` : ''}<b class="hname" style="--hero:${heroColor(p.hero, p.id)}">${esc(p.name)}</b> <span class="dim">${whoPlays(p)}</span>${tactic ? `<span class="chip tac" data-key="tac-${p.id}" data-state="${tactic.number}" ${tip(`${tacticPicture(tactic.name) ? bandSvg(tacticPicture(tactic.name)!, 480 / 272, 0.5) : ''}<b class="ttitle">Tactic ${tactic.number}: ${esc(tactic.name)}</b>${line(kw(tactic.effect))}`)}>${tactic.number} ${esc(tactic.name)}</span>` : ''}
-    <div class="bar">${chip('fame', `${p.fame}${nextLevelAt(p) === null ? '' : `/${nextLevelAt(p)}`}`, '', '', `${w('fame', p.fame)} ${tip(levelTip(p))}`)}${chip('level', `Lv ${p.level}`, '', '', `${w('level', p.level)} ${tip(levelTip(p))}`)}${chip('reputation', `${p.reputation > 0 ? '+' : ''}${p.reputation}`, 'reputation', '', w('rep', p.reputation))}${chip('block', `${p.armor}`, 'armor', '', w('armor', p.armor))}${pileChips(p, own, w)}${wounds ? chip('wound', `${wounds}`, 'wound', 'bad', w('wounds', wounds, 'bad')) : ''}${chip('unit', `${p.units.length}/${commandTokens(p) + (p.skills.some((k) => k.id === 'norowas-bonds-of-loyalty') ? 1 : 0)}`, 'command', '', w('units', p.units.length))}</div></div>
+  // Each hero folds on its own to one line (G39), remembered per seat; the tutorial keeps them open.
+  const shut = folded.has(`hero-${p.id}`) && !tutorial;
+  return `<div class="player${current ? ' cur' : ''}${shut ? ' pclosed' : ''}" data-key="player-${p.id}" style="--hero:${heroColor(p.hero, p.id)}">${now ? `<span class="nowtag">${now}</span>` : ''}<div class="phead"><span data-key="portrait-${p.id}" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, heroColor(p.hero, p.id), 46)}</span>
+    <div class="pname"><button class="pfold" data-pfold="${p.id}" aria-expanded="${!shut}" title="${shut ? 'Open' : 'Fold'} ${esc(p.name)}">${shut ? '▸' : '▾'}</button>${place ? `<span class="chip order" data-key="order-${p.id}" data-state="${esc(place.place)}" ${tip(`<b class="ttitle">${esc(cap(place.place))}</b>${line(kw(place.about))}`)}>${esc(place.place)}</span> ` : ''}<b class="hname" style="--hero:${heroColor(p.hero, p.id)}">${esc(p.name)}</b> <span class="dim">${whoPlays(p)}</span>${tactic ? `<span class="chip tac" data-key="tac-${p.id}" data-state="${tactic.number}" ${tip(`${tacticPicture(tactic.name) ? bandSvg(tacticPicture(tactic.name)!, 480 / 272, 0.5) : ''}<b class="ttitle">Tactic ${tactic.number}: ${esc(tactic.name)}</b>${line(kw(tactic.effect))}`)}>${tactic.number} ${esc(tactic.name)}</span>` : ''}
+    <div class="bar">${chip('fame', `${p.fame}${nextLevelAt(p) === null ? '' : `/${nextLevelAt(p)}`}`, '', '', `${w('fame', p.fame)} ${tip(levelTip(p))}`)}${chip('level', `Lv ${p.level}`, '', '', `${w('level', p.level)} ${tip(levelTip(p))}`)}${chip('reputation', `${p.reputation > 0 ? '+' : ''}${p.reputation}`, 'reputation', 'more', w('rep', p.reputation))}${chip('block', `${p.armor}`, 'armor', 'more', w('armor', p.armor))}${pileChips(p, own, w)}${wounds ? chip('wound', `${wounds}`, 'wound', 'bad more', w('wounds', wounds, 'bad')) : ''}${chip('unit', `${p.units.length}/${commandTokens(p) + (p.skills.some((k) => k.id === 'norowas-bonds-of-loyalty') ? 1 : 0)}`, 'command', 'more', w('units', p.units.length))}</div></div>
     <button class="rp" data-replay="${p.id}" ${record && !replay ? '' : 'disabled'} title="${record ? `Watch ${esc(p.name)}'s last turn again` : 'No finished turn to replay yet'}">▶ Replay</button></div>
     ${Object.values(p.crystals).some((n) => n > 0) ? `<div class="bar"><span class="lbl" style="margin-left:0" data-kw="crystal">Crystals</span> ${mana(p.crystals, 'crystal', `c${p.id}`)}</div>` : ''}${skills ? `<div class="bar">${skills}</div>` : ''}${lasting ? `<div class="bar">${lasting}</div>` : ''}${units ? `<div class="minis">${units}</div>` : ''}</div>`;
 }
 
 const PHASES = [['ranged', 'Ranged & Siege'], ['block', 'Block'], ['damage', 'Damage'], ['attack', 'Attack']] as const;
 
-function combatBox(s: GameState): string {
+function combatBox(s: GameState, legal: Action[] = []): string {
   const c = s.combat!;
+  const p = s.players[c.playerId];
+  // G33: in the block phase, each attacking enemy is settled in its own row: defended, or its damage accepted.
+  const settling = c.phase === 'block' && legal.length > 0 ? attackers(c) : [];
   const rows = c.enemies.map((e: CombatEnemy) => {
     const def = ENEMY[e.enemyId];
     const attack = enemyAttack(e);
     const abilities = [...enemyAbilities(e), ...(e.siteFortified ? ['walls'] : [])];
     const state = e.defeated ? 'defeated' : e.blocked ? 'blocked' : e.noAttack ? 'not attacking' : e.dealt ? 'damage dealt' : '';
     const live = { armor: enemyArmor(e), attack, abilities, resists: enemyResists(e) as string[] };
-    return `<tr class="${e.defeated ? 'gone' : ''}" data-key="cmb-${c.enemies.indexOf(e)}" data-state="${state}" ${tip(enemyCard(e.enemyId, live))}><td>${tokenPic(e.enemyId, 34)} <b>${esc(def.name)}</b>${e.summonedId ? `<br><span class="dim">calls ${esc(ENEMY[e.summonedId].name)}</span>` : ''}${state ? `<br><span class="state">${state}</span>` : ''}</td><td>${attack ? `${ELEMENT[attack.element]}${attack.value}` : '—'}</td><td>${live.armor}</td><td>${[...abilities, ...live.resists.map((r) => `resists ${r}`)].map((a) => kw(a)).join(', ') || '—'}</td><td>${def.fame}</td></tr>`;
+    const i = c.enemies.indexOf(e);
+    const settle = settling.includes(i) ? `<tr class="defendrow" data-key="defend-${i}"><td colspan="5">${defendCell(s, p, c, i, legal)}</td></tr>` : '';
+    return `<tr class="${e.defeated ? 'gone' : ''}" data-key="cmb-${c.enemies.indexOf(e)}" data-state="${state}" ${tip(enemyCard(e.enemyId, live))}><td>${tokenPic(e.enemyId, 34)} <b>${esc(def.name)}</b>${e.summonedId ? `<br><span class="dim">calls ${esc(ENEMY[e.summonedId].name)}</span>` : ''}${state ? `<br><span class="state">${state}</span>` : ''}</td><td>${attack ? `${ELEMENT[attack.element]}${attack.value}` : '—'}</td><td>${live.armor}</td><td>${[...abilities, ...live.resists.map((r) => `resists ${r}`)].map((a) => kw(a)).join(', ') || '—'}</td><td>${def.fame}</td></tr>` + settle;
   }).join('');
   const pool = (name: string, term: string, rec: Record<string, number>) => { const t = Object.entries(rec).filter(([, n]) => n).map(([el, n]) => `${n}${el === 'physical' ? '' : ' ' + el}`).join(' + '); return t ? chip(term === 'block' ? 'block' : term === 'attack' ? 'attack' : term, `${name} ${t}`, term, 'pool', watch(`pool-${term}`, Object.values(rec).reduce((a, b) => a + b, 0), 'pop')) : ''; };
   const phases = PHASES.map(([k, name]) => `<span class="phase${c.phase === k ? ' on' : ''}"${c.phase === k ? ` data-key="phase-${k}"` : ''}>${name}</span>`).join('<i>›</i>');
   return `<div class="box combat" data-key="combat-box"><h2>Combat${c.nightRules ? ' · night rules' : ''}</h2><div class="phases">${phases}</div><table><tr><th>Enemy</th><th data-kw="attack">Attack</th><th data-kw="armor">Armor</th><th>Traits</th><th data-kw="fame">Fame</th></tr>${rows}</table>
-    <div class="bar" style="margin-top:6px">${pool('Ranged', 'ranged', c.points.ranged)}${pool('Siege', 'siege', c.points.siege)}${pool('Attack', 'attack', c.points.melee)}${pool('Block', 'block', c.points.block)}${c.damage ? chip('wound', `Damage to assign ${c.damage.remaining}`, 'wound', 'bad') : ''}</div></div>`;
+    <div class="bar" style="margin-top:6px">${pool('Ranged', 'ranged', c.points.ranged)}${pool('Siege', 'siege', c.points.siege)}${pool('Attack', 'attack', c.points.melee)}${pool('Block', 'block', c.points.block)}${c.damage ? chip('wound', `Damage to assign ${c.damage.remaining}`, 'wound', 'bad') : ''}</div>${damageWarning(p, c)}</div>`;
 }
 
 function describeFor(a: Action, s: GameState): string {
@@ -1171,7 +1461,12 @@ function draw(): void {
   }).join('') : '';
   // Half a card was clicked: only that half's choices are offered, not every way to play the card.
   const selected = human && selectedCard !== null && selectedCard < p.hand.length ? cardActs(selectedCard).filter((a) => !selectedPart || a.mode === selectedPart) : [];
-  const others = legal.filter((a) => !['playCard', 'rest', 'move', 'explore'].includes(a.type));
+  // In the block phase each attacking enemy is settled in its own row of the Combat box (G33); "End block phase" shows
+  // only when no enemy attacks, or in the tutorial once all are settled.
+  const blockRows = human && !replay && s.combat?.phase === 'block' && attackers(s.combat).length > 0;
+  const unsettled = blockRows ? attackers(s.combat!).filter((i) => !acceptedIn(s).has(i)).length : 0;
+  const others = legal.filter((a) => !['playCard', 'rest', 'move', 'explore'].includes(a.type))
+    .filter((a) => !(blockRows && (a.type === 'block' || (a.type === 'endPhase' && unsettled > 0))));
   const rests = human ? legal.filter((a) => a.type === 'rest') : [];
   // A long list of choices is offered a decision at a time; a list of combinations as things to tick.
   const leaf = (a: Action): Leaf => ({ a, index: legal.indexOf(a), text: describeFor(a, s), path: decisionPath(a, s), fixed: fixedOf(a) });
@@ -1230,8 +1525,10 @@ function draw(): void {
       <button data-rp="pause"${done ? ' disabled' : ''}>${replay.paused ? '▶ Resume' : '❚❚ Pause'}</button><button data-rp="next"${done ? ' disabled' : ''}>Next step ▸</button><button data-rp="speed">Speed ${replay.speed}×</button><button data-rp="again">↺ From the start</button><button data-rp="stop" class="primary">Back to the game</button></div>
       <div class="hand played">${played || '<span class="dim">Cards played this turn will gather here.</span>'}</div>`;
   } else {
-    const counters = human ? `${chip('move', `Move ${p.movePoints}`, 'move', 'big', res('move', p.movePoints))}${chip('influence', `Influence ${p.influencePoints}`, 'influence', 'big', res('influence', p.influencePoints))}${p.healPoints ? chip('heal', `Healing ${p.healPoints}`, 'heal', 'big', res('heal', p.healPoints, 'pop')) : ''}<span class="lbl" data-kw="token">Mana</span> ${mana(tokens, 'token', `t${p.id}`)}<span class="lbl" data-kw="crystal">Crystals</span> ${mana(p.crystals, 'crystal', `tc${p.id}`)}` : '';
-    tray = `${human || shown ? `<div class="res">${counters}${shown ? pileBar(shown) : ''}</div>` : ''}
+    const counters = human ? `${chip('move', `Move ${p.movePoints}`, 'move', 'big', res('move', p.movePoints))}${chip('influence', `Influence ${p.influencePoints}`, 'influence', 'big', res('influence', p.influencePoints))}${p.healPoints ? chip('heal', `Healing ${p.healPoints}`, 'heal', 'big', res('heal', p.healPoints, 'pop')) : ''}<span class="poolbox"><span class="lbl" data-kw="token">Mana</span>${mana(tokens, 'token', `t${p.id}`, 30)}</span><span class="poolbox"><span class="lbl" data-kw="crystal">Crystals</span>${mana(p.crystals, 'crystal', `tc${p.id}`, 30)}</span>` : '';
+    // The Source is shared, so its dice show above the hand whoever's turn it is, beside the Mana and Crystals (G29).
+    const source = `<span class="srcbox poolbox"><span class="lbl" data-kw="source">Source</span><span class="dice">${dice(s)}</span></span>`;
+    tray = `<div class="res">${counters}${source}${shown ? pileBar(shown) : ''}</div>
       ${selected.length ? `<div class="choices">${tree(selected, `card-${selectedCard}`, `<b>${esc(CARDS[p.hand[selectedCard!]].name)}</b>`)}<button class="closex" data-closechoices title="Close without playing the card">✕</button></div>` : ''}
       ${shown ? `<div class="hand" data-handof="${shown.id}">${hand || '<span class="dim">No cards in hand.</span>'}</div>` : ''}`;
   }
@@ -1239,7 +1536,7 @@ function draw(): void {
   const steps = replay ? replay.rec.steps.slice(0, replay.k).map((x) => x.text).reverse() : log.slice(-40).reverse();
 
   app().innerHTML = `<div class="layout${replay ? ' replaying' : ''}">
-    <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${extraOf(`time-${s.time}`) ? `<span class="chip ${s.time} painted" data-kw="${s.time}">${pictureSvg(extraOf(`time-${s.time}`)!, 20)}${s.time === 'day' ? 'Day' : 'Night'}</span>` : chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}<span class="source" data-kw="source">Source</span><span class="dice">${dice(s)}</span>${chip('map', `${s.tileStack.length} tiles left`, 'explore', '', watch('tiles', s.tileStack.length))}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn">${heroPortrait(p.hero, heroColor(p.hero, p.id), 26)} ${prompt}</span><button class="scorebtn" data-guide-open title="How to win: the score so far, what every point comes from, and what wins games">★ Score</button><button class="encbtn" data-enc-open="" title="Encyclopedia: every monster, site, Unit, card and Skill, to search and read (E)">📖 Encyclopedia</button>${visualsMenu()}${textMenu()}<button id="anim" title="Turn the animations on or off">Animations: ${animationsOn() ? 'on' : 'off'}</button><button id="reload" title="Reload the page, for instance to get a newer version. The game carries on from where it is.">⟳ Reload</button>${online ? '' : `<button id="menu" title="${tutorial ? 'Leave the tutorial for the first screen.' : 'Back to the first screen. This game is kept, and can be continued from there.'}">Menu</button>`}</div>
+    <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${extraOf(`time-${s.time}`) ? `<span class="chip ${s.time} painted" data-kw="${s.time}">${pictureSvg(extraOf(`time-${s.time}`)!, 20)}${s.time === 'day' ? 'Day' : 'Night'}</span>` : chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}${chip('map', `${s.tileStack.length} tiles left`, 'explore', '', watch('tiles', s.tileStack.length))}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn">${heroPortrait(p.hero, heroColor(p.hero, p.id), 26)} ${prompt}</span><button class="scorebtn" data-guide-open title="How to win: the score so far, what every point comes from, and what wins games">★ Score</button><button class="encbtn" data-enc-open="" title="Encyclopedia: every monster, site, Unit, card and Skill, to search and read (E)">📖 Encyclopedia</button>${visualsMenu()}${textMenu()}<button id="anim" title="Turn the animations on or off">Animations: ${animationsOn() ? 'on' : 'off'}</button><button id="reload" title="Reload the page, for instance to get a newer version. The game carries on from where it is.">⟳ Reload</button>${online ? '' : `<button id="menu" title="${tutorial ? 'Leave the tutorial for the first screen.' : 'Back to the first screen. This game is kept, and can be continued from there.'}">Menu</button>`}</div>
     <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}<div class="mapctl"><button data-turn="-1" title="Turn the map left by one side (double-click: back to the usual view)" aria-label="Turn the map left">⟲</button><button data-turn="1" title="Turn the map right by one side (double-click: back to the usual view)" aria-label="Turn the map right">⟳</button>${mapTurn ? `<button data-turn="0" class="turnback" title="Turn the map back to the usual view">${mapTurn <= 3 ? mapTurn * 60 : (mapTurn - 6) * 60}° ✕</button>` : ''}<button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, legal)}${step ? coach() : ''}${shown && !replay ? pileView(shown) : (pileOpen = null, '')}</div>
     <div class="tray${s.time === 'night' ? ' night' : ''}">${tray}</div>${grips()}
     <div class="side">
@@ -1251,7 +1548,7 @@ function draw(): void {
       ${credit()}
       </div>
       <div class="sidefoot">
-      ${s.combat ? combatBox(s) : ''}
+      ${s.combat ? combatBox(s, human && !replay ? legal : []) : ''}
       <div class="box turnbox"><h2>${prompt}</h2>
         ${!replay && s.phase === 'tactics' && s.players.length > 1 ? `<div class="order" ${tip(`<b class="ttitle">Who chooses a tactic first</b>${line(kw('In the first Round the order is drawn by lot when the game is set up. In every later Round the hero with the least Fame chooses first; on a tie, whoever played later in the Round before.'))}${line(kw('The tactic chosen then sets the order of turns: lowest number first.'), 'dim')}`)}>${s.round === 1 ? 'Order drawn by lot' : 'Least Fame chooses first'}: ${[...s.players.filter((x) => x.tactic !== null && !s.tacticsQueue.includes(x.id)).map((x) => `<s>${esc(x.name)}</s>`), ...s.tacticsQueue.map((id, i) => (i === 0 ? `<b>${esc(s.players[id].name)}</b>` : esc(s.players[id].name)))].join(' → ')}</div>` : ''}
         ${combos.map((c) => setView(c.family, c.acts.map(leaf), ticks?.family === c.family ? ticks.chosen : [], s)).join('')}
@@ -1270,6 +1567,46 @@ function draw(): void {
   applySizes();
   const act = (a: Action) => { perform(a); };
   app().querySelectorAll<HTMLElement>('[data-act]').forEach((el) => (el.onclick = () => act(legal[Number(el.dataset.act)])));
+  // G33: defending an enemy, or accepting its attack, may settle the last one, which ends the block phase.
+  app().querySelectorAll<HTMLElement>('[data-defend]').forEach((el) => (el.onclick = () => { act(legal[Number(el.dataset.act)]); settleBlock(); }));
+  app().querySelectorAll<HTMLElement>('[data-accept]').forEach((el) => (el.onclick = () => {
+    const i = Number(el.dataset.accept);
+    const taken = acceptedIn(game!.state);
+    const c = game!.state.combat!;
+    const p = game!.state.players[c.playerId];
+    if (taken.has(i)) taken.delete(i);
+    else if (!tutorial && freeUnits(game!.state, taken, i, []).length) {
+      // Units could take some of it: ask who takes the damage (the hero, or Units first).
+      sharing = { enemy: i, steps: [] };
+      confirming = null;
+      render();
+      return;
+    } else {
+      // Losing the hand to Paralyze or a knockout asks once more.
+      const ko = knocksOut(game!.state, i, taken);
+      const costly = enemyAbilities(c.enemies[i]).includes('paralyze') || ko;
+      if (costly && confirming !== i) { confirming = i; render(); return; }
+      taken.set(i, []);
+    }
+    confirming = null;
+    render();
+    settleBlock();
+  }));
+  // Who takes an accepted attack: a Unit (then perhaps more), or the hero for whatever is left.
+  app().querySelectorAll<HTMLElement>('[data-take-to]').forEach((el) => (el.onclick = () => {
+    if (!sharing || !game) return;
+    const s = game.state;
+    const taken = acceptedIn(s);
+    const kind = el.dataset.takeTo || null;
+    const steps = kind ? [...sharing.steps, kind] : sharing.steps;
+    const r = kind ? shareOut(s, taken, sharing.enemy, steps, false) : null;
+    if (kind && r && r.left > 0 && freeUnits(s, taken, sharing.enemy, steps).length) { sharing = { enemy: sharing.enemy, steps }; render(); return; }
+    taken.set(sharing.enemy, steps);
+    sharing = null;
+    render();
+    settleBlock();
+  }));
+  app().querySelectorAll<HTMLElement>('[data-take-cancel]').forEach((el) => (el.onclick = () => { sharing = null; render(); }));
   // Buttons that sit on a card act for themselves; the click is not also a click on the card.
   app().querySelectorAll<HTMLElement>('.hand [data-act]').forEach((el) => (el.onclick = (e) => { e.stopPropagation(); act(legal[Number(el.dataset.act)]); }));
   app().querySelectorAll<HTMLElement>('.hand [data-sidemenu]').forEach((el) => (el.onclick = (e) => { if (!(e.target as HTMLElement).closest('button')) e.stopPropagation(); }));
@@ -1282,6 +1619,14 @@ function draw(): void {
   document.body.classList.toggle('still', !animationsOn());
   app().querySelectorAll<HTMLElement>('[data-closechoices]').forEach((el) => (el.onclick = () => { selectedCard = null; picks = null; render(); }));
   // Panels fold away and open at a click on their heading; nothing else on screen changes.
+  // One hero in the Heroes panel folds or opens by itself (G39).
+  app().querySelectorAll<HTMLElement>('[data-pfold]').forEach((el) => (el.onclick = (e) => {
+    e.stopPropagation();
+    const id = `hero-${el.dataset.pfold}`;
+    if (folded.has(id)) folded.delete(id); else folded.add(id);
+    try { localStorage.setItem('mw-folded', JSON.stringify([...folded])); } catch { /* not remembered */ }
+    render();
+  }));
   app().querySelectorAll<HTMLElement>('.foldhead').forEach((el) => (el.onclick = () => {
     const panel = el.parentElement!;
     const id = panel.dataset.fold!;
@@ -1586,7 +1931,8 @@ function renderGameOver(s: GameState): void {
 
 function heroBlurb(hero: string): string {
   const own = deckFor(hero).filter((c) => !BASIC_DECK.includes(c));
-  return `<b class="ttitle">${esc(hero)}</b>${line(`Starts with the usual sixteen cards, except for ${own.length === 1 ? 'one' : 'two'} of their own:`)}${own.map((c) => line(`<b>${esc(CARDS[c].name)}</b>`)).join('')}`;
+  const whole = wholeOf(hero, 'hero');
+  return `${whole ? wholeSvg(whole, 'heroscene') : ''}<b class="ttitle">${esc(hero)}</b>${line(`Starts with the usual sixteen cards, except for ${own.length === 1 ? 'one' : 'two'} of their own:`)}${own.map((c) => line(`<b>${esc(CARDS[c].name)}</b>`)).join('')}`;
 }
 
 /** Where the painted pictures come from; shown wherever they are. */
@@ -1622,7 +1968,7 @@ function renderSetup(): void {
     ${saved ? `<div class="gamerow keptgame"><div><b>Your game in progress</b><br><span class="dim">Round ${saved.state.round} of ${saved.state.totalRounds} · ${saved.state.players.map((x) => esc(x.name)).join(', ')}</span></div><div class="bar"><button class="primary" id="continue">Continue</button><button id="discard">Discard</button></div></div>` : ''}
     <div class="row">Heroes <select id="count"><option>2</option><option>3</option><option>4</option></select> Rounds <select id="rounds"><option>6</option><option>4</option><option>2</option></select> Seed <input id="seed" size="8" value="${Math.floor(Math.random() * 1e6)}"></div>
     <div class="row">AI <select id="strength"><option value="120">Quick (weaker)</option><option value="320" selected>Thoughtful (a few seconds a turn)</option></select></div>
-    <div id="rows">${row(0)}${row(1)}</div><p><button class="primary" id="start">Start game</button> <button id="tutorial">Play the tutorial</button> <button class="scorebtn" data-guide-open title="What the score is made of, when the game ends, and what wins games">★ How to win</button> <button class="encbtn" data-enc-open="" title="Every monster, site, Unit, Advanced Action, Spell and more, to search and read (E)">📖 Encyclopedia</button> ${visualsMenu()}${textMenu()}</p>
+    <div id="rows">${row(0)}${row(1)}</div><p class="setupbtns"><button class="primary" id="start">Start game</button> <button id="tutorial">Play the tutorial</button> <button class="scorebtn" data-guide-open title="What the score is made of, when the game ends, and what wins games">★ How to win</button> <button class="encbtn" data-enc-open="" title="Every monster, site, Unit, Advanced Action, Spell and more, to search and read (E)">📖 Encyclopedia</button></p><p class="setupmenus"><span class="dim">Look</span>${visualsMenu()}${textMenu()}</p>
     <div class="onlinebox"><h2>Play online</h2>${!netChecked ? `<p class="dim">${rejoin ? 'Going back into your online game…' : 'Looking for the other players…'}</p>` : !net ? '<p class="dim">Online play needs the shared page this game is hosted on. Opened on its own like this, the game is for one screen.</p>'
       : `<p class="dim" id="hosthint">${hostHint()}</p>
         <div class="row">Your name <input id="nick" size="14" maxlength="20" placeholder="shown to the others" value="${esc(nick)}"></div><div id="gamelist"></div>`}</div>
@@ -1639,7 +1985,17 @@ function renderSetup(): void {
   document.getElementById('tutorial')!.onclick = startTutorial;
   const count = document.getElementById('count') as HTMLSelectElement;
   const rows = document.getElementById('rows')!;
-  count.onchange = () => { rows.innerHTML = Array.from({ length: Number(count.value) }, (_, i) => row(i)).join(''); };
+  // More heroes add rows at the bottom and fewer take them from the bottom; the rows that stay are left as they are
+  // (G36). A new row takes a hero nobody has chosen yet.
+  count.onchange = () => {
+    const want = Number(count.value);
+    const have = [...rows.querySelectorAll<HTMLElement>('[data-row]')];
+    for (const el of have.slice(want)) el.remove();
+    for (let i = have.length; i < want; i++) {
+      const taken = new Set([...rows.querySelectorAll<HTMLSelectElement>('select.hero')].map((sel) => sel.value));
+      rows.insertAdjacentHTML('beforeend', row(i, HEROES.find((h) => !taken.has(h)) ?? HEROES[i % HEROES.length]));
+    }
+  };
   // Choosing a different hero swaps the figure standing beside the row.
   rows.addEventListener('change', (e) => {
     const sel = e.target as HTMLSelectElement;

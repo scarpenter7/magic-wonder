@@ -1,6 +1,6 @@
 import { ENEMY, type Effect, type EnemyGroup, type Site, type Terrain } from '../engine';
 import { cardArtDefs } from './cardart';
-import { extraOf, faceOf, fitted, groundArt, picture, pictureDefs, pictureSvg, sitePicture } from './painted';
+import { PROP_DEFS, extraOf, faceOf, fitted, groundArt, picture, pictureDefs, pictureSvg, sitePicture } from './painted';
 import { artSet, theme } from './theme';
 import { enemyBust } from './figures';
 
@@ -137,6 +137,7 @@ export function artDefs(): string {
     Object.entries(ICONS).map(([k, d]) => `<symbol id="i-${k}" viewBox="0 0 24 24">${d}</symbol>`).join('');
   return `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
     <clipPath id="hexclip"><polygon points="${pointyPoints(POINTY)}"/></clipPath><clipPath id="tokclip"><circle r="9.3"/></clipPath>
+    ${PROP_DEFS}
     <radialGradient id="g-vig"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></radialGradient>
     <radialGradient id="g-tokbg"><stop offset="0" stop-color="#4a4038"/><stop offset="1" stop-color="#17120e"/></radialGradient>
     <linearGradient id="g-rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></linearGradient>

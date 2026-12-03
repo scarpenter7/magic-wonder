@@ -10,6 +10,7 @@ import { heroPortrait } from './figures';
 import { extraOf, pictureSvg, skillPicture, tacticPicture, wholeOf, wholeSvg } from './painted';
 import { CITY_INFO, GLOSSARY, SITE_INFO, TERRAIN_INFO, kw } from './glossary';
 import { cap, effectText, esc } from './text';
+import { rewardWords } from './ruins';
 
 /**
  * Everything the encyclopedia lists, as data: one entry per enemy, site, Unit, card, Skill, tactic and terrain.
@@ -200,12 +201,11 @@ const SITE_REWARDS: Record<Site, string[]> = {
 };
 const REWARD_LABEL: [string, string][] = [['units', 'Units'], ['healing', 'Healing'], ['spell', 'Spells'], ['artifact', 'Artifacts'], ['advanced', 'Advanced Actions'], ['crystals', 'Crystals'], ['mana', 'Mana'], ['fame', 'Fame'], ['cards', 'Cards']];
 const SITE_ORDER: Site[] = ['portal', 'village', 'monastery', 'glade', 'mine', 'keep', 'mageTower', 'city', 'den', 'spawningGrounds', 'dungeon', 'tomb', 'ruins'];
-const REWARD_WORD: Record<string, string> = { spell: 'a Spell', artifact: 'an Artifact', advancedAction: 'an Advanced Action', unit: 'a Unit', crystals4: 'four crystals' };
 
 function ruinTokens(): string {
   return RUIN_TOKENS.map((t) => (t.kind === 'altar'
     ? `<li>${crystalSvg(t.color, 13)} ${kw(`Altar: pay 3 ${t.color} mana for 7 Fame.`)}</li>`
-    : `<li>${t.enemies.map((g) => link(`monsters?group=${g}`, `${cap(GROUP_TOKEN[g])}`)).join(' + ')} ${kw(`guard it; beating them gives ${t.rewards.map((r) => REWARD_WORD[r]).join(' and ')}.`)}</li>`)).join('');
+    : `<li>${t.enemies.map((g) => link(`monsters?group=${g}`, `${cap(GROUP_TOKEN[g])}`)).join(' + ')} ${kw(`guard it; beating them gives ${rewardWords(t.rewards)}.`)}</li>`)).join('');
 }
 
 function siteEntries(): Entry[] {

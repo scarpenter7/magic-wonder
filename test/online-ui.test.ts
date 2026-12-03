@@ -72,7 +72,7 @@ describe('online play on screen', () => {
         guest.local(a);
         theirs++;
       } else {
-        const buttons = [...document.querySelectorAll<HTMLElement>('[data-act], [data-move], [data-explore]')];
+        const buttons = [...document.querySelectorAll<HTMLElement>('[data-act], [data-move], [data-explore], [data-defend], [data-accept]')];
         const cards = [...document.querySelectorAll<HTMLElement>('.hand .zone:not(.none), .hand [data-side], button.branch[data-pick]')];
         const targets = [...buttons, ...(buttons.length < 3 ? cards : [])];
         if (targets.length) { click(targets[rand(targets.length)]); mine++; }

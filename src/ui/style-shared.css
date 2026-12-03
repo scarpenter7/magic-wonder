@@ -358,3 +358,73 @@ body { --ts: 1; }
 .tray .hand { zoom: calc(var(--hand-scale, 1) * var(--ts) * var(--hand-fit, 1)); }
 .yourturn { transform: translate(-50%, -50%) scale(var(--ts)); }
 @media (max-width: 900px) { .tray .hand { zoom: var(--ts); } }
+
+/* ---- G29: the Source dice sit in the row above the hand, after the Mana and Crystals, kept together as one group. */
+.res .srcbox { display: inline-flex; align-items: center; gap: 6px; margin-left: 4px; white-space: nowrap; }
+.res .dice { display: inline-flex; gap: 4px; align-items: center; }
+.res .dice > span { display: inline-flex; }
+
+/* ---- G31: a space's info panel never hides what it holds. Its picture gives up height when the map is short (the
+   map panel is the size the panel measures against), the panel grows to the room on screen, and past that it scrolls,
+   with a scrollbar that shows. */
+.mapwrap { container-type: size; }
+.inspect { scrollbar-width: thin; overscroll-behavior: contain; }
+.inspect > svg.scene, .inspect > .ihead + svg.scene { max-height: clamp(40px, 24cqh, 170px); flex: none; }
+.inspect .irows, .inspect .irow { flex: none; }
+.inspect > * { flex-shrink: 0; }
+
+/* ---- G35: on the first screen the buttons and the two menus each stand apart, in rows of their own, wrapping with
+   the same gaps on a narrow window. */
+.setup .setupbtns, .setup .setupmenus { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+.setup .setupbtns { margin: 16px 0 0; }
+.setup .setupmenus { margin: 14px 0 6px; }
+.setup .setupmenus select { margin: 0; }
+
+/* ---- G33: under each attacking enemy, Defend and Take side by side, and what its attack would do. */
+.combat tr.defendrow td { padding: 2px 4px 8px; border-top: none; }
+.combat .defendbar { display: flex; flex-wrap: wrap; gap: 6px; }
+.combat .defendbar button { padding: 3px 10px; font-size: 12.5px; }
+.combat .defendbar button.take.danger { border-color: #d0503a; color: #ffd0c4; background: #5a1d14; }
+.combat .defendbar button.take.confirm { background: #8a2414; color: #fff; }
+.combat .defendbar button.take.on { border-color: #c9a45a; background: #00000055; }
+.combat .defendbar button.take.on i { font-style: normal; opacity: .7; margin-left: 4px; }
+.combat .dangers { margin-top: 5px; font-size: 12px; line-height: 1.35; color: var(--muted); }
+.combat .dangers.loud { color: #ffb9a8; }
+.combat .dangers > div + div { margin-top: 2px; }
+
+/* ---- G37: the Mana tokens, Crystals and Source dice above the hand read as one clear group: large gems with bold
+   counts, each kind in a box of its own with a readable label. */
+.res .poolbox { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px 2px 8px; border-radius: 8px; background: #0000004d; border: 1px solid #ffffff1f; white-space: nowrap; min-height: 38px; }
+.res .poolbox .lbl { margin: 0; font-size: 14px; letter-spacing: .02em; }
+.res .poolbox .mana { gap: 2px; }
+.res .poolbox .mana b { font-size: 20px; line-height: 1; min-width: .6em; }
+.res .poolbox .dim { font-size: 14px; }
+.res .srcbox { margin-left: 0; }
+
+/* ---- G39: each hero in the Heroes panel folds to one line: portrait, name, Fame and Level, and the Hand, Draw and
+   Discard counts; the current hero keeps its highlight. */
+.player .pfold { border: none; background: none; padding: 0 4px 0 0; color: var(--muted); font-size: 13px; cursor: pointer; line-height: 1; vertical-align: 1px; }
+.player .pfold:hover { color: var(--hero, #fff); }
+.player.pclosed > .bar, .player.pclosed > .minis, .player.pclosed .phead .rp, .player.pclosed .phead .chip.more, .player.pclosed .phead .chip.tac { display: none; }
+.player.pclosed .phead [data-key^="portrait-"] svg { width: 30px; height: 30px; }
+.player.pclosed .phead .bar { margin-top: 2px; }
+
+/* ---------------------------------------------------------------- G40: the Ruins rewards box */
+.inspect .ruinsafe { flex: none; margin: 4px 0 2px; font-size: .92em; line-height: 1.35; opacity: .9; }
+.inspect .ruinbox { flex: none; margin: 2px 0 6px; padding: 6px 8px; border-radius: 8px; border: 1px solid #d9b35a88; background: #d9b35a1f; }
+.ruinbox .rbhead { display: block; margin-bottom: 4px; font-size: .95em; letter-spacing: .02em; }
+.ruinbox .rbline { display: flex; align-items: center; gap: 8px; margin: 3px 0; line-height: 1.3; }
+.ruinbox .rbicons { flex: none; display: inline-flex; align-items: center; gap: 2px; min-width: 50px; }
+.ruinbox .rbicons .deckmark { margin-right: 0; vertical-align: 0; }
+.ruinbox .ipic.ruin { width: 22px; height: 22px; font-size: 13px; border-radius: 50%; display: grid; place-items: center; background: #f1d36a; color: #222; }
+
+/* ---------------------------------------------------------------- Who takes an accepted attack: the hero or Units */
+.takechoice { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 2px; padding: 6px 8px; border-radius: 8px; border: 1px solid #c9a24f88; background: #c9a24f17; text-align: left; }
+.takechoice .tkhead { font-size: .95em; }
+.takechoice .tkdone { font-size: .9em; opacity: .85; }
+.takechoice button.tk { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; white-space: normal; line-height: 1.3; padding: 4px 8px; }
+.takechoice button.tk span { font-size: .9em; opacity: .9; }
+.takechoice button.tk.danger { border-color: #d0503a; color: #ffd0c4; background: #5a1d14; }
+.takechoice .tkfoot { display: flex; align-items: flex-end; gap: 8px; }
+.takechoice .tkfoot small { flex: 1; line-height: 1.3; }
+.takechoice .tkcancel { flex: none; }
