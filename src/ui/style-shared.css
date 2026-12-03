@@ -222,9 +222,21 @@ button.scorebtn { white-space: nowrap; }
 /* The tutorial's coach moves to another corner of the map when it would cover what it points at */
 .coach.bl { top: auto; bottom: 10px; } .coach.tr { left: auto; right: 10px; } .coach.br { top: auto; bottom: 10px; left: auto; right: 10px; }
 
-/* ---- G5: in the Midjourney set each hero owns a colour, shown on their name wherever it is written */
-body[data-theme="midjourney"] .hname, body[data-theme="midjourney"] .player.cur .pname b.hname { color: var(--hero); text-shadow: 0 1px 2px #000c; }
-body[data-theme="midjourney"] .log .hname { font-weight: 700; }
+/* ---- G5, G18: each hero owns a colour, in every set, shown on their name wherever it is written */
+.hname, .player.cur .pname b.hname { color: var(--hero); text-shadow: 0 1px 2px #000c; }
+.log .hname { font-weight: 700; }
+
+/* ---- G17: the panel of the hero whose turn it is stands out in their colour */
+.player { position: relative; }
+.player.cur { margin: 2px -8px; padding: 8px 8px 9px !important; border: 1px solid var(--hero) !important; border-radius: 9px;
+  background: linear-gradient(color-mix(in srgb, var(--hero) 16%, transparent), color-mix(in srgb, var(--hero) 6%, transparent));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--hero) 35%, transparent), 0 0 16px color-mix(in srgb, var(--hero) 40%, transparent); }
+.player.cur + .player { border-top-color: transparent; }
+.nowtag { position: absolute; top: -8px; right: 10px; z-index: 1; font: 700 10.5px system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase;
+  padding: 1px 8px; border-radius: 999px; color: #10131a; background: var(--hero); box-shadow: 0 1px 4px #000a; }
+.foldhead .sum .sumnow { color: var(--hero); font-weight: 700; }
+@media (prefers-reduced-motion: no-preference) { .player.cur { animation: cur-in .35s ease-out; } }
+@keyframes cur-in { from { box-shadow: 0 0 0 1px var(--hero), 0 0 30px var(--hero); } }
 
 /* ---- G7: in the Midjourney set the picture in a help panel is centred */
 body[data-theme="midjourney"] svg.scene { margin-left: auto; margin-right: auto; }

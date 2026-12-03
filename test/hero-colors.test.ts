@@ -11,9 +11,9 @@ describe('hero colours', () => {
     expect([heroColor('Arythea', 2), heroColor('Tovak', 0), heroColor('Goldyx', 1)]).toEqual(['#d9432f', '#3b86d4', '#2f9f4a']);
   });
 
-  it('the other sets keep colouring by seat', () => {
+  it('the hand-drawn set gives each hero the same colour too', () => {
     setTheme('drawn');
-    expect(heroColor('Goldyx', 0)).toBe(heroColor('Arythea', 0));
-    expect(heroColor('Goldyx', 0)).not.toBe(heroColor('Goldyx', 1));
+    for (const hero of HEROES) for (let seat = 0; seat < 4; seat++) expect(heroColor(hero, seat)).toBe(HERO_HUE[hero]);
+    expect(heroColor('Goldyx', 0)).not.toBe(heroColor('Arythea', 0));
   });
 });

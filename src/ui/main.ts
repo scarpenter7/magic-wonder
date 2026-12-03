@@ -815,7 +815,9 @@ function playerBox(s: GameState, p: Player, current: boolean, own = false, place
   ].join('');
   const wounds = [...p.deck, ...p.hand, ...p.discard].filter((id) => id === 'wound').length;
   const tactic = p.tactic ? TACTICS[s.time].find((t) => t.number === p.tactic) : null;
-  return `<div class="player${current ? ' cur' : ''}"><div class="phead"><span data-key="portrait-${p.id}" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, heroColor(p.hero, p.id), 46)}</span>
+  // The hero whose turn it is (or who is choosing a tactic) stands out in their own colour, with a word on why.
+  const now = current ? (s.phase === 'tactics' ? 'Choosing a tactic' : 'Playing now') : '';
+  return `<div class="player${current ? ' cur' : ''}" data-key="player-${p.id}" style="--hero:${heroColor(p.hero, p.id)}">${now ? `<span class="nowtag">${now}</span>` : ''}<div class="phead"><span data-key="portrait-${p.id}" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, heroColor(p.hero, p.id), 46)}</span>
     <div class="pname">${place ? `<span class="chip order" data-key="order-${p.id}" data-state="${esc(place.place)}" ${tip(`<b class="ttitle">${esc(cap(place.place))}</b>${line(kw(place.about))}`)}>${esc(place.place)}</span> ` : ''}<b class="hname" style="--hero:${heroColor(p.hero, p.id)}">${esc(p.name)}</b> <span class="dim">${whoPlays(p)}</span>${tactic ? `<span class="chip tac" data-key="tac-${p.id}" data-state="${tactic.number}" ${tip(`${tacticPicture(tactic.name) ? pictureSvg(tacticPicture(tactic.name)!, 240, 136, 'scene') : ''}<b class="ttitle">Tactic ${tactic.number}: ${esc(tactic.name)}</b>${line(kw(tactic.effect))}`)}>${tactic.number} ${esc(tactic.name)}</span>` : ''}
     <div class="bar">${chip('fame', `${p.fame}${nextLevelAt(p) === null ? '' : `/${nextLevelAt(p)}`}`, '', '', `${w('fame', p.fame)} ${tip(levelTip(p))}`)}${chip('level', `Lv ${p.level}`, '', '', `${w('level', p.level)} ${tip(levelTip(p))}`)}${chip('reputation', `${p.reputation > 0 ? '+' : ''}${p.reputation}`, 'reputation', '', w('rep', p.reputation))}${chip('block', `${p.armor}`, 'armor', '', w('armor', p.armor))}${pileChips(p, own, w)}${wounds ? chip('wound', `${wounds}`, 'wound', 'bad', w('wounds', wounds, 'bad')) : ''}${chip('unit', `${p.units.length}/${commandTokens(p) + (p.skills.some((k) => k.id === 'norowas-bonds-of-loyalty') ? 1 : 0)}`, 'command', '', w('units', p.units.length))}</div></div>
     <button class="rp" data-replay="${p.id}" ${record && !replay ? '' : 'disabled'} title="${record ? `Watch ${esc(p.name)}'s last turn again` : 'No finished turn to replay yet'}">▶ Replay</button></div>
@@ -1087,7 +1089,7 @@ function draw(): void {
       <div class="sidescroll">
       ${fold('log', replay ? 'This turn so far' : 'Log', `<div class="log">${steps.map((t) => namesIn(s, esc(t))).join('<br>')}</div>`, { box: true, sum: steps.length ? esc(steps[0]) : '' })}
       ${online && !replay ? onlineBox() : ''}
-      ${fold('heroes', 'Heroes', heroOrder(s).map((o) => playerBox(s, s.players[o.id], o.id === pid, o.id === shown?.id, o)).join(''), { box: true, sum: heroOrder(s).map((o) => `${esc(s.players[o.id].name)} ${s.players[o.id].fame}`).join(' · ') })}
+      ${fold('heroes', 'Heroes', heroOrder(s).map((o) => playerBox(s, s.players[o.id], o.id === pid, o.id === shown?.id, o)).join(''), { box: true, sum: heroOrder(s).map((o) => (o.id === pid ? `<b class="sumnow" style="--hero:${heroColor(s.players[o.id].hero, o.id)}">▶ ${esc(s.players[o.id].name)} ${s.players[o.id].fame}</b>` : `${esc(s.players[o.id].name)} ${s.players[o.id].fame}`)).join(' · ') })}
       <div class="box offers">${offers}</div>
       ${credit()}
       </div>
