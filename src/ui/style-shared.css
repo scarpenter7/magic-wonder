@@ -363,3 +363,12 @@ body { --ts: 1; }
 .res .srcbox { display: inline-flex; align-items: center; gap: 6px; margin-left: 4px; white-space: nowrap; }
 .res .dice { display: inline-flex; gap: 4px; align-items: center; }
 .res .dice > span { display: inline-flex; }
+
+/* ---- G31: a space's info panel never hides what it holds. Its picture gives up height when the map is short (the
+   map panel is the size the panel measures against), the panel grows to the room on screen, and past that it scrolls,
+   with a scrollbar that shows. */
+.mapwrap { container-type: size; }
+.inspect { scrollbar-width: thin; overscroll-behavior: contain; }
+.inspect > svg.scene, .inspect > .ihead + svg.scene { max-height: clamp(40px, 24cqh, 170px); flex: none; }
+.inspect .irows, .inspect .irow { flex: none; }
+.inspect > * { flex-shrink: 0; }

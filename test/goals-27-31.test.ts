@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const point = (el: Element) => el.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 10, clientY: 10 }));
 const tipText = () => document.getElementById('tip')!.innerHTML;
 
-describe('G27, G28, G29', () => {
+describe('G27 to G31', () => {
   beforeEach(() => {
     document.body.innerHTML = '<div id="app"></div>';
     vi.useFakeTimers();
@@ -80,5 +81,35 @@ describe('G27, G28, G29', () => {
     const spots = TUTORIAL.map((t) => t.spot ?? '').filter((s) => s.includes('.dice'));
     expect(spots.length).toBe(2);
     expect(spots.every((s) => s.includes('.res .dice') && !s.includes('.topbar'))).toBe(true);
+  });
+
+  it('G31: every site\'s info panel holds all its rows, and scrolls rather than clipping them', async () => {
+    for (const set of ['midjourney', 'drawn']) {
+      vi.resetModules();
+      document.body.innerHTML = '<div id="app"></div>';
+      localStorage.setItem('mw-visuals', set);
+      const ui = await import('../src/ui/main');
+      ui.startGame([{ name: 'Sam', hero: 'Tovak', controller: 'human' }, { name: 'Bot', hero: 'Goldyx', controller: 'ai' }], 21, 2);
+      let opened = 0;
+      for (const hex of [...document.querySelectorAll<SVGElement>('#map polygon.hex')]) {
+        hex.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        const panel = document.querySelector('.inspect');
+        if (!panel) continue;
+        opened++;
+        // Its rows are all there: the site or terrain first, each with its name and line.
+        const rows = [...panel.querySelectorAll('.irow')];
+        expect(rows.length).toBeGreaterThan(0);
+        for (const r of rows) expect(r.textContent!.trim().length).toBeGreaterThan(0);
+        document.querySelector<HTMLElement>('[data-inspect-close]')?.click();
+      }
+      expect(opened).toBeGreaterThan(10);
+    }
+    // The panel scrolls past the room it has, nothing in it may shrink, and its picture gives up height on a short map.
+    const css = readFileSync('src/ui/style-shared.css', 'utf8');
+    const g31 = css.slice(css.indexOf('G31:'));
+    expect(g31).toContain('.mapwrap { container-type: size; }');
+    expect(g31).toMatch(/\.inspect > svg\.scene[^{]*\{ max-height: clamp\(40px, 24cqh, 170px\)/);
+    expect(g31).toContain('.inspect > * { flex-shrink: 0; }');
+    for (const sheet of ['style-classic.css', 'style-storybook.css']) expect(readFileSync(`src/ui/${sheet}`, 'utf8')).toMatch(/\.inspect \{[^}]*max-height: calc\(100% - 16px\); overflow: auto;/);
   });
 });

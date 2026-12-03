@@ -67,7 +67,8 @@ describe('the text size setting', () => {
 
   it('zooms everything outside the map, and things placed by script from inside', () => {
     const css = readFileSync('src/ui/style-shared.css', 'utf8');
-    const rule = css.slice(css.indexOf('G23:'));
+    const from = css.indexOf('G23:');
+    const rule = css.slice(from, css.indexOf('/* ----', from));
     for (const sel of ['.topbar', '.side > *', '.tray > :not(.hand)', '.mapwrap > .inspect', '.pileview', '.enc-panel', '.guide > *', '.rewardpop > *', '.tiplayer > *', '.setup']) expect(rule, sel).toContain(sel);
     expect(rule).toContain('zoom: calc(var(--hand-scale, 1) * var(--ts) * var(--hand-fit, 1))');
     expect(rule).toMatch(/\.yourturn \{ transform: translate\(-50%, -50%\) scale\(var\(--ts\)\); \}/);
