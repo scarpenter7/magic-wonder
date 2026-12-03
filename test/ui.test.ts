@@ -209,19 +209,19 @@ describe('UI', () => {
       expect(document.querySelector('#fx .flycard .face')).not.toBeNull();
       expect(document.querySelector('#fx .floater')!.textContent).toBe('+1');
       expect(asked.length).toBeGreaterThan(2);
-      // Walking: the piece starts from where it stood and ends in place.
+      // Walking: the piece bounds from where it stood and ends in place (G42).
       for (let i = 0; i < 2; i++) {
         document.querySelector<HTMLElement>('.hand .card:not(.dead) .sidetab')!.click();
         [...document.querySelectorAll<HTMLElement>('.sidemenu button')].find((b) => b.textContent!.includes('Move'))!.click();
       }
       asked.length = 0;
       document.querySelector<SVGElement>('polygon[data-move]')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-      const walk = asked.find((f) => f.length === 7 && String(f[f.length - 1].transform).startsWith('translate(0.0px, 0.0px)'));
+      const walk = asked.find((f) => f.length === 8 && String(f[f.length - 1].transform).startsWith('translate(0.0px, 0.0px)'));
       expect(walk).toBeDefined();
       expect(String(walk![0].transform).startsWith('translate(0.0px, 0.0px)')).toBe(false);
-      // The drawn figure's legs swing as it goes, and dust rises where it set off.
-      expect(asked.filter((f) => f.length === 6 && String(f[1].transform).startsWith('rotate(')).length).toBeGreaterThanOrEqual(2);
-      expect(document.querySelector('#fx .dust')).not.toBeNull();
+      // The drawn figure's legs swing as it goes, and the ground it pushes off from answers (G42).
+      expect(asked.filter((f) => f.length === 5 && String(f[1].transform).startsWith('rotate(')).length).toBeGreaterThanOrEqual(2);
+      expect(document.querySelector('#fx .grain')).not.toBeNull();
       // Switched off, nothing moves.
       document.getElementById('anim')!.click();
       expect(document.getElementById('anim')!.textContent).toContain('off');

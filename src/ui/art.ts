@@ -174,7 +174,7 @@ export function siteArt(site: Site, color?: string, faded = false, q = 0, r = 0)
   return `<g filter="url(#soft)">${sitePicture(site, color, faded, q, r)}</g>${mark}`;
 }
 
-const GROUP_COLOR: Record<EnemyGroup, [string, string]> = {
+export const GROUP_COLOR: Record<EnemyGroup, [string, string]> = {
   orc: ['#8cc653', '#2f4a17'], keep: ['#aeb2bb', '#33363d'], mageTower: ['#a57fd0', '#35234d'],
   dungeon: ['#c09a66', '#46321a'], city: ['#f4f4f0', '#3a3a3a'], draconum: ['#d9523c', '#4d140c'],
 };

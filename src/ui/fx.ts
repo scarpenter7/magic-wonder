@@ -1,14 +1,63 @@
 /**
- * The building blocks of motion, shared by `animate.ts` (the step from one screen to the next) and
- * `cardmotion.ts` (cards travelling between the piles, the hand and the table). Everything here only draws:
- * short-lived pictures on a layer above the game, and Web Animations on elements already on screen.
+ * The building blocks of motion, shared by `animate.ts` (the step from one screen to the next), `cardmotion.ts`
+ * (cards travelling between the piles, the hand and the table), `journey.ts` (heroes on the move) and `defeat.ts`
+ * (enemies falling, sites taken). Everything here only draws: short-lived pictures on a layer above the game, and
+ * Web Animations on elements already on screen.
+ *
+ * Three things hold for every motion made here: it runs quicker on an AI hero's turn (`setTempo`), a click
+ * anywhere finishes it at once (`skipAll`), and none of it is made when animations are off (the callers check).
  */
 
 export const EASE = 'cubic-bezier(.2,.8,.3,1)';
+/** Shoots a little past the end and settles back: for things that arrive. */
+export const BACK = 'cubic-bezier(.34,1.56,.64,1)';
+/** Draws back a little before going: for things that leave. */
+export const WINDUP = 'cubic-bezier(.5,-0.45,.6,1)';
+
+/** How long motion takes: 1 normally, less on an AI hero's turn so a game against the AI keeps moving. */
+let tempo = 1;
+export const setTempo = (t: number): void => { tempo = t; };
+export const getTempo = (): number => tempo;
+
+/** The motion made since the last skip, so a click can finish it all. */
+const running = new Set<Animation>();
+const pending = new Map<ReturnType<typeof setTimeout>, { fn: () => void; must: boolean }>();
 
 export function run(el: Element, frames: Keyframe[], duration: number, delay = 0, easing = EASE): Animation | null {
-  try { return el.animate(frames, { duration, delay, easing, fill: 'backwards' }); } catch { return null; }
+  try {
+    const a = el.animate(frames, { duration: duration * tempo, delay: delay * tempo, easing, fill: 'backwards' });
+    if (a && typeof a.finish === 'function') {
+      running.add(a);
+      a.addEventListener?.('finish', () => running.delete(a));
+      a.addEventListener?.('cancel', () => running.delete(a));
+    }
+    return a;
+  } catch { return null; }
 }
+
+/**
+ * Do something a little later, on the motion's own clock: quicker on the AI's turn. A skip drops it, unless it
+ * `must` happen (putting a number right, say), in which case the skip does it at once.
+ */
+export function later(fn: () => void, ms: number, must = false): void {
+  const t = setTimeout(() => { pending.delete(t); fn(); }, ms * tempo);
+  pending.set(t, { fn, must });
+}
+
+/** Finish every motion now: pieces jump to where they are going and the effects layer is cleared. */
+export function skipAll(): void {
+  const due = [...pending.values()].filter((p) => p.must);
+  for (const t of pending.keys()) clearTimeout(t);
+  pending.clear();
+  for (const p of due) { try { p.fn(); } catch { /* a page already gone */ } }
+  for (const a of [...running]) { try { a.finish(); } catch { /* an animation that cannot finish is left */ } }
+  running.clear();
+  const fx = document.getElementById('fx');
+  if (fx) fx.replaceChildren();
+}
+
+/** Whether anything is moving now that a click could finish. */
+export const busy = (): boolean => running.size > 0 || pending.size > 0;
 
 /** The layer that temporary effects are drawn on, above the game and below the tooltips. */
 export function layer(): HTMLElement {
@@ -33,6 +82,25 @@ export function spawn(html: string, cls: string, x: number, y: number, frames: K
   if (a) a.onfinish = () => el.remove();
   else el.remove();
   return el;
+}
+
+/**
+ * Count a number shown in an element from one value to another, a step at a time: a pile filling as cards land
+ * on it, Fame climbing as it arrives. Only the first number in the element's text changes.
+ */
+export function countTo(el: Element | null, from: number, to: number, start: number, step: number): void {
+  if (!el || from === to) return;
+  const text = [...el.childNodes].find((n) => n.nodeType === 3 && /-?\d+/.test(n.textContent ?? '')) ?? (el.querySelector('b') ?? null);
+  if (!text) return;
+  const set = (v: number) => { text.textContent = (text.textContent ?? '').replace(/-?\d+/, String(v)); };
+  set(from);
+  const dir = to > from ? 1 : -1;
+  for (let v = from + dir, k = 0; dir > 0 ? v <= to : v >= to; v += dir, k++) {
+    const value = v;
+    later(() => set(value), start + k * step);
+  }
+  // Whatever happens, the right number is there in the end.
+  later(() => set(to), start + Math.abs(to - from) * step + 20, true);
 }
 
 export const centre = (r: DOMRect): [number, number] => [r.left + r.width / 2, r.top + r.height / 2];

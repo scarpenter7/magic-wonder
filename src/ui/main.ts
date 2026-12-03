@@ -1,5 +1,6 @@
 import { AiHero } from '../ai/ai';
 import { animationsOn, announce, canAnimate, capture, celebrate, play, setAnimations } from './animate';
+import { tableCards } from './cardmotion';
 import { artDefs, crystalSvg, dieSvg, effectIcon, enemyToken, hexArt, iconSvg, manaColor, shieldMark, siteArt } from './art';
 import { cardFace, enemyCard, skillTip, unitFace, unitNotes } from './cards';
 import { heroPiece, heroPortrait, heroStanding } from './figures';
@@ -842,6 +843,16 @@ function beachArt(sides: [number, number, number, number][], dusk: string, water
 /** The six places a map tile can touch another. */
 const TILE_SIDES: [number, number][] = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, -1], [-1, 1]];
 
+/** How many of each enemy on a space have been defeated in the combat going on, and so no longer stand there. */
+function fallenAt(s: GameState, k: string): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const e of s.combat?.enemies ?? []) {
+    if (!e.defeated) continue;
+    if (e.hexKey === k || (e.fromGarrison && s.combat!.site?.hexKey === k)) out.set(e.enemyId, (out.get(e.enemyId) ?? 0) + 1);
+  }
+  return out;
+}
+
 /**
  * The shape the land can still take: the places where a map tile may yet be laid, and the coast on either side
  * of the wedge, past which none ever can be.
@@ -974,7 +985,12 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
     if (h.site) out += `<g ${about.get(k)}>${siteArt(h.site, h.color, !!h.burned, h.q, h.r)}</g>`;
     else if (theme().set) out += `<g pointer-events="none">${growthArt(h.terrain, h.q, h.r, night)}</g>`;
     if (h.owner !== undefined) out += `<g transform="translate(${g.shield[0]} ${g.shield[1]})" data-key="own-${k}-${h.owner}" data-hex="${k}" ${tip(`Held by <b>${esc(s.players[h.owner].name)}</b>`)}><g class="in">${shieldMark(heroColor(s.players[h.owner].hero, h.owner), 5, s.players[h.owner].hero)}</g></g>`;
-    const tokens = [...(h.enemy ? [{ enemyId: h.enemy, revealed: true }] : []), ...(h.garrison ?? [])];
+    // An enemy defeated in the fight going on falls then and there: its token leaves the map with the blow (G43),
+    // though the Fame for it is only counted when the combat ends.
+    const fallen = fallenAt(s, k);
+    const tokens = [...(h.enemy ? [{ enemyId: h.enemy, revealed: true }] : []), ...(h.garrison ?? [])]
+      // The last copies go, so the ones still standing keep their keys.
+      .filter((g, i, all) => all.slice(i).filter((o) => o.enemyId === g.enemyId).length > (fallen.get(g.enemyId) ?? 0));
     tokens.forEach((g, i) => {
       // A site's guards are tokens as large as a roaming monster's, standing side by side at the top of the space,
       // above the building (G38); up to four fit, overlapping a little.
@@ -1061,6 +1077,18 @@ const pileIcon = (kind: Pile): string => `<svg class="pileicon" viewBox="0 0 16 
   : '<rect x="3" y="4.5" width="8" height="10.5" rx="1.4"/><rect x="5" y="2.5" width="8" height="10.5" rx="1.4"/><path d="M9 10V5.5M7 7.5l2-2 2 2" fill="none"/>'}</svg>`;
 
 /** Three buttons beside the hand: what is left to draw, what has been discarded, and everything the hero owns. */
+/**
+ * The cards the hero whose turn it is has played this turn, lying on the table at the foot of the map until the turn
+ * ends (G41). Which of them went sideways is known from the turn being recorded.
+ */
+function inPlay(p: Player): string {
+  const side = recording?.pid === p.id
+    ? recording.steps.filter((x) => x.action.type === 'playCard' && x.action.mode.startsWith('sideways') && x.cardId).map((x) => x.cardId!)
+    : [];
+  const sideways = p.playArea.map((id) => { const i = side.indexOf(id); if (i < 0) return false; side.splice(i, 1); return true; });
+  return tableCards(p.playArea, sideways, (id) => tip(cardFace(id, { cls: 'big', terms: true })));
+}
+
 function pileBar(p: Player): string {
   const note: Record<Pile, string> = {
     draw: 'The cards you have yet to draw this Round. They are shown sorted, not in the order they will come.',
@@ -1537,7 +1565,7 @@ function draw(): void {
 
   app().innerHTML = `<div class="layout${replay ? ' replaying' : ''}">
     <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${extraOf(`time-${s.time}`) ? `<span class="chip ${s.time} painted" data-kw="${s.time}">${pictureSvg(extraOf(`time-${s.time}`)!, 20)}${s.time === 'day' ? 'Day' : 'Night'}</span>` : chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}${chip('map', `${s.tileStack.length} tiles left`, 'explore', '', watch('tiles', s.tileStack.length))}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn">${heroPortrait(p.hero, heroColor(p.hero, p.id), 26)} ${prompt}</span><button class="scorebtn" data-guide-open title="How to win: the score so far, what every point comes from, and what wins games">★ Score</button><button class="encbtn" data-enc-open="" title="Encyclopedia: every monster, site, Unit, card and Skill, to search and read (E)">📖 Encyclopedia</button>${visualsMenu()}${textMenu()}<button id="anim" title="Turn the animations on or off">Animations: ${animationsOn() ? 'on' : 'off'}</button><button id="reload" title="Reload the page, for instance to get a newer version. The game carries on from where it is.">⟳ Reload</button>${online ? '' : `<button id="menu" title="${tutorial ? 'Leave the tutorial for the first screen.' : 'Back to the first screen. This game is kept, and can be continued from there.'}">Menu</button>`}</div>
-    <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}<div class="mapctl"><button data-turn="-1" title="Turn the map left by one side (double-click: back to the usual view)" aria-label="Turn the map left">⟲</button><button data-turn="1" title="Turn the map right by one side (double-click: back to the usual view)" aria-label="Turn the map right">⟳</button>${mapTurn ? `<button data-turn="0" class="turnback" title="Turn the map back to the usual view">${mapTurn <= 3 ? mapTurn * 60 : (mapTurn - 6) * 60}° ✕</button>` : ''}<button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, legal)}${step ? coach() : ''}${shown && !replay ? pileView(shown) : (pileOpen = null, '')}</div>
+    <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}${replay || s.phase !== 'turns' ? '' : inPlay(p)}<div class="mapctl"><button data-turn="-1" title="Turn the map left by one side (double-click: back to the usual view)" aria-label="Turn the map left">⟲</button><button data-turn="1" title="Turn the map right by one side (double-click: back to the usual view)" aria-label="Turn the map right">⟳</button>${mapTurn ? `<button data-turn="0" class="turnback" title="Turn the map back to the usual view">${mapTurn <= 3 ? mapTurn * 60 : (mapTurn - 6) * 60}° ✕</button>` : ''}<button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, legal)}${step ? coach() : ''}${shown && !replay ? pileView(shown) : (pileOpen = null, '')}</div>
     <div class="tray${s.time === 'night' ? ' night' : ''}">${tray}</div>${grips()}
     <div class="side">
       <div class="sidescroll">
@@ -1718,12 +1746,12 @@ function draw(): void {
     const snap = capture();
     game!.undo();
     online?.local({ type: 'undo' });
-    // The step that was taken back is no longer part of the turn.
-    if (recording?.steps.length) recording.steps.pop();
+    // The step that was taken back is no longer part of the turn; it is played backwards.
+    const undone = recording?.steps.length ? recording.steps.pop()!.action : null;
     selectedCard = null;
     render();
     // Things go back where they came from: a card to the hand, the hero to the space they left.
-    if (actor !== null) play(snap, { prev: before, next: game!.state, action: { type: 'endPhase' }, actor, colors: heroColors(game!.state.players), undo: true });
+    if (actor !== null) play(snap, { prev: before, next: game!.state, action: undone ?? { type: 'endPhase' }, actor, colors: heroColors(game!.state.players), undo: true });
   };
 }
 
@@ -1777,7 +1805,7 @@ function perform(a: Action, heard = false): number {
   caption = { pid, text };
   selectedCard = null;
   render(null);
-  const ms = play(snap, { prev: before, next: game.state, action: a, actor: pid, cardId, fromHand, colors: heroColors(game!.state.players), ownTurn: (b: number) => control(b) === 'local' && !tutorial });
+  const ms = play(snap, { prev: before, next: game.state, action: a, actor: pid, cardId, fromHand, colors: heroColors(game!.state.players), ownTurn: (b: number) => control(b) === 'local' && !tutorial, fast: control(pid) === 'ai' });
   // The next hero waits for the motion to finish; planning a turn would otherwise freeze it half way.
   scheduleAi(Math.max(350, ms));
   return ms;

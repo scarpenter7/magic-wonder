@@ -1,7 +1,7 @@
-import { CARDS, type Action, type GameState, type Payment, type Player } from '../engine';
-import { manaColor } from './art';
+import { CARDS, type Action, type GameState, type Payment, type PlayMode, type Player } from '../engine';
+import { iconSvg, manaColor } from './art';
 import { cardFace } from './cards';
-import { centre, onScreen, run, spawn, sparks, tableSpot } from './fx';
+import { BACK, centre, countTo, later, layer, onScreen, run, spawn, sparks, tableSpot } from './fx';
 
 /**
  * Cards on the move. A hero's cards live in five places: the draw pile, the hand, the table (played this
@@ -28,7 +28,9 @@ export interface CardStep {
   /** The hand as it was on screen, the piles' buttons, and every keyed element (for the offers). */
   hand: HandShot | null;
   piles: Map<string, DOMRect>;
-  keys: Map<string, { rect: DOMRect }>;
+  keys: Map<string, { rect: DOMRect; state?: string }>;
+  /** The numbers shown on the pile buttons before, so they can count as cards arrive and leave. */
+  pileCounts?: Map<string, number>;
   /** Mana counters as they were on screen, by their watch key. */
   numRects: Map<string, DOMRect>;
   /** When a blow lands, so a Wound arrives with it. */
@@ -97,8 +99,13 @@ function fly(html: string, cls: string, from: [number, number], to: [number, num
 
 const back = (w: number, h: number): string => `<div class="cardback" style="width:${w.toFixed(0)}px;height:${h.toFixed(0)}px"><i></i></div>`;
 
+/** When cards land on each pile and leave the draw pile in this step, so the counts on the buttons can follow them. */
+let landings: Record<string, number[]> = {};
+let dealings: number[] = [];
+
 /** The pile's button gives a little jump as a card lands on it. */
 function thump(kind: string, at: number): void {
+  (landings[kind] ??= []).push(at);
   const btn = document.querySelector(`.pilebtn[data-pile="${kind}"]`);
   if (btn) run(btn, [{ transform: 'scale(1)', boxShadow: '0 0 0 0 transparent' }, { transform: 'scale(1.16)', boxShadow: '0 0 0 3px #ffe08a99', offset: 0.35 }, { transform: 'scale(1)', boxShadow: '0 0 0 0 transparent' }], 320, at);
 }
@@ -126,6 +133,30 @@ function vanish(id: string, r: DOMRect, healed: boolean, delay: number): number 
   el.style.setProperty('--glow', healed ? '#7fe08a' : '#ff9a3a');
   sparks(x, y - 20, healed ? '#9dffb0' : '#ffb04a', delay + 260, 10, Math.min(60, r.width * 0.45));
   return delay + 820;
+}
+
+/** The number on a pile's button, stepping from what it showed before to what it shows now at the given moments. */
+function tick(kind: string, was: number | undefined, at: number[]): void {
+  const b = document.querySelector(`.pilebtn[data-pile="${kind}"] b`);
+  const now = Number(b?.textContent);
+  if (!b || was === undefined || Number.isNaN(now) || was === now || !at.length) return;
+  const steps = Math.abs(now - was);
+  if (at.length !== steps) { countTo(b, was, now, at[0], Math.max(30, (at[at.length - 1] - at[0]) / steps)); return; }
+  b.textContent = String(was);
+  const dir = now > was ? 1 : -1;
+  at.forEach((t, i) => later(() => { b.textContent = String(was + dir * (i + 1)); }, t));
+  later(() => { b.textContent = String(now); }, at[at.length - 1] + 30, true);
+}
+
+/** The cards that lay on the table on the old screen, taken one at a time by the card they show. */
+function tableSlots(keys: Map<string, { rect: DOMRect; state?: string }>): (id: string) => { rect: DOMRect; side: boolean } | null {
+  const slots = [...keys].filter(([k]) => k.startsWith('table-')).map(([, v]) => ({ id: (v.state ?? '').replace(/:side$/, ''), side: (v.state ?? '').endsWith(':side'), rect: v.rect, used: false }));
+  return (id) => {
+    const slot = [...slots].reverse().find((x) => !x.used && x.id === id && onScreen(x.rect));
+    if (!slot) return null;
+    slot.used = true;
+    return slot;
+  };
 }
 
 // ---------------------------------------------------------------- the hand on screen
@@ -171,6 +202,8 @@ export function cardMotion(step: CardStep): CardResult {
   const drawAt = pileRect('draw', step.piles);
   const discardAt = pileRect('discard', step.piles);
   const hero = document.querySelector(`#map [data-key="hero-${pid}"]`)?.getBoundingClientRect();
+  landings = {};
+  dealings = [];
   let total = 0;
   const lasts = (ms: number) => { total = Math.max(total, ms); };
 
@@ -213,13 +246,23 @@ export function cardMotion(step: CardStep): CardResult {
     take(dTable, id, -1);
   }
   const fromTable = sweptTo;
+  const onTable = tableSlots(step.keys);
   if (table && fromTable.length) {
     fromTable.forEach((c, n) => {
       const fan = (n - (fromTable.length - 1) / 2);
       const dest = c.to === 'discard' ? discardAt : drawAt;
       if (!dest) return;
+      const lay = onTable(c.id);
+      const delay = 80 + n * 90;
+      if (lay) {
+        // Swept up from where it lay on the table, in an arc, one after another.
+        const [lx, ly] = centre(lay.rect);
+        fly(cardFace(c.id, { cls: 'card' }), 'tossed', [lx, ly], centre(dest), { s0: (lay.side ? lay.rect.height : lay.rect.width) / 138, r0: lay.side ? 90 : 0, s1: 0.16, r1: 14, o1: 0.4, delay, ms: FLY + 80, lift: 90 });
+        thump(c.to, delay + FLY + 40);
+        lasts(delay + FLY + 80);
+        return;
+      }
       const from: [number, number] = [table[0] + fan * 34, table[1] + Math.abs(fan) * 6];
-      const delay = 80 + n * 75;
       // Shown briefly where it was played, fanned with the others, then swept away.
       spawn(cardFace(c.id, { cls: 'card' }), 'flycard tabled', 0, 0, [
         { transform: `translate(${table[0]}px, ${table[1] + 30}px) translate(-50%, -50%) scale(.35)`, opacity: 0 },
@@ -281,14 +324,26 @@ export function cardMotion(step: CardStep): CardResult {
       const f = fly(cardFace('wound', { cls: 'card' }), 'wounding', start, slot, { s0: 0.22, s1: 1, r0: -25, o1: 1, delay: at, ms: 560, lift: 70 });
       f.style.setProperty('--glow', '#ff4a3a');
       arrive(el, at + 540, true);
+      // It lands with a red flash, and the whole hand shudders.
+      if (dealt === 0) {
+        run(handEl, [0, -5, 5, -4, 3, -1, 0].map((d) => ({ transform: `translateX(${d}px)` })), 420, at + 560, 'linear');
+        const hr = handEl.getBoundingClientRect();
+        if (onScreen(hr)) {
+          const flash = spawn('', 'handflash', hr.left, hr.top, [{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 0 }], 600, at + 540, 'ease-out');
+          flash.style.width = `${hr.width}px`;
+          flash.style.height = `${hr.height}px`;
+        }
+      }
       lasts(at + 980);
     } else if (from === 'table') {
-      // Taken back: the card returns from the table to its place.
-      if (!table) return;
-      const at = dealFrom + dealt * 90;
-      fly(cardFace(id, { cls: 'card' }), 'tossed', table, slot, { s0: 0.6, s1: 1, o1: 1, delay: at, ms: 460 });
-      arrive(el, at + 440, false);
-      lasts(at + 700);
+      // Taken back (Undo plays the card backwards): it lifts off the table where it lay and returns to its place.
+      const lay = onTable(id);
+      const start = lay ? centre(lay.rect) : table;
+      if (!start) return;
+      const at = (lay ? 120 : dealFrom) + dealt * 90;
+      fly(cardFace(id, { cls: 'card' }), 'tossed', start, slot, { s0: lay ? (lay.side ? lay.rect.height : lay.rect.width) / 138 : 0.6, r0: lay?.side ? 90 : 0, s1: 1, o1: 1, delay: at, ms: 520, lift: 50 });
+      arrive(el, at + 500, false);
+      lasts(at + 760);
     } else {
       // Dealt from a pile face down, turned up where it lands.
       const pileAt = from === 'draw' ? drawAt : discardAt;
@@ -296,6 +351,7 @@ export function cardMotion(step: CardStep): CardResult {
       const at = dealFrom + dealt * 110;
       fly(back(now.width, now.height), 'dealt', centre(pileAt), slot, { s0: 0.2, s1: 1, r0: -18, r1: 0, delay: at, ms: 560, lift: 60, flipOut: true });
       turnUp(el, at + 540);
+      if (from === 'draw') dealings.push(at);
       if (dealt === 0) run(document.querySelector(`.pilebtn[data-pile="${from}"]`) ?? el, [{ transform: 'translateY(0)' }, { transform: 'translateY(-4px)', offset: 0.3 }, { transform: 'translateY(0)' }], 240, at);
       lasts(at + 820);
     }
@@ -320,6 +376,12 @@ export function cardMotion(step: CardStep): CardResult {
     thump('discard', 100);
   }
   gained.forEach((id, n) => lasts(prize(id, step, drawAt, n)));
+  // The numbers on the pile buttons follow the cards: the discard pile counts up as each lands on it, the draw pile
+  // down as each is dealt.
+  if (step.pileCounts) {
+    tick('discard', step.pileCounts.get('discard'), landings.discard ?? []);
+    if (!round) tick('draw', step.pileCounts.get('draw'), dealings);
+  }
   return { ms: Math.max(total, others), hand: true, playedFrom };
 }
 
@@ -401,7 +463,7 @@ export function paymentsOf(action: Action): Payment[] {
  * Mana spent flies as a glowing drop from where it was (a Source die, a token, a crystal) to what it pays for:
  * the card on the table, the Unit or the Skill.
  */
-export function manaMotion(step: CardStep, dice: { color: string }[]): number {
+export function manaMotion(step: CardStep, dice: { color: string }[], reverse = false): number {
   const pays = paymentsOf(step.action);
   if (!pays.length) return 0;
   const id = step.actor;
@@ -409,31 +471,228 @@ export function manaMotion(step: CardStep, dice: { color: string }[]): number {
   let target: DOMRect | undefined;
   if (a.type === 'useUnit') target = [...document.querySelectorAll<HTMLElement>(`[data-key^="unit-${id}-${a.unit}-"]`)][0]?.getBoundingClientRect();
   if (a.type === 'useSkill') target = document.querySelector(`[data-key="skill-${id}-${a.skill}"]`)?.getBoundingClientRect();
+  // Taken back, the card being paid for lay on the table: the mana leaves it from there.
+  if (reverse && a.type === 'playCard') target = [...step.keys].filter(([k]) => k.startsWith('table-')).pop()?.[1].rect;
   const table = tableSpot();
-  const to: [number, number] | null = onScreen(target) ? centre(target) : table;
+  const to: [number, number] | null = onScreen(target) ? centre(target) : table ? [table[0], table[1] - 30] : null;
   if (!to) return 0;
+  // Where each payment came from: on the old screen going forward, on the new one when it is given back.
+  const rectOf = (key: string, watch: boolean): DOMRect | undefined => reverse
+    ? document.querySelector(watch ? `[data-watch="${key}"]` : `[data-key="${key}"]`)?.getBoundingClientRect()
+    : watch ? step.numRects.get(key) : step.keys.get(key)?.rect;
   let total = 0;
   pays.forEach((pay, n) => {
     let from: DOMRect | undefined;
     let colour: string;
     switch (pay.from) {
       case 'die': case 'stolen': case 'blackDie':
-        from = step.keys.get(`die-${pay.index}`)?.rect;
+        from = rectOf(`die-${pay.index}`, false);
         colour = pay.from === 'blackDie' ? 'black' : dice[pay.index]?.color === 'gold' || dice[pay.index]?.color === 'black' ? dice[pay.index].color : pay.as;
         break;
-      case 'crystal': from = step.numRects.get(`tc${id}-${pay.color}`) ?? step.numRects.get(`c${id}-${pay.color}`); colour = pay.color; break;
-      case 'token': from = step.numRects.get(`t${id}-${pay.color}`); colour = pay.color; break;
-      case 'goldToken': from = step.numRects.get(`t${id}-gold`); colour = 'gold'; break;
-      default: from = step.numRects.get(`t${id}-black`); colour = 'black';
+      case 'crystal': from = rectOf(`tc${id}-${pay.color}`, true) ?? rectOf(`c${id}-${pay.color}`, true); colour = pay.color; break;
+      case 'token': from = rectOf(`t${id}-${pay.color}`, true); colour = pay.color; break;
+      case 'goldToken': from = rectOf(`t${id}-gold`, true); colour = 'gold'; break;
+      default: from = rectOf(`t${id}-black`, true); colour = 'black';
     }
     if (!onScreen(from)) return;
-    const start = centre(from);
+    const source = centre(from);
     const delay = n * 110;
     const c = manaColor(colour);
-    const orb = fly('<i></i>', 'orb', start, to, { s0: 0.6, s1: 1.1, o1: 1, delay, ms: 460, lift: 50 });
+    const [start, end] = reverse ? [to, source] : [source, to];
+    const orb = fly('<i></i>', 'orb', start, end, { s0: 0.6, s1: 1.1, o1: 1, delay, ms: 460, lift: 50 });
     orb.style.setProperty('--mana', c);
-    sparks(to[0], to[1], c === '#2a2730' ? '#a58cff' : c, delay + 440, 7, 26);
+    sparks(end[0], end[1], c === '#2a2730' ? '#a58cff' : c, delay + 440, 7, 26);
     total = Math.max(total, delay + 520);
   });
   return total;
+}
+
+// ---------------------------------------------------------------- a card played (G41)
+
+/**
+ * The cards played this turn, lying on the table at the foot of the map until the turn ends; a card played sideways
+ * lies sideways. Each is keyed by its place, with the card (and whether it is sideways) as its state, so a card can
+ * fly to its own spot when played, and from it when the table is swept or a play is taken back.
+ */
+export function tableCards(ids: string[], sideways: boolean[], attrs: (id: string) => string): string {
+  if (!ids.length) return '';
+  return `<div class="tablecards" role="group" aria-label="Cards played this turn"><span class="tlabel">In play</span>${ids.map((id, i) =>
+    `<div class="tcard${sideways[i] ? ' side' : ''}" data-key="table-${i}" data-state="${id}${sideways[i] ? ':side' : ''}">${cardFace(id, { cls: 'card', attrs: attrs(id) })}</div>`).join('')}</div>`;
+}
+
+/** What a play does, for its flourish: the first effect it has, or the sideways one. */
+export function effectOf(action: Action): string {
+  if (action.type !== 'playCard' && action.type !== 'useUnit') return '';
+  const mode = action.type === 'playCard' ? action.mode : 'basic';
+  if (mode.startsWith('sideways')) return mode.slice(8).toLowerCase();
+  const op = action.ops.find((o) => ['move', 'influence', 'attack', 'block', 'heal'].includes(o.op)) as { op: string; kind?: string } | undefined;
+  return op ? (op.op === 'attack' && op.kind === 'ranged' ? 'ranged' : op.op === 'attack' && op.kind === 'siege' ? 'siege' : op.op) : 'special';
+}
+
+const KCOLOUR: Record<string, string> = { red: '#ff6a4a', blue: '#5aa8ff', green: '#6fd36a', white: '#f4efe0', none: '#ffd76a' };
+
+/**
+ * A card played to the table. It lifts out of the hand, turns to face the player at a size that can be read, the
+ * half used glows in the card's colour (a sideways card turns sideways), its effect gives a small flourish, and it
+ * settles in its place among the cards in play. Spells play over a ring of runes, Artifacts in a golden light, and
+ * an Artifact thrown away burns up instead of settling. Under a second in all.
+ */
+export function playToTable(step: { action: Action; next: GameState; actor: number; cardId: string }, from: DOMRect): number {
+  const { action, next, actor, cardId } = step;
+  const hold = tableSpot();
+  if (!hold || action.type !== 'playCard') return 0;
+  const def = CARDS[cardId];
+  const mode: PlayMode = action.mode;
+  const side = mode.startsWith('sideways');
+  const p = next.players[actor];
+  const burnt = def?.type === 'artifact' && mode === 'strong';
+  const index = p.playArea.lastIndexOf(cardId);
+  const slot = index >= 0 ? document.querySelector<HTMLElement>(`.tablecards [data-key="table-${index}"]`) : null;
+  const slotRect = slot?.getBoundingClientRect();
+  // The card, drawn large, on the effects layer; its size is measured before it moves.
+  const el = document.createElement('div');
+  el.className = `fxi flycard played${burnt ? ' burnt' : ''}`;
+  el.style.left = '0px';
+  el.style.top = '0px';
+  el.innerHTML = cardFace(cardId, { cls: 'big' });
+  layer().appendChild(el);
+  const face = el.firstElementChild as HTMLElement | null;
+  const width = face?.offsetWidth || 240;
+  const colour = KCOLOUR[def?.color ?? 'none'] ?? KCOLOUR.none;
+  el.style.setProperty('--kc', colour);
+  el.style.setProperty('--glow', burnt ? '#ff9a3a' : colour);
+  // The half used glows.
+  if (!side) face?.querySelector(mode === 'strong' ? '.fx.strong' : '.fx:not(.strong)')?.classList.add('lit');
+  const [fx, fy] = centre(from);
+  const [hx, hy] = [hold[0], hold[1] - 30];
+  const s0 = Math.max(0.2, from.width / width);
+  const sHold = Math.min(0.9, 200 / width);
+  const turn = side ? 90 : 0;
+  const ms = 920;
+  const at = (x: number, y: number, s: number, r: number) => `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%) scale(${s.toFixed(3)}) rotate(${r}deg)`;
+  const frames: Keyframe[] = [
+    { transform: at(fx, fy, s0, 0), opacity: 1 },
+    // Lifted out of the hand.
+    { transform: at(fx, fy - 26, s0 * 1.08, -3), opacity: 1, offset: 0.12 },
+    // Turned to face the player, at a size that reads.
+    { transform: at(hx, hy, sHold * 1.04, turn), opacity: 1, offset: 0.34 },
+    { transform: at(hx, hy, sHold, turn), opacity: 1, offset: 0.66 },
+  ];
+  if (burnt) {
+    frames.push({ transform: at(hx, hy - 30, sHold * 0.85, 4), opacity: 0, filter: 'sepia(1) brightness(.5)' });
+  } else if (slot && slotRect && onScreen(slotRect)) {
+    const [sx, sy] = centre(slotRect);
+    const sEnd = (side ? slotRect.height : slotRect.width) / width;
+    frames.push({ transform: at(sx, sy - 6, sEnd * 1.05, turn), opacity: 1, offset: 0.92 });
+    frames.push({ transform: at(sx, sy, sEnd, turn), opacity: 1 });
+    // The card in its place appears as this one lands there, with a little settle.
+    run(slot, [{ opacity: 0 }, { opacity: 1 }], 40, ms - 30, 'linear');
+    run(slot, [{ transform: `${side ? 'rotate(90deg) ' : ''}translateY(-4px)` }, { transform: `${side ? 'rotate(90deg) ' : ''}translateY(0)` }], 180, ms, BACK);
+  } else {
+    frames.push({ transform: at(hx, hy - 40, sHold * 0.7, turn), opacity: 0 });
+  }
+  const a = run(el, frames, ms, 0, 'cubic-bezier(.3,.6,.3,1)');
+  if (a) a.onfinish = () => el.remove(); else el.remove();
+  // Behind it, a Spell's runes or an Artifact's light; on it, the flourish of what it does.
+  if (def?.type === 'spell') {
+    spawn('', 'runes', hx, hy, [
+      { transform: 'translate(-50%, -50%) scale(.4) rotate(0deg)', opacity: 0 },
+      { transform: 'translate(-50%, -50%) scale(1) rotate(90deg)', opacity: 0.95, offset: 0.4 },
+      { transform: 'translate(-50%, -50%) scale(1.1) rotate(200deg)', opacity: 0 },
+    ], 760, 260, 'ease-out');
+  } else if (def?.type === 'artifact') {
+    spawn('', 'rays', hx, hy, [
+      { transform: 'translate(-50%, -50%) scale(.3) rotate(0deg)', opacity: 0 },
+      { transform: 'translate(-50%, -50%) scale(.9) rotate(40deg)', opacity: 0.9, offset: 0.4 },
+      { transform: 'translate(-50%, -50%) scale(1) rotate(80deg)', opacity: 0 },
+    ], 760, 260, 'ease-out');
+  }
+  flourish(effectOf(action), hx, hy, width * sHold, 330, actor, colour);
+  if (burnt) sparks(hx, hy - 20, '#ffb04a', ms * 0.7, 14, 90);
+  return ms;
+}
+
+/**
+ * The sign of what a play does, made where the card is held: Move leaves footprints toward the hero, Attack a
+ * slash, Block a shimmer over a shield, Influence a sparkle, Healing a soft green glow.
+ */
+export function flourish(kind: string, x: number, y: number, w: number, delay: number, actor: number, colour: string): void {
+  switch (kind) {
+    case 'move': {
+      const hero = document.querySelector(`#map [data-key="hero-${actor}"]`)?.getBoundingClientRect();
+      const [tx, ty] = onScreen(hero) ? centre(hero) : [x + 120, y - 80];
+      const n = 7;
+      const angle = Math.atan2(ty - y, tx - x) * 180 / Math.PI + 90;
+      for (let i = 0; i < n; i++) {
+        const t = 0.12 + i * (0.8 / n);
+        const side = i % 2 ? 1 : -1;
+        const len = Math.hypot(tx - x, ty - y) || 1;
+        const px = x + (tx - x) * t - (ty - y) / len * 6 * side;
+        const py = y + (ty - y) * t + (tx - x) / len * 6 * side;
+        spawn('', 'print', px, py, [
+          { transform: `translate(-50%, -50%) rotate(${angle}deg) scale(.4)`, opacity: 0 },
+          { transform: `translate(-50%, -50%) rotate(${angle}deg) scale(1)`, opacity: 0.9, offset: 0.2 },
+          { transform: `translate(-50%, -50%) rotate(${angle}deg) scale(1)`, opacity: 0 },
+        ], 700, delay + i * 70, 'ease-out');
+      }
+      break;
+    }
+    case 'attack': case 'ranged': case 'siege': {
+      const art = kind === 'attack'
+        ? '<svg width="150" height="150" viewBox="-42 -42 84 84"><path d="M-34 22Q-6-40 34-22Q0-22-34 22Z" fill="#ffb04a" stroke="#fff" stroke-width="1.5"/><path d="M-26 30Q4-18 36-8" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity=".85"/></svg>'
+        : '<svg width="160" height="40" viewBox="0 0 160 40"><path d="M4 20H140" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M140 10 158 20 140 30Z" fill="#ffd76a" stroke="#fff"/><path d="M4 20 18 10M4 20 18 30" stroke="#ffb04a" stroke-width="3"/></svg>';
+      spawn(art, 'hitfx', x, y, kind === 'attack' ? [
+        { transform: 'translate(-50%, -50%) scale(.3) rotate(-40deg)', opacity: 0 },
+        { transform: 'translate(-50%, -50%) scale(1.05) rotate(0deg)', opacity: 1, offset: 0.35 },
+        { transform: 'translate(-50%, -50%) scale(1.3) rotate(10deg)', opacity: 0 },
+      ] : [
+        { transform: 'translate(-120%, -50%) rotate(-12deg) scaleX(.4)', opacity: 0 },
+        { transform: 'translate(-50%, -50%) rotate(-12deg) scaleX(1)', opacity: 1, offset: 0.4 },
+        { transform: 'translate(40%, -50%) rotate(-12deg) scaleX(1)', opacity: 0 },
+      ], 420, delay);
+      break;
+    }
+    case 'block': {
+      spawn(iconSvg('block', 64), 'shieldfx', x, y, [
+        { transform: 'translate(-50%, -50%) scale(.4)', opacity: 0 },
+        { transform: 'translate(-50%, -50%) scale(1.1)', opacity: 1, offset: 0.3 },
+        { transform: 'translate(-50%, -50%) scale(1)', opacity: 1, offset: 0.7 },
+        { transform: 'translate(-50%, -50%) scale(1.2)', opacity: 0 },
+      ], 560, delay, BACK);
+      const band = spawn('', 'shimmer', x, y, [
+        { transform: `translate(-50%, -50%) translateX(${-w * 0.6}px) skewX(-20deg)`, opacity: 0 },
+        { transform: 'translate(-50%, -50%) translateX(0) skewX(-20deg)', opacity: 0.9, offset: 0.5 },
+        { transform: `translate(-50%, -50%) translateX(${w * 0.6}px) skewX(-20deg)`, opacity: 0 },
+      ], 520, delay + 120, 'ease-in-out');
+      band.style.height = `${(w * 1.4).toFixed(0)}px`;
+      break;
+    }
+    case 'influence':
+      sparks(x, y, '#ffe08a', delay, 12, w * 0.55);
+      sparks(x, y - 10, '#fff3c4', delay + 160, 8, w * 0.35);
+      for (let i = 0; i < 3; i++) {
+        spawn(iconSvg('influence', 18), 'emblem', x + (i - 1) * 26, y, [
+          { transform: 'translate(-50%, -50%) scale(.3)', opacity: 0 },
+          { transform: 'translate(-50%, -110%) scale(1.1)', opacity: 1, offset: 0.4 },
+          { transform: 'translate(-50%, -220%) scale(.9)', opacity: 0 },
+        ], 700, delay + i * 90, BACK);
+      }
+      break;
+    case 'heal':
+      spawn('', 'healglow', x, y, [
+        { transform: 'translate(-50%, -50%) scale(.4)', opacity: 0 },
+        { transform: 'translate(-50%, -50%) scale(1)', opacity: 0.9, offset: 0.4 },
+        { transform: 'translate(-50%, -50%) scale(1.2)', opacity: 0 },
+      ], 760, delay, 'ease-out').style.setProperty('--w', `${(w * 1.3).toFixed(0)}px`);
+      for (let i = 0; i < 8; i++) {
+        spawn('', 'spark', x + (i - 3.5) * w * 0.1, y + 20, [
+          { transform: 'translate(-50%, -50%) scale(.5)', opacity: 0 },
+          { transform: 'translate(-50%, -50%) translateY(-30px) scale(1)', opacity: 1, offset: 0.4 },
+          { transform: 'translate(-50%, -50%) translateY(-70px) scale(.4)', opacity: 0 },
+        ], 760, delay + i * 50, 'ease-out').style.setProperty('--spark', '#9dffb0');
+      }
+      break;
+    default:
+      sparks(x, y, colour, delay, 10, w * 0.5);
+  }
 }

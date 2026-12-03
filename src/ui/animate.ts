@@ -1,9 +1,10 @@
 import { currentPlayerId, type Action, type GameState, type Player } from '../engine';
-import { enemyToken, iconSvg } from './art';
-import { cardFace } from './cards';
-import { cardMotion, manaMotion, type HandShot } from './cardmotion';
+import { enemyToken, iconSvg, manaColor } from './art';
+import { cardMotion, effectOf, manaMotion, playToTable, type HandShot } from './cardmotion';
+import { fameFlight, flames, plantShield, quake, shatter, unitAbility } from './defeat';
 import { heroPortrait } from './figures';
-import { bump, centre, floater, layer, onScreen, pop, run, spawn, sparks, tableSpot } from './fx';
+import { BACK, bump, busy, centre, floater, later, layer, onScreen, pop, run, setTempo, skipAll, spawn, sparks } from './fx';
+import { drawTrail, layTile, mapScale, revealToken, stride } from './journey';
 
 /**
  * Motion. The screen is rebuilt from the game state after every action; this module makes the change
@@ -22,6 +23,8 @@ export interface Snapshot {
   /** The hand on screen, card by card, and the buttons of its piles. */
   hand: HandShot | null;
   piles: Map<string, DOMRect>;
+  /** The numbers on the pile buttons. */
+  pileCounts: Map<string, number>;
 }
 
 export interface Step {
@@ -41,12 +44,18 @@ export interface Step {
   undo?: boolean;
   /** Whether a hero's turn is announced by the screen itself ("Your turn", main.ts): then no ribbon here. */
   ownTurn?: (pid: number) => boolean;
+  /** An AI hero's step: everything runs quicker, so a game against the AI keeps moving. */
+  fast?: boolean;
 }
 
 let enabled = true;
 try { enabled = localStorage.getItem('mw-animations') !== 'off'; } catch { /* storage may be unavailable */ }
 
 export const animationsOn = (): boolean => enabled;
+
+// A click anywhere finishes whatever is moving, so nobody has to wait for motion to end (G44). It is listened for
+// before anything else on the page, so the click then goes on to do what it was for, on a settled screen.
+if (typeof document !== 'undefined') document.addEventListener('pointerdown', () => { if (busy()) skipAll(); }, true);
 export function setAnimations(on: boolean): void {
   enabled = on;
   try { localStorage.setItem('mw-animations', on ? 'on' : 'off'); } catch { /* ignore */ }
@@ -62,7 +71,7 @@ export function canAnimate(): boolean {
 const ROWS = new Set(['offer', 'unit']);
 
 export function capture(): Snapshot {
-  const snap: Snapshot = { keys: new Map(), nums: new Map(), numRects: new Map(), hand: null, piles: new Map() };
+  const snap: Snapshot = { keys: new Map(), nums: new Map(), numRects: new Map(), hand: null, piles: new Map(), pileCounts: new Map() };
   if (!canAnimate()) return snap;
   document.querySelectorAll<HTMLElement>('[data-key]').forEach((el) => {
     const key = el.dataset.key!;
@@ -76,7 +85,11 @@ export function capture(): Snapshot {
   });
   const hand = document.querySelector<HTMLElement>('.hand[data-handof]');
   if (hand) snap.hand = { pid: Number(hand.dataset.handof), cards: [...hand.querySelectorAll<HTMLElement>(':scope > [data-card]')].map((el) => ({ id: el.dataset.cardid!, rect: el.getBoundingClientRect() })) };
-  document.querySelectorAll<HTMLElement>('.pilebtn[data-pile]').forEach((el) => snap.piles.set(el.dataset.pile!, el.getBoundingClientRect()));
+  document.querySelectorAll<HTMLElement>('.pilebtn[data-pile]').forEach((el) => {
+    snap.piles.set(el.dataset.pile!, el.getBoundingClientRect());
+    const n = Number(el.querySelector('b')?.textContent);
+    if (!Number.isNaN(n)) snap.pileCounts.set(el.dataset.pile!, n);
+  });
   return snap;
 }
 
@@ -98,48 +111,6 @@ function banner(html: string, cls = '', hold = 900, delay = 0): number {
 }
 
 // ---------------------------------------------------------------- characters in motion
-
-/** Screen pixels per unit of the map's own coordinates; motion of things on the map is given in map units. */
-function mapScale(): number {
-  const svg = document.getElementById('map') as unknown as { getScreenCTM?: () => { a: number } | null } | null;
-  const m = svg?.getScreenCTM ? svg.getScreenCTM() : null;
-  return m && m.a > 0 ? m.a : 1;
-}
-
-function dust(x: number, y: number, delay = 0): void {
-  for (const [dx, grow] of [[-9, 1.5], [0, 1.9], [9, 1.5]]) {
-    spawn('', 'dust', x + dx, y, [
-      { transform: 'translate(-50%, -50%) scale(.3)', opacity: 0.75 },
-      { transform: `translate(${dx * 1.4 - 11}px, -120%) scale(${grow})`, opacity: 0 },
-    ], 460, delay);
-  }
-}
-
-/** A hero walks from one space to the next: steps, a lean into the stride, swinging legs, and dust at both ends. */
-function walk(el: Element, inner: Element, dx: number, dy: number, from: DOMRect | undefined): number {
-  const ms = Math.round(Math.min(760, 400 + Math.hypot(dx, dy) * 1.6));
-  const lean = Math.max(-8, Math.min(8, dx * 0.13));
-  const at = (p: number, hop: number, tilt: number, squash = '1, 1') => `translate(${(-dx * (1 - p)).toFixed(1)}px, ${(-dy * (1 - p) - hop).toFixed(1)}px) rotate(${tilt.toFixed(1)}deg) scale(${squash})`;
-  run(inner, [
-    { transform: at(0, 0, 0) },
-    { transform: at(0.22, 5, lean), offset: 0.2 },
-    { transform: at(0.45, 0, lean), offset: 0.42 },
-    { transform: at(0.7, 5, lean), offset: 0.64 },
-    { transform: at(1, 0, 0, '1.1, .88'), offset: 0.86 },
-    { transform: at(1, 1.5, 0, '.97, 1.04'), offset: 0.93 },
-    { transform: at(1, 0, 0) },
-  ], ms, 0, 'linear');
-  // The drawn figures have parts of their own to move.
-  inner.querySelectorAll('.leg').forEach((leg, i) => {
-    const a = i % 2 ? -22 : 22;
-    run(leg, [0, a, -a, a, -a, 0].map((deg) => ({ transform: `rotate(${deg}deg)` })), ms * 0.88, 0, 'ease-in-out');
-  });
-  inner.querySelectorAll('.wing').forEach((wing) => run(wing, [0, -16, 9, -16, 9, 0].map((deg) => ({ transform: `rotate(${deg}deg)` })), ms, 0, 'ease-in-out'));
-  inner.querySelectorAll('.held').forEach((held) => run(held, [0, 5, -4, 5, 0].map((deg) => ({ transform: `rotate(${deg}deg)` })), ms, 0, 'ease-in-out'));
-  if (from && onScreen(from)) dust(from.left + from.width / 2, from.bottom - 4);
-  setTimeout(() => { const r = el.getBoundingClientRect(); if (onScreen(r)) dust(r.left + r.width / 2, r.bottom - 4); }, ms * 0.86);
-  return ms;
-}
 
 const TINT: Record<string, string> = { fire: '#ffa24a', ice: '#9bdcff', coldFire: '#dba6ff', physical: '#fff6cf' };
 
@@ -167,7 +138,7 @@ function phantom(enemyId: string, x: number, y: number, size: number, ms: number
   spawn(`<svg width="${size}" height="${size}" viewBox="-11 -11 22 22">${enemyToken(enemyId, 10, true, false)}</svg>`, 'phantom', x, y, frames, ms);
 }
 
-interface Blow { ms: number; hit: number }
+interface Blow { ms: number; hit: number; /** Tokens already shattered by the blow. */ fell?: Set<string> }
 
 /**
  * The hero attacks. In the attack phase they lunge at the enemy and swing what they hold; in the ranged phase
@@ -243,7 +214,20 @@ function strike(step: Step, before: Snapshot): Blow | null {
     const token = s.key ? document.querySelector(`#map [data-key="${s.key}"] .in`) : null;
     if (token) run(token, [0, 4, -4, 3, -2, 0].map((d) => ({ transform: `translate(${d * side}px, 0px)` })), 300, hit + n * 60, 'linear');
   });
-  return { ms, hit };
+  // Those the blow defeats crack and shatter, one after another (G43).
+  const fell = new Set<string>();
+  let end = ms;
+  let falls = 0;
+  spots.forEach((s, n) => {
+    const i = action.targets[n];
+    const down = step.next.combat ? step.next.combat.enemies[i]?.defeated : true;
+    if (!down || prev.combat!.enemies[i].defeated) return;
+    const size = s.key ? before.keys.get(s.key)!.rect.width : r.height * 0.55;
+    end = Math.max(end, shatter(s.id, s.x, s.y, size, hit + 60 + falls * 300));
+    if (s.key) fell.add(s.key);
+    falls++;
+  });
+  return { ms: end, hit, fell };
 }
 
 /**
@@ -355,12 +339,19 @@ function recruitFlight(el: HTMLElement, key: string, before: Snapshot, present: 
   const [ox, oy] = centre(was[1].rect);
   const [nx, ny] = centre(now);
   const s = was[1].rect.width / (now.width || 1);
-  run(el, [
-    { transform: `translate(${(ox - nx).toFixed(1)}px, ${(oy - ny).toFixed(1)}px) scale(${s.toFixed(2)})`, filter: 'brightness(1.6)', zIndex: 5 },
-    { transform: `translate(${((ox - nx) / 2).toFixed(1)}px, ${((oy - ny) / 2 - 40).toFixed(1)}px) scale(1.2)`, filter: 'brightness(1.4)', offset: 0.5 },
-    { transform: 'translate(0px, 0px) scale(1)', filter: 'brightness(1)' },
-  ], 720, 100, 'cubic-bezier(.3,.7,.35,1)');
-  sparks(nx, ny, '#ffe08a', 780, 8, 30);
+  // It marches over: a bob with every step, and a stamp as it takes its place.
+  const steps = 6;
+  const frames: Keyframe[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const up = i === 0 || i === steps ? 0 : i % 2 ? 9 : 2;
+    frames.push({ transform: `translate(${((ox - nx) * (1 - t)).toFixed(1)}px, ${((oy - ny) * (1 - t) - up).toFixed(1)}px) scale(${(s + (1 - s) * t).toFixed(2)}) rotate(${i === steps ? 0 : i % 2 ? -4 : 4}deg)`, filter: `brightness(${(1.5 - t * 0.5).toFixed(2)})`, zIndex: 5 });
+  }
+  frames.push({ transform: 'translate(0px, 2px) scale(1.08, .92) rotate(0deg)', filter: 'brightness(1)', offset: undefined });
+  frames.push({ transform: 'translate(0px, 0px) scale(1) rotate(0deg)', filter: 'brightness(1)' });
+  frames.forEach((f, i) => { f.offset = i <= steps ? (i / steps) * 0.86 : i === steps + 1 ? 0.93 : 1; });
+  run(el, frames, 900, 100, 'linear');
+  sparks(nx, ny, '#ffe08a', 950, 8, 30);
   return true;
 }
 
@@ -393,12 +384,70 @@ function unitChange(el: HTMLElement, was: string, now: string): number {
 
 // ---------------------------------------------------------------- the step from one screen to the next
 
+/** A gem of a crystal's colour flies from the hero into the crystal's place among the counters, and sparkles there. */
+function gemFlight(el: HTMLElement, colour: string, from: DOMRect | undefined, delay: number): number {
+  const r = el.getBoundingClientRect();
+  if (!onScreen(r)) return 0;
+  const [tx, ty] = centre(r);
+  const [fx, fy] = onScreen(from) ? centre(from) : [tx, ty - 80];
+  const c = manaColor(colour);
+  const gem = spawn('<i></i>', 'gem', 0, 0, [
+    { transform: `translate(${fx}px, ${fy}px) translate(-50%, -50%) scale(.4) rotate(0deg)`, opacity: 0 },
+    { transform: `translate(${fx}px, ${fy - 30}px) translate(-50%, -50%) scale(1.3) rotate(45deg)`, opacity: 1, offset: 0.25 },
+    { transform: `translate(${tx}px, ${ty}px) translate(-50%, -50%) scale(.8) rotate(180deg)`, opacity: 1, offset: 0.92 },
+    { transform: `translate(${tx}px, ${ty}px) translate(-50%, -50%) scale(.3) rotate(200deg)`, opacity: 0 },
+  ], 720, delay, 'cubic-bezier(.45,.05,.35,1)');
+  gem.style.setProperty('--mana', c);
+  later(() => sparks(tx, ty, c === '#2a2730' ? '#a58cff' : c, 0, 9, 20), delay + 660);
+  return delay + 760;
+}
+
+/** A sweep of dusk (or of morning light) across the map when Day turns to Night (or back). */
+function sweep(time: 'day' | 'night'): number {
+  const wrap = document.querySelector('.mapwrap')?.getBoundingClientRect();
+  if (!onScreen(wrap)) return 0;
+  const band = spawn('', `sweep ${time}`, wrap.left, wrap.top, [
+    { transform: 'translateX(-100%)', opacity: 0 },
+    { transform: 'translateX(-40%)', opacity: 1, offset: 0.3 },
+    { transform: 'translateX(60%)', opacity: 1, offset: 0.75 },
+    { transform: 'translateX(100%)', opacity: 0 },
+  ], 1500, 0, 'ease-in-out');
+  band.style.width = `${wrap.width}px`;
+  band.style.height = `${wrap.height}px`;
+  const map = document.querySelector('.mapwrap');
+  if (map) run(map, time === 'night'
+    ? [{ filter: 'brightness(1.15) saturate(1.1)' }, { filter: 'brightness(.45) saturate(.6) hue-rotate(15deg)', offset: 0.5 }, { filter: 'brightness(1) saturate(1) hue-rotate(0deg)' }]
+    : [{ filter: 'brightness(.5) saturate(.7)' }, { filter: 'brightness(1.35) saturate(1.2) sepia(.25)', offset: 0.55 }, { filter: 'brightness(1) saturate(1) sepia(0)' }], 1500, 0, 'ease-in-out');
+  return 1500;
+}
+
+/** A level reached: a golden ribbon with rays behind it, sparks, and the hero's portrait glowing. */
+function fanfare(level: number, actor: number, delay: number): number {
+  const out = banner(`${iconSvg('fame', 28)} Level ${level}!`, 'levelup', 900, delay);
+  const wrap = document.querySelector('.mapwrap')?.getBoundingClientRect();
+  if (onScreen(wrap)) {
+    const x = wrap.left + wrap.width / 2;
+    const y = wrap.top + wrap.height * 0.3;
+    spawn('', 'rays big', x, y, [
+      { transform: 'translate(-50%, -50%) scale(.2) rotate(0deg)', opacity: 0 },
+      { transform: 'translate(-50%, -50%) scale(1.1) rotate(45deg)', opacity: 0.9, offset: 0.35 },
+      { transform: 'translate(-50%, -50%) scale(1.3) rotate(110deg)', opacity: 0 },
+    ], 1500, delay, 'ease-out');
+    for (let k = 0; k < 4; k++) sparks(x + (k - 1.5) * 90, y, ['#ffd76a', '#fff3c4', '#ffb04a', '#ffe08a'][k], delay + 250 + k * 120, 12, 60);
+  }
+  const portrait = document.querySelector(`[data-key="portrait-${actor}"]`);
+  if (portrait) run(portrait, [{ filter: 'drop-shadow(0 0 0 #ffe08a)', transform: 'scale(1)' }, { filter: 'drop-shadow(0 0 14px #ffe08a)', transform: 'scale(1.4) rotate(-6deg)', offset: 0.35 }, { filter: 'drop-shadow(0 0 10px #ffe08a)', transform: 'scale(1.25) rotate(4deg)', offset: 0.6 }, { filter: 'drop-shadow(0 0 0 #ffe08a)', transform: 'scale(1)' }], 1000, delay + 200, BACK);
+  return out;
+}
+
 /**
  * Animate the change from the photographed screen to the one now showing.
  * Returns how long the main motion lasts, so the caller can wait before the next action.
  */
 export function play(before: Snapshot, step: Step): number {
   if (!canAnimate()) return 0;
+  // An AI hero's step runs quicker, so a game against the AI keeps moving.
+  setTempo(step.fast && !step.replay ? 0.65 : 1);
   const { prev, next, action, actor } = step;
   let total = 0;
   const lasts = (ms: number) => { total = Math.max(total, ms); };
@@ -406,21 +455,31 @@ export function play(before: Snapshot, step: Step): number {
   if (fresh && before.nums.size === 0) return 0;
   const was = prev.players[actor];
   const now = next.players[actor];
+  const heroRect = document.querySelector(`#map [data-key="hero-${actor}"]`)?.getBoundingClientRect();
+  // The Fame of a finished combat flies to its counter instead of jumping there.
+  const fameAt = !step.undo && prev.combat && !next.combat && now.fame > was.fame ? document.querySelector<HTMLElement>(`[data-watch="p${actor}-fame"]`) : null;
 
   // Numbers: bump the ones that changed and show by how much.
+  let gems = 0;
   document.querySelectorAll<HTMLElement>('[data-watch]').forEach((el) => {
-    const old = before.nums.get(el.dataset.watch!);
+    const key = el.dataset.watch!;
+    const old = before.nums.get(key);
     const value = Number(el.dataset.v);
     if (Number.isNaN(value)) return;
+    // A crystal gained: a gem flies into its place (G44).
+    const crystal = /^tc?\d+-(red|blue|green|white)$/.exec(key);
+    if (crystal && !step.undo && !fresh && value > (old ?? 0) && onScreen(el.getBoundingClientRect())) {
+      lasts(gemFlight(el, crystal[1], heroRect, 150 + gems++ * 120));
+    }
     if (old === undefined) {
       // A number that was not on screen before, such as a first crystal of a colour.
-      if (!fresh && el.dataset.pop && value > 0) { pop(el); const r = el.getBoundingClientRect(); if (onScreen(r)) floater(`+${value}`, 'good', r.left + r.width / 2, r.top); }
+      if (!fresh && el.dataset.pop && value > 0) { pop(el, crystal ? 700 : 0); const r = el.getBoundingClientRect(); if (onScreen(r) && !crystal) floater(`+${value}`, 'good', r.left + r.width / 2, r.top); }
       return;
     }
-    if (old === value) return;
+    if (old === value || el === fameAt) return;
     const up = value > old;
     const good = el.dataset.bad ? !up : up;
-    bump(el, good);
+    bump(el, good, crystal && up ? 700 : 0);
     const r = el.getBoundingClientRect();
     if (onScreen(r)) floater(`${up ? '+' : '−'}${Math.abs(value - old)}`, good ? 'good' : 'bad', r.left + r.width / 2, r.top);
     lasts(450);
@@ -433,9 +492,10 @@ export function play(before: Snapshot, step: Step): number {
   if (blow) lasts(blow.ms);
 
   // Cards: dealt, played, discarded, healed, won; and the mana that pays for them.
-  const cards = cardMotion({ ...step, hand: before.hand, piles: before.piles, keys: before.keys, numRects: before.numRects, landed });
+  const shot = { ...step, hand: before.hand, piles: before.piles, pileCounts: before.pileCounts, keys: before.keys, numRects: before.numRects, landed };
+  const cards = cardMotion(shot);
   lasts(cards.ms);
-  if (!step.undo) lasts(manaMotion({ ...step, hand: before.hand, piles: before.piles, keys: before.keys, numRects: before.numRects, landed }, prev.source));
+  lasts(manaMotion(shot, step.undo ? next.source : prev.source, !!step.undo));
   const round = next.round !== prev.round;
 
   // Things: arrivals, changes of state, and the hero's walk.
@@ -456,20 +516,22 @@ export function play(before: Snapshot, step: Step): number {
         // The piece's place on the map, in map units, is kept as its state.
         const [ox, oy] = old.state.split(',').map(Number);
         const [nx, ny] = el.dataset.state!.split(',').map(Number);
-        lasts(walk(el, inner, nx - ox, ny - oy, old.rect));
+        lasts(stride({ el, inner, dx: nx - ox, dy: ny - oy, from: old.rect, at: [ox, oy], prev, next, action, pid: id }));
       }
       return;
     }
+    // The cards on the table are moved by the card motion.
+    if (kind === 'table') return;
     if (!old) {
       if (fresh) return;
-      if (kind === 'hex') { run(inner, [{ transform: 'scale(.1) rotate(-40deg)', opacity: 0 }, { transform: 'scale(1.08) rotate(0deg)', opacity: 1, offset: 0.75 }, { transform: 'scale(1)', opacity: 1 }], 520, (order++ % 7) * 70); lasts(950); }
-      else if (kind === 'tok' || kind === 'ruin') { pop(inner, 450 + (order++ % 7) * 60); lasts(900); }
-      else if (kind === 'own') { pop(inner, 200, 600); const r = el.getBoundingClientRect(); if (onScreen(r)) floater('Conquered!', 'gold', ...centre(r), 300); lasts(700); }
+      if (kind === 'hex') lasts(layTile(inner, (order++ % 7) * 90) + 200);
+      else if (kind === 'tok' || kind === 'ruin') { run(inner, [{ transform: 'translateY(-14px) scale(.2)', opacity: 0 }, { transform: 'translateY(2px) scale(1.15)', opacity: 1, offset: 0.7 }, { transform: 'translateY(0) scale(1)', opacity: 1 }], 460, 500 + (order++ % 7) * 70, BACK); lasts(1000); }
+      else if (kind === 'own') { lasts(plantShield(el, inner, 200)); const r = el.getBoundingClientRect(); if (onScreen(r)) floater('Conquered!', 'gold', ...centre(r), 700); }
       else if (kind === 'card') { if (!cards.hand) { run(el, [{ transform: 'translateY(60px) rotate(6deg)', opacity: 0 }, { transform: 'translateY(0) rotate(0)', opacity: 1 }], 380, (order++ % 8) * 80); lasts(500); } }
-      else if (kind === 'unit' && recruitFlight(el, key, before, present)) lasts(800);
+      else if (kind === 'unit' && recruitFlight(el, key, before, present)) lasts(900);
       else if (kind === 'offer' && !step.undo) {
         // A new card or Unit is dealt into the offer from the right.
-        run(el, [{ transform: 'translateX(46px) rotate(8deg)', opacity: 0 }, { transform: 'translateX(-3px) rotate(-1deg)', opacity: 1, offset: 0.75 }, { transform: 'translateX(0) rotate(0)', opacity: 1 }], 460, 350 + (order++ % 6) * 70);
+        run(el, [{ transform: 'translateX(46px) rotate(8deg)', opacity: 0 }, { transform: 'translateX(-3px) rotate(-1deg)', opacity: 1, offset: 0.75 }, { transform: 'translateX(0) rotate(0)', opacity: 1 }], 460, 350 + (order++ % 6) * 70, BACK);
         lasts(700);
       }
       else if (kind === 'unit' || kind === 'skill') {
@@ -482,8 +544,8 @@ export function play(before: Snapshot, step: Step): number {
         run(el, [{ transform: 'scale(2.2) rotate(-12deg)', opacity: 0, filter: 'brightness(2)' }, { transform: 'scale(.9) rotate(2deg)', opacity: 1, filter: 'brightness(1.5)', offset: 0.6 }, { transform: 'scale(1) rotate(0)', opacity: 1, filter: 'brightness(1)' }], 520);
         lasts(520);
       }
-      else if (kind === 'combat') { run(el, [{ transform: 'translateX(40px)', opacity: 0 }, { transform: 'translateX(0)', opacity: 1 }], 350); }
-      else if (kind === 'phase') { run(el, [{ transform: 'scale(1.5)', filter: 'brightness(1.6)' }, { transform: 'scale(1)', filter: 'brightness(1)' }], 450); }
+      else if (kind === 'combat') { run(el, [{ transform: 'translateX(40px)', opacity: 0 }, { transform: 'translateX(0)', opacity: 1 }], 350, 0, BACK); }
+      else if (kind === 'phase') { run(el, [{ transform: 'scale(1.5)', filter: 'brightness(1.6)' }, { transform: 'scale(1)', filter: 'brightness(1)' }], 450, 0, BACK); }
       return;
     }
     // Things in a row slide up when a neighbour leaves it.
@@ -493,15 +555,19 @@ export function play(before: Snapshot, step: Step): number {
       if (row) {
         const dx = old.rel[0] - (r.left - row.left);
         const dy = old.rel[1] - (r.top - row.top);
-        if (Math.abs(dx) > 2 || Math.abs(dy) > 2) { run(el, [{ transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)` }, { transform: 'translate(0px, 0px)' }], 380, 120); lasts(500); }
+        if (Math.abs(dx) > 2 || Math.abs(dy) > 2) { run(el, [{ transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)` }, { transform: 'translate(0px, 0px)' }], 380, 120, BACK); lasts(500); }
       }
     }
     // A new Round rolls every die in the Source.
     if (kind === 'die' && round) { tumble(el, (order++ % 8) * 70); lasts(900); return; }
     if (old.state === el.dataset.state) return;
     if (kind === 'die') { run(el, [{ transform: 'rotate(0) scale(1)' }, { transform: 'rotate(360deg) scale(1.5)', offset: 0.5 }, { transform: 'rotate(720deg) scale(1)' }], 600); lasts(400); }
-    else if (kind === 'tok') { run(inner, [{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)', offset: 0.5 }, { transform: 'scaleX(1)' }], 500); lasts(500); }
-    else if (kind === 'unit') lasts(unitChange(el, old.state ?? '', el.dataset.state ?? ''));
+    else if (kind === 'tok') lasts(revealToken(inner, 0));
+    else if (kind === 'unit') {
+      lasts(unitChange(el, old.state ?? '', el.dataset.state ?? ''));
+      // A Unit whose ability was used gives the sign of what it did.
+      if (action.type === 'useUnit' && !step.undo && key.startsWith(`unit-${actor}-${action.unit}-`)) lasts(unitAbility(el, effectOf(action) === 'special' ? 'unit' : effectOf(action), 0));
+    }
     else if (kind === 'skill') {
       // A Skill used is turned over; one that comes back for the new Round is turned face up again.
       const used = el.dataset.state === 'true';
@@ -513,58 +579,55 @@ export function play(before: Snapshot, step: Step): number {
     else if (kind === 'cmb') {
       const state = el.dataset.state ?? '';
       const colour = state === 'defeated' ? '#ff5a4a' : state === 'blocked' ? '#5aa8ff' : '#ffb04a';
-      run(el, [{ backgroundColor: 'transparent', transform: 'translateX(0)' }, { backgroundColor: colour, transform: 'translateX(-6px)', offset: 0.2 }, { backgroundColor: colour, transform: 'translateX(6px)', offset: 0.4 }, { backgroundColor: 'transparent', transform: 'translateX(0)' }], 650);
+      run(el, [{ backgroundColor: 'transparent', transform: 'translateX(0)' }, { backgroundColor: colour, transform: 'translateX(-6px)', offset: 0.2 }, { backgroundColor: colour, transform: 'translateX(6px)', offset: 0.4 }, { backgroundColor: 'transparent', transform: 'translateX(0)' }], 650, state === 'defeated' ? landed + 200 : 0);
       const r = el.getBoundingClientRect();
-      if (state && onScreen(r)) floater(state === 'defeated' ? 'Defeated!' : state === 'blocked' ? 'Blocked' : state === 'damage dealt' ? 'Hit!' : state, state === 'blocked' ? 'good' : state === 'defeated' ? 'gold' : 'bad', r.left + r.width * 0.3, r.top + r.height / 2);
+      if (state && onScreen(r)) floater(state === 'defeated' ? 'Defeated!' : state === 'blocked' ? 'Blocked' : state === 'damage dealt' ? 'Hit!' : state, state === 'blocked' ? 'good' : state === 'defeated' ? 'gold' : 'bad', r.left + r.width * 0.3, r.top + r.height / 2, state === 'defeated' ? landed + 200 : 0);
       lasts(650);
     }
   });
+  drawTrail();
 
-  // Departures: enemy tokens that left the map burst where they stood.
+  // Departures: enemy tokens that left the map, other than those a blow has already broken, shatter where they stood,
+  // one after another.
+  let falls = 0;
   for (const [key, old] of before.keys) {
-    if (seen.has(key) || !key.startsWith('tok-') || !old.enemy || !onScreen(old.rect)) continue;
-    const size = old.rect.width;
-    spawn(`<svg width="${size}" height="${size}" viewBox="-11 -11 22 22">${enemyToken(old.enemy, 10, old.state !== 'down', false)}</svg><i class="slash"></i>`, 'ghost', old.rect.left, old.rect.top, [
-      { transform: 'scale(1) rotate(0)', opacity: 1, filter: 'brightness(1)' },
-      { transform: 'scale(1.25) rotate(-8deg)', opacity: 1, filter: 'brightness(2.2)', offset: 0.25 },
-      { transform: 'scale(.3) rotate(40deg)', opacity: 0, filter: 'brightness(1)' },
-    ], 700, landed);
-    lasts(700 + landed);
+    if (seen.has(key) || !key.startsWith('tok-') || !old.enemy || !onScreen(old.rect) || blow?.fell?.has(key)) continue;
+    lasts(shatter(old.enemy, ...centre(old.rect), old.rect.width, landed + falls++ * 300, old.state !== 'down'));
   }
 
-  // A card played flies from the hand to the middle of the table, shows itself, and goes. One that went straight to
-  // the discard pile has already been shown on its way there.
+  // A monastery burnt goes up in flames.
+  for (const [k, h] of Object.entries(next.hexes)) {
+    if (!h.burned || prev.hexes[k]?.burned) continue;
+    const r = document.querySelector(`#map [data-key="hex-${k}"]`)?.getBoundingClientRect();
+    if (r) lasts(flames(r, landed + 200));
+  }
+
+  // A card played lifts out of the hand, shows itself at a readable size, glows on the half used, gives the sign
+  // of what it does, and settles among the cards in play (G41). One that went straight to the discard pile has
+  // already been shown on its way there.
   if (step.cardId && cards.playedFrom !== null && !step.undo) {
     const from = cards.playedFrom ?? document.querySelector(`[data-key="portrait-${actor}"]`)?.getBoundingClientRect();
-    const to = tableSpot();
-    if (from && to) {
-      const [fx, fy] = centre(from);
-      const [tx, ty] = to;
-      const small = Math.max(0.2, Math.min(1, from.width / 236));
-      const discard = action.type !== 'playCard';
-      // An Artifact used for its strong effect is thrown away for good: it burns up instead of staying on the table.
-      const burnt = action.type === 'playCard' && !next.players[actor].playArea.includes(step.cardId) && prev.players[actor].playArea.length === next.players[actor].playArea.length;
-      const el = spawn(cardFace(step.cardId, { cls: 'big' }), `flycard${burnt ? ' burnt' : ''}`, 0, 0, [
-        { transform: `translate(${fx}px, ${fy}px) translate(-50%, -50%) scale(${small})`, opacity: 0.9 },
-        { transform: `translate(${tx}px, ${ty}px) translate(-50%, -50%) scale(.78) rotate(${discard ? -8 : 0}deg)`, opacity: 1, offset: 0.3 },
-        { transform: `translate(${tx}px, ${ty}px) translate(-50%, -50%) scale(.78) rotate(${discard ? -8 : 0}deg)`, opacity: 1, offset: 0.78 },
-        { transform: `translate(${tx}px, ${ty + (discard ? 60 : -40)}px) translate(-50%, -50%) scale(.6)`, opacity: 0, ...(burnt ? { filter: 'sepia(1) brightness(.5)' } : {}) },
-      ], 1150);
-      if (burnt) { el.style.setProperty('--glow', '#ff9a3a'); sparks(tx, ty, '#ffb04a', 820, 12, 80); }
-      lasts(650);
-    }
+    if (from) lasts(Math.min(700, playToTable({ action, next, actor, cardId: step.cardId }, from)));
+  }
+
+  // The Fame of a combat won flies from the fight to the Fame counter (G43).
+  let fameShown = false;
+  if (fameAt) {
+    const start: [number, number] = onScreen(heroRect) ? [heroRect.left + heroRect.width / 2, heroRect.top] : [window.innerWidth / 2, window.innerHeight / 3];
+    const ms = fameFlight(start, fameAt, was.fame, now.fame, 450);
+    if (ms) { lasts(ms); fameShown = true; }
   }
 
   // What happened to the hero, shown above the piece once the camera has settled.
   const notes: [string, string][] = [];
-  if (now.fame > was.fame) notes.push([`+${now.fame - was.fame} Fame`, 'gold']);
+  if (now.fame > was.fame && !fameShown) notes.push([`+${now.fame - was.fame} Fame`, 'gold']);
   if (now.level > was.level) notes.push([`Level ${now.level}!`, 'gold']);
   if (now.reputation !== was.reputation) notes.push([`${now.reputation > was.reputation ? '+' : '−'}${Math.abs(now.reputation - was.reputation)} Reputation`, now.reputation > was.reputation ? 'good' : 'bad']);
   if (hurt > 0) notes.push([hurt > 1 ? `${hurt} Wounds` : 'Wound', 'bad']);
   if (hurt < 0) notes.push([`Healed ${-hurt}`, 'good']);
   const icon = emblemFor(step);
   if ((notes.length || icon) && !step.undo) {
-    setTimeout(() => {
+    later(() => {
       const r = document.querySelector(`[data-key="hero-${actor}"]`)?.getBoundingClientRect();
       if (!r || !onScreen(r)) return;
       const x = r.left + r.width / 2;
@@ -574,7 +637,7 @@ export function play(before: Snapshot, step: Step): number {
           { transform: 'translate(-50%, -110%) scale(1.15)', opacity: 1, offset: 0.3 },
           { transform: 'translate(-50%, -120%) scale(1)', opacity: 1, offset: 0.7 },
           { transform: 'translate(-50%, -170%) scale(.8)', opacity: 0 },
-        ], 850);
+        ], 850, 0, BACK);
       }
       notes.forEach(([text, cls], i) => floater(text, `${cls} large`, x, r.top - 8, 250 + i * 320));
     }, 350);
@@ -582,8 +645,7 @@ export function play(before: Snapshot, step: Step): number {
   }
   if (hurt > 0 && !step.undo) {
     spawn('', 'flash', 0, 0, [{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 0 }], 520, landed);
-    const map = document.querySelector('.mapwrap');
-    if (map) run(map, [{ transform: 'translateX(0)' }, { transform: 'translateX(-7px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(0)' }], 320, landed, 'linear');
+    quake(6, landed, 320);
   }
 
   if (step.undo) return Math.min(total, 900);
@@ -591,14 +653,11 @@ export function play(before: Snapshot, step: Step): number {
   // Ribbons for the big moments.
   if (!prev.combat && next.combat) lasts(banner(`${iconSvg('attack', 26)} Combat!`, 'fight', 600));
   if (prev.combat && !next.combat) lasts(banner(prev.combat.enemies.every((e) => e.defeated) ? `${iconSvg('fame', 24)} Victory` : 'Combat over', 'calm', 600, 300));
-  if (now.level > was.level) {
-    const portrait = document.querySelector(`[data-key="portrait-${actor}"]`);
-    if (portrait) run(portrait, [{ filter: 'drop-shadow(0 0 0 #ffe08a)', transform: 'scale(1)' }, { filter: 'drop-shadow(0 0 12px #ffe08a)', transform: 'scale(1.35)', offset: 0.4 }, { filter: 'drop-shadow(0 0 0 #ffe08a)', transform: 'scale(1)' }], 900);
-  }
+  if (now.level > was.level) lasts(fanfare(now.level, actor, Math.max(300, total - 300)));
   if (next.round !== prev.round) {
     lasts(banner(`${iconSvg(next.time, 30)} Round ${next.round} · ${next.time === 'day' ? 'Day' : 'Night'}`, `round ${next.time}`, 1200));
-    const map = document.querySelector('.mapwrap');
-    if (map) run(map, [{ filter: 'brightness(.35)' }, { filter: 'brightness(1)' }], 900);
+    if (next.time !== prev.time) lasts(sweep(next.time));
+    else { const map = document.querySelector('.mapwrap'); if (map) run(map, [{ filter: 'brightness(.35)' }, { filter: 'brightness(1)' }], 900); }
   } else if (!step.replay && next.phase === 'turns' && !next.endOfTurn) {
     const a = prev.phase === 'turns' ? currentPlayerId(prev) : null;
     const b = currentPlayerId(next);
@@ -611,7 +670,7 @@ export function play(before: Snapshot, step: Step): number {
       if (piece) run(piece, [{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(-9px) scale(1.12, .92)', offset: 0.3 }, { transform: 'translateY(0) scale(.94, 1.08)', offset: 0.6 }, { transform: 'translateY(-3px) scale(1)', offset: 0.8 }, { transform: 'translateY(0) scale(1)' }], 600, wait + 300, 'ease-out');
     }
   }
-  return Math.min(total, 1700);
+  return Math.min(total, 1700) * (step.fast && !step.replay ? 0.65 : 1);
 }
 
 /** A ribbon for moments outside the game's own steps, such as a replay beginning. */
@@ -625,6 +684,7 @@ export function announce(html: string, hold = 800): number {
  */
 export function celebrate(): void {
   if (!canAnimate()) return;
+  setTempo(1);
   const hero = document.querySelector('.setup.wide > svg, .setup.wide > .standing, .setup.wide > :first-child');
   if (hero) run(hero, [{ transform: 'translateY(-120px) scale(.6)', opacity: 0 }, { transform: 'translateY(8px) scale(1.05, .95)', opacity: 1, offset: 0.55 }, { transform: 'translateY(-10px) scale(.98, 1.02)', offset: 0.75 }, { transform: 'translateY(0) scale(1)', opacity: 1 }], 900, 100, 'ease-out');
   const title = document.querySelector('.setup.wide h1');
@@ -632,8 +692,27 @@ export function celebrate(): void {
   document.querySelectorAll('.setup.wide tr').forEach((row, i) => run(row, [{ transform: 'translateX(-40px)', opacity: 0 }, { transform: 'translateX(0)', opacity: 1 }], 420, 900 + i * 140));
   const first = document.querySelectorAll('.setup.wide tr')[1];
   if (first) run(first, [{ backgroundColor: 'transparent' }, { backgroundColor: '#ffd76a44', offset: 0.5 }, { backgroundColor: 'transparent' }], 1400, 900 + 140 + 400);
+  // Confetti falls across the whole screen, and fireworks go off around the title.
+  const colours = ['#ffd76a', '#ff8a7a', '#9bdcff', '#8ff09a', '#dba6ff', '#fff3c4'];
+  for (let i = 0; i < 70; i++) {
+    const x = ((i * 137) % 100) / 100 * window.innerWidth;
+    const drift = ((i * 53) % 80) - 40;
+    const bit = spawn('', 'confetti', x, -20, [
+      { transform: 'translate(0, 0) rotate(0deg)', opacity: 1 },
+      { transform: `translate(${drift}px, ${window.innerHeight * 0.55}px) rotate(${360 + i * 23}deg)`, opacity: 1, offset: 0.6 },
+      { transform: `translate(${drift * 1.6}px, ${window.innerHeight + 40}px) rotate(${720 + i * 31}deg)`, opacity: 0.8 },
+    ], 2600 + (i % 7) * 260, 500 + (i % 20) * 90, 'cubic-bezier(.3,.2,.6,1)');
+    bit.style.setProperty('--c', colours[i % colours.length]);
+  }
   const r = (title ?? hero)?.getBoundingClientRect();
   if (r && onScreen(r)) {
+    const [cx, cy] = centre(r);
+    for (let k = 0; k < 6; k++) {
+      const x = cx + Math.cos(k * 1.3) * (r.width * 0.6 + 60);
+      const y = cy - 40 + Math.sin(k * 1.9) * 70;
+      spawn('', 'boom firework', x, y, [{ transform: 'translate(-50%, -50%) scale(.2)', opacity: 1 }, { transform: 'translate(-50%, -50%) scale(3)', opacity: 0 }], 700, 1400 + k * 380, 'ease-out').style.setProperty('--c', colours[k % colours.length]);
+      sparks(x, y, colours[k % colours.length], 1400 + k * 380, 14, 70);
+    }
     const [x, y] = centre(r);
     for (let k = 0; k < 5; k++) sparks(x + (k - 2) * r.width * 0.2, y - 10 * (k % 2), ['#ffd76a', '#ff8a7a', '#9bdcff', '#8ff09a', '#dba6ff'][k], 700 + k * 180, 12, 70 + k * 6);
   }

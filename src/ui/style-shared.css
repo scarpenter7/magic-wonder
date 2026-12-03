@@ -349,11 +349,90 @@ body[data-theme="midjourney"].screens .tray.night {
 body.still .tray .hand .card { transition: none; }
 @media (prefers-reduced-motion: reduce) { .tray .hand .card { transition: none; } }
 
+/* ---- Motion (animate.ts, cardmotion.ts, journey.ts, defeat.ts): G41 to G44 ---- */
+
+/* G41: the cards played this turn lie on the table at the foot of the map until the turn ends. */
+.tablecards { position: absolute; left: 12px; bottom: 12px; z-index: 4; display: flex; align-items: flex-end; pointer-events: none; padding: 16px 10px 6px; }
+.mapwrap:has(.caption) .tablecards { bottom: 54px; }
+.tablecards .tlabel { position: absolute; left: 10px; top: 0; font: 700 11px var(--serif, Georgia, serif); letter-spacing: .02em; color: #f6e2ae; text-shadow: 0 1px 3px #000, 0 0 6px #000; }
+.tcard { width: 64px; height: 95px; position: relative; flex: none; pointer-events: auto; transition: transform .15s; }
+.tcard + .tcard { margin-left: -30px; }
+.tcard .face { position: absolute; left: 0; top: 0; transform: scale(.464); transform-origin: 0 0; box-shadow: 0 6px 14px #000c; cursor: help; }
+.tcard.side { transform: rotate(90deg); margin-inline: 14px; }
+.tcard.side + .tcard, .tcard + .tcard.side { margin-left: 4px; }
+.tcard:hover { z-index: 2; }
+body:not(.still) .tcard:hover { transform: translateY(-8px); } body:not(.still) .tcard.side:hover { transform: rotate(90deg) translateX(-8px); }
+.flycard.played .face { box-shadow: 0 0 0 2px var(--kc), 0 0 30px 4px color-mix(in srgb, var(--kc) 55%, transparent), 0 14px 30px #000c; }
+.flycard.played .fx.lit { position: relative; border-radius: 6px; background: color-mix(in srgb, var(--kc) 22%, transparent); box-shadow: 0 0 0 2px var(--kc), 0 0 16px 3px var(--kc); }
+.flycard.played.burnt .face { box-shadow: 0 0 0 2px #ff9a3a, 0 0 30px 8px #ff7a2a; }
+.print { width: 7px; height: 11px; border-radius: 50% 50% 45% 45%; background: #ffe9b0; box-shadow: 0 0 6px 1px #ffd76a; }
+.shimmer { width: 46px; background: linear-gradient(90deg, transparent, #fffbe0dd, transparent); mix-blend-mode: screen; }
+.healglow { width: var(--w, 200px); height: var(--w, 200px); border-radius: 50%; background: radial-gradient(circle, #9dffb099, #5fd37a44 45%, transparent 70%); }
+.runes { width: 270px; height: 270px; border-radius: 50%; border: 2px dashed #c4a8ff; box-shadow: 0 0 24px 4px #8a5cff88, inset 0 0 24px 4px #8a5cff66; outline: 1px solid #b79cff66; outline-offset: -26px; }
+.rays.big { width: 460px; height: 460px; }
+.handflash { border-radius: 8px; box-shadow: inset 0 0 50px 14px #ff3a2acc; background: #ff3a2a22; }
+
+/* G42: what the ground throws up under a hero's feet, wind on a flight, a blink, a tile laid. */
+.grain { width: 6px; height: 6px; border-radius: 50%; background: var(--c); box-shadow: 0 1px 1px #0006; }
+.grain.drop { width: 5px; height: 7px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; box-shadow: 0 0 3px #fff8; }
+.grain.puff { width: 16px; height: 16px; background: radial-gradient(circle, var(--c), transparent 70%); box-shadow: none; }
+.grain.flake { width: 4px; height: 4px; background: #fff; box-shadow: 0 0 4px #fff; }
+.grain.leaf { width: 8px; height: 5px; border-radius: 0 100% 0 100%; }
+.grain.pebble { width: 5px; height: 4px; border-radius: 40%; box-shadow: 0 1px 0 #0008; }
+.grain.blade { width: 2px; height: 8px; border-radius: 2px; }
+.ripple { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--c); box-shadow: 0 0 6px var(--c); }
+.wind { width: 46px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, #ffffffdd, transparent); }
+.swirl { width: 56px; height: 56px; border-radius: 50%; background: conic-gradient(from 0deg, transparent, #b79cff, #fff, #8a5cff, transparent 70%); -webkit-mask: radial-gradient(circle, transparent 35%, #000 37%, #000 60%, transparent 62%); mask: radial-gradient(circle, transparent 35%, #000 37%, #000 60%, transparent 62%); }
+.dustring { width: var(--w, 60px); height: 26px; border-radius: 50%; border: 3px solid #e6d8b8bb; box-shadow: 0 0 8px #e6d8b866; }
+
+/* G43: enemies breaking, Fame flying home, a Shield planted, a monastery burning. */
+.crumble svg { display: block; overflow: visible; } .crumble .crack { opacity: 0; filter: drop-shadow(0 0 2px #fff); }
+.roar { width: 44px; height: 44px; border-radius: 50%; border: 3px solid #ff5a3a; box-shadow: 0 0 14px #ff5a3a, inset 0 0 10px #ff5a3a; }
+.boom { width: 40px; height: 40px; border-radius: 50%; background: radial-gradient(circle, #fff, #fff6 35%, transparent 70%); }
+.boom.firework { background: radial-gradient(circle, #fff, var(--c) 30%, transparent 70%); }
+.shard { background: var(--fill); filter: brightness(1.1); }
+.famestar { display: flex; align-items: center; gap: 3px; filter: drop-shadow(0 0 6px #ffd76a) drop-shadow(0 1px 2px #000); }
+.famestar svg { display: block; } .famestar b { font: 800 20px var(--serif, Georgia, serif); color: #ffd76a; text-shadow: 0 1px 2px #000, 0 0 6px #000; }
+.lightring { width: 64px; height: 26px; border-radius: 50%; border: 3px solid #ffe08a; box-shadow: 0 0 16px 4px #ffe08a, inset 0 0 10px #ffe08a; }
+.flame { width: 14px; height: 22px; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%; background: radial-gradient(ellipse at 50% 70%, #fff6c8, var(--hot) 45%, #ff4a1a00 75%); mix-blend-mode: screen; filter: blur(.4px); }
+
+/* G44: gems into their slot, dusk and dawn across the map, a level reached, confetti at the end. */
+.gem i { display: block; width: 14px; height: 14px; transform: rotate(45deg); border-radius: 2px; background: linear-gradient(135deg, #fff, var(--mana) 40%, color-mix(in srgb, var(--mana) 55%, #000)); box-shadow: 0 0 10px 3px var(--mana); }
+.sweep { pointer-events: none; }
+.sweep.night { background: linear-gradient(90deg, transparent, #0a1440aa 35%, #050a24dd 55%, #0a144088 75%, transparent); }
+.sweep.day { background: linear-gradient(90deg, transparent, #ffd76a55 35%, #fff3c499 55%, #ffd76a44 75%, transparent); mix-blend-mode: screen; }
+.banner.levelup { color: #ffe9a6; font-size: 34px; padding: 14px 90px; border-image: linear-gradient(90deg, transparent, #ffd76a 25%, #ffd76a 75%, transparent) 1; text-shadow: 0 0 12px #ffb84a, 0 2px 4px #000; }
+.confetti { width: 8px; height: 12px; border-radius: 2px; background: var(--c); box-shadow: 0 1px 2px #0005; }
+.floater.move { color: #ffe9b0; }
+
+/* G44: a little life while nothing happens: tokens breathe on their stands, the free Source dice wobble. */
+body:not(.still) #map [data-key^="tok-"] > .in { animation: breathe 3.6s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 90%; }
+body:not(.still) #map [data-key^="tok-"]:nth-of-type(3n) > .in { animation-duration: 4.1s; animation-delay: -1.3s; }
+body:not(.still) #map [data-key^="tok-"]:nth-of-type(3n+1) > .in { animation-duration: 3.3s; animation-delay: -2.2s; }
+body:not(.still) .dice [data-key^="die-"][data-state$="-false"] > svg { animation: wobble 3.2s ease-in-out infinite; transform-origin: 50% 80%; }
+body:not(.still) .dice [data-key^="die-"]:nth-child(2n)[data-state$="-false"] > svg { animation-delay: -1.6s; }
+@keyframes breathe { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-1px) scale(1.035, 1.02); } }
+@keyframes wobble { 0%, 70%, 100% { transform: rotate(0deg); } 76% { transform: rotate(-9deg); } 84% { transform: rotate(7deg); } 92% { transform: rotate(-3deg); } }
+
+/* G44: the "Your turn" band (G19) comes in with a flourish: an overshoot, and a gleam that runs along it. */
+body:not(.still) .yourturn:not(.still):not(.out) { animation: yt-in-flourish .55s cubic-bezier(.34, 1.56, .64, 1) both; overflow: hidden; }
+body:not(.still) .yourturn:not(.still):not(.out)::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 35%, #fff7d888 50%, transparent 65%); transform: translateX(-120%); animation: yt-gleam .9s .25s ease-out forwards; pointer-events: none; }
+body:not(.still) .yourturn:not(.still):not(.out) > svg, body:not(.still) .yourturn:not(.still):not(.out) > img { animation: yt-portrait .6s .1s cubic-bezier(.34, 1.56, .64, 1) both; }
+@keyframes yt-in-flourish { 0% { opacity: 0; transform: translate(-50%, -50%) scale(calc(var(--ts, 1) * .3), calc(var(--ts, 1) * .6)); letter-spacing: .3em; } 60% { opacity: 1; } 100% { transform: translate(-50%, -50%) scale(var(--ts, 1)); letter-spacing: normal; } }
+@keyframes yt-gleam { to { transform: translateX(120%); } }
+@keyframes yt-portrait { from { transform: scale(.2) rotate(-40deg); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  #map [data-key^="tok-"] > .in, .dice [data-key^="die-"] > svg, .yourturn, .yourturn::after, .yourturn > svg { animation: none !important; }
+  .tcard, .tcard:hover { transition: none; }
+}
+
+
 /* ---- G23: the text size setting (textsize.ts). Everything outside the map is zoomed by it, boxes, buttons, pictures
    and gaps with their text, so nothing is clipped; percentages and the space each panel is given stay as they are,
    and things placed by script are zoomed inside, so they stay where they are put. The map's own pictures are not. */
 body { --ts: 1; }
-.topbar, .side > *, .tray > :not(.hand), .mapwrap > .mapctl, .mapwrap > .inspect, .mapwrap > .coach, .mapwrap > .caption,
+.topbar, .side > *, .tray > :not(.hand), .mapwrap > .mapctl, .mapwrap > .inspect, .mapwrap > .coach, .mapwrap > .caption, .mapwrap > .tablecards,
 .pileview, .setup, .cover > *, .enc-panel, .guide > *, .rewardpop > *, .tiplayer > *, .rewardfab { zoom: var(--ts); }
 .tray .hand { zoom: calc(var(--hand-scale, 1) * var(--ts) * var(--hand-fit, 1)); }
 .yourturn { transform: translate(-50%, -50%) scale(var(--ts)); }
