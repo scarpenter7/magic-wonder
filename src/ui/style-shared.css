@@ -333,3 +333,10 @@ body[data-theme="midjourney"] .tipmain > .ecard:first-child > svg.scene:first-ch
 body[data-theme="midjourney"] .inspect > svg.scene:first-child, body[data-theme="midjourney"] .inspect > .ihead + svg.scene {
   display: block; width: calc(100% + 20px); max-width: none; height: auto; margin: -8px -10px 6px; border-radius: 0; box-shadow: none; border-bottom: 1px solid #8a6c38; }
 svg.scene.band { aspect-ratio: auto; }
+
+/* ---- G15: in the Midjourney set the hand lies on the map's own scene, by day or by night, cropped to fill the panel at
+   any size it is dragged to. A shade darkest behind the line of numbers keeps the words readable; the cards are opaque. */
+body[data-theme="midjourney"].screens .tray {
+  background: linear-gradient(180deg, #120c06d0 0, #120c06a0 46px, #120c0640 62%, #120c0670 100%), var(--screen-map-day) center 58% / cover no-repeat, #1a120a; }
+body[data-theme="midjourney"].screens .tray.night {
+  background: linear-gradient(180deg, #080a18d0 0, #080a18a0 46px, #080a1838 62%, #080a1868 100%), var(--screen-map-night) center 58% / cover no-repeat, #0c0e1c; }

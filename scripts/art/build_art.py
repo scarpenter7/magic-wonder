@@ -69,6 +69,8 @@ SITE_HEIGHT = {'mageTower': 74}   # a thin tower is sized by its height, or it w
 EXTRA = {'mana': ('emblem', 88), 'shield': ('emblem', 120), 'time': ('emblem', 88), 'ruin': ('emblem', 120), 'token': ('emblem', 128),
          'tactic': ('wide', (480, 272)), 'scene': ('wide', (480, 272)), 'back': ('upright', (240, 340)),
          'tile': ('fog', 512), 'screen': ('screen', (1280, 718)), 'skill': ('square', (192, 192))}
+# Kinds drawn at the size above but stored with more pixels, for help panels and the encyclopedia on a 2x screen (G1).
+SHARP = {'tactic': (840, 476), 'scene': (840, 476), 'skill': (384, 384)}
 
 
 art = {}
@@ -170,15 +172,16 @@ def make_set(folder):
                 missing.append(f'{group}-{name}')
                 continue
             k = f'{folder}-{group}-{name}'
-            if group in ('card', 'unit'): art['c-' + k] = (uri(cover(im, 480, 272, 0.25), 80), 480, 272)
+            # A card's picture is drawn 480 by 272 but stored at 840 by 476: sharp on a 2x screen with the hand at its largest (G1).
+            if group in ('card', 'unit'): art['c-' + k] = (avif(cover(im.convert('RGB'), 840, 476, 0.25), 50), 480, 272)
             # The square picture is what stands on the map, and only a hero does; cards and Units show the wide one, enemies their token.
             if group == 'hero':
                 art['p-' + k] = (uri(cover(im, 320, 320, 0.1)), 320, 320)
                 if opaque(im): flat.append('p-' + k)
             if group == 'enemy':
                 # The whole picture, uncropped, for the enemy's help panel: sharp across a panel 320 pixels wide on a 2x screen.
-                whole = im.convert('RGB'); whole = whole.resize((640, round(whole.height * 640 / whole.width)), Image.LANCZOS)
-                art['e-' + k] = (avif(whole, 58), whole.width, whole.height)
+                whole = im.convert('RGB'); whole = whole.resize((800, round(whole.height * 800 / whole.width)), Image.LANCZOS)
+                art['e-' + k] = (avif(whole, 50), 640, round(whole.height * 640 / 800))
             if group in ('hero', 'enemy'):
                 # The round token shows the face: by default the top middle of the picture, or the spot faces.json names.
                 if f'{group}-{name}' in spots:
@@ -188,7 +191,8 @@ def make_set(folder):
                 else:
                     side = int(min(im.size) * 0.5)
                     x, y = (im.width - side) // 2, int(im.height * 0.06)
-                art['f-' + k] = (uri(im.crop((x, y, x + side, y + side)).resize((112, 112), Image.LANCZOS), 80), 112, 112)
+                # Drawn 112 across, stored at 256: sharp on a 2x screen at the map's closest zoom (G1).
+                art['f-' + k] = (avif(im.crop((x, y, x + side, y + side)).resize((256, 256), Image.LANCZOS), 60), 112, 112)
             pic[group][name] = k
 
     own = lambda pattern: sorted(p for ext in IMAGES for p in glob.glob(os.path.join(ARTDIR, folder, f'{pattern}.{ext}')))
@@ -243,7 +247,15 @@ def make_set(folder):
                 art[k] = (avif(im.convert('RGB').resize((px, px), Image.LANCZOS), 52 if name == 'tile-sea' else 50), GROUND_SPAN, GROUND_SPAN)
             else:
                 k = f'{"b" if how == "screen" else "x"}-{folder}-{name}'
-                art[k] = (uri(cover(im.convert('RGB'), *dims, 0.5), 72 if how == 'screen' else 78), *dims)
+                if name in ('screen-map-day', 'screen-map-night'):
+                    # These also lie unblurred behind the hand (G15), so they keep every pixel the picture has.
+                    art[k] = (avif(im.convert('RGB'), 66), im.width, im.height)
+                elif kind in SHARP:
+                    # Shown large in help panels and the encyclopedia: stored with more pixels than the size it is drawn at (G1).
+                    w, h = SHARP[kind]
+                    art[k] = (avif(cover(im.convert('RGB'), w, h, 0.5), 50), *dims)
+                else:
+                    art[k] = (uri(cover(im.convert('RGB'), *dims, 0.5), 72 if how == 'screen' else 78), *dims)
             extra[name] = k
     if missing: print(f'{folder}: no picture for', ', '.join(missing), '(the game draws its own there)')
     return {'pic': pic, 'terrain': {}, 'overlay': overlay, 'sites': sites, 'flat': flat, 'ground': ground, 'stand': stand, 'extra': extra}
