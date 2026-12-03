@@ -358,3 +358,8 @@ body { --ts: 1; }
 .tray .hand { zoom: calc(var(--hand-scale, 1) * var(--ts) * var(--hand-fit, 1)); }
 .yourturn { transform: translate(-50%, -50%) scale(var(--ts)); }
 @media (max-width: 900px) { .tray .hand { zoom: var(--ts); } }
+
+/* ---- G29: the Source dice sit in the row above the hand, after the Mana and Crystals, kept together as one group. */
+.res .srcbox { display: inline-flex; align-items: center; gap: 6px; margin-left: 4px; white-space: nowrap; }
+.res .dice { display: inline-flex; gap: 4px; align-items: center; }
+.res .dice > span { display: inline-flex; }

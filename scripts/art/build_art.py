@@ -182,8 +182,8 @@ def make_set(folder):
             if group == 'hero':
                 art['p-' + k] = (uri(cover(im, 320, 320, 0.1)), 320, 320)
                 if opaque(im): flat.append('p-' + k)
-            if group == 'enemy':
-                # The whole picture, uncropped, for the enemy's help panel: sharp across a panel 320 pixels wide on a 2x screen.
+            if group in ('enemy', 'hero'):
+                # The whole picture, uncropped, for the help panel of an enemy (G21) or a hero (G27): sharp across a panel 320 pixels wide on a 2x screen.
                 whole = im.convert('RGB'); whole = whole.resize((800, round(whole.height * 800 / whole.width)), Image.LANCZOS)
                 art['e-' + k] = (avif(whole, 50), 640, round(whole.height * 640 / 800))
             if group in ('hero', 'enemy'):

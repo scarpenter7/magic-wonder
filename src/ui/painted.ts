@@ -31,8 +31,8 @@ export const faceOf = (group: 'hero' | 'enemy', id: string): string | null => {
   return k && ART[`f-${k}`] ? `f-${k}` : null;
 };
 /** An enemy's whole picture, for its help panel (not only the face its token shows), if the set has one. */
-export const wholeOf = (id: string): string | null => {
-  const k = artSet()?.pic.enemy?.[id];
+export const wholeOf = (id: string, group: 'enemy' | 'hero' = 'enemy'): string | null => {
+  const k = artSet()?.pic[group]?.[id];
   return k && ART[`e-${k}`] ? `e-${k}` : null;
 };
 /**
