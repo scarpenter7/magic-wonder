@@ -38,13 +38,16 @@ def seam(im):
 
 
 def tileable(im):
-    """Make any texture repeat without a seam: towards its edges it turns into itself shifted by half, which has no edge there."""
+    """Make any texture repeat without a seam: towards each pair of edges it turns into itself shifted by half, which has no edge there.
+    Done one direction at a time, so the shifted copy's own seam (down its middle) always falls where it has no weight."""
     a = np.asarray(im.convert('RGB')).astype(np.float32)
-    h, w, _ = a.shape
-    y, x = np.mgrid[0:h, 0:w]
-    far = np.maximum(np.abs(x / (w - 1) - 0.5), np.abs(y / (h - 1) - 0.5)) * 2          # 0 at the centre, 1 at the edge
-    t = ((far - 0.55) / 0.4).clip(0, 1); t = (t * t * (3 - 2 * t))[..., None]
-    return Image.fromarray((a * (1 - t) + np.roll(a, (h // 2, w // 2), axis=(0, 1)) * t).astype(np.uint8))
+    for axis in (1, 0):
+        n = a.shape[axis]
+        far = np.abs(np.arange(n) / (n - 1) - 0.5) * 2                                   # 0 in the middle, 1 at the edge
+        t = ((far - 0.45) / 0.5).clip(0, 1); t = t * t * (3 - 2 * t)
+        t = t[None, :, None] if axis == 1 else t[:, None, None]
+        a = a * (1 - t) + np.roll(a, n // 2, axis=axis) * t
+    return Image.fromarray(a.clip(0, 255).astype(np.uint8))
 
 
 def stand_in(low, mid, high, seed, rough=1.0, size=256):

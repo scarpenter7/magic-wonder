@@ -33,3 +33,7 @@ Battle for Wesnoth project, nor by the designer or publishers of the Mage Knight
 
 The pictures in `art/midjourney/` (everything the "Midjourney" visuals show: heroes, enemies, Units, cards, the map, tokens, card backs, scenes and backdrops) were made for this
 game with Midjourney from the prompts in `docs/art-prompts.md`. They are not Wesnoth artwork and are not covered by its licences.
+
+The map ground in that folder, except the mountains (`terrain-*.webp`, `tile-sea.webp`, `tile-beach.webp`), was painted
+instead on the project owner's own computer with Stable Diffusion XL (SDXL 1.0 base, CreativeML Open RAIL++-M licence) in
+ComfyUI, and enlarged with the 4x-UltraSharp upscaler by Kim2091 (CC BY-NC-SA 4.0).
