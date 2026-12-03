@@ -88,8 +88,85 @@ describe('the block phase, enemy by enemy', () => {
     click(defend(0));
     expect(document.querySelector('[data-key="defend-0"]')).toBeNull();
     expect(phase()).toBe('Block');
+    // A Unit could take it, so Take asks who takes the damage.
     click(take(1));
+    expect(row(1).querySelector('.takechoice')).not.toBeNull();
+    click(row(1).querySelector('[data-take-to=""]'));
     expect(phase()).not.toBe('Block');
+  });
+
+  const choice = (i: number, label: RegExp) => [...row(i).querySelectorAll<HTMLButtonElement>('.takechoice button.tk')].find((b) => label.test(b.querySelector('b')!.textContent!))!;
+
+  it('Take asks who takes the damage: the hero, or a Unit, each saying what it costs (Poison)', async () => {
+    const s = blockPhase(['cursed-hags'], (st) => {
+      st.players[st.combat!.playerId].units.push({ id: 'peasants', spent: false, wounds: 0, damaged: false });
+    });
+    await show(s);
+    click(take(0));
+    const box = row(0).querySelector('.takechoice')!;
+    expect(box.querySelector('.tkhead')!.textContent).toBe('3 damage from Cursed Hags: who takes it?');
+    expect(choice(0, /^Your hero$/).textContent).toContain('Your hero takes 3: 2 Wounds into your hand');
+    expect(choice(0, /^Peasants/).textContent).toContain('Peasants takes 3 and takes two Wounds (Poison)');
+    // Cancel goes back to the two buttons.
+    click(box.querySelector('[data-take-cancel]'));
+    expect(row(0).querySelector('.takechoice')).toBeNull();
+    click(take(0));
+    click(choice(0, /^Peasants/));
+    // The last attack settled: the block phase ends and the damage goes where it was told.
+    expect(phase()).not.toBe('Block');
+    expect(phase()).not.toBe('Damage');
+    expect(document.querySelector('.combat')!.textContent).not.toContain('Damage to assign');
+    const saved = JSON.parse(localStorage.getItem('mw-save')!);
+    const log: string[] = saved.log;
+    expect(log.some((l) => /Sam: Peasants takes damage/.test(l))).toBe(true);
+    expect(log.some((l) => /Hero takes the damage/.test(l))).toBe(false);
+    const sam = saved.state.players[saved.state.combat.playerId];
+    expect(sam.units[0].wounds).toBe(2);
+    expect(saved.state.combat.woundsTaken).toBe(0);
+  });
+
+  it('warns that a Unit given Paralyze damage is destroyed, and keeps the hand when a Unit takes it', async () => {
+    const s = blockPhase(['ice-golems'], (st) => {
+      st.players[st.combat!.playerId].units.push({ id: 'peasants', spent: false, wounds: 0, damaged: false });
+    });
+    await show(s);
+    expect(row(0).querySelector('.dangers.loud')!.textContent).toContain('A Unit given this damage is destroyed, not wounded.');
+    const hand = document.querySelectorAll('.hand .card').length;
+    click(take(0));
+    expect(choice(0, /^Your hero$/).classList.contains('danger')).toBe(true);
+    expect(choice(0, /^Your hero$/).textContent).toContain('Paralyze discards the rest of your hand');
+    const unit = choice(0, /^Peasants/);
+    expect(unit.textContent).toContain('Peasants takes 2 and is destroyed (Paralyze destroys a Unit instead of wounding it)');
+    expect(unit.classList.contains('danger')).toBe(true);
+    click(unit);
+    expect(phase()).not.toBe('Block');
+    expect(document.querySelectorAll('.hand .card').length).toBe(hand);
+    const saved = JSON.parse(localStorage.getItem('mw-save')!);
+    expect(saved.state.players[saved.state.combat.playerId].units).toEqual([]);
+    expect(saved.state.combat.woundsTaken).toBe(0);
+  });
+
+  it('shares one attack between Units, then the hero, step by step', async () => {
+    const s = blockPhase(['ironclads'], (st) => {
+      const p = st.players[st.combat!.playerId];
+      p.units.push({ id: 'peasants', spent: false, wounds: 0, damaged: false }, { id: 'foresters', spent: false, wounds: 0, damaged: false });
+    });
+    await show(s);
+    click(take(0));
+    // Brutal 4 is 8 damage. Peasants (Armor 3) leave 5 for the Foresters or the hero.
+    expect(choice(0, /^Peasants/).textContent).toContain('Peasants takes 3 and is wounded; 5 left to place');
+    click(choice(0, /^Peasants/));
+    expect(row(0).querySelector('.tkhead')!.textContent).toBe('5 damage from Ironclads left: who takes it?');
+    expect(row(0).querySelector('.tkdone')!.textContent).toContain('Peasants takes 3 and is wounded');
+    expect(choice(0, /^Peasants/)).toBeUndefined();
+    // The Foresters (Armor 4) leave 1, and no Unit is left to take it: the hero does, at once.
+    expect(choice(0, /^Foresters/).textContent).toContain('Foresters takes 4 and is wounded; then your hero takes 1: 1 Wound into your hand');
+    click(choice(0, /^Foresters/));
+    expect(phase()).not.toBe('Block');
+    expect(phase()).not.toBe('Damage');
+    const saved = JSON.parse(localStorage.getItem('mw-save')!);
+    expect(saved.state.players[saved.state.combat.playerId].units.map((u: { wounds: number }) => u.wounds)).toEqual([1, 1]);
+    expect(saved.state.combat.woundsTaken).toBe(1);
   });
 
   it('shows nothing to settle when every enemy is blocked or defeated', async () => {

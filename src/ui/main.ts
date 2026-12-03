@@ -459,15 +459,111 @@ function heroFacts(s: GameState, p: Player, own: string[]): string {
 
 // ---------------------------------------------------------------- G33: the block phase, enemy by enemy
 
-/** Which attacks the player has chosen to take in this block phase (a choice on screen only, until the phase ends). */
-let accepted: { key: string; set: Set<number> } = { key: '', set: new Set() };
+/**
+ * Which attacks the player has chosen to take in this block phase, and how: for each, the Units that take it first,
+ * in order (by kind, as the rules engine tells Units apart), the hero taking whatever is left. A choice on screen only,
+ * until the phase ends; then the damage phase is played out as planned.
+ */
+type Plan = string[];
+let accepted: { key: string; set: Map<number, Plan> } = { key: '', set: new Map() };
 /** An attack whose acceptance waits for a second click: it costs the hand. */
 let confirming: number | null = null;
+/** The attack whose damage is being shared out right now, and the Units chosen for it so far. */
+let sharing: { enemy: number; steps: Plan } | null = null;
 const fightKey = (s: GameState): string => (s.combat ? `${s.round}.${s.turnIndex}.${s.combat.playerId}.${s.combat.enemies.map((e) => e.enemyId).join(',')}.${s.combat.phase}` : '');
-function acceptedIn(s: GameState): Set<number> {
+function acceptedIn(s: GameState): Map<number, Plan> {
   const key = fightKey(s);
-  if (accepted.key !== key) { accepted = { key, set: new Set() }; confirming = null; }
+  if (accepted.key !== key) { accepted = { key, set: new Map() }; confirming = null; sharing = null; }
   return accepted.set;
+}
+/** How the rules engine tells Units apart when damage is assigned: identical Units are one choice. */
+const unitKind = (u: Player['units'][number]): string => (u.banner || u.bonded ? `${u.id} ${u.banner ?? ''} ${u.bonded ? 'b' : ''}` : u.id);
+/** The damage-phase action that gives the damage to a Unit of this kind, or to the hero when there is none. */
+function assignTo(s: GameState, kind: string | undefined): Action {
+  const p = s.players[s.combat!.playerId];
+  const legal = legalActions(s).filter((a): a is Extract<Action, { type: 'assignDamage' }> => a.type === 'assignDamage');
+  return (kind !== undefined && legal.find((a) => a.to >= 0 && unitKind(p.units[a.to]) === kind)) || legal.find((a) => a.to < 0)!;
+}
+
+/** What one share of an attack does, as the rules engine plays it. */
+interface Share { kind: string | null; before: number; after: number; fate: 'unhurt' | 'wounded' | 'poisoned' | 'destroyed' | null; wounds: number; knockout: boolean }
+/**
+ * Plays an attack's damage out on a copy of the game, the way the rules engine will once the block phase ends: the
+ * attacks before it as planned, then this one's Units in order and, when `finish`, the hero for the rest. Attacks
+ * after it, and attacks not yet decided, are left out. Returns each share, and the damage still to place when the
+ * Units run out of the plan before the damage does (0 when the attack is fully dealt with).
+ */
+function shareOut(s: GameState, plans: Map<number, Plan>, enemy: number, steps: Plan, finish: boolean): { shares: Share[]; left: number } | null {
+  const c0 = s.combat;
+  if (!c0 || c0.phase !== 'block') return null;
+  let t = structuredClone(s) as GameState;
+  const tc = t.combat!;
+  for (const j of attackers(c0)) if (j > enemy || (j < enemy && !plans.has(j))) tc.enemies[j].blocked = true;
+  // A stand-in that can always take damage keeps the engine asking, so each share can be seen on its own. It is
+  // never chosen.
+  const tp = t.players[tc.playerId];
+  if (tp.units.length) tp.units.push({ ...tp.units[0], wounds: 0, damaged: false, banner: 'stand-in', bonded: true });
+  const end = legalActions(t).find((a) => a.type === 'endPhase');
+  if (!end) return null;
+  t = applyAction(t, end, true).state;
+  const used = new Map<number, number>();
+  const shares: Share[] = [];
+  for (let guard = 0; guard < 40 && t.combat?.phase === 'damage' && t.combat.damage; guard++) {
+    const d = t.combat.damage;
+    const plan = d.enemy === enemy ? steps : plans.get(d.enemy) ?? [];
+    const n = used.get(d.enemy) ?? 0;
+    used.set(d.enemy, n + 1);
+    const kind = plan[n];
+    if (d.enemy === enemy && kind === undefined && !finish) return { shares, left: d.remaining };
+    const a = assignTo(t, kind);
+    const p0 = t.players[t.combat.playerId];
+    const hurt = (q: Player, k: string) => q.units.filter((u) => unitKind(u) === k);
+    const was = a.type === 'assignDamage' && a.to >= 0 ? hurt(p0, kind!) : [];
+    const before = { remaining: d.remaining, wounds: t.combat.woundsTaken, ko: t.combat.knockedOut };
+    const next = applyAction(t, a, true).state;
+    if (d.enemy === enemy) {
+      const nc = next.combat;
+      const after = nc?.damage?.enemy === enemy ? nc.damage.remaining : 0;
+      let fate: Share['fate'] = null;
+      if (a.type === 'assignDamage' && a.to >= 0) {
+        const now = hurt(next.players[next.combat?.playerId ?? p0.id], kind!);
+        const woundsOf = (us: typeof now) => us.reduce((x, u) => x + u.wounds, 0);
+        fate = now.length < was.length ? 'destroyed' : woundsOf(now) - woundsOf(was) >= 2 ? 'poisoned' : woundsOf(now) > woundsOf(was) ? 'wounded' : 'unhurt';
+      }
+      shares.push({ kind: a.type === 'assignDamage' && a.to >= 0 ? kind! : null, before: before.remaining, after, fate,
+        wounds: (nc?.woundsTaken ?? before.wounds) - before.wounds, knockout: !!nc?.knockedOut && !before.ko });
+    }
+    t = next;
+  }
+  return { shares, left: 0 };
+}
+/** The Units that could still take part of this attack: unwounded, not already in another plan, of each kind once. */
+function freeUnits(s: GameState, plans: Map<number, Plan>, enemy: number, steps: Plan): { kind: string; name: string; armor: number; spare: number }[] {
+  const c = s.combat!;
+  const p = s.players[c.playerId];
+  if (c.unitsNoDamage) return [];
+  const booked = [...plans.entries()].filter(([j]) => j !== enemy).flatMap(([, plan]) => plan).concat(steps);
+  const out: { kind: string; name: string; armor: number; spare: number }[] = [];
+  for (const u of p.units) {
+    if (u.wounds > 0 || u.damaged || (c.noUnits && !u.bonded)) continue;
+    const kind = unitKind(u);
+    const seen = out.find((x) => x.kind === kind);
+    if (seen) { seen.spare++; continue; }
+    out.push({ kind, name: UNIT[u.id].name, armor: UNIT[u.id].armor, spare: 1 });
+  }
+  for (const k of booked) { const x = out.find((y) => y.kind === k); if (x) x.spare--; }
+  return out.filter((x) => x.spare > 0);
+}
+/** One share in words: who takes it and what it costs them. */
+function shareWords(c: Combat, enemy: number, sh: Share, name: (kind: string) => string): string {
+  const paralyze = enemyAbilities(c.enemies[enemy]).includes('paralyze');
+  if (sh.kind) {
+    const soaked = sh.before - sh.after;
+    const what = sh.fate === 'destroyed' ? 'is destroyed (Paralyze destroys a Unit instead of wounding it)'
+      : sh.fate === 'poisoned' ? 'takes two Wounds (Poison)' : sh.fate === 'unhurt' ? 'is unhurt (it resists)' : 'is wounded';
+    return `${name(sh.kind)} takes ${soaked} and ${what}`;
+  }
+  return `your hero takes ${sh.before}: ${sh.wounds} Wound${sh.wounds === 1 ? '' : 's'} into your hand${sh.wounds > 0 && paralyze ? ', and Paralyze discards the rest of your hand' : ''}${sh.knockout ? ', a knockout: every other card in your hand is discarded' : ''}`;
 }
 /** The enemies that will still strike: not defeated, not blocked, with an attack. */
 const attackers = (c: Combat): number[] =>
@@ -495,9 +591,9 @@ function hurtOf(s: GameState, i: number): { damage: number; wounds: number } {
 /** Whether a Unit could take some of the damage instead of the hero. */
 const unitsCanTake = (s: GameState): boolean => !!damagePreview(s)?.unitsCanTake;
 /** Whether, with this attack and those already accepted, the Wounds this fight reach the hand limit. */
-function knocksOut(s: GameState, i: number, taken: Set<number>): boolean {
+function knocksOut(s: GameState, i: number, taken: Map<number, Plan>): boolean {
   const left = damagePreview(s)?.woundsToKnockout ?? Infinity;
-  const others = [...taken].filter((j) => j !== i && attackers(s.combat!).includes(j)).reduce((n, j) => n + hurtOf(s, j).wounds, 0);
+  const others = [...taken.keys()].filter((j) => j !== i && attackers(s.combat!).includes(j)).reduce((n, j) => n + hurtOf(s, j).wounds, 0);
   return others + hurtOf(s, i).wounds >= left;
 }
 /** A warning line: its trait in bold, then what it does, with the game's terms explained. */
@@ -509,7 +605,7 @@ function dangers(p: Player, c: Combat, i: number, ko: boolean, damage: number): 
   const lines: string[] = [];
   let loud = false;
   if (e.summonedId) lines.push(`The ${esc(ENEMY[e.summonedId].name)} it summoned attacks in its place.`);
-  if (traits.includes('paralyze')) { loud = true; lines.push(said('Paralyze', 'one Wound and your whole hand is discarded, leaving nothing to attack with. A Unit that takes it is destroyed.')); }
+  if (traits.includes('paralyze')) { loud = true; lines.push(said('Paralyze', 'one Wound and your whole hand is discarded, leaving nothing to attack with. A Unit given this damage is destroyed, not wounded.')); }
   if (ko) { loud = true; lines.push(said('Knockout', `the Wounds this fight would reach your hand limit of ${p.handLimit}, and every other card in your hand is discarded.`)); }
   if (traits.includes('poison')) lines.push(said('Poison', 'each Wound also puts a Wound in your discard pile; a Unit it wounds takes two.'));
   if (traits.includes('brutal')) lines.push(said('Brutal', `its damage is doubled, to ${damage}.`));
@@ -527,14 +623,51 @@ function defendCell(s: GameState, p: Player, c: Combat, i: number, legal: Action
   const defend = block
     ? `<button class="defend primary" data-act="${legal.indexOf(block)}" data-defend="${i}" title="Spend the Block gathered on this enemy">Defend ✓</button>`
     : `<button class="defend" disabled title="Gather more Block, then defend">Defend: ${blockShort(c, i)} more Block</button>`;
-  const label = `Take ${damage} damage → ${units ? 'up to ' : ''}${wounds} Wound${wounds === 1 ? '' : 's'}${ko ? ' (knockout)' : ''}`;
+  const name = (kind: string) => UNIT[kind.split(' ')[0]]?.name ?? kind;
+  const planned = taken.get(i);
+  const result = planned ? shareOut(s, taken, i, planned, true) : null;
+  const label = planned && result
+    ? `Taken: ${result.shares.map((sh) => (sh.kind ? `${name(sh.kind)} ${sh.fate === 'destroyed' ? 'destroyed' : sh.fate === 'unhurt' ? 'unhurt' : 'wounded'}` : `${sh.wounds} Wound${sh.wounds === 1 ? '' : 's'}`)).join(', ')}`
+    : `Take ${damage} damage → ${units ? 'up to ' : ''}${wounds} Wound${wounds === 1 ? '' : 's'}${ko ? ' (knockout)' : ''}`;
+  if (sharing?.enemy === i) return `<div class="defendbar">${defend}</div>${takeChooser(s, c, i, name)}${warn.lines.length ? `<div class="dangers${warn.loud ? ' loud' : ''}">${warn.lines.map((l) => `<div>${l}</div>`).join('')}</div>` : ''}`;
   const take = taken.has(i)
     ? `<button class="take on" data-accept="${i}" title="Taken back until the last enemy is settled">✓ ${label} <i>✕</i></button>`
     : confirming === i
       ? `<button class="take danger confirm" data-accept="${i}">Take ${damage} damage and lose your hand? Click again</button>`
       : `<button class="take${warn.loud ? ' danger' : ''}" data-accept="${i}" title="Accept this attack and spend nothing on it">${label}</button>`;
-  const lines = [...warn.lines, ...(warn.loud && units ? ['A Unit can take this attack instead of you, in the damage phase.'] : [])];
+  const lines = [...warn.lines, ...(warn.loud && units && !planned ? ['A Unit can take this attack instead of you: Take asks who takes the damage.'] : [])];
   return `<div class="defendbar">${defend}${take}</div>${lines.length ? `<div class="dangers${warn.loud ? ' loud' : ''}">${lines.map((l) => `<div>${l}</div>`).join('')}</div>` : ''}`;
+}
+/**
+ * After Take, where Units could share the damage: who takes it, one share at a time, each choice saying what it will
+ * cost as the rules engine works it out. The hero takes whatever is left.
+ */
+function takeChooser(s: GameState, c: Combat, i: number, name: (kind: string) => string): string {
+  const taken = acceptedIn(s);
+  const steps = sharing!.steps;
+  const now = shareOut(s, taken, i, steps, false);
+  const left = now?.left ?? 0;
+  const enemyName = esc(ENEMY[c.enemies[i].summonedId ?? c.enemies[i].enemyId].name);
+  const done = now?.shares.map((sh) => `<div class="tkdone">✓ ${kw(`${cap(shareWords(c, i, sh, name))}.`)}</div>`).join('') ?? '';
+  const option = (kind: string | null, title: string): string => {
+    const plan = kind === null ? steps : [...steps, kind];
+    // When no other Unit could take what this one leaves, the hero takes it at once: the button says so.
+    const last = kind === null || !freeUnits(s, taken, i, plan).length;
+    const r = shareOut(s, taken, i, plan, last);
+    const mine = r?.shares.slice(steps.length) ?? [];
+    if (!r || !mine.length) return '';
+    const said = mine.map((sh, n) => (n === 0 ? cap(shareWords(c, i, sh, name)) : `then ${shareWords(c, i, sh, name)}`)).join('; ');
+    const rest = r.left > 0 ? `; ${r.left} left to place` : '';
+    const paralyze = enemyAbilities(c.enemies[i]).includes('paralyze');
+    const costly = mine.some((sh) => sh.knockout || sh.fate === 'destroyed' || (!sh.kind && sh.wounds > 0 && paralyze));
+    return `<button class="tk${costly ? ' danger' : ''}" data-take-to="${kind === null ? '' : esc(kind)}"><b>${title}</b><span>${kw(`${said}${rest}.`)}</span></button>`;
+  };
+  const units = freeUnits(s, taken, i, steps);
+  const heroLine = option(null, 'Your hero');
+  const unitLines = units.map((u) => option(u.kind, `${esc(u.name)}${u.spare > 1 ? ` (one of ${u.spare})` : ''} · Armor ${u.armor}`)).join('');
+  const head = steps.length ? `${left} damage from ${enemyName} left: who takes it?` : `${left || hurtOf(s, i).damage} damage from ${enemyName}: who takes it?`;
+  return `<div class="takechoice"><b class="tkhead">${head}</b>${done}${heroLine}${unitLines}
+    <div class="tkfoot"><small class="dim">A Unit takes a Wound and its Armor's worth of the damage; a Unit that resists the attack takes its Armor off first and is only wounded if damage is left. Each Unit takes damage once in a fight.</small><button class="tkcancel" data-take-cancel>Cancel</button></div></div>`;
 }
 /** In the damage phase, the same warnings beside the choice of who takes the attack: the hero or a Unit. */
 function damageWarning(p: Player, c: Combat): string {
@@ -548,9 +681,21 @@ function settleBlock(): void {
   const c = s?.combat;
   if (!s || !c || c.phase !== 'block' || tutorial) return;
   const taken = acceptedIn(s);
-  if (attackers(c).some((i) => !taken.has(i))) return;
+  if (sharing || attackers(c).some((i) => !taken.has(i))) return;
+  const plans = new Map(taken);
   const end = legalActions(s).find((a) => a.type === 'endPhase');
-  if (end) perform(end);
+  if (!end) return;
+  perform(end);
+  // The damage phase as planned: each attack's Units in order, then the hero for the rest.
+  const used = new Map<number, number>();
+  for (let guard = 0; guard < 40; guard++) {
+    const t = game?.state;
+    const d = t?.combat?.phase === 'damage' ? t.combat.damage : null;
+    if (!t || !d || !plans.has(d.enemy)) break;
+    const n = used.get(d.enemy) ?? 0;
+    used.set(d.enemy, n + 1);
+    perform(assignTo(t, plans.get(d.enemy)![n]));
+  }
 }
 
 /** Point the map's window at the right part of the land, and wire up zooming and dragging. */
@@ -1430,17 +1575,38 @@ function draw(): void {
     const c = game!.state.combat!;
     const p = game!.state.players[c.playerId];
     if (taken.has(i)) taken.delete(i);
-    else {
-      // Losing the hand to Paralyze or a knockout asks once more, unless a Unit could take the attack.
+    else if (!tutorial && freeUnits(game!.state, taken, i, []).length) {
+      // Units could take some of it: ask who takes the damage (the hero, or Units first).
+      sharing = { enemy: i, steps: [] };
+      confirming = null;
+      render();
+      return;
+    } else {
+      // Losing the hand to Paralyze or a knockout asks once more.
       const ko = knocksOut(game!.state, i, taken);
-      const costly = (enemyAbilities(c.enemies[i]).includes('paralyze') || ko) && !unitsCanTake(game!.state);
+      const costly = enemyAbilities(c.enemies[i]).includes('paralyze') || ko;
       if (costly && confirming !== i) { confirming = i; render(); return; }
-      taken.add(i);
+      taken.set(i, []);
     }
     confirming = null;
     render();
     settleBlock();
   }));
+  // Who takes an accepted attack: a Unit (then perhaps more), or the hero for whatever is left.
+  app().querySelectorAll<HTMLElement>('[data-take-to]').forEach((el) => (el.onclick = () => {
+    if (!sharing || !game) return;
+    const s = game.state;
+    const taken = acceptedIn(s);
+    const kind = el.dataset.takeTo || null;
+    const steps = kind ? [...sharing.steps, kind] : sharing.steps;
+    const r = kind ? shareOut(s, taken, sharing.enemy, steps, false) : null;
+    if (kind && r && r.left > 0 && freeUnits(s, taken, sharing.enemy, steps).length) { sharing = { enemy: sharing.enemy, steps }; render(); return; }
+    taken.set(sharing.enemy, steps);
+    sharing = null;
+    render();
+    settleBlock();
+  }));
+  app().querySelectorAll<HTMLElement>('[data-take-cancel]').forEach((el) => (el.onclick = () => { sharing = null; render(); }));
   // Buttons that sit on a card act for themselves; the click is not also a click on the card.
   app().querySelectorAll<HTMLElement>('.hand [data-act]').forEach((el) => (el.onclick = (e) => { e.stopPropagation(); act(legal[Number(el.dataset.act)]); }));
   app().querySelectorAll<HTMLElement>('.hand [data-sidemenu]').forEach((el) => (el.onclick = (e) => { if (!(e.target as HTMLElement).closest('button')) e.stopPropagation(); }));
