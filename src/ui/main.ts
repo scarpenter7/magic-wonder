@@ -522,7 +522,7 @@ function sharedSide(a: [number, number], b: [number, number]): string {
  * reaching a little onto the land and further into the shallows, with a soft edge and a faint line of surf offshore.
  * `sides` holds, for each such side, the centres of the land space and the sea space.
  */
-function beachArt(sides: [number, number, number, number][], dusk: string): string {
+function beachArt(sides: [number, number, number, number][], dusk: string, water: 'sea' | 'lake' = 'sea'): string {
   const sand = extraOf('tile-beach');
   if (!sand || !sides.length) return '';
   // A gentle wander that depends only on where it is, so neighbouring sides agree where they meet.
@@ -541,6 +541,14 @@ function beachArt(sides: [number, number, number, number][], dusk: string): stri
   const stroke = (k: number, amp: number, w: number, extra = '') => `<path d="${line(k, amp)}" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="${w}" ${extra}/>`;
   // The sand is a wide stroke painted with the beach picture; at night a darker stroke of the same shape lies over it.
   const shade = dusk.replace('fill=', 'stroke=');
+  // A lake's shore (G25) is the same sand on a smaller scale: a narrower strip lying on the water, and a faint ripple
+  // instead of surf. It is drawn over the ground, since a lake is ground too.
+  if (water === 'lake') {
+    return `<defs><filter id="shoresoft" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="1.1"/></filter>`
+      + `<filter id="ripplesoft" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation=".5"/></filter></defs>`
+      + `<g class="beach lake" pointer-events="none" filter="url(#shoresoft)">${stroke(2.6, 1.6, 6, `stroke="url(#gp-${sand})"`)}${dusk ? stroke(2.6, 1.6, 6, shade) : ''}</g>`
+      + `<g class="beach lake" pointer-events="none" filter="url(#ripplesoft)">${stroke(6.6, 1.8, 1, 'stroke="#eef8ff" opacity=".38" stroke-dasharray="6 4 10 3 5 5"')}</g>`;
+  }
   return `<g class="beach" pointer-events="none"><defs><filter id="beachsoft" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="1.4"/></filter>`
     + `<filter id="surfsoft" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation=".7"/></filter></defs>`
     + `<g filter="url(#beachsoft)">${stroke(2, 2.5, 9, `stroke="url(#gp-${sand})"`)}${dusk ? stroke(2, 2.5, 9, shade) : ''}</g>`
@@ -555,7 +563,7 @@ const TILE_SIDES: [number, number][] = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, -1
  * The shape the land can still take: the places where a map tile may yet be laid, and the coast on either side
  * of the wedge, past which none ever can be.
  */
-function frontier(s: GameState): { open: [number, number][]; outlines: string; coast: string; sea: [number, number][]; beach: [number, number, number, number][] } {
+export function frontier(s: GameState): { open: [number, number][]; outlines: string; coast: string; sea: [number, number][]; beach: [number, number, number, number][]; shore: [number, number, number, number][]; sides: { beach: string[][]; shore: string[][] } } {
   const placed = Object.keys(s.placedTiles).map((k) => k.split(',').map(Number) as [number, number]);
   const has = new Set(Object.keys(s.placedTiles));
   const open = new Map<string, [number, number]>();
@@ -576,6 +584,8 @@ function frontier(s: GameState): { open: [number, number][]; outlines: string; c
   const sea = new Map<string, [number, number]>();
   // Where explored land meets that water, a beach: each as the centres of the land space and the sea space beside it.
   const beach: [number, number, number, number][] = [];
+  // The same sides by the spaces on either side, land first (for the tests).
+  const sides = { beach: [] as string[][], shore: [] as string[][] };
   for (const [i, j] of land) {
     const isOpen = open.has(`${i},${j}`);
     for (const [q, r] of slotHexes(i, j)) {
@@ -584,13 +594,23 @@ function frontier(s: GameState): { open: [number, number][]; outlines: string; c
         if (!other || (other[0] === i && other[1] === j)) continue;
         if (!slotInWedge(other[0], other[1])) {
           coast += sharedSide(px(q, r), px(nq, nr)); sea.set(`${nq},${nr}`, [nq, nr]);
-          if (!isOpen) beach.push([...px(q, r), ...px(nq, nr)]);
+          // Sand only where land meets the sea: a lake on the coast is water meeting water (G25).
+          if (!isOpen && s.hexes[`${q},${r}`] && s.hexes[`${q},${r}`].terrain !== 'lake') { beach.push([...px(q, r), ...px(nq, nr)]); sides.beach.push([`${q},${r}`, `${nq},${nr}`]); }
         }
         else if (isOpen) outlines += sharedSide(px(q, r), px(nq, nr));
       }
     }
   }
-  return { open: [...open.values()], outlines, coast, sea: [...sea.values()], beach };
+  // And along every lake inside the land: each side where a land space meets a lake space (G25).
+  const shore: [number, number, number, number][] = [];
+  for (const h of Object.values(s.hexes)) {
+    if (h.terrain !== 'lake') continue;
+    for (const [nq, nr] of neighbors(h.q, h.r)) {
+      const other = s.hexes[`${nq},${nr}`];
+      if (other && other.terrain !== 'lake') { shore.push([...px(nq, nr), ...px(h.q, h.r)]); sides.shore.push([`${nq},${nr}`, `${h.q},${h.r}`]); }
+    }
+  }
+  return { open: [...open.values()], outlines, coast, sea: [...sea.values()], beach, shore, sides };
 }
 
 function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead: number | null): string {
@@ -648,6 +668,7 @@ function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead: numbe
     }
     out += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><g class="in" data-key="hex-${h.q},${h.r}">${h.site && siteFillsSpace(h.site) ? '' : hexArt(h.terrain, h.q, h.r)}${night ? `<polygon points="${corners(0, 0)}" fill="#0a1440" opacity=".34"/>` : ''}</g></g>`;
   }
+  out += beachArt(edge.shore, dusk, 'lake');
   const about = new Map<string, string>();
   for (const h of hexes) {
     const [x, y] = px(h.q, h.r);
