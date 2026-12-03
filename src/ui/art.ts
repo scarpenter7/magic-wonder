@@ -10,7 +10,7 @@ import { enemyBust } from './figures';
  * Nothing is copied from the board game's art.
  */
 
-/** The size of a drawn, pointy-topped map space: centre to corner. Painted spaces are flat-topped, 72 wide and 72 tall. */
+/** The size of a drawn, pointy-topped map space: centre to corner. Painted spaces are regular and flat-topped, 72 wide and 62.4 tall. */
 const POINTY = 34;
 const pointyPoints = (r: number): string =>
   Array.from({ length: 6 }, (_, i) => { const a = (Math.PI / 180) * (60 * i - 30); return `${(r * Math.cos(a)).toFixed(1)},${(r * Math.sin(a)).toFixed(1)}`; }).join(' ');
@@ -19,9 +19,11 @@ export const spaceOutline = (): string => (theme().layout === 'flat' ? hexPoints
 const MANA = { red: '#c9432f', blue: '#3b78c4', green: '#3f9a4d', white: '#f5f1e4', gold: '#e2b33a', black: '#2a2730' } as const;
 export const manaColor = (c: string): string => MANA[c as keyof typeof MANA] ?? '#888';
 
-/** The outline of a flat-topped space scaled to half-width r. */
-export const hexPoints = (r: number): string =>
-  [[r, 0], [r / 2, r], [-r / 2, r], [-r, 0], [-r / 2, -r], [r / 2, -r]].map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+/** The outline of a regular flat-topped space, r from centre to corner. */
+export const hexPoints = (r: number): string => {
+  const h = (r * Math.sqrt(3)) / 2;
+  return [[r, 0], [r / 2, h], [-r / 2, h], [-r, 0], [-r / 2, -h], [r / 2, -h]].map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+};
 
 const tree = (x: number, y: number, s = 1): string =>
   `<g transform="translate(${x} ${y}) scale(${s})"><rect x="-1" y="6" width="2" height="4" fill="#5a3d24"/><path d="M0-9 6 0H-6Z" fill="#2f6a38"/><path d="M0-4 7 6H-7Z" fill="#2a5e33"/><path d="M0-9 2-5H-2Z" fill="#6fb574" opacity=".7"/></g>`;

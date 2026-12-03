@@ -177,8 +177,8 @@ const control = (pid: number): 'local' | 'ai' | 'remote' =>
 
 /**
  * How the map is laid out on screen. The rules use pointy-topped axial coordinates. The drawn look shows
- * them as they are. The painted look turns the map a quarter so that spaces are flat-topped, 72 wide and
- * 72 tall with columns 54 apart, the shape the painted tiles were made for; its land opens to the right.
+ * them as they are. The painted look turns the map a quarter so that spaces are flat-topped regular hexagons, 72 wide
+ * and 62.4 tall with columns 54 apart (G24); its land opens to the right.
  */
 interface Layout {
   px: (q: number, r: number) => [number, number];
@@ -199,11 +199,12 @@ const LAYOUTS: Record<'pointy' | 'flat', Layout> = {
     margin: [38, 44, 38, 38], column: 34 * R3, closeUp: 7.5 * 51,
     heroY: 11, heroGap: 17, ring: [1, 13, 5.6], shield: [-19, -17], costY: -23,
   },
+  // Regular flat-topped hexagons, 72 across corner to corner and 36√3 (62.4) tall (G24).
   flat: {
-    px: (q, r) => [-54 * r, 72 * (q + r / 2)],
-    shape: [[36, 0], [18, 36], [-18, 36], [-36, 0], [-18, -36], [18, -36]],
-    margin: [42, 66, 42, 46], column: 54, closeUp: 6.2 * 72,
-    heroY: 15, heroGap: 24, ring: [1.5, 15, 6.6], shield: [-21, -21], costY: -25,
+    px: (q, r) => [-54 * r, 36 * R3 * (q + r / 2)],
+    shape: [[36, 0], [18, 18 * R3], [-18, 18 * R3], [-36, 0], [-18, -18 * R3], [18, -18 * R3]],
+    margin: [42, 60, 42, 42], column: 54, closeUp: 6.2 * 36 * R3,
+    heroY: 13, heroGap: 24, ring: [1.3, 15, 6], shield: [-21, -18], costY: -22,
   },
 };
 const geo = (): Layout => LAYOUTS[theme().layout];

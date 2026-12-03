@@ -54,6 +54,8 @@ SITES = ['portal', 'village', 'village2', 'village3', 'monastery', 'monastery-bu
 # and kept MAP_PX pixels to a unit: the map zooms in to about four spaces across, where a unit is some 8 screen pixels
 # on a sharp display, so nothing there is stretched. Map pictures are AVIF, which keeps that sharpness for half the size.
 GROUND_SPAN = 216
+# A map space is a regular flat-topped hexagon, 72 units across corner to corner and this tall (G24).
+SPACE_H = 36 * math.sqrt(3)
 GROUND_PX = 1280
 MAP_PX = 8
 # A site takes about half its space, so the terrain it stands on shows around it.
@@ -125,8 +127,10 @@ def soft_edges(count=4):
         pts = []
         for i in range(360):
             a = math.tau * i / 360
-            # how far the outline of a flat-topped space, 36 units from centre to corner and to its flat sides, lies in this direction
-            edge = min(36 / max(abs(math.sin(a)), 1e-6), 36 / max(abs(math.cos(a)) + abs(math.sin(a)) / 2, 1e-6))
+            # how far the outline of a regular flat-topped space, 36 units from centre to corner and SPACE_H/2 to its top and
+            # bottom sides, lies in this direction (G24)
+            hh = SPACE_H / 2
+            edge = min(hh / max(abs(math.sin(a)), 1e-6), 36 / max(abs(math.cos(a)) + abs(math.sin(a)) * 18 / hh, 1e-6))
             reach = edge + 1 + sum(h * (0.5 + 0.5 * math.sin(f * a + ph)) for h, ph, f in bumps) / 60
             pts.append((half + math.cos(a) * reach * 4, half + math.sin(a) * reach * 4))
         ImageDraw.Draw(m).polygon(pts, fill=255)
