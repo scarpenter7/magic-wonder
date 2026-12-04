@@ -24,7 +24,7 @@ npm run typecheck
 - **Seeded randomness.** The RNG state lives in the game state, so a seed plus an action list replays a game exactly.
 - **Undo.** `Game` keeps a history and allows take-backs until hidden information is revealed.
 - **Hidden information.** `viewFor(state, playerId)` hides other hands, deck orders and the tile stack.
-- **Online play is a record, not a server** (`src/net`). One page hosts: it keeps the seed, the seats and the list of every action taken. Every other page rebuilds the same game from that list, which the deterministic engine makes exact. See "Playing online" below.
+- **Online play is a record, not a server** (`src/net`). The game is its seed, its seats and the list of every action taken, kept in the shared store. One page of those in the game keeps it at a time, whoever's it is; every other page rebuilds the same game from that list, which the deterministic engine makes exact. See "Playing online" below.
 - **Content as data.** Cards, Units, Skills, enemies and tiles are data files (`content.ts`, `playable.ts`, `enemies.ts`, `tiles.ts`), separate from the rules.
 
 ## What is in the game
@@ -41,7 +41,7 @@ npm run typecheck
 - **Ending:** final turns once every city has fallen (or the last Round ends), standard achievement scoring plus city points
 - **AI hero** (`src/ai`): plans each turn by playing it out many times on a copy of the game in which everything it cannot see has been reshuffled
 - **UI** (`src/ui`): map, hand, combat and offers, with a hand-off cover between human players
-- **Online play** (`src/net`): host a game from the setup screen, others join from theirs; any mix of people at the host's screen, people elsewhere and AI heroes; watching; take-backs; coming back after closing the page
+- **Online play** (`src/net`): start a game from the setup screen, others join from theirs; any mix of people at the creator's screen, people elsewhere and AI heroes; watching; take-backs; a game goes on whoever comes and goes, with nobody in it too, until its creator deletes it; at most 6 unfinished online games on the page
 - **Saved games** (`saves.ts`): every game played at one screen has a slot of its own, saved after every move, listed on the first screen (newest first) with Continue, Export and Delete. Each slot is kept in the hosted page's store, in the player's private corner of it (`data/users/<id>/mw/`, which nobody else can read), so it follows them to any device; and in the browser, so it opens at once and is still kept while the store cannot be reached (what the browser kept is sent on later). Export saves a game to a `.json` file; Import a save file opens one as a new game. A save that this version of the game cannot continue says so in the list. A finished game is let go
 - **Artwork:** the Midjourney set, made for this game (see `CREDITS.md`): pictures for every hero, Unit, enemy and card, and painted ground, buildings and trees on a map of flat-topped spaces. `scripts/art/build_art.py` crops and embeds them as `src/ui/artdata.ts`; `painted.ts` shows them. (An earlier set painted from The Battle for Wesnoth's artwork was retired on 2026-12-02; a player who had chosen it now sees the Midjourney set.) The interface around them is styled as a storybook: wood, parchment and gold
 - **Visuals are a choice** (`theme.ts`): a menu in the top bar switches the look at any moment, mid-turn included, without touching the game. Each theme names a set of pictures, a map layout and a stylesheet. Today there are two: *Hand-drawn (original)*, the vector look with pointy-topped spaces and the darker interface, which is what a new player sees, and *Midjourney*. The choice is remembered
@@ -83,17 +83,25 @@ npm run typecheck
 ## Playing online
 
 Where the game is hosted as a Claude artifact, people who can open the page can play each other. On the
-setup screen the host sets one or more heroes to **Online player** and starts; the game then appears under
+setup screen a player sets one or more heroes to **Online player** and starts; the game then appears under
 **Play online** for everyone else, who take the open seats (or watch). Seats nobody takes go to the AI.
-During the game the host can hand any seat to the AI, to their own screen, or reopen it.
+The player who started the game (its creator) can hand any seat to the AI, to their own screen, or reopen
+it, and they alone can delete the game. The page has room for 6 unfinished online games at a time.
 
 How it works:
 
-- **The host's page is the game.** It checks every action a guest sends against the rules (is it this
-  player's hero, is it a legal action now) before adding it to the record, and it runs the AI heroes. While
-  the host's page is closed the others wait; the host comes back to the game from the setup screen
-  ("Resume hosting"), and it is rebuilt from the saved record. Browsers slow a page in a background tab, so
-  the host should keep theirs in view.
+- **The game belongs to nobody's screen.** Its record lives in the shared store, and the game goes on
+  whoever comes and goes: players leave and come back as they please, and with nobody in it the game simply
+  waits. While people are in it, one of their pages keeps it (called the host in the code, whoever it is at
+  the moment): it checks every action against the rules (is it this player's hero, is it a legal action
+  now) before adding it to the record, runs the AI heroes, and saves the record. That job is a lease on a
+  document in the store (`mwref/<game>`), renewed every 3 seconds and good for 10: only one page holds it.
+  When the page keeping the game goes, it lets the lease go; another page that may write to the store takes
+  the game up from the record within a few seconds (or once the lease runs out, if the page closed without a
+  word). When the creator comes back and has caught up, the page keeping the game hands it to them, so that
+  their say over the seats works. A hero whose player is away waits for them on their turn; the AI heroes
+  play on. Browsers slow a page in a background tab: a page that cannot renew its lease stops taking actions,
+  and someone else takes the game up.
 - **What travels** (`protocol.ts`, `session.ts`). Each page keeps a small note about itself that the others
   see (the platform's "presence"): a guest's holds the seat it wants and the actions it has taken that the
   host has not yet recorded; the host's holds the length of the record, a running checksum and its newest
@@ -102,9 +110,11 @@ How it works:
 - **What is kept** (`platform.ts`). The host saves the game's description and the record, in parts of 100
   lines, to the artifact's shared store. Late arrivals and returning players read it there; a page that
   cannot reads it from the host directly, a slice at a time.
-- **Who can do what.** Hosting needs permission to write the artifact's shared data: the owner, or people the
-  owner has given edit (or, inside an organization, contributor) rights. Invited guests cannot write shared
-  data at all, which is why their moves travel through their presence note instead.
+- **Who can do what.** Keeping a game (and starting one) needs permission to write the artifact's shared
+  data: the owner, or people the owner has given edit (or, inside an organization, contributor) rights.
+  Invited guests from outside the organization cannot write shared data at all, which is why their moves
+  travel through their presence note instead; they can play whenever someone who can write is in the game,
+  and otherwise see "Waiting for a player who can save the game".
 - **Trust.** This is for friends. Every page holds the whole game, hidden hands included; the screen simply
   does not show them. A guest the platform does not vouch for is known by a key their own browser made up,
   which a determined guest could copy.

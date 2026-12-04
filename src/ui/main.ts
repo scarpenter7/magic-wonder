@@ -224,11 +224,11 @@ function continueGame(kept: Kept): void {
   render();
 }
 
-/** Reload the page. The game is found again afterwards: from the browser if it is played here, from its host if online. */
+/** Reload the page. The game is found again afterwards: from the browser if it is played here, from the shared store if online. */
 async function reloadPage(): Promise<void> {
   keepGame();
   await Promise.race([saves.flush(), new Promise((done) => setTimeout(done, 3000))]);
-  if (online?.role === 'host') await online.settled();
+  if (online?.role === 'host') { await online.settled(); online.release(); }
   try { location.reload(); } catch { announce('This page cannot reload itself here. Reload it from your browser: the game will still be here.', 4000); }
 }
 
@@ -1522,8 +1522,8 @@ function scheduleAi(delay: number): void {
   if (aiTimer) clearTimeout(aiTimer);
   if (!game || replay || game.state.phase === 'gameOver') return;
   const pid = currentPlayerId(game.state);
-  // In an online game only the host runs the AI heroes; everyone else hears what they did.
-  if (online && online.role !== 'host') return;
+  // In an online game only the page keeping the game runs the AI heroes; everyone else hears what they did.
+  if (online && (online.role !== 'host' || !online.mayAct())) return;
   if (pid !== null && control(pid) === 'ai') aiTimer = setTimeout(aiStep, delay);
 }
 
@@ -2193,7 +2193,7 @@ function renderGameOver(s: GameState): void {
   app().innerHTML = `<div class="setup wide victory">${heroStanding(winner.hero, heroColor(winner.hero, winner.id), 150)}<h1>${esc(winner.name)} wins</h1><table><tr><th>Hero</th><th>Fame</th><th>Knowledge</th><th>Loot</th><th>Leader</th><th>Conqueror</th><th>Adventurer</th><th>Beating</th><th>Cities</th><th>Titles</th><th>Total</th></tr>${rows}</table><p><button class="primary" id="again">New game</button> <button class="scorebtn" data-guide-open title="What every column counts">${scoreMark()}What the score counts</button></p></div>`;
   if (!online) forget(SAVE);
   if (celebrated !== s) { celebrated = s; celebrate(); }
-  document.getElementById('again')!.onclick = () => { if (online) return leaveOnline(online.role === 'host'); game = null; render(); };
+  document.getElementById('again')!.onclick = () => { if (online) return leaveOnline(online.isCreator()); game = null; render(); };
 }
 
 function heroBlurb(hero: string): string {
@@ -2238,7 +2238,7 @@ function renderSetup(): void {
     <div id="rows">${row(0)}${row(1)}</div><p class="setupbtns"><button class="primary" id="start">Start game</button> <button id="tutorial">Play the tutorial</button> <button id="importsave" title="Open a game saved to a file with Export">Import a save file</button> <button class="scorebtn" data-guide-open title="What the score is made of, when the game ends, and what wins games">${scoreMark()}How to win</button> <button class="encbtn" data-enc-open="" title="Every monster, site, Unit, Advanced Action, Spell and more, to search and read (E)">📖 Encyclopedia</button></p><p class="setupmenus"><span class="dim">Look</span>${visualsMenu()}${textMenu()}</p>
     <div class="onlinebox"><h2>Play online</h2>${!netChecked ? `<p class="dim">${rejoin ? 'Going back into your online game…' : 'Looking for the other players…'}</p>` : !net ? '<p class="dim">Online play needs the shared page this game is hosted on. Opened on its own like this, the game is for one screen.</p>'
       : `<p class="dim" id="hosthint">${hostHint()}</p>
-        <div class="row">Your name <input id="nick" size="14" maxlength="20" placeholder="shown to the others" value="${esc(nick)}"></div><div id="gamelist"></div>`}</div>
+        <div class="row">Your name <input id="nick" size="14" maxlength="20" placeholder="shown to the others" value="${esc(nick)}"></div><p class="warn" id="onlinefull"></p><div id="gamelist"></div>`}</div>
     ${credit()}</div></div>`;
   wireVisuals();
   savesShown = '';
@@ -2300,10 +2300,15 @@ function renderSetup(): void {
     const seed = Number((document.getElementById('seed') as HTMLInputElement).value) || 1;
     const playouts = Number((document.getElementById('strength') as HTMLSelectElement).value);
     if (net && kinds.includes('remote')) {
-      // With a seat for someone elsewhere, the game is hosted from this screen and begins in a lobby.
+      // With a seat for someone elsewhere, the game is online and begins in a lobby; there is room for only so many.
+      if (openGames() >= MAX_ONLINE) {
+        const full = document.getElementById('onlinefull');
+        if (full) full.textContent = `There are already ${MAX_ONLINE} online games on this page that are not finished. Finish one, or delete one of yours, before starting another.`;
+        return;
+      }
       aiOptions = { playouts, maxMs: playouts > 200 ? 3000 : 800 };
       const seats: Seat[] = players.map((p, i) => ({ hero: p.hero, kind: kinds[i] === 'remote' ? 'remote' : kinds[i] === 'ai' ? 'ai' : 'local', who: null, name: '' }));
-      return enterOnline(Session.host(net, hooks, { seats, seed, rounds: Number((document.getElementById('rounds') as HTMLSelectElement).value) }, nick));
+      return enterOnline(Session.host(net, hooks, { seats, seed, rounds: Number((document.getElementById('rounds') as HTMLSelectElement).value), ai: playouts }, nick));
     }
     startGame(players, Number((document.getElementById('seed') as HTMLInputElement).value) || 1, Number((document.getElementById('rounds') as HTMLSelectElement).value), Number((document.getElementById('strength') as HTMLSelectElement).value));
   };
@@ -2379,11 +2384,10 @@ function show(g: Game): void {
 
 // ---------------------------------------------------------------- playing online
 
-/** The hero whose cards this screen shows in an online game: a guest's own, or the host's if only one hero is played here. */
+/** The hero whose cards this screen shows in an online game: this player's own, if they play only one hero here. */
 function seatViewer(): void {
   if (!online || !game) return;
-  if (online.role === 'guest') { viewer = online.mySeat() >= 0 ? online.mySeat() : null; return; }
-  const here = online.info.seats.map((s, i) => (s.kind === 'local' ? i : -1)).filter((i) => i >= 0);
+  const here = online.mySeats();
   if (here.length === 1) viewer = here[0];
   else if (viewer !== null && !here.includes(viewer)) viewer = null;
 }
@@ -2425,6 +2429,8 @@ const hooks: Hooks = {
 /** Go into an online game: its lobby, or the game itself if it has begun. */
 function enterOnline(session: Session): void {
   online = session;
+  // The AI heroes play as strong as the game's creator chose, whichever page runs them.
+  if (session.info.ai) aiOptions = { playouts: session.info.ai, maxMs: session.info.ai > 200 ? 3000 : 800 };
   game = null;
   rejoin = null;
   try { localStorage.setItem(ONLINE, JSON.stringify({ id: session.info.id, role: session.role })); } catch { /* a reload will not find its way back by itself */ }
@@ -2432,7 +2438,7 @@ function enterOnline(session: Session): void {
   else render();
 }
 
-/** Leave the online game for the setup screen. A host may also remove the game for everyone. */
+/** Leave the online game for the setup screen; it goes on without this player. Its creator may also delete it for everyone. */
 function leaveOnline(remove = false, redraw = true): void {
   const was = online;
   online = null;
@@ -2450,12 +2456,18 @@ function listed(): GameInfo[] {
     const info = p.beacon?.host !== undefined ? p.beacon.info : undefined;
     if (info && info.host === p.key && (all.get(info.id)?.rev ?? -1) < info.rev) all.set(info.id, info);
   }
-  return [...all.values()].sort((a, b) => b.created - a.created).slice(0, 6);
+  // Every game not finished (there are only so many), and the newest finished ones.
+  const sorted = [...all.values()].sort((a, b) => b.created - a.created);
+  return [...sorted.filter((g) => g.status !== 'over'), ...sorted.filter((g) => g.status === 'over').slice(0, 4)];
 }
 
 const hostName = (g: GameInfo): string => g.seats.find((s) => s.kind === 'local')?.name ?? 'Someone';
 
-const hostHint = (): string => `${net!.mayHost() ? 'To host a game, set one or more heroes above to <b>Online player</b> and start. Anyone else who can open this page can then take those seats.' : 'When the owner of this page hosts a game, it appears here for you to join.'}${net!.live ? '' : ' This page cannot reach the other players right now, so games can only be watched.'}`;
+/** At most this many online games on the page that are not finished. */
+const MAX_ONLINE = 6;
+const openGames = (): number => games.filter((g) => g.status !== 'over').length;
+
+const hostHint = (): string => `${net!.mayHost() ? `To start an online game, set one or more heroes above to <b>Online player</b> and start. Anyone else who can open this page can then take those seats. A game goes on whoever comes and goes: anyone with a seat can come back to it at any time, and only you can delete it.${openGames() >= MAX_ONLINE ? ` There is room for ${MAX_ONLINE} unfinished online games, and there are that many now.` : ''}` : 'When someone starts an online game on this page, it appears here for you to join.'}${net!.live ? '' : ' This page cannot reach the other players right now, so games can only be watched.'}`;
 
 /** The games that can be joined, on the setup screen. Redrawn only when the list itself changes. */
 function drawGameList(): void {
@@ -2470,16 +2482,23 @@ function drawGameList(): void {
   });
   const hint = document.getElementById('hosthint');
   if (hint && hint.innerHTML !== hostHint()) hint.innerHTML = hostHint();
-  const here = new Set(net.peers().filter((p) => p.beacon?.host !== undefined && !(p.me && p.sameTab)).map((p) => p.beacon!.g));
+  // Who is in each game now (this tab aside).
+  const there = new Map<string, Set<string>>();
+  for (const p of net.peers()) if (p.beacon && !(p.me && p.sameTab)) { if (!there.has(p.beacon.g)) there.set(p.beacon.g, new Set()); there.get(p.beacon.g)!.add(p.key); }
+  const full = document.getElementById('onlinefull');
+  if (full && openGames() < MAX_ONLINE) full.textContent = '';
   const rows = listed().map((g) => {
     const own = g.host === net!.key;
-    const seat = g.seats.findIndex((s) => s.kind === 'remote' && s.who === net!.key);
+    const seat = g.seats.findIndex((s) => s.kind !== 'ai' && s.who === net!.key);
     const open = g.seats.map((s, i) => (s.kind === 'remote' && s.who === null ? i : -1)).filter((i) => i >= 0);
     const state = g.status === 'lobby' ? 'gathering players' : g.status === 'playing' ? 'in play' : 'finished';
-    const buttons = own
-      ? `<button class="primary" data-game="${g.id}" data-do="resume"${here.has(g.id) ? ' disabled title="Already being hosted from another tab or window"' : ''}>${g.status === 'lobby' ? 'Back to the lobby' : 'Resume hosting'}</button><button data-game="${g.id}" data-do="remove">Remove</button>`
-      : `${seat >= 0 ? `<button class="primary" data-game="${g.id}" data-do="join">Rejoin as ${esc(g.seats[seat].hero)}</button>` : ''}${g.status !== 'over' && seat < 0 && net!.live ? open.map((i) => `<button class="primary" data-game="${g.id}" data-do="join" data-seat="${i}">Join as ${esc(g.seats[i].hero)}</button>`).join('') : ''}${seat < 0 ? `<button data-game="${g.id}" data-do="join">Watch</button>` : ''}`;
-    return `<div class="gamerow"><div><b>${own ? 'Your game' : `${esc(hostName(g))}'s game`}</b> <span class="dim">· ${state}${own || here.has(g.id) ? '' : ' · host away'}</span><br><span class="dim">${g.seats.map((s) => `${esc(s.hero)} (${s.kind === 'ai' ? 'AI' : s.kind === 'remote' && s.who === null ? 'open' : esc(s.name)})`).join(', ')}</span></div><div class="bar">${buttons}</div></div>`;
+    const n = there.get(g.id)?.size ?? 0;
+    const who = n ? ` · ${n} there now` : g.status === 'over' ? '' : ' · nobody there right now';
+    const go = own || seat >= 0
+      ? `<button class="primary" data-game="${g.id}" data-do="join">${g.status === 'lobby' ? 'Back to the lobby' : g.status === 'over' ? 'Look at it' : seat >= 0 ? `Continue as ${esc(g.seats[seat].hero)}` : 'Open'}</button>`
+      : `${g.status !== 'over' && net!.live ? open.map((i) => `<button class="primary" data-game="${g.id}" data-do="join" data-seat="${i}">Join as ${esc(g.seats[i].hero)}</button>`).join('') : ''}<button data-game="${g.id}" data-do="join">Watch</button>`;
+    const buttons = `${go}${own ? `<button data-game="${g.id}" data-do="remove" title="Delete this game for everyone">Delete</button>` : ''}`;
+    return `<div class="gamerow"><div><b>${own ? 'Your game' : `${esc(hostName(g))}'s game`}</b> <span class="dim">· ${state}${who}</span><br><span class="dim">${g.seats.map((s) => `${esc(s.hero)} (${s.kind === 'ai' ? 'AI' : s.kind === 'remote' && s.who === null ? 'open' : esc(s.name)})`).join(', ')}</span></div><div class="bar">${buttons}</div></div>`;
   }).join('') || '<p class="dim">No online games at the moment.</p>';
   if (rows === listShown) return;
   listShown = rows;
@@ -2489,11 +2508,6 @@ function drawGameList(): void {
     const g = listed().find((x) => x.id === b.dataset.game);
     if (!g || !net) return;
     if (b.dataset.do === 'remove') { void net.removeGame(g.id).catch(() => {}); return; }
-    if (b.dataset.do === 'resume') {
-      b.setAttribute('disabled', '');
-      void Session.resume(net, hooks, g).then((s) => { s.setNick(nick); if (!online && !game) enterOnline(s); else s.leave(); });
-      return;
-    }
     const session = Session.join(net, hooks, g, nick);
     if (b.dataset.seat !== undefined) session.take(Number(b.dataset.seat), nick);
     enterOnline(session);
@@ -2607,7 +2621,8 @@ async function importSave(f: File): Promise<void> {
 /** Before an online game begins: who has which seat. */
 function renderLobby(): void {
   const s = online!;
-  const host = s.role === 'host';
+  // The lobby is the creator's: they seat the players and start the game.
+  const host = s.role === 'host' && s.isCreator();
   const here = s.present();
   const mySeat = s.mySeat();
   const rows = s.info.seats.map((seat, i) => {
@@ -2617,10 +2632,10 @@ function renderLobby(): void {
       : seat.kind === 'remote' && seat.who === null && net!.live ? `<button class="primary" data-take="${i}">Take this seat</button>` : i === mySeat ? '<button data-take="-1">Give it up</button>' : '';
     return `<div class="row"><span class="fig">${heroStanding(seat.hero, heroColor(seat.hero, i), 78)}</span><span class="seatname"><b>${esc(seat.hero)}</b><br>${who}</span>${act}</div>`;
   }).join('');
-  const trouble = host && s.saveTrouble ? '<p class="warn">This game cannot be saved to the shared page, so nobody else can see it. Only the page\'s owner, or someone they have let edit it, can host. Ask them to host, and join their game.</p>' : '';
-  app().innerHTML = `<div class="setup lobby"><h1>Online game</h1><p class="dim">${host ? 'Anyone else who can open this page will find this game under <b>Play online</b> and can take an open seat. Seats nobody has taken when you start are played by the AI.' : s.gone ? 'The host has closed this game.' : mySeat >= 0 ? 'You have a seat. The game begins when the host starts it.' : 'Take an open seat to play, or stay to watch.'}</p>
+  const trouble = host && s.saveTrouble ? '<p class="warn">This game cannot be saved to the shared page, so nobody else can see it. Only the page\'s owner, or someone they have let edit it, can start an online game. Ask them to start one, and join it.</p>' : '';
+  app().innerHTML = `<div class="setup lobby"><h1>Online game</h1><p class="dim">${host ? 'Anyone else who can open this page will find this game under <b>Play online</b> and can take an open seat. Seats nobody has taken when you start are played by the AI.' : s.gone ? 'The game\'s creator has deleted this game.' : mySeat >= 0 ? 'You have a seat. The game begins when its creator starts it.' : 'Take an open seat to play, or stay to watch.'}</p>
     ${trouble}${s.note ? `<p class="warn">${esc(s.note)}</p>` : ''}<div id="rows">${rows}</div>
-    <p>${host ? `<button class="primary" id="go"${trouble ? ' disabled' : ''}>Start the game</button> <button id="cancel">Cancel the game</button>` : '<button id="quit">Leave</button>'} <span class="dim">${esc(s.status())} · ${here.size} here</span></p></div>`;
+    <p>${host ? `<button class="primary" id="go"${trouble ? ' disabled' : ''}>Start the game</button> <button id="quit" title="Come back to the lobby later from Play online">Leave for now</button> <button id="cancel">Cancel the game</button>` : '<button id="quit">Leave</button>'} <span class="dim">${esc(s.status())} · ${here.size} here</span></p></div>`;
   app().querySelectorAll<HTMLSelectElement>('select[data-seat]').forEach((el) => (el.onchange = () => s.setSeat(Number(el.dataset.seat), el.value as Seat['kind'])));
   app().querySelectorAll<HTMLElement>('[data-take]').forEach((el) => (el.onclick = () => s.take(Number(el.dataset.take), nick)));
   const on = (id: string, fn: () => void) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
@@ -2643,12 +2658,14 @@ function twice(el: HTMLElement, fn: () => void): void {
 /** During an online game: how the connection stands, who is here, and the host's say over the seats. */
 function onlineBox(): string {
   const s = online!;
-  const host = s.role === 'host';
+  // The creator has the say over the seats, once their page keeps the game (a few seconds after they come back).
+  const host = s.role === 'host' && s.isCreator();
+  const mine = s.isCreator();
   const seats = host ? s.info.seats.map((seat, i) => `<div class="bar seatrow"><span>${esc(game!.state.players[i].name)}</span><select data-seat="${i}" title="Who plays this hero"><option value="remote"${seat.kind === 'remote' ? ' selected' : ''}>${seat.kind === 'remote' && seat.who ? esc(seat.name) : 'Open seat'}</option><option value="ai"${seat.kind === 'ai' ? ' selected' : ''}>AI</option><option value="local"${seat.kind === 'local' ? ' selected' : ''}>This screen</option></select></div>`).join('') : '';
   const body = `<div class="bar"><span class="chip${s.healthy() ? '' : ' bad'}">${esc(s.status())}</span><span class="dim">${s.present().size} here</span></div>
     ${s.note ? `<p class="warn">${esc(s.note)}</p>` : ''}${seats}
-    <div class="bar" style="margin-top:6px"><button id="quit">Leave</button>${host ? '<button id="endgame" title="Remove the game for everyone">End it for everyone</button>' : ''}</div>
-    ${host ? '<small class="dim">The game lives on this screen: while it is closed, the others wait. You can come back to it from the setup screen.</small>' : ''}`;
+    <div class="bar" style="margin-top:6px"><button id="quit" title="The game goes on without you; come back to it from Play online">Leave</button>${mine ? '<button id="endgame" title="Delete the game for everyone">Delete it for everyone</button>' : ''}</div>
+    <small class="dim">${mine ? 'The game goes on whoever comes and goes: anyone with a seat can leave and come back at any time, and it waits for whoever\'s turn it is. Only you can delete it.' : 'You can leave and come back to this game at any time, from Play online.'}</small>`;
   // What needs the player's attention: the connection, a note from the game, who sits where. When it changes while
   // the panel is folded, the panel opens again so the change is seen (G54).
   const attention = [s.healthy(), s.status(), s.note ?? '', s.info.seats.map((seat) => `${seat.kind}:${seat.who ?? ''}`).join(',')].join('|');
@@ -2661,11 +2678,11 @@ function onlineBox(): string {
 }
 /** What was last shown of the online game's state, to open its panel when that changes (G54). */
 let onlineSeen: string | null = null;
-/** The online game in one short line, for its folded heading: "Hosting · 2 here", "Guest · waiting for Krang". */
+/** The online game in one short line, for its folded heading: "Your game · 2 here", "Playing · waiting for Krang". */
 function onlineSummary(): string {
   const s = online!;
   if (!s.healthy() || s.note) return `<span class="bad">${esc(s.note || s.status())}</span>`;
-  const who = s.role === 'host' ? 'Hosting' : s.mySeat() >= 0 ? 'Guest' : 'Watching';
+  const who = s.isCreator() ? 'Your game' : s.mySeats().length ? 'Playing' : 'Watching';
   const st = game?.state;
   const now = st && st.phase !== 'gameOver' ? currentPlayerId(st) : null;
   const turn = now !== null && now !== undefined ? st!.players[now] : null;
@@ -2709,7 +2726,7 @@ void saves.attach((globalThis as { claude?: unknown }).claude);
 {
   const away = (): void => { keepGame(); void saves.flush(); };
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') away(); });
-  window.addEventListener('pagehide', away);
+  window.addEventListener('pagehide', () => { away(); online?.release(); });
 }
 
 // Find out whether there is anyone to play with. Until the answer comes, and if it is no, the game is as it always was.
@@ -2735,8 +2752,8 @@ function rejoinOnline(): void {
   if (!g) return;
   const role = rejoin.role;
   rejoin = null;
-  if (role === 'host' && g.host === net.key) void Session.resume(net, hooks, g).then((s) => { s.setNick(nick); if (!online && !game) enterOnline(s); else s.leave(); });
-  else enterOnline(Session.join(net, hooks, g, nick));
+  void role;
+  enterOnline(Session.join(net, hooks, g, nick));
 }
 
 // A game that was on screen when the page was last open is put back. Should that ever fail, it is not tried twice.

@@ -1,7 +1,17 @@
-// One page's part in an online game: the host's, or a guest's.
+// One page's part in an online game.
+//
+// A game belongs to nobody's screen. Its record (the setup, and every action taken, in order) lives in the shared
+// store, and the game goes on whoever comes and goes: with nobody there it simply waits, and anyone with a seat can
+// come back to it at any time. While people are in it, one of their pages keeps it: that page checks every action
+// against the rules, plays the AI heroes, and writes the record. Here that page's part is called the `host` role;
+// every other page is a `guest`. The role moves on its own: when the page keeping the game goes, another page that
+// may write to the store takes it up from the record, within seconds. Only one page at a time can hold it: it is a
+// lease on a document in the store, renewed every few seconds while the page is there. The player who created the
+// game takes the role back when they are there, so that their say over the seats (and the lobby) works as before;
+// they alone may delete the game.
 
 import { Game, RULES, createGame, currentPlayerId } from '../engine';
-import { CHUNK, MAX_SEND, canon, chain, cleanName, fit, newId, tailOf, type Beacon, type Entry, type GameInfo, type Net, type Seat, type Slice } from './protocol';
+import { CHUNK, MAX_SEND, canon, chain, cleanName, fit, newId, tailOf, type Beacon, type Claim, type Entry, type GameInfo, type Net, type Seat } from './protocol';
 
 export interface Hooks {
   /** Put this game on screen as it stands (a start, or a catch-up too long to play step by step). */
@@ -15,6 +25,12 @@ export interface Hooks {
 }
 
 const UNDO = canon({ type: 'undo' });
+/** How long the lease on keeping a game lasts, and how often it is renewed. */
+export const LEASE_MS = 10_000;
+const RENEW_MS = 3000;
+/** With nobody keeping the game, how long the game's creator waits before taking it up, and anyone else. */
+const CREATOR_WAIT = 1200;
+const OTHERS_WAIT = 4000;
 
 /** The game as it starts for these seats. Every page builds exactly this, so heroes are named for themselves. */
 export function freshGame(info: GameInfo): Game {
@@ -29,27 +45,39 @@ export function resolve(game: Game, line: string): Entry | null {
   return game.legal().find((a) => canon(a) === line) ?? null;
 }
 
-function run(game: Game, entry: Entry): void {
-  if (entry.type === 'undo') game.undo();
-  else game.act(entry);
-}
-
 export class Session {
   game: Game | null = null;
   /** The lines played on `game`, in order. */
   log: string[] = [];
-  /** Set when the game was removed by its host. */
+  /** Set when the game was deleted by its creator. */
   gone = false;
   /** A short note for the player when something went wrong. */
   note = '';
   private stops: Array<() => void> = [];
+  private common: Array<() => void> = [];
   private closed = false;
   private pumping = false;
   private wait: (fn: () => void, ms: number) => void;
   private now: () => number;
 
-  // The host's side.
+  // Keeping the game: the lease.
+  /** Who holds the lease, as the store last said. */
+  private claim: Claim | null = null;
   private epoch = 0;
+  /** Until when, by this page's clock, its lease surely holds. */
+  private leaseUntil = 0;
+  private lastRenew = 0;
+  private renewing = false;
+  private claiming = false;
+  private yielding = false;
+  /** Since when nobody has been keeping the game, as this page sees it (0: someone is). */
+  private noRefSince = 0;
+  /** The record as the store holds it, and whether the store has answered yet. */
+  private stored: string[] = [];
+  private logHeard = false;
+  private sawMine = false;
+
+  // The host's side.
   private hash = 0;
   private inbox: { at: number; line: string; key: string }[] = [];
   private seen = new Map<string, number>();
@@ -63,10 +91,10 @@ export class Session {
   saveTrouble = false;
 
   // A guest's side.
-  /** What the host has recorded, as far as it has reached this page. */
+  /** What the page keeping the game has recorded, as far as it has reached this page. */
   private confirmed: string[] = [];
   private hashes: number[] = [0];
-  /** How many of `log`'s lines the host has recorded; the rest are this player's own, on their way. */
+  /** How many of `log`'s lines have been recorded; the rest are this player's own, on their way. */
   private acked = 0;
   private qid = '';
   private want: number | undefined;
@@ -79,6 +107,8 @@ export class Session {
   private asks = 0;
   private progress = 0;
   private pendingSince = 0;
+  /** The creator, caught up, asks for the game back: the length of the record they hold. */
+  private bid: number | undefined;
 
   private constructor(private net: Net, private hooks: Hooks, public info: GameInfo, public role: 'host' | 'guest') {
     this.wait = hooks.wait ?? ((fn, ms) => { setTimeout(fn, ms); });
@@ -87,81 +117,132 @@ export class Session {
 
   // ---------------------------------------------------------------- starting
 
-  /** Open a lobby for a new game. */
-  static host(net: Net, hooks: Hooks, setup: { seats: Seat[]; seed: number; rounds: number }, nick = ''): Session {
+  /** Open a lobby for a new game, created by this player. */
+  static host(net: Net, hooks: Hooks, setup: { seats: Seat[]; seed: number; rounds: number; ai?: number }, nick = ''): Session {
     const seats = setup.seats.map((s) => ({ ...s, who: s.kind === 'local' ? net.key : null, name: s.kind === 'local' ? cleanName(nick, 'Host') : s.hero }));
-    const s = new Session(net, hooks, { v: 1, id: newId(), host: net.key, created: Date.now(), rev: 0, seed: setup.seed, rounds: setup.rounds, rules: RULES, status: 'lobby', seats }, 'host');
+    const s = new Session(net, hooks, { v: 1, id: newId(), host: net.key, created: Date.now(), rev: 0, seed: setup.seed, rounds: setup.rounds, rules: RULES, status: 'lobby', seats, ...(setup.ai ? { ai: setup.ai } : {}) }, 'host');
     s.nick = nick;
-    s.beginHost();
+    s.logHeard = true;
+    s.watchCommon();
+    s.becomeHost(Date.now());
+    void s.renew();
     s.save();
+    s.tick();
     return s;
   }
 
-  /** Take up hosting a game this player hosted before, from its saved record. */
-  static async resume(net: Net, hooks: Hooks, info: GameInfo): Promise<Session> {
-    const s = new Session(net, hooks, structuredClone(info), 'host');
-    if (info.status !== 'lobby') {
-      const lines = await net.readLog(info.id);
-      s.game = freshGame(info);
-      for (const line of lines) {
-        const entry = resolve(s.game, line);
-        // A line the rules refuse ends the usable record; the game goes on from the line before.
-        if (!entry) break;
-        run(s.game, entry);
-        s.log.push(line);
-        s.hash = chain(s.hash, line);
-      }
-      const last = Math.floor(Math.max(0, s.log.length - 1) / CHUNK);
-      s.dirty.add(last).add(last + 1);
-    }
-    s.beginHost();
-    s.save();
-    return s;
-  }
-
-  /** Enter someone else's game, to play in it or to watch. */
+  /** Go into a game: to play in it, to watch it, or (whoever is there) to keep it going. */
   static join(net: Net, hooks: Hooks, info: GameInfo, nick = ''): Session {
     const s = new Session(net, hooks, structuredClone(info), 'guest');
     s.nick = nick;
     s.progress = s.now();
-    s.stops.push(net.onPeers(() => s.heardHost()));
-    s.stops.push(net.onSlice((slice, from) => { if (slice.g === s.info.id && (from === null || from === s.info.host)) s.ingest(slice.at, slice.e); }));
-    s.stops.push(net.watchLog(info.id, (all) => { if (!s.hold) s.ingest(0, all); }));
-    s.stops.push(net.watchGames((games) => {
-      const mine = games.find((g) => g.id === s.info.id);
-      if (mine) s.newInfo(mine);
-      else if (!s.hostHere() && s.sawList) { s.gone = true; s.notify(); }
-      s.sawList = true;
-    }));
+    s.noRefSince = s.now();
     if (info.status !== 'lobby') s.game = freshGame(info);
-    s.tell();
+    s.watchCommon();
+    s.becomeGuest(true);
     s.tick();
     // Whatever is already known of the game is taken up once the caller has the session in hand.
     s.wait(() => s.heardHost(), 0);
     return s;
   }
-  private sawList = false;
 
-  private beginHost(): void {
-    this.epoch = Date.now();
+  /** What every page follows whatever its part: the game's description, and who keeps the game. */
+  private watchCommon(): void {
+    this.common.push(this.net.watchGames((games) => {
+      const mine = games.find((g) => g.id === this.info.id);
+      if (mine) { this.sawMine = true; this.newInfo(mine); }
+      else if (this.sawMine && !this.gone) { this.gone = true; this.notify(); }
+    }));
+    this.common.push(this.net.watchClaim(this.info.id, (c) => {
+      this.claim = c;
+      // Someone took the game up after this page did: the lease was theirs to take, so it is theirs.
+      if (this.role === 'host' && c && c.e > this.epoch && !(c.k === this.net.key && c.e === this.epoch)) {
+        if (c.k === this.net.key) this.note = 'This game is now open in another tab or window of yours, which keeps it.';
+        this.becomeGuest();
+      }
+      this.notify();
+    }));
+  }
+
+  private unsubscribe(): void {
+    this.stops.forEach((stop) => stop());
+    this.stops = [];
+  }
+
+  /** Take up keeping the game, from the record as this page holds it. */
+  private becomeHost(epoch: number): void {
+    this.unsubscribe();
+    this.role = 'host';
+    this.epoch = epoch;
+    this.leaseUntil = this.now() + LEASE_MS - 1500;
+    this.lastRenew = this.now();
+    this.noRefSince = 0;
+    this.hash = this.log.reduce((h, line) => chain(h, line), 0);
+    // Whatever the store does not have yet is written.
+    this.dirty.clear();
+    const from = Math.min(this.stored.length, this.log.length);
+    for (let i = Math.floor(from / CHUNK); i * CHUNK < this.log.length; i++) this.dirty.add(i);
+    this.inbox = [];
+    this.seen.clear();
+    this.sent.clear();
+    this.qid = '';
+    this.want = undefined;
+    this.need = undefined;
+    this.bid = undefined;
     this.stops.push(this.net.onPeers(() => this.heardGuests()));
     this.tell();
-    this.flush();
+    void this.flush();
     this.heardGuests();
+    this.notify();
+  }
+
+  /** Play on as one of the players, the game kept by another page (or by nobody yet). */
+  private becomeGuest(first = false): void {
+    this.unsubscribe();
+    this.role = 'guest';
+    this.dirty.clear();
+    this.inbox = [];
+    this.confirmed = this.log.slice();
+    this.hashes = [0];
+    for (const line of this.confirmed) this.hashes.push(chain(this.hashes[this.hashes.length - 1], line));
+    this.acked = this.log.length;
+    this.hostN = this.log.length;
+    this.hostEpoch = undefined;
+    this.syncing = false;
+    this.hold = false;
+    this.need = undefined;
+    this.pendingSince = this.now();
+    if (!first) this.noRefSince = this.now();
+    this.stops.push(this.net.onPeers(() => this.heardHost()));
+    this.stops.push(this.net.onSlice((slice, from) => { if (slice.g === this.info.id && (from === null || from === this.referee()?.key)) this.ingest(slice.at, slice.e); }));
+    this.stops.push(this.net.watchLog(this.info.id, (all) => {
+      this.stored = all;
+      this.logHeard = true;
+      if (this.role === 'guest' && !this.hold) this.ingest(0, all);
+    }));
+    this.tell();
+    this.notify();
   }
 
   // ---------------------------------------------------------------- shared
 
-  /** Who decides for this hero from where this page sits: this screen, the host's AI, or someone elsewhere. */
+  isCreator(): boolean { return this.info.host === this.net.key; }
+
+  /** Who decides for this hero from where this page sits: this screen, an AI run here, or someone elsewhere. */
   control(pid: number): 'local' | 'ai' | 'remote' {
     const seat = this.info.seats[pid];
-    if (this.role === 'host') return seat.kind;
-    return seat.kind === 'remote' && seat.who === this.net.key ? 'local' : 'remote';
+    if (seat.kind === 'ai') return this.role === 'host' ? 'ai' : 'remote';
+    return seat.who !== null && seat.who === this.net.key ? 'local' : 'remote';
   }
 
-  /** The seat this player holds as a guest, or -1. */
+  /** The seats this player plays. */
+  mySeats(): number[] {
+    return this.info.seats.map((s, i) => (s.kind !== 'ai' && s.who !== null && s.who === this.net.key ? i : -1)).filter((i) => i >= 0);
+  }
+
+  /** The seat this player holds as an online player, or -1. */
   mySeat(): number {
-    return this.role === 'guest' ? this.info.seats.findIndex((s) => s.kind === 'remote' && s.who === this.net.key) : -1;
+    return this.info.seats.findIndex((s) => s.kind === 'remote' && s.who === this.net.key);
   }
 
   /** The keys of the players who have this game open now. */
@@ -169,14 +250,30 @@ export class Session {
     return new Set(this.net.peers().filter((p) => p.beacon?.g === this.info.id).map((p) => p.key));
   }
 
+  /** The page keeping the game now, as far as this page can tell: the one holding the lease, if it is here. */
+  private referee() {
+    const keeping = this.net.peers().filter((p) => p.beacon?.g === this.info.id && p.beacon.host !== undefined && !(p.me && p.sameTab));
+    if (this.claim) return keeping.find((p) => p.key === this.claim!.k && p.beacon!.host === this.claim!.e) ?? null;
+    // A store that says nothing (an older game, or none at all): whoever says they keep it, the newest first.
+    return keeping.sort((a, b) => b.beacon!.host! - a.beacon!.host!)[0] ?? null;
+  }
+
+  /** Whether someone is keeping the game: this page, or another that is here. */
   hostHere(): boolean {
-    return this.role === 'host' || this.net.peers().some((p) => p.key === this.info.host && p.beacon?.g === this.info.id && p.beacon.host !== undefined && !(p.me && p.sameTab));
+    return this.role === 'host' || !!this.referee();
+  }
+
+  /** Whether this page could take up keeping the game now. */
+  private mayKeep(): boolean {
+    if (this.closed || this.gone || !this.net.mayHost() || this.info.status === 'over') return false;
+    if (this.info.status === 'lobby' && !this.isCreator()) return false;
+    return this.logHeard && !this.syncing && !this.pumping && this.acked === this.confirmed.length;
   }
 
   /** Whether this page may take an action for its player right now, as far as the connection goes. */
   mayAct(): boolean {
     if (this.closed || this.gone) return false;
-    if (this.role === 'host') return true;
+    if (this.role === 'host') return this.now() <= this.leaseUntil;
     const pending = this.log.slice(this.acked);
     return !this.syncing && !this.pumping && this.confirmed.length <= this.log.length && this.hostHere()
       && pending.length < 30 && pending.reduce((n, l) => n + l.length + 3, 0) < MAX_SEND - 400;
@@ -190,12 +287,16 @@ export class Session {
 
   /** How things stand, in a few words for the player. */
   status(): string {
-    if (this.gone) return 'The host has closed this game';
-    if (this.role === 'host') return this.saveTrouble ? 'Hosting — the record cannot be saved right now' : 'Hosting';
+    if (this.gone) return 'The game\'s creator has deleted this game';
+    if (this.role === 'host') return this.saveTrouble ? 'Online — the game cannot be saved right now' : 'Online';
     if (!this.net.live) return 'Watching — this page cannot reach the other players';
-    if (!this.hostHere()) return 'The host is away — the game waits for them';
+    if (!this.hostHere()) {
+      if (this.info.status === 'lobby') return this.isCreator() ? 'Opening the lobby…' : 'The game\'s creator is away — the lobby waits for them';
+      if (this.info.status === 'over') return 'Finished';
+      return this.net.mayHost() ? 'Connecting…' : 'Waiting for a player who can save the game';
+    }
     if (this.syncing || this.hostN > this.confirmed.length + 12) return 'Catching up…';
-    return this.mySeat() >= 0 ? 'Online' : 'Watching';
+    return this.mySeats().length ? 'Online' : 'Watching';
   }
 
   /** The player took this action (or took one back) on the game on screen. */
@@ -213,19 +314,133 @@ export class Session {
     this.tell();
   }
 
-  /** Stop taking part. A host's game stays on record and can be resumed. */
-  leave(): void {
+  /** Stop taking part. The game stays, and goes on with whoever is there; a page keeping it hands it on. */
+  leave(release = true): void {
+    if (this.closed) return;
+    const keeping = this.role === 'host';
     this.closed = true;
-    this.stops.forEach((stop) => stop());
-    this.stops = [];
+    this.unsubscribe();
+    this.common.forEach((stop) => stop());
+    this.common = [];
     this.net.beacon(null);
+    // What is not saved yet is written, then the lease is let go at once, so that someone else takes the game up soon.
+    if (keeping && release) void this.writeAll().then(() => this.net.claim(this.info.id, 1000, this.epoch)).catch(() => {});
+  }
+
+  /** The page is going away (closed or reloaded): save what is not saved yet and let the lease go at once, so that
+   * someone else takes the game up within seconds. Should the page come back after all, it renews the lease if it can. */
+  release(): void {
+    if (this.closed || this.role !== 'host') return;
+    this.leaseUntil = 0;
+    void this.writeAll().then(() => this.net.claim(this.info.id, 1000, this.epoch)).catch(() => {});
+  }
+
+  // ---------------------------------------------------------------- keeping the game
+
+  /** Now and then: renew the lease, hand the game to its creator, take it up when nobody keeps it, and the guest's chores. */
+  private tick(): void {
+    if (this.closed) return;
+    const now = this.now();
+    if (this.role === 'host') {
+      if (now - this.lastRenew >= RENEW_MS) void this.renew();
+      if (!this.isCreator() && this.creatorAsks()) void this.handBack();
+    } else {
+      const ref = this.referee();
+      if (ref) {
+        this.noRefSince = 0;
+        if (this.hostN > this.confirmed.length && now - this.progress > 1500) { this.need = this.confirmed.length; this.asks++; this.progress = now; this.tell(); }
+        if (this.log.length > this.acked && !this.syncing && now - this.pendingSince > 8000) {
+          this.note = 'Your last move did not reach the game. Please make it again.';
+          this.rebuild();
+        }
+        // The creator, caught up, asks for the game back.
+        const bid = this.isCreator() && this.net.mayHost() && !this.syncing && !this.pumping && this.confirmed.length >= this.hostN && this.acked === this.log.length && this.log.length === this.confirmed.length ? this.log.length : undefined;
+        if (bid !== this.bid) { this.bid = bid; this.tell(); }
+      } else {
+        this.pendingSince = now;
+        if (!this.noRefSince) this.noRefSince = now;
+        if (this.bid !== undefined) { this.bid = undefined; this.tell(); }
+        // What the page that kept the game had not saved, and had not sent here, is gone with it: the store's record stands.
+        if (now - this.noRefSince > 2500 && (this.syncing || this.hold || this.hostN > this.confirmed.length || this.need !== undefined)) {
+          this.hold = false;
+          this.need = undefined;
+          if (this.syncing) this.ingest(0, this.stored);
+          this.hostN = this.confirmed.length;
+          this.settle();
+        }
+        const wait = this.isCreator() ? CREATOR_WAIT : OTHERS_WAIT;
+        if (now - this.noRefSince >= wait && this.mayKeep()) void this.takeOver();
+      }
+    }
+    this.wait(() => this.tick(), 1000);
+  }
+
+  private async takeOver(): Promise<void> {
+    if (this.claiming) return;
+    this.claiming = true;
+    const epoch = Math.max(this.now(), (this.claim?.e ?? 0) + 1);
+    let ok = false;
+    try { ok = await this.net.claim(this.info.id, LEASE_MS, epoch); } catch { ok = false; }
+    this.claiming = false;
+    if (this.closed || this.role === 'host') return;
+    if (!ok) { this.noRefSince = this.now(); return; }
+    // Something arrived while the lease was being taken: let it go again, and look once more.
+    if (this.referee() || !this.mayKeep()) { void this.net.claim(this.info.id, 1000, epoch).catch(() => {}); this.noRefSince = this.now(); return; }
+    this.claim = { k: this.net.key, e: epoch };
+    this.becomeHost(epoch);
+  }
+
+  /** Renew the lease. Lost to someone else: play on as a guest. */
+  private async renew(): Promise<void> {
+    if (this.renewing || this.closed || this.role !== 'host') return;
+    this.renewing = true;
+    const at = this.now();
+    this.lastRenew = at;
+    let ok: boolean | null;
+    try { ok = await this.net.claim(this.info.id, LEASE_MS, this.epoch); } catch { ok = null; }
+    this.renewing = false;
+    if (this.closed || this.role !== 'host') return;
+    if (ok === true) {
+      const lapsed = this.now() > this.leaseUntil;
+      this.leaseUntil = at + LEASE_MS - 1500;
+      if (lapsed) { this.pump(); this.notify(); }
+    } else if (ok === false) {
+      this.becomeGuest();
+    }
+    // The store did not answer: the lease still holds until it runs out, and then this page stops taking actions.
+  }
+
+  /** Whether the game's creator is here, caught up, and asking for the game back. */
+  private creatorAsks(): boolean {
+    return this.net.peers().some((p) => p.key === this.info.host && p.beacon?.g === this.info.id && p.beacon.bid === this.log.length && !(p.me && p.sameTab));
+  }
+
+  private async handBack(): Promise<void> {
+    if (this.yielding) return;
+    this.yielding = true;
+    await this.writeAll();
+    this.yielding = false;
+    if (this.closed || this.role !== 'host' || !this.creatorAsks()) return;
+    void this.net.claim(this.info.id, 1000, this.epoch).catch(() => {});
+    this.becomeGuest();
+  }
+
+  /** Write whatever is not saved yet, whatever happens to this page meanwhile. */
+  private async writeAll(): Promise<void> {
+    const parts = [...this.dirty].sort((a, b) => a - b);
+    const lines = this.log.slice();
+    this.dirty.clear();
+    for (const i of parts) {
+      try { await this.net.saveChunk(this.info.id, i, lines.slice(i * CHUNK, (i + 1) * CHUNK)); } catch { /* the next page to keep the game writes it from its own copy */ }
+    }
+    if (this.unsaved) await this.net.saveGame(structuredClone(this.info)).catch(() => {});
   }
 
   // ---------------------------------------------------------------- the host
 
-  /** Lobby over: seats nobody took go to the AI, and the game begins. */
+  /** Lobby over: seats nobody took go to the AI, and the game begins. The creator's to do. */
   start(): void {
-    if (this.role !== 'host' || this.info.status !== 'lobby') return;
+    if (this.role !== 'host' || !this.isCreator() || this.info.status !== 'lobby') return;
     this.info.seats.forEach((s) => { if (s.kind === 'remote' && s.who === null) s.kind = 'ai'; });
     this.info.status = 'playing';
     this.game = freshGame(this.info);
@@ -233,16 +448,16 @@ export class Session {
     this.hooks.load(this.game);
   }
 
-  /** Hand a seat to the AI, to this screen, or open it for someone to join. */
+  /** Hand a seat to the AI, to the creator's screen, or open it for someone to join. The creator's to do. */
   setSeat(i: number, kind: Seat['kind']): void {
     const seat = this.info.seats[i];
-    if (this.role !== 'host' || !seat) return;
+    if (this.role !== 'host' || !this.isCreator() || !seat) return;
     Object.assign(seat, { kind, who: kind === 'local' ? this.net.key : null, name: kind === 'local' ? cleanName(this.nick, 'Host') : seat.hero });
     this.save();
     this.notify();
   }
 
-  /** Resolves once everything played so far has been saved, or after `ms` if that does not come. For a host about to leave. */
+  /** Resolves once everything played so far has been saved, or after `ms` if that does not come. For a page about to go. */
   settled(ms = 2500): Promise<void> {
     const until = this.now() + ms;
     return new Promise((done) => {
@@ -254,20 +469,19 @@ export class Session {
     });
   }
 
-  /** Remove the game and its record for everyone. */
+  /** Delete the game and its record for everyone. The creator's to do. */
   async end(): Promise<void> {
-    if (this.role !== 'host') return;
-    this.leave();
+    if (!this.isCreator()) return;
+    this.leave(false);
     await this.net.removeGame(this.info.id).catch(() => {});
   }
 
   private heardGuests(): void {
-    if (this.closed) return;
+    if (this.closed || this.role !== 'host') return;
     let seats = false;
     for (const p of this.net.peers()) {
       const b = p.beacon;
       if (!b || b.g !== this.info.id || (p.me && p.sameTab)) continue;
-      if (p.me && b.host !== undefined && b.host > this.epoch) this.note = 'This game is now being hosted from another tab or window of yours.';
       if (b.want !== undefined && this.seatRequest(p.key, b.want, b.nick)) seats = true;
       if (b.q) {
         const mark = `${p.key}:${b.q.id}`;
@@ -306,14 +520,16 @@ export class Session {
     return true;
   }
 
-  /** Take the next waiting action from a guest, if it is theirs to take and the rules allow it. */
+  /** Take the next waiting action from a player, if it is theirs to take and the rules allow it. */
   private pump(): void {
     if (this.role === 'guest') return this.pumpGuest();
+    // A lease that may have run out (a page asleep in the background) takes nothing until it is renewed.
+    if (this.now() > this.leaseUntil) { void this.renew(); return; }
     while (!this.pumping && this.game && this.inbox.length) {
       const next = this.inbox.shift()!;
       const pid = currentPlayerId(this.game.state);
       const seat = pid === null ? null : this.info.seats[pid];
-      if (next.at !== this.log.length || !seat || seat.kind !== 'remote' || seat.who !== next.key) continue;
+      if (next.at !== this.log.length || !seat || seat.kind === 'ai' || seat.who !== next.key) continue;
       const entry = resolve(this.game, next.line);
       if (!entry) continue;
       this.pumping = true;
@@ -324,19 +540,21 @@ export class Session {
     }
   }
 
-  /** A line has been played on the host's game: keep it, and let everyone know. */
+  /** A line has been played on the game kept here: keep it, and let everyone know. */
   private record(line: string): void {
     this.hash = chain(this.hash, line);
     this.dirty.add(Math.floor((this.log.length - 1) / CHUNK));
     if (this.game?.state.phase === 'gameOver' && this.info.status !== 'over') { this.info.status = 'over'; this.save(); }
     this.tell();
-    this.flush();
+    void this.flush();
   }
 
   private async flush(): Promise<void> {
     if (this.flushing || this.closed) return;
     this.flushing = true;
-    while (this.dirty.size && !this.closed) {
+    while (this.dirty.size && !this.closed && this.role === 'host') {
+      // Never write over a record someone else now keeps.
+      if (this.now() > this.leaseUntil) { await this.renew(); if (this.role !== 'host' || this.now() > this.leaseUntil) break; }
       const i = Math.min(...this.dirty);
       this.dirty.delete(i);
       try {
@@ -348,10 +566,10 @@ export class Session {
         await new Promise<void>((done) => this.wait(done, 700));
       } catch {
         this.writing = false;
-        this.dirty.add(i);
+        if (this.role === 'host') this.dirty.add(i);
         if (!this.saveTrouble) { this.saveTrouble = true; this.notify(); }
         this.flushing = false;
-        this.wait(() => this.flush(), 4000);
+        this.wait(() => { void this.flush(); }, 4000);
         return;
       }
     }
@@ -380,7 +598,7 @@ export class Session {
 
   // ---------------------------------------------------------------- a guest
 
-  /** Ask for a seat (-1: give mine up). The host answers by changing the game's description. */
+  /** Ask for a seat (-1: give mine up). The page keeping the game answers by changing the game's description. */
   take(seat: number, nick = this.nick): void {
     this.want = seat;
     this.nick = nick;
@@ -401,17 +619,17 @@ export class Session {
   }
 
   private heardHost(): void {
-    if (this.closed) return;
-    const host = this.net.peers().find((p) => p.key === this.info.host && p.beacon?.g === this.info.id && p.beacon.host !== undefined && !(p.me && p.sameTab));
-    const b = host?.beacon;
+    if (this.closed || this.role !== 'guest') return;
+    const b = this.referee()?.beacon;
     if (b) {
       this.gone = false;
+      this.noRefSince = 0;
       if (b.info) this.newInfo(b.info);
       if (b.n !== undefined && b.h !== undefined) {
         if (b.tail) this.ingest(b.tail.at, b.tail.e);
         this.hostN = b.n;
-        // The host's record is the record. If this page's copy differs anywhere, it starts over from the host's.
-        // A host that has just come back may hold less than it had told everyone before it left.
+        // The kept record is the record. If this page's copy differs anywhere, it starts over from the kept one.
+        // A page that has just taken the game up may hold less than the one before it had told everyone.
         const back = b.host !== this.hostEpoch;
         this.hostEpoch = b.host;
         if (back && b.n < this.confirmed.length) this.resync();
@@ -427,11 +645,15 @@ export class Session {
 
   /** Lines of the record have arrived, starting at line `at`. */
   private ingest(at: number, lines: string[]): void {
-    if (this.closed || at > this.confirmed.length) return;
+    if (this.closed || this.role !== 'guest' || at > this.confirmed.length) return;
     for (let i = 0; i < lines.length; i++) {
       const j = at + i;
       if (j < this.confirmed.length) {
-        if (this.confirmed[j] !== lines[i]) return this.resync();
+        if (this.confirmed[j] !== lines[i]) {
+          // The store lags behind the page keeping the game; only that page's word starts this copy over.
+          if (!this.referee()) continue;
+          return this.resync();
+        }
       } else {
         this.confirmed.push(lines[i]);
         this.hashes.push(chain(this.hashes[j], lines[i]));
@@ -443,7 +665,7 @@ export class Session {
     this.settle();
   }
 
-  /** This page's copy of the record cannot be right: drop it and take the host's again from the first line. */
+  /** This page's copy of the record cannot be right: drop it and take the kept one again from the first line. */
   private resync(): void {
     this.confirmed = [];
     this.hashes = [0];
@@ -454,16 +676,16 @@ export class Session {
     this.tell();
   }
 
-  /** Square the game on screen with what the host has recorded. */
+  /** Square the game on screen with what has been recorded. */
   private settle(): void {
-    if (!this.game || this.closed) return;
+    if (!this.game || this.closed || this.role !== 'guest') return;
     if (this.syncing) {
       if (this.confirmed.length < this.hostN || this.hold) return;
       this.syncing = false;
       return this.rebuild();
     }
     while (this.acked < Math.min(this.log.length, this.confirmed.length)) {
-      // The host recorded something other than what this player did: the host's version stands.
+      // The record has something other than what this player did: the record stands.
       if (this.log[this.acked] !== this.confirmed[this.acked]) return this.rebuild();
       this.acked++;
       this.pendingSince = this.now();
@@ -476,7 +698,7 @@ export class Session {
     this.notify();
   }
 
-  /** Start the game on screen again from the first line of the host's record. */
+  /** Start the game on screen again from the first line of the record. */
   private rebuild(): void {
     this.game = freshGame(this.info);
     this.log = [];
@@ -495,8 +717,13 @@ export class Session {
     while (this.log.length < upTo) {
       const line = this.confirmed[this.log.length];
       const entry = resolve(this.game!, line);
-      if (!entry) { this.resync(); return false; }
-      run(this.game!, entry);
+      if (!entry) {
+        // A line the rules refuse ends the usable record, when nobody keeps the game to say otherwise.
+        if (!this.referee()) { this.confirmed.length = this.log.length; this.hashes.length = this.log.length + 1; return true; }
+        this.resync();
+        return false;
+      }
+      if (entry.type === 'undo') this.game!.undo(); else this.game!.act(entry);
       this.log.push(line);
       this.acked++;
     }
@@ -511,10 +738,14 @@ export class Session {
     if (behind > 12) {
       if (!this.quiet(this.confirmed.length - 3)) return;
       this.hooks.load(this.game);
+      if (this.confirmed.length <= this.log.length) return;
     }
     const line = this.confirmed[this.log.length];
     const entry = resolve(this.game, line);
-    if (!entry) return this.resync();
+    if (!entry) {
+      if (!this.referee()) { this.confirmed.length = this.log.length; this.hashes.length = this.log.length + 1; return; }
+      return this.resync();
+    }
     this.pumping = true;
     const ms = this.hooks.apply(entry);
     this.log.push(line);
@@ -522,27 +753,11 @@ export class Session {
     this.wait(() => { this.pumping = false; this.pumpGuest(); this.notify(); }, Math.min(ms, behind > 1 ? 160 : 500));
   }
 
-  /** Now and then: ask for missing lines that did not come, and give up on actions the host never took. */
-  private tick(): void {
-    if (this.closed) return;
-    const now = this.now();
-    if (this.hostHere()) {
-      if (this.hostN > this.confirmed.length && now - this.progress > 1500) { this.need = this.confirmed.length; this.asks++; this.progress = now; this.tell(); }
-      if (this.log.length > this.acked && !this.syncing && now - this.pendingSince > 8000) {
-        this.note = 'Your last move did not reach the host. Please make it again.';
-        this.rebuild();
-      }
-    } else {
-      this.pendingSince = now;
-    }
-    this.wait(() => this.tick(), 1000);
-  }
-
   /** Tell the screen that something it shows has changed, and only then: the others' pages chatter constantly. */
   private shown = '';
   private notify(): void {
     if (this.closed) return;
-    const sig = [this.info.rev, this.info.status, this.saveTrouble, this.gone, this.note, this.status(), this.mayAct(), [...this.present()].sort().join(' ')].join('|');
+    const sig = [this.role, this.info.rev, this.info.status, this.saveTrouble, this.gone, this.note, this.status(), this.mayAct(), [...this.present()].sort().join(' ')].join('|');
     if (sig === this.shown) return;
     this.shown = sig;
     this.hooks.changed();
@@ -560,6 +775,7 @@ export class Session {
       if (this.want !== undefined) b.want = this.want;
       if (this.log.length > this.acked) b.q = { id: this.qid, at: this.acked, e: this.log.slice(this.acked) };
       if (this.need !== undefined) { b.need = this.need; b.ask = this.asks; }
+      if (this.bid !== undefined) b.bid = this.bid;
     }
     this.net.beacon(b);
   }

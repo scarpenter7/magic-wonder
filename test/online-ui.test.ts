@@ -32,7 +32,7 @@ describe('online play on screen', () => {
     (globalThis as { claude?: unknown }).claude = hub.viewer({ id: 'u_owner', level: 'admin' });
     await import('../src/ui/main');
     await vi.advanceTimersByTimeAsync(50);
-    expect(text()).toContain('To host a game');
+    expect(text()).toContain('To start an online game');
     // Two heroes: this screen's, and one for someone elsewhere.
     choose(document.querySelector('[data-row="1"] .ctl'), 'remote');
     choose(document.getElementById('rounds'), '2');
@@ -85,7 +85,7 @@ describe('online play on screen', () => {
     expect(document.querySelector('#again')).not.toBeNull();
     expect(guest.game!.state.phase).toBe('gameOver');
     expect(hub.errors).toEqual([]);
-    // Finishing as the host removes the game for everyone.
+    // Finishing as its creator removes the game for everyone.
     click(document.getElementById('again'));
     await vi.advanceTimersByTimeAsync(500);
     expect([...hub.docs.keys()]).toEqual([]);
@@ -105,7 +105,7 @@ describe('online play on screen', () => {
     await import('../src/ui/main');
     await vi.advanceTimersByTimeAsync(200);
     expect(text()).toContain("Sam's game");
-    expect(text()).toContain('When the owner of this page hosts a game');
+    expect(text()).toContain('When someone starts an online game on this page');
     expect(document.querySelector('option[value="remote"]')).toBeNull();
     click([...document.querySelectorAll('button')].find((b) => b.textContent === 'Join as Wolfhawk'));
     await vi.advanceTimersByTimeAsync(200);
@@ -138,16 +138,39 @@ describe('online play on screen', () => {
     click(document.querySelector('[data-act]'));
     await vi.advanceTimersByTimeAsync(600);
     expect(host.log.length).toBe(before + 1);
-    // The host leaves: the guest is told, and cannot act until they are back.
+    // The only page that can save the game leaves: this guest, who cannot, is told, and waits until someone who can is back.
     host.leave();
     hub.close(hostPage);
-    await vi.advanceTimersByTimeAsync(600);
-    expect(document.querySelector('.onlinegame')!.textContent).toContain('The host is away');
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(document.querySelector('.onlinegame')!.textContent).toContain('Waiting for a player who can save the game');
     expect(document.querySelectorAll('[data-act], [data-move], [data-explore]').length).toBe(0);
     click(document.getElementById('quit'));
-    expect(text()).toContain('Rejoin as Wolfhawk');
-    expect(text()).toContain('host away');
+    expect(text()).toContain('Continue as Wolfhawk');
+    expect(text()).toContain('nobody there right now');
     expect(waited).toBeGreaterThan(0);
     expect(hub.errors).toEqual([]);
   }, 60000);
+
+  it('has room for only so many unfinished online games, and says so', async () => {
+    const hub = new Hub();
+    const other = hub.viewer({ id: 'u_other', level: 'admin' });
+    const otherNet = (await connect(other))!;
+    const quiet = { load() {}, changed() {}, apply() { return 0; } };
+    for (let i = 0; i < 6; i++) Session.host(otherNet, quiet, { seats: [{ hero: 'Krang', kind: 'local', who: null, name: '' }, { hero: 'Tovak', kind: 'remote', who: null, name: '' }], seed: i, rounds: 2 }, 'Kim');
+    (globalThis as { claude?: unknown }).claude = hub.viewer({ id: 'u_owner', level: 'admin' });
+    await import('../src/ui/main');
+    await vi.advanceTimersByTimeAsync(300);
+    expect(text()).toContain('There is room for 6 unfinished online games');
+    choose(document.querySelector('[data-row="1"] .ctl'), 'remote');
+    click(document.getElementById('start'));
+    await vi.advanceTimersByTimeAsync(100);
+    expect(document.getElementById('start')).not.toBeNull();
+    expect(document.getElementById('onlinefull')!.textContent).toContain('already 6 online games');
+    expect([...hub.docs.keys()].filter((k) => k.startsWith('mwgames/'))).toHaveLength(6);
+    // A game for this screen alone can still be started.
+    choose(document.querySelector('[data-row="1"] .ctl'), 'ai');
+    click(document.getElementById('start'));
+    await vi.advanceTimersByTimeAsync(100);
+    expect(document.getElementById('start')).toBeNull();
+  });
 });
