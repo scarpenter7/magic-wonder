@@ -29,9 +29,6 @@ beside the built-in ones. For example, make `art/midjourney/` and put images in 
   `-discardpile`, `-deck`, `-lock`, `-swords`, ...): the small symbols beside numbers (G3, G4), cut out. Each replaces the
   game's drawn symbol of that name. Painted locally with SDXL for now; Part 5 of the prompts doc makes a Midjourney set.
   `icon-hand`, `-draw`, `-drawpile`, `-discardpile` and `-map` were put together from other pictures (see CREDITS.md).
-- `mat-parch.webp`, `mat-wood`, `mat-metal`, `mat-gold`, `mat-arcane`, `mat-leather`, `mat-steel`: repeating materials for
-  the cards (G2): parchment for the text, oak for Basic Actions, bronze for Advanced Actions and Spells, gold for
-  Artifacts and elite Units, night sky behind Spell text, leather for Wounds, steel for Units. All seven are needed.
 - The smaller things, and the big ones behind everything:
   - `mana-red.webp`, `shield-Tovak.webp`, `time-day.webp`, `ruin-back.webp`, `ruin-altar-red.webp`, `ruin-enemies.webp`:
     emblems with a see-through background. Gems sit on the mana dice and beside crystals, a Shield marks what its hero
