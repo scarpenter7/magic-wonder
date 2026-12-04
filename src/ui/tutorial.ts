@@ -67,7 +67,7 @@ export const TUTORIAL: TutorialStep[] = [
   },
   {
     title: 'Your hand', spot: '.tray',
-    text: 'These five cards are your turn. Every card has two effects. The upper one is free. The lower, stronger one costs one mana of the card\'s colour. Point at a card to see it large, with its terms explained beside it.',
+    text: 'These five cards are your turn. Every card has two effects. The upper one is free. The lower, stronger one costs one mana of the card\'s colour. Point at a card: it lifts, and a note beside it gives the half you point at in full, with its terms explained. Above the cards: your Move and Influence for this turn, your mana and crystals, and the Source.',
   },
   {
     title: 'Move', card: 'march', want: plays('march', 'basic'),
@@ -83,7 +83,7 @@ export const TUTORIAL: TutorialStep[] = [
   },
   {
     title: 'Mana', card: 'promise', spot: '.res .dice', want: plays('promise', 'strong'),
-    text: 'Peasants cost 4 Influence. Promise gives 2, or 4 with its strong effect, which needs white mana. The Source, the dice in the top bar, has a white die, and you may take one die each turn. Click the lower half of Promise: that plays its strong effect, and takes the white die to pay for it.',
+    text: 'Peasants cost 4 Influence. Promise gives 2, or 4 with its strong effect, which needs white mana. The Source, the dice just above your hand, has a white die, and you may take one die each turn. Click the lower half of Promise: that plays its strong effect, and takes the white die to pay for it.',
   },
   {
     title: 'Recruit', button: 'Recruit Peasants', want: (a, s) => a.type === 'recruit' && s.offers.units[a.index] === 'peasants',
@@ -94,8 +94,8 @@ export const TUTORIAL: TutorialStep[] = [
     text: 'The Peasants now follow you. A Unit can use one of its abilities each Round, and can take a blow meant for you. You may keep one Unit for each Command token: one for now, more as you grow. Recruiting was this turn\'s action. Each turn allows one: a fight, or dealing with locals.',
   },
   {
-    title: 'End the turn', button: 'End turn', want: (a) => a.type === 'endTurn',
-    text: 'When a turn ends, the cards you played are discarded and you draw back up to your hand limit of 5. Move and Influence you did not spend are lost. End your turn.',
+    title: 'End the turn', button: 'End turn', spot: '.tablecards', want: (a) => a.type === 'endTurn',
+    text: 'When a turn ends, the cards you played, gathered In play at the corner of the map, are discarded and you draw back up to your hand limit of 5. Move and Influence you did not spend are lost. End your turn.',
     after: (s) => { s.players[0].hand = ['determination', 'rage', 'swiftness', 'stamina', 'tranquility']; },
   },
   {
@@ -120,11 +120,11 @@ export const TUTORIAL: TutorialStep[] = [
   },
   {
     title: 'Block', button: 'Defend', want: (a) => a.type === 'block',
-    text: 'You have Block 5 against an attack of 4. In the Prowlers\' row of the Combat box, click Defend. (Beside it, "Take 4 damage" would accept the attack instead.)',
+    text: 'You have Block 5 against an attack of 4. In the Prowlers\' row of the Combat box, click Defend. (Beside it, "Take 4 damage" would accept the attack instead; in a game of your own it then asks who takes the damage, your hero or a Unit.)',
   },
   {
     title: 'No Wounds', button: 'End block phase', want: (a) => a.type === 'endPhase',
-    text: 'Blocked. Had you not, an attack of 4 against your Armor of 2 would have put two Wounds in your hand: dead cards that take up room until they are healed. End the block phase.',
+    text: 'Blocked. Had you not, an attack of 4 against your Armor of 2 would have put two Wounds in your hand: dead cards that take up room until they are healed. In a game of your own the block phase ends by itself once every attacking enemy is defended or taken; here, end it yourself.',
   },
   {
     title: 'Attack', card: 'rage', want: plays('rage', 'basic'),
@@ -188,6 +188,6 @@ export const TUTORIAL: TutorialStep[] = [
   },
   {
     title: 'Handy things', spot: '[data-replay], .encbtn',
-    text: 'Replay, beside a hero, plays that hero\'s last turn again, which helps after a rival has moved. Undo takes back your last step, until something is revealed or rolled. The Encyclopedia has every monster, card and place. A space in red marked FIGHT starts a fight if you walk there. That is all: press Finish, then start a game of your own, and keep an eye on the Score.',
+    text: 'Replay, beside a hero, plays that hero\'s last turn again, which helps after a rival has moved. Undo takes back your last step, until something is revealed or rolled. The Encyclopedia has every monster, card and place. A space in red marked FIGHT starts a fight if you walk there. The arrow beside a hero folds it to one line, the Text menu makes everything larger, and the turning arrows over the map turn it. That is all: press Finish, then start a game of your own, and keep an eye on the Score.',
   },
 ];
