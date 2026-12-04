@@ -507,3 +507,30 @@ body { --ts: 1; }
 .takechoice .tkfoot { display: flex; align-items: flex-end; gap: 8px; }
 .takechoice .tkfoot small { flex: 1; line-height: 1.3; }
 .takechoice .tkcancel { flex: none; }
+
+/* ---------------------------------------------------------------- The first screen with the heroes in tall panels */
+/* Only a set with whole hero pictures (Midjourney) draws the strip, so only it gets this look: Cinzel for titles and
+   Alegreya Sans for text, as in the illustration catalogue. */
+.setup.title.withstrip { max-width: 1320px; display: grid; grid-template-columns: minmax(0, 600px) minmax(0, 1fr); grid-template-areas: "main strip"; gap: 30px; align-items: stretch; margin: 32px auto; padding: 28px 30px; font-family: 'MW Alegreya Sans', system-ui, sans-serif; font-size: 15.5px; line-height: 1.5; font-variant-numeric: lining-nums; font-feature-settings: 'lnum' 1; }
+.withstrip .setupmain { grid-area: main; min-width: 0; }
+.withstrip h1 { font: 700 clamp(36px, 4.4vw, 54px)/1.02 'MW Cinzel', Georgia, serif; letter-spacing: .01em; color: #fbf1dc; margin: 0 0 12px; text-shadow: 0 2px 10px #000a; }
+.withstrip h2 { font-family: 'MW Cinzel', Georgia, serif; font-weight: 700; }
+.withstrip .setupmain > p.dim:first-of-type { font-size: 16.5px; color: #d8cbb2; max-width: 34em; }
+.withstrip button, .withstrip input, .withstrip select { font-family: 'MW Alegreya Sans', system-ui, sans-serif; font-variant-numeric: lining-nums; font-feature-settings: 'lnum' 1; }
+.withstrip button.primary { font-weight: 700; }
+.withstrip .credits { font-family: inherit; }
+.herostrip { grid-area: strip; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; min-height: 380px; }
+.hcell { position: relative; display: block; min-width: 0; padding: 0; margin: 0; border: 0; border-radius: 6px; overflow: hidden; background: #000; cursor: pointer; box-shadow: 0 6px 18px #0009; transition: transform .18s ease, box-shadow .18s ease; font: inherit; color: inherit; }
+.hcell > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; filter: brightness(.82) saturate(.9); transition: filter .18s ease; }
+.hcell:hover, .hcell:focus-visible { transform: translateY(-4px); }
+.hcell:hover > svg, .hcell:focus-visible > svg, .hcell.chosen > svg { filter: none; }
+.hcell.chosen { box-shadow: 0 0 0 2px var(--hc), 0 0 22px color-mix(in srgb, var(--hc) 60%, transparent), 0 6px 18px #0009; }
+.hcell .hname { position: absolute; inset: auto 0 0; padding: 22px 4px 8px; font: 700 clamp(10px, 1vw, 13px)/1.1 'MW Cinzel', Georgia, serif; letter-spacing: .02em; text-align: center; color: #f6ecd8; background: linear-gradient(#0000, #000d 70%); }
+.hcell .hwho { position: absolute; top: 7px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 8px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 7px; border-radius: 9px; font: 700 11px/1.3 'MW Alegreya Sans', system-ui, sans-serif; color: #fff; background: color-mix(in srgb, var(--hc) 75%, #000); box-shadow: 0 1px 4px #000a; }
+.hcell .hwho:empty { display: none; }
+@media (max-width: 1080px) {
+  .setup.title.withstrip { grid-template-columns: minmax(0, 1fr); grid-template-areas: "strip" "main"; max-width: 680px; gap: 20px; }
+  .herostrip { min-height: 210px; }
+}
+@media (max-width: 560px) { .herostrip { min-height: 160px; gap: 4px; } .hcell .hwho { font-size: 9.5px; padding: 1px 4px; } }
+@media (prefers-reduced-motion: reduce) { .hcell, .hcell > svg { transition: none; } .hcell:hover { transform: none; } }

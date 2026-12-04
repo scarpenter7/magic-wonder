@@ -6,7 +6,7 @@ import { cardFace, enemyCard, skillTip, unitFace, unitNotes } from './cards';
 import { heroPiece, heroPortrait, heroStanding } from './figures';
 import { CITY_INFO, GROUP_INFO, GROUP_NAME, SITE_INFO, TERRAIN_INFO, kw } from './glossary';
 import { GuardWords, rewardWords, ruinWords } from './ruins';
-import { bandSvg, wholeOf, wholeSvg, extraOf, fitted, fogPatch, groundRank, growthArt, pictureSvg, seamless, siteFillsSpace, skillPicture, softGround, tacticPicture } from './painted';
+import { bandSvg, coverSvg, wholeOf, wholeSvg, extraOf, fitted, fogPatch, groundRank, growthArt, pictureSvg, seamless, siteFillsSpace, skillPicture, softGround, tacticPicture } from './painted';
 import { THEMES, applyTheme, heroColor, heroColors, setTheme, theme } from './theme';
 import { TUTORIAL, tutorialGame } from './tutorial';
 import { guideSource } from './guide';
@@ -1992,7 +1992,8 @@ function renderSetup(): void {
   applyTextScale();
   const row = (i: number, hero = HEROES[i]) => `<div class="row" data-row="${i}"><span class="fig" ${tip(heroBlurb(hero))}>${heroStanding(hero, heroColor(hero, i), 78)}</span><input value="${i === 0 ? 'Player 1' : `Rival ${i}`}" size="12"><select class="hero">${HEROES.map((h) => `<option${h === hero ? ' selected' : ''}>${h}</option>`).join('')}</select><select class="ctl"><option value="human"${i === 0 ? ' selected' : ''}>Human</option><option value="ai"${i > 0 ? ' selected' : ''}>AI</option>${net?.mayHost() ? '<option value="remote">Online player</option>' : ''}</select></div>`;
   const saved = keptGame();
-  app().innerHTML = `<div class="setup title"><h1>Magic Wonder</h1><p class="dim">A personal-use digital take on Mage Knight: competitive conquest against AI heroes, or pass-and-play on one screen.</p>
+  const strip = heroStrip();
+  app().innerHTML = `<div class="setup title${strip ? ' withstrip' : ''}">${strip}<div class="setupmain"><h1>Magic Wonder</h1><p class="dim">A personal-use digital take on Mage Knight: competitive conquest against AI heroes, or pass-and-play on one screen.</p>
     ${saved ? `<div class="gamerow keptgame"><div><b>Your game in progress</b><br><span class="dim">Round ${saved.state.round} of ${saved.state.totalRounds} · ${saved.state.players.map((x) => esc(x.name)).join(', ')}</span></div><div class="bar"><button class="primary" id="continue">Continue</button><button id="discard">Discard</button></div></div>` : ''}
     <div class="row">Heroes <select id="count"><option>2</option><option>3</option><option>4</option></select> Rounds <select id="rounds"><option>6</option><option>4</option><option>2</option></select> Seed <input id="seed" size="8" value="${Math.floor(Math.random() * 1e6)}"></div>
     <div class="row">AI <select id="strength"><option value="120">Quick (weaker)</option><option value="320" selected>Thoughtful (a few seconds a turn)</option></select></div>
@@ -2000,7 +2001,7 @@ function renderSetup(): void {
     <div class="onlinebox"><h2>Play online</h2>${!netChecked ? `<p class="dim">${rejoin ? 'Going back into your online game…' : 'Looking for the other players…'}</p>` : !net ? '<p class="dim">Online play needs the shared page this game is hosted on. Opened on its own like this, the game is for one screen.</p>'
       : `<p class="dim" id="hosthint">${hostHint()}</p>
         <div class="row">Your name <input id="nick" size="14" maxlength="20" placeholder="shown to the others" value="${esc(nick)}"></div><div id="gamelist"></div>`}</div>
-    ${credit()}</div>`;
+    ${credit()}</div></div>`;
   wireVisuals();
   const go = document.getElementById('continue');
   if (go && saved) go.onclick = () => continueGame(saved);
@@ -2025,12 +2026,30 @@ function renderSetup(): void {
     }
   };
   // Choosing a different hero swaps the figure standing beside the row.
+  const figure = (el: HTMLElement, hero: string) => {
+    el.querySelector('.fig')!.outerHTML = `<span class="fig" ${tip(heroBlurb(hero))}>${heroStanding(hero, heroColor(hero, Number(el.dataset.row)), 78)}</span>`;
+  };
   rows.addEventListener('change', (e) => {
     const sel = e.target as HTMLSelectElement;
-    if (!sel.classList.contains('hero')) return;
-    const el = sel.closest<HTMLElement>('[data-row]')!;
-    el.querySelector('.fig')!.outerHTML = `<span class="fig" ${tip(heroBlurb(sel.value))}>${heroStanding(sel.value, heroColor(sel.value, Number(el.dataset.row)), 78)}</span>`;
+    if (sel.classList.contains('hero')) figure(sel.closest<HTMLElement>('[data-row]')!, sel.value);
+    markStrip();
   });
+  rows.addEventListener('input', markStrip);
+  count.addEventListener('change', markStrip);
+  // A click on a hero in the strip makes it the first player's hero; a rival who had it takes the one given up.
+  document.querySelectorAll<HTMLElement>('[data-pick]').forEach((el) => (el.onclick = () => {
+    const hero = el.dataset.pick!;
+    const all = [...rows.querySelectorAll<HTMLElement>('[data-row]')];
+    const mine = all[0].querySelector<HTMLSelectElement>('select.hero')!;
+    const old = mine.value;
+    if (old === hero) return;
+    const other = all.find((r) => r.querySelector<HTMLSelectElement>('select.hero')!.value === hero);
+    if (other) { other.querySelector<HTMLSelectElement>('select.hero')!.value = old; figure(other, old); }
+    mine.value = hero;
+    figure(all[0], hero);
+    markStrip();
+  }));
+  markStrip();
   document.getElementById('start')!.onclick = () => {
     const rows = [...document.querySelectorAll<HTMLElement>('[data-row]')];
     const kinds = rows.map((el) => (el.querySelector('.ctl') as HTMLSelectElement).value);
@@ -2049,6 +2068,28 @@ function renderSetup(): void {
     }
     startGame(players, Number((document.getElementById('seed') as HTMLInputElement).value) || 1, Number((document.getElementById('rounds') as HTMLSelectElement).value), Number((document.getElementById('strength') as HTMLSelectElement).value));
   };
+}
+
+/**
+ * The heroes in tall panels across the first screen of a painted set, each its whole picture with its name in
+ * Cinzel, as in the illustration catalogue. Empty in a set without whole hero pictures.
+ */
+function heroStrip(): string {
+  if (HEROES.some((h) => !wholeOf(h, 'hero'))) return '';
+  return `<div class="herostrip" role="group" aria-label="Choose your hero">${HEROES.map((h) =>
+    `<button type="button" class="hcell" data-pick="${h}" style="--hc:${heroColor(h, 0)}" title="Play as ${h}">${coverSvg(wholeOf(h, 'hero')!)}<span class="hwho"></span><span class="hname">${h}</span></button>`).join('')}</div>`;
+}
+/** Marks each hero in the strip with the player who has chosen it. */
+function markStrip(): void {
+  const who = new Map<string, string>();
+  document.querySelectorAll<HTMLElement>('#rows [data-row]').forEach((el) => {
+    who.set(el.querySelector<HTMLSelectElement>('select.hero')!.value, el.querySelector('input')!.value || 'Hero');
+  });
+  document.querySelectorAll<HTMLElement>('.herostrip [data-pick]').forEach((el) => {
+    const name = who.get(el.dataset.pick!);
+    el.classList.toggle('chosen', !!name);
+    el.querySelector('.hwho')!.textContent = name ?? '';
+  });
 }
 
 export function startGame(players: PlayerSetup[], seed: number, totalRounds = 6, playouts = 120): void {

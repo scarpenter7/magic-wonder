@@ -39,6 +39,8 @@ export const wholeOf = (id: string, group: 'enemy' | 'hero' = 'enemy'): string |
  * A picture shown as a wide band across the head of a help panel: the whole width, cropped to `ratio` (width to
  * height) about the point `focus` of its height (0 the top, 1 the bottom).
  */
+/** A whole picture filling the box it is given, cropped to it about its middle, as a cover picture would be. */
+export const coverSvg = (key: string, cls = ''): string => { const [w, h] = size(key); return `<svg class="art ${cls}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid slice"><use href="#a-${key}" width="${w}" height="${h}"/></svg>`; };
 /** An enemy's whole picture, uncropped, filling the width it is given (G21). */
 export const wholeSvg = (key: string, cls = ''): string => { const [w, h] = size(key); return bandSvg(key, w / h, 0.5, `whole ${cls}`.trim()); };
 export const bandSvg = (key: string, ratio: number, focus = 0.4, cls = ''): string => {
