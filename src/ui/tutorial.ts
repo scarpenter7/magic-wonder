@@ -91,7 +91,7 @@ export const TUTORIAL: TutorialStep[] = [
   },
   {
     title: 'Your Unit', spot: '.handtabs [data-handtab="units"], .player [data-herotab="units"]',
-    text: 'The Peasants now follow you. Their card is under the Units tab beside your hand, which says New until you open it: open it to see them, then Hand to come back. The Shields on your hero count your Units. A Unit can use one of its abilities each Round, and can take a blow meant for you. You may keep one Unit for each Command token: one for now, more as you grow. Recruiting was this turn\'s action. Each turn allows one: a fight, or dealing with locals.',
+    text: 'The Peasants now follow you. Their card is behind the Units button above your hand, which says New until you open it: click it to see them, then Hand to come back. The Shields on your hero count your Units. A Unit can use one of its abilities each Round, and can take a blow meant for you. You may keep one Unit for each Command token: one for now, more as you grow. Recruiting was this turn\'s action. Each turn allows one: a fight, or dealing with locals.',
   },
   {
     title: 'End the turn', button: 'End turn', spot: '.tablecards', want: (a) => a.type === 'endTurn',
@@ -160,7 +160,7 @@ export const TUTORIAL: TutorialStep[] = [
   },
   {
     title: 'A stronger deck', spot: '.pilebtn[data-pile="deck"], .handtabs [data-handtab="skills"]',
-    text: 'Your new card went on top of your deck, so it is in your hand already. Your new Skill is under the Skills tab beside your hand, marked New until you open it, and used from there. Your deck is everything you can do, and every card won makes each later Round stronger. The Deck button beside your hand shows all of it. That is the game in small: fight, gain Fame, grow, and come back for a bigger fight.',
+    text: 'Your new card went on top of your deck, so it is in your hand already. Your new Skill is behind the Skills button above your hand, marked New until you open it, and used from there. Your deck is everything you can do, and every card won makes each later Round stronger. The Deck button beside your hand shows all of it. That is the game in small: fight, gain Fame, grow, and come back for a bigger fight.',
   },
   {
     title: 'The score', spot: '.topbar .scorebtn',

@@ -2177,7 +2177,7 @@ function draw(): void {
       const at = `${shown.id}-${kind}`;
       const grew = n > (badgeWas.get(at) ?? 0);
       badgeWas.set(at, n);
-      if (n) return `<span class="newbadge${grew ? ' glow' : ''}" style="--hero:${heroColor(shown.hero, shown.id)}" title="${kind === 'skills' ? 'A new Skill' : 'A new Unit'} since you last looked: open the tab to see">New</span>`;
+      if (n) return `<span class="newbadge${grew ? ' glow' : ''}" style="--hero:${heroColor(shown.hero, shown.id)}" title="${kind === 'skills' ? 'A new Skill' : 'A new Unit'} since you last looked: click to see">New</span>`;
       // A quieter dot when something in the tab can be used now.
       const usable = handTab !== kind && legal.some((a) => a.type === (kind === 'skills' ? 'useSkill' : 'useUnit'));
       return usable ? `<span class="usedot" title="Something here can be used now" aria-label="can be used now"></span>` : '';

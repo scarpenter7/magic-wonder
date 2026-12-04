@@ -627,10 +627,11 @@ body.still .pilecards > .card:hover, body.still .rewardpick:hover > .card, body.
 .tokback svg { filter: drop-shadow(0 3px 6px #000a); }
 
 /* ---------------------------------------------------------------- G67: Hand / Skills / Units in the hand panel */
-.handtabs { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin: 4px 0 2px; }
-.handtabs .htab { padding: 3px 12px; border-radius: 7px 7px 2px 2px; opacity: .8; }
-.handtabs .htab.on { opacity: 1; box-shadow: inset 0 -2px 0 var(--accent, #e9c25a); font-weight: 700; }
-.handtabs .htab b { font-weight: 600; opacity: .75; margin-left: 2px; }
+.handtabs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 6px 0 4px; }
+/* Clean round buttons, as the encyclopedia's filters (Sam, 2026-12-04): the one shown ringed and lit in gold. */
+.handtabs .htab { padding: 3px 13px; border-radius: 999px; box-shadow: none; }
+.handtabs .htab.on { border-color: var(--accent, #e9c25a); box-shadow: inset 0 0 0 1px var(--accent, #e9c25a); background: color-mix(in srgb, var(--accent, #e9c25a) 22%, transparent); }
+.handtabs .htab b { font-weight: 400; font-size: .85em; opacity: .6; margin-left: 3px; }
 .handtabs .htab.home { margin-left: auto; }
 .handtabs .tabwho { display: inline-flex; align-items: center; gap: 6px; margin-right: 6px; }
 .handtabs .tabwho b { color: var(--hero); }
