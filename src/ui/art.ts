@@ -155,6 +155,7 @@ export function artDefs(): string {
     <linearGradient id="g-cloth" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".35"/><stop offset=".3" stop-color="#fff" stop-opacity=".25"/><stop offset=".6" stop-color="#000" stop-opacity=".1"/><stop offset="1" stop-color="#fff" stop-opacity=".15"/></linearGradient>
     <radialGradient id="g-medal" cx=".4" cy=".3" r=".8"><stop offset="0" stop-color="#5a4426"/><stop offset=".6" stop-color="#2a1d0f"/><stop offset="1" stop-color="#140c05"/></radialGradient>
     <linearGradient id="g-ribbon" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e2493a"/><stop offset=".5" stop-color="#b3241a"/><stop offset="1" stop-color="#6e120c"/></linearGradient>
+    <radialGradient id="dieface" cx="38%" cy="32%" r="80%"><stop offset="0" stop-color="#8d7a5c"/><stop offset=".6" stop-color="#5e4e38"/><stop offset="1" stop-color="#3c3123"/></radialGradient>
     <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="1" stdDeviation="1" flood-opacity=".45"/></filter>
     ${symbols}</defs></svg>`;
 }
@@ -243,12 +244,16 @@ const crystalDrawn = (color: string, size: number): string =>
   `<svg class="art" width="${size}" height="${size}" viewBox="0 0 24 24"><path d="M12 1 20 9 12 23 4 9Z" fill="${manaColor(color)}" stroke="#0007" stroke-width="1.2"/><path d="M4 9h16M12 1 9 9l3 14 3-14Z" fill="none" stroke="#fff" stroke-width="1" opacity=".55"/></svg>`;
 export const dieSvg = (color: string, taken: boolean, size = 20): string => {
   const gem = extraOf(`mana-${color}`);
-  // A painted gem sits on the face of the die.
-  // Where the set paints a die, the die's own colour sits on the face turned toward us, over the gem painted there (G3).
-  const die = extraOf('icon-die');
-  if (gem && die) return `<svg class="art" width="${size}" height="${size}" viewBox="0 0 24 24" opacity="${taken ? 0.3 : 1}">${fitted(die, 12, 12, 24)}${fitted(gem, 15.3, 15.4, 10.5, 'filter="url(#soft)"')}</svg>`;
+  // A Source die is its top face only (G47): a flat square of carved stone with a gold rim and the gem of its colour in
+  // the middle, nothing else, so the colour reads at a glance. The painted 3D die (icon-die) is a general icon only,
+  // never a die's colour. The stone is a warm mid-tone, so black and gold gems stand out as clearly as the others,
+  // by day and by night.
   return gem
-    ? `<svg class="art" width="${size}" height="${size}" viewBox="0 0 24 24" opacity="${taken ? 0.3 : 1}"><rect x="1.5" y="1.5" width="21" height="21" rx="5" fill="#2a2018" stroke="#c9a257" stroke-width="1.2"/><rect x="3" y="3" width="18" height="18" rx="3.6" fill="#f3e9d2" opacity=".16"/>${fitted(gem, 12, 12, 18)}</svg>`
+    ? `<svg class="art dieface" width="${size}" height="${size}" viewBox="0 0 24 24" opacity="${taken ? 0.3 : 1}" data-die="${color}">`
+      + `<rect x="1" y="1" width="22" height="22" rx="4.2" fill="url(#dieface)" stroke="#d6ad5c" stroke-width="1.1"/>`
+      + `<rect x="2.6" y="2.6" width="18.8" height="18.8" rx="3" fill="none" stroke="#fff3" stroke-width=".7"/>`
+      + `<rect x="2.6" y="2.6" width="18.8" height="18.8" rx="3" fill="none" stroke="#0005" stroke-width=".7" transform="translate(.5 .6)"/>`
+      + `${fitted(gem, 12, 12, 17.5)}</svg>`
     : dieDrawn(color, taken, size);
 };
 const dieDrawn = (color: string, taken: boolean, size: number): string =>

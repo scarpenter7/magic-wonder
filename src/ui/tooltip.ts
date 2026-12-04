@@ -1,4 +1,18 @@
+import { REPUTATION_MODIFIER } from '../engine';
 import { GLOSSARY, kw } from './glossary';
+
+/**
+ * The Reputation track (G53): its 15 places, -7 to +7, each with what it adds to Influence when dealing with locals
+ * (✕: they refuse), the hero's place marked when given.
+ */
+export function reputationTrack(here?: number): string {
+  const cells = REPUTATION_MODIFIER.map((m, i) => {
+    const r = i - 7;
+    const bonus = m === null ? '✕' : m > 0 ? `+${m}` : `${m}`;
+    return `<span class="rc${r === here ? ' here' : ''}${m === null ? ' no' : m > 0 ? ' up' : m < 0 ? ' down' : ''}" title="Reputation ${r > 0 ? '+' : ''}${r}: ${m === null ? 'they refuse to deal' : `${bonus} Influence`}"><i>${r > 0 ? '+' : ''}${r}</i><b>${bonus}</b></span>`;
+  }).join('');
+  return `<div class="reptrack" aria-label="Reputation track"><span class="rlab"><i>Reputation</i><b>Influence</b></span>${cells}</div>`;
+}
 
 /**
  * Hover help, in layers. Anything on the page can carry a tip:
@@ -17,7 +31,8 @@ import { GLOSSARY, kw } from './glossary';
  * stays lit while it is up. Without the map (the first screen, the encyclopedia) a tip sits beside its thing.
  *
  * A card marked `data-peek` (a card in a pile being looked through, or offered as a reward) is only magnified while the
- * pointer is on it: the big card goes the moment the pointer leaves, and never stays.
+ * pointer is on it: the big card goes the moment the pointer leaves, and never stays. A card already shown at a
+ * readable size (READABLE_CARD wide or more) is not magnified at all (G59).
  *
  * Elements marked `data-terms` have no tip of their own: their terms are highlighted where they are written.
  * A finger gets the same: a tap shows a tip, a tap on a term in it opens the next, a tap elsewhere puts them away.
@@ -52,7 +67,7 @@ const ANCHOR = '[data-kw], [data-tip]';
 /** What to show for an element that carries a tip, or null. */
 function contentFor(anchor: Element): string | null {
   const key = anchor.getAttribute('data-kw');
-  if (key && GLOSSARY[key]) return `<div class="tipbox term"><b>${GLOSSARY[key].name}</b>${kw(GLOSSARY[key].text, key)}</div>`;
+  if (key && GLOSSARY[key]) return `<div class="tipbox term"><b>${GLOSSARY[key].name}</b>${kw(GLOSSARY[key].text, key)}${key === 'reputation' ? reputationTrack() : ''}</div>`;
   const id = anchor.getAttribute('data-tip');
   if (id !== null) {
     const html = registry.get(id);
@@ -242,9 +257,15 @@ function place(el: HTMLElement, level: number, anchor: Element, x: number, y: nu
 
 let peek: { anchor: Element; box: HTMLElement } | null = null;
 
+/**
+ * A card shown at a size that can be read needs no magnified copy (G59): pointing at it lifts it (the stylesheet), and
+ * its highlighted words explain themselves. Only a card drawn small gets the copy.
+ */
+export const READABLE_CARD = 100;
+const readable = (a: Element): boolean => a.getBoundingClientRect().width >= READABLE_CARD;
 const peekAt = (target: Element | null): Element | null => {
   const a = target?.closest('[data-peek]') ?? null;
-  return a && !a.closest('.tiplayer') && contentFor(a) ? a : null;
+  return a && !a.closest('.tiplayer') && !readable(a) && contentFor(a) ? a : null;
 };
 
 function showPeek(anchor: Element, x: number, y: number): void {
@@ -277,6 +298,8 @@ function anchorAt(target: Element | null): { k: number; anchor: Element | null }
   let anchor = target?.closest(ANCHOR) ?? null;
   if (anchor && (within ? !within.contains(anchor) : anchor.closest('.tiplayer'))) anchor = null;
   if (anchor && !contentFor(anchor)) anchor = null;
+  // A readable card that would only be magnified has no tip of its own.
+  if (anchor?.hasAttribute('data-peek') && readable(anchor)) anchor = null;
   return { k, anchor };
 }
 

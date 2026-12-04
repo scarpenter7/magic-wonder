@@ -6,6 +6,9 @@ import { ENEMY, type EnemyGroup, type Site, type Terrain } from '../engine';
  */
 export interface Term { name: string; text: string; match: string }
 
+/** How Reputation works with Influence, in plain words (G53), as the rules engine plays it (influenceHere). */
+export const REPUTATION_WORDS = 'Once a turn, when you first deal with locals at a village, monastery, keep, mage tower or city (recruiting, healing or buying), your Reputation adds to, or takes from, your Influence, even if you have no Influence from cards. At -7 they refuse to deal with you at all. In a city your Shields there add on top.';
+
 // ---------------------------------------------------------------- places
 
 export const TERRAIN_INFO: Record<Terrain, { name: string; text: string }> = {
@@ -95,7 +98,7 @@ export const GLOSSARY: Record<string, Term> = {
   move: { name: 'Move', match: 'move', text: 'Points spent to enter spaces. Each terrain has its own cost, and some change at night. Points left over at the end of the turn are lost.' },
   influence: { name: 'Influence', match: 'influence', text: 'Points spent on locals: recruiting Units, buying healing, Spells and Advanced Actions. Your Reputation adds to or takes from it the first time you use it each turn.' },
   fame: { name: 'Fame', match: 'fame', text: 'Your experience and your score. Earned mostly by defeating enemies. Enough Fame raises your Level.' },
-  reputation: { name: 'Reputation', match: 'reputation|rep', text: 'What locals think of you, from -7 to +7. It shifts your Influence when you deal with them; at the very bottom they refuse to deal at all. Beating marauders raises it; assaults, plundering and burning lower it.' },
+  reputation: { name: 'Reputation', match: 'reputation|rep', text: `What locals think of you, from -7 to +7. ${REPUTATION_WORDS} Beating marauders raises it; assaults, plundering and burning lower it.` },
   // A Unit's level and a city's level are not the hero's Level.
   unitLevel: { name: 'Unit level', match: 'levels? (?:IV|I{1,3})(?:-(?:IV|I{1,3}))?|(?<=up to )level \\d|(?<=Influence per )level', text: 'Every Unit has a level from I to IV, shown on its card. Higher levels cost more Influence and do more. Healing a wounded Unit takes Healing equal to its level.' },
   cityLevel: { name: 'City level', match: 'city levels?|(?<=\\bIts )level(?= is)', text: 'How strongly a city is held. The higher its level, the more defenders it has and the tougher they are. It is fixed when the game is set up.' },
