@@ -2,7 +2,7 @@ import {
   BASE_HAND_LIMIT, CARDS, CITY_GARRISON, MAX_REPUTATION, deckFor, levelStats, moveCost,
 } from './content';
 import { ENEMIES, type Element, type EnemyDef, type EnemyGroup } from './enemies';
-import { key, slotHexes } from './hex';
+import { TILE_SIDES, key, slotHexes, slotInWedge, slotOnCoast } from './hex';
 import { UNITS, type UnitDef } from './library';
 import {
   ADVANCED_CARDS, ARTIFACT_CARDS, LEGACY_CARDS, LEGACY_SKILL_EFFECTS, LEGACY_UNIT_ABILITIES, NEW_IN_RULES_2, NEW_IN_RULES_4, SKILL_EFFECTS, SPELL_CARDS, UNIT_ABILITIES,
@@ -81,12 +81,14 @@ export const COMBAT_DEFAULTS = (): Pick<Combat, 'unitBonus' | 'unitsNoDamage' | 
 
 /** Bring a game kept by an older version of the page up to date: it goes on with the cards and Skills it began with. */
 export function upgrade(state: GameState): GameState {
-  if (state.rules && state.center?.howl !== undefined && state.curses && state.players.every((p) => p.endless !== undefined && p.claims !== undefined)) return state;
+  if (state.rules && state.center?.howl !== undefined && state.curses && state.spareTiles && state.players.every((p) => p.endless !== undefined && p.claims !== undefined)) return state;
   const s = clone(state);
   s.rules ??= 1;
   s.center = { ...emptyCenter(), ...s.center };
   s.curses ??= [];
   s.mindRead ??= null;
+  // (A game saved before the box was kept has nothing to fill holes with.)
+  s.spareTiles ??= { countryside: [], core: [] };
   s.players = s.players.map((p) => ({ ...PLAYER_DEFAULTS(), ...p }) as Player);
   if (s.combat) s.combat = { ...COMBAT_DEFAULTS(), ...s.combat };
   return s;
@@ -149,6 +151,56 @@ export function drawEnemy(state: GameState, group: EnemyGroup, rng: Rng): string
     pile.discard = [];
   }
   return pile.draw.pop() ?? null;
+}
+
+/** The kind of tile the next exploration lays: the top of the deck, or once it is empty one from the box. */
+export function nextTileKind(state: GameState): 'countryside' | 'core' | null {
+  const top = state.tileStack[state.tileStack.length - 1];
+  if (top) return top.kind === 'core' ? 'core' : 'countryside';
+  if (state.spareTiles?.countryside.length) return 'countryside';
+  if (state.spareTiles?.core.length) return 'core';
+  return null;
+}
+
+/**
+ * Where the next tile may be laid, by the rulebook's placement rules (wedge map):
+ * - in the wedge, never behind the coastline, on an empty place beside the land;
+ * - a Countryside tile beside at least two tiles, or beside a tile that itself borders at least two (no chains of
+ *   single tiles);
+ * - a Core tile beside at least two tiles, and not on the coastline;
+ * - once the deck is empty, a tile from the box only into a hole: beside at least three tiles.
+ */
+export function exploreSlots(state: GameState): [number, number][] {
+  const kind = nextTileKind(state);
+  if (!kind) return [];
+  const placed = (i: number, j: number): boolean => !!state.placedTiles[key(i, j)];
+  const around = (i: number, j: number): [number, number][] => TILE_SIDES.map(([di, dj]) => [i + di, j + dj] as [number, number]).filter(([a, b]) => placed(a, b));
+  const fromBox = state.tileStack.length === 0;
+  const out = new Map<string, [number, number]>();
+  for (const k of Object.keys(state.placedTiles)) {
+    const [pi, pj] = k.split(',').map(Number);
+    for (const [di, dj] of TILE_SIDES) {
+      const [i, j] = [pi + di, pj + dj];
+      if (!slotInWedge(i, j) || placed(i, j) || out.has(key(i, j))) continue;
+      const sides = around(i, j);
+      // (On a map that is still the start tile alone, which setup never leaves, nothing could border two: the tiles
+      // beside it are free to explore.)
+      const ok = Object.keys(state.placedTiles).length === 1 ? true
+        : fromBox ? sides.length >= 3 && (kind === 'countryside' || !slotOnCoast(i, j))
+        : kind === 'core' ? sides.length >= 2 && !slotOnCoast(i, j)
+          : sides.length >= 2 || sides.some(([a, b]) => around(a, b).length >= 2);
+      if (ok) out.set(key(i, j), [i, j]);
+    }
+  }
+  return [...out.values()].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+}
+
+/** Take the tile the next exploration lays. */
+export function takeTile(state: GameState, rng: Rng): TileDef {
+  const top = state.tileStack.pop();
+  if (top) return top;
+  const pile = state.spareTiles.countryside.length ? state.spareTiles.countryside : state.spareTiles.core;
+  return pile.splice(rng.int(pile.length), 1)[0];
 }
 
 export function placeTile(state: GameState, tile: TileDef, i: number, j: number, rng: Rng): void {
@@ -228,6 +280,7 @@ export function createGame(options: SetupOptions): GameState {
     hexes: {},
     placedTiles: {},
     tileStack: [],
+    spareTiles: { countryside: [], core: [] },
     combat: null,
     pendingTactic: null,
     ruinPile: [],
@@ -293,9 +346,13 @@ export function createGame(options: SetupOptions): GameState {
   const nonCities = options.nonCityTiles ?? n - 1;
   const cityTiles = rng.shuffle(CORE_TILES.filter((t) => t.city)).slice(0, cities);
   state.cityCount = cityTiles.length;
-  const core = rng.shuffle([...cityTiles, ...rng.shuffle(CORE_TILES.filter((t) => !t.city)).slice(0, nonCities)]);
+  const plain = rng.shuffle(CORE_TILES.filter((t) => !t.city));
+  const core = rng.shuffle([...cityTiles, ...plain.slice(0, nonCities)]);
+  const green = rng.shuffle([...COUNTRYSIDE_TILES]);
   // Top of the stack is the end of the array: countryside comes off first, then core.
-  state.tileStack = clone([...core, ...rng.shuffle([...COUNTRYSIDE_TILES]).slice(0, countryside).reverse()]);
+  state.tileStack = clone([...core, ...green.slice(0, countryside).reverse()]);
+  // What stays in the box fills holes once the deck runs out.
+  state.spareTiles = clone({ countryside: green.slice(countryside), core: plain.slice(nonCities) });
 
   // The game opens with the two tiles on top of the stack already face up beside the start tile.
   for (const [i, j] of [[1, 0], [0, 1]].slice(0, options.revealedTiles ?? 2)) {

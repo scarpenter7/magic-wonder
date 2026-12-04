@@ -771,6 +771,11 @@ export interface GameState {
   /** Tile slot key "i,j" -> tile id. */
   placedTiles: Record<string, string>;
   tileStack: TileDef[];
+  /**
+   * Tiles left in the box at setup: once the deck is empty, exploring takes one of these at random (Countryside first,
+   * then non-City Core), and only to fill a hole: a place with tiles on three or more sides.
+   */
+  spareTiles: { countryside: TileDef[]; core: TileDef[] };
 }
 
 export interface PlayerSetup {

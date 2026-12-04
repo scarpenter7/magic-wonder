@@ -1,13 +1,13 @@
 import { AiHero } from '../ai/ai';
 import { animationsOffBySystem, animationsOn, announce, canAnimate, capture, celebrate, play, setAnimations } from './animate';
 import { tableCards } from './cardmotion';
-import { artDefs, crystalSvg, dieSvg, effectIcon, enemyToken, hexArt, iconSvg, manaColor, shieldMark, siteArt } from './art';
+import { artDefs, crystalSvg, dieSvg, effectIcon, enemyToken, hexArt, iconSvg, inlineSvg, manaColor, shieldMark, siteArt } from './art';
 import { cardFace, enemyCard, skillTip, unitFace, unitNotes } from './cards';
 import { heroPiece, heroPortrait, heroStanding } from './figures';
 import { CITY_INFO, GROUP_INFO, GROUP_NAME, REPUTATION_WORDS, SITE_INFO, TERRAIN_INFO, kw } from './glossary';
 import { GuardWords, rewardWords, ruinWords } from './ruins';
 import { bandSvg, bookMark, coverSvg, wholeOf, wholeSvg, extraOf, fitted, fogPatch, groundRank, growthArt, pictureSvg, seamless, siteFillsSpace, skillPicture, softGround, tacticPicture } from './painted';
-import { THEMES, applyTheme, heroColor, heroColors, setTheme, theme } from './theme';
+import { DEFAULT_THEME, THEMES, applyTheme, heroColor, heroColors, setTheme, theme } from './theme';
 import { TUTORIAL, tutorialGame } from './tutorial';
 import { guideSource } from './guide';
 import { ELEMENT, actionText, cap, effectText, esc, opText, payText } from './text';
@@ -20,11 +20,14 @@ import { reachable, type Reach } from './reach';
 import { FAMILIES, LOCK, decisionPath, distinct, setView, treeView, type Family, type Leaf } from './choices';
 import { connect } from '../net/platform';
 import { Saves, newSaveId, type SaveMeta } from './saves';
-import { type Entry, type GameInfo, type Net, type Seat } from '../net/protocol';
-import { Session, type Hooks } from '../net/session';
+import { actionHelp, type Help } from './actionhelp';
+import { markScrolls, wireCardWheel } from './cardscroll';
+import { diff, patch, type Delta } from './delta';
+import { canon, type Entry, type GameInfo, type Net, type Seat } from '../net/protocol';
+import { Session, freshGame, resolve, type Hooks } from '../net/session';
 import {
-  BASIC_DECK, CARDS, CHAOS_WHEEL, ENEMY, Game, HEROES, LEVEL_FAME, RUIN, SKILL, SKILL_EFFECTS, TACTICS, UNIT, commandTokens, createGame, currentPlayerId, deckFor, enemyAbilities, upgrade,
-  applyAction, damagePreview, legalActions, reputationModifier, levelStats, type EnemyGroup, enemyArmor, enemyAttack, enemyResists, neighbors, scoreGame, slotHexes, slotInWedge, terrainCost,
+  BASIC_DECK, CARDS, CHAOS_WHEEL, ENEMY, Game, HEROES, bondsFree, commandFree, LEVEL_FAME, RUIN, SKILL, SKILL_EFFECTS, TACTICS, UNIT, commandTokens, createGame, currentPlayerId, deckFor, enemyAbilities, upgrade,
+  applyAction, damagePreview, diceAllowed, exploreSlots, nextTileKind, legalActions, reputationModifier, levelStats, type EnemyGroup, enemyArmor, enemyAttack, enemyResists, neighbors, scoreGame, slotHexes, slotInWedge, terrainCost,
   type Action, type Combat, type CombatEnemy, type GameState, type Hex, type Payment, type Player, type PlayerSetup,
 } from '../engine';
 
@@ -36,7 +39,7 @@ let selectedCard: number | null = null;
 /** Which half of the selected card is being decided; null for every way to play it. */
 let selectedPart: 'basic' | 'strong' | null = null;
 /** Which of the hero's piles of cards is laid open to look through. */
-type Pile = 'draw' | 'discard' | 'deck';
+type Pile = 'draw' | 'discard' | 'deck' | 'unplayed';
 let pile: Pile | null = null;
 /** The pile that was open when the screen was last drawn, so that a newly opened one can be dealt out. */
 let pileOpen: Pile | null = null;
@@ -46,6 +49,20 @@ let celebrated: GameState | null = null;
 let inspectOpen: string | null = null;
 /** The card in hand whose Sideways menu is open. */
 let sideMenu: number | null = null;
+/** The card whose "how to pay" prompt is open (G61): clicking its Strong half asks which mana to spend. */
+let payMenu: number | null = null;
+/**
+ * The hand panel's tab (G67): the cards in hand, or a hero's Skills or Units, large. `tabHero` is whose Skills or Units
+ * are shown (null: the hero whose hand is on screen); another hero's are to look at only.
+ */
+let handTab: 'hand' | 'skills' | 'units' = 'hand';
+let tabHero: number | null = null;
+/** When this changes (a turn begins, a choice of cards comes up), the panel goes back to the hand by itself. */
+let tabNeed = '';
+/** Whose piles the pile pop-up shows: null for the hero whose hand is on screen. */
+let pileHero: number | null = null;
+/** The note under the top bar's Save button, open after saving: saved, and a way to save to a file too. */
+let saveMenu = false;
 /** The human player currently allowed to see the screen; a different human gets a hand-off cover first. */
 let viewer: number | null = null;
 let log: string[] = [];
@@ -134,16 +151,17 @@ const SAVE = 'mw-save';
 const RESTORING = 'mw-restoring';
 /** Which online game this screen was in, so that a reload goes back to it. */
 const ONLINE = 'mw-online';
-interface Kept { v: 1; id?: string; created?: number; state: GameState; log: string[]; ai: typeof aiOptions; turns?: KeptTurn[] }
+interface Kept { v: 1; id?: string; created?: number; state: GameState; log: string[]; ai: typeof aiOptions; turns?: KeptTurn[]; /** Heroes whose last turn could not be kept with the save (G64). */ turnsLost?: number[] }
 /**
  * A turn kept with the game, so Replay still works after a reload: where it began and what was done, without the
  * states in between, which are worked out again from the actions.
  */
-interface KeptTurn { pid: number; round: number; start: GameState; steps: { action: Action; text: string; cardId?: string }[]; ended: boolean; open?: boolean }
+interface KeptTurn { pid: number; round: number; start?: GameState; /** The start, as what differs from the kept game (G64): far smaller. */ from?: Delta; steps: { action: Action; text: string; cardId?: string }[]; ended: boolean; open?: boolean }
 const keepTurn = (r: TurnRecord, open = false): KeptTurn => ({ pid: r.pid, round: r.round, start: r.start, steps: r.steps.map((x) => ({ action: x.action, text: x.text, cardId: x.cardId })), ended: r.ended, ...(open ? { open } : {}) });
 /** A kept turn played out again, step by step; null if it no longer plays (a game kept by an older page). */
 function turnBack(k: KeptTurn): TurnRecord | null {
   try {
+    if (!k.start) return null;
     let s = upgrade(k.start);
     const start = s;
     const steps = k.steps.map((x) => { s = applyAction(s, x.action, true).state; return { action: x.action, state: s, text: String(x.text), cardId: x.cardId }; });
@@ -151,6 +169,8 @@ function turnBack(k: KeptTurn): TurnRecord | null {
   } catch { return null; }
 }
 let keptState: GameState | null = null;
+/** Heroes whose last turn came back from a save without what it takes to replay it: their Replay button says so. */
+let turnsLost = new Set<number>();
 const forget = (key: string): void => { try { localStorage.removeItem(key); } catch { /* nothing kept */ } };
 
 /**
@@ -178,13 +198,16 @@ function keepGame(): void {
   slot ??= { id: newSaveId(), created: Date.now() };
   // A finished game is not kept: there is nothing left to play.
   if (game.state.phase === 'gameOver') { forget(SAVE); void saves.remove(slot.id); return; }
-  const turns = [...Object.values(lastTurn).map((r) => keepTurn(r)), ...(recording ? [keepTurn(recording, true)] : [])];
-  const kept = { v: 1 as const, id: slot.id, created: slot.created, state: game.state, log: log.slice(-60), ai: aiOptions, turns };
+  // Each turn's start is kept as what differs from the game as it stands (G64), so the turns cost little beside it.
+  const base = game.state;
+  const turns = [...Object.values(lastTurn).map((r) => keepTurn(r)), ...(recording ? [keepTurn(recording, true)] : [])]
+    .map(({ start, ...k }): KeptTurn => ({ ...k, from: diff(base, start) }));
+  const kept: Kept & { id: string; created: number } = { v: 1 as const, id: slot.id, created: slot.created, state: base, log: log.slice(-60), ai: aiOptions, turns };
   try { localStorage.setItem(SAVE, JSON.stringify(kept)); } catch {
-    // Too much to keep: the game first, without the turns to replay.
-    try { localStorage.setItem(SAVE, JSON.stringify({ ...kept, turns: [] })); } catch { /* storage full or unavailable: the slot below still has it */ }
+    // Too much to keep: the game first, without the turns to replay, which the Replay buttons then say.
+    try { localStorage.setItem(SAVE, JSON.stringify({ ...kept, turns: [], turnsLost: turns.map((k) => k.pid) })); } catch { /* storage full or unavailable: the slot below still has it */ }
   }
-  saves.put({ meta: metaOf(kept), kept });
+  saves.put({ meta: metaOf(kept), kept: kept as unknown as Record<string, unknown> });
 }
 
 /** A kept game as read from anywhere (the browser, the store, a file), checked; null if it is not one this page can go on with. */
@@ -193,6 +216,8 @@ function readKept(x: unknown): Kept | null {
     const kept = x as Kept | null;
     const s = kept?.state;
     if (!kept || kept.v !== 1 || !s || !Array.isArray(s.players) || !s.players.length || typeof s.hexes !== 'object' || !['tactics', 'turns'].includes(s.phase)) return null;
+    // Turns kept as differences are made whole against the game exactly as it was saved, before anything is upgraded.
+    if (Array.isArray(kept.turns)) kept.turns = kept.turns.map((k) => (k && !k.start && k.from !== undefined ? { ...k, start: patch(s, k.from), from: undefined } : k));
     // A game kept by an older page goes on with the cards and Skills it began with.
     kept.state = upgrade(s);
     if (typeof kept.id !== 'string' || !/^[A-Za-z0-9_-]{1,60}$/.test(kept.id)) delete kept.id;
@@ -213,9 +238,10 @@ function continueGame(kept: Kept): void {
   log = Array.isArray(kept.log) ? kept.log.map(String) : [];
   if (kept.ai && Number.isFinite(kept.ai.playouts) && Number.isFinite(kept.ai.maxMs)) aiOptions = { playouts: kept.ai.playouts, maxMs: kept.ai.maxMs };
   // The turns that can be replayed, and the one under way, come back with the game.
+  turnsLost = new Set(Array.isArray(kept.turnsLost) ? kept.turnsLost.filter(Number.isInteger) : []);
   for (const k of Array.isArray(kept.turns) ? kept.turns : []) {
     const r = turnBack(k);
-    if (!r) continue;
+    if (!r) { if (!k.open && Number.isInteger(k.pid)) turnsLost.add(k.pid); continue; }
     if (k.open) recording = r;
     else lastTurn[r.pid] = r;
   }
@@ -224,11 +250,11 @@ function continueGame(kept: Kept): void {
   render();
 }
 
-/** Reload the page. The game is found again afterwards: from the browser if it is played here, from its host if online. */
+/** Reload the page. The game is found again afterwards: from the browser if it is played here, from the shared store if online. */
 async function reloadPage(): Promise<void> {
   keepGame();
   await Promise.race([saves.flush(), new Promise((done) => setTimeout(done, 3000))]);
-  if (online?.role === 'host') await online.settled();
+  if (online?.role === 'host') { await online.settled(); online.release(); }
   try { location.reload(); } catch { announce('This page cannot reload itself here. Reload it from your browser: the game will still be here.', 4000); }
 }
 
@@ -326,8 +352,9 @@ function enemyRow(id: string): string {
   return `<div class="trow">${tokenPic(id)}<span><b>${esc(def.name)}</b><br>${def.attack ? `Attack ${ELEMENT[def.attack.element]}${def.attack.value}` : 'Summons'} · Armor ${def.armor} · Fame ${def.fame}</span></div>`;
 }
 
+/** A face-down token's help: its back drawn large above the words, as a monster's picture heads its own (G65). */
 const hiddenTip = (id: string): string =>
-  `<b class="ttitle">Face-down enemy token</b>${line(kw(GROUP_INFO[ENEMY[id].group]))}${line(kw(`Which one it is stays hidden. ${ENEMY[id].group === 'dungeon' ? 'It is turned face up when a hero enters to fight it.' : ENEMY[id].group === 'city' ? 'It is turned face up when a hero stands next to the city.' : 'It is turned face up when a hero stands next to it by day, or assaults it.'}`))}`;
+  `<div class="tokback" data-group="${ENEMY[id].group}">${tokenPic(id, 88, false)}</div><b class="ttitle">Face-down ${esc(GROUP_NAME[ENEMY[id].group])}</b>${line(kw(GROUP_INFO[ENEMY[id].group]))}${line(kw(`Which one it is stays hidden. ${ENEMY[id].group === 'dungeon' ? 'It is turned face up when a hero enters to fight it.' : ENEMY[id].group === 'city' ? 'It is turned face up when a hero stands next to the city.' : 'It is turned face up when a hero stands next to it by day, or assaults it.'}`))}`;
 
 /** What lies on a ruins space, in plain words (G40). */
 const ruinText = (h: Hex): string => ruinWords(h.ruin!.revealed ? RUIN[h.ruin!.token] : null);
@@ -388,7 +415,7 @@ export function ruinBox(h: Hex, fight: boolean): string {
   const safe = `${fight ? 'The ruins themselves start no fight.' : 'Moving here is safe.'} ${what} is an action you choose once here: Enter the ruins.`;
   let body: string;
   if (!token) {
-    body = `<div class="rbline"><span class="rbicons"><span class="ipic ruin">?</span></span><span>Face down. Unknown until the next Day, or until a hero enters: either an altar or guards with a reward.</span></div>`;
+    body = `<div class="rbline"><span class="rbicons">${extraOf('ruin-back') ? `<span class="tokback">${pictureSvg(extraOf('ruin-back')!, 64, 64)}</span>` : '<span class="ipic ruin">?</span>'}</span><span>Face down. Unknown until the next Day, or until a hero enters: either an altar or guards with a reward.</span></div>`;
   } else if (token.kind === 'altar') {
     body = `<div class="rbline"><span class="rbicons">${crystalSvg(token.color, 14).repeat(3)}</span><span>Altar: pay 3 ${token.color} mana here…</span></div>`
       + `<div class="rbline"><span class="rbicons">${iconSvg('fame', 16)}</span><span>…and gain 7 Fame.</span></div>`;
@@ -1022,9 +1049,6 @@ function beachArt(sides: [number, number, number, number][], dusk: string, water
     + `${stroke(10.4, 3.5, 1.3, 'stroke="#eaf7ff" opacity=".32" stroke-dasharray="5 6 12 4 8 7"')}</g></g>`;
 }
 
-/** The six places a map tile can touch another. */
-const TILE_SIDES: [number, number][] = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, -1], [-1, 1]];
-
 /** How many of each enemy on a space have been defeated in the combat going on, and so no longer stand there. */
 function fallenAt(s: GameState, k: string): Map<string, number> {
   const out = new Map<string, number>();
@@ -1044,14 +1068,8 @@ const OCEAN_REACH = 3;
 
 export function frontier(s: GameState): { open: [number, number][]; outlines: string; coast: string; sea: [number, number][]; ocean: [number, number][]; beach: [number, number, number, number][]; shore: [number, number, number, number][]; sides: { beach: string[][]; shore: string[][] } } {
   const placed = Object.keys(s.placedTiles).map((k) => k.split(',').map(Number) as [number, number]);
-  const has = new Set(Object.keys(s.placedTiles));
-  const open = new Map<string, [number, number]>();
-  if (s.tileStack.length) {
-    for (const [i, j] of placed) for (const [di, dj] of TILE_SIDES) {
-      const slot: [number, number] = [i + di, j + dj];
-      if (slotInWedge(slot[0], slot[1]) && !has.has(`${slot[0]},${slot[1]}`)) open.set(`${slot[0]},${slot[1]}`, slot);
-    }
-  }
+  // The places the next tile may legally go (the rulebook's placement rules: exploreSlots in the engine).
+  const open = new Map<string, [number, number]>(exploreSlots(s).map((slot) => [`${slot[0]},${slot[1]}`, slot]));
   // Which tile place each space belongs to, a little way beyond anything laid or open.
   const land = [...placed, ...open.values()];
   const top = Math.max(...land.map(([i, j]) => Math.max(i, j))) + 2;
@@ -1135,10 +1153,11 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
   let out = `<svg id="map" viewBox="${box.map((n) => n.toFixed(0)).join(' ')}" preserveAspectRatio="xMidYMid meet">`;
   // Where the land may still grow, drawn under everything else: each place a tile can yet be laid, in outline.
   const canExplore = new Set(interactive ? explores.map((e) => `${e.i},${e.j}`) : []);
-  const maybe = tip(`<b class="ttitle">Room for a map tile</b>${line(kw(`A tile can be laid here. To explore, stand on a space next to this outline and pay 2 Move. ${s.tileStack.length} ${s.tileStack.length === 1 ? 'tile is' : 'tiles are'} left.`))}`);
+  const next = nextTileKind(s);
+  const maybe = tip(`<b class="ttitle">Room for a map tile</b>${line(kw(`The next ${next === 'core' ? 'Core' : 'Countryside'} tile can be laid here. To explore, stand on a space next to this outline and pay 2 Move. ${s.tileStack.length ? `${s.tileStack.length} ${s.tileStack.length === 1 ? 'tile is' : 'tiles are'} left.` : 'The tile deck is empty: a tile left out at the start fills this hole.'}`))}`);
   // Where the set paints it, sea lies beyond the coast and fog over the land still to come: the fog of the kind of tile that is next.
   const dusk = night ? 'fill="#0a1440" opacity=".34"' : '';
-  const fog = `tile-${s.tileStack[s.tileStack.length - 1]?.kind ?? 'countryside'}`;
+  const fog = `tile-${next ?? 'countryside'}`;
   const foggy = extraOf(fog) ? ' fog' : '';
   // Beyond everything, a paper map (G14), then the dark ocean (G6) fading into it, then the shallow sea along the coast.
   out += paperArt(box, night);
@@ -1278,9 +1297,9 @@ const sorted = (ids: string[]): string[] => [...ids].sort((a, b) => {
 /** The cards still to be drawn. Those set aside face down with Sparing Power came off the top unseen, so they are counted with them. */
 const unseen = (p: Player): string[] => [...p.deck, ...p.tacticStore];
 const owned = (p: Player): string[] => [...p.hand, ...p.deck, ...p.tacticStore, ...p.playArea, ...p.discard];
-const PILE_NAME: Record<Pile, string> = { draw: 'Draw pile', discard: 'Discard pile', deck: 'Whole deck' };
+const PILE_NAME: Record<Pile, string> = { draw: 'Draw pile', discard: 'Discard pile', deck: 'Whole deck', unplayed: 'Hand and draw pile' };
 /** The set's painted pile, where it has one (G4): a neat face-down stack to draw from, a loose heap of discards, the whole deck. */
-const PILE_ICON: Record<Pile, string> = { draw: 'icon-drawpile', discard: 'icon-discardpile', deck: 'icon-deck' };
+const PILE_ICON: Record<Pile, string> = { draw: 'icon-drawpile', discard: 'icon-discardpile', deck: 'icon-deck', unplayed: 'icon-drawpile' };
 const pileIcon = (kind: Pile): string => (extraOf(PILE_ICON[kind]) ? pictureSvg(extraOf(PILE_ICON[kind])!, 14, 14, 'pileicon picon') : drawnPile(kind));
 const drawnPile = (kind: Pile): string => `<svg class="pileicon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">${
   kind === 'deck' ? '<rect x="1.5" y="4.5" width="7" height="10" rx="1.4" transform="rotate(-12 5 9.5)"/><rect x="4.5" y="3" width="7" height="10" rx="1.4"/><rect x="7.5" y="4.5" width="7" height="10" rx="1.4" transform="rotate(12 11 9.5)"/>'
@@ -1313,16 +1332,17 @@ function inPlay(p: Player): string {
 
 function pileBar(p: Player): string {
   const note: Record<Pile, string> = {
+    unplayed: '',
     draw: 'The cards you have yet to draw this Round. They are shown sorted, not in the order they will come.',
     discard: 'The cards you have discarded this Round. They are shuffled back into your deck when the Round ends.',
     deck: 'Every card you own: in hand, still to draw, played this turn and discarded.',
   };
-  const count: Record<Pile, number> = { draw: unseen(p).length, discard: p.discard.length, deck: owned(p).length };
+  const count: Record<Pile, number> = { draw: unseen(p).length, discard: p.discard.length, deck: owned(p).length, unplayed: 0 };
   return `<span class="piles">${(['draw', 'discard', 'deck'] as Pile[]).map((kind) => `<button class="pilebtn${pile === kind ? ' on' : ''}" data-pile="${kind}" ${tip(`<b class="ttitle">${PILE_NAME[kind]}</b>${line(kw(note[kind]))}${line('Click to look through it.', 'dim')}`)}>${pileIcon(kind)}${kind === 'deck' ? 'Deck' : kind === 'draw' ? 'Draw' : 'Discard'} <b>${count[kind]}</b></button>`).join('')}</span>`;
 }
 
 /** The pile that was asked for, laid open over the map: every card face up, each to be pointed at for its full text. */
-function pileView(p: Player): string {
+function pileView(p: Player, own = true): string {
   // A pile just opened is laid out card by card; one already open is simply redrawn.
   const opening = pile !== pileOpen && canAnimate();
   pileOpen = pile;
@@ -1334,13 +1354,18 @@ function pileView(p: Player): string {
   const part = (name: string, ids: string[], note = ''): string => `<h3>${name} <span>${ids.length}</span>${note ? `<small>${note}</small>` : ''}</h3>${cards(ids)}`;
   const set = p.tacticStore.length ? ` ${p.tacticStore.length} of them ${p.tacticStore.length === 1 ? 'is' : 'are'} set aside under Sparing Power.` : '';
   const order = `Sorted by kind and colour: the order they will be drawn in is not shown.${set}`;
-  const body = pile === 'draw' ? `<p class="pilenote">${order}</p>${cards(sorted(unseen(p)))}`
+  // Another hero's cards not yet played: hand and draw pile together, sorted, never saying which are in hand (G67).
+  const unplayed = [...p.hand, ...unseen(p)];
+  const body = pile === 'unplayed' ? `<p class="pilenote">${kw(`The cards ${p.name} has not played yet this Round, in hand and still to draw, together and sorted by kind and colour: which are in hand, and the order of the rest, are not shown.`)}</p>${cards(sorted(unplayed))}`
+    : pile === 'draw' ? `<p class="pilenote">${order}</p>${cards(sorted(unseen(p)))}`
     : pile === 'discard' ? `<p class="pilenote">${kw('Shuffled back into your deck at the end of the Round.')}</p>${cards(sorted(p.discard))}`
     : `${part('In hand', sorted(p.hand))}${part('Draw pile', sorted(unseen(p)), 'in no particular order')}${p.playArea.length ? part('Played this turn', sorted(p.playArea)) : ''}${part('Discard pile', sorted(p.discard))}`;
-  const total = pile === 'draw' ? unseen(p).length : pile === 'discard' ? p.discard.length : owned(p).length;
-  const wounds = (pile === 'draw' ? unseen(p) : pile === 'discard' ? p.discard : owned(p)).filter((id) => id === 'wound').length;
+  const ids = pile === 'unplayed' ? unplayed : pile === 'draw' ? unseen(p) : pile === 'discard' ? p.discard : owned(p);
+  const total = ids.length;
+  const wounds = ids.filter((id) => id === 'wound').length;
+  const kinds: Pile[] = own ? ['draw', 'discard', 'deck'] : ['unplayed', 'discard'];
   return `<div class="pileview${opening ? ' opening' : ''}" data-pileview="${pile}"><div class="pilehead">${heroPortrait(p.hero, heroColor(p.hero, p.id), 24)}<b>${esc(p.name)}: ${PILE_NAME[pile].toLowerCase()}</b><span class="chip">${total} card${total === 1 ? '' : 's'}</span>${wounds ? `<span class="chip bad" data-kw="wound">${wounds} Wound${wounds === 1 ? '' : 's'}</span>` : ''}
-    <span class="piletabs">${(['draw', 'discard', 'deck'] as Pile[]).map((kind) => `<button class="${pile === kind ? 'on' : ''}" data-pile="${kind}">${PILE_NAME[kind]}</button>`).join('')}</span><button data-pile-close title="Close (Esc)">✕</button></div>
+    <span class="piletabs">${kinds.map((kind) => `<button class="${pile === kind ? 'on' : ''}" data-pile="${kind}"${pileHero !== null ? ` data-pilehero="${pileHero}"` : ''}>${PILE_NAME[kind]}</button>`).join('')}</span><button data-pile-close title="Close (Esc)">✕</button></div>
     <div class="pilebody">${body}</div></div>`;
 }
 
@@ -1382,8 +1407,66 @@ const dice = (s: GameState): string =>
 const mana = (rec: Record<string, number>, term: string, key: string, size = 16): string =>
   Object.entries(rec).filter(([, n]) => n > 0).map(([c, n]) => `<span class="mana" data-kw="${c === 'gold' || c === 'black' ? c : term}"${watch(`${key}-${c}`, n, 'pop')}>${crystalSvg(c, size)}${size > 16 ? `<b>${n}</b>` : `×${n}`}</span>`).join(' ') || '<span class="dim">none</span>';
 
-const unitMini = (id: string, key: string, unit?: Player['units'][number]): string =>
-  unitFace(id, { cls: 'mini', unit, attrs: `data-key="${key}"${unit ? ` data-state="${unit.spent}-${unit.wounds}"` : ''} ${tip(unitFace(id, { cls: 'big', terms: true, unit }) + unitNotes(id, unit))}` });
+/**
+ * The hero's command tokens. Where the set paints the hero's Shield, each is a small Shield (G66): lit for each Unit
+ * held, dim for each one still free, so how many Units the hero can still take can be counted at a glance.
+ */
+/** A hero's Skills, as a button that shows them large in the hand panel (G67). */
+const skillsButton = (p: Player): string => {
+  const ready = p.skills.filter((k) => !k.flipped).length;
+  const first = p.skills[0] ? skillPicture(p.skills[0].id) : null;
+  const icon = first ? pictureSvg(first, 16, 16, 'skillthumb') : iconSvg('level', 13);
+  return `<button class="chip more herotab${handTab === 'skills' && tabFor === p.id ? ' on' : ''}" data-kw="skill" data-herotab="skills" data-hero="${p.id}" title="${esc(p.name)}'s Skills${p.skills.length ? `: ${ready} of ${p.skills.length} ready` : ''}. Click to see them.">${icon}Skills ${p.skills.length}</button>`;
+};
+
+/**
+ * The hand panel's Skills or Units tab (G67): the hero's Skills, or Units as cards, large. The player's own are used
+ * from here: a click opens that Skill's or Unit's choices. Another hero's are to look at only.
+ */
+function tabView(s: GameState, who: Player, own: boolean, legal: Action[], tree: (acts: Action[], scope: string, heading?: string) => string): string {
+  if (handTab === 'skills') {
+    const chaosNote = (k: Player['skills'][number]) => (k.chaos ? `The marker is on ${k.chaos}; the next step takes it to ${CHAOS_WHEEL[(CHAOS_WHEEL.indexOf(k.chaos) + 1) % CHAOS_WHEEL.length]}.${k.idle ? ' Unused last turn: it may be turned one step for nothing.' : ''}` : '');
+    const tiles = who.skills.map((k) => {
+      const acts = own ? legal.filter((a) => a.type === 'useSkill' && a.skill === k.id) : [];
+      return `<div class="skilltile${k.flipped ? ' used' : ''}${acts.length ? ' usable' : ''}${tabOpen === `skill-${k.id}` ? ' sel' : ''}" data-key="skill-${who.id}-${k.id}" data-state="${k.flipped}"${acts.length ? ` data-tabuse="skill-${k.id}" role="button" tabindex="0"` : ''} ${tip(skillTip(k.id, k.flipped, chaosNote(k)))}>${skillTip(k.id, k.flipped, chaosNote(k))}${acts.length ? `<span class="usetag">Use${acts.every(fixedOf) ? LOCK : ''}</span>` : k.flipped ? '<span class="usetag used">Used</span>' : ''}</div>`;
+    }).join('');
+    const open = own && tabOpen?.startsWith('skill-') ? legal.filter((a) => a.type === 'useSkill' && `skill-${a.skill}` === tabOpen) : [];
+    return `<div class="tabcards skills">${tiles || `<span class="dim">${esc(who.name)} has no Skills yet: the first comes at Level 2.</span>`}</div>${open.length ? `<div class="choices">${tree(open, tabOpen!, `<b>${esc(SKILL[tabOpen!.slice(6)].name)}</b>`)}<button class="closex" data-tabclose title="Close without using it">✕</button></div>` : ''}`;
+  }
+  const color = heroColor(who.hero, who.id);
+  const cards = who.units.map((u, i) => {
+    const acts = own ? legal.filter((a) => a.type === 'useUnit' && a.unit === i) : [];
+    const key = `unit-${who.id}-${i}-${u.id}`;
+    return `<div class="unitslot${acts.length ? ' usable' : ''}${tabOpen === `unit-${i}` ? ' sel' : ''}"${acts.length ? ` data-tabuse="unit-${i}" role="button" tabindex="0"` : ''}>${unitFace(u.id, { cls: 'card', unit: u, owner: { hero: who.hero, color }, terms: true, attrs: `data-key="${key}" data-state="${u.spent}-${u.wounds}" ${tip(unitFace(u.id, { cls: 'big', terms: true, unit: u, owner: { hero: who.hero, color } }) + unitNotes(u.id, u))}` })}${acts.length ? `<span class="usetag">Use${acts.every(fixedOf) ? LOCK : ''}</span>` : ''}</div>`;
+  }).join('');
+  const open = own && tabOpen?.startsWith('unit-') ? legal.filter((a) => a.type === 'useUnit' && `unit-${a.unit}` === tabOpen) : [];
+  const unitName = open.length ? UNIT[who.units[Number(tabOpen!.slice(5))]?.id]?.name ?? '' : '';
+  return `<div class="tabcards units">${cards || `<span class="dim">${esc(who.name)} has no Units. Recruit them at villages, keeps, mage towers, monasteries and cities.</span>`}</div>${open.length ? `<div class="choices">${tree(open, tabOpen!, `<b>${esc(unitName)}</b>`)}<button class="closex" data-tabclose title="Close without using it">✕</button></div>` : ''}`;
+}
+/** The Skill or Unit whose choices are open in the tab (G67). */
+let tabOpen: string | null = null;
+/** What a Skill or Unit in the tab can do now: `skill-<id>` or `unit-<index>`. */
+function tabActs(key: string): Action[] {
+  if (!game) return [];
+  const legal = game.legal();
+  return legal.filter((a) => (a.type === 'useSkill' && `skill-${a.skill}` === key) || (a.type === 'useUnit' && `unit-${a.unit}` === key));
+}
+
+/** Whose Skills or Units the hand panel's tab shows now, for marking the button that opened it. */
+let tabFor: number | null = null;
+const commandChip = (p: Player, attrs: string): string => {
+  const tokens = commandTokens(p) + (p.skills.some((k) => k.id === 'norowas-bonds-of-loyalty') ? 1 : 0);
+  const open = ` data-herotab="units" data-hero="${p.id}" title="${esc(p.name)}'s Units: ${p.units.length} of ${tokens} command token${tokens === 1 ? '' : 's'} used. Click to see them."`;
+  if (!extraOf(`shield-${p.hero}`)) return `<button class="chip more herotab${handTab === 'units' && tabFor === p.id ? ' on' : ''}" data-kw="command"${attrs}${open}>${iconSvg('unit', 13)}Units ${p.units.length}/${tokens}</button>`;
+  const mark = inlineSvg(shieldMark(heroColor(p.hero, p.id), 10, p.hero), 17, 28);
+  const free = Math.max(0, tokens - p.units.length);
+  const shields = Array.from({ length: Math.max(tokens, p.units.length) }, (_, i) => `<span class="cmd${i < p.units.length ? ' held' : ''}">${mark}</span>`).join('');
+  return `<button class="chip more cmdchip herotab${handTab === 'units' && tabFor === p.id ? ' on' : ''}" data-kw="command"${attrs}${open} aria-label="${p.units.length} Units, ${free} free command token${free === 1 ? '' : 's'}">${shields}<b>${p.units.length}/${tokens}</b></button>`;
+};
+const unitMini = (id: string, key: string, unit?: Player['units'][number], owner?: Player): string => {
+  const who = owner ? { hero: owner.hero, color: heroColor(owner.hero, owner.id) } : undefined;
+  return unitFace(id, { cls: 'mini', unit, owner: who, attrs: `data-key="${key}"${unit ? ` data-state="${unit.spent}-${unit.wounds}"` : ''} ${tip(unitFace(id, { cls: 'big', terms: true, unit, owner: who }) + unitNotes(id, unit))}` });
+};
 /**
  * An Advanced Action or Spell offer. At the end of each Round its oldest card (the first) leaves and a new one is
  * turned up at the end of the row, so the leaving card is marked, and a line under the row says so. Not in the
@@ -1425,9 +1508,12 @@ function pileChips(p: Player, own: boolean, w: (name: string, value: number, fla
   return counts.map((c) => {
     const about = tip(`<b class="ttitle">${c.title}</b>${line(kw(c.text))}${own && c.pile ? line('Click to look through it.', 'dim') : ''}`);
     const body = `${c.icon}<span class="clabel">${c.label}</span> ${c.n}`;
-    return own && c.pile
-      ? `<button class="chip count${pile === c.pile ? ' on' : ''}" data-count="${c.key}" data-pile="${c.pile}"${w(c.key, c.n)} ${about}>${body}</button>`
-      : `<span class="chip count" data-count="${c.key}"${w(c.key, c.n)} ${about}>${body}</span>`;
+    if (own && c.pile) return `<button class="chip count${pile === c.pile && pileHero === null ? ' on' : ''}" data-count="${c.key}" data-pile="${c.pile}"${w(c.key, c.n)} ${about}>${body}</button>`;
+    if (own) return `<span class="chip count" data-count="${c.key}"${w(c.key, c.n)} ${about}>${body}</span>`;
+    // Another hero's piles open too (G67): hand and draw pile together, never saying which is which; the discards.
+    const kind: Pile = c.key === 'discard' ? 'discard' : 'unplayed';
+    const look = tip(`<b class="ttitle">${c.title}</b>${line(kw(c.text))}${line(kind === 'unplayed' ? `Click to see the cards ${p.name} has not played yet, in hand and to draw, together.` : 'Click to look through it.', 'dim')}`);
+    return `<button class="chip count${pile === kind && pileHero === p.id ? ' on' : ''}" data-count="${c.key}" data-pile="${kind}" data-pilehero="${p.id}"${w(c.key, c.n)} ${look}>${body}</button>`;
   }).join('');
 }
 
@@ -1464,7 +1550,6 @@ export function heroOrder(s: GameState): { id: number; place: string; about: str
  * `place`: where the hero plays this Round.
  */
 function playerBox(s: GameState, p: Player, current: boolean, own = false, place?: { place: string; about: string }): string {
-  const units = p.units.map((u, i) => unitMini(u.id, `unit-${p.id}-${i}-${u.id}`, u)).join('');
   const w = (name: string, value: number, flag = '') => watch(`p${p.id}-${name}`, value, flag);
   const record = lastTurn[p.id];
   // Master of Chaos shows where its marker stands and where it goes next.
@@ -1502,13 +1587,165 @@ function playerBox(s: GameState, p: Player, current: boolean, own = false, place
   const tactic = p.tactic ? TACTICS[s.time].find((t) => t.number === p.tactic) : null;
   // The hero whose turn it is (or who is choosing a tactic) stands out in their own colour, with a word on why.
   const now = current ? (s.phase === 'tactics' ? 'Choosing a tactic' : 'Playing now') : '';
+  // Once the end of the Round is announced, each hero says whether their last turn is still to come (G79).
+  const ending = lastTurns(s);
+  const lastTag = !ending ? '' : ending.by === p.id
+    ? `<span class="lasttag done" ${tip(`<b class="ttitle">Announced the end of the Round</b>${line(kw(`${p.name} announced that the Round ends: every other hero has one last turn.`))}`)}>⌛ Announced the end</span>`
+    : ending.left.includes(p.id)
+      ? `<span class="lasttag" ${tip(`<b class="ttitle">Last turn to come</b>${line(kw(`${p.name} has one last turn before the Round ends.`))}`)}>⌛ Last turn${current ? ' (now)' : ''}</span>`
+      : `<span class="lasttag done">Last turn done</span>`;
   // Each hero folds on its own to one line (G39), remembered per seat; the tutorial keeps them open.
   const shut = folded.has(`hero-${p.id}`) && !tutorial;
-  return `<div class="player${current ? ' cur' : ''}${shut ? ' pclosed' : ''}" data-key="player-${p.id}" style="--hero:${heroColor(p.hero, p.id)}">${now ? `<span class="nowtag">${now}</span>` : ''}<div class="phead"><span data-key="portrait-${p.id}" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, heroColor(p.hero, p.id), 46)}</span>
+  return `<div class="player${current ? ' cur' : ''}${shut ? ' pclosed' : ''}" data-key="player-${p.id}" style="--hero:${heroColor(p.hero, p.id)}">${now ? `<span class="nowtag">${now}</span>` : ''}${lastTag}<div class="phead"><span data-key="portrait-${p.id}" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, heroColor(p.hero, p.id), 46)}</span>
     <div class="pname"><button class="pfold" data-pfold="${p.id}" aria-expanded="${!shut}" title="${shut ? 'Open' : 'Fold'} ${esc(p.name)}">${shut ? '▸' : '▾'}</button>${place ? `<span class="chip order" data-key="order-${p.id}" data-state="${esc(place.place)}" ${tip(`<b class="ttitle">${esc(cap(place.place))}</b>${line(kw(place.about))}`)}>${esc(place.place)}</span> ` : ''}<b class="hname" style="--hero:${heroColor(p.hero, p.id)}">${esc(p.name)}</b> <span class="dim">${whoPlays(p)}</span>${tactic ? `<span class="chip tac" data-key="tac-${p.id}" data-state="${tactic.number}" ${tip(`${tacticPicture(tactic.name) ? bandSvg(tacticPicture(tactic.name)!, 480 / 272, 0.5) : ''}<b class="ttitle">Tactic ${tactic.number}: ${esc(tactic.name)}</b>${line(kw(tactic.effect))}`)}>${tactic.number} ${esc(tactic.name)}</span>` : ''}
-    <div class="bar">${chip('fame', `${p.fame}${nextLevelAt(p) === null ? '' : `/${nextLevelAt(p)}`}`, '', '', `${w('fame', p.fame)} ${tip(levelTip(p))}`)}${chip('level', `Lv ${p.level}`, '', '', `${w('level', p.level)} ${tip(levelTip(p))}`)}${chip('reputation', `${p.reputation > 0 ? '+' : ''}${p.reputation}`, '', 'more repchip', `${w('rep', p.reputation)} ${tip(reputationTip(p))}`)}${chip('block', `${p.armor}`, 'armor', 'more', w('armor', p.armor))}${pileChips(p, own, w)}${wounds ? chip('wound', `${wounds}`, 'wound', 'bad more', w('wounds', wounds, 'bad')) : ''}${chip('unit', `${p.units.length}/${commandTokens(p) + (p.skills.some((k) => k.id === 'norowas-bonds-of-loyalty') ? 1 : 0)}`, 'command', 'more', w('units', p.units.length))}</div></div>
-    <button class="rp" data-replay="${p.id}" ${record && !replay ? '' : 'disabled'} title="${record ? `Watch ${esc(p.name)}'s last turn again` : 'No finished turn to replay yet'}">▶ Replay</button></div>
-    ${Object.values(p.crystals).some((n) => n > 0) ? `<div class="bar"><span class="lbl" style="margin-left:0" data-kw="crystal">Crystals</span> ${mana(p.crystals, 'crystal', `c${p.id}`)}</div>` : ''}${skills ? `<div class="bar">${skills}</div>` : ''}${lasting ? `<div class="bar">${lasting}</div>` : ''}${units ? `<div class="minis">${units}</div>` : ''}</div>`;
+    <div class="bar">${chip('fame', `${p.fame}${nextLevelAt(p) === null ? '' : `/${nextLevelAt(p)}`}`, '', '', `${w('fame', p.fame)} ${tip(levelTip(p))}`)}${chip('level', `Lv ${p.level}`, '', '', `${w('level', p.level)} ${tip(levelTip(p))}`)}${chip('reputation', `${p.reputation > 0 ? '+' : ''}${p.reputation}`, '', 'more repchip', `${w('rep', p.reputation)} ${tip(reputationTip(p))}`)}${chip('block', `${p.armor}`, 'armor', 'more', w('armor', p.armor))}${wounds ? chip('wound', `${wounds}`, 'wound', 'bad more', w('wounds', wounds, 'bad')) : ''}</div><div class="bar heroicons">${skillsButton(p)}${commandChip(p, w('units', p.units.length))}${pileChips(p, own, w)}</div></div>
+    <button class="rp" data-replay="${p.id}" ${record && !replay ? '' : 'disabled'} title="${record ? `Watch ${esc(p.name)}'s last turn again` : turnsLost.has(p.id) ? `${esc(p.name)}'s last turn was too large to keep with the saved game, so it cannot be replayed. Their next turn can.` : 'No finished turn to replay yet'}">▶ Replay${!record && turnsLost.has(p.id) ? '<span class="rplost"> · not kept</span>' : ''}</button></div>
+    ${Object.values(p.crystals).some((n) => n > 0) ? `<div class="bar"><span class="lbl" style="margin-left:0" data-kw="crystal">Crystals</span> ${mana(p.crystals, 'crystal', `c${p.id}`)}</div>` : ''}${lasting ? `<div class="bar">${lasting}</div>` : ''}</div>`;
+}
+
+// ---------------------------------------------------------------- dealing with the locals (G72)
+
+/** Which Units a site recruits: by kind of place, or any in a conquered white city. Null: none here. */
+function recruitsAt(h: Hex, p: Player): string | null {
+  switch (h.site) {
+    case 'village': return 'village';
+    case 'monastery': return h.burned ? null : 'monastery';
+    case 'keep': return h.owner === p.id ? 'keep' : null;
+    case 'mageTower': return h.owner !== undefined ? 'mageTower' : null;
+    case 'city': return cityTaken(h) ? (h.color === 'white' ? 'any' : 'city') : null;
+    default: return null;
+  }
+}
+const cityTaken = (h: Hex): boolean => h.site === 'city' && h.owner !== undefined;
+
+/** Influence to spend here: the Reputation modifier and a city's Shields count once, at the first dealing. Null: they refuse. */
+function influenceAt(p: Player, h: Hex): number | null {
+  if (p.interacted) return p.influencePoints;
+  const m = p.ignoreReputation ? 0 : reputationModifier(p.reputation);
+  if (m === null) return null;
+  return p.influencePoints + m + (h.site === 'city' ? h.shields?.[p.id] ?? 0 : 0);
+}
+
+interface SiteOption { key: string; label: string; cost: string; acts: Action[]; why: string; term?: string; about: string }
+
+/** Everything a hero may do with the locals where they stand, each with its cost, and why it cannot be done when it cannot. */
+function siteOptions(s: GameState, p: Player, legal: Action[]): { place: string; options: SiteOption[] } | null {
+  const h = s.hexes[`${p.q},${p.r}`];
+  if (!h?.site || s.phase !== 'turns' || s.combat || s.endOfTurn) return null;
+  const site = h.site;
+  const dealsHere = ['village', 'monastery', 'keep', 'mageTower', 'city'].includes(site);
+  if (!dealsHere) return null;
+  if ((site === 'keep' || site === 'mageTower' || site === 'city') && recruitsAt(h, p) === null && !(site === 'city' && cityTaken(h))) return null;
+  const place = site === 'city' && h.color ? `the ${h.color} city` : `the ${SITE_INFO[site].name.toLowerCase()}`;
+  const inf = influenceAt(p, h);
+  const have = inf ?? p.influencePoints;
+  const needs = (n: number) => `Needs ${n} Influence (you have ${Math.max(0, have)})`;
+  const done = p.rested ? 'You rested this turn' : p.actionDone ? 'Your action this turn is taken' : '';
+  const refuse = inf === null ? `The locals refuse to deal with you (Reputation ${p.reputation})` : '';
+  const block = done || refuse;
+  const options: SiteOption[] = [];
+  // Recruit: one option, opening the Units this place recruits.
+  const at = recruitsAt(h, p);
+  if (at) {
+    const acts = legal.filter((a) => a.type === 'recruit');
+    const offered = s.offers.units.filter((id) => at === 'any' || UNIT[id].recruitAt.includes(at as never));
+    const discount = p.recruitDiscount?.amount ?? 0;
+    const cheapest = offered.length ? Math.min(...offered.map((id) => Math.max(0, UNIT[id].cost - discount))) : 0;
+    const room = commandFree(p) || p.units.some((u) => !u.bonded) || bondsFree(p);
+    const why = acts.length ? '' : block || (p.noRecruit ? 'No recruiting this turn' : !offered.length ? `No Units on offer that ${place} recruits` : !room ? 'No free command token' : needs(cheapest));
+    options.push({ key: 'recruit', label: 'Recruit', cost: offered.length ? `from ${cheapest} Influence` : '', acts, why, term: 'unit', about: `Hire a Unit from the offer that ${place} recruits, paying its cost in Influence. With no command token free, one of your Units is disbanded to make room.` });
+  }
+  // Healing at a village or monastery.
+  if (site === 'village' || (site === 'monastery' && !h.burned)) {
+    const cost = site === 'village' ? 3 : 2;
+    const acts = legal.filter((a) => a.type === 'buyHealing');
+    const hurt = p.hand.includes('wound') || p.units.some((u) => u.wounds > 0);
+    options.push({ key: 'heal', label: 'Buy healing', cost: `${cost} Influence a point`, acts, why: acts.length ? '' : block || (!hurt ? 'No Wounds to heal' : needs(cost)), term: 'heal', about: `One point of Healing for ${cost} Influence: it heals a Wound in your hand, or a wounded Unit's Wound.` });
+  }
+  // Spells at a conquered mage tower or blue city; Advanced Actions in a green city; an Artifact in a red city.
+  if ((site === 'mageTower' && h.owner !== undefined) || (cityTaken(h) && h.color === 'blue')) {
+    const acts = legal.filter((a) => a.type === 'buy' && a.item === 'spell');
+    options.push({ key: 'spell', label: 'Buy a Spell', cost: '7 Influence and a mana of its colour', acts, why: acts.length ? '' : block || (have < 7 ? needs(7) : 'No mana of a colour on offer'), term: 'spell', about: 'A Spell from the offer, for 7 Influence and one mana of the Spell\'s colour. It goes to your discard pile.' });
+  }
+  if (cityTaken(h) && h.color === 'green') {
+    const acts = legal.filter((a) => a.type === 'buy' && a.item === 'advancedAction' && !a.learn);
+    options.push({ key: 'advanced', label: 'Buy an Advanced Action', cost: '6 Influence', acts, why: acts.length ? '' : block || needs(6), term: 'advanced', about: 'An Advanced Action from the offer for 6 Influence. It goes to your discard pile.' });
+  }
+  if (cityTaken(h) && h.color === 'red') {
+    const acts = legal.filter((a) => a.type === 'buy' && a.item === 'artifact');
+    options.push({ key: 'artifact', label: 'Buy an Artifact', cost: '12 Influence', acts, why: acts.length ? '' : block || (s.decks.artifacts.length ? needs(12) : 'No Artifacts left'), term: 'artifact', about: 'The top Artifact of the deck for 12 Influence. It goes to your discard pile.' });
+  }
+  if (site === 'village') {
+    const acts = legal.filter((a) => a.type === 'plunder');
+    options.push({ key: 'plunder', label: 'Plunder', cost: 'Reputation \u22121', acts, why: acts.length ? '' : p.plundered ? 'Already plundered this turn' : p.interacted ? 'Not after dealing with the locals' : done || 'Only at the start of your turn', term: 'reputation', about: 'Burn the village\'s goods: draw 2 cards now. Costs 1 Reputation. Only at the start of a turn, before anything else.' });
+  }
+  if (site === 'monastery' && !h.burned) {
+    const acts = legal.filter((a) => a.type === 'burnMonastery');
+    options.push({ key: 'burn', label: 'Burn the monastery', cost: 'Reputation \u22123 and a fight', acts, why: acts.length ? '' : p.interacted ? 'Not after dealing with the locals' : done || 'Not possible right now', term: 'reputation', about: 'Fight a violet enemy here. Beaten, the monastery is burned and you gain an Artifact; nobody can recruit or buy here again. Costs 3 Reputation; your action for this turn.' });
+  }
+  return options.length ? { place, options } : null;
+}
+
+/** The box listing the locals' options where the hero stands (G72). */
+function siteBox(s: GameState, p: Player, legal: Action[], tree: (acts: Action[], scope: string, heading?: string) => string): string {
+  const site = siteOptions(s, p, legal);
+  if (!site) return '';
+  const h = s.hexes[`${p.q},${p.r}`];
+  const inf = influenceAt(p, h);
+  const rows = site.options.map((o) => {
+    const one = o.acts.length === 1 && o.key !== 'recruit';
+    const attrs = one ? `data-act="${legal.indexOf(o.acts[0])}"` : o.acts.length ? `data-siteopt="${o.key}"` : 'disabled';
+    const lock = o.acts.length && o.acts.every(fixedOf) ? LOCK : '';
+    const help = tip(`<b class="ttitle">${esc(o.label)}</b>${line(kw(o.about))}${o.why ? line(esc(o.why), 'bad') : ''}`);
+    return `<div class="siteopt${o.acts.length ? '' : ' off'}${siteOpen === o.key ? ' open' : ''}"><button ${attrs} ${help}>${esc(o.label)}${lock}${o.acts.length > 1 && o.key !== 'recruit' ? ' <span class="more">\u25b8</span>' : ''}</button><span class="sitecost">${esc(o.cost)}</span>${o.why ? `<span class="sitewhy">${esc(o.why)}</span>` : ''}</div>`
+      + (siteOpen === o.key && o.key !== 'recruit' && o.acts.length > 1 ? `<div class="choices">${tree(o.acts, `site-${o.key}`, `<b>${esc(o.label)}</b>`)}<button class="closex" data-siteclose title="Close">\u2715</button></div>` : '');
+  }).join('');
+  return `<div class="sitebox" data-key="sitebox"><h3>At ${esc(site.place)}<span class="siteinf">${inf === null ? 'They will not deal with you' : `Influence to spend: ${inf}`}</span></h3>${rows}</div>`;
+}
+
+/** Which of the locals' options is open, and the recruiting pop-up's step (G72). */
+let siteOpen: string | null = null;
+let recruiting: { step: 'pick' } | { step: 'disband'; index: number } | null = null;
+
+/** The Units this place recruits, each with its cost and whether it can be recruited now, and why not (G72). */
+function recruitView(s: GameState, p: Player, legal: Action[]): string {
+  if (!recruiting) return '';
+  const h = s.hexes[`${p.q},${p.r}`];
+  const at = recruitsAt(h, p);
+  if (!at) return '';
+  const inf = influenceAt(p, h) ?? p.influencePoints;
+  const discount = p.recruitDiscount?.amount ?? 0;
+  const color = heroColor(p.hero, p.id);
+  if (recruiting.step === 'disband') {
+    const index = recruiting.index;
+    const name = UNIT[s.offers.units[index]].name;
+    const choices = p.units.map((u, i) => {
+      const a = legal.find((x) => x.type === 'recruit' && x.index === index && x.disband === i);
+      return `<div class="recruitcard${a ? ' ok' : ' off'}">${unitFace(u.id, { cls: 'card', unit: u, owner: { hero: p.hero, color }, terms: true })}${a ? `<button class="primary" data-act="${legal.indexOf(a)}">Disband ${esc(UNIT[u.id].name)}${fixedOf(a) ? LOCK : ''}</button>` : `<span class="sitewhy">${u.bonded ? 'Bound by Bonds of Loyalty' : 'Cannot be disbanded'}</span>`}</div>`;
+    }).join('');
+    return `<div class="pileview recruitview" data-recruitview><div class="pilehead"><b>Disband which Unit to make room for ${esc(name)}?</b><button data-recruitback>\u25c2 Back</button><button data-recruit-close title="Close (Esc)">\u2715</button></div><div class="pilebody"><p class="pilenote">${kw('Every command token holds a Unit. The one you disband leaves for good.')}</p><div class="pilecards">${choices}</div></div></div>`;
+  }
+  const seen = new Set<string>();
+  const cards = s.offers.units.map((id, index) => {
+    const def = UNIT[id];
+    if (at !== 'any' && !def.recruitAt.includes(at as never)) return '';
+    const cost = Math.max(0, def.cost - discount);
+    const acts = legal.filter((a) => a.type === 'recruit' && a.index === index);
+    const twice = seen.has(id);
+    seen.add(id);
+    const plain = acts.find((a) => a.type === 'recruit' && a.disband === undefined && !a.bonds);
+    const bonds = acts.find((a) => a.type === 'recruit' && a.bonds);
+    const disband = acts.some((a) => a.type === 'recruit' && a.disband !== undefined);
+    const why = acts.length ? '' : p.rested || p.actionDone ? 'Your action this turn is taken' : influenceAt(p, h) === null ? `The locals refuse (Reputation ${p.reputation})` : twice ? 'The same Unit is offered twice: recruit the first' : cost > inf ? `Needs ${cost} Influence (you have ${Math.max(0, inf)})` : 'No free command token';
+    const buttons = [
+      plain ? `<button class="primary" data-act="${legal.indexOf(plain)}">Recruit for ${cost} Influence${fixedOf(plain) ? LOCK : ''}</button>` : '',
+      disband ? `<button class="primary" data-recruitpick="${index}">Recruit for ${cost}, disbanding one of yours</button>` : '',
+      bonds ? `<button data-act="${legal.indexOf(bonds)}">Recruit under Bonds of Loyalty (${Math.max(0, cost - 5)})${fixedOf(bonds) ? LOCK : ''}</button>` : '',
+    ].join('');
+    return `<div class="recruitcard${acts.length ? ' ok' : ' off'}">${unitFace(id, { cls: 'card', terms: true, attrs: tip(unitFace(id, { cls: 'big', terms: true }) + unitNotes(id)) })}${buttons || `<span class="sitewhy">${esc(why)}</span>`}</div>`;
+  }).join('');
+  const place = h.site === 'city' && h.color ? `the ${h.color} city` : `the ${SITE_INFO[h.site!].name.toLowerCase()}`;
+  return `<div class="pileview recruitview" data-recruitview><div class="pilehead"><b>Recruit at ${esc(place)}</b><span class="chip">Influence to spend: ${inf}</span><span class="chip">Command tokens free: ${Math.max(0, commandTokens(p) - p.units.length)}</span><button data-recruit-close title="Close (Esc)">\u2715</button></div><div class="pilebody"><p class="pilenote">${kw(`The Units on offer that ${place} recruits. Each costs its Influence${p.interacted ? '' : ', with your Reputation counted once'}.`)}</p><div class="pilecards">${cards || '<div class="pilenone">No Units on offer here.</div>'}</div></div></div>`;
 }
 
 const PHASES = [['ranged', 'Ranged & Siege'], ['block', 'Block'], ['damage', 'Damage'], ['attack', 'Attack']] as const;
@@ -1562,8 +1799,8 @@ function scheduleAi(delay: number): void {
   if (aiTimer) clearTimeout(aiTimer);
   if (!game || replay || game.state.phase === 'gameOver') return;
   const pid = currentPlayerId(game.state);
-  // In an online game only the host runs the AI heroes; everyone else hears what they did.
-  if (online && online.role !== 'host') return;
+  // In an online game only the page keeping the game runs the AI heroes; everyone else hears what they did.
+  if (online && (online.role !== 'host' || !online.mayAct())) return;
   if (pid !== null && control(pid) === 'ai') aiTimer = setTimeout(aiStep, delay);
 }
 
@@ -1618,6 +1855,32 @@ function rewardView(s: GameState, p: Player, claims: Action[], legal: Action[]):
   return `<div class="lvlup"><span class="ask">${ask}</span><div class="rewardcards">${faces}</div>${none}</div>`;
 }
 
+// ---------------------------------------------------------------- the end of the Round announced (G79)
+
+/**
+ * After a hero announces the end of the Round, each other hero has one last turn, in turn order after them. Returns
+ * who announced it, whose last turns are still to come (the hero playing now included until they end it), and whose
+ * are done; null when nothing is announced.
+ */
+export function lastTurns(s: GameState): { by: number; left: number[]; done: number[] } | null {
+  if (s.endAnnouncedBy === null || s.endAnnouncedBy === undefined || s.phase !== 'turns') return null;
+  const order = s.turnOrder.length === s.players.length ? s.turnOrder : s.players.map((p) => p.id);
+  const at = order.indexOf(s.endAnnouncedBy);
+  const after = [...order.slice(at + 1), ...order.slice(0, at)];
+  const n = Math.max(0, Math.min(after.length, s.finalTurnsLeft ?? 0));
+  return { by: s.endAnnouncedBy, left: after.slice(after.length - n), done: after.slice(0, after.length - n) };
+}
+
+/** The band at the top of the map while the Round is ending (G79): it stays until the Round is over. */
+function roundBand(s: GameState): string {
+  const ending = lastTurns(s);
+  if (!ending) return '';
+  const by = s.players[ending.by];
+  const names = ending.left.map((id) => `<span class="hname" style="--hero:${heroColor(s.players[id].hero, id)}">${esc(s.players[id].name)}</span>`);
+  const left = names.length ? `Last turns to come: ${names.join(', ')}` : 'No turns left';
+  return `<div class="roundband" role="status" data-key="roundband" ${tip(`<b class="ttitle">The Round is ending</b>${line(kw(`${by.name} announced the end of the Round. Every other hero has one last turn, in turn order; then the Round ends.`))}`)}><b>⌛ Round ${s.round} ends: one last turn each</b><span>announced by <span class="hname" style="--hero:${heroColor(by.hero, by.id)}">${esc(by.name)}</span> · ${left}</span></div>`;
+}
+
 // ---------------------------------------------------------------- "Your turn" (G19)
 
 /** The turn last announced, so each turn and each tactic choice is announced once. */
@@ -1637,7 +1900,9 @@ function yourTurn(s: GameState, p: Player, shared: boolean): void {
   announced = key;
   document.getElementById('yourturn')?.remove();
   const who = shared ? `<span class="hname" style="--hero:${heroColor(p.hero, p.id)}">${esc(p.name)}</span>` : '';
-  const words = choosing ? (shared ? `${who}, choose your tactic` : 'Choose your tactic') : (shared ? `${who}'s turn` : 'Your turn');
+  const last = !choosing && lastTurns(s)?.left.includes(p.id);
+  const words = choosing ? (shared ? `${who}, choose your tactic` : 'Choose your tactic')
+    : last ? (shared ? `${who}'s last turn this Round` : 'Your last turn this Round') : (shared ? `${who}'s turn` : 'Your turn');
   const el = document.createElement('div');
   el.id = 'yourturn';
   el.className = `yourturn${animationsOn() ? '' : ' still'}`;
@@ -1681,6 +1946,13 @@ function draw(): void {
   const legal = human ? game.legal().filter((a) => !step || (step.want ? step.want(a, s) : false)) : [];
   // Whose hand is on screen: the acting human, or the last human to look while an AI moves. Nobody's during a replay.
   const shown = replay ? null : mine ? p : viewer !== null ? s.players[viewer] : null;
+  // The panel goes back to the hand by itself when the player must act from it (G67): a turn of theirs begins, a tactic
+  // or a reward is to be chosen, cards are to be given up. Damage in a fight is the exception: it may be given to Units.
+  const need = `${pid}|${s.round}|${s.phase}|${!!s.endOfTurn}|${!!s.mindRead}|${s.endOfTurn ? p.pending.length : ''}`;
+  if (need !== tabNeed) {
+    tabNeed = need;
+    if (human && handTab !== 'hand') { handTab = 'hand'; tabHero = null; tabOpen = null; }
+  }
   handOf = shown?.id ?? null;
 
   const firstIndex = new Map<string, number>();
@@ -1709,25 +1981,48 @@ function draw(): void {
       default: return `${dieSvg('black', false, 15)}<i>die</i>`;
     }
   };
-  const payWords = (pay: Payment): string => pay.from === 'die' ? `the ${payText(pay, s)}` : ({ die: '', stolen: 'the stolen die', crystal: `one of your ${'color' in pay ? pay.color : ''} crystals`, token: `a ${'color' in pay ? pay.color : ''} mana token`, goldToken: 'a gold mana token', blackToken: 'a black mana token', blackDie: 'the black Source die' } as Record<string, string>)[pay.from];
+  /** One way to pay, in plain words for the prompt (G61): "Green crystal (you have 1)", "Gold die (as green, by day)". */
+  const payLabel = (pay: Payment): string => {
+    switch (pay.from) {
+      case 'crystal': return `${cap(pay.color)} crystal (you have ${p.crystals[pay.color]})`;
+      case 'token': return `${cap(pay.color)} mana token (you have ${p.tokens[pay.color]})`;
+      case 'die': { const shown = s.source[pay.index]?.color ?? pay.as; return shown === pay.as ? `${cap(shown)} die from the Source` : `${cap(shown)} die (as ${pay.as}${shown === 'gold' ? ', by day' : ''})`; }
+      case 'stolen': return `Stolen die (as ${pay.as})`;
+      case 'goldToken': return `Gold mana token (as ${pay.as})`;
+      case 'blackToken': return 'Black mana token';
+      default: return 'Black die from the Source';
+    }
+  };
   const zone = (i: number, id: string, mode: 'basic' | 'strong'): string => {
     const acts = cardActs(i).filter((a) => a.mode === mode);
     const n = zones.push({ card: i, acts, mode }) - 1;
-    // One small button for each way of paying, when the effect is paid for.
+    // Each way of paying, when the effect is paid for.
     const ways = new Map<string, Action[]>();
     for (const a of acts) { const key = paid(a).map((pay) => payText(pay, s)).join(' + '); if (!ways.has(key)) ways.set(key, [] as Action[]); ways.get(key)!.push(a); }
     // The shared Source first, then loose tokens, and your own crystals last: the order one would rather spend them in.
     const rank = (list: Action[]): number => Math.max(-1, ...paid(list[0]).map((pay) => ['die', 'stolen', 'blackDie', 'token', 'goldToken', 'blackToken', 'crystal'].indexOf(pay.from)));
-    // Where the mana paid decides the effect (Pure Magic, Crystallize), a payment button would not say what it buys: the steps do.
     const effect = CARDS[id][mode];
-    const chips = ways.size > 4 || (ways.size === 1 && ways.has('')) || effect.kind === 'payFor' || (effect.kind === 'crystallize' && !effect.free) ? '' : [...ways].sort((x, y) => rank(x[1]) - rank(y[1])).map(([, list]) => {
-      const k = zones.push({ card: i, acts: list, mode }) - 1;
-      const pays = paid(list[0]);
-      return `<button class="paychip" data-zone="${k}" title="Pay with ${esc(pays.map(payWords).join(' and '))}${list.every(fixedOf) ? '. Cannot be undone' : ''}">${pays.map(payIcon).join('<b>+</b>')}${list.every(fixedOf) ? LOCK : ''}</button>`;
-    }).join('');
+    // Where the mana paid decides the effect (Pure Magic, Crystallize), the effect's own steps ask; otherwise a half
+    // that is paid for asks how to pay when clicked (G61), with one button for each way, and nothing crowds the card
+    // while it is only pointed at.
+    const asks = acts.length > 0 && !(ways.size === 1 && ways.has('')) && effect.kind !== 'payFor' && !(effect.kind === 'crystallize' && !effect.free);
     const colour = CARDS[id].color;
-    const own = mode === 'strong' && colour ? `<span class="zinfo${acts.length ? '' : ' bad'}">${acts.length ? '' : 'No mana for this · '}${crystalSvg(colour, 11)} ${p.crystals[colour]} ${colour} crystal${p.crystals[colour] === 1 ? '' : 's'}</span>` : mode === 'strong' && !acts.length ? '<span class="zinfo bad">Not possible right now</span>' : '';
-    return `<div class="zone ${mode}${acts.length ? '' : ' none'}" data-zone="${n}" ${tip(halfTip(id, mode, acts.length > 0))}><span class="zlabel">${mode === 'basic' ? 'Basic' : 'Strong'}${chips && ways.size > 1 ? ': pay with' : ''}${acts.length && acts.every(fixedOf) ? LOCK : ''}</span>${own}${chips ? `<span class="chips">${chips}</span>` : ''}</div>`;
+    // One short line when the half cannot be played (G61): missing mana when that is what stands in the way.
+    const day = s.time === 'day';
+    const hasMana = (c: keyof Player['crystals']): boolean => p.crystals[c] > 0 || p.tokens[c] > 0 || (day && p.goldTokens > 0)
+      || (diceAllowed(s, p) && s.source.some((d) => d.takenBy === null && (d.color === c || (day && d.color === 'gold'))));
+    const why = acts.length ? '' : mode === 'strong' && colour && !hasMana(colour) ? `No ${colour} mana` : 'Not possible right now';
+    const lock = acts.length && acts.every(fixedOf) ? LOCK : '';
+    let menu = '';
+    if (asks && payMenu === i && mode === 'strong') {
+      const buttons = [...ways].sort((x, y) => rank(x[1]) - rank(y[1])).map(([, list]) => {
+        const k = zones.push({ card: i, acts: list, mode }) - 1;
+        const pays = paid(list[0]);
+        return `<button data-zone="${k}">${pays.map((pay) => payIcon(pay).replace(/<i>.*?<\/i>/g, '')).join('')}<span>${esc(pays.map(payLabel).join(' + '))}</span>${list.every(fixedOf) ? LOCK : ''}</button>`;
+      }).join('');
+      menu = `<div class="sidemenu paymenu" data-paymenu-open><span class="ask">Pay for ${esc(CARDS[id].name)}'s strong effect with</span>${buttons}</div>`;
+    }
+    return `<div class="zone ${mode}${acts.length ? '' : ' none'}" data-zone="${n}"${asks && mode === 'strong' ? ` data-asks="${i}"` : ''} ${tip(halfTip(id, mode, acts.length > 0))}><span class="zlabel">${mode === 'basic' ? 'Basic' : 'Strong'}${lock}</span>${why ? `<span class="zinfo bad">${why}</span>` : ''}</div>${menu}`;
   };
   // Turning a card sideways: one click when there is a single use for it, a short menu on the card otherwise.
   const sideTab = (i: number): string => {
@@ -1745,7 +2040,7 @@ function draw(): void {
     const areas = usable && id !== 'wound' ? `${zone(i, id, 'basic')}${zone(i, id, 'strong')}${sideTab(i)}` : '';
     // G22: pointing at a card in hand lifts the card itself; there is no enlarged copy. Each half explains itself in
     // full (the card in hand says it briefly); a card that cannot be played explains both halves at once.
-    return cardFace(id, { extra: areas, cls: `card${areas ? ' halves' : ''}${selectedCard === i ? ' sel' : ''}${sideMenu === i ? ' menu' : ''}${usable ? '' : ' dead'}`, attrs: `data-card="${i}" data-cardid="${id}" data-key="card-${i}"${areas ? '' : ` ${tip(wholeTip(id, note))}`}` });
+    return cardFace(id, { extra: areas, cls: `card${areas ? ' halves' : ''}${selectedCard === i ? ' sel' : ''}${sideMenu === i || payMenu === i ? ' menu' : ''}${usable ? '' : ' dead'}`, attrs: `data-card="${i}" data-cardid="${id}" data-key="card-${i}"${areas ? '' : ` ${tip(wholeTip(id, note))}`}` });
   }).join('') : '';
   // Half a card was clicked: only that half's choices are offered, not every way to play the card.
   const selected = human && selectedCard !== null && selectedCard < p.hand.length ? cardActs(selectedCard).filter((a) => !selectedPart || a.mode === selectedPart) : [];
@@ -1753,7 +2048,11 @@ function draw(): void {
   // only when no enemy attacks, or in the tutorial once all are settled.
   const blockRows = human && !replay && s.combat?.phase === 'block' && attackers(s.combat).length > 0;
   const unsettled = blockRows ? attackers(s.combat!).filter((i) => !acceptedIn(s).has(i)).length : 0;
-  const others = legal.filter((a) => !['playCard', 'rest', 'move', 'explore'].includes(a.type))
+  // Where the hero can deal with the locals, their options are listed together, with why one cannot be taken (G72).
+  const atSite = human && !replay && !tutorial && !!siteOptions(s, p, legal);
+  if (!atSite) { siteOpen = null; recruiting = null; }
+  const siteKinds = (a: Action) => atSite && (a.type === 'recruit' || a.type === 'buyHealing' || (a.type === 'buy' && !a.learn) || a.type === 'plunder' || a.type === 'burnMonastery');
+  const others = legal.filter((a) => !['playCard', 'rest', 'move', 'explore'].includes(a.type) && !siteKinds(a))
     .filter((a) => !(blockRows && (a.type === 'block' || (a.type === 'endPhase' && unsettled > 0))));
   const rests = human ? legal.filter((a) => a.type === 'rest') : [];
   // A long list of choices is offered a decision at a time; a list of combinations as things to tick.
@@ -1821,16 +2120,27 @@ function draw(): void {
     const counters = human ? `${chip('move', `Move ${p.movePoints}`, 'move', 'big', res('move', p.movePoints))}${influenceChip(s, p, res('influence', p.influencePoints))}${p.healPoints ? chip('heal', `Healing ${p.healPoints}`, 'heal', 'big', res('heal', p.healPoints, 'pop')) : ''}<span class="poolbox"><span class="lbl" data-kw="token">Mana</span>${mana(tokens, 'token', `t${p.id}`, 30)}</span><span class="poolbox"><span class="lbl" data-kw="crystal">Crystals</span>${mana(p.crystals, 'crystal', `tc${p.id}`, 30)}</span>` : '';
     // The Source is shared, so its dice show above the hand whoever's turn it is, beside the Mana and Crystals (G29).
     const source = `<span class="srcbox poolbox"><span class="lbl" data-kw="source">${extraOf('icon-die') ? iconSvg('die', 16) : ''}Source</span><span class="dice">${dice(s)}</span></span>`;
-    tray = `<div class="res">${counters}${source}${shown ? pileBar(shown) : ''}</div>
-      ${selected.length ? `<div class="choices">${tree(selected, `card-${selectedCard}`, `<b>${esc(CARDS[p.hand[selectedCard!]].name)}</b>`)}<button class="closex" data-closechoices title="Close without playing the card">✕</button></div>` : ''}
+    // The hand panel's tabs (G67): the hand, and the Skills and Units of the hero shown, or of the hero picked.
+    const tabWho = tabHero !== null && s.players[tabHero] ? s.players[tabHero] : shown;
+    if (!tabWho) handTab = 'hand';
+    tabFor = handTab === 'hand' ? null : tabWho?.id ?? null;
+    const away = !!tabWho && tabWho.id !== shown?.id;
+    const tabBtn = (kind: typeof handTab, label: string, n?: number) => `<button role="tab" class="htab${handTab === kind ? ' on' : ''}" aria-selected="${handTab === kind}" data-handtab="${kind}"${away && kind !== 'hand' ? ` data-hero="${tabWho!.id}"` : ''}>${label}${n === undefined ? '' : ` <b>${n}</b>`}</button>`;
+    const tabs = tabWho ? `<div class="handtabs" role="tablist">${away
+      ? `<span class="tabwho" style="--hero:${heroColor(tabWho.hero, tabWho.id)}">${heroPortrait(tabWho.hero, heroColor(tabWho.hero, tabWho.id), 20)}<b>${esc(tabWho.name)}'s ${handTab === 'skills' ? 'Skills' : 'Units'}</b><small class="dim">to look at</small></span>${tabBtn('skills', 'Skills', tabWho.skills.length)}${tabBtn('units', 'Units', tabWho.units.length)}${shown ? '<button class="htab home" data-tabhome>◂ My hand</button>' : ''}`
+      : `${shown ? tabBtn('hand', 'Hand', shown.hand.length) : ''}${tabBtn('skills', 'Skills', tabWho.skills.length)}${tabBtn('units', 'Units', tabWho.units.length)}`}</div>` : '';
+    const body = handTab !== 'hand' && tabWho
+      ? tabView(s, tabWho, !away && human, legal, tree)
+      : `${selected.length ? `<div class="choices">${tree(selected, `card-${selectedCard}`, `<b>${esc(CARDS[p.hand[selectedCard!]].name)}</b>`)}<button class="closex" data-closechoices title="Close without playing the card">✕</button></div>` : ''}
       ${shown ? `<div class="hand" data-handof="${shown.id}">${hand || '<span class="dim">No cards in hand.</span>'}</div>` : ''}`;
+    tray = `<div class="res">${counters}${source}${shown ? pileBar(shown) : ''}</div>${tabs}${body}`;
   }
   const said = caption && (replay || !human) ? `<div class="caption">${heroPortrait(s.players[caption.pid].hero, heroColor(s.players[caption.pid].hero, caption.pid), 24)}<b>${esc(s.players[caption.pid].name)}</b> ${esc(caption.text)}</div>` : '';
   const steps = replay ? replay.rec.steps.slice(0, replay.k).map((x) => x.text).reverse() : log.slice(-40).reverse();
 
   app().innerHTML = `<div class="layout${replay ? ' replaying' : ''}">
-    <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${extraOf(`time-${s.time}`) ? `<span class="chip ${s.time} painted" data-kw="${s.time}">${pictureSvg(extraOf(`time-${s.time}`)!, 20)}${s.time === 'day' ? 'Day' : 'Night'}</span>` : chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}${chip('map', `${s.tileStack.length} tiles left`, 'explore', '', watch('tiles', s.tileStack.length))}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn">${heroPortrait(p.hero, heroColor(p.hero, p.id), 26)} ${prompt}</span><button class="scorebtn" data-guide-open title="How to win: the score so far, what every point comes from, and what wins games">${scoreMark()}Score</button><button class="encbtn" data-enc-open="" title="Encyclopedia: every monster, site, Unit, card and Skill, to search and read (E)">${bookMark()} Encyclopedia</button>${visualsMenu()}${textMenu()}${animButton()}<button id="reload" title="Reload the page, for instance to get a newer version. The game carries on from where it is.">⟳ Reload</button>${online ? '' : `<button id="menu" title="${tutorial ? 'Leave the tutorial for the first screen.' : 'Back to the first screen. This game is kept, and can be continued from there.'}">Menu</button>`}</div>
-    <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}${replay || s.phase !== 'turns' ? '' : inPlay(p)}<div class="mapctl"><button data-turn="-1" title="Turn the map left by one side (double-click: back to the usual view)" aria-label="Turn the map left">⟲</button><button data-turn="1" title="Turn the map right by one side (double-click: back to the usual view)" aria-label="Turn the map right">⟳</button>${mapTurn ? `<button data-turn="0" class="turnback" title="Turn the map back to the usual view">${mapTurn <= 3 ? mapTurn * 60 : (mapTurn - 6) * 60}° ✕</button>` : ''}<button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, legal)}${step ? coach() : ''}${shown && !replay ? pileView(shown) : (pileOpen = null, '')}${preparing && prepActs.length ? prepView(p, prepActs, legal) : ''}</div>
+    <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${extraOf(`time-${s.time}`) ? `<span class="chip ${s.time} painted" data-kw="${s.time}">${pictureSvg(extraOf(`time-${s.time}`)!, 20)}${s.time === 'day' ? 'Day' : 'Night'}</span>` : chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}${chip('map', `${s.tileStack.length} tiles left`, 'explore', '', watch('tiles', s.tileStack.length))}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn">${heroPortrait(p.hero, heroColor(p.hero, p.id), 26)} ${prompt}</span><button class="scorebtn" data-guide-open title="How to win: the score so far, what every point comes from, and what wins games">${scoreMark()}Score</button><button class="encbtn" data-enc-open="" title="Encyclopedia: every monster, site, Unit, card and Skill, to search and read (E)">${bookMark()} Encyclopedia</button>${visualsMenu()}${textMenu()}${animButton()}<button id="reload" title="Reload the page, for instance to get a newer version. The game carries on from where it is.">⟳ Reload</button>${online || tutorial ? '' : saveButton()}${online ? '' : `<button id="menu" title="${tutorial ? 'Leave the tutorial for the first screen.' : 'Back to the first screen. This game is kept, and can be continued from there.'}">Menu</button>`}</div>
+    <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}${roundBand(s)}${replay || s.phase !== 'turns' ? '' : inPlay(p)}<div class="mapctl"><button data-turn="-1" title="Turn the map left by one side (double-click: back to the usual view)" aria-label="Turn the map left">⟲</button><button data-turn="1" title="Turn the map right by one side (double-click: back to the usual view)" aria-label="Turn the map right">⟳</button>${mapTurn ? `<button data-turn="0" class="turnback" title="Turn the map back to the usual view">${mapTurn <= 3 ? mapTurn * 60 : (mapTurn - 6) * 60}° ✕</button>` : ''}<button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, legal)}${step ? coach() : ''}${atSite && recruiting ? recruitView(s, p, legal) : ''}${!replay && pileHero !== null && s.players[pileHero] && pileHero !== shown?.id ? pileView(s.players[pileHero], false) : shown && !replay ? pileView(shown) : (pileOpen = null, '')}${preparing && prepActs.length ? prepView(p, prepActs, legal) : ''}</div>
     <div class="tray${s.time === 'night' ? ' night' : ''}">${tray}</div>${grips()}
     <div class="side">
       <div class="sidescroll">
@@ -1846,6 +2156,7 @@ function draw(): void {
         ${!replay && s.phase === 'tactics' && s.players.length > 1 ? `<div class="order" ${tip(`<b class="ttitle">Who chooses a tactic first</b>${line(kw('In the first Round the order is drawn by lot when the game is set up. In every later Round the hero with the least Fame chooses first; on a tie, whoever played later in the Round before.'))}${line(kw('The tactic chosen then sets the order of turns: lowest number first.'), 'dim')}`)}>${s.round === 1 ? 'Order drawn by lot' : 'Least Fame chooses first'}: ${[...s.players.filter((x) => x.tactic !== null && !s.tacticsQueue.includes(x.id)).map((x) => `<s>${esc(x.name)}</s>`), ...s.tacticsQueue.map((id, i) => (i === 0 ? `<b>${esc(s.players[id].name)}</b>` : esc(s.players[id].name)))].join(' → ')}</div>` : ''}
         ${combos.map((c) => setView(c.family, c.acts.map(leaf), ticks?.family === c.family ? ticks.chosen : [], s)).join('')}
         ${choosing ? `<div class="rewardnote"><span>${popHidden ? 'The choice is put away. Bring it back to choose; the turn cannot go on until you do.' : 'Make your choice in the window over the game.'}</span>${popHidden ? `<button class="primary" data-rewardshow>Choose ${esc(choiceName)}</button>` : ''}</div>` : tacticCards.length ? `<div class="tacticshead">${deckMark(`tactic-${s.time}`)}${s.time === 'day' ? 'Day' : 'Night'} tactics: the lowest number plays first</div><div class="tactics">${tacticCards.join('')}</div>${plain.length > tacticCards.length ? `<div class="actions">${tree(plain.filter((a) => a.type !== 'chooseTactic'), 'side')}</div>` : ''}` : plain.length ? `<div class="actions">${prepActs.length ? `<button class="branch" data-prepview title="Every card in your draw pile, to take one">Preparation: take a card from your draw pile${prepActs.every(fixedOf) ? LOCK : ''} <span class="more">▸</span></button>` : ''}${plain.length > prepActs.length ? tree(plain.filter((a) => a.type !== 'prepare'), 'side') : ''}</div>` : ''}
+        ${atSite ? siteBox(s, p, legal, tree) : ''}
         ${rests.length ? `<div class="actions rest">${restRow()}</div>` : ''}
         ${human && !tutorial ? `<div class="bar" style="margin-top:8px"><button id="undo" ${game.canUndo() ? '' : 'disabled'}>Undo</button><small class="dim">Click a card's upper half for its basic effect, its lower half for its strong one, or its Sideways tab for 1 point. Click a glowing space to move; the dashed ones are further off and are walked to step by step. Click a bright dashed outline at the edge of the land to explore. Point at anything to see what it is. ${LOCK} marks what cannot be undone.</small></div>` : ''}
         ${replay ? '<small class="dim">The turn plays back step by step. The game itself has not changed.</small>' : ''}
@@ -1860,6 +2171,25 @@ function draw(): void {
   applySizes();
   const act = (a: Action) => { perform(a); };
   app().querySelectorAll<HTMLElement>('[data-act]').forEach((el) => (el.onclick = () => act(legal[Number(el.dataset.act)])));
+  // Every button of the Turn box and the choice menus says on pointing what it does, costs and ends (G73).
+  const helpOn = (el: HTMLElement, h: Help | null) => {
+    if (!h || el.hasAttribute('data-tip')) return;
+    el.setAttribute('data-tip', tip(`<b class="ttitle">${esc(h.title)}</b>${h.lines.map((x) => line(kw(x))).join('')}`).slice(10, -1));
+    el.removeAttribute('data-kw');
+  };
+  app().querySelectorAll<HTMLElement>('.turnbox [data-act], .choices [data-act]').forEach((el) => { const a = legal[Number(el.dataset.act)]; if (a) helpOn(el, actionHelp(a, s, p)); });
+  // On a hero's last turn of the Round, End turn says so (G79).
+  if (lastTurns(s)?.left.includes(p.id)) app().querySelectorAll<HTMLElement>('.turnbox [data-act]').forEach((el) => {
+    const a = legal[Number(el.dataset.act)];
+    if (a && (a.type === 'endTurn' || a.type === 'finishTurn')) el.firstChild && el.childNodes.forEach((n) => { if (n.nodeType === 3 && /End turn/.test(n.textContent ?? '')) n.textContent = n.textContent!.replace('End turn', 'End your last turn'); });
+  });
+  app().querySelectorAll<HTMLElement>('.turnbox [data-pick], .choices [data-pick]').forEach((el) => {
+    const to = pickTargets[Number(el.dataset.pick)];
+    const a = to && legal.find((x) => { const path = decisionPath(x, s); return to.path.every((label, k) => path[k] === label); });
+    if (a) helpOn(el, actionHelp(a, s, p));
+  });
+  const undoBtn = document.getElementById('undo');
+  if (undoBtn) helpOn(undoBtn, actionHelp({ type: 'undo' }, s, p));
   // G33: defending an enemy, or accepting its attack, may settle the last one, which ends the block phase.
   app().querySelectorAll<HTMLElement>('[data-defend]').forEach((el) => (el.onclick = () => { act(legal[Number(el.dataset.act)]); settleBlock(); }));
   app().querySelectorAll<HTMLElement>('[data-accept]').forEach((el) => (el.onclick = () => {
@@ -1935,6 +2265,16 @@ function draw(): void {
     const z = zones[Number(el.dataset.zone)];
     // A half that cannot be played now says so where it is pointed at; clicking it does nothing.
     if (!z || !z.acts.length) return;
+    // A Strong half that is paid for asks how to pay first (G61).
+    if (el.dataset.asks !== undefined) {
+      const i = Number(el.dataset.asks);
+      payMenu = payMenu === i ? null : i;
+      sideMenu = null;
+      selectedCard = null;
+      picks = null;
+      return render();
+    }
+    payMenu = null;
     if (z.acts.length === 1) return act(z.acts[0]);
     selectedCard = z.card;
     selectedPart = z.mode;
@@ -1949,7 +2289,7 @@ function draw(): void {
     render();
   }));
   // The Sideways tab opens a short menu on the card: what to turn it for, and nothing else.
-  app().querySelectorAll<HTMLElement>('.hand [data-side]').forEach((el) => (el.onclick = (e) => { e.stopPropagation(); const i = Number(el.dataset.side); sideMenu = sideMenu === i ? null : i; selectedCard = null; picks = null; render(); }));
+  app().querySelectorAll<HTMLElement>('.hand [data-side]').forEach((el) => (el.onclick = (e) => { e.stopPropagation(); const i = Number(el.dataset.side); sideMenu = sideMenu === i ? null : i; payMenu = null; selectedCard = null; picks = null; render(); }));
   // A card's words that would run past their box are set a little tighter, so none is cut short (G58).
   app().querySelectorAll<HTMLElement>('.hand .card .fx').forEach((fx) => { if (fx.scrollHeight > fx.clientHeight + 1) fx.classList.add('snug'); });
   // The halves meet at the line drawn across the card between its two effects (G50): measured from the card itself,
@@ -1958,6 +2298,13 @@ function draw(): void {
   app().querySelectorAll<HTMLElement>('.hand .card.halves').forEach((card) => {
     const at = splitAt(card);
     if (at !== null) card.style.setProperty('--split', `${at}px`);
+  });
+  // Cards keep one height; effects that do not fit scroll inside (G75). In hand, the halves follow the dividing line
+  // as it scrolls, kept within the card.
+  markScrolls(app(), (face) => {
+    if (!face.matches('.hand .card.halves')) return;
+    const at = splitAt(face);
+    if (at !== null) face.style.setProperty('--split', `${Math.min(face.offsetHeight - 24, Math.max(24, at))}px`);
   });
   app().querySelectorAll<HTMLElement>('[data-pick]').forEach((el) => (el.onclick = () => {
     const to = pickTargets[Number(el.dataset.pick)];
@@ -1980,8 +2327,61 @@ function draw(): void {
     el.oncontextmenu = (e) => { e.preventDefault(); look(el.dataset.hex!); };
   });
   // The piles of cards: a button opens one over the map, the same button or the cross puts it away.
-  app().querySelectorAll<HTMLElement>('[data-pile]').forEach((el) => (el.onclick = () => { const kind = el.dataset.pile as Pile; pile = pile === kind && !el.closest('.piletabs') ? null : kind; render(replay ? null : 350); }));
-  app().querySelectorAll<HTMLElement>('[data-pile-close]').forEach((el) => (el.onclick = () => { pile = null; render(replay ? null : 350); }));
+  app().querySelectorAll<HTMLElement>('[data-pile]').forEach((el) => (el.onclick = () => {
+    const kind = el.dataset.pile as Pile;
+    const who = el.dataset.pilehero === undefined ? null : Number(el.dataset.pilehero);
+    pile = pile === kind && pileHero === who && !el.closest('.piletabs') ? null : kind;
+    pileHero = pile ? who : null;
+    render(replay ? null : 350);
+  }));
+  app().querySelectorAll<HTMLElement>('[data-pile-close]').forEach((el) => (el.onclick = () => { pile = null; pileHero = null; render(replay ? null : 350); }));
+  // The hand panel's tabs, and the hero buttons that open another hero's Skills or Units there (G67).
+  app().querySelectorAll<HTMLElement>('[data-handtab]').forEach((el) => (el.onclick = () => {
+    handTab = el.dataset.handtab as typeof handTab;
+    if (handTab === 'hand') tabHero = null;
+    else if (el.dataset.hero !== undefined) tabHero = Number(el.dataset.hero);
+    tabOpen = null;
+    render(replay ? null : 350);
+  }));
+  app().querySelectorAll<HTMLElement>('[data-herotab]').forEach((el) => (el.onclick = (e) => {
+    e.stopPropagation();
+    const who = Number(el.dataset.hero);
+    const kind = el.dataset.herotab as 'skills' | 'units';
+    const mine = document.querySelector<HTMLElement>('.hand[data-handof]')?.dataset.handof;
+    // A second click on the button that opened it goes back to the hand.
+    if (handTab === kind && tabFor === who) { handTab = 'hand'; tabHero = null; } else { handTab = kind; tabHero = mine !== undefined && Number(mine) === who ? null : who; }
+    tabOpen = null;
+    render(replay ? null : 350);
+  }));
+  app().querySelectorAll<HTMLElement>('[data-tabhome]').forEach((el) => (el.onclick = () => { handTab = 'hand'; tabHero = null; tabOpen = null; render(replay ? null : 350); }));
+  app().querySelectorAll<HTMLElement>('[data-tabuse]').forEach((el) => (el.onclick = () => {
+    const key = el.dataset.tabuse!;
+    tabOpen = tabOpen === key ? null : key;
+    picks = null;
+    // A Skill or Unit with a single use is used at once.
+    const acts = tabActs(key);
+    if (tabOpen && acts.length === 1) { tabOpen = null; return act(acts[0]); }
+    if (tabOpen && acts.length) {
+      const all = acts.map((a) => decisionPath(a, game!.state));
+      let shared = 0;
+      while (all.every((path) => path.length > shared + 1 && path[shared] === all[0][shared])) shared++;
+      if (shared) picks = { scope: key, path: all[0].slice(0, shared) };
+    }
+    render();
+  }));
+  // The locals' options (G72): Recruit opens the Units this place recruits; others with several choices open them.
+  app().querySelectorAll<HTMLElement>('[data-siteopt]').forEach((el) => (el.onclick = () => {
+    const key = el.dataset.siteopt!;
+    picks = null;
+    if (key === 'recruit') { recruiting = recruiting ? null : { step: 'pick' }; siteOpen = null; }
+    else siteOpen = siteOpen === key ? null : key;
+    render(replay ? null : 350);
+  }));
+  app().querySelectorAll<HTMLElement>('[data-siteclose]').forEach((el) => (el.onclick = () => { siteOpen = null; picks = null; render(); }));
+  app().querySelectorAll<HTMLElement>('[data-recruitpick]').forEach((el) => (el.onclick = () => { recruiting = { step: 'disband', index: Number(el.dataset.recruitpick) }; render(replay ? null : 350); }));
+  app().querySelectorAll<HTMLElement>('[data-recruitback]').forEach((el) => (el.onclick = () => { recruiting = { step: 'pick' }; render(replay ? null : 350); }));
+  app().querySelectorAll<HTMLElement>('[data-recruit-close]').forEach((el) => (el.onclick = () => { recruiting = null; render(replay ? null : 350); }));
+  app().querySelectorAll<HTMLElement>('[data-tabclose]').forEach((el) => (el.onclick = () => { tabOpen = null; picks = null; render(); }));
   const closer = app().querySelector<HTMLElement>('[data-inspect-close]');
   if (closer) closer.onclick = () => look(null);
   const mover = app().querySelector<HTMLElement>('[data-movehere]');
@@ -2004,6 +2404,10 @@ function draw(): void {
   app().querySelectorAll<HTMLElement>('[data-rp]').forEach((el) => (el.onclick = () => replayControl(el.dataset.rp!)));
   document.getElementById('anim')!.onclick = () => { setAnimations(!animationsOn()); render(replay ? null : 350); };
   document.getElementById('reload')!.onclick = () => { void reloadPage(); };
+  const save = document.getElementById('savegame');
+  if (save) save.onclick = (e) => { e.stopPropagation(); keptState = null; keepGame(); void saves.flush(); saveMenu = !saveMenu; render(replay ? null : 350); };
+  const file = document.getElementById('savefile');
+  if (file) file.onclick = (e) => { e.stopPropagation(); keptState = null; keepGame(); saveMenu = false; render(replay ? null : 350); if (slot) void saves.flush().then(() => exportSave(slot!.id)); };
   const menu = document.getElementById('menu');
   if (menu) menu.onclick = () => { keepGame(); void saves.flush(); if (aiTimer) clearTimeout(aiTimer); if (replayTimer) clearTimeout(replayTimer); replay = null; tutorial = null; game = null; render(); };
   wireVisuals();
@@ -2058,6 +2462,10 @@ function perform(a: Action, heard = false): number {
   picks = null;
   ticks = null;
   sideMenu = null;
+  payMenu = null;
+  tabOpen = null;
+  recruiting = null;
+  siteOpen = null;
   if (!heard) online?.local(a);
   const after = game.state;
   // Undo history is empty exactly when the action just taken was irreversible.
@@ -2236,23 +2644,32 @@ function renderGameOver(s: GameState): void {
   app().innerHTML = `<div class="setup wide victory${lost ? ' defeat' : ''}">${heroStanding(winner.hero, heroColor(winner.hero, winner.id), 150)}<h1>${esc(winner.name)} wins</h1><table><tr><th>Hero</th><th>Fame</th><th>Knowledge</th><th>Loot</th><th>Leader</th><th>Conqueror</th><th>Adventurer</th><th>Beating</th><th>Cities</th><th>Titles</th><th>Total</th></tr>${rows}</table><p><button class="primary" id="again">New game</button> <button class="scorebtn" data-guide-open title="What every column counts">${scoreMark()}What the score counts</button></p></div>`;
   if (!online) forget(SAVE);
   if (celebrated !== s) { celebrated = s; celebrate(); }
-  document.getElementById('again')!.onclick = () => { if (online) return leaveOnline(online.role === 'host'); game = null; render(); };
+  document.getElementById('again')!.onclick = () => { if (online) return leaveOnline(online.isCreator()); game = null; render(); };
 }
 
-function heroBlurb(hero: string): string {
+/** Whether the first screen opens Play online by itself: when the player was in an online game, or opened it last time (G76). */
+function onlineWanted(): boolean {
+  try { return !!localStorage.getItem(ONLINE) || localStorage.getItem('mw-onlineopen') === '1'; } catch { return false; }
+}
+
+function heroBlurb(hero: string, pic = true): string {
   const own = deckFor(hero).filter((c) => !BASIC_DECK.includes(c));
   const whole = wholeOf(hero, 'hero');
-  return `${whole ? wholeSvg(whole, 'heroscene') : ''}<b class="ttitle">${esc(hero)}</b>${line(`Starts with the usual sixteen cards, except for ${own.length === 1 ? 'one' : 'two'} of their own:`)}${own.map((c) => line(`<b>${esc(CARDS[c].name)}</b>`)).join('')}`;
+  return `${whole && pic ? wholeSvg(whole, 'heroscene') : ''}<b class="ttitle">${esc(hero)}</b>${line(`Starts with the usual sixteen cards, except for ${own.length === 1 ? 'one' : 'two'} of their own:`)}${own.map((c) => line(`<b>${esc(CARDS[c].name)}</b>`)).join('')}`;
 }
 
 /** Where the painted pictures come from; shown wherever they are. */
 const credit = (): string => (theme().set
-  ? `<p class="credits">${esc(theme().name)} pictures made for this game; the map ground painted with Stable Diffusion XL. An unofficial fan project.</p>`
-  : '<p class="credits">An unofficial fan project.</p>');
+  ? `<p class="credits">${esc(theme().name)} pictures made for this game; the map ground painted with Stable Diffusion XL. An unofficial fan project: Mage Knight is a trademark of WizKids.</p>`
+  : '<p class="credits">An unofficial fan project: Mage Knight is a trademark of WizKids.</p>');
 
 /** The menu that changes the visuals. It can be used at any moment; nothing about the game changes. */
+/** Save, in the top bar of a game played at this screen: the game saves itself after every move, and this says so,
+ * saves at once, and offers the game as a file too. */
+const saveButton = (): string => `<span class="savewrap"><button id="savegame" aria-expanded="${saveMenu}" title="Save this game. It also saves itself after every move: continue it from Menu, on this or any other device.">💾 Save</button>${saveMenu
+  ? `<span class="savepanel" data-savepanel><b>✓ Saved</b><span>This game saves itself after every move. Continue it later from Menu, here or on another device.</span><button id="savefile">Save to a file…</button></span>` : ''}</span>`;
 const visualsMenu = (): string =>
-  `<select class="visuals" title="Change how the game looks">${THEMES.map((t) => `<option value="${t.id}"${t.id === theme().id ? ' selected' : ''}>Visuals: ${esc(t.name)}</option>`).join('')}</select>`;
+  `<select class="visuals" title="Change how the game looks">${THEMES.map((t) => `<option value="${t.id}"${t.id === theme().id ? ' selected' : ''}>Visuals: ${esc(t.name)}${t.id === DEFAULT_THEME ? ' (default)' : ''}</option>`).join('')}</select>`;
 
 function wireVisuals(): void {
   document.querySelectorAll<HTMLSelectElement>('select.visuals').forEach((el) => (el.onchange = () => {
@@ -2272,18 +2689,20 @@ function wireVisuals(): void {
 
 function renderSetup(): void {
   applyTextScale();
-  const row = (i: number, hero = HEROES[i]) => `<div class="row" data-row="${i}"><span class="fig" ${tip(heroBlurb(hero))}>${heroStanding(hero, heroColor(hero, i), 78)}</span><input value="${i === 0 ? 'Player 1' : `Rival ${i}`}" size="12"><select class="hero">${HEROES.map((h) => `<option${h === hero ? ' selected' : ''}>${h}</option>`).join('')}</select><select class="ctl"><option value="human"${i === 0 ? ' selected' : ''}>Human</option><option value="ai"${i > 0 ? ' selected' : ''}>AI</option>${net?.mayHost() ? '<option value="remote">Online player</option>' : ''}</select></div>`;
+  const row = (i: number, hero = HEROES[i]) => `<div class="row" data-row="${i}"><span class="fig">${heroStanding(hero, heroColor(hero, i), 58)}</span><input value="${i === 0 ? 'Player 1' : `Rival ${i}`}" size="12"><select class="hero">${HEROES.map((h) => `<option${h === hero ? ' selected' : ''}>${h}</option>`).join('')}</select><button class="heroinfo" data-heroinfo="${i}" title="About this hero" aria-label="About this hero" aria-expanded="false">ⓘ</button><select class="ctl"><option value="human"${i === 0 ? ' selected' : ''}>Human</option><option value="ai"${i > 0 ? ' selected' : ''}>AI</option>${net?.mayHost() ? '<option value="remote">Online player</option>' : ''}</select></div>`;
   const strip = heroStrip();
-  app().innerHTML = `<div class="setup title${strip ? ' withstrip' : ''}">${strip}<div class="setupmain"><h1>Magic Wonder</h1><p class="dim">A personal-use digital take on Mage Knight: competitive conquest against AI heroes, or pass-and-play on one screen.</p>
+  app().innerHTML = `<div class="setup title${strip ? ' withstrip' : ''}">${strip}<div class="setupmain"><h1>Mage Knight</h1><p class="dim">A personal-use digital version of the board game: competitive conquest against AI heroes, or pass-and-play on one screen.</p>
     <div id="savelist" class="savelist"></div><input type="file" id="importfile" accept=".json,application/json" hidden>
     <div class="row">Heroes <select id="count"><option>2</option><option>3</option><option>4</option></select> Rounds <select id="rounds"><option>6</option><option>4</option><option>2</option></select> Seed <input id="seed" size="8" value="${Math.floor(Math.random() * 1e6)}"></div>
     <div class="row">AI <select id="strength"><option value="120">Quick (weaker)</option><option value="320" selected>Thoughtful (a few seconds a turn)</option></select></div>
     <div id="rows">${row(0)}${row(1)}</div><p class="setupbtns"><button class="primary" id="start">Start game</button> <button id="tutorial">Play the tutorial</button> <button id="importsave" title="Open a game saved to a file with Export">Import a save file</button> <button class="scorebtn" data-guide-open title="What the score is made of, when the game ends, and what wins games">${scoreMark()}How to win</button> <button class="encbtn" data-enc-open="" title="Every monster, site, Unit, Advanced Action, Spell and more, to search and read (E)">${bookMark()} Encyclopedia</button></p><p class="setupmenus"><span class="dim">Look</span>${visualsMenu()}${textMenu()}</p>
-    <div class="onlinebox"><h2>Play online</h2>${!netChecked ? `<p class="dim">${rejoin ? 'Going back into your online game…' : 'Looking for the other players…'}</p>` : !net ? '<p class="dim">Online play needs the shared page this game is hosted on. Opened on its own like this, the game is for one screen.</p>'
+    <details class="onlinebox"${rejoin || onlineWanted() ? ' open' : ''}><summary><h2>Play online</h2></summary>${!netChecked ? `<p class="dim">${rejoin ? 'Going back into your online game…' : 'Looking for the other players…'}</p>` : !net ? '<p class="dim">Online play needs the shared page this game is hosted on. Opened on its own like this, the game is for one screen.</p>'
       : `<p class="dim" id="hosthint">${hostHint()}</p>
-        <div class="row">Your name <input id="nick" size="14" maxlength="20" placeholder="shown to the others" value="${esc(nick)}"></div><div id="gamelist"></div>`}</div>
+        <div class="row">Your name <input id="nick" size="14" maxlength="20" placeholder="shown to the others" value="${esc(nick)}"></div><p class="warn" id="onlinefull"></p><div id="gamelist"></div>`}</details>
     ${credit()}</div></div>`;
   wireVisuals();
+  // Play online stays as the player left it, open or folded (G76).
+  document.querySelector('details.onlinebox')?.addEventListener('toggle', (e) => { try { localStorage.setItem('mw-onlineopen', (e.target as HTMLDetailsElement).open ? '1' : '0'); } catch { /* not kept */ } });
   savesShown = '';
   drawSaveList();
   const pick = document.getElementById('importfile') as HTMLInputElement;
@@ -2309,8 +2728,21 @@ function renderSetup(): void {
   };
   // Choosing a different hero swaps the figure standing beside the row.
   const figure = (el: HTMLElement, hero: string) => {
-    el.querySelector('.fig')!.outerHTML = `<span class="fig" ${tip(heroBlurb(hero))}>${heroStanding(hero, heroColor(hero, Number(el.dataset.row)), 78)}</span>`;
+    el.querySelector('.fig')!.outerHTML = `<span class="fig">${heroStanding(hero, heroColor(hero, Number(el.dataset.row)), 58)}</span>`;
+    // The hero shown with the row's about box follows the choice.
+    const about = el.nextElementSibling;
+    if (about?.classList.contains('heroabout')) about.innerHTML = heroBlurb(hero, false);
   };
+  // Who a hero is opens on a click of the ⓘ beside the row's hero, never on pointing (G78).
+  rows.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-heroinfo]');
+    if (!btn) return;
+    const el = btn.closest<HTMLElement>('.row')!;
+    const open = el.nextElementSibling?.classList.contains('heroabout') ? el.nextElementSibling : null;
+    if (open) { open.remove(); btn.setAttribute('aria-expanded', 'false'); return; }
+    el.insertAdjacentHTML('afterend', `<div class="heroabout">${heroBlurb(el.querySelector<HTMLSelectElement>('select.hero')!.value, false)}</div>`);
+    btn.setAttribute('aria-expanded', 'true');
+  });
   rows.addEventListener('change', (e) => {
     const sel = e.target as HTMLSelectElement;
     if (sel.classList.contains('hero')) figure(sel.closest<HTMLElement>('[data-row]')!, sel.value);
@@ -2343,10 +2775,15 @@ function renderSetup(): void {
     const seed = Number((document.getElementById('seed') as HTMLInputElement).value) || 1;
     const playouts = Number((document.getElementById('strength') as HTMLSelectElement).value);
     if (net && kinds.includes('remote')) {
-      // With a seat for someone elsewhere, the game is hosted from this screen and begins in a lobby.
+      // With a seat for someone elsewhere, the game is online and begins in a lobby; there is room for only so many.
+      if (openGames() >= MAX_ONLINE) {
+        const full = document.getElementById('onlinefull');
+        if (full) full.textContent = `There are already ${MAX_ONLINE} online games on this page that are not finished. Finish one, or delete one of yours, before starting another.`;
+        return;
+      }
       aiOptions = { playouts, maxMs: playouts > 200 ? 3000 : 800 };
       const seats: Seat[] = players.map((p, i) => ({ hero: p.hero, kind: kinds[i] === 'remote' ? 'remote' : kinds[i] === 'ai' ? 'ai' : 'local', who: null, name: '' }));
-      return enterOnline(Session.host(net, hooks, { seats, seed, rounds: Number((document.getElementById('rounds') as HTMLSelectElement).value) }, nick));
+      return enterOnline(Session.host(net, hooks, { seats, seed, rounds: Number((document.getElementById('rounds') as HTMLSelectElement).value), ai: playouts }, nick));
     }
     startGame(players, Number((document.getElementById('seed') as HTMLInputElement).value) || 1, Number((document.getElementById('rounds') as HTMLSelectElement).value), Number((document.getElementById('strength') as HTMLSelectElement).value));
   };
@@ -2407,6 +2844,11 @@ function show(g: Game): void {
   picks = null;
   ticks = null;
   sideMenu = null;
+  payMenu = null;
+  handTab = 'hand';
+  tabHero = null;
+  tabOpen = null;
+  pileHero = null;
   ais = {};
   viewer = null;
   tutorial = null;
@@ -2422,19 +2864,41 @@ function show(g: Game): void {
 
 // ---------------------------------------------------------------- playing online
 
-/** The hero whose cards this screen shows in an online game: a guest's own, or the host's if only one hero is played here. */
+/** The hero whose cards this screen shows in an online game: this player's own, if they play only one hero here. */
 function seatViewer(): void {
   if (!online || !game) return;
-  if (online.role === 'guest') { viewer = online.mySeat() >= 0 ? online.mySeat() : null; return; }
-  const here = online.info.seats.map((s, i) => (s.kind === 'local' ? i : -1)).filter((i) => i >= 0);
+  const here = online.mySeats();
   if (here.length === 1) viewer = here[0];
   else if (viewer !== null && !here.includes(viewer)) viewer = null;
 }
 
 /** What the session asks of the screen. */
+/**
+ * An online game comes back from its record, the lines played since it began: the turns to replay are found again by
+ * playing those lines once more from the start (G64), so Replay works after a reload, a rejoin or a resume.
+ */
+function rebuildTurns(session: Session, g: Game): void {
+  if (!session.log.length) return;
+  try {
+    const again = freshGame(session.info);
+    for (const lineText of session.log) {
+      const entry = resolve(again, lineText);
+      if (!entry) return;
+      if (entry.type === 'undo') { again.undo(); if (recording?.steps.length) recording.steps.pop(); continue; }
+      const before = again.state;
+      const pid = currentPlayerId(before);
+      again.act(entry);
+      if (pid !== null && pid !== undefined) remember(before, entry, again.state, pid, describeFor(entry, before), 'handIndex' in entry ? before.players[pid].hand[entry.handIndex] : undefined);
+    }
+    // Only what led to the game as it stands is kept.
+    if (canon(again.state) !== canon(g.state)) { recording = null; lastTurn = {}; }
+  } catch { recording = null; lastTurn = {}; }
+}
+
 const hooks: Hooks = {
   load(g: Game) {
     show(g);
+    if (online) rebuildTurns(online, g);
     const st = g.state;
     if (st.round === 1 && st.phase === 'tactics' && st.players.length > 1 && st.players.every((x) => x.tactic === null)) log.push(`Drawn by lot, the order to choose tactics: ${st.tacticsQueue.map((id) => st.players[id].name).join(', then ')}`);
     seatViewer();
@@ -2468,6 +2932,8 @@ const hooks: Hooks = {
 /** Go into an online game: its lobby, or the game itself if it has begun. */
 function enterOnline(session: Session): void {
   online = session;
+  // The AI heroes play as strong as the game's creator chose, whichever page runs them.
+  if (session.info.ai) aiOptions = { playouts: session.info.ai, maxMs: session.info.ai > 200 ? 3000 : 800 };
   game = null;
   rejoin = null;
   try { localStorage.setItem(ONLINE, JSON.stringify({ id: session.info.id, role: session.role })); } catch { /* a reload will not find its way back by itself */ }
@@ -2475,7 +2941,7 @@ function enterOnline(session: Session): void {
   else render();
 }
 
-/** Leave the online game for the setup screen. A host may also remove the game for everyone. */
+/** Leave the online game for the setup screen; it goes on without this player. Its creator may also delete it for everyone. */
 function leaveOnline(remove = false, redraw = true): void {
   const was = online;
   online = null;
@@ -2493,12 +2959,18 @@ function listed(): GameInfo[] {
     const info = p.beacon?.host !== undefined ? p.beacon.info : undefined;
     if (info && info.host === p.key && (all.get(info.id)?.rev ?? -1) < info.rev) all.set(info.id, info);
   }
-  return [...all.values()].sort((a, b) => b.created - a.created).slice(0, 6);
+  // Every game not finished (there are only so many), and the newest finished ones.
+  const sorted = [...all.values()].sort((a, b) => b.created - a.created);
+  return [...sorted.filter((g) => g.status !== 'over'), ...sorted.filter((g) => g.status === 'over').slice(0, 4)];
 }
 
 const hostName = (g: GameInfo): string => g.seats.find((s) => s.kind === 'local')?.name ?? 'Someone';
 
-const hostHint = (): string => `${net!.mayHost() ? 'To host a game, set one or more heroes above to <b>Online player</b> and start. Anyone else who can open this page can then take those seats.' : 'When the owner of this page hosts a game, it appears here for you to join.'}${net!.live ? '' : ' This page cannot reach the other players right now, so games can only be watched.'}`;
+/** At most this many online games on the page that are not finished. */
+const MAX_ONLINE = 6;
+const openGames = (): number => games.filter((g) => g.status !== 'over').length;
+
+const hostHint = (): string => `${net!.mayHost() ? `To start an online game, set one or more heroes above to <b>Online player</b> and start. Anyone else who can open this page can then take those seats. A game goes on whoever comes and goes: anyone with a seat can come back to it at any time, and only you can delete it.${openGames() >= MAX_ONLINE ? ` There is room for ${MAX_ONLINE} unfinished online games, and there are that many now.` : ''}` : 'When someone starts an online game on this page, it appears here for you to join.'}${net!.live ? '' : ' This page cannot reach the other players right now, so games can only be watched.'}`;
 
 /** The games that can be joined, on the setup screen. Redrawn only when the list itself changes. */
 function drawGameList(): void {
@@ -2513,16 +2985,23 @@ function drawGameList(): void {
   });
   const hint = document.getElementById('hosthint');
   if (hint && hint.innerHTML !== hostHint()) hint.innerHTML = hostHint();
-  const here = new Set(net.peers().filter((p) => p.beacon?.host !== undefined && !(p.me && p.sameTab)).map((p) => p.beacon!.g));
+  // Who is in each game now (this tab aside).
+  const there = new Map<string, Set<string>>();
+  for (const p of net.peers()) if (p.beacon && !(p.me && p.sameTab)) { if (!there.has(p.beacon.g)) there.set(p.beacon.g, new Set()); there.get(p.beacon.g)!.add(p.key); }
+  const full = document.getElementById('onlinefull');
+  if (full && openGames() < MAX_ONLINE) full.textContent = '';
   const rows = listed().map((g) => {
     const own = g.host === net!.key;
-    const seat = g.seats.findIndex((s) => s.kind === 'remote' && s.who === net!.key);
+    const seat = g.seats.findIndex((s) => s.kind !== 'ai' && s.who === net!.key);
     const open = g.seats.map((s, i) => (s.kind === 'remote' && s.who === null ? i : -1)).filter((i) => i >= 0);
     const state = g.status === 'lobby' ? 'gathering players' : g.status === 'playing' ? 'in play' : 'finished';
-    const buttons = own
-      ? `<button class="primary" data-game="${g.id}" data-do="resume"${here.has(g.id) ? ' disabled title="Already being hosted from another tab or window"' : ''}>${g.status === 'lobby' ? 'Back to the lobby' : 'Resume hosting'}</button><button data-game="${g.id}" data-do="remove">Remove</button>`
-      : `${seat >= 0 ? `<button class="primary" data-game="${g.id}" data-do="join">Rejoin as ${esc(g.seats[seat].hero)}</button>` : ''}${g.status !== 'over' && seat < 0 && net!.live ? open.map((i) => `<button class="primary" data-game="${g.id}" data-do="join" data-seat="${i}">Join as ${esc(g.seats[i].hero)}</button>`).join('') : ''}${seat < 0 ? `<button data-game="${g.id}" data-do="join">Watch</button>` : ''}`;
-    return `<div class="gamerow"><div><b>${own ? 'Your game' : `${esc(hostName(g))}'s game`}</b> <span class="dim">· ${state}${own || here.has(g.id) ? '' : ' · host away'}</span><br><span class="dim">${g.seats.map((s) => `${esc(s.hero)} (${s.kind === 'ai' ? 'AI' : s.kind === 'remote' && s.who === null ? 'open' : esc(s.name)})`).join(', ')}</span></div><div class="bar">${buttons}</div></div>`;
+    const n = there.get(g.id)?.size ?? 0;
+    const who = n ? ` · ${n} there now` : g.status === 'over' ? '' : ' · nobody there right now';
+    const go = own || seat >= 0
+      ? `<button class="primary" data-game="${g.id}" data-do="join">${g.status === 'lobby' ? 'Back to the lobby' : g.status === 'over' ? 'Look at it' : seat >= 0 ? `Continue as ${esc(g.seats[seat].hero)}` : 'Open'}</button>`
+      : `${g.status !== 'over' && net!.live ? open.map((i) => `<button class="primary" data-game="${g.id}" data-do="join" data-seat="${i}">Join as ${esc(g.seats[i].hero)}</button>`).join('') : ''}<button data-game="${g.id}" data-do="join">Watch</button>`;
+    const buttons = `${go}${own ? `<button data-game="${g.id}" data-do="remove" title="Delete this game for everyone">Delete</button>` : ''}`;
+    return `<div class="gamerow"><div><b>${own ? 'Your game' : `${esc(hostName(g))}'s game`}</b> <span class="dim">· ${state}${who}</span><br><span class="dim">${g.seats.map((s) => `${esc(s.hero)} (${s.kind === 'ai' ? 'AI' : s.kind === 'remote' && s.who === null ? 'open' : esc(s.name)})`).join(', ')}</span></div><div class="bar">${buttons}</div></div>`;
   }).join('') || '<p class="dim">No online games at the moment.</p>';
   if (rows === listShown) return;
   listShown = rows;
@@ -2532,11 +3011,6 @@ function drawGameList(): void {
     const g = listed().find((x) => x.id === b.dataset.game);
     if (!g || !net) return;
     if (b.dataset.do === 'remove') { void net.removeGame(g.id).catch(() => {}); return; }
-    if (b.dataset.do === 'resume') {
-      b.setAttribute('disabled', '');
-      void Session.resume(net, hooks, g).then((s) => { s.setNick(nick); if (!online && !game) enterOnline(s); else s.leave(); });
-      return;
-    }
     const session = Session.join(net, hooks, g, nick);
     if (b.dataset.seat !== undefined) session.take(Number(b.dataset.seat), nick);
     enterOnline(session);
@@ -2565,12 +3039,14 @@ function drawSaveList(): void {
   if (!el) return;
   const entries = saves.list();
   const who = (m: SaveMeta): string => m.players.map((p) => (p.ai ? `${esc(p.hero)} <span class="dim">(AI)</span>` : `${esc(p.name)} <span class="dim">(${esc(p.hero)})</span>`)).join(', ');
-  const rows = entries.map(({ meta: m, remote }) => {
+  const all = entries.map(({ meta: m, remote }) => {
     const here = saves.online && saves.state === 'ready' && !remote ? ' · <span title="Not yet saved online: it will be the next time this page can reach the store">in this browser only</span>' : '';
-    const bad = broken.has(m.id) ? '<br><span class="warn">This game was saved by an older version of Magic Wonder and cannot be continued.</span>' : '';
+    const bad = broken.has(m.id) ? '<br><span class="warn">This game was saved by an older version of this game and cannot be continued.</span>' : '';
     return `<div class="gamerow keptgame" data-slot="${esc(m.id)}"><div><b>${who(m)}</b><br><span class="dim">Round ${m.round} of ${m.totalRounds} · last played ${ago(m.updated)}${here}</span>${bad}</div>`
       + `<div class="bar"><button class="primary" data-save="${esc(m.id)}" data-do="continue"${broken.has(m.id) ? ' disabled' : ''}>Continue</button><button data-save="${esc(m.id)}" data-do="export" title="Save this game to a file, to keep or to open on another computer with Import">Export</button><button data-save="${esc(m.id)}" data-do="delete">Delete</button></div></div>`;
-  }).join('');
+  });
+  // The newest game is ready to continue; the others fold under one line, so the first screen fits (G76).
+  const rows = all.length > 1 ? `${all[0]}<details class="moresaves"><summary>${all.length - 1} more saved game${all.length === 2 ? '' : 's'}</summary>${all.slice(1).join('')}</details>` : all.join('');
   const where = saves.state === 'loading' ? '<p class="dim">Looking for the games you saved on other devices…</p>'
     : saves.state === 'slow' || saves.state === 'failed' ? '<p class="dim">The games you saved on other devices cannot be reached right now. These are the ones kept in this browser.</p>'
     : !saves.online && entries.length ? '<p class="dim">Saved in this browser only.</p>' : '';
@@ -2612,7 +3088,7 @@ async function exportSave(id: string): Promise<void> {
   if (!file) { saveNote = 'That game could not be read, so it was not exported.'; savesShown = ''; drawSaveList(); return; }
   const data = JSON.stringify({ format: 'magic-wonder-save', v: 1, exported: new Date().toISOString(), meta: file.meta, kept: file.kept });
   const stamp = new Date(file.meta.updated).toISOString().slice(0, 10);
-  const filename = `Magic Wonder - ${file.meta.players.map((p) => p.hero).join(' vs ')} - round ${file.meta.round} - ${stamp}.json`.replace(/[^A-Za-z0-9 ._-]/g, '');
+  const filename = `Mage Knight - ${file.meta.players.map((p) => p.hero).join(' vs ')} - round ${file.meta.round} - ${stamp}.json`.replace(/[^A-Za-z0-9 ._-]/g, '');
   const claude = (globalThis as { claude?: { use?: (n: string) => unknown } }).claude;
   const downloads = typeof claude?.use === 'function' ? await Promise.resolve().then(() => claude.use!('downloads')).catch(() => null) as { save(r: { filename: string; data: string }): Promise<unknown> } | null : null;
   if (downloads) {
@@ -2643,14 +3119,15 @@ async function importSave(f: File): Promise<void> {
   if (kept) {
     try { continueGame({ ...kept, id: newSaveId(), created: Date.now() }); saveNote = ''; return; } catch { game = null; }
   }
-  saveNote = `${f.name} is not a Magic Wonder saved game, or it was saved by an older version of the game that cannot continue it.`;
+  saveNote = `${f.name} is not a Mage Knight saved game, or it was saved by an older version of the game that cannot continue it.`;
   render();
 }
 
 /** Before an online game begins: who has which seat. */
 function renderLobby(): void {
   const s = online!;
-  const host = s.role === 'host';
+  // The lobby is the creator's: they seat the players and start the game.
+  const host = s.role === 'host' && s.isCreator();
   const here = s.present();
   const mySeat = s.mySeat();
   const rows = s.info.seats.map((seat, i) => {
@@ -2660,10 +3137,10 @@ function renderLobby(): void {
       : seat.kind === 'remote' && seat.who === null && net!.live ? `<button class="primary" data-take="${i}">Take this seat</button>` : i === mySeat ? '<button data-take="-1">Give it up</button>' : '';
     return `<div class="row"><span class="fig">${heroStanding(seat.hero, heroColor(seat.hero, i), 78)}</span><span class="seatname"><b>${esc(seat.hero)}</b><br>${who}</span>${act}</div>`;
   }).join('');
-  const trouble = host && s.saveTrouble ? '<p class="warn">This game cannot be saved to the shared page, so nobody else can see it. Only the page\'s owner, or someone they have let edit it, can host. Ask them to host, and join their game.</p>' : '';
-  app().innerHTML = `<div class="setup lobby"><h1>Online game</h1><p class="dim">${host ? 'Anyone else who can open this page will find this game under <b>Play online</b> and can take an open seat. Seats nobody has taken when you start are played by the AI.' : s.gone ? 'The host has closed this game.' : mySeat >= 0 ? 'You have a seat. The game begins when the host starts it.' : 'Take an open seat to play, or stay to watch.'}</p>
+  const trouble = host && s.saveTrouble ? '<p class="warn">This game cannot be saved to the shared page, so nobody else can see it. Only the page\'s owner, or someone they have let edit it, can start an online game. Ask them to start one, and join it.</p>' : '';
+  app().innerHTML = `<div class="setup lobby"><h1>Online game</h1><p class="dim">${host ? 'Anyone else who can open this page will find this game under <b>Play online</b> and can take an open seat. Seats nobody has taken when you start are played by the AI.' : s.gone ? 'The game\'s creator has deleted this game.' : mySeat >= 0 ? 'You have a seat. The game begins when its creator starts it.' : 'Take an open seat to play, or stay to watch.'}</p>
     ${trouble}${s.note ? `<p class="warn">${esc(s.note)}</p>` : ''}<div id="rows">${rows}</div>
-    <p>${host ? `<button class="primary" id="go"${trouble ? ' disabled' : ''}>Start the game</button> <button id="cancel">Cancel the game</button>` : '<button id="quit">Leave</button>'} <span class="dim">${esc(s.status())} · ${here.size} here</span></p></div>`;
+    <p>${host ? `<button class="primary" id="go"${trouble ? ' disabled' : ''}>Start the game</button> <button id="quit" title="Come back to the lobby later from Play online">Leave for now</button> <button id="cancel">Cancel the game</button>` : '<button id="quit">Leave</button>'} <span class="dim">${esc(s.status())} · ${here.size} here</span></p></div>`;
   app().querySelectorAll<HTMLSelectElement>('select[data-seat]').forEach((el) => (el.onchange = () => s.setSeat(Number(el.dataset.seat), el.value as Seat['kind'])));
   app().querySelectorAll<HTMLElement>('[data-take]').forEach((el) => (el.onclick = () => s.take(Number(el.dataset.take), nick)));
   const on = (id: string, fn: () => void) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
@@ -2686,12 +3163,14 @@ function twice(el: HTMLElement, fn: () => void): void {
 /** During an online game: how the connection stands, who is here, and the host's say over the seats. */
 function onlineBox(): string {
   const s = online!;
-  const host = s.role === 'host';
+  // The creator has the say over the seats, once their page keeps the game (a few seconds after they come back).
+  const host = s.role === 'host' && s.isCreator();
+  const mine = s.isCreator();
   const seats = host ? s.info.seats.map((seat, i) => `<div class="bar seatrow"><span>${esc(game!.state.players[i].name)}</span><select data-seat="${i}" title="Who plays this hero"><option value="remote"${seat.kind === 'remote' ? ' selected' : ''}>${seat.kind === 'remote' && seat.who ? esc(seat.name) : 'Open seat'}</option><option value="ai"${seat.kind === 'ai' ? ' selected' : ''}>AI</option><option value="local"${seat.kind === 'local' ? ' selected' : ''}>This screen</option></select></div>`).join('') : '';
   const body = `<div class="bar"><span class="chip${s.healthy() ? '' : ' bad'}">${esc(s.status())}</span><span class="dim">${s.present().size} here</span></div>
     ${s.note ? `<p class="warn">${esc(s.note)}</p>` : ''}${seats}
-    <div class="bar" style="margin-top:6px"><button id="quit">Leave</button>${host ? '<button id="endgame" title="Remove the game for everyone">End it for everyone</button>' : ''}</div>
-    ${host ? '<small class="dim">The game lives on this screen: while it is closed, the others wait. You can come back to it from the setup screen.</small>' : ''}`;
+    <div class="bar" style="margin-top:6px"><button id="quit" title="The game goes on without you; come back to it from Play online">Leave</button>${mine ? '<button id="endgame" title="Delete the game for everyone">Delete it for everyone</button>' : ''}</div>
+    <small class="dim">${mine ? 'The game goes on whoever comes and goes: anyone with a seat can leave and come back at any time, and it waits for whoever\'s turn it is. Only you can delete it.' : 'You can leave and come back to this game at any time, from Play online.'}</small>`;
   // What needs the player's attention: the connection, a note from the game, who sits where. When it changes while
   // the panel is folded, the panel opens again so the change is seen (G54).
   const attention = [s.healthy(), s.status(), s.note ?? '', s.info.seats.map((seat) => `${seat.kind}:${seat.who ?? ''}`).join(',')].join('|');
@@ -2704,11 +3183,11 @@ function onlineBox(): string {
 }
 /** What was last shown of the online game's state, to open its panel when that changes (G54). */
 let onlineSeen: string | null = null;
-/** The online game in one short line, for its folded heading: "Hosting · 2 here", "Guest · waiting for Krang". */
+/** The online game in one short line, for its folded heading: "Your game · 2 here", "Playing · waiting for Krang". */
 function onlineSummary(): string {
   const s = online!;
   if (!s.healthy() || s.note) return `<span class="bad">${esc(s.note || s.status())}</span>`;
-  const who = s.role === 'host' ? 'Hosting' : s.mySeat() >= 0 ? 'Guest' : 'Watching';
+  const who = s.isCreator() ? 'Your game' : s.mySeats().length ? 'Playing' : 'Watching';
   const st = game?.state;
   const now = st && st.phase !== 'gameOver' ? currentPlayerId(st) : null;
   const turn = now !== null && now !== undefined ? st!.players[now] : null;
@@ -2738,13 +3217,19 @@ if (typeof document !== 'undefined') {
     if (e.key === 'ArrowLeft') { e.preventDefault(); replayControl('prev'); }
     else if (e.key === 'ArrowRight') { e.preventDefault(); replayControl('next'); }
   });
+  wireCardWheel();
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && game && preparing) { preparing = false; render(null); return; } });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && game && (inspect || sideMenu !== null || pile)) { if (pile) pile = null; else { inspect = null; sideMenu = null; } render(replay ? null : 350); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && game && (inspect || sideMenu !== null || payMenu !== null || saveMenu || pile || recruiting)) { if (recruiting) recruiting = null; else if (pile) pile = null; else { inspect = null; sideMenu = null; payMenu = null; saveMenu = false; } render(replay ? null : 350); } });
   // A click anywhere else puts the Sideways menu away. Whatever was clicked acts first; the menu is redrawn away
   // only if that did not already redraw the screen.
   let shut = false;
-  document.addEventListener('click', (e) => { if (sideMenu !== null && !(e.target as HTMLElement | null)?.closest?.('.sidetab, .sidemenu')) { sideMenu = null; shut = true; } }, true);
-  document.addEventListener('click', () => { if (shut && game && document.querySelector('.sidemenu')) render(replay ? null : 350); shut = false; });
+  document.addEventListener('click', (e) => {
+    const on = (e.target as HTMLElement | null)?.closest?.('.sidetab, .sidemenu, [data-asks]');
+    if (sideMenu !== null && !on) { sideMenu = null; shut = true; }
+    if (payMenu !== null && !on) { payMenu = null; shut = true; }
+    if (saveMenu && !(e.target as HTMLElement | null)?.closest?.('.savewrap')) { saveMenu = false; shut = true; }
+  }, true);
+  document.addEventListener('click', () => { if (shut && game && document.querySelector('.sidemenu, .savepanel')) render(replay ? null : 350); shut = false; });
 }
 
 // The player's saved games, from the shared page's store if there is one; and whatever is waiting is sent before the page goes.
@@ -2752,7 +3237,7 @@ void saves.attach((globalThis as { claude?: unknown }).claude);
 {
   const away = (): void => { keepGame(); void saves.flush(); };
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') away(); });
-  window.addEventListener('pagehide', away);
+  window.addEventListener('pagehide', () => { away(); online?.release(); });
 }
 
 // Find out whether there is anyone to play with. Until the answer comes, and if it is no, the game is as it always was.
@@ -2778,8 +3263,8 @@ function rejoinOnline(): void {
   if (!g) return;
   const role = rejoin.role;
   rejoin = null;
-  if (role === 'host' && g.host === net.key) void Session.resume(net, hooks, g).then((s) => { s.setNick(nick); if (!online && !game) enterOnline(s); else s.leave(); });
-  else enterOnline(Session.join(net, hooks, g, nick));
+  void role;
+  enterOnline(Session.join(net, hooks, g, nick));
 }
 
 // A game that was on screen when the page was last open is put back. Should that ever fail, it is not tried twice.

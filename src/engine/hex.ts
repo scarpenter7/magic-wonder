@@ -47,3 +47,11 @@ export function slotHexes(i: number, j: number): [number, number][] {
 export function slotInWedge(i: number, j: number): boolean {
   return i >= 0 && j >= 0;
 }
+
+/** On the wedge's coastline: a place along either edge of the fan, where a Core tile may not go. */
+export function slotOnCoast(i: number, j: number): boolean {
+  return slotInWedge(i, j) && (i === 0 || j === 0);
+}
+
+/** The six tile places around a tile place. */
+export const TILE_SIDES: readonly [number, number][] = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, -1], [-1, 1]];

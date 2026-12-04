@@ -4,12 +4,12 @@ import {
   CHAOS, applyOps, attackerDef, baseDef, blackPayments, canBlock, canDefeat, cumbersomeHere, dropNonWounds, enemyAbilities, enemyAttack, enemyResists,
   mindReadCards, mindReadSettle, mindReadYield, mindStealPicks, paymentOptions, paymentSets, resolutions, rollCrystals, standing,
 } from './effects';
-import { distance, key, neighbors, slotHexes, slotInWedge } from './hex';
+import { distance, key, neighbors, slotHexes } from './hex';
 import { Rng } from './rng';
 import { ALTAR_COST, ALTAR_FAME } from './ruins';
 import {
   BONDS, COMBAT_DEFAULTS, ENEMY, GROUPS, RUIN, SKILL, UNIT, bondsFree, cardOf, changeReputation, hasSkill, skillEffectOf, unitAbilitiesOf, clone, commandFree, commandTokens, createGame,
-  currentPlayerId, dealUnitOffer, drawCards, drawEnemy, emptyCenter, fork, gainCard, isBasic, placeTile, removeUnit, rollDie, rollSource,
+  currentPlayerId, dealUnitOffer, drawCards, drawEnemy, emptyCenter, exploreSlots, fork, gainCard, isBasic, nextTileKind, placeTile, removeUnit, rollDie, rollSource, takeTile,
   takeFromOffer, terrainCost, upgrade, zeroColors, zeroPool,
 } from './state';
 import {
@@ -98,23 +98,12 @@ function exploreCost(state: GameState, p: Player): number {
   return Math.max(0, EXPLORE_COST - (hasSkill(p, FERAL_ALLIES) ? 1 : 0) - (state.time === 'night' && hasSkill(p, HAWK_EYES) ? 1 : 0));
 }
 
+/** The tile places this hero can explore now: where the next tile may legally go (exploreSlots), within reach. */
 function exploreTargets(state: GameState, p: Player): [number, number][] {
-  if (state.tileStack.length === 0 || p.movePoints < exploreCost(state, p)) return [];
-  const out: [number, number][] = [];
-  const candidates = new Set<string>();
-  for (const slot of Object.keys(state.placedTiles)) {
-    const [i, j] = slot.split(',').map(Number);
-    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) candidates.add(key(i + di, j + dj));
-  }
-  for (const slot of candidates) {
-    if (state.placedTiles[slot]) continue;
-    const [i, j] = slot.split(',').map(Number);
-    if (!slotInWedge(i, j)) continue;
-    // Space Bending reaches a tile from two spaces away.
-    const reach = p.spaceBending ? 2 : 1;
-    if (slotHexes(i, j).some(([q, r]) => distance(p.q, p.r, q, r) <= reach && distance(p.q, p.r, q, r) > 0)) out.push([i, j]);
-  }
-  return out.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  if (p.movePoints < exploreCost(state, p)) return [];
+  // Space Bending reaches a tile from two spaces away.
+  const reach = p.spaceBending ? 2 : 1;
+  return exploreSlots(state).filter(([i, j]) => slotHexes(i, j).some(([q, r]) => distance(p.q, p.r, q, r) <= reach && distance(p.q, p.r, q, r) > 0));
 }
 
 /** How to pay an altar's tribute: tokens first, then a Source die, then crystals. Null if it cannot be met. */
@@ -1495,7 +1484,7 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
     }
     case 'explore':
       p.movePoints -= exploreCost(state, p);
-      placeTile(state, state.tileStack.pop()!, action.i, action.j, rng);
+      placeTile(state, takeTile(state, rng), action.i, action.j, rng);
       p.actionsTaken++;
       irreversible = true;
       break;
@@ -1853,7 +1842,7 @@ export function scoreGame(state: GameState): Score[] {
 
 /** The state as one player may see it: other hands, deck orders, face-down tokens and unseen piles are hidden. */
 export function viewFor(state: GameState, playerId: number) {
-  const { rngState: _r, seed: _s, tileStack, players, enemyPiles, hexes, ruinPile, decks, ...rest } = clone(state);
+  const { rngState: _r, seed: _s, tileStack, spareTiles: _box, players, enemyPiles, hexes, ruinPile, decks, ...rest } = clone(state);
   for (const hex of Object.values(hexes)) {
     hex.garrison = hex.garrison?.map((g) => (g.revealed ? g : { enemyId: 'hidden', revealed: false }));
     if (!hex.garrison) delete hex.garrison;
@@ -1863,7 +1852,7 @@ export function viewFor(state: GameState, playerId: number) {
     ...rest,
     hexes,
     tilesRemaining: tileStack.length,
-    nextTileKind: tileStack.length ? tileStack[tileStack.length - 1].kind : null,
+    nextTileKind: nextTileKind(state),
     enemyPileCounts: Object.fromEntries(GROUPS.map((g) => [g, enemyPiles[g].draw.length])),
     deckCounts: Object.fromEntries(Object.entries(decks).map(([k, v]) => [k, v.length])),
     ruinsRemaining: ruinPile.length,

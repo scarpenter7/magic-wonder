@@ -15,6 +15,8 @@ const hidden = (path: string, id: string | null): boolean => { const m = /^data\
 
 export class Hub {
   docs = new Map<string, Any>();
+  /** Leases on documents: who holds each, and until when. */
+  leases = new Map<string, { holder: string; until: number }>();
   /** Anything a page did that the real platform would have refused. */
   errors: string[] = [];
   /** Writes to paths matching this are silently lost, as if the page had closed first. */
@@ -85,9 +87,21 @@ export class Hub {
         this.touched(path);
         return new Promise<void>((done) => this.later(done));
       },
+      acquire: (o: { holder: string; ttlMs?: number; data?: Record<string, Any> }) => {
+        if (!mayWrite || hidden(path, opts.id)) return fail('invalid_argument', 'this viewer may not write');
+        const now = Date.now();
+        const ttl = Math.min(600000, Math.max(1000, o.ttlMs || 30000));
+        const held = this.leases.get(path);
+        if (held && held.until > now && held.holder !== o.holder) return new Promise((done) => this.later(() => done({ acquired: false, expiresAt: new Date(held.until).toISOString() })));
+        this.writes++;
+        this.leases.set(path, { holder: o.holder, until: now + ttl });
+        if (o.data) { this.docs.set(path, sortKeys({ ...(this.docs.get(path) ?? {}), ...structuredClone(o.data) })); this.touched(path); }
+        return new Promise((done) => this.later(() => done({ acquired: true, version: 1, expiresAt: new Date(now + ttl).toISOString(), holder: o.holder })));
+      },
       delete: () => {
         if (!mayWrite || hidden(path, opts.id)) return fail('invalid_argument', 'this viewer may not write');
         this.docs.delete(path);
+        this.leases.delete(path);
         this.touched(path);
         return Promise.resolve();
       },

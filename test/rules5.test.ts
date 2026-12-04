@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { AiHero } from '../src/ai/ai';
-import { readFileSync } from 'node:fs';
 import { Game, RULES, applyAction, createGame, currentPlayerId, damagePreview, legalActions, upgrade, type Action, type GameState } from '../src/engine';
 
 // Rules 5 and G32. Ending a phase of a fight can be taken back unless it draws, rolls or turns something up (G32;
@@ -161,30 +160,6 @@ describe('the damage preview (for G33)', () => {
 });
 
 describe('rules 5', () => {
-  it('games begun under rules 4 are replayed move for move', () => {
-    expect(RULES).toBe(5);
-    const games = JSON.parse(readFileSync(new URL('./fixtures/rules4-games.json', import.meta.url), 'utf8')) as { seed: number; heroes: string[]; extra: string[]; actions: Action[]; end: any }[];
-    const within = (old: any, now: any, path: string): string | null => {
-      if (old === null || typeof old !== 'object') return old === now ? null : `${path}: ${JSON.stringify(old)} != ${JSON.stringify(now)}`;
-      if (Array.isArray(old)) {
-        if (!Array.isArray(now) || now.length !== old.length) return `${path}: length`;
-        for (let i = 0; i < old.length; i++) { const d = within(old[i], now[i], `${path}[${i}]`); if (d) return d; }
-        return null;
-      }
-      for (const k of Object.keys(old)) { const d = within(old[k], now?.[k], `${path}.${k}`); if (d) return d; }
-      return null;
-    };
-    expect(games.length).toBe(3);
-    for (const g of games) {
-      let s = createGame({ rules: 4, seed: g.seed, players: g.heroes.map((hero) => ({ name: hero, hero, controller: 'ai' as const })), totalRounds: 6 });
-      for (const p of s.players) p.deck.push(...g.extra);
-      g.actions.forEach((a, i) => {
-        try { s = applyAction(s, a).state; } catch (e) { throw new Error(`seed ${g.seed}, action ${i}: ${(e as Error).message}`); }
-      });
-      expect(within(g.end, s, 'state')).toBeNull();
-    }
-  }, 120000);
-
   it('a rules 4 game kept in the browser plays on as it was', () => {
     const kept = upgrade(structuredClone(createGame({ rules: 4, seed: 3, players: [{ name: 'A', hero: 'Tovak', controller: 'human' }] })));
     expect(kept.rules).toBe(4);

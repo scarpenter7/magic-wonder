@@ -22,6 +22,12 @@ export interface SaveMeta {
 }
 
 /** A slot in full: its summary and the game as the page keeps it. */
+/** A kept game without its turns to replay, noting whose they were, so that their Replay buttons can say so (G64). */
+export function withoutTurns(kept: Record<string, unknown>): Record<string, unknown> {
+  const turns = Array.isArray(kept.turns) ? kept.turns as { pid?: unknown; open?: unknown }[] : [];
+  return { ...kept, turns: [], turnsLost: turns.filter((k) => !k.open && Number.isInteger(k.pid)).map((k) => k.pid) };
+}
+
 export interface SaveFile { meta: SaveMeta; kept: Record<string, unknown> }
 
 /** One line of the list of saved games. */
@@ -88,7 +94,7 @@ function localWrite(file: SaveFile): void {
   const full = text(file.kept);
   if (tryPut(full)) return;
   for (const m of others()) { localDrop(m.id); if (tryPut(full)) return; }
-  tryPut(text({ ...file.kept, turns: [] }));
+  tryPut(text(withoutTurns(file.kept)));
 }
 
 // ---------------------------------------------------------------- the store
@@ -210,7 +216,7 @@ export class Saves {
 
   private async send(f: SaveFile): Promise<void> {
     let json = JSON.stringify(f.kept);
-    if (bytes(json) > BODY_MAX) json = JSON.stringify({ ...f.kept, turns: [] });
+    if (bytes(json) > BODY_MAX) json = JSON.stringify(withoutTurns(f.kept));
     if (bytes(json) > BODY_MAX) { this.trouble = 'A game was too large to save online; it is kept in this browser only.'; this.changed(); return; }
     const attempt = async (): Promise<void> => {
       // The game first, then its summary: a summary in the store always has its game there too.

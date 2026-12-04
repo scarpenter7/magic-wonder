@@ -8,8 +8,8 @@ export * from './ruins';
 export * from './library';
 export * from './playable';
 export { Rng } from './rng';
-export { commandTokens, terrainCost, isNight, upgrade, bondsFree, commandFree, UNIT, ENEMY, SKILL, RUIN } from './state';
-export { enemyArmor, enemyAttack, enemyAbilities, enemyResists, fortLayers, CHAOS_WHEEL } from './effects';
+export { commandTokens, terrainCost, isNight, upgrade, exploreSlots, nextTileKind, bondsFree, commandFree, UNIT, ENEMY, SKILL, RUIN } from './state';
+export { enemyArmor, enemyAttack, enemyAbilities, enemyResists, fortLayers, CHAOS_WHEEL, diceAllowed } from './effects';
 export {
   Game, applyAction, createGame, currentPlayerId, damagePreview, legalActions, scoreGame, viewFor, type ApplyResult, type DamagePreview, type Score,
 } from './engine';
