@@ -69,7 +69,7 @@ main .wrap{padding:8px max(5vw,16px) 64px;max-width:calc(1240px + 10vw)}
 .pic img.sym{width:auto;max-width:100%;max-height:110px;margin:0 auto;padding:8px;box-sizing:content-box}
 .pic .l{display:flex;gap:6px;align-items:center;font-size:13px;margin-top:4px;line-height:1.25}
 .dot{width:9px;height:9px;border-radius:50%;flex:none}
-.st-live{background:var(--green)}.st-merge{background:var(--gold)}.st-iterate{background:var(--red)}.st-unused{background:#8a8495}.st-drawn{background:var(--blue)}.st-replaced{background:linear-gradient(90deg,var(--blue) 50%,var(--gold) 50%)}
+.st-live{background:var(--green)}.st-merge{background:var(--gold)}.st-iterate{background:var(--red)}.st-unused{background:#8a8495}.st-retired{background:#4a4550;box-shadow:inset 0 0 0 1px #8a8495}.st-drawn{background:var(--blue)}.st-replaced{background:linear-gradient(90deg,var(--blue) 50%,var(--gold) 50%)}
 .none{padding:22px;text-align:center;border:1px dashed var(--line);border-radius:8px;color:var(--mute);font-size:14px}
 .empty{padding:60px 0;text-align:center;color:var(--mute)}
 dialog{border:0;padding:14px;background:#1b1726;color:#eee;border-radius:12px;width:min(96vw,1100px);max-height:96vh;overflow:auto}
@@ -110,7 +110,7 @@ footer{font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
   <p>Every in-game component of the Midjourney set and the pictures it uses today, down to the drawn icons and button symbols that have no illustration yet: what is live on main, what is finished and waiting to merge, and what is still being iterated. Filter by kind, search by name, or tap a picture to see it larger, mark it as needing work and comment on it.</p>
   <p class="bt" id="bt"></p>
   <div class="counts" id="counts"></div>
-  <div class="legend"><span><i class="dot st-live" style="display:inline-block"></i> In the game (main)</span><span><i class="dot st-merge" style="display:inline-block"></i> Done, waiting to merge</span><span><i class="dot st-iterate" style="display:inline-block"></i> Still iterating</span><span><i class="dot st-unused" style="display:inline-block"></i> Made, not used</span><span><i class="dot st-drawn" style="display:inline-block"></i> Drawn, no illustration</span></div>
+  <div class="legend"><span><i class="dot st-live" style="display:inline-block"></i> In the game (main)</span><span><i class="dot st-merge" style="display:inline-block"></i> Done, waiting to merge</span><span><i class="dot st-iterate" style="display:inline-block"></i> Still iterating</span><span><i class="dot st-unused" style="display:inline-block"></i> Made, not used</span><span><i class="dot st-retired" style="display:inline-block"></i> Retired</span><span><i class="dot st-drawn" style="display:inline-block"></i> Drawn, no illustration</span></div>
  </div>
  <div class="heroes" id="heroes"></div>
 </div></header>
@@ -118,7 +118,7 @@ footer{font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
  <div class="cats" id="cats" role="toolbar" aria-label="Kinds of component"></div>
  <div class="ctl">
   <input id="q" type="search" placeholder="Search a component or file name" aria-label="Search">
-  <label>Status <select id="st"><option value="">Any</option><option value="live">In the game</option><option value="merge">Waiting to merge</option><option value="iterate">Still iterating</option><option value="unused">Made, not used</option><option value="drawn">Drawn, no illustration</option><option value="replaced">Drawn now, painting waiting</option><option value="marked">Marked: needs work</option><option value="fixed">Marked: fixed, to check</option></select></label>
+  <label>Status <select id="st"><option value="">Any</option><option value="live">In the game</option><option value="merge">Waiting to merge</option><option value="iterate">Still iterating</option><option value="unused">Made, not used</option><option value="retired">Retired</option><option value="drawn">Drawn, no illustration</option><option value="replaced">Drawn now, painting waiting</option><option value="marked">Marked: needs work</option><option value="fixed">Marked: fixed, to check</option></select></label>
   <label>Sort <select id="sort"><option value="game">Game order</option><option value="name">Name A–Z</option><option value="status">Newest work first</option><option value="pics">Most pictures</option></select></label>
   <span class="shown"><span id="shown"></span> <span id="load">Loading pictures…</span></span>
  </div>
@@ -129,8 +129,8 @@ footer{font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
 <script>
 {
 const CATS=['Heroes','Skills','Card templates','Cards','Tactics','Units','Enemies','Map sites','Terrain','Mana & time','Icons','Drawn symbols','Screens','Other','In play'];
-const ST={live:'In the game',merge:'Waiting to merge',iterate:'Still iterating',unused:'Made, not used',drawn:'Drawn by the game, no illustration',replaced:'Drawn now, painting waiting to merge'};
-const RANK={iterate:0,merge:1,replaced:2,drawn:3,unused:4,live:5};
+const ST={live:'In the game',merge:'Waiting to merge',iterate:'Still iterating',unused:'Made, not used',retired:'Retired',drawn:'Drawn by the game, no illustration',replaced:'Drawn now, painting waiting to merge'};
+const RANK={iterate:0,merge:1,replaced:2,drawn:3,unused:4,retired:6,live:5};
 let DB=null,MARKS={},dbState='loading',cur=null;
 const mkey=p=>p.key||p.file.replace(/\.[^.]+$/,'').replace(/[^A-Za-z0-9_.~:@+-]/g,'-');
 const markable=p=>p.px!=='screenshot';

@@ -15,7 +15,7 @@ What it writes to --out (default /tmp/illus-catalog): index.html, items.json, pi
 as data URLs), stamp.json (the commits it was built from). Publish the whole folder to the catalogue artifact; see
 README.md next to this file.
 """
-import argparse, base64, io, json, os, re, shutil, subprocess, sys, tempfile
+import argparse, base64, fnmatch, io, json, os, re, shutil, subprocess, sys, tempfile
 from PIL import Image, ImageChops, ImageStat
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -126,9 +126,13 @@ def main():
             if note: cap += ', ' + note
             if dropped: cap += '; no longer used on ' + ', '.join(dropped)
             out.append({'src': src, 'label': label, 'file': f, 'px': px, 'st': st, 'cap': cap})
-        # Anything not used in any build is "made, not used".
+        # Anything not used in any build is "made, not used", or "retired" when branches.json says it once was (Sam, 2026-12-04).
         if out and not any(f in USED[r] for r in REFS):
-            for o in out: o['st'] = 'unused'
+            stem = f.rsplit('.', 1)[0]
+            why = next((w for pat, w in CONF.get('retired', {}).items() if fnmatch.fnmatch(stem, pat)), None)
+            for o in out:
+                o['st'] = 'retired' if why is not None else 'unused'
+                if why is not None: o['cap'] = 'retired' + (f': {why}' if why else '')
         return out
 
     items = []
