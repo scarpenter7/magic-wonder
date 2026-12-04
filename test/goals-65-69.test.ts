@@ -53,6 +53,21 @@ describe('G65, G66, G69', () => {
     expect(own.querySelector('.glowshield')!.getAttribute('style')).toMatch(/drop-shadow/);
   });
 
+  it('G68 (Sam, 2026-12-04): the hero\'s whole painting fills the window, and the glow stays outside it', async () => {
+    await open('midjourney');
+    const frame = document.querySelector('.heroframe')!;
+    const shown = frame.querySelector('g[clip-path] use')!;
+    expect(shown.getAttribute('href')).toMatch(/^#a-e-midjourney-hero-/);
+    // As tall as the window, from above its arch to below its sill.
+    expect(Number(shown.getAttribute('y'))).toBeLessThanOrEqual(-38.6);
+    expect(Number(shown.getAttribute('y')) + Number(shown.getAttribute('height'))).toBeGreaterThanOrEqual(-3.6);
+    // The glowing copy of the frame is drawn first, under the painting; the frame on top carries no colour glow.
+    const uses = [...frame.querySelectorAll(':scope > use')];
+    expect(uses[0].getAttribute('style')).toMatch(/drop-shadow\(0 0 2.6px/);
+    expect(frame.firstElementChild).toBe(uses[0]);
+    expect(uses[uses.length - 1].getAttribute('style')).not.toMatch(/2.6px/);
+  });
+
   it('G66: a spent Unit carries the hero\'s Shield, and command tokens are counted as Shields', async () => {
     await open('midjourney', (s, pid) => {
       s.players[pid].units = [{ id: 'peasants', spent: true, wounds: 0 } as never];

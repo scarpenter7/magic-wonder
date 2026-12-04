@@ -59,6 +59,42 @@ let handTab: 'hand' | 'skills' | 'units' = 'hand';
 let tabHero: number | null = null;
 /** When this changes (a turn begins, a choice of cards comes up), the panel goes back to the hand by itself. */
 let tabNeed = '';
+/**
+ * What each player has already seen in their own Skills and Units tabs (G82): Skills by id, Units as how many of each
+ * kind (a hero may have two of one kind). What is not in here is new: its tab carries a badge, and it is marked New.
+ */
+interface Seen { skills: string[]; units: Record<string, number> }
+let seen = new Map<number, Seen>();
+/** The player's own tab that is open: what is in it counts as seen once they leave it. */
+let looking: { pid: number; kind: 'skills' | 'units' } | null = null;
+/** How many new were on each badge at the last drawing, so a badge that grows glows once. */
+let badgeWas = new Map<string, number>();
+/** What is new for the hero whose hand is on screen, at this drawing. */
+let fresh: { pid: number; skills: Set<string>; units: Set<number> } | null = null;
+const unitCounts = (who: Player): Record<string, number> => { const n: Record<string, number> = {}; for (const u of who.units) n[u.id] = (n[u.id] ?? 0) + 1; return n; };
+/** What is new for this player: Skill ids, and the places of their Units in `who.units`. The first sight of a hero sees all. */
+function freshFor(who: Player): { skills: Set<string>; units: Set<number> } {
+  let was = seen.get(who.id);
+  if (!was) { was = { skills: who.skills.map((k) => k.id), units: unitCounts(who) }; seen.set(who.id, was); }
+  const skills = new Set(who.skills.filter((k) => !was!.skills.includes(k.id)).map((k) => k.id));
+  // Units lost since are forgotten, so a later one of that kind is new again; of several of a kind, the latest are new.
+  const now = unitCounts(who);
+  for (const id of Object.keys(was.units)) was.units[id] = Math.min(was.units[id], now[id] ?? 0);
+  const units = new Set<number>();
+  const left = { ...now };
+  for (let i = who.units.length - 1; i >= 0; i--) { const id = who.units[i].id; if (left[id]-- > (was.units[id] ?? 0)) units.add(i); }
+  return { skills, units };
+}
+/** The player has looked at this tab: what is in it now is no longer new. */
+function sawTab(who: Player, kind: 'skills' | 'units'): void {
+  const was = seen.get(who.id) ?? { skills: [], units: {} };
+  if (kind === 'skills') was.skills = [...new Set([...was.skills, ...who.skills.map((k) => k.id)])];
+  else was.units = unitCounts(who);
+  seen.set(who.id, was);
+  // Kept with the game at once, so a reload does not bring the badge back.
+  keptState = null;
+  keepGame();
+}
 /** Whose piles the pile pop-up shows: null for the hero whose hand is on screen. */
 let pileHero: number | null = null;
 /** The note under the top bar's Save button, open after saving: saved, and a way to save to a file too. */
@@ -111,6 +147,8 @@ function fold(id: string, title: string, body: string, o: { box?: boolean; cls?:
 
 /** Whether an action on offer can be undone once taken. Set afresh each time the screen is drawn. */
 let fixedOf: (a: Action) => boolean = () => false;
+/** The mark on a Skill or Unit the player has not looked at yet (G82). */
+const NEWTAG = '<span class="newtag">New</span>';
 /** What each click area on the cards in hand stands for: the card, and the actions that area can lead to. */
 let zones: { card: number; acts: Action[]; mode: 'basic' | 'strong' }[] = [];
 /** Things ticked where an action picks out several: cards to swap, enemies to strike. */
@@ -151,7 +189,7 @@ const SAVE = 'mw-save';
 const RESTORING = 'mw-restoring';
 /** Which online game this screen was in, so that a reload goes back to it. */
 const ONLINE = 'mw-online';
-interface Kept { v: 1; id?: string; created?: number; state: GameState; log: string[]; ai: typeof aiOptions; turns?: KeptTurn[]; /** Heroes whose last turn could not be kept with the save (G64). */ turnsLost?: number[] }
+interface Kept { v: 1; id?: string; created?: number; state: GameState; log: string[]; ai: typeof aiOptions; turns?: KeptTurn[]; /** Heroes whose last turn could not be kept with the save (G64). */ turnsLost?: number[]; /** What each player has seen in their Skills and Units tabs (G82). */ seen?: Record<string, Seen> }
 /**
  * A turn kept with the game, so Replay still works after a reload: where it began and what was done, without the
  * states in between, which are worked out again from the actions.
@@ -202,7 +240,7 @@ function keepGame(): void {
   const base = game.state;
   const turns = [...Object.values(lastTurn).map((r) => keepTurn(r)), ...(recording ? [keepTurn(recording, true)] : [])]
     .map(({ start, ...k }): KeptTurn => ({ ...k, from: diff(base, start) }));
-  const kept: Kept & { id: string; created: number } = { v: 1 as const, id: slot.id, created: slot.created, state: base, log: log.slice(-60), ai: aiOptions, turns };
+  const kept: Kept & { id: string; created: number } = { v: 1 as const, id: slot.id, created: slot.created, state: base, log: log.slice(-60), ai: aiOptions, turns, seen: Object.fromEntries(seen) };
   try { localStorage.setItem(SAVE, JSON.stringify(kept)); } catch {
     // Too much to keep: the game first, without the turns to replay, which the Replay buttons then say.
     try { localStorage.setItem(SAVE, JSON.stringify({ ...kept, turns: [], turnsLost: turns.map((k) => k.pid) })); } catch { /* storage full or unavailable: the slot below still has it */ }
@@ -244,6 +282,11 @@ function continueGame(kept: Kept): void {
     if (!r) { if (!k.open && Number.isInteger(k.pid)) turnsLost.add(k.pid); continue; }
     if (k.open) recording = r;
     else lastTurn[r.pid] = r;
+  }
+  // What each player had already seen in their tabs (G82); a hero not in it sees all at first sight.
+  seen = new Map();
+  for (const [id, x] of Object.entries(kept.seen && typeof kept.seen === 'object' ? kept.seen : {})) {
+    if (x && Array.isArray(x.skills) && x.units && typeof x.units === 'object') seen.set(Number(id), { skills: x.skills.map(String), units: Object.fromEntries(Object.entries(x.units).filter(([, n]) => Number.isInteger(n)).map(([k, n]) => [k, Number(n)])) });
   }
   // Kept again at once, in its slot, as the game last played.
   keptState = null;
@@ -1428,7 +1471,8 @@ function tabView(s: GameState, who: Player, own: boolean, legal: Action[], tree:
     const chaosNote = (k: Player['skills'][number]) => (k.chaos ? `The marker is on ${k.chaos}; the next step takes it to ${CHAOS_WHEEL[(CHAOS_WHEEL.indexOf(k.chaos) + 1) % CHAOS_WHEEL.length]}.${k.idle ? ' Unused last turn: it may be turned one step for nothing.' : ''}` : '');
     const tiles = who.skills.map((k) => {
       const acts = own ? legal.filter((a) => a.type === 'useSkill' && a.skill === k.id) : [];
-      return `<div class="skilltile${k.flipped ? ' used' : ''}${acts.length ? ' usable' : ''}${tabOpen === `skill-${k.id}` ? ' sel' : ''}" data-key="skill-${who.id}-${k.id}" data-state="${k.flipped}"${acts.length ? ` data-tabuse="skill-${k.id}" role="button" tabindex="0"` : ''} ${tip(skillTip(k.id, k.flipped, chaosNote(k)))}>${skillTip(k.id, k.flipped, chaosNote(k))}${acts.length ? `<span class="usetag">Use${acts.every(fixedOf) ? LOCK : ''}</span>` : k.flipped ? `<span class="usetag used">${extraOf('icon-spent') ? pictureSvg(extraOf('icon-spent')!, 14, 14, 'picon spentmark') : ''}Used</span>` : ''}</div>`;
+      const isNew = fresh?.pid === who.id && fresh.skills.has(k.id);
+      return `<div class="skilltile${k.flipped ? ' used' : ''}${acts.length ? ' usable' : ''}${isNew ? ' fresh' : ''}${tabOpen === `skill-${k.id}` ? ' sel' : ''}" data-key="skill-${who.id}-${k.id}" data-state="${k.flipped}"${acts.length ? ` data-tabuse="skill-${k.id}" role="button" tabindex="0"` : ''} ${tip(skillTip(k.id, k.flipped, chaosNote(k)))}>${skillTip(k.id, k.flipped, chaosNote(k))}${acts.length ? `<span class="usetag">Use${acts.every(fixedOf) ? LOCK : ''}</span>` : k.flipped ? `<span class="usetag used">${extraOf('icon-spent') ? pictureSvg(extraOf('icon-spent')!, 14, 14, 'picon spentmark') : ''}Used</span>` : ''}${isNew ? NEWTAG : ''}</div>`;
     }).join('');
     const open = own && tabOpen?.startsWith('skill-') ? legal.filter((a) => a.type === 'useSkill' && `skill-${a.skill}` === tabOpen) : [];
     return `<div class="tabcards skills">${tiles || `<span class="dim">${esc(who.name)} has no Skills yet: the first comes at Level 2.</span>`}</div>${open.length ? `<div class="choices">${tree(open, tabOpen!, `<b>${esc(SKILL[tabOpen!.slice(6)].name)}</b>`)}<button class="closex" data-tabclose title="Close without using it">✕</button></div>` : ''}`;
@@ -1437,7 +1481,8 @@ function tabView(s: GameState, who: Player, own: boolean, legal: Action[], tree:
   const cards = who.units.map((u, i) => {
     const acts = own ? legal.filter((a) => a.type === 'useUnit' && a.unit === i) : [];
     const key = `unit-${who.id}-${i}-${u.id}`;
-    return `<div class="unitslot${acts.length ? ' usable' : ''}${tabOpen === `unit-${i}` ? ' sel' : ''}"${acts.length ? ` data-tabuse="unit-${i}" role="button" tabindex="0"` : ''}>${unitFace(u.id, { cls: 'card', unit: u, owner: { hero: who.hero, color }, terms: true, attrs: `data-key="${key}" data-state="${u.spent}-${u.wounds}" ${tip(unitFace(u.id, { cls: 'big', terms: true, unit: u, owner: { hero: who.hero, color } }) + unitNotes(u.id, u))}` })}${acts.length ? `<span class="usetag">Use${acts.every(fixedOf) ? LOCK : ''}</span>` : ''}</div>`;
+    const isNew = fresh?.pid === who.id && fresh.units.has(i);
+    return `<div class="unitslot${acts.length ? ' usable' : ''}${isNew ? ' fresh' : ''}${tabOpen === `unit-${i}` ? ' sel' : ''}"${acts.length ? ` data-tabuse="unit-${i}" role="button" tabindex="0"` : ''}>${unitFace(u.id, { cls: 'card', unit: u, owner: { hero: who.hero, color }, terms: true, attrs: `data-key="${key}" data-state="${u.spent}-${u.wounds}" ${tip(unitFace(u.id, { cls: 'big', terms: true, unit: u, owner: { hero: who.hero, color } }) + unitNotes(u.id, u))}` })}${acts.length ? `<span class="usetag">Use${acts.every(fixedOf) ? LOCK : ''}</span>` : ''}${isNew ? NEWTAG : ''}</div>`;
   }).join('');
   const open = own && tabOpen?.startsWith('unit-') ? legal.filter((a) => a.type === 'useUnit' && `unit-${a.unit}` === tabOpen) : [];
   const unitName = open.length ? UNIT[who.units[Number(tabOpen!.slice(5))]?.id]?.name ?? '' : '';
@@ -2125,7 +2170,23 @@ function draw(): void {
     if (!tabWho) handTab = 'hand';
     tabFor = handTab === 'hand' ? null : tabWho?.id ?? null;
     const away = !!tabWho && tabWho.id !== shown?.id;
-    const tabBtn = (kind: typeof handTab, label: string, n?: number) => `<button role="tab" class="htab${handTab === kind ? ' on' : ''}" aria-selected="${handTab === kind}" data-handtab="${kind}"${away && kind !== 'hand' ? ` data-hero="${tabWho!.id}"` : ''}>${label}${n === undefined ? '' : ` <b>${n}</b>`}</button>`;
+    // New Skills and Units (G82): the player's own tab that was open, and is no longer, has been seen.
+    const nowLooking = handTab !== 'hand' && tabWho && !away && shown ? { pid: tabWho.id, kind: handTab } : null;
+    if (looking && (looking.pid !== nowLooking?.pid || looking.kind !== nowLooking?.kind) && s.players[looking.pid]) sawTab(s.players[looking.pid], looking.kind);
+    looking = nowLooking;
+    fresh = shown ? { pid: shown.id, ...freshFor(shown) } : null;
+    const badge = (kind: 'skills' | 'units'): string => {
+      if (!shown || away) return '';
+      const n = handTab === kind ? 0 : kind === 'skills' ? fresh!.skills.size : fresh!.units.size;
+      const at = `${shown.id}-${kind}`;
+      const grew = n > (badgeWas.get(at) ?? 0);
+      badgeWas.set(at, n);
+      if (n) return `<span class="newbadge${grew ? ' glow' : ''}" style="--hero:${heroColor(shown.hero, shown.id)}" title="${n} new ${kind === 'skills' ? (n === 1 ? 'Skill' : 'Skills') : n === 1 ? 'Unit' : 'Units'}: open the tab to see" aria-label="${n} new">${n}</span>`;
+      // A quieter dot when something in the tab can be used now.
+      const usable = handTab !== kind && legal.some((a) => a.type === (kind === 'skills' ? 'useSkill' : 'useUnit'));
+      return usable ? `<span class="usedot" title="Something here can be used now" aria-label="can be used now"></span>` : '';
+    };
+    const tabBtn = (kind: typeof handTab, label: string, n?: number) => `<button role="tab" class="htab${handTab === kind ? ' on' : ''}" aria-selected="${handTab === kind}" data-handtab="${kind}"${away && kind !== 'hand' ? ` data-hero="${tabWho!.id}"` : ''}>${label}${n === undefined ? '' : ` <b>${n}</b>`}${kind === 'hand' ? '' : badge(kind)}</button>`;
     const tabs = tabWho ? `<div class="handtabs" role="tablist">${away
       ? `<span class="tabwho" style="--hero:${heroColor(tabWho.hero, tabWho.id)}">${heroPortrait(tabWho.hero, heroColor(tabWho.hero, tabWho.id), 20)}<b>${esc(tabWho.name)}'s ${handTab === 'skills' ? 'Skills' : 'Units'}</b><small class="dim">to look at</small></span>${tabBtn('skills', 'Skills', tabWho.skills.length)}${tabBtn('units', 'Units', tabWho.units.length)}${shown ? '<button class="htab home" data-tabhome>◂ My hand</button>' : ''}`
       : `${shown ? tabBtn('hand', 'Hand', shown.hand.length) : ''}${tabBtn('skills', 'Skills', tabWho.skills.length)}${tabBtn('units', 'Units', tabWho.units.length)}`}</div>` : '';
@@ -2849,6 +2910,9 @@ function show(g: Game): void {
   tabHero = null;
   tabOpen = null;
   pileHero = null;
+  seen = new Map();
+  looking = null;
+  badgeWas = new Map();
   ais = {};
   viewer = null;
   tutorial = null;
