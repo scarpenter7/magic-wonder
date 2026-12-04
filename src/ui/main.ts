@@ -2135,7 +2135,7 @@ function draw(): void {
   if (!s.endOfTurn || replay) levelSkill = null;
 
   const unitKeys = copies(s.offers.units);
-  const offers = fold('units', `${deckMark('unit-regular', 'unit-elite')}Units for hire`, `<div class="minis">${s.offers.units.map((id, i) => unitMini(id, `offer-${unitKeys[i]}`)).join('') || '<span class="dim">none</span>'}</div>${s.round < s.totalRounds && s.offers.units.length ? `<div class="offernote">${kw('At the end of the Round all of them go, and new Units are dealt.')}</div>` : ''}`, { term: 'unit', sum: `${s.offers.units.length}` })
+  const offers = fold('units', `${deckMark('unit-regular', 'unit-elite')}Units for hire`, `<div class="minis unitoffer">${s.offers.units.map((id, i) => unitMini(id, `offer-${unitKeys[i]}`)).join('') || '<span class="dim">none</span>'}</div>${s.round < s.totalRounds && s.offers.units.length ? `<div class="offernote">${kw('At the end of the Round all of them go, and new Units are dealt.')}</div>` : ''}`, { term: 'unit', sum: `${s.offers.units.length}` })
     + fold('advanced', `${deckMark('advanced')}Advanced Actions`, cardOffer(s, s.offers.advanced, 'On offer. Taken when you reach an even Level, or bought in a conquered green city for 6 Influence.'), { term: 'advanced', sum: `${s.offers.advanced.length}` })
     + fold('spells', `${deckMark('spell')}Spells`, cardOffer(s, s.offers.spells, 'On offer. Won by conquering a mage tower, or bought at a conquered tower or blue city for 7 Influence and one mana of its colour.'), { term: 'spell', sum: `${s.offers.spells.length}` });
   const tactic = p.tactic ? TACTICS[s.time].find((t) => t.number === p.tactic)!.name : '';

@@ -110,7 +110,9 @@ export function wireCutCards(root: ParentNode): void {
     const id = face.dataset.cutid ?? (face.dataset.cutid = String(++seq));
     const close = () => { opened.get(face)?.remove(); opened.delete(face); face.querySelector(':scope > .fulltext')?.remove(); face.classList.remove('showfull'); };
     const open = () => {
-      if (opened.has(face) || face.querySelector(':scope > .fulltext')) return;
+      // A card with its menu open (how to pay, or what to play it sideways for) keeps the menu in sight: the whole text
+      // would lie over it and take its clicks.
+      if (opened.has(face) || face.querySelector(':scope > .fulltext') || face.classList.contains('menu')) return;
       const full = fullText(face, inside);
       if (!full) return;
       face.classList.add('showfull');
