@@ -452,8 +452,28 @@ body.cardtex .face .rule .pay:not(.word) { margin: 0 auto; padding: 2px; border-
 body.cardtex .face.big .rule { min-height: 38px; }
 /* A spell: two emblems side by side, its colour's metal and a dark purple one for the black mana. */
 body.cardtex .face .rule.two { background: none; display: flex; justify-content: center; gap: 2px; }
-body.cardtex .face .rule.two .emb { flex: 0 1 46%; display: flex; align-items: center; justify-content: center; background: var(--cart) center / contain no-repeat; }
+body.cardtex .face .rule.two .emb { flex: 0 1 48%; align-self: stretch; min-height: 22px; display: flex; align-items: center; justify-content: center; background: var(--cart) center / contain no-repeat; }
+body.cardtex .face.big .rule.two .emb { min-height: 38px; }
 body.cardtex .face .rule.two .emb.night { background-image: var(--mat-cart-night); }
+/* A spell: its colour's emblem above the basic effect too, the basic half washed in its colour from the top, and the
+   strong half in its colour and black mana's violet together. */
+body.cardtex .face .rule.top { min-height: 18px; margin: 0 -2px 1px; }
+body.cardtex .face.big .rule.top { min-height: 30px; }
+body.cardtex .face.t-spell .fx.basic::before { content: ''; position: absolute; inset: -10px -8px; z-index: -1; pointer-events: none;
+  background: var(--wash) center / 160px; opacity: .75;
+  -webkit-mask: radial-gradient(ellipse 62% 75% at 50% 50%, #000 35%, #0000 100%); mask: radial-gradient(ellipse 62% 75% at 50% 50%, #000 35%, #0000 100%); }
+body.cardtex .face.t-spell .cfx::after { background: var(--mat-wash-black) center / 160px, var(--wash) center / 160px; background-blend-mode: multiply; }
+/* An artifact: no crystal, so no emblem; THROW AWAY in bold between the effects, the strong half washed in gold. */
+body.cardtex .face .rule.word { background: none; filter: none; min-height: 0; margin: 3px 0 1px; }
+body.cardtex .face .rule.word .pay.word { font: 800 9px var(--serif); letter-spacing: .12em; color: #6a1a04; text-transform: uppercase; }
+body.cardtex .face.big .rule.word .pay.word { font-size: 12px; }
+body.cardtex .face.t-artifact .cfx::after { display: block; background: var(--mat-wash-epic) center / 160px; }
+/* A Unit ability paid with a crystal is washed in that crystal's colour, as an action's strong half is. */
+body.cardtex .face.ucard .fx.paid::before { content: ''; position: absolute; inset: -1px -5px; z-index: -1; pointer-events: none; border-radius: 3px;
+  background: var(--w) center / 160px; opacity: .7; }
+body.cardtex .face.ucard .fx.w-green { --w: var(--mat-wash-green); } body.cardtex .face.ucard .fx.w-red { --w: var(--mat-wash-red); }
+body.cardtex .face.ucard .fx.w-blue { --w: var(--mat-wash-blue); } body.cardtex .face.ucard .fx.w-white { --w: var(--mat-wash-white); }
+body.cardtex .face.ucard .fx.w-black { --w: var(--mat-wash-black); }
 /* Text: centred, dark ink. Spells keep the same box. The kind of card, small and centred at the foot. */
 body.cardtex .face .fx { color: #1e1810; text-shadow: 0 0 3px #fff8f0, 0 0 1px #fff8f0; }
 body.cardtex .face .kw, body.cardtex .face.t-spell .kw { color: #7a2406; }

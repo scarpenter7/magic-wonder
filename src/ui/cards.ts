@@ -34,17 +34,19 @@ export function cardFace(id: string, o: FaceOptions = {}): string {
   const mark = id === 'wound' ? '' : `<span class="cicon">${cornerMarks(def.basic).join('')}</span>`;
   const head = `<div class="cart">${cardArt(id)}${mark}${o.badge ? `<span class="badge cost">${esc(o.badge)}</span>` : ''}</div><div class="cname">${esc(def.name)}</div>`;
   if (id === 'wound') {
-    return `<div class="face k-wound t-wound ${o.cls ?? ''}" ${o.attrs ?? ''}>${head}<div class="cfx"><div class="fx">${say('Does nothing. It fills a place in your hand until it is healed or rested away.')}</div></div><div class="ctype">Wound</div></div>`;
+    return `<div class="face k-wound t-wound ${o.cls ?? ''}" ${o.attrs ?? ''}>${head}<div class="cfx"><div class="fx"><span class="pay">${iconSvg('wound', 16)}</span>${say('Does nothing. It fills a place in your hand until it is healed or rested away.')}</div></div><div class="ctype">Wound</div></div>`;
   }
   // A card in hand is small: it says each effect in its short form; the card pointed at says it in full.
   const brief = !o.cls?.includes('big');
   const gem = def.color ? crystalSvg(def.color, 13) : '';
-  const basicCost = type === 'spell' ? `<span class="pay">${gem}</span>` : '';
+  // A spell needs a crystal of its colour for its basic effect too: an emblem above it (Sam).
+  const basicCost = '';
+  const topRule = type === 'spell' ? `<div class="rule top"><span class="pay">${gem}</span></div>` : '';
   // A spell's strong effect needs its colour and black mana: two emblems, the black one in dark purple.
   const strongCost = type === 'artifact' ? '<span class="pay word">Throw away</span>' : type === 'spell'
     ? `<span class="emb"><span class="pay">${gem}</span></span><span class="emb night"><span class="pay">${crystalSvg('black', 13)}</span></span>` : `<span class="pay">${gem}</span>`;
   return `<div class="face k-${def.color ?? 'none'} t-${type} ${o.cls ?? ''}" ${o.attrs ?? ''}>${head}
-    <div class="cfx"><div class="fx">${basicCost}${say(effectText(def.basic, brief))}</div><div class="rule${type === 'spell' ? ' two' : ''}">${strongCost}</div><div class="fx strong">${say(effectText(def.strong, brief))}</div></div>
+    <div class="cfx">${topRule}<div class="fx basic">${basicCost}${say(effectText(def.basic, brief))}</div><div class="rule${type === 'spell' ? ' two' : type === 'artifact' ? ' word' : ''}">${strongCost}</div><div class="fx strong">${say(effectText(def.strong, brief))}</div></div>
     <div class="ctype">${TYPE_NAME[type]}</div>${o.extra ?? ''}</div>`;
 }
 
@@ -58,7 +60,7 @@ export function unitFace(id: string, o: FaceOptions & { unit?: PlayerUnit } = {}
   const abilities = text.map((line, i) => {
     const ability = UNIT_ABILITIES[id]?.length === text.length ? UNIT_ABILITIES[id][i] : undefined;
     const mana = ability?.mana ?? (ability?.black ? 'black' as const : undefined);
-    return `<div class="fx">${mana ? `<span class="pay">${crystalSvg(mana, 12)}</span>` : ''}${say(line)}</div>`;
+    return `<div class="fx${mana ? ` paid w-${mana}` : ''}">${mana ? `<span class="pay">${crystalSvg(mana, 12)}</span>` : ''}${say(line)}</div>`;
   }).join('');
   const sites = def.recruitAt.map((s) => `<svg class="art" width="15" height="15" viewBox="-24 -24 48 48"><use href="#s-${s}" x="-24" y="-24" width="48" height="48"/></svg>`).join('');
   const u = o.unit;

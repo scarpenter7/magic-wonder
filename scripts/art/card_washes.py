@@ -14,6 +14,8 @@ WASHES = {  # light, dark, seed, contrast
     'red': ((240, 206, 178), (196, 118, 82), 21, 0.18),
     'blue': ((214, 228, 240), (138, 168, 204), 31, 0.18),
     'white': ((244, 243, 238), (182, 188, 196), 5, 0.26),
+    'black': ((226, 212, 240), (150, 112, 196), 51, 0.2),  # black mana, a spell's strong half: soft violet
+    'epic': ((252, 238, 196), (214, 160, 64), 61, 0.24),  # an artifact's strong half: warm gold
 }
 
 

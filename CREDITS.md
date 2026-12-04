@@ -24,7 +24,10 @@ The map ground in `art/midjourney/`, except the mountains (`terrain-*.webp`, `ti
 instead on the project owner's own computer with Stable Diffusion XL (SDXL 1.0 base, CreativeML Open RAIL++-M licence) in
 ComfyUI, and enlarged with the 4x-UltraSharp upscaler by Kim2091 (CC BY-NC-SA 4.0).
 
-The ocean, the paper map, the symbols (`icon-*.webp`) in that folder were made
-the same way, on the project owner's computer with SDXL in ComfyUI (the paper map enlarged with 4x-UltraSharp). The
-deep ocean is `tile-sea.webp` darkened. The hand, draw-pile, discard-pile and tiles-left symbols were put together from
-one of those card backs, three of the card pictures and two of the ground pictures.
+The ocean, the paper map, some of the symbols (`icon-*.webp`) and the parchment and spare card materials (`mat-parch`,
+`mat-wood`, `mat-metal`, `mat-gold`, `mat-arcane`, `mat-leather`, `mat-steel`) in that folder were made the same way, on
+the project owner's computer with SDXL in ComfyUI (the paper map enlarged with 4x-UltraSharp). The deep ocean is
+`tile-sea.webp` darkened. The siege, ranged, crossed-swords, reputation, lock, wound and Source die symbols are the
+project owner's own Midjourney pictures. The day and night symbols are the day and night tokens; the deck, draw-pile,
+draw, hand and discard-pile symbols are the deck back (scripts/art/icon_tools.py). The card washes and metal pieces
+(`mat-wash-*`, `mat-cart-*`, and the text-box frames) are drawn by scripts/art/card_washes.py and card_metal.py.
