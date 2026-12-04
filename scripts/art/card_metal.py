@@ -14,6 +14,7 @@ METALS = {  # highlight, body, shadow
     'copper': ('#f6c09a', '#b8693e', '#4a200c'),
     'gold': ('#fbe9a8', '#c99a3e', '#4e3208'),
     'silver': ('#ffffff', '#b4b4ac', '#42423f'),
+    'night': ('#cfa8f2', '#5a2d8c', '#1c0a30'),  # the dark purple emblem for black mana on spells
 }
 
 
@@ -56,6 +57,7 @@ def main():
     css_path = os.path.join(ROOT, 'src', 'ui', 'style-storybook.css')
     css = open(css_path).read()
     for name, colours in METALS.items():
+        if name == 'night': continue  # no text-box frame in night metal
         url = 'data:image/svg+xml,' + urllib.parse.quote(frame(*colours), safe="=:/' ,.()-")
         css, n = re.subn(rf'(--frame-{name}: url\(")[^"]*("\))', lambda m: m.group(1) + url + m.group(2), css)
         assert n == 1, name

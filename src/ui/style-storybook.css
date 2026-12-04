@@ -423,7 +423,7 @@ body.cardtex .played .card.dead { filter: var(--drop); }
 body.cardtex .face .cart { aspect-ratio: 140 / 104; border-radius: 0; box-shadow: none; background: #0000;
   -webkit-mask: var(--cut) 0 0 / 100% 192% no-repeat, linear-gradient(#000 78%, #0000); -webkit-mask-composite: source-in;
   mask: var(--cut) 0 0 / 100% 192% no-repeat, linear-gradient(#000 78%, #0000); mask-composite: intersect; }
-body.cardtex .face .cicon { display: block; position: absolute; left: 5px; top: 5px; filter: drop-shadow(0 1px 2px #000); }
+body.cardtex .face .cicon { display: flex; flex-direction: column; gap: 2px; position: absolute; left: 5px; top: 5px; filter: drop-shadow(0 1px 2px #000); }
 body.cardtex .face.big .cicon svg { width: 24px; height: 24px; }
 /* The title: a white bar with a dark edge and metal end caps, in small capitals. */
 body.cardtex .face .cname { position: relative; z-index: 1; margin: -22px 10px 0; padding: 1px 4px 0; border: 1.5px solid #2a2116; border-radius: 1.5px;
@@ -450,6 +450,10 @@ body.cardtex .face .rule::before, body.cardtex .face .rule::after { display: non
 body.cardtex .face .rule { background: var(--cart) center / contain no-repeat; filter: drop-shadow(0 1px 1px #0008); }
 body.cardtex .face .rule .pay:not(.word) { margin: 0 auto; padding: 2px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #3a3a3a, #0d0b08); box-shadow: 0 0 0 1px var(--rim); }
 body.cardtex .face.big .rule { min-height: 38px; }
+/* A spell: two emblems side by side, its colour's metal and a dark purple one for the black mana. */
+body.cardtex .face .rule.two { background: none; display: flex; justify-content: center; gap: 2px; }
+body.cardtex .face .rule.two .emb { flex: 0 1 46%; display: flex; align-items: center; justify-content: center; background: var(--cart) center / contain no-repeat; }
+body.cardtex .face .rule.two .emb.night { background-image: var(--mat-cart-night); }
 /* Text: centred, dark ink. Spells keep the same box. The kind of card, small and centred at the foot. */
 body.cardtex .face .fx { color: #1e1810; text-shadow: 0 0 3px #fff8f0, 0 0 1px #fff8f0; }
 body.cardtex .face .kw, body.cardtex .face.t-spell .kw { color: #7a2406; }
