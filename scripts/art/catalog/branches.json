@@ -1,9 +1,6 @@
 {
   "_about": "Which branches the illustration catalogue shows. Unmerged branches that change art/midjourney/ are found on their own and shown as 'waiting to merge'; list one under 'iterating' if its art is still being worked on, or under 'ignore' to leave it out. 'notes' adds a line to a component, by its name in the catalogue.",
-  "iterating": ["card-frames"],
+  "iterating": [],
   "ignore": [],
-  "notes": {
-    "Swamp": "A browner, muddier swamp batch (murky pools, dead reeds) is generating in ComfyUI.",
-    "Desert": "A crisper desert batch (wind ripples, dune ridges) is generating in ComfyUI."
-  }
+  "notes": {}
 }
