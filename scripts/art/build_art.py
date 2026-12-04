@@ -56,7 +56,7 @@ SITES = ['portal', 'village', 'village2', 'village3', 'monastery', 'monastery-bu
 GROUND_SPAN = 216
 # Some grounds repeat over a shorter span, so their features (tree crowns, stones, dunes) are drawn at the size the board
 # game's tiles show them: several to a space (Sam, 2026-12-03).
-GROUND_SPANS = {'forest': 132, 'swamp': 160, 'wasteland': 150, 'desert': 170, 'hills': 150}
+GROUND_SPANS = {'forest': 132, 'swamp': 160, 'wasteland': 150, 'desert': 110, 'hills': 150}
 # A map space is a regular flat-topped hexagon, 72 units across corner to corner and this tall (G24).
 SPACE_H = 36 * math.sqrt(3)
 GROUND_PX = 1280
