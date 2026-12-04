@@ -126,13 +126,14 @@ def main():
             if note: cap += ', ' + note
             if dropped: cap += '; no longer used on ' + ', '.join(dropped)
             out.append({'src': src, 'label': label, 'file': f, 'px': px, 'st': st, 'cap': cap})
-        # Anything not used in any build is "made, not used", or "retired" when branches.json says it once was (Sam, 2026-12-04).
-        if out and not any(f in USED[r] for r in REFS):
-            stem = f.rsplit('.', 1)[0]
-            why = next((w for pat, w in CONF.get('retired', {}).items() if fnmatch.fnmatch(stem, pat)), None)
-            for o in out:
-                o['st'] = 'retired' if why is not None else 'unused'
-                if why is not None: o['cap'] = 'retired' + (f': {why}' if why else '')
+        # Anything not used in any build is "made, not used". branches.json's "retired" list marks pictures the game
+        # once used and no longer does; it wins over the usage check, which can be fooled by a name in the code (Sam, 2026-12-04).
+        stem = f.rsplit('.', 1)[0]
+        why = next((w for pat, w in CONF.get('retired', {}).items() if fnmatch.fnmatch(stem, pat)), None)
+        if out and why is not None:
+            for o in out: o['st'], o['cap'] = 'retired', 'retired' + (f': {why}' if why else '')
+        elif out and not any(f in USED[r] for r in REFS):
+            for o in out: o['st'] = 'unused'
         return out
 
     items = []
