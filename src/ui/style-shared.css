@@ -634,7 +634,7 @@ body.still .pilecards > .card:hover, body.still .rewardpick:hover > .card, body.
 .handtabs .htab.home { margin-left: auto; }
 .handtabs .tabwho { display: inline-flex; align-items: center; gap: 6px; margin-right: 6px; }
 .handtabs .tabwho b { color: var(--hero); }
-.tabcards { display: flex; gap: 10px; align-items: flex-start; overflow-x: auto; padding: 12px 2px 8px; min-height: 120px; }
+.tabcards { display: flex; gap: 10px; align-items: flex-start; overflow-x: auto; padding: 6px 2px 8px; min-height: 120px; }
 .tabcards > .dim { align-self: center; }
 .skilltile { position: relative; flex: none; width: 210px; padding: 8px 10px 10px; border-radius: 9px; background: #1b1410e6; color: #f3ead6; border: 1.5px solid #ffffff2a; font-size: 12.5px; line-height: 1.35; }
 .skilltile .skillscene { display: block; width: 100%; height: auto; border-radius: 6px; margin-bottom: 6px; }
@@ -782,13 +782,11 @@ body[data-css="classic"] { --fh-card: 208px; --fh-unit: 183px; --fh-big: 291px; 
 .enc-tags > span { display: inline-flex; align-items: center; gap: 3px; }
 .enc-tags > span svg { flex: none; }
 
-/* G82: a badge on the Skills and Units tabs when something new arrives; the new ones marked New inside. */
+/* G82: a New badge on the Skills and Units tabs when something new arrives. */
 .handtabs .htab { position: relative; }
-.newbadge { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 6px; border-radius: 9px; box-sizing: border-box; vertical-align: 1px;
-  font: 800 11px/1 system-ui; color: #1b1410; background: radial-gradient(circle at 35% 30%, #fff4c8, #e9c25a 55%, #b8862a); box-shadow: 0 0 0 2px var(--hero, #e9c25a), 0 1px 3px #000a; }
+.newbadge { display: inline-grid; place-items: center; height: 18px; padding: 0 7px; margin-left: 6px; border-radius: 9px; box-sizing: border-box; vertical-align: 1px;
+  font: 800 10px/1 system-ui; letter-spacing: .06em; text-transform: uppercase; color: #1b1410; background: radial-gradient(circle at 35% 30%, #fff4c8, #e9c25a 55%, #b8862a); box-shadow: 0 0 0 2px var(--hero, #e9c25a), 0 1px 3px #000a; }
 .newbadge.glow { animation: newglow 1.4s ease-out 1; }
 @keyframes newglow { 0% { transform: scale(.4); box-shadow: 0 0 0 2px var(--hero, #e9c25a), 0 0 0 0 #ffe9a0; } 35% { transform: scale(1.25); box-shadow: 0 0 0 2px var(--hero, #e9c25a), 0 0 14px 6px #ffe9a0cc; } 100% { transform: scale(1); box-shadow: 0 0 0 2px var(--hero, #e9c25a), 0 1px 3px #000a; } }
 .usedot { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; vertical-align: 2px; background: #e9c25a; opacity: .7; box-shadow: 0 0 4px #e9c25a99; }
-.newtag { position: absolute; right: 10px; top: -9px; z-index: 6; padding: 1px 7px; border-radius: 9px; font: 800 10px system-ui; letter-spacing: .06em; text-transform: uppercase; color: #1b1410; background: #ffe9a0; box-shadow: 0 0 8px #ffe9a0aa; pointer-events: none; }
-.skilltile.fresh, .unitslot.fresh { box-shadow: 0 0 0 2px #ffe9a0, 0 0 12px #ffe9a088; }
 @media (prefers-reduced-motion: reduce) { .newbadge.glow { animation: none; } }

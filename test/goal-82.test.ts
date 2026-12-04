@@ -35,27 +35,23 @@ describe('G82: a badge on the Skills and Units tabs when something new arrives',
   });
 
   for (const visuals of ['midjourney', 'drawn']) {
-    it(`(${visuals}) the badges count what is new; opening a tab marks them New, and leaving it clears them`, async () => {
+    it(`(${visuals}) a tab with something new says New, without a count, until the player has opened it`, async () => {
       await open(visuals, (pid) => ({ [pid]: { skills: ['goldyx-freezing-power'], units: { peasants: 1 } } }));
-      expect(badge('skills')!.textContent).toBe('1');
-      expect(badge('units')!.textContent).toBe('2');
+      expect(badge('skills')!.textContent).toBe('New');
+      expect(badge('units')!.textContent).toBe('New');
       expect(badge('units')!.classList.contains('glow')).toBe(true);
-      // Units: the later Peasants and the Foresters are new, the first Peasants not.
+      // Inside the tab nothing is singled out (Sam, 2026-12-04).
       click(document.querySelector('.handtabs [data-handtab="units"]'));
       expect(badge('units')).toBeNull();
-      const slots = [...document.querySelectorAll('.tabcards.units .unitslot')];
-      expect(slots.map((x) => !!x.querySelector('.newtag'))).toEqual([false, true, true]);
-      expect(badge('skills')!.textContent).toBe('1');
-      // Skills: only Potion Making is new.
+      expect(document.querySelector('.tabcards .newtag, .tabcards .fresh')).toBeNull();
+      expect(badge('skills')!.textContent).toBe('New');
       click(document.querySelector('.handtabs [data-handtab="skills"]'));
-      const tiles = [...document.querySelectorAll('.tabcards.skills .skilltile')];
-      expect(tiles.map((x) => !!x.querySelector('.newtag'))).toEqual([false, true]);
+      expect(document.querySelector('.tabcards .newtag, .tabcards .fresh')).toBeNull();
       // Units were seen on leaving them; Skills once the hand is back.
       expect(badge('units')).toBeNull();
       click(document.querySelector('.handtabs [data-handtab="hand"]'));
       expect(badge('skills')).toBeNull();
-      click(document.querySelector('.handtabs [data-handtab="units"]'));
-      expect(document.querySelector('.tabcards.units .newtag')).toBeNull();
+      expect(badge('units')).toBeNull();
     });
   }
 

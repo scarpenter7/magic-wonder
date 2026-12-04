@@ -61,7 +61,7 @@ let tabHero: number | null = null;
 let tabNeed = '';
 /**
  * What each player has already seen in their own Skills and Units tabs (G82): Skills by id, Units as how many of each
- * kind (a hero may have two of one kind). What is not in here is new: its tab carries a badge, and it is marked New.
+ * kind (a hero may have two of one kind). While anything is not in here, its tab carries a New badge (Sam, 2026-12-04).
  */
 interface Seen { skills: string[]; units: Record<string, number> }
 let seen = new Map<number, Seen>();
@@ -147,8 +147,6 @@ function fold(id: string, title: string, body: string, o: { box?: boolean; cls?:
 
 /** Whether an action on offer can be undone once taken. Set afresh each time the screen is drawn. */
 let fixedOf: (a: Action) => boolean = () => false;
-/** The mark on a Skill or Unit the player has not looked at yet (G82). */
-const NEWTAG = '<span class="newtag">New</span>';
 /** What each click area on the cards in hand stands for: the card, and the actions that area can lead to. */
 let zones: { card: number; acts: Action[]; mode: 'basic' | 'strong' }[] = [];
 /** Things ticked where an action picks out several: cards to swap, enemies to strike. */
@@ -1471,8 +1469,7 @@ function tabView(s: GameState, who: Player, own: boolean, legal: Action[], tree:
     const chaosNote = (k: Player['skills'][number]) => (k.chaos ? `The marker is on ${k.chaos}; the next step takes it to ${CHAOS_WHEEL[(CHAOS_WHEEL.indexOf(k.chaos) + 1) % CHAOS_WHEEL.length]}.${k.idle ? ' Unused last turn: it may be turned one step for nothing.' : ''}` : '');
     const tiles = who.skills.map((k) => {
       const acts = own ? legal.filter((a) => a.type === 'useSkill' && a.skill === k.id) : [];
-      const isNew = fresh?.pid === who.id && fresh.skills.has(k.id);
-      return `<div class="skilltile${k.flipped ? ' used' : ''}${acts.length ? ' usable' : ''}${isNew ? ' fresh' : ''}${tabOpen === `skill-${k.id}` ? ' sel' : ''}" data-key="skill-${who.id}-${k.id}" data-state="${k.flipped}"${acts.length ? ` data-tabuse="skill-${k.id}" role="button" tabindex="0"` : ''} ${tip(skillTip(k.id, k.flipped, chaosNote(k)))}>${skillTip(k.id, k.flipped, chaosNote(k))}${acts.length ? `<span class="usetag">Use${acts.every(fixedOf) ? LOCK : ''}</span>` : k.flipped ? `<span class="usetag used">${extraOf('icon-spent') ? pictureSvg(extraOf('icon-spent')!, 14, 14, 'picon spentmark') : ''}Used</span>` : ''}${isNew ? NEWTAG : ''}</div>`;
+      return `<div class="skilltile${k.flipped ? ' used' : ''}${acts.length ? ' usable' : ''}${tabOpen === `skill-${k.id}` ? ' sel' : ''}" data-key="skill-${who.id}-${k.id}" data-state="${k.flipped}"${acts.length ? ` data-tabuse="skill-${k.id}" role="button" tabindex="0"` : ''} ${tip(skillTip(k.id, k.flipped, chaosNote(k)))}>${skillTip(k.id, k.flipped, chaosNote(k))}${acts.length ? `<span class="usetag">Use${acts.every(fixedOf) ? LOCK : ''}</span>` : k.flipped ? `<span class="usetag used">${extraOf('icon-spent') ? pictureSvg(extraOf('icon-spent')!, 14, 14, 'picon spentmark') : ''}Used</span>` : ''}</div>`;
     }).join('');
     const open = own && tabOpen?.startsWith('skill-') ? legal.filter((a) => a.type === 'useSkill' && `skill-${a.skill}` === tabOpen) : [];
     return `<div class="tabcards skills">${tiles || `<span class="dim">${esc(who.name)} has no Skills yet: the first comes at Level 2.</span>`}</div>${open.length ? `<div class="choices">${tree(open, tabOpen!, `<b>${esc(SKILL[tabOpen!.slice(6)].name)}</b>`)}<button class="closex" data-tabclose title="Close without using it">✕</button></div>` : ''}`;
@@ -1481,8 +1478,7 @@ function tabView(s: GameState, who: Player, own: boolean, legal: Action[], tree:
   const cards = who.units.map((u, i) => {
     const acts = own ? legal.filter((a) => a.type === 'useUnit' && a.unit === i) : [];
     const key = `unit-${who.id}-${i}-${u.id}`;
-    const isNew = fresh?.pid === who.id && fresh.units.has(i);
-    return `<div class="unitslot${acts.length ? ' usable' : ''}${isNew ? ' fresh' : ''}${tabOpen === `unit-${i}` ? ' sel' : ''}"${acts.length ? ` data-tabuse="unit-${i}" role="button" tabindex="0"` : ''}>${unitFace(u.id, { cls: 'card', unit: u, owner: { hero: who.hero, color }, terms: true, attrs: `data-key="${key}" data-state="${u.spent}-${u.wounds}" ${tip(unitFace(u.id, { cls: 'big', terms: true, unit: u, owner: { hero: who.hero, color } }) + unitNotes(u.id, u))}` })}${acts.length ? `<span class="usetag">Use${acts.every(fixedOf) ? LOCK : ''}</span>` : ''}${isNew ? NEWTAG : ''}</div>`;
+    return `<div class="unitslot${acts.length ? ' usable' : ''}${tabOpen === `unit-${i}` ? ' sel' : ''}"${acts.length ? ` data-tabuse="unit-${i}" role="button" tabindex="0"` : ''}>${unitFace(u.id, { cls: 'card', unit: u, owner: { hero: who.hero, color }, terms: true, attrs: `data-key="${key}" data-state="${u.spent}-${u.wounds}" ${tip(unitFace(u.id, { cls: 'big', terms: true, unit: u, owner: { hero: who.hero, color } }) + unitNotes(u.id, u))}` })}${acts.length ? `<span class="usetag">Use${acts.every(fixedOf) ? LOCK : ''}</span>` : ''}</div>`;
   }).join('');
   const open = own && tabOpen?.startsWith('unit-') ? legal.filter((a) => a.type === 'useUnit' && `unit-${a.unit}` === tabOpen) : [];
   const unitName = open.length ? UNIT[who.units[Number(tabOpen!.slice(5))]?.id]?.name ?? '' : '';
@@ -2181,7 +2177,7 @@ function draw(): void {
       const at = `${shown.id}-${kind}`;
       const grew = n > (badgeWas.get(at) ?? 0);
       badgeWas.set(at, n);
-      if (n) return `<span class="newbadge${grew ? ' glow' : ''}" style="--hero:${heroColor(shown.hero, shown.id)}" title="${n} new ${kind === 'skills' ? (n === 1 ? 'Skill' : 'Skills') : n === 1 ? 'Unit' : 'Units'}: open the tab to see" aria-label="${n} new">${n}</span>`;
+      if (n) return `<span class="newbadge${grew ? ' glow' : ''}" style="--hero:${heroColor(shown.hero, shown.id)}" title="${kind === 'skills' ? 'A new Skill' : 'A new Unit'} since you last looked: open the tab to see">New</span>`;
       // A quieter dot when something in the tab can be used now.
       const usable = handTab !== kind && legal.some((a) => a.type === (kind === 'skills' ? 'useSkill' : 'useUnit'));
       return usable ? `<span class="usedot" title="Something here can be used now" aria-label="can be used now"></span>` : '';
