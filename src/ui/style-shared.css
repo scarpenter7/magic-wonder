@@ -580,3 +580,21 @@ body[data-theme="midjourney"] .inspect > .ihead + svg.scene { margin-top: 12px; 
 .prepview .prepick:focus-visible { outline: 2px solid #d9a547; outline-offset: 3px; border-radius: 8px; }
 .prepview .prepick .face { width: 140px; }
 .card .fx.snug { font-size: .88em; line-height: 1.12; }
+
+/* ---------------------------------------------------------------- G60, G61: hints on a card in hand, and how to pay */
+/* What shows on pointing sits above everything printed on the card, the type label included, on its own backing. */
+.hand .card .zone { z-index: 4; }
+.hand .card .zone .zlabel, .hand .card .zone .zinfo { position: relative; z-index: 5; box-shadow: 0 1px 4px #000c; }
+.hand .card .zone.strong { padding-bottom: 6px; }
+.hand .card .zone .zinfo { white-space: normal; text-align: center; max-width: calc(100% - 12px); }
+/* The prompt that asks how to pay, opened from the Strong half, like the Sideways menu. */
+.sidemenu.paymenu { top: auto; bottom: 8px; left: 4px; right: 4px; min-width: 0; z-index: 7; background: #1b1410; }
+.sidemenu.paymenu .ask { white-space: normal; line-height: 1.25; }
+.sidemenu.paymenu button { display: flex; align-items: center; gap: 6px; white-space: normal; line-height: 1.2; }
+.sidemenu.paymenu button svg, .sidemenu.paymenu button .tok { flex: none; }
+.sidemenu.paymenu .tok { display: inline-block; width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 1px #0008; }
+/* Save in the top bar, and the note it opens. */
+.savewrap { position: relative; display: inline-block; }
+.savepanel { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; display: flex; flex-direction: column; gap: 6px; width: 15em; padding: 9px 11px; font: 400 12.5px system-ui; line-height: 1.35; text-align: left; white-space: normal; color: #f3ead6; background: #1b1410f7; border: 1.5px solid #e9c25a; border-radius: 8px; box-shadow: 0 6px 18px #000a; }
+.savepanel b { color: #9fe08a; }
+.savepanel button { align-self: flex-start; }

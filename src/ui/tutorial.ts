@@ -83,7 +83,7 @@ export const TUTORIAL: TutorialStep[] = [
   },
   {
     title: 'Mana', card: 'promise', spot: '.res .dice', want: plays('promise', 'strong'),
-    text: 'Peasants cost 4 Influence. Promise gives 2, or 4 with its strong effect, which needs white mana. The Source, the dice just above your hand, has a white die, and you may take one die each turn. Click the lower half of Promise: that plays its strong effect, and takes the white die to pay for it.',
+    text: 'Peasants cost 4 Influence. Promise gives 2, or 4 with its strong effect, which needs white mana. The Source, the dice just above your hand, has a white die, and you may take one die each turn. Click the lower half of Promise, and it asks how to pay: choose the white die. That plays its strong effect.',
   },
   {
     title: 'Recruit', button: 'Recruit Peasants', want: (a, s) => a.type === 'recruit' && s.offers.units[a.index] === 'peasants',
@@ -116,7 +116,7 @@ export const TUTORIAL: TutorialStep[] = [
   },
   {
     title: 'Block', card: 'determination', want: plays('determination', 'strong'),
-    text: 'The Prowlers attack for 4. A block must cover the whole attack at once; a partial block does nothing. Determination\'s strong effect is Block 5 and costs blue mana. You hold a blue crystal: stored mana that stays with you between turns. Click the lower half of Determination for its strong effect; the crystal pays for it.',
+    text: 'The Prowlers attack for 4. A block must cover the whole attack at once; a partial block does nothing. Determination\'s strong effect is Block 5 and costs blue mana. You hold a blue crystal: stored mana that stays with you between turns. Click the lower half of Determination for its strong effect, and pay with the blue crystal when it asks.',
   },
   {
     title: 'Block', button: 'Defend', want: (a) => a.type === 'block',
