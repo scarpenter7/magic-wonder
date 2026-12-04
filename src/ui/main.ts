@@ -1437,7 +1437,7 @@ function playerBox(s: GameState, p: Player, current: boolean, own = false, place
   const record = lastTurn[p.id];
   // Master of Chaos shows where its marker stands and where it goes next.
   const chaosNote = (k: Player['skills'][number]) => (k.chaos ? `The marker is on ${k.chaos}; the next step takes it to ${CHAOS_WHEEL[(CHAOS_WHEEL.indexOf(k.chaos) + 1) % CHAOS_WHEEL.length]}.${k.idle ? ' Unused last turn: it may be turned one step for nothing.' : ''}` : '');
-  const skills = p.skills.map((k) => `<span class="chip skill${k.flipped ? ' used' : ''}" data-key="skill-${p.id}-${k.id}" data-state="${k.flipped}" ${tip(skillTip(k.id, k.flipped, chaosNote(k)))}>${skillPicture(k.id) ? pictureSvg(skillPicture(k.id)!, 20, 20, 'skillthumb') : iconSvg(effectIcon(SKILL_EFFECTS[k.id]), 13)}${esc(SKILL[k.id].name)}${k.chaos ? ` · ${k.chaos}` : ''}</span>`).join('');
+  const skills = p.skills.map((k) => `<span class="chip skill${k.flipped ? ' used' : ''}" data-key="skill-${p.id}-${k.id}" data-state="${k.flipped}" ${tip(skillTip(k.id, k.flipped, chaosNote(k)))}>${skillPicture(k.id) ? pictureSvg(skillPicture(k.id)!, 20, 20, 'skillthumb') : iconSvg(effectIcon(SKILL_EFFECTS[k.id]), 13)}${esc(SKILL[k.id].name)}${k.chaos ? ` · ${k.chaos}` : ''}${k.flipped && extraOf('icon-spent') ? pictureSvg(extraOf('icon-spent')!, 14, 14, 'picon spentmark') : ''}</span>`).join('');
   // What lasts beyond the action that made it: Skills lying in the centre of the table, tokens kept, things made ready.
   const note = (text: string, about: string) => `<span class="chip" ${tip(`<b class="ttitle">${esc(text)}</b>${line(kw(about))}`)}>${esc(text)}</span>`;
   const ce = s.center;

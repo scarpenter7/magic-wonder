@@ -469,8 +469,10 @@ body.cardtex .face .rule.word .pay.word { font: 800 9px var(--serif); letter-spa
 body.cardtex .face.big .rule.word .pay.word { font-size: 12px; }
 body.cardtex .face.t-artifact .cfx::after { display: block; background: var(--mat-wash-epic) center / 160px; }
 /* A Unit ability paid with a crystal is washed in that crystal's colour, as an action's strong half is. */
-body.cardtex .face.ucard .fx.paid::before { content: ''; position: absolute; inset: -1px -5px; z-index: -1; pointer-events: none; border-radius: 3px;
-  background: var(--w) center / 160px; opacity: .7; }
+body.cardtex .face.ucard .fx.paid::before { content: ''; position: absolute; inset: -7px -24px; z-index: -1; pointer-events: none;
+  background: var(--w) center / 160px; opacity: .75;
+  /* soft on every side, so the colour melts into the parchment as on an action card (Sam, 2026-12-04) */
+  -webkit-mask: radial-gradient(closest-side, #000 45%, #0000) center / 100% 100%; mask: radial-gradient(closest-side, #000 45%, #0000) center / 100% 100%; }
 body.cardtex .face.ucard .fx.w-green { --w: var(--mat-wash-green); } body.cardtex .face.ucard .fx.w-red { --w: var(--mat-wash-red); }
 body.cardtex .face.ucard .fx.w-blue { --w: var(--mat-wash-blue); } body.cardtex .face.ucard .fx.w-white { --w: var(--mat-wash-white); }
 body.cardtex .face.ucard .fx.w-black { --w: var(--mat-wash-black); }
@@ -497,12 +499,12 @@ svg.picon { overflow: visible; filter: drop-shadow(0 1px 1px #0009); vertical-al
 .chip svg.picon, .pilebtn svg.picon, .stat svg.picon { width: 18px; height: 18px; margin: -3px 0 -3px -2px; }
 .player .chip svg.picon { width: 19px; height: 19px; }
 
-/* Unit marks drawn with the set's pictures: the price on the wax seal of Influence, the level on a pennant, an
-   hourglass run out beside "Spent". */
+/* Unit marks drawn with the set's pictures: the price on the wax seal of Influence, the level on a pennant. A spent
+   Unit gets the hero's Shield as a command token (G66, UI's); the run-out hourglass marks a used Skill instead (Sam, 2026-12-04). */
 .badge.cost.seal { background: none; border: 0; box-shadow: none; width: 26px; height: 26px; min-width: 0; padding: 0; top: 1px; left: 1px; }
-.badge.lvl.pennant { background: none; border: 0; box-shadow: none; width: 30px; height: 24px; padding: 0; top: 1px; right: 1px; }
+.badge.lvl.pennant { background: none; border: 0; box-shadow: none; width: 36px; height: 36px; padding: 0; top: -2px; right: 0; }
 .badge.seal svg, .badge.pennant svg { position: absolute; inset: 0; filter: drop-shadow(0 1px 2px #000c); }
 .badge.seal i, .badge.pennant i { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 700 12px var(--serif);
   font-style: normal; color: #fff4dc; text-shadow: 0 0 2px #000, 0 1px 2px #000; }
-.badge.pennant i { padding-bottom: 7px; font-size: 10px; color: #ffe8a0; }
-.flag.spent { display: inline-flex; align-items: center; gap: 3px; } .flag.spent svg { width: 14px; height: 14px; }
+.badge.pennant i { padding-bottom: 2px; font-size: 10.5px; color: #ffe8a0; letter-spacing: -.02em; }
+.chip.skill.used svg.spentmark { width: 14px; height: 14px; margin: -2px 0 -2px 4px; opacity: 1; }

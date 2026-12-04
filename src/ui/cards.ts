@@ -64,7 +64,7 @@ export function unitFace(id: string, o: FaceOptions & { unit?: PlayerUnit } = {}
   }).join('');
   const sites = def.recruitAt.map((s) => `<svg class="art" width="15" height="15" viewBox="-24 -24 48 48"><use href="#s-${s}" x="-24" y="-24" width="48" height="48"/></svg>`).join('');
   const u = o.unit;
-  const state = u ? `${u.wounds ? `<span class="flag hurt">Wounded${u.wounds > 1 ? ' ×2' : ''}</span>` : ''}${u.spent ? `<span class="flag spent">${extraOf('icon-spent') ? pictureSvg(extraOf('icon-spent')!, 14, 14, 'picon') : ''}Spent</span>` : ''}${u.banner ? '<span class="flag">⚑ Banner</span>' : ''}${u.bonded ? '<span class="flag">Bonds</span>' : ''}` : '';
+  const state = u ? `${u.wounds ? `<span class="flag hurt">Wounded${u.wounds > 1 ? ' ×2' : ''}</span>` : ''}${u.spent ? '<span class="flag spent">Spent</span>' : ''}${u.banner ? '<span class="flag">⚑ Banner</span>' : ''}${u.bonded ? '<span class="flag">Bonds</span>' : ''}` : '';
   const resist = def.resistances.length ? ` · resists ${def.resistances.join(', ')}` : '';
   return `<div class="face ucard ${def.elite ? 'elite' : 'regular'}${u?.spent ? ' spent' : ''}${u?.wounds ? ' hurt' : ''} ${o.cls ?? ''}" ${o.attrs ?? ''}>
     <div class="cart">${unitArt(id)}${unitCost(def.cost)}${unitLevel(ROMAN[def.level])}<span class="badge arm">${iconSvg('block', 22, '#dfe6ee')}<i>${def.armor}</i></span><span class="sites">${sites}</span>${state}</div>
@@ -125,5 +125,5 @@ const unitCost = (cost: number): string => {
 /** A Unit's level, I to IV: on a painted pennant where the set has one, else a small plaque. */
 const unitLevel = (roman: string): string => {
   const pennant = extraOf('icon-rank');
-  return pennant ? `<span class="badge lvl pennant">${pictureSvg(pennant, 30, 24)}<i>${roman}</i></span>` : `<span class="badge lvl">${roman}</span>`;
+  return pennant ? `<span class="badge lvl pennant">${pictureSvg(pennant, 36, 36)}<i>${roman}</i></span>` : `<span class="badge lvl">${roman}</span>`;
 };
