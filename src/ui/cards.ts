@@ -2,7 +2,7 @@ import type { Effect } from '../engine/types';
 import { CARDS, ENEMY, SKILL, UNIT, UNITS, UNIT_ABILITIES, type PlayerUnit } from '../engine';
 import { crystalSvg, effectIcon, enemyToken, iconSvg } from './art';
 import { cardArt, unitArt } from './cardart';
-import { bandSvg, pictureSvg, skillPicture, wholeOf, wholeSvg } from './painted';
+import { bandSvg, extraOf, pictureSvg, skillPicture, wholeOf, wholeSvg } from './painted';
 import { GROUP_INFO, kw } from './glossary';
 import { bannerText, cap, effectText, esc } from './text';
 
@@ -64,10 +64,10 @@ export function unitFace(id: string, o: FaceOptions & { unit?: PlayerUnit } = {}
   }).join('');
   const sites = def.recruitAt.map((s) => `<svg class="art" width="15" height="15" viewBox="-24 -24 48 48"><use href="#s-${s}" x="-24" y="-24" width="48" height="48"/></svg>`).join('');
   const u = o.unit;
-  const state = u ? `${u.wounds ? `<span class="flag hurt">Wounded${u.wounds > 1 ? ' ×2' : ''}</span>` : ''}${u.spent ? '<span class="flag">Spent</span>' : ''}${u.banner ? '<span class="flag">⚑ Banner</span>' : ''}${u.bonded ? '<span class="flag">Bonds</span>' : ''}` : '';
+  const state = u ? `${u.wounds ? `<span class="flag hurt">Wounded${u.wounds > 1 ? ' ×2' : ''}</span>` : ''}${u.spent ? `<span class="flag spent">${extraOf('icon-spent') ? pictureSvg(extraOf('icon-spent')!, 14, 14, 'picon') : ''}Spent</span>` : ''}${u.banner ? '<span class="flag">⚑ Banner</span>' : ''}${u.bonded ? '<span class="flag">Bonds</span>' : ''}` : '';
   const resist = def.resistances.length ? ` · resists ${def.resistances.join(', ')}` : '';
   return `<div class="face ucard ${def.elite ? 'elite' : 'regular'}${u?.spent ? ' spent' : ''}${u?.wounds ? ' hurt' : ''} ${o.cls ?? ''}" ${o.attrs ?? ''}>
-    <div class="cart">${unitArt(id)}<span class="badge cost">${def.cost}</span><span class="badge lvl">${ROMAN[def.level]}</span><span class="badge arm">${iconSvg('block', 22, '#dfe6ee')}<i>${def.armor}</i></span><span class="sites">${sites}</span>${state}</div>
+    <div class="cart">${unitArt(id)}${unitCost(def.cost)}${unitLevel(ROMAN[def.level])}<span class="badge arm">${iconSvg('block', 22, '#dfe6ee')}<i>${def.armor}</i></span><span class="sites">${sites}</span>${state}</div>
     <div class="cname">${esc(def.name)}</div><div class="cfx">${abilities}</div>
     <div class="ctype">${def.elite ? 'Elite' : 'Regular'} Unit${o.cls?.includes('big') ? esc(resist) : ''}</div></div>`;
 }
@@ -116,3 +116,14 @@ function cornerMarks(e: Effect): string[] {
   const marks = options.map((o) => (o.kind === 'gainCrystal' ? crystalSvg(o.color, 16) : iconSvg(effectIcon(o), 16)));
   return [...new Set(marks)].slice(0, 2);
 }
+
+/** A Unit's price in Influence: on the painted wax seal of Influence where the set has it, else a gold coin. */
+const unitCost = (cost: number): string => {
+  const seal = extraOf('icon-influence');
+  return seal ? `<span class="badge cost seal">${pictureSvg(seal, 26, 26)}<i>${cost}</i></span>` : `<span class="badge cost">${cost}</span>`;
+};
+/** A Unit's level, I to IV: on a painted pennant where the set has one, else a small plaque. */
+const unitLevel = (roman: string): string => {
+  const pennant = extraOf('icon-rank');
+  return pennant ? `<span class="badge lvl pennant">${pictureSvg(pennant, 30, 24)}<i>${roman}</i></span>` : `<span class="badge lvl">${roman}</span>`;
+};
