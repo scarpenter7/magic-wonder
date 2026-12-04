@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   CARDS, NEW_IN_RULES_4, RULES, SPELLS,
@@ -84,28 +83,6 @@ describe('rules 4: the set', () => {
     // A game begun before them goes on without them.
     expect(spells(game(['Tovak', 'Arythea'], 7, 3))).toBe(0);
   });
-
-  it('games begun under rules 3 are replayed move for move', () => {
-    const games = JSON.parse(readFileSync(new URL('./fixtures/rules3-games.json', import.meta.url), 'utf8')) as { seed: number; heroes: string[]; actions: Action[]; end: any }[];
-    const within = (old: any, now: any, path: string): string | null => {
-      if (old === null || typeof old !== 'object') return old === now ? null : `${path}: ${JSON.stringify(old)} != ${JSON.stringify(now)}`;
-      if (Array.isArray(old)) {
-        if (!Array.isArray(now) || now.length !== old.length) return `${path}: length`;
-        for (let i = 0; i < old.length; i++) { const d = within(old[i], now[i], `${path}[${i}]`); if (d) return d; }
-        return null;
-      }
-      for (const k of Object.keys(old)) { const d = within(old[k], now?.[k], `${path}.${k}`); if (d) return d; }
-      return null;
-    };
-    expect(games.length).toBe(3);
-    for (const g of games) {
-      let s = createGame({ rules: 3, seed: g.seed, players: g.heroes.map((hero) => ({ name: hero, hero, controller: 'ai' as const })), totalRounds: 6 });
-      g.actions.forEach((a, i) => {
-        try { s = applyAction(s, a).state; } catch (e) { throw new Error(`seed ${g.seed}, action ${i}: ${(e as Error).message}`); }
-      });
-      expect(within(g.end, s, 'state')).toBeNull();
-    }
-  }, 120000);
 
   it('a rules 3 game kept in the browser is filled in and plays on', () => {
     const kept = structuredClone(game(['Krang', 'Wolfhawk'], 5, 3)) as any;

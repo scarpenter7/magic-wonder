@@ -1,5 +1,5 @@
 import {
-  CARDS, ENEMY, Rng, UNIT, WOUND, applyAction, enemyAbilities, enemyArmor, enemyAttack, currentPlayerId, legalActions, slotHexes, slotInWedge,
+  CARDS, ENEMY, Rng, UNIT, WOUND, applyAction, enemyAbilities, enemyArmor, enemyAttack, currentPlayerId, exploreSlots, legalActions, slotHexes,
   type Action, type GameState, type Player,
 } from '../engine';
 
@@ -60,18 +60,12 @@ function goals(state: GameState): Goal[] {
     if (hex.enemy) out.push({ q: hex.q, r: hex.r, pull: 2 });
     else if (hex.site && hex.owner === undefined && SITE_PULL[hex.site]) out.push({ q: hex.q, r: hex.r, pull: SITE_PULL[hex.site] });
   }
-  if (state.tileStack.length) {
-    for (const slot of Object.keys(state.placedTiles)) {
-      const [i, j] = slot.split(',').map(Number);
-      for (const [di, dj] of [[1, 0], [0, 1], [-1, 1], [1, -1], [-1, 0], [0, -1]]) {
-        if (!slotInWedge(i + di, j + dj) || state.placedTiles[`${i + di},${j + dj}`]) continue;
-        // Any revealed space touching the empty slot will do.
-        for (const [q, r] of slotHexes(i + di, j + dj)) {
-          for (const [dq, dr] of [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]]) {
-            const near = state.hexes[`${q + dq},${r + dr}`];
-            if (near && near.terrain !== 'lake' && near.terrain !== 'mountain') out.push({ q: near.q, r: near.r, pull: 4 });
-          }
-        }
+  // Every place the next tile may legally go: any revealed space touching it will do.
+  for (const [si, sj] of exploreSlots(state)) {
+    for (const [q, r] of slotHexes(si, sj)) {
+      for (const [dq, dr] of [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]]) {
+        const near = state.hexes[`${q + dq},${r + dr}`];
+        if (near && near.terrain !== 'lake' && near.terrain !== 'mountain') out.push({ q: near.q, r: near.r, pull: 4 });
       }
     }
   }

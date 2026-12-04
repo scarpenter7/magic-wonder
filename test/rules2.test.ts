@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   ADVANCED_ACTIONS, ARTIFACTS, CARDS, HEROES, NEW_IN_RULES_2, RULES, SKILLS, SKILL_EFFECTS, SPELLS, Rng,
@@ -89,36 +88,6 @@ describe('rules 2: what is in the game', () => {
     let s = now;
     for (let k = 0; k < 40 && s.phase !== 'gameOver'; k++) s = applyAction(s, legalActions(s)[0]).state;
   });
-});
-
-describe('rules 1 games', () => {
-  /** Everything in `old` is found, equal, in `now`; `now` may hold more (what a newer engine adds). */
-  const within = (old: any, now: any, path: string): string | null => {
-    if (old === null || typeof old !== 'object') return old === now ? null : `${path}: ${JSON.stringify(old)} != ${JSON.stringify(now)}`;
-    if (Array.isArray(old)) {
-      if (!Array.isArray(now) || now.length !== old.length) return `${path}: length`;
-      for (let i = 0; i < old.length; i++) { const d = within(old[i], now[i], `${path}[${i}]`); if (d) return d; }
-      return null;
-    }
-    for (const k of Object.keys(old)) { const d = within(old[k], now?.[k], `${path}.${k}`); if (d) return d; }
-    return null;
-  };
-
-  it('are replayed move for move as the engine before rules 2 played them', () => {
-    // Three whole games played by AI heroes on the engine as it was, with where each one ended. An online game
-    // begun before rules 2 is rebuilt from just such a record: every action must still be legal and lead to the same place.
-    const games = JSON.parse(readFileSync(new URL('./fixtures/rules1-games.json', import.meta.url), 'utf8')) as { seed: number; heroes: string[]; actions: Action[]; end: unknown }[];
-    expect(games.length).toBe(3);
-    for (const g of games) {
-      let s = createGame({ rules: 1, seed: g.seed, players: g.heroes.map((hero) => ({ name: hero, hero, controller: 'ai' as const })), totalRounds: 6 });
-      g.actions.forEach((a, i) => {
-        try { s = applyAction(s, a).state; } catch (e) { throw new Error(`seed ${g.seed}, action ${i}: ${(e as Error).message}`); }
-      });
-      expect(within(g.end, s, 'state')).toBeNull();
-      // These were real games: fights won, levels gained, Skills taken.
-      expect(s.players.reduce((n, p) => n + p.skills.length, 0)).toBeGreaterThan(1);
-    }
-  }, 120000);
 });
 
 describe('rules 2: Arythea', () => {

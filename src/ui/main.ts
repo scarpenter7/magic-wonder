@@ -24,7 +24,7 @@ import { type Entry, type GameInfo, type Net, type Seat } from '../net/protocol'
 import { Session, type Hooks } from '../net/session';
 import {
   BASIC_DECK, CARDS, CHAOS_WHEEL, ENEMY, Game, HEROES, LEVEL_FAME, RUIN, SKILL, SKILL_EFFECTS, TACTICS, UNIT, commandTokens, createGame, currentPlayerId, deckFor, enemyAbilities, upgrade,
-  applyAction, damagePreview, legalActions, reputationModifier, levelStats, type EnemyGroup, enemyArmor, enemyAttack, enemyResists, neighbors, scoreGame, slotHexes, slotInWedge, terrainCost,
+  applyAction, damagePreview, exploreSlots, nextTileKind, legalActions, reputationModifier, levelStats, type EnemyGroup, enemyArmor, enemyAttack, enemyResists, neighbors, scoreGame, slotHexes, slotInWedge, terrainCost,
   type Action, type Combat, type CombatEnemy, type GameState, type Hex, type Payment, type Player, type PlayerSetup,
 } from '../engine';
 
@@ -991,9 +991,6 @@ function beachArt(sides: [number, number, number, number][], dusk: string, water
     + `${stroke(10.4, 3.5, 1.3, 'stroke="#eaf7ff" opacity=".32" stroke-dasharray="5 6 12 4 8 7"')}</g></g>`;
 }
 
-/** The six places a map tile can touch another. */
-const TILE_SIDES: [number, number][] = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, -1], [-1, 1]];
-
 /** How many of each enemy on a space have been defeated in the combat going on, and so no longer stand there. */
 function fallenAt(s: GameState, k: string): Map<string, number> {
   const out = new Map<string, number>();
@@ -1013,14 +1010,8 @@ const OCEAN_REACH = 3;
 
 export function frontier(s: GameState): { open: [number, number][]; outlines: string; coast: string; sea: [number, number][]; ocean: [number, number][]; beach: [number, number, number, number][]; shore: [number, number, number, number][]; sides: { beach: string[][]; shore: string[][] } } {
   const placed = Object.keys(s.placedTiles).map((k) => k.split(',').map(Number) as [number, number]);
-  const has = new Set(Object.keys(s.placedTiles));
-  const open = new Map<string, [number, number]>();
-  if (s.tileStack.length) {
-    for (const [i, j] of placed) for (const [di, dj] of TILE_SIDES) {
-      const slot: [number, number] = [i + di, j + dj];
-      if (slotInWedge(slot[0], slot[1]) && !has.has(`${slot[0]},${slot[1]}`)) open.set(`${slot[0]},${slot[1]}`, slot);
-    }
-  }
+  // The places the next tile may legally go (the rulebook's placement rules: exploreSlots in the engine).
+  const open = new Map<string, [number, number]>(exploreSlots(s).map((slot) => [`${slot[0]},${slot[1]}`, slot]));
   // Which tile place each space belongs to, a little way beyond anything laid or open.
   const land = [...placed, ...open.values()];
   const top = Math.max(...land.map(([i, j]) => Math.max(i, j))) + 2;
@@ -1104,10 +1095,11 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
   let out = `<svg id="map" viewBox="${box.map((n) => n.toFixed(0)).join(' ')}" preserveAspectRatio="xMidYMid meet">`;
   // Where the land may still grow, drawn under everything else: each place a tile can yet be laid, in outline.
   const canExplore = new Set(interactive ? explores.map((e) => `${e.i},${e.j}`) : []);
-  const maybe = tip(`<b class="ttitle">Room for a map tile</b>${line(kw(`A tile can be laid here. To explore, stand on a space next to this outline and pay 2 Move. ${s.tileStack.length} ${s.tileStack.length === 1 ? 'tile is' : 'tiles are'} left.`))}`);
+  const next = nextTileKind(s);
+  const maybe = tip(`<b class="ttitle">Room for a map tile</b>${line(kw(`The next ${next === 'core' ? 'Core' : 'Countryside'} tile can be laid here. To explore, stand on a space next to this outline and pay 2 Move. ${s.tileStack.length ? `${s.tileStack.length} ${s.tileStack.length === 1 ? 'tile is' : 'tiles are'} left.` : 'The tile deck is empty: a tile left out at the start fills this hole.'}`))}`);
   // Where the set paints it, sea lies beyond the coast and fog over the land still to come: the fog of the kind of tile that is next.
   const dusk = night ? 'fill="#0a1440" opacity=".34"' : '';
-  const fog = `tile-${s.tileStack[s.tileStack.length - 1]?.kind ?? 'countryside'}`;
+  const fog = `tile-${next ?? 'countryside'}`;
   const foggy = extraOf(fog) ? ' fog' : '';
   // Beyond everything, a paper map (G14), then the dark ocean (G6) fading into it, then the shallow sea along the coast.
   out += paperArt(box, night);
