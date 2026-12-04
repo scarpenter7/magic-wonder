@@ -1,9 +1,10 @@
 // What the players' pages say to each other in an online game, and how each checks what it hears.
 //
-// One page is the host. It alone keeps the game's record: the setup and the list of every action taken,
-// in order. Everyone else rebuilds the same game from that record, because the rules are deterministic.
-// A guest whose turn it is sends its actions to the host, which checks each against the rules before
-// adding it to the record. Nothing a page hears from another is trusted until the rules accept it.
+// The game's record (the setup and the list of every action taken, in order) is kept in the shared store. While
+// people are in the game, one of their pages keeps it (called the host here, whoever it is at the moment): it alone
+// adds to the record. Everyone else rebuilds the same game from that record, because the rules are deterministic.
+// A player whose turn it is sends their actions to that page, which checks each against the rules before adding it
+// to the record. Nothing a page hears from another is trusted until the rules accept it.
 
 import { HEROES, type Action } from '../engine';
 
@@ -16,7 +17,7 @@ export interface Seat { hero: string; kind: 'local' | 'ai' | 'remote'; who: stri
 export interface GameInfo {
   v: 1;
   id: string;
-  /** The key of the player hosting the game. */
+  /** The key of the player who created the game: they alone may delete it, and the lobby is theirs. */
   host: string;
   created: number;
   /** Counts the host's changes to this description, so that the newest one wins wherever it is heard. */
@@ -27,6 +28,8 @@ export interface GameInfo {
   rules?: number;
   status: 'lobby' | 'playing' | 'over';
   seats: Seat[];
+  /** How hard the AI heroes think (playouts), as the creator chose: whichever page runs them. */
+  ai?: number;
 }
 
 /** What a page tells the others about itself, kept current for as long as it is open. */
@@ -36,9 +39,9 @@ export interface Beacon {
   /** The key this page claims; the platform's own word for who it is counts for more when there is one. */
   k: string;
   nick?: string;
-  /** Host only: marks the host, with a number that changes each time the host starts or resumes hosting. */
+  /** The page keeping the game only: marks it, with the number its lease was taken under. */
   host?: number;
-  /** Host only: how long the record is, its checksum, and its newest lines. */
+  /** The page keeping the game only: how long the record is, its checksum, and its newest lines. */
   n?: number;
   h?: number;
   tail?: { at: number; e: string[] };
@@ -52,7 +55,12 @@ export interface Beacon {
   need?: number;
   /** Guest: counts the times it has asked, so that asking again for the same line is heard as a new request. */
   ask?: number;
+  /** The game's creator, caught up to this many lines: asks the page keeping the game to hand it back. */
+  bid?: number;
 }
+
+/** Who holds the lease on keeping a game, as the store says: their key, and the number they took it under. */
+export interface Claim { k: string; e: number }
 
 /** A part of the record sent on request. */
 export interface Slice { g: string; at: number; e: string[] }
@@ -104,7 +112,8 @@ export function readInfo(raw: unknown): GameInfo | null {
     seats.push({ hero: s.hero!, kind: s.kind!, who: s.who ?? null, name: cleanName(s.name, s.hero!) });
   }
   const rules = Number.isInteger(d.rules) && d.rules! >= 1 && d.rules! <= 99 ? { rules: d.rules! } : {};
-  return { v: 1, id: d.id, host: d.host, created: d.created!, rev: d.rev!, seed: d.seed!, rounds: d.rounds!, ...rules, status: d.status, seats };
+  const ai = Number.isInteger(d.ai) && d.ai! >= 20 && d.ai! <= 2000 ? { ai: d.ai! } : {};
+  return { v: 1, id: d.id, host: d.host, created: d.created!, rev: d.rev!, seed: d.seed!, rounds: d.rounds!, ...rules, ...ai, status: d.status, seats };
 }
 
 /** Read what another page says about itself, or null if it says nothing usable. */
@@ -119,6 +128,7 @@ export function readBeacon(raw: unknown): Beacon | null {
   if (Number.isInteger(d.want)) out.want = d.want;
   if (Number.isInteger(d.need) && d.need! >= 0) out.need = d.need;
   if (Number.isInteger(d.ask)) out.ask = d.ask;
+  if (Number.isInteger(d.bid) && d.bid! >= 0) out.bid = d.bid;
   const info = d.info ? readInfo(d.info) : null;
   if (info && info.id === d.g) out.info = info;
   const tail = d.tail && lines(d.tail.e);
@@ -165,8 +175,12 @@ export interface Net {
   key: string;
   /** Whether this page can reach the others who have it open. Without that it can only watch. */
   readonly live: boolean;
-  /** False when it is known that this viewer cannot keep a game's record, so cannot host. */
+  /** False when it is known that this viewer cannot keep a game's record, so cannot keep a game going. */
   mayHost(): boolean;
+  /** Take or renew the lease on keeping a game, for `ttlMs`. False if someone else holds it. */
+  claim(id: string, ttlMs: number, epoch: number): Promise<boolean>;
+  /** Who holds the lease on keeping a game (null: nobody ever has). */
+  watchClaim(id: string, fn: (claim: Claim | null) => void): () => void;
   /** Tell the others about this page (null: nothing to tell). */
   beacon(b: Beacon | null): void;
   /** Everyone who has the page open now, this page included. */

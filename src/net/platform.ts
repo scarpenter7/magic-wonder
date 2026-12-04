@@ -1,13 +1,15 @@
 // The online connection as the hosting platform provides it: a shared store that keeps a game's record, and
 // a room that reaches whoever has the page open. Either may be missing for a given viewer; the game copes.
 
-import { CHUNK, MAX_SEND, readBeacon, readInfo, readSlice, type Beacon, type GameInfo, type Net, type Peer } from './protocol';
+import { CHUNK, MAX_SEND, readBeacon, readInfo, readSlice, type Beacon, type Claim, type GameInfo, type Net, type Peer } from './protocol';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Any = any;
 
 const GAMES = 'mwgames';
 const LOG = 'mwlog';
+/** One document per game, whose lease says which page keeps the game. */
+const REF = 'mwref';
 const TOPIC = 'mwlog';
 const chunkId = (id: string, i: number): string => `${id}-${String(i).padStart(4, '0')}`;
 
@@ -115,9 +117,23 @@ export async function connect(claude: Any): Promise<Net | null> {
       const snap = await db.collection(LOG).where('g', '==', id).get();
       return assemble((snap.docs as Any[]).map((d) => part(d.data())).filter((p): p is { i: number; e: string[] } => !!p));
     },
+    async claim(id, ttlMs, epoch) {
+      if (!db) throw new Error('no store');
+      const r = await db.doc(`${REF}/${id}`).acquire({ holder: key, ttlMs, data: { g: id, k: key, e: epoch } });
+      return !!r?.acquired;
+    },
+    watchClaim(id, fn) {
+      if (!db) return quiet;
+      return db.collection(REF).where('g', '==', id).onSnapshot((snap: Any) => {
+        const d = (snap.docs as Any[]).map((x) => x.data()).find((x) => x && x.g === id);
+        const claim: Claim | null = d && typeof d.k === 'string' && Number.isFinite(d.e) ? { k: d.k, e: d.e } : null;
+        fn(claim);
+      }, quiet);
+    },
     async removeGame(id) {
       if (!db) return;
       await db.doc(`${GAMES}/${id}`).delete();
+      await db.doc(`${REF}/${id}`).delete().catch(() => {});
       const snap = await db.collection(LOG).where('g', '==', id).get();
       for (const d of snap.docs as Any[]) await db.doc(`${LOG}/${d.id}`).delete();
     },

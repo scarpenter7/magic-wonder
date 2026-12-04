@@ -144,7 +144,7 @@ describe('UI goals G45 to G59', () => {
     click(panel().querySelector('.foldhead'));
     expect(panel().classList.contains('closed')).toBe(true);
     expect(JSON.parse(localStorage.getItem('mw-folded')!)).toContain('online');
-    expect(panel().querySelector('.sum')!.textContent).toMatch(/^Hosting · 2 here/);
+    expect(panel().querySelector('.sum')!.textContent).toMatch(/^Your game · 2 here/);
     // The guest gives up the seat: the panel opens to show it.
     guest.take(-1);
     await vi.advanceTimersByTimeAsync(300);
