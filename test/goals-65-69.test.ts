@@ -71,6 +71,21 @@ describe('G65, G66, G69', () => {
     expect(free.querySelectorAll('.cmd:not(.held)').length).toBe(1);
   });
 
+  it('G66: a wounded Unit shows the painted Wound mark, and a spent and wounded one both marks; no words on the card', async () => {
+    await open('midjourney', (s, pid) => {
+      s.players[pid].units = [{ id: 'peasants', spent: false, wounds: 1 } as never, { id: 'herbalists', spent: true, wounds: 1 } as never];
+    });
+    click(document.querySelector('.handtabs [data-handtab="units"]'));
+    const [hurt, both] = [...document.querySelectorAll('.tabcards .face.ucard')];
+    expect(hurt.querySelector('.woundmark svg')).not.toBeNull();
+    expect(hurt.querySelector('.spentshield')).toBeNull();
+    expect(both.querySelector('.woundmark svg')).not.toBeNull();
+    expect(both.querySelector('.spentshield')).not.toBeNull();
+    for (const card of [hurt, both]) expect(card.textContent).not.toMatch(/Spent|Wounded/);
+    hover(both);
+    expect(document.getElementById('tip')!.textContent).toMatch(/Spent until the next Round[\s\S]*Wounded: cannot act until healed/);
+  });
+
   it('G66: the drawn look keeps the Spent flag', async () => {
     await open('drawn', (s, pid) => { s.players[pid].units = [{ id: 'peasants', spent: true, wounds: 0 } as never]; });
     click(document.querySelector('.handtabs [data-handtab="units"]'));

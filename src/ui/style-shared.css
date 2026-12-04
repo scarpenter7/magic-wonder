@@ -602,7 +602,13 @@ body[data-theme="midjourney"] .inspect > .ihead + svg.scene { margin-top: 12px; 
 /* ---------------------------------------------------------------- G66: spent Units and command tokens as Shields */
 .face.ucard.shielded .pic { filter: grayscale(.6) brightness(.8); }
 .face.ucard.shielded.hurt .pic { filter: grayscale(.8) brightness(.65); }
-.face.ucard .spentshield { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); width: 52%; aspect-ratio: 1; display: grid; place-items: center; pointer-events: none; z-index: 4; }
+.face.ucard .unitmarks { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); width: 86%; display: flex; justify-content: center; align-items: center; gap: 4%; pointer-events: none; z-index: 4; }
+.face.ucard .spentshield { width: 54%; aspect-ratio: 1; display: grid; place-items: center; }
+.face.ucard .unitmarks:has(.woundmark) .spentshield { width: 46%; }
+.face.ucard .woundmark { display: flex; gap: 2px; filter: drop-shadow(0 2px 4px #000d) drop-shadow(0 0 6px #b0101099); }
+.face.ucard .woundmark svg { width: 42px; height: 42px; }
+.face.big .woundmark svg, .big .face.ucard .woundmark svg { width: 64px; height: 64px; }
+.face.mini .woundmark svg { width: 24px; height: 24px; }
 .face.ucard .spentshield svg { width: 100%; height: 100%; overflow: visible; }
 .face.ucard.shielded .flag.hurt { z-index: 3; }
 .chip.cmdchip { gap: 1px; }
@@ -635,8 +641,21 @@ body[data-theme="midjourney"] .inspect > .ihead + svg.scene { margin-top: 12px; 
 .skilltile.usable:hover, .unitslot.usable:hover { transform: translateY(-3px); }
 .skilltile.sel, .unitslot.sel { outline: 2px solid #e9c25a; outline-offset: 2px; }
 .unitslot { position: relative; flex: none; border-radius: 9px; transition: transform .12s; }
-.usetag { position: absolute; right: 6px; top: 6px; z-index: 5; padding: 1px 8px; border-radius: 9px; font: 700 11px system-ui; letter-spacing: .04em; text-transform: uppercase; color: #1b1410; background: #e9c25a; }
+.usetag { position: absolute; left: 50%; transform: translateX(-50%); top: 6px; z-index: 5; padding: 1px 8px; border-radius: 9px; font: 700 11px system-ui; letter-spacing: .04em; text-transform: uppercase; color: #1b1410; background: #e9c25a; }
 .usetag.used { background: #6b6253; color: #eee; }
 .heroicons { gap: 4px; }
 .chip.herotab { cursor: pointer; }
 .chip.herotab.on { box-shadow: 0 0 0 1.5px #e9c25a; }
+
+/* ---------------------------------------------------------------- G70: a Unit's Armor and resistances, plainly */
+.face.ucard .ustatline { position: relative; height: 0; z-index: 6; }
+.face.ucard .ustats { position: absolute; right: 4px; bottom: -9px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.face.ucard .badge.uarm { position: relative; width: 25px; height: 29px; display: grid; place-items: center; }
+.face.ucard .badge.uarm svg { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 1px 2px #000c); }
+.face.ucard .badge.uarm i { position: relative; top: -1px; font: 800 14px var(--serif, Georgia, serif); font-style: normal; color: #1b1410; }
+.face.ucard .resrow { display: flex; flex-direction: column; gap: 2px; }
+.face.ucard .resmark { width: 21px; height: 21px; border-radius: 50%; display: grid; place-items: center; background: #1b1410e8; border: 1.5px solid #ffffff55; box-shadow: 0 1px 2px #000a; }
+.face.ucard .resmark.r-fire { border-color: #ff8a2a; } .face.ucard .resmark.r-ice { border-color: #7fd0ff; } .face.ucard .resmark.r-physical { border-color: #c9d2db; }
+.face.ucard .resmark svg { display: block; }
+.face.mini .ustats { transform: scale(.75); transform-origin: bottom right; }
+.big .face.ucard .ustats, .face.ucard.big .ustats { transform: scale(1.45); transform-origin: bottom right; }

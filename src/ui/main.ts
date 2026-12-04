@@ -20,6 +20,7 @@ import { reachable, type Reach } from './reach';
 import { FAMILIES, LOCK, decisionPath, distinct, setView, treeView, type Family, type Leaf } from './choices';
 import { connect } from '../net/platform';
 import { Saves, newSaveId, type SaveMeta } from './saves';
+import { actionHelp, type Help } from './actionhelp';
 import { diff, patch, type Delta } from './delta';
 import { canon, type Entry, type GameInfo, type Net, type Seat } from '../net/protocol';
 import { Session, freshGame, resolve, type Hooks } from '../net/session';
@@ -1949,6 +1950,20 @@ function draw(): void {
   applySizes();
   const act = (a: Action) => { perform(a); };
   app().querySelectorAll<HTMLElement>('[data-act]').forEach((el) => (el.onclick = () => act(legal[Number(el.dataset.act)])));
+  // Every button of the Turn box and the choice menus says on pointing what it does, costs and ends (G73).
+  const helpOn = (el: HTMLElement, h: Help | null) => {
+    if (!h || el.hasAttribute('data-tip')) return;
+    el.setAttribute('data-tip', tip(`<b class="ttitle">${esc(h.title)}</b>${h.lines.map((x) => line(kw(x))).join('')}`).slice(10, -1));
+    el.removeAttribute('data-kw');
+  };
+  app().querySelectorAll<HTMLElement>('.turnbox [data-act], .choices [data-act]').forEach((el) => { const a = legal[Number(el.dataset.act)]; if (a) helpOn(el, actionHelp(a, s, p)); });
+  app().querySelectorAll<HTMLElement>('.turnbox [data-pick], .choices [data-pick]').forEach((el) => {
+    const to = pickTargets[Number(el.dataset.pick)];
+    const a = to && legal.find((x) => { const path = decisionPath(x, s); return to.path.every((label, k) => path[k] === label); });
+    if (a) helpOn(el, actionHelp(a, s, p));
+  });
+  const undoBtn = document.getElementById('undo');
+  if (undoBtn) helpOn(undoBtn, actionHelp({ type: 'undo' }, s, p));
   // G33: defending an enemy, or accepting its attack, may settle the last one, which ends the block phase.
   app().querySelectorAll<HTMLElement>('[data-defend]').forEach((el) => (el.onclick = () => { act(legal[Number(el.dataset.act)]); settleBlock(); }));
   app().querySelectorAll<HTMLElement>('[data-accept]').forEach((el) => (el.onclick = () => {
