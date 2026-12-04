@@ -90,8 +90,8 @@ export const TUTORIAL: TutorialStep[] = [
     text: 'You have 4 Influence. Recruit the Peasants.',
   },
   {
-    title: 'Your Unit', spot: '.player .ucard',
-    text: 'The Peasants now follow you. A Unit can use one of its abilities each Round, and can take a blow meant for you. You may keep one Unit for each Command token: one for now, more as you grow. Recruiting was this turn\'s action. Each turn allows one: a fight, or dealing with locals.',
+    title: 'Your Unit', spot: '.handtabs [data-handtab="units"], .player [data-herotab="units"]',
+    text: 'The Peasants now follow you: their card is under the Units tab beside your hand, and the Shields on your hero count your Units. A Unit can use one of its abilities each Round, and can take a blow meant for you. You may keep one Unit for each Command token: one for now, more as you grow. Recruiting was this turn\'s action. Each turn allows one: a fight, or dealing with locals.',
   },
   {
     title: 'End the turn', button: 'End turn', spot: '.tablecards', want: (a) => a.type === 'endTurn',
@@ -159,8 +159,8 @@ export const TUTORIAL: TutorialStep[] = [
     text: 'In a game of your own, what you choose at the end of a turn can be taken back until the turn is ended. End the turn to keep your new Skill and card.',
   },
   {
-    title: 'A stronger deck', spot: '.pilebtn[data-pile="deck"], .player .chip.skill',
-    text: 'Your new card went on top of your deck, so it is in your hand already. Your deck is everything you can do, and every card won makes each later Round stronger. The Deck button beside your hand shows all of it. That is the game in small: fight, gain Fame, grow, and come back for a bigger fight.',
+    title: 'A stronger deck', spot: '.pilebtn[data-pile="deck"], .handtabs [data-handtab="skills"]',
+    text: 'Your new card went on top of your deck, so it is in your hand already. Your new Skill is under the Skills tab beside your hand, used from there. Your deck is everything you can do, and every card won makes each later Round stronger. The Deck button beside your hand shows all of it. That is the game in small: fight, gain Fame, grow, and come back for a bigger fight.',
   },
   {
     title: 'The score', spot: '.topbar .scorebtn',
@@ -179,7 +179,7 @@ export const TUTORIAL: TutorialStep[] = [
     text: 'One die from the Source is yours every turn, for nothing. The strong half of a card is often twice the basic half, so a turn without mana is a turn at half strength. Crystals keep mana for the turn that needs two: end a turn on a mine, like the one lit on the map, and you gain one. By day gold mana stands in for any colour.',
   },
   {
-    title: 'Units and Wounds', spot: `.player .ucard, polygon.hex[data-hex="${GLADE}"], polygon.hex[data-hex="${MONASTERY}"]`,
+    title: 'Units and Wounds', spot: `.handtabs [data-handtab="units"], polygon.hex[data-hex="${GLADE}"], polygon.hex[data-hex="${MONASTERY}"]`,
     text: 'Units win fights without costing you a card: each acts once a Round and is ready again when the next Round begins, and a Unit can take a blow meant for you. Recruit early. Wounds are the price of a fight gone badly: a dead card in your hand, and 2 off your score if it is still in your deck at the end. Block the whole attack, or kill at range before the enemy strikes. Villages and monasteries sell Healing, and a magical glade removes a Wound when you end your turn there.',
   },
   {

@@ -57,6 +57,7 @@ describe('G65, G66, G69', () => {
     await open('midjourney', (s, pid) => {
       s.players[pid].units = [{ id: 'peasants', spent: true, wounds: 0 } as never];
     });
+    click(document.querySelector('.handtabs [data-handtab="units"]'));
     const unit = document.querySelector('.face.ucard.spent')!;
     expect(unit.classList.contains('shielded')).toBe(true);
     expect(unit.querySelector('.spentshield .glowshield')).not.toBeNull();
@@ -72,6 +73,7 @@ describe('G65, G66, G69', () => {
 
   it('G66: the drawn look keeps the Spent flag', async () => {
     await open('drawn', (s, pid) => { s.players[pid].units = [{ id: 'peasants', spent: true, wounds: 0 } as never]; });
+    click(document.querySelector('.handtabs [data-handtab="units"]'));
     const unit = document.querySelector('.face.ucard.spent')!;
     expect(unit.textContent).toContain('Spent');
     expect(document.querySelector('.chip.cmdchip')).toBeNull();

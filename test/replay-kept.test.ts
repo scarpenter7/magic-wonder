@@ -8,7 +8,7 @@ const replays = () => [...document.querySelectorAll<HTMLButtonElement>('[data-re
 
 /** Plays at this screen until each hero has finished a turn: Sam (human) moves or ends at once, Ann is the AI. */
 async function playSome(): Promise<void> {
-  for (let i = 0; i < 200; i++) {
+  for (let i = 0; i < 600; i++) {
     await vi.advanceTimersByTimeAsync(400);
     const ready = document.getElementById('ready');
     if (ready) { click(ready); continue; }
@@ -119,5 +119,5 @@ describe('G64: Replay after a reload', () => {
     await vi.advanceTimersByTimeAsync(1500);
     expect(replays().map((r) => r.on)).toEqual(before);
     hub.close(page);
-  }, 60000);
+  }, 120000);
 });

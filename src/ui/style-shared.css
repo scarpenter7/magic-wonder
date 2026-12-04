@@ -615,3 +615,28 @@ body[data-theme="midjourney"] .inspect > .ihead + svg.scene { margin-top: 12px; 
 /* G65: a face-down token's help opens with its back, drawn large. */
 .tokback { display: flex; justify-content: center; margin: 2px 0 6px; }
 .tokback svg { filter: drop-shadow(0 3px 6px #000a); }
+
+/* ---------------------------------------------------------------- G67: Hand / Skills / Units in the hand panel */
+.handtabs { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin: 4px 0 2px; }
+.handtabs .htab { padding: 3px 12px; border-radius: 7px 7px 2px 2px; opacity: .8; }
+.handtabs .htab.on { opacity: 1; box-shadow: inset 0 -2px 0 var(--accent, #e9c25a); font-weight: 700; }
+.handtabs .htab b { font-weight: 600; opacity: .75; margin-left: 2px; }
+.handtabs .htab.home { margin-left: auto; }
+.handtabs .tabwho { display: inline-flex; align-items: center; gap: 6px; margin-right: 6px; }
+.handtabs .tabwho b { color: var(--hero); }
+.tabcards { display: flex; gap: 10px; align-items: flex-start; overflow-x: auto; padding: 6px 2px 8px; min-height: 120px; }
+.tabcards > .dim { align-self: center; }
+.skilltile { position: relative; flex: none; width: 210px; padding: 8px 10px 10px; border-radius: 9px; background: #1b1410e6; color: #f3ead6; border: 1.5px solid #ffffff2a; font-size: 12.5px; line-height: 1.35; }
+.skilltile .skillscene { display: block; width: 100%; height: auto; border-radius: 6px; margin-bottom: 6px; }
+.skilltile .ttitle { display: block; font-size: 14px; }
+.skilltile .tsub { opacity: .75; font-size: 11.5px; margin: 1px 0 4px; }
+.skilltile.used { filter: grayscale(.6) brightness(.75); }
+.skilltile.usable, .unitslot.usable { cursor: pointer; border-color: #e9c25a; box-shadow: 0 0 0 1px #e9c25a55, 0 0 12px #e9c25a33; }
+.skilltile.usable:hover, .unitslot.usable:hover { transform: translateY(-3px); }
+.skilltile.sel, .unitslot.sel { outline: 2px solid #e9c25a; outline-offset: 2px; }
+.unitslot { position: relative; flex: none; border-radius: 9px; transition: transform .12s; }
+.usetag { position: absolute; right: 6px; top: 6px; z-index: 5; padding: 1px 8px; border-radius: 9px; font: 700 11px system-ui; letter-spacing: .04em; text-transform: uppercase; color: #1b1410; background: #e9c25a; }
+.usetag.used { background: #6b6253; color: #eee; }
+.heroicons { gap: 4px; }
+.chip.herotab { cursor: pointer; }
+.chip.herotab.on { box-shadow: 0 0 0 1.5px #e9c25a; }

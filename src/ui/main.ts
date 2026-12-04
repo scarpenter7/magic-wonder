@@ -37,7 +37,7 @@ let selectedCard: number | null = null;
 /** Which half of the selected card is being decided; null for every way to play it. */
 let selectedPart: 'basic' | 'strong' | null = null;
 /** Which of the hero's piles of cards is laid open to look through. */
-type Pile = 'draw' | 'discard' | 'deck';
+type Pile = 'draw' | 'discard' | 'deck' | 'unplayed';
 let pile: Pile | null = null;
 /** The pile that was open when the screen was last drawn, so that a newly opened one can be dealt out. */
 let pileOpen: Pile | null = null;
@@ -49,6 +49,16 @@ let inspectOpen: string | null = null;
 let sideMenu: number | null = null;
 /** The card whose "how to pay" prompt is open (G61): clicking its Strong half asks which mana to spend. */
 let payMenu: number | null = null;
+/**
+ * The hand panel's tab (G67): the cards in hand, or a hero's Skills or Units, large. `tabHero` is whose Skills or Units
+ * are shown (null: the hero whose hand is on screen); another hero's are to look at only.
+ */
+let handTab: 'hand' | 'skills' | 'units' = 'hand';
+let tabHero: number | null = null;
+/** When this changes (a turn begins, a choice of cards comes up), the panel goes back to the hand by itself. */
+let tabNeed = '';
+/** Whose piles the pile pop-up shows: null for the hero whose hand is on screen. */
+let pileHero: number | null = null;
 /** The note under the top bar's Save button, open after saving: saved, and a way to save to a file too. */
 let saveMenu = false;
 /** The human player currently allowed to see the screen; a different human gets a hand-off cover first. */
@@ -1261,9 +1271,9 @@ const sorted = (ids: string[]): string[] => [...ids].sort((a, b) => {
 /** The cards still to be drawn. Those set aside face down with Sparing Power came off the top unseen, so they are counted with them. */
 const unseen = (p: Player): string[] => [...p.deck, ...p.tacticStore];
 const owned = (p: Player): string[] => [...p.hand, ...p.deck, ...p.tacticStore, ...p.playArea, ...p.discard];
-const PILE_NAME: Record<Pile, string> = { draw: 'Draw pile', discard: 'Discard pile', deck: 'Whole deck' };
+const PILE_NAME: Record<Pile, string> = { draw: 'Draw pile', discard: 'Discard pile', deck: 'Whole deck', unplayed: 'Hand and draw pile' };
 /** The set's painted pile, where it has one (G4): a neat face-down stack to draw from, a loose heap of discards, the whole deck. */
-const PILE_ICON: Record<Pile, string> = { draw: 'icon-drawpile', discard: 'icon-discardpile', deck: 'icon-deck' };
+const PILE_ICON: Record<Pile, string> = { draw: 'icon-drawpile', discard: 'icon-discardpile', deck: 'icon-deck', unplayed: 'icon-drawpile' };
 const pileIcon = (kind: Pile): string => (extraOf(PILE_ICON[kind]) ? pictureSvg(extraOf(PILE_ICON[kind])!, 14, 14, 'pileicon picon') : drawnPile(kind));
 const drawnPile = (kind: Pile): string => `<svg class="pileicon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">${
   kind === 'deck' ? '<rect x="1.5" y="4.5" width="7" height="10" rx="1.4" transform="rotate(-12 5 9.5)"/><rect x="4.5" y="3" width="7" height="10" rx="1.4"/><rect x="7.5" y="4.5" width="7" height="10" rx="1.4" transform="rotate(12 11 9.5)"/>'
@@ -1285,16 +1295,17 @@ function inPlay(p: Player): string {
 
 function pileBar(p: Player): string {
   const note: Record<Pile, string> = {
+    unplayed: '',
     draw: 'The cards you have yet to draw this Round. They are shown sorted, not in the order they will come.',
     discard: 'The cards you have discarded this Round. They are shuffled back into your deck when the Round ends.',
     deck: 'Every card you own: in hand, still to draw, played this turn and discarded.',
   };
-  const count: Record<Pile, number> = { draw: unseen(p).length, discard: p.discard.length, deck: owned(p).length };
+  const count: Record<Pile, number> = { draw: unseen(p).length, discard: p.discard.length, deck: owned(p).length, unplayed: 0 };
   return `<span class="piles">${(['draw', 'discard', 'deck'] as Pile[]).map((kind) => `<button class="pilebtn${pile === kind ? ' on' : ''}" data-pile="${kind}" ${tip(`<b class="ttitle">${PILE_NAME[kind]}</b>${line(kw(note[kind]))}${line('Click to look through it.', 'dim')}`)}>${pileIcon(kind)}${kind === 'deck' ? 'Deck' : kind === 'draw' ? 'Draw' : 'Discard'} <b>${count[kind]}</b></button>`).join('')}</span>`;
 }
 
 /** The pile that was asked for, laid open over the map: every card face up, each to be pointed at for its full text. */
-function pileView(p: Player): string {
+function pileView(p: Player, own = true): string {
   // A pile just opened is laid out card by card; one already open is simply redrawn.
   const opening = pile !== pileOpen && canAnimate();
   pileOpen = pile;
@@ -1306,13 +1317,18 @@ function pileView(p: Player): string {
   const part = (name: string, ids: string[], note = ''): string => `<h3>${name} <span>${ids.length}</span>${note ? `<small>${note}</small>` : ''}</h3>${cards(ids)}`;
   const set = p.tacticStore.length ? ` ${p.tacticStore.length} of them ${p.tacticStore.length === 1 ? 'is' : 'are'} set aside under Sparing Power.` : '';
   const order = `Sorted by kind and colour: the order they will be drawn in is not shown.${set}`;
-  const body = pile === 'draw' ? `<p class="pilenote">${order}</p>${cards(sorted(unseen(p)))}`
+  // Another hero's cards not yet played: hand and draw pile together, sorted, never saying which are in hand (G67).
+  const unplayed = [...p.hand, ...unseen(p)];
+  const body = pile === 'unplayed' ? `<p class="pilenote">${kw(`The cards ${p.name} has not played yet this Round, in hand and still to draw, together and sorted by kind and colour: which are in hand, and the order of the rest, are not shown.`)}</p>${cards(sorted(unplayed))}`
+    : pile === 'draw' ? `<p class="pilenote">${order}</p>${cards(sorted(unseen(p)))}`
     : pile === 'discard' ? `<p class="pilenote">${kw('Shuffled back into your deck at the end of the Round.')}</p>${cards(sorted(p.discard))}`
     : `${part('In hand', sorted(p.hand))}${part('Draw pile', sorted(unseen(p)), 'in no particular order')}${p.playArea.length ? part('Played this turn', sorted(p.playArea)) : ''}${part('Discard pile', sorted(p.discard))}`;
-  const total = pile === 'draw' ? unseen(p).length : pile === 'discard' ? p.discard.length : owned(p).length;
-  const wounds = (pile === 'draw' ? unseen(p) : pile === 'discard' ? p.discard : owned(p)).filter((id) => id === 'wound').length;
+  const ids = pile === 'unplayed' ? unplayed : pile === 'draw' ? unseen(p) : pile === 'discard' ? p.discard : owned(p);
+  const total = ids.length;
+  const wounds = ids.filter((id) => id === 'wound').length;
+  const kinds: Pile[] = own ? ['draw', 'discard', 'deck'] : ['unplayed', 'discard'];
   return `<div class="pileview${opening ? ' opening' : ''}" data-pileview="${pile}"><div class="pilehead">${heroPortrait(p.hero, heroColor(p.hero, p.id), 24)}<b>${esc(p.name)}: ${PILE_NAME[pile].toLowerCase()}</b><span class="chip">${total} card${total === 1 ? '' : 's'}</span>${wounds ? `<span class="chip bad" data-kw="wound">${wounds} Wound${wounds === 1 ? '' : 's'}</span>` : ''}
-    <span class="piletabs">${(['draw', 'discard', 'deck'] as Pile[]).map((kind) => `<button class="${pile === kind ? 'on' : ''}" data-pile="${kind}">${PILE_NAME[kind]}</button>`).join('')}</span><button data-pile-close title="Close (Esc)">✕</button></div>
+    <span class="piletabs">${kinds.map((kind) => `<button class="${pile === kind ? 'on' : ''}" data-pile="${kind}"${pileHero !== null ? ` data-pilehero="${pileHero}"` : ''}>${PILE_NAME[kind]}</button>`).join('')}</span><button data-pile-close title="Close (Esc)">✕</button></div>
     <div class="pilebody">${body}</div></div>`;
 }
 
@@ -1358,13 +1374,57 @@ const mana = (rec: Record<string, number>, term: string, key: string, size = 16)
  * The hero's command tokens. Where the set paints the hero's Shield, each is a small Shield (G66): lit for each Unit
  * held, dim for each one still free, so how many Units the hero can still take can be counted at a glance.
  */
+/** A hero's Skills, as a button that shows them large in the hand panel (G67). */
+const skillsButton = (p: Player): string => {
+  const ready = p.skills.filter((k) => !k.flipped).length;
+  const first = p.skills[0] ? skillPicture(p.skills[0].id) : null;
+  const icon = first ? pictureSvg(first, 16, 16, 'skillthumb') : iconSvg('level', 13);
+  return `<button class="chip more herotab${handTab === 'skills' && tabFor === p.id ? ' on' : ''}" data-kw="skill" data-herotab="skills" data-hero="${p.id}" title="${esc(p.name)}'s Skills${p.skills.length ? `: ${ready} of ${p.skills.length} ready` : ''}. Click to see them.">${icon}Skills ${p.skills.length}</button>`;
+};
+
+/**
+ * The hand panel's Skills or Units tab (G67): the hero's Skills, or Units as cards, large. The player's own are used
+ * from here: a click opens that Skill's or Unit's choices. Another hero's are to look at only.
+ */
+function tabView(s: GameState, who: Player, own: boolean, legal: Action[], tree: (acts: Action[], scope: string, heading?: string) => string): string {
+  if (handTab === 'skills') {
+    const chaosNote = (k: Player['skills'][number]) => (k.chaos ? `The marker is on ${k.chaos}; the next step takes it to ${CHAOS_WHEEL[(CHAOS_WHEEL.indexOf(k.chaos) + 1) % CHAOS_WHEEL.length]}.${k.idle ? ' Unused last turn: it may be turned one step for nothing.' : ''}` : '');
+    const tiles = who.skills.map((k) => {
+      const acts = own ? legal.filter((a) => a.type === 'useSkill' && a.skill === k.id) : [];
+      return `<div class="skilltile${k.flipped ? ' used' : ''}${acts.length ? ' usable' : ''}${tabOpen === `skill-${k.id}` ? ' sel' : ''}" data-key="skill-${who.id}-${k.id}" data-state="${k.flipped}"${acts.length ? ` data-tabuse="skill-${k.id}" role="button" tabindex="0"` : ''} ${tip(skillTip(k.id, k.flipped, chaosNote(k)))}>${skillTip(k.id, k.flipped, chaosNote(k))}${acts.length ? `<span class="usetag">Use${acts.every(fixedOf) ? LOCK : ''}</span>` : k.flipped ? '<span class="usetag used">Used</span>' : ''}</div>`;
+    }).join('');
+    const open = own && tabOpen?.startsWith('skill-') ? legal.filter((a) => a.type === 'useSkill' && `skill-${a.skill}` === tabOpen) : [];
+    return `<div class="tabcards skills">${tiles || `<span class="dim">${esc(who.name)} has no Skills yet: the first comes at Level 2.</span>`}</div>${open.length ? `<div class="choices">${tree(open, tabOpen!, `<b>${esc(SKILL[tabOpen!.slice(6)].name)}</b>`)}<button class="closex" data-tabclose title="Close without using it">✕</button></div>` : ''}`;
+  }
+  const color = heroColor(who.hero, who.id);
+  const cards = who.units.map((u, i) => {
+    const acts = own ? legal.filter((a) => a.type === 'useUnit' && a.unit === i) : [];
+    const key = `unit-${who.id}-${i}-${u.id}`;
+    return `<div class="unitslot${acts.length ? ' usable' : ''}${tabOpen === `unit-${i}` ? ' sel' : ''}"${acts.length ? ` data-tabuse="unit-${i}" role="button" tabindex="0"` : ''}>${unitFace(u.id, { cls: 'card', unit: u, owner: { hero: who.hero, color }, terms: true, attrs: `data-key="${key}" data-state="${u.spent}-${u.wounds}" ${tip(unitFace(u.id, { cls: 'big', terms: true, unit: u, owner: { hero: who.hero, color } }) + unitNotes(u.id, u))}` })}${acts.length ? `<span class="usetag">Use${acts.every(fixedOf) ? LOCK : ''}</span>` : ''}</div>`;
+  }).join('');
+  const open = own && tabOpen?.startsWith('unit-') ? legal.filter((a) => a.type === 'useUnit' && `unit-${a.unit}` === tabOpen) : [];
+  const unitName = open.length ? UNIT[who.units[Number(tabOpen!.slice(5))]?.id]?.name ?? '' : '';
+  return `<div class="tabcards units">${cards || `<span class="dim">${esc(who.name)} has no Units. Recruit them at villages, keeps, mage towers, monasteries and cities.</span>`}</div>${open.length ? `<div class="choices">${tree(open, tabOpen!, `<b>${esc(unitName)}</b>`)}<button class="closex" data-tabclose title="Close without using it">✕</button></div>` : ''}`;
+}
+/** The Skill or Unit whose choices are open in the tab (G67). */
+let tabOpen: string | null = null;
+/** What a Skill or Unit in the tab can do now: `skill-<id>` or `unit-<index>`. */
+function tabActs(key: string): Action[] {
+  if (!game) return [];
+  const legal = game.legal();
+  return legal.filter((a) => (a.type === 'useSkill' && `skill-${a.skill}` === key) || (a.type === 'useUnit' && `unit-${a.unit}` === key));
+}
+
+/** Whose Skills or Units the hand panel's tab shows now, for marking the button that opened it. */
+let tabFor: number | null = null;
 const commandChip = (p: Player, attrs: string): string => {
   const tokens = commandTokens(p) + (p.skills.some((k) => k.id === 'norowas-bonds-of-loyalty') ? 1 : 0);
-  if (!extraOf(`shield-${p.hero}`)) return chip('unit', `${p.units.length}/${tokens}`, 'command', 'more', attrs);
+  const open = ` data-herotab="units" data-hero="${p.id}" title="${esc(p.name)}'s Units: ${p.units.length} of ${tokens} command token${tokens === 1 ? '' : 's'} used. Click to see them."`;
+  if (!extraOf(`shield-${p.hero}`)) return `<button class="chip more herotab${handTab === 'units' && tabFor === p.id ? ' on' : ''}" data-kw="command"${attrs}${open}>${iconSvg('unit', 13)}Units ${p.units.length}/${tokens}</button>`;
   const mark = inlineSvg(shieldMark(heroColor(p.hero, p.id), 10, p.hero), 17, 28);
   const free = Math.max(0, tokens - p.units.length);
   const shields = Array.from({ length: Math.max(tokens, p.units.length) }, (_, i) => `<span class="cmd${i < p.units.length ? ' held' : ''}">${mark}</span>`).join('');
-  return `<span class="chip more cmdchip" data-kw="command"${attrs} aria-label="${p.units.length} Units, ${free} free command token${free === 1 ? '' : 's'}">${shields}<b>${p.units.length}/${tokens}</b></span>`;
+  return `<button class="chip more cmdchip herotab${handTab === 'units' && tabFor === p.id ? ' on' : ''}" data-kw="command"${attrs}${open} aria-label="${p.units.length} Units, ${free} free command token${free === 1 ? '' : 's'}">${shields}<b>${p.units.length}/${tokens}</b></button>`;
 };
 const unitMini = (id: string, key: string, unit?: Player['units'][number], owner?: Player): string => {
   const who = owner ? { hero: owner.hero, color: heroColor(owner.hero, owner.id) } : undefined;
@@ -1411,9 +1471,12 @@ function pileChips(p: Player, own: boolean, w: (name: string, value: number, fla
   return counts.map((c) => {
     const about = tip(`<b class="ttitle">${c.title}</b>${line(kw(c.text))}${own && c.pile ? line('Click to look through it.', 'dim') : ''}`);
     const body = `${c.icon}<span class="clabel">${c.label}</span> ${c.n}`;
-    return own && c.pile
-      ? `<button class="chip count${pile === c.pile ? ' on' : ''}" data-count="${c.key}" data-pile="${c.pile}"${w(c.key, c.n)} ${about}>${body}</button>`
-      : `<span class="chip count" data-count="${c.key}"${w(c.key, c.n)} ${about}>${body}</span>`;
+    if (own && c.pile) return `<button class="chip count${pile === c.pile && pileHero === null ? ' on' : ''}" data-count="${c.key}" data-pile="${c.pile}"${w(c.key, c.n)} ${about}>${body}</button>`;
+    if (own) return `<span class="chip count" data-count="${c.key}"${w(c.key, c.n)} ${about}>${body}</span>`;
+    // Another hero's piles open too (G67): hand and draw pile together, never saying which is which; the discards.
+    const kind: Pile = c.key === 'discard' ? 'discard' : 'unplayed';
+    const look = tip(`<b class="ttitle">${c.title}</b>${line(kw(c.text))}${line(kind === 'unplayed' ? `Click to see the cards ${p.name} has not played yet, in hand and to draw, together.` : 'Click to look through it.', 'dim')}`);
+    return `<button class="chip count${pile === kind && pileHero === p.id ? ' on' : ''}" data-count="${c.key}" data-pile="${kind}" data-pilehero="${p.id}"${w(c.key, c.n)} ${look}>${body}</button>`;
   }).join('');
 }
 
@@ -1450,7 +1513,6 @@ export function heroOrder(s: GameState): { id: number; place: string; about: str
  * `place`: where the hero plays this Round.
  */
 function playerBox(s: GameState, p: Player, current: boolean, own = false, place?: { place: string; about: string }): string {
-  const units = p.units.map((u, i) => unitMini(u.id, `unit-${p.id}-${i}-${u.id}`, u, p)).join('');
   const w = (name: string, value: number, flag = '') => watch(`p${p.id}-${name}`, value, flag);
   const record = lastTurn[p.id];
   // Master of Chaos shows where its marker stands and where it goes next.
@@ -1492,9 +1554,9 @@ function playerBox(s: GameState, p: Player, current: boolean, own = false, place
   const shut = folded.has(`hero-${p.id}`) && !tutorial;
   return `<div class="player${current ? ' cur' : ''}${shut ? ' pclosed' : ''}" data-key="player-${p.id}" style="--hero:${heroColor(p.hero, p.id)}">${now ? `<span class="nowtag">${now}</span>` : ''}<div class="phead"><span data-key="portrait-${p.id}" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, heroColor(p.hero, p.id), 46)}</span>
     <div class="pname"><button class="pfold" data-pfold="${p.id}" aria-expanded="${!shut}" title="${shut ? 'Open' : 'Fold'} ${esc(p.name)}">${shut ? '▸' : '▾'}</button>${place ? `<span class="chip order" data-key="order-${p.id}" data-state="${esc(place.place)}" ${tip(`<b class="ttitle">${esc(cap(place.place))}</b>${line(kw(place.about))}`)}>${esc(place.place)}</span> ` : ''}<b class="hname" style="--hero:${heroColor(p.hero, p.id)}">${esc(p.name)}</b> <span class="dim">${whoPlays(p)}</span>${tactic ? `<span class="chip tac" data-key="tac-${p.id}" data-state="${tactic.number}" ${tip(`${tacticPicture(tactic.name) ? bandSvg(tacticPicture(tactic.name)!, 480 / 272, 0.5) : ''}<b class="ttitle">Tactic ${tactic.number}: ${esc(tactic.name)}</b>${line(kw(tactic.effect))}`)}>${tactic.number} ${esc(tactic.name)}</span>` : ''}
-    <div class="bar">${chip('fame', `${p.fame}${nextLevelAt(p) === null ? '' : `/${nextLevelAt(p)}`}`, '', '', `${w('fame', p.fame)} ${tip(levelTip(p))}`)}${chip('level', `Lv ${p.level}`, '', '', `${w('level', p.level)} ${tip(levelTip(p))}`)}${chip('reputation', `${p.reputation > 0 ? '+' : ''}${p.reputation}`, '', 'more repchip', `${w('rep', p.reputation)} ${tip(reputationTip(p))}`)}${chip('block', `${p.armor}`, 'armor', 'more', w('armor', p.armor))}${pileChips(p, own, w)}${wounds ? chip('wound', `${wounds}`, 'wound', 'bad more', w('wounds', wounds, 'bad')) : ''}${commandChip(p, w('units', p.units.length))}</div></div>
+    <div class="bar">${chip('fame', `${p.fame}${nextLevelAt(p) === null ? '' : `/${nextLevelAt(p)}`}`, '', '', `${w('fame', p.fame)} ${tip(levelTip(p))}`)}${chip('level', `Lv ${p.level}`, '', '', `${w('level', p.level)} ${tip(levelTip(p))}`)}${chip('reputation', `${p.reputation > 0 ? '+' : ''}${p.reputation}`, '', 'more repchip', `${w('rep', p.reputation)} ${tip(reputationTip(p))}`)}${chip('block', `${p.armor}`, 'armor', 'more', w('armor', p.armor))}${wounds ? chip('wound', `${wounds}`, 'wound', 'bad more', w('wounds', wounds, 'bad')) : ''}</div><div class="bar heroicons">${skillsButton(p)}${commandChip(p, w('units', p.units.length))}${pileChips(p, own, w)}</div></div>
     <button class="rp" data-replay="${p.id}" ${record && !replay ? '' : 'disabled'} title="${record ? `Watch ${esc(p.name)}'s last turn again` : turnsLost.has(p.id) ? `${esc(p.name)}'s last turn was too large to keep with the saved game, so it cannot be replayed. Their next turn can.` : 'No finished turn to replay yet'}">▶ Replay${!record && turnsLost.has(p.id) ? '<span class="rplost"> · not kept</span>' : ''}</button></div>
-    ${Object.values(p.crystals).some((n) => n > 0) ? `<div class="bar"><span class="lbl" style="margin-left:0" data-kw="crystal">Crystals</span> ${mana(p.crystals, 'crystal', `c${p.id}`)}</div>` : ''}${skills ? `<div class="bar">${skills}</div>` : ''}${lasting ? `<div class="bar">${lasting}</div>` : ''}${units ? `<div class="minis">${units}</div>` : ''}</div>`;
+    ${Object.values(p.crystals).some((n) => n > 0) ? `<div class="bar"><span class="lbl" style="margin-left:0" data-kw="crystal">Crystals</span> ${mana(p.crystals, 'crystal', `c${p.id}`)}</div>` : ''}${lasting ? `<div class="bar">${lasting}</div>` : ''}</div>`;
 }
 
 const PHASES = [['ranged', 'Ranged & Siege'], ['block', 'Block'], ['damage', 'Damage'], ['attack', 'Attack']] as const;
@@ -1667,6 +1729,13 @@ function draw(): void {
   const legal = human ? game.legal().filter((a) => !step || (step.want ? step.want(a, s) : false)) : [];
   // Whose hand is on screen: the acting human, or the last human to look while an AI moves. Nobody's during a replay.
   const shown = replay ? null : mine ? p : viewer !== null ? s.players[viewer] : null;
+  // The panel goes back to the hand by itself when the player must act from it (G67): a turn of theirs begins, a tactic
+  // or a reward is to be chosen, cards are to be given up. Damage in a fight is the exception: it may be given to Units.
+  const need = `${pid}|${s.round}|${s.phase}|${!!s.endOfTurn}|${!!s.mindRead}|${s.endOfTurn ? p.pending.length : ''}`;
+  if (need !== tabNeed) {
+    tabNeed = need;
+    if (human && handTab !== 'hand') { handTab = 'hand'; tabHero = null; tabOpen = null; }
+  }
   handOf = shown?.id ?? null;
 
   const firstIndex = new Map<string, number>();
@@ -1830,16 +1899,27 @@ function draw(): void {
     const counters = human ? `${chip('move', `Move ${p.movePoints}`, 'move', 'big', res('move', p.movePoints))}${influenceChip(s, p, res('influence', p.influencePoints))}${p.healPoints ? chip('heal', `Healing ${p.healPoints}`, 'heal', 'big', res('heal', p.healPoints, 'pop')) : ''}<span class="poolbox"><span class="lbl" data-kw="token">Mana</span>${mana(tokens, 'token', `t${p.id}`, 30)}</span><span class="poolbox"><span class="lbl" data-kw="crystal">Crystals</span>${mana(p.crystals, 'crystal', `tc${p.id}`, 30)}</span>` : '';
     // The Source is shared, so its dice show above the hand whoever's turn it is, beside the Mana and Crystals (G29).
     const source = `<span class="srcbox poolbox"><span class="lbl" data-kw="source">${extraOf('icon-die') ? iconSvg('die', 16) : ''}Source</span><span class="dice">${dice(s)}</span></span>`;
-    tray = `<div class="res">${counters}${source}${shown ? pileBar(shown) : ''}</div>
-      ${selected.length ? `<div class="choices">${tree(selected, `card-${selectedCard}`, `<b>${esc(CARDS[p.hand[selectedCard!]].name)}</b>`)}<button class="closex" data-closechoices title="Close without playing the card">✕</button></div>` : ''}
+    // The hand panel's tabs (G67): the hand, and the Skills and Units of the hero shown, or of the hero picked.
+    const tabWho = tabHero !== null && s.players[tabHero] ? s.players[tabHero] : shown;
+    if (!tabWho) handTab = 'hand';
+    tabFor = handTab === 'hand' ? null : tabWho?.id ?? null;
+    const away = !!tabWho && tabWho.id !== shown?.id;
+    const tabBtn = (kind: typeof handTab, label: string, n?: number) => `<button role="tab" class="htab${handTab === kind ? ' on' : ''}" aria-selected="${handTab === kind}" data-handtab="${kind}"${away && kind !== 'hand' ? ` data-hero="${tabWho!.id}"` : ''}>${label}${n === undefined ? '' : ` <b>${n}</b>`}</button>`;
+    const tabs = tabWho ? `<div class="handtabs" role="tablist">${away
+      ? `<span class="tabwho" style="--hero:${heroColor(tabWho.hero, tabWho.id)}">${heroPortrait(tabWho.hero, heroColor(tabWho.hero, tabWho.id), 20)}<b>${esc(tabWho.name)}'s ${handTab === 'skills' ? 'Skills' : 'Units'}</b><small class="dim">to look at</small></span>${tabBtn('skills', 'Skills', tabWho.skills.length)}${tabBtn('units', 'Units', tabWho.units.length)}${shown ? '<button class="htab home" data-tabhome>◂ My hand</button>' : ''}`
+      : `${shown ? tabBtn('hand', 'Hand', shown.hand.length) : ''}${tabBtn('skills', 'Skills', tabWho.skills.length)}${tabBtn('units', 'Units', tabWho.units.length)}`}</div>` : '';
+    const body = handTab !== 'hand' && tabWho
+      ? tabView(s, tabWho, !away && human, legal, tree)
+      : `${selected.length ? `<div class="choices">${tree(selected, `card-${selectedCard}`, `<b>${esc(CARDS[p.hand[selectedCard!]].name)}</b>`)}<button class="closex" data-closechoices title="Close without playing the card">✕</button></div>` : ''}
       ${shown ? `<div class="hand" data-handof="${shown.id}">${hand || '<span class="dim">No cards in hand.</span>'}</div>` : ''}`;
+    tray = `<div class="res">${counters}${source}${shown ? pileBar(shown) : ''}</div>${tabs}${body}`;
   }
   const said = caption && (replay || !human) ? `<div class="caption">${heroPortrait(s.players[caption.pid].hero, heroColor(s.players[caption.pid].hero, caption.pid), 24)}<b>${esc(s.players[caption.pid].name)}</b> ${esc(caption.text)}</div>` : '';
   const steps = replay ? replay.rec.steps.slice(0, replay.k).map((x) => x.text).reverse() : log.slice(-40).reverse();
 
   app().innerHTML = `<div class="layout${replay ? ' replaying' : ''}">
     <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${extraOf(`time-${s.time}`) ? `<span class="chip ${s.time} painted" data-kw="${s.time}">${pictureSvg(extraOf(`time-${s.time}`)!, 20)}${s.time === 'day' ? 'Day' : 'Night'}</span>` : chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}${chip('map', `${s.tileStack.length} tiles left`, 'explore', '', watch('tiles', s.tileStack.length))}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn">${heroPortrait(p.hero, heroColor(p.hero, p.id), 26)} ${prompt}</span><button class="scorebtn" data-guide-open title="How to win: the score so far, what every point comes from, and what wins games">${scoreMark()}Score</button><button class="encbtn" data-enc-open="" title="Encyclopedia: every monster, site, Unit, card and Skill, to search and read (E)">📖 Encyclopedia</button>${visualsMenu()}${textMenu()}<button id="anim" title="Turn the animations on or off">Animations: ${animationsOn() ? 'on' : 'off'}</button><button id="reload" title="Reload the page, for instance to get a newer version. The game carries on from where it is.">⟳ Reload</button>${online || tutorial ? '' : saveButton()}${online ? '' : `<button id="menu" title="${tutorial ? 'Leave the tutorial for the first screen.' : 'Back to the first screen. This game is kept, and can be continued from there.'}">Menu</button>`}</div>
-    <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}${replay || s.phase !== 'turns' ? '' : inPlay(p)}<div class="mapctl"><button data-turn="-1" title="Turn the map left by one side (double-click: back to the usual view)" aria-label="Turn the map left">⟲</button><button data-turn="1" title="Turn the map right by one side (double-click: back to the usual view)" aria-label="Turn the map right">⟳</button>${mapTurn ? `<button data-turn="0" class="turnback" title="Turn the map back to the usual view">${mapTurn <= 3 ? mapTurn * 60 : (mapTurn - 6) * 60}° ✕</button>` : ''}<button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, legal)}${step ? coach() : ''}${shown && !replay ? pileView(shown) : (pileOpen = null, '')}${preparing && prepActs.length ? prepView(p, prepActs, legal) : ''}</div>
+    <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}${replay || s.phase !== 'turns' ? '' : inPlay(p)}<div class="mapctl"><button data-turn="-1" title="Turn the map left by one side (double-click: back to the usual view)" aria-label="Turn the map left">⟲</button><button data-turn="1" title="Turn the map right by one side (double-click: back to the usual view)" aria-label="Turn the map right">⟳</button>${mapTurn ? `<button data-turn="0" class="turnback" title="Turn the map back to the usual view">${mapTurn <= 3 ? mapTurn * 60 : (mapTurn - 6) * 60}° ✕</button>` : ''}<button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, legal)}${step ? coach() : ''}${!replay && pileHero !== null && s.players[pileHero] && pileHero !== shown?.id ? pileView(s.players[pileHero], false) : shown && !replay ? pileView(shown) : (pileOpen = null, '')}${preparing && prepActs.length ? prepView(p, prepActs, legal) : ''}</div>
     <div class="tray${s.time === 'night' ? ' night' : ''}">${tray}</div>${grips()}
     <div class="side">
       <div class="sidescroll">
@@ -1999,8 +2079,49 @@ function draw(): void {
     el.oncontextmenu = (e) => { e.preventDefault(); look(el.dataset.hex!); };
   });
   // The piles of cards: a button opens one over the map, the same button or the cross puts it away.
-  app().querySelectorAll<HTMLElement>('[data-pile]').forEach((el) => (el.onclick = () => { const kind = el.dataset.pile as Pile; pile = pile === kind && !el.closest('.piletabs') ? null : kind; render(replay ? null : 350); }));
-  app().querySelectorAll<HTMLElement>('[data-pile-close]').forEach((el) => (el.onclick = () => { pile = null; render(replay ? null : 350); }));
+  app().querySelectorAll<HTMLElement>('[data-pile]').forEach((el) => (el.onclick = () => {
+    const kind = el.dataset.pile as Pile;
+    const who = el.dataset.pilehero === undefined ? null : Number(el.dataset.pilehero);
+    pile = pile === kind && pileHero === who && !el.closest('.piletabs') ? null : kind;
+    pileHero = pile ? who : null;
+    render(replay ? null : 350);
+  }));
+  app().querySelectorAll<HTMLElement>('[data-pile-close]').forEach((el) => (el.onclick = () => { pile = null; pileHero = null; render(replay ? null : 350); }));
+  // The hand panel's tabs, and the hero buttons that open another hero's Skills or Units there (G67).
+  app().querySelectorAll<HTMLElement>('[data-handtab]').forEach((el) => (el.onclick = () => {
+    handTab = el.dataset.handtab as typeof handTab;
+    if (handTab === 'hand') tabHero = null;
+    else if (el.dataset.hero !== undefined) tabHero = Number(el.dataset.hero);
+    tabOpen = null;
+    render(replay ? null : 350);
+  }));
+  app().querySelectorAll<HTMLElement>('[data-herotab]').forEach((el) => (el.onclick = (e) => {
+    e.stopPropagation();
+    const who = Number(el.dataset.hero);
+    const kind = el.dataset.herotab as 'skills' | 'units';
+    const mine = document.querySelector<HTMLElement>('.hand[data-handof]')?.dataset.handof;
+    // A second click on the button that opened it goes back to the hand.
+    if (handTab === kind && tabFor === who) { handTab = 'hand'; tabHero = null; } else { handTab = kind; tabHero = mine !== undefined && Number(mine) === who ? null : who; }
+    tabOpen = null;
+    render(replay ? null : 350);
+  }));
+  app().querySelectorAll<HTMLElement>('[data-tabhome]').forEach((el) => (el.onclick = () => { handTab = 'hand'; tabHero = null; tabOpen = null; render(replay ? null : 350); }));
+  app().querySelectorAll<HTMLElement>('[data-tabuse]').forEach((el) => (el.onclick = () => {
+    const key = el.dataset.tabuse!;
+    tabOpen = tabOpen === key ? null : key;
+    picks = null;
+    // A Skill or Unit with a single use is used at once.
+    const acts = tabActs(key);
+    if (tabOpen && acts.length === 1) { tabOpen = null; return act(acts[0]); }
+    if (tabOpen && acts.length) {
+      const all = acts.map((a) => decisionPath(a, game!.state));
+      let shared = 0;
+      while (all.every((path) => path.length > shared + 1 && path[shared] === all[0][shared])) shared++;
+      if (shared) picks = { scope: key, path: all[0].slice(0, shared) };
+    }
+    render();
+  }));
+  app().querySelectorAll<HTMLElement>('[data-tabclose]').forEach((el) => (el.onclick = () => { tabOpen = null; picks = null; render(); }));
   const closer = app().querySelector<HTMLElement>('[data-inspect-close]');
   if (closer) closer.onclick = () => look(null);
   const mover = app().querySelector<HTMLElement>('[data-movehere]');
@@ -2082,6 +2203,7 @@ function perform(a: Action, heard = false): number {
   ticks = null;
   sideMenu = null;
   payMenu = null;
+  tabOpen = null;
   if (!heard) online?.local(a);
   const after = game.state;
   // Undo history is empty exactly when the action just taken was irreversible.
@@ -2433,6 +2555,10 @@ function show(g: Game): void {
   ticks = null;
   sideMenu = null;
   payMenu = null;
+  handTab = 'hand';
+  tabHero = null;
+  tabOpen = null;
+  pileHero = null;
   ais = {};
   viewer = null;
   tutorial = null;

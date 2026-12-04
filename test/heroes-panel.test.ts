@@ -103,8 +103,87 @@ describe('the Heroes panel', () => {
     expect(mine.querySelector('button[data-count="draw"]')).not.toBeNull();
     click(mine.querySelector('button[data-count="draw"]'));
     expect(document.querySelector('.pileview')?.getAttribute('data-pileview')).toBe('draw');
-    // A rival's counts are only counts.
+    // A rival's piles open too (G67): the cards not yet played, hand and draw pile together, sorted, and the discards.
     const rival = heroes().find((el) => nameOf(el) === other.name)!;
-    expect(rival.querySelector('button[data-count]')).toBeNull();
+    click(rival.querySelector('button[data-count="hand"]'));
+    const view = document.querySelector('.pileview')!;
+    expect(view.getAttribute('data-pileview')).toBe('unplayed');
+    expect(view.textContent).toContain(other.name);
+    expect(view.querySelectorAll('.pilecards .face').length).toBe(other.hand.length + other.deck.length + other.tacticStore.length);
+    expect(view.textContent).not.toMatch(/In hand/);
+    expect([...view.querySelectorAll('.piletabs button')].map((b) => b.textContent)).toEqual(['Hand and draw pile', 'Discard pile']);
+    // Its draw count opens the same: clicked while open, it closes it.
+    const fresh = () => heroes().find((el) => nameOf(el) === other.name)!;
+    click(fresh().querySelector('button[data-count="draw"]'));
+    expect(document.querySelector('.pileview')).toBeNull();
+    click(fresh().querySelector('button[data-count="draw"]'));
+    expect(document.querySelector('.pileview')?.getAttribute('data-pileview')).toBe('unplayed');
+    click(fresh().querySelector('button[data-count="discard"]'));
+    expect(document.querySelector('.pileview')?.getAttribute('data-pileview')).toBe('discard');
+    expect(document.querySelectorAll('.pileview .pilecards .face').length).toBe(other.discard.length);
+  });
+
+  it('G67: has no Skills or Units in the panel; their buttons open them in the hand panel, another hero\'s to look at only', async () => {
+    const g = threePlayers();
+    while (g.state.phase === 'tactics') g.act(g.legal().find((a) => a.type === 'chooseTactic' && ![2, 3].includes(a.tactic))!);
+    const s = structuredClone(g.state);
+    const pid = currentPlayerId(s)!;
+    const other = s.players.find((p) => p.id !== pid)!;
+    other.skills = [{ id: s.players[pid].skillDeck?.[0] ?? 'goldyx-flight', flipped: false } as never];
+    other.units = [{ id: 'peasants', spent: false, wounds: 0 } as never];
+    s.players[pid].units = [{ id: 'herbalists', spent: false, wounds: 0 } as never];
+    await show(s);
+    expect(document.querySelector('.player .chip.skill, .player .ucard, .player .minis')).toBeNull();
+    // The hand panel has three tabs; the hand is on.
+    expect([...document.querySelectorAll('.handtabs .htab')].map((b) => b.textContent!.replace(/\d+/g, '').trim())).toEqual(['Hand', 'Skills', 'Units']);
+    expect(document.querySelector('.handtabs .htab.on')!.getAttribute('data-handtab')).toBe('hand');
+    click(document.querySelector('.handtabs [data-handtab="units"]'));
+    expect(document.querySelector('.hand[data-handof]')).toBeNull();
+    expect(document.querySelectorAll('.tabcards.units .face.ucard').length).toBe(1);
+    // Another hero's Units, from their button: a header says whose, and a way back to the hand.
+    const rival = heroes().find((el) => nameOf(el) === other.name)!;
+    click(rival.querySelector('[data-herotab="units"]'));
+    expect(document.querySelector('.handtabs .tabwho')!.textContent).toContain(`${other.name}'s Units`);
+    expect(document.querySelectorAll('.tabcards.units .face.ucard').length).toBe(1);
+    expect(document.querySelector('.tabcards [data-tabuse]')).toBeNull();
+    click(heroes().find((el) => nameOf(el) === other.name)!.querySelector('[data-herotab="skills"]'));
+    expect(document.querySelector('.handtabs .tabwho')!.textContent).toContain(`${other.name}'s Skills`);
+    expect(document.querySelectorAll('.tabcards.skills .skilltile').length).toBe(1);
+    click(document.querySelector('[data-tabhome]'));
+    expect(document.querySelector('.hand[data-handof]')).not.toBeNull();
+  });
+
+  it('G67: a Unit is used from its tab, and the panel goes back to the hand when a new turn begins', async () => {
+    const g = threePlayers();
+    while (g.state.phase === 'tactics') g.act(g.legal().find((a) => a.type === 'chooseTactic' && ![2, 3].includes(a.tactic))!);
+    const s = structuredClone(g.state);
+    const pid = currentPlayerId(s)!;
+    s.players[pid].units = [{ id: 'peasants', spent: false, wounds: 0 } as never];
+    await show(s);
+    click(document.querySelector('.handtabs [data-handtab="units"]'));
+    const slot = document.querySelector('.tabcards .unitslot.usable')!;
+    expect(slot.querySelector('.usetag')!.textContent).toContain('Use');
+    click(slot);
+    const options = [...document.querySelectorAll<HTMLElement>('.choices [data-act], .choices button.branch')];
+    expect(options.length).toBeGreaterThan(1);
+    // Drill down to the first thing it can do, and do it.
+    for (let i = 0; i < 4 && !document.querySelector('.choices [data-act]'); i++) click(document.querySelector('.choices button.branch'));
+    click(document.querySelector('.choices [data-act]'));
+    const kept = JSON.parse(localStorage.getItem('mw-save')!).state as GameState;
+    expect(kept.players[pid].units[0].spent).toBe(true);
+    expect(document.querySelector('.tabcards .face.ucard.spent')).not.toBeNull();
+    // Play a card sideways from the hand, then stay on the Units tab and end the turn: the next hero's turn opens on the hand.
+    click(document.querySelector('.handtabs [data-handtab="hand"]'));
+    const tab = document.querySelector('.hand .card .sidetab')!;
+    click(tab);
+    const line = document.querySelector('.hand .sidemenu button');
+    if (line) click(line);
+    click(document.querySelector('.handtabs [data-handtab="units"]'));
+    for (let i = 0; i < 6 && document.querySelector('.handtabs .htab.on')?.getAttribute('data-handtab') !== 'hand'; i++) {
+      const end = [...document.querySelectorAll<HTMLElement>('[data-act]')].find((b) => /End turn|End the turn/.test(b.textContent ?? ''));
+      if (end) click(end); else break;
+      if (document.getElementById('ready')) click(document.getElementById('ready'));
+    }
+    expect(document.querySelector('.handtabs .htab.on')!.getAttribute('data-handtab')).toBe('hand');
   });
 });
