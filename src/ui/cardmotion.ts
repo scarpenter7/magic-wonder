@@ -511,13 +511,15 @@ export function manaMotion(step: CardStep, dice: { color: string }[], reverse = 
 
 /**
  * The cards played this turn, lying on the table at the foot of the map until the turn ends; a card played sideways
- * lies sideways. Each is keyed by its place, with the card (and whether it is sideways) as its state, so a card can
+ * lies sideways. Each card is laid out at the size it is shown (the stylesheet zooms it, so it is drawn small rather
+ * than drawn large and shrunk), and a sideways one is turned once, on whole pixels, inside a holder with room for it
+ * lying down (G49). Each is keyed by its place, with the card (and whether it is sideways) as its state, so a card can
  * fly to its own spot when played, and from it when the table is swept or a play is taken back.
  */
 export function tableCards(ids: string[], sideways: boolean[], attrs: (id: string) => string): string {
   if (!ids.length) return '';
   return `<div class="tablecards" role="group" aria-label="Cards played this turn"><span class="tlabel">In play</span>${ids.map((id, i) =>
-    `<div class="tcard${sideways[i] ? ' side' : ''}" data-key="table-${i}" data-state="${id}${sideways[i] ? ':side' : ''}">${cardFace(id, { cls: 'card', attrs: attrs(id) })}</div>`).join('')}</div>`;
+    `<div class="tcard${sideways[i] ? ' side' : ''}" data-key="table-${i}" data-state="${id}${sideways[i] ? ':side' : ''}"><div class="tpos">${cardFace(id, { cls: 'card', attrs: attrs(id) })}</div></div>`).join('')}</div>`;
 }
 
 /** What a play does, for its flourish: the first effect it has, or the sideways one. */
@@ -587,7 +589,7 @@ export function playToTable(step: { action: Action; next: GameState; actor: numb
     frames.push({ transform: at(sx, sy, sEnd, turn), opacity: 1 });
     // The card in its place appears as this one lands there, with a little settle.
     run(slot, [{ opacity: 0 }, { opacity: 1 }], 40, ms - 30, 'linear');
-    run(slot, [{ transform: `${side ? 'rotate(90deg) ' : ''}translateY(-4px)` }, { transform: `${side ? 'rotate(90deg) ' : ''}translateY(0)` }], 180, ms, BACK);
+    run(slot, [{ transform: 'translateY(-4px)' }, { transform: 'translateY(0)' }], 180, ms, BACK);
   } else {
     frames.push({ transform: at(hx, hy - 40, sHold * 0.7, turn), opacity: 0 });
   }

@@ -48,23 +48,36 @@ export interface Step {
   fast?: boolean;
 }
 
-let enabled = true;
-try { enabled = localStorage.getItem('mw-animations') !== 'off'; } catch { /* storage may be unavailable */ }
+/**
+ * Whether animations are on. The player's own choice, made with the Animations button, comes first. Until they have
+ * made one, the game follows the computer: when the system asks for reduced motion (on Windows, Animation effects
+ * turned off), it starts with animations off and says so on the button, and one click turns them on anyway (G46).
+ */
+let choice: 'on' | 'off' | null = null;
+/** The player's choice, as kept in this browser (read afresh, so another tab's change counts too). */
+function chosen(): 'on' | 'off' | null {
+  try { const v = localStorage.getItem('mw-animations'); return v === 'on' || v === 'off' ? v : null; } catch { return choice; }
+}
 
-export const animationsOn = (): boolean => enabled;
+/** Whether the computer asks for reduced motion. */
+export const systemCalm = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+export const animationsOn = (): boolean => { const c = chosen(); return c === 'on' || (c === null && !systemCalm()); };
+
+/** Whether the animations are off only because the computer asks for reduced motion, the player not having chosen. */
+export const animationsOffBySystem = (): boolean => chosen() === null && systemCalm();
 
 // A click anywhere finishes whatever is moving, so nobody has to wait for motion to end (G44). It is listened for
 // before anything else on the page, so the click then goes on to do what it was for, on a settled screen.
 if (typeof document !== 'undefined') document.addEventListener('pointerdown', () => { if (busy()) skipAll(); }, true);
 export function setAnimations(on: boolean): void {
-  enabled = on;
-  try { localStorage.setItem('mw-animations', on ? 'on' : 'off'); } catch { /* ignore */ }
+  choice = on ? 'on' : 'off';
+  try { localStorage.setItem('mw-animations', choice); } catch { /* ignore */ }
 }
 
-/** Whether motion can and should be shown here. */
+/** Whether motion can and should be shown here: animations on, and a browser that can animate. */
 export function canAnimate(): boolean {
-  if (!enabled || typeof document === 'undefined' || typeof document.body.animate !== 'function') return false;
-  return !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  return animationsOn() && typeof document !== 'undefined' && typeof document.body.animate === 'function';
 }
 
 /** Kinds of keyed things that sit in a row, where a neighbour leaving makes the rest close up. */

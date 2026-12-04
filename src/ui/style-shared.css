@@ -10,7 +10,7 @@ body[data-css="storybook"] .enc {
   --e-back: #0a0603d9; --e-bg: #241a11; --e-side: #1c140c; --e-line: #5a4526; --e-tile: #00000038; --e-tile-hover: #00000066; --e-head: #f6e2b0; --e-chip: #3b2b1a;
 }
 @keyframes enc-in { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .enc { animation: none; } }
+body.still .enc { animation: none; }
 body.enc-open { overflow: hidden; }
 
 .enc-panel { width: 100%; max-width: 1560px; display: flex; flex-direction: column; min-height: 0; background: var(--e-bg); border: 1px solid var(--e-acc); border-radius: 12px; box-shadow: 0 20px 70px #000d; overflow: hidden; }
@@ -235,7 +235,7 @@ button.scorebtn { white-space: nowrap; }
 .nowtag { position: absolute; top: -8px; right: 10px; z-index: 1; font: 700 10.5px system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase;
   padding: 1px 8px; border-radius: 999px; color: #10131a; background: var(--hero); box-shadow: 0 1px 4px #000a; }
 .foldhead .sum .sumnow { color: var(--hero); font-weight: 700; }
-@media (prefers-reduced-motion: no-preference) { .player.cur { animation: cur-in .35s ease-out; } }
+body:not(.still) .player.cur { animation: cur-in .35s ease-out; }
 @keyframes cur-in { from { box-shadow: 0 0 0 1px var(--hero), 0 0 30px var(--hero); } }
 
 /* ---- G7: in the Midjourney set the picture in a help panel is centred */
@@ -258,7 +258,7 @@ body[data-css="storybook"] .rewardpop { background: #0a0603c4; }
   background: var(--panel, #1b1f29); border: 1px solid var(--accent); box-shadow: 0 20px 70px #000d; animation: rp-up .18s ease-out; }
 body[data-css="storybook"] .rewardpanel { background: var(--grain, none), linear-gradient(#2e2216, #1d150d); border-color: #a5803f; box-shadow: inset 0 0 0 1px #000a, inset 0 0 0 3px #4d3b22, 0 20px 70px #000d; }
 @keyframes rp-up { from { transform: translateY(14px) scale(.98); } to { transform: none; } }
-@media (prefers-reduced-motion: reduce) { .rewardpop, .rewardpanel { animation: none; } }
+body.still .rewardpop, body.still .rewardpanel { animation: none; }
 .rewardhead { display: flex; align-items: center; gap: 12px; }
 .rewardhead h2 { margin: 0; flex: 1; font: 700 24px var(--serif, Georgia, serif); text-transform: none; letter-spacing: 0; color: var(--ink); }
 .rewardhead button { flex: none; }
@@ -281,7 +281,7 @@ body[data-css="storybook"] .rewardpanel { background: var(--grain, none), linear
 .rewardnote button { align-self: flex-start; }
 .rewardfab { position: fixed; right: 18px; bottom: 18px; z-index: 41; display: inline-flex; align-items: center; gap: 7px; padding: 10px 18px; font-size: 15px; font-weight: 700; border-radius: 999px; box-shadow: 0 6px 22px #000c, 0 0 0 2px var(--accent); animation: rp-pulse 2.4s ease-in-out infinite; }
 @keyframes rp-pulse { 50% { box-shadow: 0 6px 22px #000c, 0 0 0 5px color-mix(in srgb, var(--accent) 45%, transparent); } }
-@media (prefers-reduced-motion: reduce) { .rewardfab { animation: none; } }
+body.still .rewardfab { animation: none; }
 /* In the tutorial its words stay readable above the pop-up. */
 body.rewardopen .coach { position: fixed; z-index: 43; left: 50%; top: 10px; transform: translateX(-50%); }
 .rewardpop.withcoach { padding-top: 150px; }
@@ -321,7 +321,7 @@ body.rewardopen .coach { position: fixed; z-index: 43; left: 50%; top: 10px; tra
 .yourturn.still, .yourturn.still.out { animation: none; }
 @keyframes yt-in { from { opacity: 0; transform: translate(-50%, -50%) scale(calc(var(--ts) * .5), var(--ts)); } }
 @keyframes yt-out { to { opacity: 0; transform: translate(-50%, -50%) translateY(-14px) scale(var(--ts)); } }
-@media (prefers-reduced-motion: reduce) { .yourturn, .yourturn.out { animation: none; } }
+body.still .yourturn, body.still .yourturn.out { animation: none; }
 
 /* ---- G20, G21: in the Midjourney set a help panel's picture runs edge to edge across its head, with the panel's
    rounded corners; the text below keeps the panel's padding. Enemies show their whole picture there (cards.ts). */
@@ -347,7 +347,6 @@ body[data-theme="midjourney"].screens .tray.night {
 .tray .hand .card:hover { transform: translateY(-4px) scale(1.08); z-index: 6; box-shadow: 0 12px 24px #000b, 0 0 0 1px #0006; }
 .tray .hand .card.sel:hover { transform: translateY(-12px) scale(1.08); box-shadow: 0 0 0 3px var(--accent), 0 12px 24px #000b; }
 body.still .tray .hand .card { transition: none; }
-@media (prefers-reduced-motion: reduce) { .tray .hand .card { transition: none; } }
 
 /* ---- Motion (animate.ts, cardmotion.ts, journey.ts, defeat.ts): G41 to G44 ---- */
 
@@ -355,13 +354,20 @@ body.still .tray .hand .card { transition: none; }
 .tablecards { position: absolute; left: 12px; bottom: 12px; z-index: 4; display: flex; align-items: flex-end; pointer-events: none; padding: 16px 10px 6px; }
 .mapwrap:has(.caption) .tablecards { bottom: 54px; }
 .tablecards .tlabel { position: absolute; left: 10px; top: 0; font: 700 11px var(--serif, Georgia, serif); letter-spacing: .02em; color: #f6e2ae; text-shadow: 0 1px 3px #000, 0 0 6px #000; }
-.tcard { width: 64px; height: 95px; position: relative; flex: none; pointer-events: auto; transition: transform .15s; }
-.tcard + .tcard { margin-left: -30px; }
-.tcard .face { position: absolute; left: 0; top: 0; transform: scale(.464); transform-origin: 0 0; box-shadow: 0 6px 14px #000c; cursor: help; }
-.tcard.side { transform: rotate(90deg); margin-inline: 14px; }
-.tcard.side + .tcard, .tcard + .tcard.side { margin-left: 4px; }
+/* G49: each card is laid out at half size (zoom), not drawn large and shrunk, so its edges and text stay sharp. The
+   face is trimmed to an even size so a sideways card turns about a whole-pixel centre, once, inside a holder sized
+   for it lying down. Sizes: Midjourney cards are 140 wide, hand-drawn ones 138. */
+.tablecards { --tw: 70px; --th: 122px; --tfh: 244px; }
+body[data-theme="drawn"] .tablecards { --tw: 69px; --th: 97px; --tfh: 194px; }
+.tcard { position: relative; flex: none; width: var(--tw); height: var(--th); pointer-events: auto; transition: transform .15s; }
+.tcard + .tcard { margin-left: -24px; }
+.tcard.side { width: var(--th); height: var(--tw); margin-inline: 10px; }
+.tcard.side + .tcard, .tcard + .tcard.side { margin-left: 10px; }
+.tcard .tpos { width: var(--tw); height: var(--th); }
+.tcard.side .tpos { position: absolute; left: calc((var(--th) - var(--tw)) / 2); top: calc((var(--tw) - var(--th)) / 2); transform: rotate(90deg); }
+.tcard .face { zoom: .5; height: var(--tfh); overflow: hidden; margin: 0; box-shadow: 0 6px 14px #000c; cursor: help; }
 .tcard:hover { z-index: 2; }
-body:not(.still) .tcard:hover { transform: translateY(-8px); } body:not(.still) .tcard.side:hover { transform: rotate(90deg) translateX(-8px); }
+body:not(.still) .tcard:hover { transform: translateY(-8px); }
 .flycard.played .face { box-shadow: 0 0 0 2px var(--kc), 0 0 30px 4px color-mix(in srgb, var(--kc) 55%, transparent), 0 14px 30px #000c; }
 .flycard.played .fx.lit { position: relative; border-radius: 6px; background: color-mix(in srgb, var(--kc) 22%, transparent); box-shadow: 0 0 0 2px var(--kc), 0 0 16px 3px var(--kc); }
 .flycard.played.burnt .face { box-shadow: 0 0 0 2px #ff9a3a, 0 0 30px 8px #ff7a2a; }
@@ -422,10 +428,8 @@ body:not(.still) .yourturn:not(.still):not(.out) > svg, body:not(.still) .yourtu
 @keyframes yt-gleam { to { transform: translateX(120%); } }
 @keyframes yt-portrait { from { transform: scale(.2) rotate(-40deg); opacity: 0; } }
 
-@media (prefers-reduced-motion: reduce) {
-  #map [data-key^="tok-"] > .in, .dice [data-key^="die-"] > svg, .yourturn, .yourturn::after, .yourturn > svg { animation: none !important; }
-  .tcard, .tcard:hover { transition: none; }
-}
+body.still #map [data-key^="tok-"] > .in, body.still .dice [data-key^="die-"] > svg, body.still .yourturn, body.still .yourturn::after, body.still .yourturn > svg { animation: none !important; }
+body.still .tcard, body.still .tcard:hover { transition: none; }
 
 
 /* ---- G23: the text size setting (textsize.ts). Everything outside the map is zoomed by it, boxes, buttons, pictures
@@ -538,4 +542,4 @@ body { --ts: 1; }
   .herostrip { min-height: 210px; }
 }
 @media (max-width: 560px) { .herostrip { min-height: 160px; gap: 4px; } .hcell .hwho { font-size: 9.5px; padding: 1px 4px; } }
-@media (prefers-reduced-motion: reduce) { .hcell, .hcell > svg { transition: none; } .hcell:hover { transform: none; } }
+body.still .hcell, body.still .hcell > svg { transition: none; } body.still .hcell:hover { transform: none; }
