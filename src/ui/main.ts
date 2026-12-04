@@ -1,7 +1,7 @@
 import { AiHero } from '../ai/ai';
 import { animationsOn, announce, canAnimate, capture, celebrate, play, setAnimations } from './animate';
 import { tableCards } from './cardmotion';
-import { artDefs, crystalSvg, dieSvg, effectIcon, enemyToken, hexArt, iconSvg, manaColor, shieldMark, siteArt } from './art';
+import { artDefs, crystalSvg, dieSvg, effectIcon, enemyToken, hexArt, iconSvg, inlineSvg, manaColor, shieldMark, siteArt } from './art';
 import { cardFace, enemyCard, skillTip, unitFace, unitNotes } from './cards';
 import { heroPiece, heroPortrait, heroStanding } from './figures';
 import { CITY_INFO, GROUP_INFO, GROUP_NAME, REPUTATION_WORDS, SITE_INFO, TERRAIN_INFO, kw } from './glossary';
@@ -20,8 +20,9 @@ import { reachable, type Reach } from './reach';
 import { FAMILIES, LOCK, decisionPath, distinct, setView, treeView, type Family, type Leaf } from './choices';
 import { connect } from '../net/platform';
 import { Saves, newSaveId, type SaveMeta } from './saves';
-import { type Entry, type GameInfo, type Net, type Seat } from '../net/protocol';
-import { Session, type Hooks } from '../net/session';
+import { diff, patch, type Delta } from './delta';
+import { canon, type Entry, type GameInfo, type Net, type Seat } from '../net/protocol';
+import { Session, freshGame, resolve, type Hooks } from '../net/session';
 import {
   BASIC_DECK, CARDS, CHAOS_WHEEL, ENEMY, Game, HEROES, LEVEL_FAME, RUIN, SKILL, SKILL_EFFECTS, TACTICS, UNIT, commandTokens, createGame, currentPlayerId, deckFor, enemyAbilities, upgrade,
   applyAction, damagePreview, diceAllowed, legalActions, reputationModifier, levelStats, type EnemyGroup, enemyArmor, enemyAttack, enemyResists, neighbors, scoreGame, slotHexes, slotInWedge, terrainCost,
@@ -138,16 +139,17 @@ const SAVE = 'mw-save';
 const RESTORING = 'mw-restoring';
 /** Which online game this screen was in, so that a reload goes back to it. */
 const ONLINE = 'mw-online';
-interface Kept { v: 1; id?: string; created?: number; state: GameState; log: string[]; ai: typeof aiOptions; turns?: KeptTurn[] }
+interface Kept { v: 1; id?: string; created?: number; state: GameState; log: string[]; ai: typeof aiOptions; turns?: KeptTurn[]; /** Heroes whose last turn could not be kept with the save (G64). */ turnsLost?: number[] }
 /**
  * A turn kept with the game, so Replay still works after a reload: where it began and what was done, without the
  * states in between, which are worked out again from the actions.
  */
-interface KeptTurn { pid: number; round: number; start: GameState; steps: { action: Action; text: string; cardId?: string }[]; ended: boolean; open?: boolean }
+interface KeptTurn { pid: number; round: number; start?: GameState; /** The start, as what differs from the kept game (G64): far smaller. */ from?: Delta; steps: { action: Action; text: string; cardId?: string }[]; ended: boolean; open?: boolean }
 const keepTurn = (r: TurnRecord, open = false): KeptTurn => ({ pid: r.pid, round: r.round, start: r.start, steps: r.steps.map((x) => ({ action: x.action, text: x.text, cardId: x.cardId })), ended: r.ended, ...(open ? { open } : {}) });
 /** A kept turn played out again, step by step; null if it no longer plays (a game kept by an older page). */
 function turnBack(k: KeptTurn): TurnRecord | null {
   try {
+    if (!k.start) return null;
     let s = upgrade(k.start);
     const start = s;
     const steps = k.steps.map((x) => { s = applyAction(s, x.action, true).state; return { action: x.action, state: s, text: String(x.text), cardId: x.cardId }; });
@@ -155,6 +157,8 @@ function turnBack(k: KeptTurn): TurnRecord | null {
   } catch { return null; }
 }
 let keptState: GameState | null = null;
+/** Heroes whose last turn came back from a save without what it takes to replay it: their Replay button says so. */
+let turnsLost = new Set<number>();
 const forget = (key: string): void => { try { localStorage.removeItem(key); } catch { /* nothing kept */ } };
 
 /**
@@ -182,13 +186,16 @@ function keepGame(): void {
   slot ??= { id: newSaveId(), created: Date.now() };
   // A finished game is not kept: there is nothing left to play.
   if (game.state.phase === 'gameOver') { forget(SAVE); void saves.remove(slot.id); return; }
-  const turns = [...Object.values(lastTurn).map((r) => keepTurn(r)), ...(recording ? [keepTurn(recording, true)] : [])];
-  const kept = { v: 1 as const, id: slot.id, created: slot.created, state: game.state, log: log.slice(-60), ai: aiOptions, turns };
+  // Each turn's start is kept as what differs from the game as it stands (G64), so the turns cost little beside it.
+  const base = game.state;
+  const turns = [...Object.values(lastTurn).map((r) => keepTurn(r)), ...(recording ? [keepTurn(recording, true)] : [])]
+    .map(({ start, ...k }): KeptTurn => ({ ...k, from: diff(base, start) }));
+  const kept: Kept & { id: string; created: number } = { v: 1 as const, id: slot.id, created: slot.created, state: base, log: log.slice(-60), ai: aiOptions, turns };
   try { localStorage.setItem(SAVE, JSON.stringify(kept)); } catch {
-    // Too much to keep: the game first, without the turns to replay.
-    try { localStorage.setItem(SAVE, JSON.stringify({ ...kept, turns: [] })); } catch { /* storage full or unavailable: the slot below still has it */ }
+    // Too much to keep: the game first, without the turns to replay, which the Replay buttons then say.
+    try { localStorage.setItem(SAVE, JSON.stringify({ ...kept, turns: [], turnsLost: turns.map((k) => k.pid) })); } catch { /* storage full or unavailable: the slot below still has it */ }
   }
-  saves.put({ meta: metaOf(kept), kept });
+  saves.put({ meta: metaOf(kept), kept: kept as unknown as Record<string, unknown> });
 }
 
 /** A kept game as read from anywhere (the browser, the store, a file), checked; null if it is not one this page can go on with. */
@@ -197,6 +204,8 @@ function readKept(x: unknown): Kept | null {
     const kept = x as Kept | null;
     const s = kept?.state;
     if (!kept || kept.v !== 1 || !s || !Array.isArray(s.players) || !s.players.length || typeof s.hexes !== 'object' || !['tactics', 'turns'].includes(s.phase)) return null;
+    // Turns kept as differences are made whole against the game exactly as it was saved, before anything is upgraded.
+    if (Array.isArray(kept.turns)) kept.turns = kept.turns.map((k) => (k && !k.start && k.from !== undefined ? { ...k, start: patch(s, k.from), from: undefined } : k));
     // A game kept by an older page goes on with the cards and Skills it began with.
     kept.state = upgrade(s);
     if (typeof kept.id !== 'string' || !/^[A-Za-z0-9_-]{1,60}$/.test(kept.id)) delete kept.id;
@@ -217,9 +226,10 @@ function continueGame(kept: Kept): void {
   log = Array.isArray(kept.log) ? kept.log.map(String) : [];
   if (kept.ai && Number.isFinite(kept.ai.playouts) && Number.isFinite(kept.ai.maxMs)) aiOptions = { playouts: kept.ai.playouts, maxMs: kept.ai.maxMs };
   // The turns that can be replayed, and the one under way, come back with the game.
+  turnsLost = new Set(Array.isArray(kept.turnsLost) ? kept.turnsLost.filter(Number.isInteger) : []);
   for (const k of Array.isArray(kept.turns) ? kept.turns : []) {
     const r = turnBack(k);
-    if (!r) continue;
+    if (!r) { if (!k.open && Number.isInteger(k.pid)) turnsLost.add(k.pid); continue; }
     if (k.open) recording = r;
     else lastTurn[r.pid] = r;
   }
@@ -330,8 +340,9 @@ function enemyRow(id: string): string {
   return `<div class="trow">${tokenPic(id)}<span><b>${esc(def.name)}</b><br>${def.attack ? `Attack ${ELEMENT[def.attack.element]}${def.attack.value}` : 'Summons'} · Armor ${def.armor} · Fame ${def.fame}</span></div>`;
 }
 
+/** A face-down token's help: its back drawn large above the words, as a monster's picture heads its own (G65). */
 const hiddenTip = (id: string): string =>
-  `<b class="ttitle">Face-down enemy token</b>${line(kw(GROUP_INFO[ENEMY[id].group]))}${line(kw(`Which one it is stays hidden. ${ENEMY[id].group === 'dungeon' ? 'It is turned face up when a hero enters to fight it.' : ENEMY[id].group === 'city' ? 'It is turned face up when a hero stands next to the city.' : 'It is turned face up when a hero stands next to it by day, or assaults it.'}`))}`;
+  `<div class="tokback" data-group="${ENEMY[id].group}">${tokenPic(id, 88, false)}</div><b class="ttitle">Face-down ${esc(GROUP_NAME[ENEMY[id].group])}</b>${line(kw(GROUP_INFO[ENEMY[id].group]))}${line(kw(`Which one it is stays hidden. ${ENEMY[id].group === 'dungeon' ? 'It is turned face up when a hero enters to fight it.' : ENEMY[id].group === 'city' ? 'It is turned face up when a hero stands next to the city.' : 'It is turned face up when a hero stands next to it by day, or assaults it.'}`))}`;
 
 /** What lies on a ruins space, in plain words (G40). */
 const ruinText = (h: Hex): string => ruinWords(h.ruin!.revealed ? RUIN[h.ruin!.token] : null);
@@ -392,7 +403,7 @@ export function ruinBox(h: Hex, fight: boolean): string {
   const safe = `${fight ? 'The ruins themselves start no fight.' : 'Moving here is safe.'} ${what} is an action you choose once here: Enter the ruins.`;
   let body: string;
   if (!token) {
-    body = `<div class="rbline"><span class="rbicons"><span class="ipic ruin">?</span></span><span>Face down. Unknown until the next Day, or until a hero enters: either an altar or guards with a reward.</span></div>`;
+    body = `<div class="rbline"><span class="rbicons">${extraOf('ruin-back') ? `<span class="tokback">${pictureSvg(extraOf('ruin-back')!, 64, 64)}</span>` : '<span class="ipic ruin">?</span>'}</span><span>Face down. Unknown until the next Day, or until a hero enters: either an altar or guards with a reward.</span></div>`;
   } else if (token.kind === 'altar') {
     body = `<div class="rbline"><span class="rbicons">${crystalSvg(token.color, 14).repeat(3)}</span><span>Altar: pay 3 ${token.color} mana here…</span></div>`
       + `<div class="rbline"><span class="rbicons">${iconSvg('fame', 16)}</span><span>…and gain 7 Fame.</span></div>`;
@@ -1343,8 +1354,22 @@ const dice = (s: GameState): string =>
 const mana = (rec: Record<string, number>, term: string, key: string, size = 16): string =>
   Object.entries(rec).filter(([, n]) => n > 0).map(([c, n]) => `<span class="mana" data-kw="${c === 'gold' || c === 'black' ? c : term}"${watch(`${key}-${c}`, n, 'pop')}>${crystalSvg(c, size)}${size > 16 ? `<b>${n}</b>` : `×${n}`}</span>`).join(' ') || '<span class="dim">none</span>';
 
-const unitMini = (id: string, key: string, unit?: Player['units'][number]): string =>
-  unitFace(id, { cls: 'mini', unit, attrs: `data-key="${key}"${unit ? ` data-state="${unit.spent}-${unit.wounds}"` : ''} ${tip(unitFace(id, { cls: 'big', terms: true, unit }) + unitNotes(id, unit))}` });
+/**
+ * The hero's command tokens. Where the set paints the hero's Shield, each is a small Shield (G66): lit for each Unit
+ * held, dim for each one still free, so how many Units the hero can still take can be counted at a glance.
+ */
+const commandChip = (p: Player, attrs: string): string => {
+  const tokens = commandTokens(p) + (p.skills.some((k) => k.id === 'norowas-bonds-of-loyalty') ? 1 : 0);
+  if (!extraOf(`shield-${p.hero}`)) return chip('unit', `${p.units.length}/${tokens}`, 'command', 'more', attrs);
+  const mark = inlineSvg(shieldMark(heroColor(p.hero, p.id), 10, p.hero), 17, 28);
+  const free = Math.max(0, tokens - p.units.length);
+  const shields = Array.from({ length: Math.max(tokens, p.units.length) }, (_, i) => `<span class="cmd${i < p.units.length ? ' held' : ''}">${mark}</span>`).join('');
+  return `<span class="chip more cmdchip" data-kw="command"${attrs} aria-label="${p.units.length} Units, ${free} free command token${free === 1 ? '' : 's'}">${shields}<b>${p.units.length}/${tokens}</b></span>`;
+};
+const unitMini = (id: string, key: string, unit?: Player['units'][number], owner?: Player): string => {
+  const who = owner ? { hero: owner.hero, color: heroColor(owner.hero, owner.id) } : undefined;
+  return unitFace(id, { cls: 'mini', unit, owner: who, attrs: `data-key="${key}"${unit ? ` data-state="${unit.spent}-${unit.wounds}"` : ''} ${tip(unitFace(id, { cls: 'big', terms: true, unit, owner: who }) + unitNotes(id, unit))}` });
+};
 /**
  * An Advanced Action or Spell offer. At the end of each Round its oldest card (the first) leaves and a new one is
  * turned up at the end of the row, so the leaving card is marked, and a line under the row says so. Not in the
@@ -1425,7 +1450,7 @@ export function heroOrder(s: GameState): { id: number; place: string; about: str
  * `place`: where the hero plays this Round.
  */
 function playerBox(s: GameState, p: Player, current: boolean, own = false, place?: { place: string; about: string }): string {
-  const units = p.units.map((u, i) => unitMini(u.id, `unit-${p.id}-${i}-${u.id}`, u)).join('');
+  const units = p.units.map((u, i) => unitMini(u.id, `unit-${p.id}-${i}-${u.id}`, u, p)).join('');
   const w = (name: string, value: number, flag = '') => watch(`p${p.id}-${name}`, value, flag);
   const record = lastTurn[p.id];
   // Master of Chaos shows where its marker stands and where it goes next.
@@ -1467,8 +1492,8 @@ function playerBox(s: GameState, p: Player, current: boolean, own = false, place
   const shut = folded.has(`hero-${p.id}`) && !tutorial;
   return `<div class="player${current ? ' cur' : ''}${shut ? ' pclosed' : ''}" data-key="player-${p.id}" style="--hero:${heroColor(p.hero, p.id)}">${now ? `<span class="nowtag">${now}</span>` : ''}<div class="phead"><span data-key="portrait-${p.id}" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, heroColor(p.hero, p.id), 46)}</span>
     <div class="pname"><button class="pfold" data-pfold="${p.id}" aria-expanded="${!shut}" title="${shut ? 'Open' : 'Fold'} ${esc(p.name)}">${shut ? '▸' : '▾'}</button>${place ? `<span class="chip order" data-key="order-${p.id}" data-state="${esc(place.place)}" ${tip(`<b class="ttitle">${esc(cap(place.place))}</b>${line(kw(place.about))}`)}>${esc(place.place)}</span> ` : ''}<b class="hname" style="--hero:${heroColor(p.hero, p.id)}">${esc(p.name)}</b> <span class="dim">${whoPlays(p)}</span>${tactic ? `<span class="chip tac" data-key="tac-${p.id}" data-state="${tactic.number}" ${tip(`${tacticPicture(tactic.name) ? bandSvg(tacticPicture(tactic.name)!, 480 / 272, 0.5) : ''}<b class="ttitle">Tactic ${tactic.number}: ${esc(tactic.name)}</b>${line(kw(tactic.effect))}`)}>${tactic.number} ${esc(tactic.name)}</span>` : ''}
-    <div class="bar">${chip('fame', `${p.fame}${nextLevelAt(p) === null ? '' : `/${nextLevelAt(p)}`}`, '', '', `${w('fame', p.fame)} ${tip(levelTip(p))}`)}${chip('level', `Lv ${p.level}`, '', '', `${w('level', p.level)} ${tip(levelTip(p))}`)}${chip('reputation', `${p.reputation > 0 ? '+' : ''}${p.reputation}`, '', 'more repchip', `${w('rep', p.reputation)} ${tip(reputationTip(p))}`)}${chip('block', `${p.armor}`, 'armor', 'more', w('armor', p.armor))}${pileChips(p, own, w)}${wounds ? chip('wound', `${wounds}`, 'wound', 'bad more', w('wounds', wounds, 'bad')) : ''}${chip('unit', `${p.units.length}/${commandTokens(p) + (p.skills.some((k) => k.id === 'norowas-bonds-of-loyalty') ? 1 : 0)}`, 'command', 'more', w('units', p.units.length))}</div></div>
-    <button class="rp" data-replay="${p.id}" ${record && !replay ? '' : 'disabled'} title="${record ? `Watch ${esc(p.name)}'s last turn again` : 'No finished turn to replay yet'}">▶ Replay</button></div>
+    <div class="bar">${chip('fame', `${p.fame}${nextLevelAt(p) === null ? '' : `/${nextLevelAt(p)}`}`, '', '', `${w('fame', p.fame)} ${tip(levelTip(p))}`)}${chip('level', `Lv ${p.level}`, '', '', `${w('level', p.level)} ${tip(levelTip(p))}`)}${chip('reputation', `${p.reputation > 0 ? '+' : ''}${p.reputation}`, '', 'more repchip', `${w('rep', p.reputation)} ${tip(reputationTip(p))}`)}${chip('block', `${p.armor}`, 'armor', 'more', w('armor', p.armor))}${pileChips(p, own, w)}${wounds ? chip('wound', `${wounds}`, 'wound', 'bad more', w('wounds', wounds, 'bad')) : ''}${commandChip(p, w('units', p.units.length))}</div></div>
+    <button class="rp" data-replay="${p.id}" ${record && !replay ? '' : 'disabled'} title="${record ? `Watch ${esc(p.name)}'s last turn again` : turnsLost.has(p.id) ? `${esc(p.name)}'s last turn was too large to keep with the saved game, so it cannot be replayed. Their next turn can.` : 'No finished turn to replay yet'}">▶ Replay${!record && turnsLost.has(p.id) ? '<span class="rplost"> · not kept</span>' : ''}</button></div>
     ${Object.values(p.crystals).some((n) => n > 0) ? `<div class="bar"><span class="lbl" style="margin-left:0" data-kw="crystal">Crystals</span> ${mana(p.crystals, 'crystal', `c${p.id}`)}</div>` : ''}${skills ? `<div class="bar">${skills}</div>` : ''}${lasting ? `<div class="bar">${lasting}</div>` : ''}${units ? `<div class="minis">${units}</div>` : ''}</div>`;
 }
 
@@ -2433,9 +2458,32 @@ function seatViewer(): void {
 }
 
 /** What the session asks of the screen. */
+/**
+ * An online game comes back from its record, the lines played since it began: the turns to replay are found again by
+ * playing those lines once more from the start (G64), so Replay works after a reload, a rejoin or a resume.
+ */
+function rebuildTurns(session: Session, g: Game): void {
+  if (!session.log.length) return;
+  try {
+    const again = freshGame(session.info);
+    for (const lineText of session.log) {
+      const entry = resolve(again, lineText);
+      if (!entry) return;
+      if (entry.type === 'undo') { again.undo(); if (recording?.steps.length) recording.steps.pop(); continue; }
+      const before = again.state;
+      const pid = currentPlayerId(before);
+      again.act(entry);
+      if (pid !== null && pid !== undefined) remember(before, entry, again.state, pid, describeFor(entry, before), 'handIndex' in entry ? before.players[pid].hand[entry.handIndex] : undefined);
+    }
+    // Only what led to the game as it stands is kept.
+    if (canon(again.state) !== canon(g.state)) { recording = null; lastTurn = {}; }
+  } catch { recording = null; lastTurn = {}; }
+}
+
 const hooks: Hooks = {
   load(g: Game) {
     show(g);
+    if (online) rebuildTurns(online, g);
     const st = g.state;
     if (st.round === 1 && st.phase === 'tactics' && st.players.length > 1 && st.players.every((x) => x.tactic === null)) log.push(`Drawn by lot, the order to choose tactics: ${st.tacticsQueue.map((id) => st.players[id].name).join(', then ')}`);
     seatViewer();

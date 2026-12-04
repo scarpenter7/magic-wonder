@@ -1,8 +1,8 @@
 import type { Effect } from '../engine/types';
 import { CARDS, ENEMY, SKILL, UNIT, UNITS, UNIT_ABILITIES, type PlayerUnit } from '../engine';
-import { crystalSvg, effectIcon, enemyToken, iconSvg } from './art';
+import { crystalSvg, effectIcon, enemyToken, iconSvg, inlineSvg, shieldMark } from './art';
 import { cardArt, unitArt } from './cardart';
-import { bandSvg, pictureSvg, skillPicture, wholeOf, wholeSvg } from './painted';
+import { bandSvg, extraOf, pictureSvg, skillPicture, wholeOf, wholeSvg } from './painted';
 import { GROUP_INFO, kw } from './glossary';
 import { bannerText, cap, effectText, esc } from './text';
 
@@ -53,7 +53,11 @@ export function cardFace(id: string, o: FaceOptions = {}): string {
 const SITE_NAME: Record<string, string> = { village: 'Village', monastery: 'Monastery', keep: 'Keep', mageTower: 'Mage tower', city: 'City' };
 
 /** A Unit card: picture with cost, level and Armor, then one line per ability. */
-export function unitFace(id: string, o: FaceOptions & { unit?: PlayerUnit } = {}): string {
+/**
+ * A Unit's card. A spent Unit of a hero whose set paints that hero's Shield carries the Shield over the middle of its
+ * card, standing for the command token (G66), in place of the "Spent" flag.
+ */
+export function unitFace(id: string, o: FaceOptions & { unit?: PlayerUnit; owner?: { hero: string; color: string } } = {}): string {
   const def = UNIT[id];
   const text = UNITS.find((u) => u.id === id)!.abilities;
   const say = o.terms ? kw : esc;
@@ -64,10 +68,11 @@ export function unitFace(id: string, o: FaceOptions & { unit?: PlayerUnit } = {}
   }).join('');
   const sites = def.recruitAt.map((s) => `<svg class="art" width="15" height="15" viewBox="-24 -24 48 48"><use href="#s-${s}" x="-24" y="-24" width="48" height="48"/></svg>`).join('');
   const u = o.unit;
-  const state = u ? `${u.wounds ? `<span class="flag hurt">Wounded${u.wounds > 1 ? ' ×2' : ''}</span>` : ''}${u.spent ? '<span class="flag">Spent</span>' : ''}${u.banner ? '<span class="flag">⚑ Banner</span>' : ''}${u.bonded ? '<span class="flag">Bonds</span>' : ''}` : '';
+  const shield = u?.spent && o.owner && extraOf(`shield-${o.owner.hero}`) ? `<span class="spentshield" data-kw="command">${inlineSvg(shieldMark(o.owner.color, 10, o.owner.hero), 64, 28)}</span>` : '';
+  const state = u ? `${u.wounds ? `<span class="flag hurt">Wounded${u.wounds > 1 ? ' ×2' : ''}</span>` : ''}${u.spent && !shield ? '<span class="flag">Spent</span>' : ''}${u.banner ? '<span class="flag">⚑ Banner</span>' : ''}${u.bonded ? '<span class="flag">Bonds</span>' : ''}` : '';
   const resist = def.resistances.length ? ` · resists ${def.resistances.join(', ')}` : '';
-  return `<div class="face ucard ${def.elite ? 'elite' : 'regular'}${u?.spent ? ' spent' : ''}${u?.wounds ? ' hurt' : ''} ${o.cls ?? ''}" ${o.attrs ?? ''}>
-    <div class="cart">${unitArt(id)}<span class="badge cost">${def.cost}</span><span class="badge lvl">${ROMAN[def.level]}</span><span class="badge arm">${iconSvg('block', 22, '#dfe6ee')}<i>${def.armor}</i></span><span class="sites">${sites}</span>${state}</div>
+  return `<div class="face ucard ${def.elite ? 'elite' : 'regular'}${u?.spent ? ' spent' : ''}${shield ? ' shielded' : ''}${u?.wounds ? ' hurt' : ''} ${o.cls ?? ''}" ${o.attrs ?? ''}>
+    <div class="cart">${unitArt(id)}<span class="badge cost">${def.cost}</span><span class="badge lvl">${ROMAN[def.level]}</span><span class="badge arm">${iconSvg('block', 22, '#dfe6ee')}<i>${def.armor}</i></span><span class="sites">${sites}</span>${state}</div>${shield}
     <div class="cname">${esc(def.name)}</div><div class="cfx">${abilities}</div>
     <div class="ctype">${def.elite ? 'Elite' : 'Regular'} Unit${o.cls?.includes('big') ? esc(resist) : ''}</div></div>`;
 }
