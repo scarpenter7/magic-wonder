@@ -1,5 +1,5 @@
 import { AiHero } from '../ai/ai';
-import { animationsOn, announce, canAnimate, capture, celebrate, play, setAnimations } from './animate';
+import { animationsOffBySystem, animationsOn, announce, canAnimate, capture, celebrate, play, setAnimations } from './animate';
 import { tableCards } from './cardmotion';
 import { artDefs, crystalSvg, dieSvg, effectIcon, enemyToken, hexArt, iconSvg, manaColor, shieldMark, siteArt } from './art';
 import { cardFace, enemyCard, skillTip, unitFace, unitNotes } from './cards';
@@ -1257,6 +1257,17 @@ const drawnPile = (kind: Pile): string => `<svg class="pileicon" viewBox="0 0 16
 
 /** Three buttons beside the hand: what is left to draw, what has been discarded, and everything the hero owns. */
 /**
+ * The Animations button. When they are off only because the computer asks for reduced motion (on Windows, Animation
+ * effects turned off), it says so, and a click turns them on for this game anyway (G46).
+ */
+function animButton(): string {
+  const title = animationsOffBySystem()
+    ? 'Animations are off because this computer asks apps to reduce motion (on Windows: Settings, Accessibility, Visual effects, Animation effects). Click to turn them on for this game anyway.'
+    : 'Turn the animations on or off';
+  return `<button id="anim" title="${title}">Animations: ${animationsOn() ? 'on' : animationsOffBySystem() ? 'off (system)' : 'off'}</button>`;
+}
+
+/**
  * The cards the hero whose turn it is has played this turn, lying on the table at the foot of the map until the turn
  * ends (G41). Which of them went sideways is known from the turn being recorded.
  */
@@ -1786,7 +1797,7 @@ function draw(): void {
   const steps = replay ? replay.rec.steps.slice(0, replay.k).map((x) => x.text).reverse() : log.slice(-40).reverse();
 
   app().innerHTML = `<div class="layout${replay ? ' replaying' : ''}">
-    <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${extraOf(`time-${s.time}`) ? `<span class="chip ${s.time} painted" data-kw="${s.time}">${pictureSvg(extraOf(`time-${s.time}`)!, 20)}${s.time === 'day' ? 'Day' : 'Night'}</span>` : chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}${chip('map', `${s.tileStack.length} tiles left`, 'explore', '', watch('tiles', s.tileStack.length))}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn">${heroPortrait(p.hero, heroColor(p.hero, p.id), 26)} ${prompt}</span><button class="scorebtn" data-guide-open title="How to win: the score so far, what every point comes from, and what wins games">${scoreMark()}Score</button><button class="encbtn" data-enc-open="" title="Encyclopedia: every monster, site, Unit, card and Skill, to search and read (E)">📖 Encyclopedia</button>${visualsMenu()}${textMenu()}<button id="anim" title="Turn the animations on or off">Animations: ${animationsOn() ? 'on' : 'off'}</button><button id="reload" title="Reload the page, for instance to get a newer version. The game carries on from where it is.">⟳ Reload</button>${online ? '' : `<button id="menu" title="${tutorial ? 'Leave the tutorial for the first screen.' : 'Back to the first screen. This game is kept, and can be continued from there.'}">Menu</button>`}</div>
+    <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${extraOf(`time-${s.time}`) ? `<span class="chip ${s.time} painted" data-kw="${s.time}">${pictureSvg(extraOf(`time-${s.time}`)!, 20)}${s.time === 'day' ? 'Day' : 'Night'}</span>` : chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}${chip('map', `${s.tileStack.length} tiles left`, 'explore', '', watch('tiles', s.tileStack.length))}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn">${heroPortrait(p.hero, heroColor(p.hero, p.id), 26)} ${prompt}</span><button class="scorebtn" data-guide-open title="How to win: the score so far, what every point comes from, and what wins games">${scoreMark()}Score</button><button class="encbtn" data-enc-open="" title="Encyclopedia: every monster, site, Unit, card and Skill, to search and read (E)">📖 Encyclopedia</button>${visualsMenu()}${textMenu()}${animButton()}<button id="reload" title="Reload the page, for instance to get a newer version. The game carries on from where it is.">⟳ Reload</button>${online ? '' : `<button id="menu" title="${tutorial ? 'Leave the tutorial for the first screen.' : 'Back to the first screen. This game is kept, and can be continued from there.'}">Menu</button>`}</div>
     <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}${replay || s.phase !== 'turns' ? '' : inPlay(p)}<div class="mapctl"><button data-turn="-1" title="Turn the map left by one side (double-click: back to the usual view)" aria-label="Turn the map left">⟲</button><button data-turn="1" title="Turn the map right by one side (double-click: back to the usual view)" aria-label="Turn the map right">⟳</button>${mapTurn ? `<button data-turn="0" class="turnback" title="Turn the map back to the usual view">${mapTurn <= 3 ? mapTurn * 60 : (mapTurn - 6) * 60}° ✕</button>` : ''}<button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, legal)}${step ? coach() : ''}${shown && !replay ? pileView(shown) : (pileOpen = null, '')}${preparing && prepActs.length ? prepView(p, prepActs, legal) : ''}</div>
     <div class="tray${s.time === 'night' ? ' night' : ''}">${tray}</div>${grips()}
     <div class="side">

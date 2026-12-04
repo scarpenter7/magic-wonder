@@ -210,6 +210,84 @@ describe('UI', () => {
     expect(replayOf(1).disabled).toBe(false);
   });
 
+  it('animates a card played, the In play strip and a walk in both sets (G46)', async () => {
+    const asked: Keyframe[][] = [];
+    (Element.prototype as any).animate = function (frames: Keyframe[]) { asked.push(frames); return {}; };
+    const realRect = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = () => ({ left: 10, top: 10, right: 110, bottom: 50, width: 100, height: 40, x: 10, y: 10, toJSON: () => ({}) });
+    try {
+      const ui = await import('../src/ui/main');
+      const { setTheme } = await import('../src/ui/theme');
+      for (const set of ['drawn', 'midjourney'] as const) {
+        setTheme(set);
+        ui.startGame([
+          { name: 'Sam', hero: 'Tovak', controller: 'human' },
+          { name: 'Bot', hero: 'Arythea', controller: 'ai' },
+        ], 4, 2);
+        // The Midjourney set offers the tactics as pictures.
+        for (let i = 0; i < 40 && !document.querySelector('.hand .card:not(.dead) .sidetab'); i++) {
+          const tactic = document.querySelector<HTMLElement>('.tacticpick')
+            ?? [...document.querySelectorAll<HTMLElement>('[data-act]')].find((b) => b.textContent!.startsWith('Tactic'));
+          if (tactic) tactic.click();
+          else vi.advanceTimersByTime(400);
+        }
+        expect(document.body.dataset.theme, set).toBe(set);
+        asked.length = 0;
+        document.getElementById('fx')?.replaceChildren();
+        // A card played sideways flies out of the hand, held up, and lies sideways in the In play strip.
+        for (let i = 0; i < 3; i++) {
+          document.querySelector<HTMLElement>('.hand .card:not(.dead) .sidetab')!.click();
+          [...document.querySelectorAll<HTMLElement>('.sidemenu button')].find((b) => b.textContent!.includes('Move'))!.click();
+        }
+        expect(document.querySelector('#fx .flycard.played .face'), set).not.toBeNull();
+        expect(document.querySelectorAll('.tablecards .tcard.side').length, set).toBe(3);
+        expect(document.querySelector('.tcard .tpos .face'), set).not.toBeNull();
+        // The hero bounds to the next space.
+        asked.length = 0;
+        document.querySelector<SVGElement>('[data-move]')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        expect(asked.some((f) => f.length === 8 && String(f[f.length - 1].transform).startsWith('translate(0.0px, 0.0px)')), set).toBe(true);
+        expect(document.querySelector('#fx .grain'), set).not.toBeNull();
+      }
+    } finally {
+      delete (Element.prototype as any).animate;
+      Element.prototype.getBoundingClientRect = realRect;
+      (await import('../src/ui/theme')).setTheme('drawn');
+    }
+  });
+
+  it('starts with animations off when the computer asks for reduced motion, says so, and lets the player turn them on (G46)', async () => {
+    const asked: Keyframe[][] = [];
+    (Element.prototype as any).animate = function (frames: Keyframe[]) { asked.push(frames); return {}; };
+    const realMatch = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ matches: q.includes('reduce'), media: q, addEventListener() {}, removeEventListener() {} })) as any;
+    localStorage.removeItem('mw-animations');
+    try {
+      const anim = await import('../src/ui/animate');
+      expect(anim.animationsOn()).toBe(false);
+      expect(anim.animationsOffBySystem()).toBe(true);
+      const ui = await import('../src/ui/main');
+      ui.startGame([
+        { name: 'Sam', hero: 'Tovak', controller: 'human' },
+        { name: 'Bot', hero: 'Arythea', controller: 'ai' },
+      ], 4, 2);
+      const button = () => document.getElementById('anim')!;
+      expect(button().textContent).toBe('Animations: off (system)');
+      expect(button().title).toContain('reduce motion');
+      expect(document.body.classList.contains('still')).toBe(true);
+      // The player's choice wins over the computer's.
+      button().click();
+      expect(button().textContent).toBe('Animations: on');
+      expect(anim.canAnimate()).toBe(true);
+      expect(document.body.classList.contains('still')).toBe(false);
+      button().click();
+      expect(button().textContent).toBe('Animations: off');
+    } finally {
+      window.matchMedia = realMatch;
+      localStorage.removeItem('mw-animations');
+      delete (Element.prototype as any).animate;
+    }
+  });
+
   it('animates the step from one screen to the next', async () => {
     // jsdom has no animation engine; a stand-in lets the motion code run and shows what it asked for.
     const asked: Keyframe[][] = [];

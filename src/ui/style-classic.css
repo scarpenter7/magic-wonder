@@ -301,6 +301,6 @@ button.pilebtn.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var
 @keyframes deal { from { opacity: 0; transform: translateY(-26px) rotate(-6deg) scale(.85); } }
 .inspect.opening { animation: slidein .2s cubic-bezier(.2,.8,.3,1); }
 @keyframes slidein { from { opacity: 0; transform: translateX(16px); } }
-@media (prefers-reduced-motion: reduce) { .pileview.opening, .pileview.opening .pilecards .card, .inspect.opening { animation: none; } }
+body.still .pileview.opening, body.still .pileview.opening .pilecards .card, body.still .inspect.opening { animation: none; }
 
 .cicon { display: none; }
