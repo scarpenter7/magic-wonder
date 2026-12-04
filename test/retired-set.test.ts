@@ -9,7 +9,7 @@ describe('the retired Wesnoth set', () => {
     vi.resetModules();
     const { theme, THEMES } = await import('../src/ui/theme');
     expect(theme().id).toBe('midjourney');
-    expect(THEMES.map((t) => t.id)).toEqual(['drawn', 'midjourney']);
+    expect(THEMES.map((t) => t.id)).toEqual(['midjourney', 'drawn']);
     localStorage.removeItem('mw-visuals');
   });
 

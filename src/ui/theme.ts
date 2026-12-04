@@ -16,11 +16,13 @@ export interface Theme {
   css: 'classic' | 'storybook';
 }
 
-/** The hand-drawn look comes first and is what a new player sees; every set of painted art is one more theme. */
+/** The look a new player sees (G63): the Midjourney set, when the build carries it. */
+export const DEFAULT_THEME = 'midjourney';
+/** The default comes first and is what a new player sees; the hand-drawn look and every other set of painted art follow. */
 export const THEMES: Theme[] = [
-  { id: 'drawn', name: 'Hand-drawn (original)', set: null, layout: 'pointy', css: 'classic' },
   ...Object.entries(SETS).map(([id, set]): Theme => ({ id, name: set.name, set: id, layout: 'flat', css: 'storybook' })),
-];
+  { id: 'drawn', name: 'Hand-drawn (original)', set: null, layout: 'pointy', css: 'classic' } as Theme,
+].sort((a, b) => Number(b.id === DEFAULT_THEME) - Number(a.id === DEFAULT_THEME));
 
 /**
  * Sets that were retired, and the one a player who chose them now sees: the paintings from The Battle for Wesnoth

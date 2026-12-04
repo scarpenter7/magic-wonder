@@ -218,13 +218,15 @@ describe('UI', () => {
     const realRect = Element.prototype.getBoundingClientRect;
     Element.prototype.getBoundingClientRect = () => ({ left: 10, top: 10, right: 110, bottom: 50, width: 100, height: 40, x: 10, y: 10, toJSON: () => ({}) });
     try {
+      // The drawn look, whose figure walks on legs (no longer the default, G63).
       const ui = await import('../src/ui/main');
+      (await import('../src/ui/theme')).setTheme('drawn');
       ui.startGame([
         { name: 'Sam', hero: 'Tovak', controller: 'human' },
         { name: 'Bot', hero: 'Arythea', controller: 'ai' },
       ], 4, 2);
       for (let i = 0; i < 40 && !document.querySelector('.hand .card:not(.dead)'); i++) {
-        const tactic = [...document.querySelectorAll<HTMLElement>('[data-act]')].find((b) => b.textContent!.startsWith('Tactic'));
+        const tactic = [...document.querySelectorAll<HTMLElement>('[data-act]')].find((b) => b.textContent!.startsWith('Tactic') || b.classList.contains('tacticpick'));
         if (tactic) tactic.click();
         else vi.advanceTimersByTime(400);
       }
@@ -271,9 +273,11 @@ describe('UI', () => {
     const { THEMES, theme, setTheme } = await import('../src/ui/theme');
     // Two looks: the drawn one and the Midjourney set built from the pictures in art/midjourney (the Wesnoth
     // paintings were retired, G13).
-    expect(THEMES.map((t) => [t.id, t.layout, t.css])).toEqual([['drawn', 'pointy', 'classic'], ['midjourney', 'flat', 'storybook']]);
-    // With nothing chosen before, the hand-drawn look is the one in use.
+    expect(THEMES.map((t) => [t.id, t.layout, t.css])).toEqual([['midjourney', 'flat', 'storybook'], ['drawn', 'pointy', 'classic']]);
+    // A choice of the hand-drawn look sticks.
+    setTheme('drawn');
     expect(theme().id).toBe('drawn');
+    expect(localStorage.getItem('mw-visuals')).toBe('drawn');
     // A player who had chosen the retired Wesnoth set is shown the Midjourney one, without an error.
     setTheme('wesnoth');
     expect(theme().id).toBe('midjourney');
@@ -302,7 +306,7 @@ describe('UI', () => {
     const choose = (id: string) => { menu().value = id; menu().dispatchEvent(new Event('change')); };
 
     expect(menu().value).toBe('midjourney');
-    expect([...menu().options].map((o) => o.textContent)).toEqual(['Visuals: Hand-drawn (original)', 'Visuals: Midjourney']);
+    expect([...menu().options].map((o) => o.textContent)).toEqual(['Visuals: Midjourney (default)', 'Visuals: Hand-drawn (original)']);
     // Sites and mountain peaks are pictures; every other terrain is told by its painted ground.
     expect(painted('.mapwrap')).toBeGreaterThanOrEqual(8);
     expect(document.querySelectorAll('#app .mapwrap [fill^="url(#gp-"]').length).toBeGreaterThanOrEqual(7);

@@ -92,3 +92,22 @@ describe('Save in the game', () => {
     expect(document.querySelector('.savepanel')).toBeNull();
   });
 });
+
+describe('G63: the Midjourney set is the default look', () => {
+  beforeEach(() => { vi.resetModules(); localStorage.clear(); document.body.innerHTML = '<div id="app"></div>'; });
+
+  it('opens in Midjourney in a fresh browser, and a choice of Hand-drawn sticks across reloads', async () => {
+    let t = await import('../src/ui/theme');
+    expect(t.theme().id).toBe('midjourney');
+    expect(t.THEMES[0].id).toBe('midjourney');
+    t.setTheme('drawn');
+    vi.resetModules();
+    t = await import('../src/ui/theme');
+    expect(t.theme().id).toBe('drawn');
+    // A choice that no longer exists falls back to the default.
+    localStorage.setItem('mw-visuals', 'gone');
+    vi.resetModules();
+    t = await import('../src/ui/theme');
+    expect(t.theme().id).toBe('midjourney');
+  });
+});

@@ -7,7 +7,7 @@ import { heroPiece, heroPortrait, heroStanding } from './figures';
 import { CITY_INFO, GROUP_INFO, GROUP_NAME, REPUTATION_WORDS, SITE_INFO, TERRAIN_INFO, kw } from './glossary';
 import { GuardWords, rewardWords, ruinWords } from './ruins';
 import { bandSvg, coverSvg, wholeOf, wholeSvg, extraOf, fitted, fogPatch, groundRank, growthArt, pictureSvg, seamless, siteFillsSpace, skillPicture, softGround, tacticPicture } from './painted';
-import { THEMES, applyTheme, heroColor, heroColors, setTheme, theme } from './theme';
+import { DEFAULT_THEME, THEMES, applyTheme, heroColor, heroColors, setTheme, theme } from './theme';
 import { TUTORIAL, tutorialGame } from './tutorial';
 import { guideSource } from './guide';
 import { ELEMENT, actionText, cap, effectText, esc, opText, payText } from './text';
@@ -2252,7 +2252,7 @@ const credit = (): string => (theme().set
 const saveButton = (): string => `<span class="savewrap"><button id="savegame" aria-expanded="${saveMenu}" title="Save this game. It also saves itself after every move: continue it from Menu, on this or any other device.">💾 Save</button>${saveMenu
   ? `<span class="savepanel" data-savepanel><b>✓ Saved</b><span>This game saves itself after every move. Continue it later from Menu, here or on another device.</span><button id="savefile">Save to a file…</button></span>` : ''}</span>`;
 const visualsMenu = (): string =>
-  `<select class="visuals" title="Change how the game looks">${THEMES.map((t) => `<option value="${t.id}"${t.id === theme().id ? ' selected' : ''}>Visuals: ${esc(t.name)}</option>`).join('')}</select>`;
+  `<select class="visuals" title="Change how the game looks">${THEMES.map((t) => `<option value="${t.id}"${t.id === theme().id ? ' selected' : ''}>Visuals: ${esc(t.name)}${t.id === DEFAULT_THEME ? ' (default)' : ''}</option>`).join('')}</select>`;
 
 function wireVisuals(): void {
   document.querySelectorAll<HTMLSelectElement>('select.visuals').forEach((el) => (el.onchange = () => {

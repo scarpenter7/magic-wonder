@@ -44,6 +44,7 @@ describe('the first screen', () => {
   });
 
   it('G35: the buttons and the two menus stand in rows of their own, with gaps', async () => {
+    localStorage.setItem('mw-visuals', 'drawn');
     await import('../src/ui/main');
     const btns = document.querySelector('.setup .setupbtns')!;
     expect([...btns.children].map((b) => b.textContent!.trim())).toEqual(['Start game', 'Play the tutorial', 'Import a save file', '★ How to win', '📖 Encyclopedia']);
