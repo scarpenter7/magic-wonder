@@ -1,0 +1,128 @@
+/**
+ * Cards keep one size (G75); effects that do not fit end in "…" on the card, and pointing at such a card opens its
+ * whole text over it, growing upward from the text box over the picture (G80): basic effect, divider and emblems,
+ * strong effect, on the card's own parchment and washes, with no picture. In hand, either part of that text plays
+ * its half, as the card's own halves do.
+ */
+
+/** Cuts the effects of every card under `root` that holds more than it shows, line by line, each ending in "…". */
+export function cutCards(root: ParentNode): void {
+  root.querySelectorAll<HTMLElement>('.face:not(.mini) .cfx').forEach((box) => {
+    const face = box.closest<HTMLElement>('.face')!;
+    const fx = [...box.querySelectorAll<HTMLElement>(':scope > .fx')];
+    fx.forEach((el) => { el.classList.remove('cut'); el.style.removeProperty('-webkit-line-clamp'); });
+    face.classList.remove('textcut');
+    if (!fx.length || !box.clientHeight) return;
+    const need = Math.max(0, ...[...box.children].map((c) => (c as HTMLElement).offsetTop + (c as HTMLElement).offsetHeight));
+    if (need <= box.clientHeight + 2) return;
+    // Lines each effect needs, and lines there is room for once the dividers and emblems have theirs.
+    const lh = (el: HTMLElement) => parseFloat(getComputedStyle(el).lineHeight) || 1.25 * (parseFloat(getComputedStyle(el).fontSize) || 12);
+    const lines = fx.map((el) => Math.max(1, Math.round(el.offsetHeight / lh(el))));
+    const over = need - box.clientHeight;
+    let spare = fx.map((el, i) => lines[i] * lh(el)).reduce((a, b) => a + b, 0) - over;
+    const keep = [...lines];
+    // Take a line from the longest effect until all fit, never leaving one with less than a line.
+    for (let guard = 0; guard < 200; guard++) {
+      const used = fx.reduce((sum, el, i) => sum + keep[i] * lh(el), 0);
+      if (used <= spare + 1) break;
+      let at = -1;
+      keep.forEach((n, i) => { if (n > 1 && (at < 0 || n > keep[at])) at = i; });
+      if (at < 0) break;
+      keep[at]--;
+    }
+    spare = 0;
+    fx.forEach((el, i) => { if (keep[i] < lines[i]) { el.classList.add('cut'); el.style.setProperty('-webkit-line-clamp', String(keep[i])); } });
+    face.classList.add('textcut');
+  });
+}
+
+/**
+ * The whole text of a cut card, over it: its effects box again, uncut. A card in a tip holds it itself; anywhere else
+ * it is laid over the page at the card's place and scale, so that a scrolling row of cards does not clip it.
+ */
+function fullText(face: HTMLElement, inside: boolean): HTMLElement | null {
+  const box = face.querySelector<HTMLElement>(':scope .cfx');
+  if (!box) return null;
+  const copy = box.cloneNode(true) as HTMLElement;
+  copy.querySelectorAll<HTMLElement>('.fx').forEach((el) => { el.classList.remove('cut'); el.style.removeProperty('-webkit-line-clamp'); });
+  copy.classList.add('cfxfull');
+  let holder: HTMLElement;
+  if (inside) {
+    holder = document.createElement('div');
+    holder.className = 'fulltext';
+    holder.style.bottom = `${face.clientHeight - (box.offsetTop + box.offsetHeight)}px`;
+  } else {
+    // A bare copy of the card's own element keeps its kind, colour and texture; the stylesheet strips its frame.
+    holder = face.cloneNode(false) as HTMLElement;
+    for (const name of [...holder.getAttributeNames()]) if (name !== 'class') holder.removeAttribute(name);
+    holder.classList.remove('showfull', 'textcut', 'sel', 'menu', 'latest', 'dead');
+    holder.classList.add('fullface');
+    const card = face.getBoundingClientRect();
+    const at = box.getBoundingClientRect();
+    const z = card.width / (face.offsetWidth || card.width) || 1;
+    holder.style.zoom = String(z);
+    holder.style.width = `${face.offsetWidth}px`;
+    holder.style.left = `${card.left / z}px`;
+    holder.style.top = `${at.bottom / z}px`;
+  }
+  holder.setAttribute('aria-hidden', 'true');
+  holder.appendChild(copy);
+  // In hand, each part plays its half: the hints of the card's halves show on it, and a click is the half's click.
+  const halves = face.matches('.hand .card.halves') ? [...face.querySelectorAll<HTMLElement>(':scope > .zone')] : [];
+  if (halves.length) {
+    const rule = copy.querySelector<HTMLElement>('.rule:not(.top)');
+    const part = (zone: HTMLElement) => {
+      const el = document.createElement('div');
+      el.className = `fullhalf ${zone.classList.contains('strong') ? 'strong' : 'basic'}${zone.classList.contains('none') ? ' none' : ''}`;
+      el.innerHTML = zone.innerHTML;
+      el.addEventListener('click', (e) => { e.stopPropagation(); zone.click(); });
+      return el;
+    };
+    holder.classList.add('playable');
+    holder.append(...halves.map(part));
+    // The halves meet at the divider, wherever it lies in the whole text.
+    requestAnimationFrame(() => {
+      const at = rule ? rule.offsetTop + rule.offsetHeight / 2 + copy.offsetTop : holder.clientHeight / 2;
+      holder.style.setProperty('--split', `${at}px`);
+    });
+  }
+  return holder;
+}
+
+/** The whole text laid over the page for a card, if open. */
+const opened = new WeakMap<HTMLElement, HTMLElement>();
+
+/** Opens the whole text over a cut card while it is pointed at, and keeps it open across a redraw if still pointed at. */
+export function wireCutCards(root: ParentNode): void {
+  // Texts left over the page by cards that a redraw has replaced go.
+  document.querySelectorAll<HTMLElement>('body > .fullface').forEach((el) => { if (!el.dataset.owner || !document.querySelector(`[data-cutid="${el.dataset.owner}"]`)) el.remove(); });
+  root.querySelectorAll<HTMLElement>('.face.textcut:not(.mini)').forEach((face) => {
+    if (face.dataset.cutwired) return;
+    face.dataset.cutwired = '1';
+    const inside = !!face.closest('.tiplayer, #tip');
+    // A card in a tip cannot be pointed at: it shows its whole text at once, in place of its picture, and the tip is
+    // placed around it as it then stands.
+    if (inside) {
+      face.querySelectorAll<HTMLElement>('.fx.cut').forEach((el) => { el.classList.remove('cut'); el.style.removeProperty('-webkit-line-clamp'); });
+      face.classList.add('tipfull');
+      return;
+    }
+    const id = face.dataset.cutid ?? (face.dataset.cutid = String(++seq));
+    const close = () => { opened.get(face)?.remove(); opened.delete(face); face.querySelector(':scope > .fulltext')?.remove(); face.classList.remove('showfull'); };
+    const open = () => {
+      if (opened.has(face) || face.querySelector(':scope > .fulltext')) return;
+      const full = fullText(face, inside);
+      if (!full) return;
+      face.classList.add('showfull');
+      if (inside) { face.appendChild(full); return; }
+      full.dataset.owner = id;
+      document.body.appendChild(full);
+      opened.set(face, full);
+      full.addEventListener('pointerleave', (e) => { if (!face.contains(e.relatedTarget as Node | null)) close(); });
+    };
+    face.addEventListener('pointerenter', open);
+    face.addEventListener('pointerleave', (e) => { const full = opened.get(face); if (!full || !full.contains(e.relatedTarget as Node | null)) close(); });
+    if (face.matches(':hover')) open();
+  });
+}
+let seq = 0;

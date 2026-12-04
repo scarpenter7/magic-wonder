@@ -103,6 +103,8 @@ describe('G64: Replay after a reload', () => {
     await vi.advanceTimersByTimeAsync(50);
     const pick = (el: Element | null, value: string) => { (el as HTMLSelectElement).value = value; el!.dispatchEvent(new Event('change', { bubbles: true })); };
     pick(document.querySelector('[data-row="1"] .ctl'), 'remote');
+    // The quick AI, so the test does not wait on a long think when the machine is busy.
+    pick(document.getElementById('strength'), '120');
     click(document.getElementById('start'));
     for (let i = 0; i < 50 && !document.getElementById('go'); i++) await vi.advanceTimersByTimeAsync(100);
     click(document.getElementById('go'));
