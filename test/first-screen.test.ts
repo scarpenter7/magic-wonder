@@ -38,9 +38,10 @@ describe('the first screen', () => {
     expect(read()).toEqual(three);
     count(2);
     expect(read()).toEqual(first);
-    // The picture beside each kept row is its own hero's.
+    // The picture beside each kept row is its own hero's; pointing at it opens nothing (G78).
     rows()[0].querySelector('.fig')!.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 10, clientY: 10 }));
-    expect(document.getElementById('tip')!.textContent).toContain('Krang');
+    expect(document.getElementById('tip')).toBeNull();
+    expect(rows()[0].querySelector('.fig')!.innerHTML).toContain('Krang');
   });
 
   it('G35: the buttons and the two menus stand in rows of their own, with gaps', async () => {

@@ -681,3 +681,26 @@ body[data-css="classic"] { --fh-card: 208px; --fh-unit: 183px; --fh-big: 291px; 
 .face .cfx.scrolls:not(.atend) { -webkit-mask: linear-gradient(#000 calc(100% - 28px), #0005 calc(100% - var(--bw, 6px)), #000 calc(100% - var(--bw, 6px))); mask: linear-gradient(#000 calc(100% - 28px), #0005 calc(100% - var(--bw, 6px)), #000 calc(100% - var(--bw, 6px))); }
 /* No effect is cut short by a line limit any more: the box scrolls instead (G75). */
 .face:not(.mini) .fx { display: block; -webkit-line-clamp: unset; line-clamp: unset; overflow: visible; }
+
+/* ---------------------------------------------------------------- G76: the first screen fits a full screen */
+/* Tighter, Play online folded to its heading, and when the window is still too small the panel scrolls inside itself
+   while the picture behind stays put. Its height is counted in the panel's own zoomed pixels. */
+.setup.title { max-height: calc((100vh - 36px) / var(--ts, 1)); overflow-y: auto; box-sizing: border-box; margin-top: calc(18px / var(--ts, 1)); margin-bottom: 0; scrollbar-width: thin; }
+.setup.title.withstrip { margin-top: calc(18px / var(--ts, 1)); margin-bottom: 0; }
+.setup.title h1 { margin: 0 0 2px; }
+.setup.title .setupmain > p.dim { margin: 0 0 8px; }
+.setup.title .row { margin: 5px 0; }
+.setup.title #rows .row { margin: 4px 0; padding-top: 2px; padding-bottom: 2px; }
+.setup.title .setupbtns { margin-top: 10px; gap: 8px 10px; }
+.setup.title .setupmenus { margin: 10px 0 4px; }
+.setup.title details.onlinebox { margin-top: 6px; }
+.setup.title details.onlinebox > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; }
+.setup.title details.onlinebox > summary::-webkit-details-marker { display: none; }
+.setup.title details.onlinebox > summary::before { content: '▸'; opacity: .7; font-size: 12px; }
+.setup.title details.onlinebox[open] > summary::before { content: '▾'; }
+.setup.title details.onlinebox > summary h2 { margin: 6px 0; flex: 1; }
+.setup.title .credits { margin: 8px 0 0; font-size: 11px; }
+.setup .heroinfo { padding: 3px 9px; font-size: 15px; line-height: 1; }
+.setup .heroabout { margin: -2px 0 6px 8px; padding: 8px 12px; border-left: 3px solid #9a7a3c; background: #00000033; border-radius: 0 6px 6px 0; font-size: 13px; }
+.setup .heroabout .ttitle { display: block; margin-bottom: 2px; }
+.setup .moresaves > summary { cursor: pointer; margin: 4px 0; opacity: .85; }

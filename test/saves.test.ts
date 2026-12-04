@@ -145,7 +145,7 @@ describe('saved games', () => {
     click(button(rows()[0], 'export'));
     await vi.advanceTimersByTimeAsync(50);
     expect(saved.length).toBe(1);
-    expect(saved[0].filename).toMatch(/^Magic Wonder - Arythea vs Tovak - round 1 - \d{4}-\d\d-\d\d\.json$/);
+    expect(saved[0].filename).toMatch(/^Mage Knight - Arythea vs Tovak - round 1 - \d{4}-\d\d-\d\d\.json$/);
     const file = JSON.parse(saved[0].data);
     expect(file.format).toBe('magic-wonder-save');
     expect(file.kept.state.players[0].hero).toBe('Arythea');
@@ -164,7 +164,7 @@ describe('saved games', () => {
     input.dispatchEvent(new Event('change'));
     await vi.advanceTimersByTimeAsync(50);
     expect(document.getElementById('start')).not.toBeNull();
-    expect(text()).toContain('notes.json is not a Magic Wonder saved game');
+    expect(text()).toContain('notes.json is not a Mage Knight saved game');
     expect(rows().length).toBe(2);
   });
 
@@ -176,7 +176,7 @@ describe('saved games', () => {
     click(button(rows()[0], 'continue'));
     await vi.advanceTimersByTimeAsync(0);
     expect(document.getElementById('start')).not.toBeNull();
-    expect(text()).toContain('saved by an older version of Magic Wonder and cannot be continued');
+    expect(text()).toContain('saved by an older version of this game and cannot be continued');
     // Deleting it still works.
     click(button(rows()[0], 'delete'));
     click(button(rows()[0], 'delete'));

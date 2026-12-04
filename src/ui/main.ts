@@ -2405,16 +2405,21 @@ function renderGameOver(s: GameState): void {
   document.getElementById('again')!.onclick = () => { if (online) return leaveOnline(online.role === 'host'); game = null; render(); };
 }
 
-function heroBlurb(hero: string): string {
+/** Whether the first screen opens Play online by itself: when the player was in an online game, or opened it last time (G76). */
+function onlineWanted(): boolean {
+  try { return !!localStorage.getItem(ONLINE) || localStorage.getItem('mw-onlineopen') === '1'; } catch { return false; }
+}
+
+function heroBlurb(hero: string, pic = true): string {
   const own = deckFor(hero).filter((c) => !BASIC_DECK.includes(c));
   const whole = wholeOf(hero, 'hero');
-  return `${whole ? wholeSvg(whole, 'heroscene') : ''}<b class="ttitle">${esc(hero)}</b>${line(`Starts with the usual sixteen cards, except for ${own.length === 1 ? 'one' : 'two'} of their own:`)}${own.map((c) => line(`<b>${esc(CARDS[c].name)}</b>`)).join('')}`;
+  return `${whole && pic ? wholeSvg(whole, 'heroscene') : ''}<b class="ttitle">${esc(hero)}</b>${line(`Starts with the usual sixteen cards, except for ${own.length === 1 ? 'one' : 'two'} of their own:`)}${own.map((c) => line(`<b>${esc(CARDS[c].name)}</b>`)).join('')}`;
 }
 
 /** Where the painted pictures come from; shown wherever they are. */
 const credit = (): string => (theme().set
-  ? `<p class="credits">${esc(theme().name)} pictures made for this game; the map ground painted with Stable Diffusion XL. An unofficial fan project.</p>`
-  : '<p class="credits">An unofficial fan project.</p>');
+  ? `<p class="credits">${esc(theme().name)} pictures made for this game; the map ground painted with Stable Diffusion XL. An unofficial fan project: Mage Knight is a trademark of WizKids.</p>`
+  : '<p class="credits">An unofficial fan project: Mage Knight is a trademark of WizKids.</p>');
 
 /** The menu that changes the visuals. It can be used at any moment; nothing about the game changes. */
 /** Save, in the top bar of a game played at this screen: the game saves itself after every move, and this says so,
@@ -2442,18 +2447,20 @@ function wireVisuals(): void {
 
 function renderSetup(): void {
   applyTextScale();
-  const row = (i: number, hero = HEROES[i]) => `<div class="row" data-row="${i}"><span class="fig" ${tip(heroBlurb(hero))}>${heroStanding(hero, heroColor(hero, i), 78)}</span><input value="${i === 0 ? 'Player 1' : `Rival ${i}`}" size="12"><select class="hero">${HEROES.map((h) => `<option${h === hero ? ' selected' : ''}>${h}</option>`).join('')}</select><select class="ctl"><option value="human"${i === 0 ? ' selected' : ''}>Human</option><option value="ai"${i > 0 ? ' selected' : ''}>AI</option>${net?.mayHost() ? '<option value="remote">Online player</option>' : ''}</select></div>`;
+  const row = (i: number, hero = HEROES[i]) => `<div class="row" data-row="${i}"><span class="fig">${heroStanding(hero, heroColor(hero, i), 58)}</span><input value="${i === 0 ? 'Player 1' : `Rival ${i}`}" size="12"><select class="hero">${HEROES.map((h) => `<option${h === hero ? ' selected' : ''}>${h}</option>`).join('')}</select><button class="heroinfo" data-heroinfo="${i}" title="About this hero" aria-label="About this hero" aria-expanded="false">ⓘ</button><select class="ctl"><option value="human"${i === 0 ? ' selected' : ''}>Human</option><option value="ai"${i > 0 ? ' selected' : ''}>AI</option>${net?.mayHost() ? '<option value="remote">Online player</option>' : ''}</select></div>`;
   const strip = heroStrip();
-  app().innerHTML = `<div class="setup title${strip ? ' withstrip' : ''}">${strip}<div class="setupmain"><h1>Magic Wonder</h1><p class="dim">A personal-use digital take on Mage Knight: competitive conquest against AI heroes, or pass-and-play on one screen.</p>
+  app().innerHTML = `<div class="setup title${strip ? ' withstrip' : ''}">${strip}<div class="setupmain"><h1>Mage Knight</h1><p class="dim">A personal-use digital version of the board game: competitive conquest against AI heroes, or pass-and-play on one screen.</p>
     <div id="savelist" class="savelist"></div><input type="file" id="importfile" accept=".json,application/json" hidden>
     <div class="row">Heroes <select id="count"><option>2</option><option>3</option><option>4</option></select> Rounds <select id="rounds"><option>6</option><option>4</option><option>2</option></select> Seed <input id="seed" size="8" value="${Math.floor(Math.random() * 1e6)}"></div>
     <div class="row">AI <select id="strength"><option value="120">Quick (weaker)</option><option value="320" selected>Thoughtful (a few seconds a turn)</option></select></div>
     <div id="rows">${row(0)}${row(1)}</div><p class="setupbtns"><button class="primary" id="start">Start game</button> <button id="tutorial">Play the tutorial</button> <button id="importsave" title="Open a game saved to a file with Export">Import a save file</button> <button class="scorebtn" data-guide-open title="What the score is made of, when the game ends, and what wins games">${scoreMark()}How to win</button> <button class="encbtn" data-enc-open="" title="Every monster, site, Unit, Advanced Action, Spell and more, to search and read (E)">📖 Encyclopedia</button></p><p class="setupmenus"><span class="dim">Look</span>${visualsMenu()}${textMenu()}</p>
-    <div class="onlinebox"><h2>Play online</h2>${!netChecked ? `<p class="dim">${rejoin ? 'Going back into your online game…' : 'Looking for the other players…'}</p>` : !net ? '<p class="dim">Online play needs the shared page this game is hosted on. Opened on its own like this, the game is for one screen.</p>'
+    <details class="onlinebox"${rejoin || onlineWanted() ? ' open' : ''}><summary><h2>Play online</h2></summary>${!netChecked ? `<p class="dim">${rejoin ? 'Going back into your online game…' : 'Looking for the other players…'}</p>` : !net ? '<p class="dim">Online play needs the shared page this game is hosted on. Opened on its own like this, the game is for one screen.</p>'
       : `<p class="dim" id="hosthint">${hostHint()}</p>
-        <div class="row">Your name <input id="nick" size="14" maxlength="20" placeholder="shown to the others" value="${esc(nick)}"></div><div id="gamelist"></div>`}</div>
+        <div class="row">Your name <input id="nick" size="14" maxlength="20" placeholder="shown to the others" value="${esc(nick)}"></div><div id="gamelist"></div>`}</details>
     ${credit()}</div></div>`;
   wireVisuals();
+  // Play online stays as the player left it, open or folded (G76).
+  document.querySelector('details.onlinebox')?.addEventListener('toggle', (e) => { try { localStorage.setItem('mw-onlineopen', (e.target as HTMLDetailsElement).open ? '1' : '0'); } catch { /* not kept */ } });
   savesShown = '';
   drawSaveList();
   const pick = document.getElementById('importfile') as HTMLInputElement;
@@ -2479,8 +2486,21 @@ function renderSetup(): void {
   };
   // Choosing a different hero swaps the figure standing beside the row.
   const figure = (el: HTMLElement, hero: string) => {
-    el.querySelector('.fig')!.outerHTML = `<span class="fig" ${tip(heroBlurb(hero))}>${heroStanding(hero, heroColor(hero, Number(el.dataset.row)), 78)}</span>`;
+    el.querySelector('.fig')!.outerHTML = `<span class="fig">${heroStanding(hero, heroColor(hero, Number(el.dataset.row)), 58)}</span>`;
+    // The hero shown with the row's about box follows the choice.
+    const about = el.nextElementSibling;
+    if (about?.classList.contains('heroabout')) about.innerHTML = heroBlurb(hero, false);
   };
+  // Who a hero is opens on a click of the ⓘ beside the row's hero, never on pointing (G78).
+  rows.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-heroinfo]');
+    if (!btn) return;
+    const el = btn.closest<HTMLElement>('.row')!;
+    const open = el.nextElementSibling?.classList.contains('heroabout') ? el.nextElementSibling : null;
+    if (open) { open.remove(); btn.setAttribute('aria-expanded', 'false'); return; }
+    el.insertAdjacentHTML('afterend', `<div class="heroabout">${heroBlurb(el.querySelector<HTMLSelectElement>('select.hero')!.value, false)}</div>`);
+    btn.setAttribute('aria-expanded', 'true');
+  });
   rows.addEventListener('change', (e) => {
     const sel = e.target as HTMLSelectElement;
     if (sel.classList.contains('hero')) figure(sel.closest<HTMLElement>('[data-row]')!, sel.value);
@@ -2763,12 +2783,14 @@ function drawSaveList(): void {
   if (!el) return;
   const entries = saves.list();
   const who = (m: SaveMeta): string => m.players.map((p) => (p.ai ? `${esc(p.hero)} <span class="dim">(AI)</span>` : `${esc(p.name)} <span class="dim">(${esc(p.hero)})</span>`)).join(', ');
-  const rows = entries.map(({ meta: m, remote }) => {
+  const all = entries.map(({ meta: m, remote }) => {
     const here = saves.online && saves.state === 'ready' && !remote ? ' · <span title="Not yet saved online: it will be the next time this page can reach the store">in this browser only</span>' : '';
-    const bad = broken.has(m.id) ? '<br><span class="warn">This game was saved by an older version of Magic Wonder and cannot be continued.</span>' : '';
+    const bad = broken.has(m.id) ? '<br><span class="warn">This game was saved by an older version of this game and cannot be continued.</span>' : '';
     return `<div class="gamerow keptgame" data-slot="${esc(m.id)}"><div><b>${who(m)}</b><br><span class="dim">Round ${m.round} of ${m.totalRounds} · last played ${ago(m.updated)}${here}</span>${bad}</div>`
       + `<div class="bar"><button class="primary" data-save="${esc(m.id)}" data-do="continue"${broken.has(m.id) ? ' disabled' : ''}>Continue</button><button data-save="${esc(m.id)}" data-do="export" title="Save this game to a file, to keep or to open on another computer with Import">Export</button><button data-save="${esc(m.id)}" data-do="delete">Delete</button></div></div>`;
-  }).join('');
+  });
+  // The newest game is ready to continue; the others fold under one line, so the first screen fits (G76).
+  const rows = all.length > 1 ? `${all[0]}<details class="moresaves"><summary>${all.length - 1} more saved game${all.length === 2 ? '' : 's'}</summary>${all.slice(1).join('')}</details>` : all.join('');
   const where = saves.state === 'loading' ? '<p class="dim">Looking for the games you saved on other devices…</p>'
     : saves.state === 'slow' || saves.state === 'failed' ? '<p class="dim">The games you saved on other devices cannot be reached right now. These are the ones kept in this browser.</p>'
     : !saves.online && entries.length ? '<p class="dim">Saved in this browser only.</p>' : '';
@@ -2810,7 +2832,7 @@ async function exportSave(id: string): Promise<void> {
   if (!file) { saveNote = 'That game could not be read, so it was not exported.'; savesShown = ''; drawSaveList(); return; }
   const data = JSON.stringify({ format: 'magic-wonder-save', v: 1, exported: new Date().toISOString(), meta: file.meta, kept: file.kept });
   const stamp = new Date(file.meta.updated).toISOString().slice(0, 10);
-  const filename = `Magic Wonder - ${file.meta.players.map((p) => p.hero).join(' vs ')} - round ${file.meta.round} - ${stamp}.json`.replace(/[^A-Za-z0-9 ._-]/g, '');
+  const filename = `Mage Knight - ${file.meta.players.map((p) => p.hero).join(' vs ')} - round ${file.meta.round} - ${stamp}.json`.replace(/[^A-Za-z0-9 ._-]/g, '');
   const claude = (globalThis as { claude?: { use?: (n: string) => unknown } }).claude;
   const downloads = typeof claude?.use === 'function' ? await Promise.resolve().then(() => claude.use!('downloads')).catch(() => null) as { save(r: { filename: string; data: string }): Promise<unknown> } | null : null;
   if (downloads) {
@@ -2841,7 +2863,7 @@ async function importSave(f: File): Promise<void> {
   if (kept) {
     try { continueGame({ ...kept, id: newSaveId(), created: Date.now() }); saveNote = ''; return; } catch { game = null; }
   }
-  saveNote = `${f.name} is not a Magic Wonder saved game, or it was saved by an older version of the game that cannot continue it.`;
+  saveNote = `${f.name} is not a Mage Knight saved game, or it was saved by an older version of the game that cannot continue it.`;
   render();
 }
 
