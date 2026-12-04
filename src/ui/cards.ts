@@ -158,5 +158,5 @@ const unitCost = (cost: number, tipAttr = ''): string => {
 /** A Unit's level, I to IV: on a painted pennant where the set has one, else a small plaque. */
 const unitLevel = (roman: string, tipAttr = ''): string => {
   const pennant = extraOf('icon-rank');
-  return pennant ? `<span class="badge lvl pennant" ${tipAttr}>${pictureSvg(pennant, 36, 36)}<i>${roman}</i></span>` : `<span class="badge lvl" ${tipAttr}>${roman}</span>`;
+  return pennant ? `<span class="badge lvl pennant" ${tipAttr}>${pictureSvg(pennant, 28, 44)}<i>${roman}</i></span>` : `<span class="badge lvl" ${tipAttr}>${roman}</span>`;
 };
