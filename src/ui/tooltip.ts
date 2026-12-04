@@ -1,4 +1,18 @@
+import { REPUTATION_MODIFIER } from '../engine';
 import { GLOSSARY, kw } from './glossary';
+
+/**
+ * The Reputation track (G53): its 15 places, -7 to +7, each with what it adds to Influence when dealing with locals
+ * (✕: they refuse), the hero's place marked when given.
+ */
+export function reputationTrack(here?: number): string {
+  const cells = REPUTATION_MODIFIER.map((m, i) => {
+    const r = i - 7;
+    const bonus = m === null ? '✕' : m > 0 ? `+${m}` : `${m}`;
+    return `<span class="rc${r === here ? ' here' : ''}${m === null ? ' no' : m > 0 ? ' up' : m < 0 ? ' down' : ''}" title="Reputation ${r > 0 ? '+' : ''}${r}: ${m === null ? 'they refuse to deal' : `${bonus} Influence`}"><i>${r > 0 ? '+' : ''}${r}</i><b>${bonus}</b></span>`;
+  }).join('');
+  return `<div class="reptrack" aria-label="Reputation track"><span class="rlab"><i>Reputation</i><b>Influence</b></span>${cells}</div>`;
+}
 
 /**
  * Hover help, in layers. Anything on the page can carry a tip:
@@ -52,7 +66,7 @@ const ANCHOR = '[data-kw], [data-tip]';
 /** What to show for an element that carries a tip, or null. */
 function contentFor(anchor: Element): string | null {
   const key = anchor.getAttribute('data-kw');
-  if (key && GLOSSARY[key]) return `<div class="tipbox term"><b>${GLOSSARY[key].name}</b>${kw(GLOSSARY[key].text, key)}</div>`;
+  if (key && GLOSSARY[key]) return `<div class="tipbox term"><b>${GLOSSARY[key].name}</b>${kw(GLOSSARY[key].text, key)}${key === 'reputation' ? reputationTrack() : ''}</div>`;
   const id = anchor.getAttribute('data-tip');
   if (id !== null) {
     const html = registry.get(id);

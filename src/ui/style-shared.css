@@ -539,3 +539,31 @@ body { --ts: 1; }
 }
 @media (max-width: 560px) { .herostrip { min-height: 160px; gap: 4px; } .hcell .hwho { font-size: 9.5px; padding: 1px 4px; } }
 @media (prefers-reduced-motion: reduce) { .hcell, .hcell > svg { transition: none; } .hcell:hover { transform: none; } }
+
+/* ---------------------------------------------------------------- G45: the map is dragged, never its text */
+.mapwrap > svg, .mapwrap .mapctl { -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
+
+/* ---------------------------------------------------------------- G47: Source dice as their top face */
+.srcbox .lbl .picon { margin-right: 4px; vertical-align: -3px; }
+
+/* ---------------------------------------------------------------- G51: room around an info panel's title */
+/* The title reads as a heading: more room above and to its left, and a gap of more than a line of text between it and
+   the picture below. The picture keeps G21's full width and G31's shrinking. Every set. */
+.inspect { padding-top: 12px; }
+.inspect > .ihead { padding: 0 0 0 4px; }
+.inspect > .ihead b { line-height: 1.25; }
+.inspect > .ihead + svg.scene, .inspect > .ihead + .ecard, .inspect > .ihead + .heroscene { margin-top: 12px; }
+body[data-theme="midjourney"] .inspect > .ihead + svg.scene { margin-top: 12px; }
+
+/* ---------------------------------------------------------------- G53: the Reputation track and Influence at a site */
+.reptrack { display: grid; grid-template-columns: auto repeat(15, minmax(0, 1fr)); gap: 1px; margin: 7px 0 5px; font-size: 10.5px; line-height: 1.2; text-align: center; font-variant-numeric: tabular-nums lining-nums; }
+.reptrack > span { display: flex; flex-direction: column; padding: 2px 0; border-radius: 3px; background: #ffffff10; min-width: 0; }
+.reptrack i { font-style: normal; opacity: .65; }
+.reptrack b { font-weight: 700; }
+.reptrack .rlab { padding: 2px 5px 2px 0; background: none; text-align: right; }
+.reptrack .rlab b { font-weight: 400; opacity: .65; }
+.reptrack .up b { color: #8fd17a; } .reptrack .down b { color: #f08a6c; } .reptrack .no b { color: #f05a4a; }
+.reptrack .here { background: #d9a547; color: #1b1206; box-shadow: 0 0 0 1px #fff6; }
+.reptrack .here i { opacity: .8; } .reptrack .here b { color: #1b1206; }
+.chip.withrep small { font-size: .78em; opacity: .85; font-weight: 400; margin-left: 2px; }
+.foldhead .sum .bad { color: #f08a6c; }

@@ -73,9 +73,11 @@ describe('UI', () => {
     // A hero's piece names the player; a status chip defines its term.
     point(document.querySelector('.mapwrap .turnring')!);
     expect(tipText()).toContain('Sam');
-    point(document.querySelector('.chip[data-kw="reputation"]')!);
+    // The Reputation chip explains itself with the hero's own place on the track (G53).
+    point(document.querySelector('.player .chip.repchip')!);
     expect(tipText()).toContain('Reputation');
     expect(tipText()).toContain('locals');
+    expect(document.querySelector('#tip .reptrack .here')).not.toBeNull();
     // A card in hand is never shown again larger (G22): it lifts, and each half explains itself in full, with the
     // whole sentence that the small card shortens.
     const { CARDS } = await import('../src/engine');
@@ -93,7 +95,7 @@ describe('UI', () => {
     }
     document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: 10, clientY: 10 }));
     // A tip's terms are defined only when pointed at, each in a tip of its own.
-    point(document.querySelector('.chip[data-kw="reputation"]')!);
+    point(document.querySelector('.chip[data-kw="armor"]')!);
     expect(document.querySelectorAll('#tip .tipbox.term').length).toBe(1);
     const term = document.querySelector('#tip .kw')!;
     point(term);
