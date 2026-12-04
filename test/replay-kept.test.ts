@@ -15,8 +15,14 @@ async function playSome(enough = 2): Promise<void> {
     if (replays().filter((r) => r.on).length >= enough) return;
     const b = [...document.querySelectorAll<HTMLElement>('[data-act]')];
     const pick = b.find((x) => /^Tactic/.test(x.textContent ?? '') || x.classList.contains('tacticpick')) ?? b.find((x) => /^Move/.test((x.textContent ?? '').trim())) ?? b.find((x) => /End turn/.test(x.textContent ?? ''));
-    if (pick) click(pick);
-    else { const z = document.querySelector('.hand .zone.basic:not(.none)'); if (z) click(z); }
+    if (pick) { click(pick); continue; }
+    // A card's choices are open (how to pay, say): take the first, or clicking the card again would only close them.
+    if (document.querySelector('.choices') && b[0]) { click(b[0]); continue; }
+    const z = document.querySelector('.hand .zone.basic:not(.none)');
+    if (z) { click(z); continue; }
+    // Nothing above can be done (a hand with no Move, say): any action on offer, opening a menu such as Rest if need be.
+    const any = b[0] ?? document.querySelector<HTMLElement>('button.branch');
+    if (any) click(any);
   }
 }
 
