@@ -191,7 +191,7 @@ button.branch .more { opacity: .65; margin-left: 2px; } button.branch { border-s
 .pickset { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; } .pickset .ask { flex-basis: 100%; } button.tick.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 
 /* A game kept from last time, on the first screen */
-.keptgame { margin: 10px 0 14px; }
+.savelist:not(:empty) { margin: 10px 0 14px; } .savelist h2 { margin: 0 0 4px; } .savelist .warn { margin: 4px 0; }
 
 /* The right-hand column: the record of play on top, and what you can do now kept in view at the foot */
 .side { overflow: hidden; padding-right: 0; }

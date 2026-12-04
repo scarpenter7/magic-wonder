@@ -46,7 +46,7 @@ describe('the first screen', () => {
   it('G35: the buttons and the two menus stand in rows of their own, with gaps', async () => {
     await import('../src/ui/main');
     const btns = document.querySelector('.setup .setupbtns')!;
-    expect([...btns.children].map((b) => b.textContent!.trim())).toEqual(['Start game', 'Play the tutorial', '★ How to win', '📖 Encyclopedia']);
+    expect([...btns.children].map((b) => b.textContent!.trim())).toEqual(['Start game', 'Play the tutorial', 'Import a save file', '★ How to win', '📖 Encyclopedia']);
     const menus = document.querySelector('.setup .setupmenus')!;
     expect(menus.querySelectorAll('select.visuals, select.textsize')).toHaveLength(2);
     expect(btns.querySelector('select')).toBeNull();

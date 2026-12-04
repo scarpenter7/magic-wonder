@@ -23,20 +23,37 @@ describe('card wording', () => {
   });
 
   it('a card in hand says it in short, still naming the terrains and costs; the card pointed at says it in full', () => {
-    expect(effectText(CARDS['path-finding'].basic, true)).toBe('Move 2, all terrain −1 Move (min 2)');
-    expect(effectText(CARDS['frost-bridge'].strong, true)).toBe('Move 4; swamps, lakes: 1 Move (lakes crossable)');
+    expect(effectText(CARDS['path-finding'].basic, true)).toBe('Move 2, pay 1 less Move for all terrain (min 2)');
+    expect(effectText(CARDS['frost-bridge'].strong, true)).toBe('Move 4; pay 1 Move for swamps, lakes (lakes crossable)');
     const small = plain(cardFace('path-finding', { cls: 'card' }));
     const big = plain(cardFace('path-finding', { cls: 'big' }));
-    expect(small).toContain('all terrain −1 Move (min 2)');
-    expect(big).toContain('all terrain costs 1 less (not below 2) this turn');
+    expect(small).toContain('pay 1 less Move for all terrain (min 2)');
+    expect(big).toContain('pay 1 less for all terrain (not below 2) this turn');
+  });
+
+  it('every effect starts with what you do (G58), and no text says "an Action" where it means a card', () => {
+    expect(effectText(CARDS['decompose'].basic)).toBe("Throw away an Action card from your hand: gain 2 crystals of that card's colour");
+    expect(effectText(CARDS['decompose'].strong)).toBe("Throw away an Action card from your hand: gain a crystal of each of the three colours other than that card's");
+    expect(effectText(CARDS['mana-storm'].basic)).toBe('Gain a crystal of the colour of one basic-colour Source die, then re-roll that die');
+    expect(effectText(CARDS['training'].basic)).toMatch(/^Throw away an Action card from your hand: take an Advanced Action of that card's colour/);
+    expect(effectText(CARDS['book-of-wisdom'].basic)).toMatch(/^Throw away an Action card from your hand:/);
+    const NOT_A_VERB = /^(one|all|a|an|the|this|that|crystal|crystals|red|blue|green|white|gold|black|two|up|at|outside|with|every|each|endless|physical|garrisons|until|next|first|if|another|\d)\b/i;
+    const starts: string[] = [];
+    for (const c of Object.values(CARDS)) for (const half of ['basic', 'strong'] as const) {
+      const e = (c as unknown as Record<string, Parameters<typeof effectText>[0] | undefined>)[half];
+      if (!e || c.id === 'wound') continue;
+      for (const brief of [false, true]) { const t = effectText(e, brief); if (!/^[A-Z]/.test(t) || NOT_A_VERB.test(t)) starts.push(`${c.id} ${half}${brief ? ' (short)' : ''}: ${t}`); }
+    }
+    expect(starts).toEqual([]);
+    expect(texts.filter(([, t]) => /\ban Action\b(?! card)/.test(t))).toEqual([]);
   });
 
   it('every terrain effect names its terrains and what they cost', () => {
-    expect(effectText(CARDS['path-finding'].basic)).toBe('Move 2, all terrain costs 1 less (not below 2) this turn');
-    expect(effectText(CARDS['path-finding'].strong)).toBe('Move 4, all terrain costs 2 Move this turn');
-    expect(effectText(CARDS['song-of-wind'].basic)).toBe('Move 2; plains, deserts and wastelands cost 1 less this turn');
-    expect(effectText(CARDS['frost-bridge'].strong)).toBe('Move 4; lakes can be crossed, and swamps and lakes cost 1 Move this turn');
-    expect(terrainText({ reduce: { terrains: ['forest', 'hills', 'swamp'], by: 1, min: 0 } })).toBe('forests, hills and swamps cost 1 less this turn');
-    expect(terrainText({ set: { lake: 0 } })).toBe('lakes can be crossed for 0 Move this turn');
+    expect(effectText(CARDS['path-finding'].basic)).toBe('Move 2, pay 1 less for all terrain (not below 2) this turn');
+    expect(effectText(CARDS['path-finding'].strong)).toBe('Move 4, pay 2 Move for all terrain this turn');
+    expect(effectText(CARDS['song-of-wind'].basic)).toBe('Move 2; pay 1 less for plains, deserts and wastelands this turn');
+    expect(effectText(CARDS['frost-bridge'].strong)).toBe('Move 4; cross lakes, and pay 1 Move for swamps and lakes this turn');
+    expect(terrainText({ reduce: { terrains: ['forest', 'hills', 'swamp'], by: 1, min: 0 } })).toBe('pay 1 less for forests, hills and swamps this turn');
+    expect(terrainText({ set: { lake: 0 } })).toBe('cross lakes for 0 Move this turn');
   });
 });
