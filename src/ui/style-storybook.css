@@ -504,3 +504,14 @@ svg.picon { overflow: visible; filter: drop-shadow(0 1px 1px #0009); vertical-al
 /* Painted icons carry detail, so they are shown a little larger than the drawn ones they replace (G4). */
 .chip svg.picon, .pilebtn svg.picon, .stat svg.picon { width: 18px; height: 18px; margin: -3px 0 -3px -2px; }
 .player .chip svg.picon { width: 19px; height: 19px; }
+
+/* Unit marks drawn with the set's pictures: the price on the wax seal of Influence, the level on a pennant. A spent
+   Unit gets the hero's Shield as a command token (G66, UI's); the run-out hourglass marks a used Skill instead (Sam, 2026-12-04). */
+.badge.cost.seal { background: none; border: 0; box-shadow: none; width: 26px; height: 26px; min-width: 0; padding: 0; top: 1px; left: 1px; }
+.badge.lvl.pennant { background: none; border: 0; box-shadow: none; width: 36px; height: 36px; padding: 0; top: -2px; right: 0; }
+.badge.seal svg, .badge.pennant svg { position: absolute; inset: 0; filter: drop-shadow(0 1px 2px #000c); }
+.badge.seal i, .badge.pennant i { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 700 12px var(--serif);
+  font-style: normal; color: #fff4dc; text-shadow: 0 0 2px #000, 0 1px 2px #000; }
+.badge.pennant i { padding-bottom: 2px; font-size: 10.5px; color: #ffe8a0; letter-spacing: -.02em; }
+.chip.skill.used svg.spentmark { width: 14px; height: 14px; margin: -2px 0 -2px 4px; opacity: 1; }
+.usetag.used svg.spentmark { width: 14px; height: 14px; margin: -2px 4px -2px 0; vertical-align: -2px; }

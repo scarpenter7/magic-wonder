@@ -87,11 +87,11 @@ export function unitFace(id: string, o: FaceOptions & { unit?: PlayerUnit; owner
   const lvlTip = tip(`<b class="ttitle">Level ${ROMAN[def.level]}</b><div class="tline">${kw(`A level ${ROMAN[def.level]} Unit. Some effects, and the Unit offer after the first Rounds, go by level.`)}</div>`);
   const sitesTip = tip(`<b class="ttitle">Where to recruit</b><div class="tline">${kw(`Recruited at a ${whereText}.`)}</div>`);
   const armor = plain
-    ? `<span class="badge uarm" ${tip(`<b class="ttitle">Armor ${def.armor}</b><div class="tline">${kw(`Damage it can take before it is wounded: a blow of ${def.armor} or more wounds it, and a wounded Unit that takes another is destroyed.`)}</div>`)}><svg viewBox="-11 -12 22 26" aria-hidden="true"><defs><linearGradient id="uarm-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eef2f6"/><stop offset="1" stop-color="#8a96a4"/></linearGradient></defs><path d="M-9.5-10.5H9.5V1Q9.5 9.5 0 13.5Q-9.5 9.5-9.5 1Z" fill="url(#uarm-g)" stroke="#1b1410" stroke-width="1.5" stroke-linejoin="round"/></svg><i>${def.armor}</i></span>`
+    ? `<span class="badge uarm" ${tip(`<b class="ttitle">Armor ${def.armor}</b><div class="tline">${kw(`Damage it can take before it is wounded: a blow of ${def.armor} or more wounds it, and a wounded Unit that takes another is destroyed.`)}</div>`)}><svg viewBox="-11 -12 22 26" aria-hidden="true"><defs><linearGradient id="uarm-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a7b2bf"/><stop offset="1" stop-color="#3f4954"/></linearGradient></defs><path d="M-9.5-10.5H9.5V1Q9.5 9.5 0 13.5Q-9.5 9.5-9.5 1Z" fill="url(#uarm-g)" stroke="#1b1410" stroke-width="1.5" stroke-linejoin="round"/></svg><i>${def.armor}</i></span>`
     : `<span class="badge arm">${iconSvg('block', 22, '#dfe6ee')}<i>${def.armor}</i></span>`;
   const resMarks = plain && def.resistances.length ? `<span class="resrow">${def.resistances.map((r) => `<span class="resmark r-${r}" ${tip(`<b class="ttitle">Resists ${cap(r)}</b><div class="tline">${kw(r === 'physical' ? 'Ordinary (physical) attacks against it count for half.' : `${cap(r)} attacks against it count for half.`)}</div>`)}>${resistMark(r)}</span>`).join('')}</span>` : '';
   return `<div class="face ucard ${def.elite ? 'elite' : 'regular'}${u?.spent ? ' spent' : ''}${spentMark ? ' shielded' : ''}${woundMark ? ' woundmarked' : ''}${u?.wounds ? ' hurt' : ''} ${o.cls ?? ''}" ${o.attrs ?? ''}>
-    <div class="cart">${unitArt(id)}<span class="badge cost" ${costTip}>${def.cost}</span><span class="badge lvl" ${lvlTip}>${ROMAN[def.level]}</span>${plain ? '' : armor}<span class="sites" ${sitesTip}>${sites}</span>${state}</div>${plain ? `<div class="ustatline"><span class="ustats">${resMarks}${armor}</span></div>` : ''}${shield}
+    <div class="cart">${unitArt(id)}${unitCost(def.cost, costTip)}${unitLevel(ROMAN[def.level], lvlTip)}${plain ? '' : armor}<span class="sites" ${sitesTip}>${sites}</span>${state}</div>${plain ? `<div class="ustatline"><span class="ustats">${resMarks}${armor}</span></div>` : ''}${shield}
     <div class="cname">${esc(def.name)}</div><div class="cfx">${abilities}</div>
     <div class="ctype">${def.elite ? 'Elite' : 'Regular'} Unit${o.cls?.includes('big') ? esc(resist) : ''}</div></div>`;
 }
@@ -149,3 +149,14 @@ function cornerMarks(e: Effect): string[] {
   const marks = options.map((o) => (o.kind === 'gainCrystal' ? crystalSvg(o.color, 16) : iconSvg(effectIcon(o), 16)));
   return [...new Set(marks)].slice(0, 2);
 }
+
+/** A Unit's price in Influence: on the painted wax seal of Influence where the set has it, else a gold coin. */
+const unitCost = (cost: number, tipAttr = ''): string => {
+  const seal = extraOf('icon-influence');
+  return seal ? `<span class="badge cost seal" ${tipAttr}>${pictureSvg(seal, 26, 26)}<i>${cost}</i></span>` : `<span class="badge cost" ${tipAttr}>${cost}</span>`;
+};
+/** A Unit's level, I to IV: on a painted pennant where the set has one, else a small plaque. */
+const unitLevel = (roman: string, tipAttr = ''): string => {
+  const pennant = extraOf('icon-rank');
+  return pennant ? `<span class="badge lvl pennant" ${tipAttr}>${pictureSvg(pennant, 36, 36)}<i>${roman}</i></span>` : `<span class="badge lvl" ${tipAttr}>${roman}</span>`;
+};
