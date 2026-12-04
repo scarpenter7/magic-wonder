@@ -78,7 +78,8 @@ SHARP = {'tactic': (840, 476), 'scene': (840, 476), 'skill': (384, 384)}
 
 art = {}
 IMAGES = ('png', 'jpg', 'jpeg', 'webp')
-# Every picture is encoded as AVIF (see avif): about 40% smaller than WebP at the same look.
+# Every picture used to be AVIF (about 40% smaller than WebP at the same look). The artifact host only lets a page
+# be shared outside the organization when its pictures are JPEG, PNG, GIF or WebP, so they are WebP now (see avif).
 OWN_AVIF = True
 
 def uri(im, quality=76, lossless=False):
@@ -89,10 +90,12 @@ def uri(im, quality=76, lossless=False):
 
 
 def avif(im, quality=60):
-    """A map picture as AVIF: about 40% smaller than WebP at the same look, which is what lets the map stay sharp close up."""
+    """A picture for the page. Once AVIF; now WebP at quality 80, which looks like the AVIF qualities used here (50 to
+    66), because the artifact host's sharing review accepts only JPEG, PNG, GIF and WebP. `quality` is the AVIF
+    quality the callers were tuned for and is kept for them; scripts/art/to_webp.py converts an older artdata.ts."""
     buf = io.BytesIO()
-    im.save(buf, 'AVIF', quality=quality, speed=4)
-    return 'data:image/avif;base64,' + base64.b64encode(buf.getvalue()).decode()
+    im.save(buf, 'WEBP', quality=80, method=6)
+    return 'data:image/webp;base64,' + base64.b64encode(buf.getvalue()).decode()
 
 
 def lift(im, name):
