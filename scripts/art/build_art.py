@@ -47,7 +47,11 @@ ENEMIES = ['prowlers', 'diggers', 'cursed-hags', 'wolf-riders', 'ironclads', 'or
 # Cards, and the Artifacts (objects) among them.
 CARDS = ['march', 'stamina', 'swiftness', 'rage', 'determination', 'tranquility', 'promise', 'threaten', 'crystallize', 'mana-draw', 'concentration', 'improvisation', 'battle-versatility', 'cold-toughness', 'will-focus', 'noble-manners', 'swift-reflexes', 'tirelessness', 'savage-harvesting', 'ruthless-coercion', 'one-with-the-land', 'druidic-paths', 'wound', 'fire-bolt', 'blood-rage', 'intimidate', 'blood-ritual', 'decompose', 'ice-bolt', 'ice-shield', 'frost-bridge', 'pure-magic', 'steady-tempo', 'crystal-mastery', 'swift-bolt', 'agility', 'song-of-wind', 'heroic-tale', 'diplomacy', 'mana-storm', 'learning', 'crushing-bolt', 'refreshing-walk', 'path-finding', 'regeneration', 'in-need', 'ambush', 'fireball', 'flame-wall', 'burning-shield', 'demolish', 'snowstorm', 'mana-bolt', 'chill', 'expose', 'whirlwind', 'tremor', 'restoration', 'horn-of-wrath', 'into-the-heat', 'maximal-effect', 'magic-talent', 'training', 'space-bending', 'wings-of-wind', 'call-to-arms', 'underground-travel', 'meditation', 'mana-meltdown', 'mana-claim', 'mind-read', 'energy-flow', 'ruby-ring', 'sapphire-ring', 'emerald-ring', 'diamond-ring', 'golden-grail', 'endless-bag-of-gold', 'endless-gem-pouch', 'amulet-of-the-sun', 'amulet-of-darkness', 'banner-of-glory', 'banner-of-fear', 'banner-of-protection', 'banner-of-courage', 'sword-of-justice', 'book-of-wisdom']
 TERRAINS = ['plains', 'hills', 'forest', 'wasteland', 'desert', 'swamp', 'lake', 'mountain']
-SITES = ['portal', 'village', 'village2', 'village3', 'monastery', 'monastery-burned', 'glade', 'mine', 'keep', 'mageTower', 'den', 'spawningGrounds', 'dungeon', 'tomb', 'ruins', 'city-red', 'city-green', 'city-white', 'city-blue']
+SITES = ['portal', 'village', 'monastery', 'monastery-burned', 'glade', 'mine', 'keep', 'mageTower', 'den', 'spawningGrounds', 'dungeon', 'tomb', 'ruins', 'city-red', 'city-green', 'city-white', 'city-blue']
+# Sites that may be painted more than once: site-keep2, site-keep3 and so on. The map gives each space one of them, by
+# where it is (never by what is hidden there), so two keeps side by side look different (Sam, 2026-12-04).
+SITE_VERSIONS = {'village': 3, 'keep': 4, 'mageTower': 4, 'dungeon': 4, 'tomb': 4, 'ruins': 4}
+VERSIONS = [f'{s}{n}' for s, k in SITE_VERSIONS.items() for n in range(2, k + 1)]
 
 # Your own map pictures. A ground picture covers GROUND_SPAN map units each way before it repeats (a space is 72 across),
 # kept GROUND_PX pixels square. Sites and props are sized by their width in map units, none rising more than TALLEST,
@@ -63,7 +67,7 @@ GROUND_PX = 1280
 STANDING_PEAKS = True
 MAP_PX = 8
 # A site takes about half its space, so the terrain it stands on shows around it.
-SITE_WIDTH = {'city-red': 62, 'city-blue': 62, 'city-green': 62, 'city-white': 62, 'keep': 50, 'monastery': 49, 'monastery-burned': 49, 'village': 48, 'village2': 48, 'village3': 48,
+SITE_WIDTH = {'city-red': 62, 'city-blue': 62, 'city-green': 62, 'city-white': 62, 'keep': 50, 'monastery': 49, 'monastery-burned': 49, 'village': 48,
               'portal': 45, 'glade': 43, 'ruins': 42, 'mine': 40, 'den': 40, 'dungeon': 40, 'tomb': 39, 'spawningGrounds': 39, 'mageTower': 29}
 PROP_WIDTH = {'forest': 32, 'mountain': 66, 'hills': 42, 'swamp': 30, 'wasteland': 34, 'desert': 40}
 TALLEST = 64
@@ -235,18 +239,17 @@ def make_set(folder):
             overlay.setdefault(name, []).append(k); stand.append(k)
 
     sites = {}
-    for name in SITES:
+    for name in SITES + VERSIONS:
         im = custom(folder, f'site-{name}')
         if im is None:
-            if name not in ('village2', 'village3'): missing.append(f'site-{name}')
+            if name not in VERSIONS: missing.append(f'site-{name}')
             continue
         # A site stands on the ground as a cut-out, so the same village serves plains, swamp and desert alike.
-        im = fitted(lift(im, f'site-{name}'), SITE_WIDTH.get(name, 60), SITE_HEIGHT.get(name, TALLEST))
+        kind = name.rstrip('0123456789')
+        im = fitted(lift(im, f'site-{name}'), SITE_WIDTH.get(kind, 60), SITE_HEIGHT.get(kind, TALLEST))
         art[f't-{folder}-site-{name}'] = (avif(im, 66), im.width / MAP_PX, im.height / MAP_PX)
         sites[name] = f't-{folder}-site-{name}'
         stand.append(sites[name])
-    for extra in ('village2', 'village3'):
-        if 'village' in sites and extra not in sites: sites[extra] = sites['village']
     extra = {}
     for kind, (how, dims) in EXTRA.items():
         for path in own(f'{kind}-*'):

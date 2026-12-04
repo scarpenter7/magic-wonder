@@ -115,6 +115,12 @@ export const pictureSvg = (key: string, w: number, h: number = w, cls = ''): str
   const [pw, ph] = size(key);
   return `<svg class="art ${cls}" width="${w}" height="${h}" viewBox="0 0 ${pw} ${ph}"><use href="#a-${key}" width="${pw}" height="${ph}"/></svg>`;
 };
+
+/** The encyclopedia's mark: the painted book where the set has one, else the 📖 glyph (Sam, 2026-12-04). */
+export const bookMark = (px = 18): string => {
+  const book = extraOf('icon-book');
+  return book ? pictureSvg(book, px, px, 'picon book') : '📖';
+};
 /** A Skill's painting, where the set has one: skill-tovak-motivation for Tovak's Motivation. */
 export const skillPicture = (id: string): string | null => extraOf(`skill-${id}`);
 /** The name a tactic's picture goes by: "The Right Moment" is tactic-the-right-moment. */
@@ -231,13 +237,18 @@ export function growthArt(terrain: string, q: number, r: number, night = false):
   return key ? standing(key, '', terrain === 'forest' ? 0.86 : 1) : '';
 }
 
+/** One of a site's paintings (site-keep, site-keep2, …), chosen by where the space is, so neighbours differ but a space never changes. */
+const versioned = (pics: Record<string, string>, site: string, q: number, r: number): string | undefined => {
+  const all = [site, ...[2, 3, 4, 5, 6].map(n => `${site}${n}`)].filter(k => pics[k]);
+  return all.length > 1 ? pics[all[pick(q, r, all.length, 3)]] : pics[site];
+};
+
 /** The building or landmark of a site. */
 export function sitePicture(site: string, color: string | undefined, burned: boolean, q: number, r: number): string {
   const pics = artSet()!.sites;
   const key = site === 'city' ? pics[`city-${color}`] ?? pics['city-red']
     : site === 'monastery' && burned ? pics['monastery-burned']
-    : site === 'village' ? pics[['village', 'village2', 'village3'][pick(q, r, 3, 3)]]
-    : pics[site];
+    : versioned(pics, site, q, r);
   return key ? standing(key, burned && site !== 'monastery' ? 'opacity=".45"' : '', site === 'glade' ? 0.55 : 1) : '';
 }
 

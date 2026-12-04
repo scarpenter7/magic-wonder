@@ -68,7 +68,7 @@ export function applyTheme(): void {
 /** The materials a set may paint for its cards: parchment for the text, and a frame for each kind of card (G2). */
 const CARD_TEXTURES = ['mat-parch', 'mat-wood', 'mat-metal', 'mat-gold', 'mat-arcane', 'mat-leather', 'mat-steel',
   'mat-wash-green', 'mat-wash-red', 'mat-wash-blue', 'mat-wash-white', 'mat-wash-black', 'mat-wash-epic', 'mat-cart-copper', 'mat-cart-brass', 'mat-cart-gold', 'mat-cart-silver', 'mat-cart-night'];
-const BACKDROPS = ['screen-title', 'screen-map-day', 'screen-map-night', 'screen-combat', 'screen-victory', 'back-deed', 'icon-lock', ...CARD_TEXTURES];
+const BACKDROPS = ['screen-title', 'screen-map-day', 'screen-map-night', 'screen-combat', 'screen-victory', 'screen-defeat', 'back-deed', 'icon-lock', ...CARD_TEXTURES];
 
 /** Seat colours, by player number: only for a hero with no colour of its own. */
 export const SEAT_COLOR = ['#d9432f', '#3b86d4', '#2f9f4a', '#9a5cd0'];

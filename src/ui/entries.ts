@@ -7,7 +7,7 @@ import { crystalSvg, enemyToken, hexArt, inlineSvg, siteArt } from './art';
 import { cardArt, unitArt } from './cardart';
 import { cardFace, unitFace } from './cards';
 import { heroPortrait } from './figures';
-import { extraOf, pictureSvg, skillPicture, tacticPicture, wholeOf, wholeSvg } from './painted';
+import { extraOf, growthArt, pictureSvg, skillPicture, tacticPicture, wholeOf, wholeSvg } from './painted';
 import { CITY_INFO, GLOSSARY, SITE_INFO, TERRAIN_INFO, kw } from './glossary';
 import { cap, effectText, esc } from './text';
 import { rewardWords } from './ruins';
@@ -113,7 +113,8 @@ const svgBox = (inner: string, size: number, box: number): string =>
 const wide = (svg: string): string => `<span class="enc-wide">${svg}</span>`;
 const tokenPic = (id: string, size: number): string => inlineSvg(enemyToken(id, 11, true, true), size);
 const sitePic = (site: Site, size: number, color?: string): string => svgBox(siteArt(site, color ?? (site === 'mine' ? 'blue' : site === 'city' ? 'white' : undefined)), size, 70);
-const terrainPic = (t: Terrain, size: number): string => svgBox(hexArt(t), size, 78);
+// With its standing peak, as on the map: a mountain is told by its peak, not its rocky ground (Sam, 2026-12-04).
+const terrainPic = (t: Terrain, size: number): string => svgBox(hexArt(t) + growthArt(t, 0, 0), size, 78);
 
 /** A card face for a card that the game cannot play yet, drawn from its reference text in the same style. */
 function referenceFace(id: string, name: string, type: 'advanced' | 'spell' | 'artifact', color: string | null, basic: string, strong: string): string {

@@ -1,5 +1,6 @@
 import { artDefs } from './art';
 import { CAT, CATS, entries, matches, namesakes, rank, type Cat, type Entry } from './entries';
+import { bookMark } from './painted';
 import { esc } from './text';
 import { theme } from './theme';
 import { hideTips } from './tooltip';
@@ -240,7 +241,7 @@ function go(target: string): void {
 
 function shell(): string {
   return `<div class="enc-panel">
-    <header class="enc-head"><b class="enc-title">📖 Encyclopedia</b>
+    <header class="enc-head"><b class="enc-title">${bookMark(22)} Encyclopedia</b>
       <input class="enc-search" type="search" placeholder="Search monsters, sites, Units, cards, Skills…" aria-label="Search the encyclopedia" autocomplete="off" spellcheck="false" value="${esc(st.query)}">
       <button class="enc-close" data-close title="Close (Esc)">✕</button></header>
     <div class="enc-main"><nav class="enc-cats" aria-label="Sections"></nav>
