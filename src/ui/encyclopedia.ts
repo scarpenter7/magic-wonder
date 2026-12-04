@@ -1,4 +1,6 @@
-import { artDefs } from './art';
+import { artDefs, iconSvg, placeIcon } from './art';
+import { SITE_INFO } from './glossary';
+import { extraOf } from './painted';
 import { CAT, CATS, entries, matches, namesakes, rank, type Cat, type Entry } from './entries';
 import { bookMark } from './painted';
 import { esc } from './text';
@@ -116,7 +118,7 @@ function tile(e: Entry): string {
   return `<button class="enc-tile s-${e.status}${st.sel === e.key ? ' on' : ''}" data-key="${e.key}" aria-pressed="${st.sel === e.key}">
     <span class="enc-thumb">${thumb(e)}</span>
     <span class="enc-tbody"><b>${marked(e.name, st.query)}${e.aka ? ` <i>/ ${marked(e.aka, st.query)}</i>` : ''}</b><small>${esc(e.sub)}</small>
-    ${e.tags.length ? `<span class="enc-tags">${e.tags.map((t) => `<span>${esc(t)}</span>`).join('')}</span>` : ''}</span>
+    ${e.tags.length ? `<span class="enc-tags">${e.tags.map((t) => `<span>${tagIcon(t)}${esc(t)}</span>`).join('')}</span>` : ''}</span>
     ${FLAG[e.status] ? `<em class="enc-flag">${FLAG[e.status]}</em>` : ''}</button>`;
 }
 
@@ -376,4 +378,13 @@ if (typeof document !== 'undefined') {
     ev.preventDefault();
     openEncyclopedia();
   });
+}
+
+/** A list entry's tag with the set's icon for it, where it has one: a trait (G81) or a kind of place (G71). */
+function tagIcon(tag: string): string {
+  const low = tag.toLowerCase();
+  const trait = low === 'summons' ? 'summon' : low.startsWith('resists ') ? `resist-${low.slice(8)}` : low;
+  if (extraOf(`icon-${trait}`)) return iconSvg(trait, 14);
+  const site = Object.entries(SITE_INFO).find(([, v]) => v.name.toLowerCase() === low)?.[0];
+  return site ? placeIcon(site, 14) : '';
 }

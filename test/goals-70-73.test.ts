@@ -98,44 +98,67 @@ describe('G74: a Spell\'s basic emblem', () => {
   });
 });
 
-describe('G75: every card keeps one height; long text scrolls inside it', () => {
-  it('sets one height per kind and size, and lets the effects box scroll', async () => {
+describe('G80: long card text ends in an ellipsis; the whole text opens over the card on pointing', () => {
+  it('keeps one height per kind and size, with no scroll bar, and a cut effect clamped', async () => {
     const { readFileSync } = await import('node:fs');
     const css = readFileSync('src/ui/style-shared.css', 'utf8');
     for (const rule of ['.face:not(.mini) { height: var(--fh-card); }', '.face.big { height: var(--fh-big); }', '.face.ucard:not(.mini) { height: var(--fh-unit); }']) expect(css).toContain(rule);
-    expect(css).toMatch(/\.face:not\(\.mini\) \.cfx \{[^}]*overflow-y: auto/);
-    expect(css).toMatch(/\.face:not\(\.mini\) \.fx \{[^}]*line-clamp: unset/);
+    expect(css).toContain('.face:not(.mini) .cfx { min-height: 0; overflow: visible; }');
+    expect(css).not.toMatch(/\.cfx \{[^}]*overflow-y: auto/);
+    expect(css).toMatch(/\.fx\.cut \{[^}]*-webkit-box-orient: vertical;[^}]*text-overflow: ellipsis/);
   });
 
-  it('marks a box that holds more than it shows, fades it until the end, and turns the wheel into its scroll', async () => {
-    vi.resetModules();
-    const { markScrolls, wireCardWheel } = await import('../src/ui/cardscroll');
-    document.body.innerHTML = '<div class="face card"><div class="cfx"><div class="fx">a</div><div class="rule"></div><div class="fx">b</div></div></div><div class="face card short"><div class="cfx"><div class="fx">c</div></div></div>';
-    const [box, small] = [...document.querySelectorAll<HTMLElement>('.cfx')];
+  const layout = (box: HTMLElement, heights: number[], room: number) => {
     const set = (el: HTMLElement, k: string, v: number) => Object.defineProperty(el, k, { configurable: true, get: () => v });
-    set(box, 'clientHeight', 100);
-    set(small, 'clientHeight', 100);
-    const kids = [...box.children] as HTMLElement[];
-    kids.forEach((c, i) => { set(c, 'offsetTop', i * 70); set(c, 'offsetHeight', 60); });
-    set(small.children[0] as HTMLElement, 'offsetTop', 0);
-    set(small.children[0] as HTMLElement, 'offsetHeight', 40);
-    let moved = 0;
-    markScrolls(document, () => moved++);
-    expect(box.classList.contains('scrolls')).toBe(true);
-    expect(box.classList.contains('atend')).toBe(false);
-    expect(small.classList.contains('scrolls')).toBe(false);
-    wireCardWheel();
-    const wheel = new WheelEvent('wheel', { deltaY: 200, bubbles: true, cancelable: true });
-    box.children[0].dispatchEvent(wheel);
-    expect(wheel.defaultPrevented).toBe(true);
-    expect(box.scrollTop).toBeGreaterThan(0);
-    box.dispatchEvent(new Event('scroll'));
-    expect(box.classList.contains('atend')).toBe(true);
-    expect(moved).toBe(1);
-    // Over a card that does not scroll, the wheel is left alone.
-    const free = new WheelEvent('wheel', { deltaY: 200, bubbles: true, cancelable: true });
-    small.dispatchEvent(free);
-    expect(free.defaultPrevented).toBe(false);
+    set(box, 'clientHeight', room);
+    let top = 0;
+    [...box.children].forEach((c, i) => { set(c as HTMLElement, 'offsetTop', top); set(c as HTMLElement, 'offsetHeight', heights[i]); top += heights[i]; });
+  };
+
+  it('cuts the longest effect line by line until both fit, never below a line, and opens the whole text over the card', async () => {
+    vi.resetModules();
+    const { cutCards, wireCutCards } = await import('../src/ui/cardcut');
+    document.body.innerHTML = '<div class="face card"><div class="cart">pic</div><div class="cfx"><div class="fx" style="line-height:10px">a</div><div class="rule"></div><div class="fx" style="line-height:10px">b</div></div></div><div class="face card short"><div class="cfx"><div class="fx" style="line-height:10px">c</div></div></div>';
+    const [box, small] = [...document.querySelectorAll<HTMLElement>('.cfx')];
+    layout(box, [60, 10, 30], 70);
+    layout(small, [20], 70);
+    cutCards(document);
+    const [a, b] = [...box.querySelectorAll<HTMLElement>('.fx')];
+    expect(a.classList.contains('cut')).toBe(true);
+    expect(a.style.getPropertyValue('-webkit-line-clamp')).toBe('3');
+    expect(b.classList.contains('cut')).toBe(false);
+    expect(box.closest('.face')!.classList.contains('textcut')).toBe(true);
+    expect(small.closest('.face')!.classList.contains('textcut')).toBe(false);
+    wireCutCards(document);
+    const face = box.closest<HTMLElement>('.face')!;
+    face.dispatchEvent(new PointerEvent('pointerenter'));
+    // Laid over the page at the card's place, so a scrolling row of cards cannot clip it.
+    const full = document.querySelector('body > .face.fullface')!;
+    expect(full.classList.contains('card')).toBe(true);
+    expect(full.querySelector('.cfx.cfxfull .fx.cut')).toBeNull();
+    expect(full.querySelectorAll('.cfxfull .fx').length).toBe(2);
+    expect(full.textContent).not.toContain('pic');
+    face.dispatchEvent(new PointerEvent('pointerleave'));
+    expect(document.querySelector('.fullface')).toBeNull();
+  });
+
+  it('in hand, each part of the whole text plays its half', async () => {
+    vi.resetModules();
+    const { cutCards, wireCutCards } = await import('../src/ui/cardcut');
+    document.body.innerHTML = '<div class="hand"><div class="face card halves"><div class="cfx"><div class="fx" style="line-height:10px">a</div><div class="rule"></div><div class="fx" style="line-height:10px">b</div></div><div class="zone basic"><span class="zlabel">Basic</span></div><div class="zone strong"><span class="zlabel">Strong</span></div></div></div>';
+    const box = document.querySelector<HTMLElement>('.cfx')!;
+    layout(box, [60, 10, 60], 70);
+    cutCards(document);
+    wireCutCards(document);
+    const face = document.querySelector<HTMLElement>('.face')!;
+    face.dispatchEvent(new PointerEvent('pointerenter'));
+    const played: string[] = [];
+    face.querySelectorAll<HTMLElement>(':scope > .zone').forEach((z) => z.addEventListener('click', () => played.push(z.classList.contains('strong') ? 'strong' : 'basic')));
+    const halves = [...document.querySelectorAll<HTMLElement>('body > .fullface .fullhalf')];
+    expect(halves.map((h) => h.textContent)).toEqual(['Basic', 'Strong']);
+    halves[1].click();
+    halves[0].click();
+    expect(played).toEqual(['strong', 'basic']);
   });
 });
 
@@ -199,5 +222,43 @@ describe('G72: at a site, every option is listed, with why one cannot be taken',
     await open('midjourney', (s, pid) => { atVillage(9, 1)(s, pid); s.players[pid].reputation = -7; });
     const why = [...document.querySelectorAll('.turnbox .sitebox .siteopt .sitewhy')].map((x) => x.textContent);
     expect(why.slice(0, 2).every((w) => /refuse to deal with you \(Reputation -7\)/.test(w ?? ''))).toBe(true);
+  });
+});
+
+describe('G81: an enemy\'s traits as icons, and Fame with the laurel', () => {
+  it('shows every trait as its painted icon with its name and help, and Fame with the laurel, in the Midjourney set', async () => {
+    vi.resetModules();
+    localStorage.setItem('mw-visuals', 'midjourney');
+    const { enemyCard, traitRow } = await import('../src/ui/cards');
+    const { ENEMY } = await import('../src/engine');
+    const { extraOf } = await import('../src/ui/painted');
+    const id = Object.keys(ENEMY).find((k) => ENEMY[k].abilities.includes('brutal') && ENEMY[k].resistances.includes('physical'))!;
+    document.body.innerHTML = enemyCard(id);
+    const traits = [...document.querySelectorAll('.traitrow .trait')];
+    const names = traits.map((t) => t.textContent);
+    expect(names).toContain('Brutal');
+    expect(names).toContain('Resists Physical');
+    expect(names[0]).toMatch(/attack$/);
+    for (const t of traits) { expect(t.querySelector('svg')).not.toBeNull(); expect(t.getAttribute('data-kw')).toBeTruthy(); }
+    expect(document.body.textContent).not.toMatch(/Abilities:/);
+    const fame = [...document.querySelectorAll('.stats .stat')].find((s) => s.textContent!.includes('Fame'))!;
+    expect(fame.innerHTML).toContain(extraOf('icon-fame')!.slice(0, 40));
+    // Every kind there is has its icon.
+    document.body.innerHTML = traitRow({ attack: 'coldFire', abilities: ['fortified', 'swift', 'brutal', 'poison', 'paralyze', 'summon', 'cumbersome'], resists: ['physical', 'fire', 'ice'] });
+    expect(document.querySelectorAll('.trait.plain').length).toBe(0);
+    expect(document.querySelectorAll('.trait svg').length).toBe(11);
+  });
+});
+
+describe('G68 and G71, UI\'s parts', () => {
+  it('stands a hero in the painted frame, and names places with their painted icons', async () => {
+    vi.resetModules();
+    localStorage.setItem('mw-visuals', 'midjourney');
+    const { heroPiece } = await import('../src/ui/figures');
+    const { placeIcon } = await import('../src/ui/art');
+    const piece = heroPiece('Tovak', '#3b7bd8');
+    expect(piece).toContain('class="heroframe"');
+    expect(piece).toContain('drop-shadow(0 0 1.4px #3b7bd8)');
+    for (const site of ['village', 'monastery', 'mageTower', 'keep', 'city', 'mine', 'glade', 'ruins', 'dungeon', 'tomb', 'den', 'spawningGrounds', 'portal']) expect(placeIcon(site), site).toContain('siteicon');
   });
 });

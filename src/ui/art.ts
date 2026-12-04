@@ -113,7 +113,8 @@ export function effectIcon(e: Effect): string {
     case 'gainToken': case 'gainCrystal': case 'specialToken': case 'tokens': case 'crystallize': case 'crystalOwned': case 'extraDie': case 'setDieForTokens': case 'dieCrystal': case 'rollCrystals': case 'decompose': case 'payFor': return 'mana';
     case 'draw': return 'draw';
     case 'takeWound': case 'rollWound': return 'wound';
-    case 'reputation': case 'fame': return 'reputation';
+    case 'reputation': return 'reputation';
+    case 'fame': return 'fame';
     case 'choice': return effectIcon(e.options[0]);
     case 'all': return effectIcon(e.effects.find((x) => x.kind !== 'takeWound') ?? e.effects[0]);
     case 'byTime': return effectIcon(e.day);
@@ -165,6 +166,12 @@ export function artDefs(): string {
 export function hexArt(terrain: Terrain, q = 0, r = 0): string {
   if (!artSet()) return `<polygon points="${pointyPoints(POINTY)}" fill="${TERRAIN_ART[terrain].base}"/><g clip-path="url(#hexclip)"><use href="#t-${terrain}" x="-34" y="-34" width="68" height="68"/></g><polygon points="${pointyPoints(POINTY)}" fill="url(#g-vig)"/>`;
   return `${groundArt(terrain, q, r)}<polygon points="${hexPoints(36)}" fill="url(#g-vig)"/>`;
+}
+
+/** The set's small painted icon for a kind of place (G71), made to read at 16 to 24 pixels; '' where it has none. */
+export function placeIcon(site: string, size = 18): string {
+  const key = extraOf(`icon-site-${site}`);
+  return key ? pictureSvg(key, size, size, 'picon siteicon') : '';
 }
 
 /** The painted building or landmark of a site. Mines carry a crystal of their colour and cities a banner. */

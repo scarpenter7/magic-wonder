@@ -121,6 +121,33 @@ export function unitNotes(id: string, unit?: PlayerUnit): string {
   return `<div class="tipnote">${lines.map((t) => kw(t)).join('<br>')}</div>`;
 }
 
+/** The painted icon for each trait an enemy can have (G62, G81): abilities, resistances and attack kinds. */
+const TRAIT_ICON: Record<string, string> = {
+  fortified: 'fortified', walls: 'fortified', swift: 'swift', brutal: 'brutal', poison: 'poison', paralyze: 'paralyze', summon: 'summon', cumbersome: 'cumbersome',
+  'resist-physical': 'resist-physical', 'resist-fire': 'resist-fire', 'resist-ice': 'resist-ice',
+  'attack-physical': 'attack', 'attack-fire': 'fire', 'attack-ice': 'ice', 'attack-coldFire': 'coldfire',
+};
+const TRAIT_TERM: Record<string, string> = { walls: 'fortified', 'resist-physical': 'resistance', 'resist-fire': 'resistance', 'resist-ice': 'resistance', 'attack-physical': 'attack', 'attack-fire': 'fire', 'attack-ice': 'ice', 'attack-coldFire': 'coldFire' };
+
+/**
+ * An enemy's traits as a row of icons, each with its name and its help on pointing (G81): its attack's kind, its
+ * abilities and its resistances. Where the set paints no icon for a trait, the trait is its word alone.
+ */
+export function traitRow(o: { attack?: string | null; abilities: string[]; resists: string[] }, size = 20): string {
+  const keys = [
+    ...(o.attack ? [`attack-${o.attack}`] : []),
+    ...o.abilities,
+    ...o.resists.map((r) => `resist-${r}`),
+  ];
+  const label = (k: string) => k.startsWith('resist-') ? `Resists ${cap(k.slice(7))}` : k.startsWith('attack-') ? (k === 'attack-physical' ? 'Physical attack' : `${ELEMENT_NAME[k.slice(7) as keyof typeof ELEMENT_NAME].trim()} attack`) : k === 'walls' ? 'Fortified (site)' : k === 'summon' ? 'Summons' : cap(k);
+  const items = keys.map((k) => {
+    const name = TRAIT_ICON[k];
+    const painted = name && extraOf(`icon-${name}`);
+    return `<span class="trait${painted ? '' : ' plain'}" data-kw="${TRAIT_TERM[k] ?? k}">${painted ? iconSvg(name, size) : ''}<span>${esc(label(k))}</span></span>`;
+  }).join('');
+  return items ? `<div class="traitrow">${items}</div>` : '';
+}
+
 /** Everything about one enemy token, for tooltips. A live combat enemy shows its current numbers. */
 export function enemyCard(id: string, live?: { armor: number; attack: { value: number; element: keyof typeof ELEMENT_NAME } | null; abilities: string[]; resists: string[] }): string {
   const def = ENEMY[id];
@@ -131,9 +158,9 @@ export function enemyCard(id: string, live?: { armor: number; attack: { value: n
   // A set with the enemy's whole picture shows it across the head of the panel, and the token is not needed.
   const whole = wholeOf(id);
   return `<div class="ecard">${whole ? wholeSvg(whole, 'enemyscene') : ''}<div class="ehead">${whole ? '' : `<svg class="art" width="54" height="54" viewBox="-11 -11 22 22">${enemyToken(id, 10, true, false)}</svg>`}<div><b class="ttitle">${esc(def.name)}</b><div class="tsub">${kw(GROUP_INFO[def.group])}</div></div></div>
-    <div class="stats">${stat('attack', 'Attack', attack ? `${ELEMENT_NAME[attack.element]}${attack.value}` : 'Summons')}${stat('block', 'Armor', String(live ? live.armor : def.armor))}${stat('special', 'Fame', String(def.fame))}</div>
-    ${abilities.length ? `<div class="tline">Abilities: ${abilities.map((a) => kw(cap(a))).join(', ')}</div>` : ''}
-    ${resists.length ? `<div class="tline">${kw('Resists')}: ${resists.map((r) => esc(cap(r === 'physical' ? 'physical' : r))).join(', ')}</div>` : ''}</div>`;
+    <div class="stats">${stat('attack', 'Attack', attack ? `${ELEMENT_NAME[attack.element]}${attack.value}` : 'Summons')}${stat('block', 'Armor', String(live ? live.armor : def.armor))}${stat('fame', 'Fame', String(def.fame))}</div>
+    ${artSet() ? traitRow({ attack: attack?.element ?? null, abilities, resists }) : `${abilities.length ? `<div class="tline">Abilities: ${abilities.map((a) => kw(cap(a))).join(', ')}</div>` : ''}
+    ${resists.length ? `<div class="tline">${kw('Resists')}: ${resists.map((r) => esc(cap(r === 'physical' ? 'physical' : r))).join(', ')}</div>` : ''}`}</div>`;
 }
 
 export function skillTip(id: string, flipped = false, note = ''): string {

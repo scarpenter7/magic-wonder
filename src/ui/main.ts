@@ -1,13 +1,13 @@
 import { AiHero } from '../ai/ai';
 import { animationsOffBySystem, animationsOn, announce, canAnimate, capture, celebrate, play, setAnimations } from './animate';
 import { tableCards } from './cardmotion';
-import { artDefs, crystalSvg, dieSvg, effectIcon, enemyToken, hexArt, iconSvg, inlineSvg, manaColor, shieldMark, siteArt } from './art';
-import { cardFace, enemyCard, skillTip, unitFace, unitNotes } from './cards';
+import { artDefs, crystalSvg, dieSvg, effectIcon, enemyToken, hexArt, iconSvg, inlineSvg, manaColor, placeIcon, shieldMark, siteArt } from './art';
+import { cardFace, enemyCard, skillTip, traitRow, unitFace, unitNotes } from './cards';
 import { heroPiece, heroPortrait, heroStanding } from './figures';
 import { CITY_INFO, GROUP_INFO, GROUP_NAME, REPUTATION_WORDS, SITE_INFO, TERRAIN_INFO, kw } from './glossary';
 import { GuardWords, rewardWords, ruinWords } from './ruins';
 import { bandSvg, bookMark, coverSvg, wholeOf, wholeSvg, extraOf, fitted, fogPatch, groundRank, growthArt, pictureSvg, seamless, siteFillsSpace, skillPicture, softGround, tacticPicture } from './painted';
-import { DEFAULT_THEME, THEMES, applyTheme, heroColor, heroColors, setTheme, theme } from './theme';
+import { DEFAULT_THEME, THEMES, applyTheme, artSet, heroColor, heroColors, setTheme, theme } from './theme';
 import { TUTORIAL, tutorialGame } from './tutorial';
 import { guideSource } from './guide';
 import { ELEMENT, actionText, cap, effectText, esc, opText, payText } from './text';
@@ -21,7 +21,7 @@ import { FAMILIES, LOCK, decisionPath, distinct, setView, treeView, type Family,
 import { connect } from '../net/platform';
 import { Saves, newSaveId, type SaveMeta } from './saves';
 import { actionHelp, type Help } from './actionhelp';
-import { markScrolls, wireCardWheel } from './cardscroll';
+import { cutCards, wireCutCards } from './cardcut';
 import { diff, patch, type Delta } from './delta';
 import { canon, type Entry, type GameInfo, type Net, type Seat } from '../net/protocol';
 import { Session, freshGame, resolve, type Hooks } from '../net/session';
@@ -415,7 +415,7 @@ export function ruinBox(h: Hex, fight: boolean): string {
   const safe = `${fight ? 'The ruins themselves start no fight.' : 'Moving here is safe.'} ${what} is an action you choose once here: Enter the ruins.`;
   let body: string;
   if (!token) {
-    body = `<div class="rbline"><span class="rbicons">${extraOf('ruin-back') ? `<span class="tokback">${pictureSvg(extraOf('ruin-back')!, 64, 64)}</span>` : '<span class="ipic ruin">?</span>'}</span><span>Face down. Unknown until the next Day, or until a hero enters: either an altar or guards with a reward.</span></div>`;
+    body = `<div class="rbline"><span class="rbicons">${extraOf('ruin-back') ? `<span class="tokback">${pictureSvg(extraOf('ruin-back')!, 64, 64)}</span>` : (placeIcon('ruins', 28) || '<span class="ipic ruin">?</span>')}</span><span>Face down. Unknown until the next Day, or until a hero enters: either an altar or guards with a reward.</span></div>`;
   } else if (token.kind === 'altar') {
     body = `<div class="rbline"><span class="rbicons">${crystalSvg(token.color, 14).repeat(3)}</span><span>Altar: pay 3 ${token.color} mana here…</span></div>`
       + `<div class="rbline"><span class="rbicons">${iconSvg('fame', 16)}</span><span>…and gain 7 Fame.</span></div>`;
@@ -508,7 +508,7 @@ function hexPanel(s: GameState, legal: Action[]): string {
       ...Object.entries(h.shields ?? {}).filter(([, n]) => n > 0).map(([id, n]) => `${esc(s.players[Number(id)].name)}: ${n} shield${n > 1 ? 's' : ''}`)].filter(Boolean).join(' · ');
     const more = `${line(kw(SITE_INFO[h.site].text))}${h.site === 'city' && h.color ? line(kw(`${CITY_INFO[h.color]} Its level is ${s.cityLevel}.`)) : ''}${h.burned ? line('<i>Burned to the ground. Nothing more can be done here.</i>') : ''}`;
     siteRow = rows.length;
-    rows.push(row(pic(`${siteFillsSpace(h.site) ? '' : hexArt(h.terrain, h.q, h.r)}${siteArt(h.site, h.color, !!h.burned, h.q, h.r)}`), esc(title), notes || 'Site', `<b class="ttitle">${esc(title)}</b>${more}`,
+    rows.push(row(pic(`${siteFillsSpace(h.site) ? '' : hexArt(h.terrain, h.q, h.r)}${siteArt(h.site, h.color, !!h.burned, h.q, h.r)}`), `${placeIcon(h.site, 16)}${esc(title)}`, notes || 'Site', `<b class="ttitle">${placeIcon(h.site, 20)}${esc(title)}</b>${more}`,
       `${SITE_INFO[h.site].text}${h.site === 'city' && h.color ? ` ${CITY_INFO[h.color]} Its level is ${s.cityLevel}.` : ''}`, `sites:${h.site}`));
   }
   rows.push(row(pic(hexArt(h.terrain, h.q, h.r) + growthArt(h.terrain, h.q, h.r)), esc(land.name), cost === null ? 'Cannot be entered' : `Terrain · ${cost} Move to enter`,
@@ -1700,7 +1700,7 @@ function siteBox(s: GameState, p: Player, legal: Action[], tree: (acts: Action[]
     return `<div class="siteopt${o.acts.length ? '' : ' off'}${siteOpen === o.key ? ' open' : ''}"><button ${attrs} ${help}>${esc(o.label)}${lock}${o.acts.length > 1 && o.key !== 'recruit' ? ' <span class="more">\u25b8</span>' : ''}</button><span class="sitecost">${esc(o.cost)}</span>${o.why ? `<span class="sitewhy">${esc(o.why)}</span>` : ''}</div>`
       + (siteOpen === o.key && o.key !== 'recruit' && o.acts.length > 1 ? `<div class="choices">${tree(o.acts, `site-${o.key}`, `<b>${esc(o.label)}</b>`)}<button class="closex" data-siteclose title="Close">\u2715</button></div>` : '');
   }).join('');
-  return `<div class="sitebox" data-key="sitebox"><h3>At ${esc(site.place)}<span class="siteinf">${inf === null ? 'They will not deal with you' : `Influence to spend: ${inf}`}</span></h3>${rows}</div>`;
+  return `<div class="sitebox" data-key="sitebox"><h3>${placeIcon(h.site!, 20)}At ${esc(site.place)}<span class="siteinf">${inf === null ? 'They will not deal with you' : `Influence to spend: ${inf}`}</span></h3>${rows}</div>`;
 }
 
 /** Which of the locals' options is open, and the recruiting pop-up's step (G72). */
@@ -1763,7 +1763,7 @@ function combatBox(s: GameState, legal: Action[] = []): string {
     const live = { armor: enemyArmor(e), attack, abilities, resists: enemyResists(e) as string[] };
     const i = c.enemies.indexOf(e);
     const settle = settling.includes(i) ? `<tr class="defendrow" data-key="defend-${i}"><td colspan="5">${defendCell(s, p, c, i, legal)}</td></tr>` : '';
-    return `<tr class="${e.defeated ? 'gone' : ''}" data-key="cmb-${c.enemies.indexOf(e)}" data-state="${state}" ${tip(enemyCard(e.enemyId, live))}><td>${tokenPic(e.enemyId, 34)} <b>${esc(def.name)}</b>${e.summonedId ? `<br><span class="dim">calls ${esc(ENEMY[e.summonedId].name)}</span>` : ''}${state ? `<br><span class="state">${state}</span>` : ''}</td><td>${attack ? `${ELEMENT[attack.element]}${attack.value}` : '—'}</td><td>${live.armor}</td><td>${[...abilities, ...live.resists.map((r) => `resists ${r}`)].map((a) => kw(a)).join(', ') || '—'}</td><td>${def.fame}</td></tr>` + settle;
+    return `<tr class="${e.defeated ? 'gone' : ''}" data-key="cmb-${c.enemies.indexOf(e)}" data-state="${state}" ${tip(enemyCard(e.enemyId, live))}><td>${tokenPic(e.enemyId, 34)} <b>${esc(def.name)}</b>${e.summonedId ? `<br><span class="dim">calls ${esc(ENEMY[e.summonedId].name)}</span>` : ''}${state ? `<br><span class="state">${state}</span>` : ''}</td><td>${attack ? `${ELEMENT[attack.element]}${attack.value}` : '—'}</td><td>${live.armor}</td><td>${artSet() ? traitRow({ abilities, resists: live.resists }, 16) || '—' : [...abilities, ...live.resists.map((r) => `resists ${r}`)].map((a) => kw(a)).join(', ') || '—'}</td><td>${def.fame}</td></tr>` + settle;
   }).join('');
   const pool = (name: string, term: string, rec: Record<string, number>) => { const t = Object.entries(rec).filter(([, n]) => n).map(([el, n]) => `${n}${el === 'physical' ? '' : ' ' + el}`).join(' + '); return t ? chip(term === 'block' ? 'block' : term === 'attack' ? 'attack' : term, `${name} ${t}`, term, 'pool', watch(`pool-${term}`, Object.values(rec).reduce((a, b) => a + b, 0), 'pop')) : ''; };
   const phases = PHASES.map(([k, name]) => `<span class="phase${c.phase === k ? ' on' : ''}"${c.phase === k ? ` data-key="phase-${k}"` : ''}>${name}</span>`).join('<i>›</i>');
@@ -2299,12 +2299,12 @@ function draw(): void {
     const at = splitAt(card);
     if (at !== null) card.style.setProperty('--split', `${at}px`);
   });
-  // Cards keep one height; effects that do not fit scroll inside (G75). In hand, the halves follow the dividing line
-  // as it scrolls, kept within the card.
-  markScrolls(app(), (face) => {
-    if (!face.matches('.hand .card.halves')) return;
-    const at = splitAt(face);
-    if (at !== null) face.style.setProperty('--split', `${Math.min(face.offsetHeight - 24, Math.max(24, at))}px`);
+  // Cards keep one size; effects that do not fit end in "…", and the whole text opens over the card on pointing (G80).
+  cutCards(app());
+  wireCutCards(app());
+  app().querySelectorAll<HTMLElement>('.hand .card.halves.textcut').forEach((card) => {
+    const at = splitAt(card);
+    if (at !== null) card.style.setProperty('--split', `${at}px`);
   });
   app().querySelectorAll<HTMLElement>('[data-pick]').forEach((el) => (el.onclick = () => {
     const to = pickTargets[Number(el.dataset.pick)];
@@ -2641,7 +2641,7 @@ function renderGameOver(s: GameState): void {
   // Seen from a screen whose own heroes all lost, the end shows the defeat backdrop instead of the victory one (Sam, 2026-12-04).
   const mine = s.players.filter((p) => control(p.id) === 'local');
   const lost = mine.length > 0 && !mine.some((p) => p.id === winner.id);
-  app().innerHTML = `<div class="setup wide victory${lost ? ' defeat' : ''}">${heroStanding(winner.hero, heroColor(winner.hero, winner.id), 150)}<h1>${esc(winner.name)} wins</h1><table><tr><th>Hero</th><th>Fame</th><th>Knowledge</th><th>Loot</th><th>Leader</th><th>Conqueror</th><th>Adventurer</th><th>Beating</th><th>Cities</th><th>Titles</th><th>Total</th></tr>${rows}</table><p><button class="primary" id="again">New game</button> <button class="scorebtn" data-guide-open title="What every column counts">${scoreMark()}What the score counts</button></p></div>`;
+  app().innerHTML = `<div class="setup wide victory${lost ? ' defeat' : ''}">${heroStanding(winner.hero, heroColor(winner.hero, winner.id), 150)}<h1>${esc(winner.name)} wins</h1><table><tr><th>Hero</th><th>Fame</th><th>Knowledge</th><th>Loot</th><th>Leader</th><th>Conqueror</th><th>Adventurer</th><th>Beating</th><th>${placeIcon("city", 16)}Cities</th><th>Titles</th><th>Total</th></tr>${rows}</table><p><button class="primary" id="again">New game</button> <button class="scorebtn" data-guide-open title="What every column counts">${scoreMark()}What the score counts</button></p></div>`;
   if (!online) forget(SAVE);
   if (celebrated !== s) { celebrated = s; celebrate(); }
   document.getElementById('again')!.onclick = () => { if (online) return leaveOnline(online.isCreator()); game = null; render(); };
@@ -3217,7 +3217,6 @@ if (typeof document !== 'undefined') {
     if (e.key === 'ArrowLeft') { e.preventDefault(); replayControl('prev'); }
     else if (e.key === 'ArrowRight') { e.preventDefault(); replayControl('next'); }
   });
-  wireCardWheel();
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && game && preparing) { preparing = false; render(null); return; } });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && game && (inspect || sideMenu !== null || payMenu !== null || saveMenu || pile || recruiting)) { if (recruiting) recruiting = null; else if (pile) pile = null; else { inspect = null; sideMenu = null; payMenu = null; saveMenu = false; } render(replay ? null : 350); } });
   // A click anywhere else puts the Sideways menu away. Whatever was clicked acts first; the menu is redrawn away

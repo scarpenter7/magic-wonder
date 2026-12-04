@@ -1,11 +1,11 @@
-import { HERO_HUE } from './theme';
+import { HERO_HUE, artSet } from './theme';
 import {
   ADVANCED_ACTIONS, ARTIFACTS, CARDS, CITY_GARRISON, ENEMIES, HERO_CARDS, HEROES, RUIN_TOKENS, SKILLS, SKILL_EFFECTS, SPELLS, TACTICS,
   TERRAIN_COST, UNITS, UNIT_ABILITIES, type CardDef, type Effect, type EnemyDef, type EnemyGroup, type Site, type Terrain,
 } from '../engine';
-import { crystalSvg, enemyToken, hexArt, inlineSvg, siteArt } from './art';
+import { crystalSvg, enemyToken, hexArt, inlineSvg, placeIcon, siteArt } from './art';
 import { cardArt, unitArt } from './cardart';
-import { cardFace, unitFace } from './cards';
+import { cardFace, traitRow, unitFace } from './cards';
 import { heroPortrait } from './figures';
 import { extraOf, growthArt, pictureSvg, skillPicture, tacticPicture, wholeOf, wholeSvg } from './painted';
 import { CITY_INFO, GLOSSARY, SITE_INFO, TERRAIN_INFO, kw } from './glossary';
@@ -166,7 +166,7 @@ function monsterEntries(): Entry[] {
       detail: () => {
         const where = [
           ...(ROAMS.includes(e.group) ? [para(`Roams the open land face up and is Rampaging: it blocks its space and attacks heroes who pass by. Defeating one there earns ${e.group === 'orc' ? 1 : 2} Reputation.`)] : []),
-          `<p class="enc-links">${GROUP_SITES[e.group].map((s) => link(`sites:${s}`, esc(SITE_NAME(s)))).join('')}</p>`,
+          `<p class="enc-links">${GROUP_SITES[e.group].map((s) => link(`sites:${s}`, `${placeIcon(s, 18)}${esc(SITE_NAME(s))}`)).join('')}</p>`,
           ...(citiesWith(e.group).length ? [para(`In the garrison of ${citiesWith(e.group).map((c) => `${c} cities`).join(', ').replace(/, ([^,]*)$/, ' and $1')}.`)] : []),
           ...(e.group === 'dungeon' ? [para('Also called up by summoners, such as Orc Summoners and Illusionists, to attack in their place.')] : []),
         ].join('');
@@ -174,6 +174,7 @@ function monsterEntries(): Entry[] {
         const whole = wholeOf(e.id);
         return `<div class="enc-hero${whole ? ' enc-whole' : ''}">${whole ? wholeSvg(whole) : tokenPic(e.id, 132)}</div>
           ${statBox([['Attack', esc(attack)], ['Armor', String(e.armor)], ['Fame', String(e.fame)], ['Tokens', String(e.copies)]])}
+          ${artSet() ? traitRow({ attack: e.attack?.element ?? null, abilities: e.abilities, resists: e.resistances }, 24) : ''}
           ${section('Abilities', abilities)}
           ${section('How to beat it', beatIt(e))}
           ${section('Where it is met', where)}
@@ -221,7 +222,8 @@ function siteEntries(): Entry[] {
       nums: { order: SITE_ORDER.indexOf(site) },
       text: [info.name, info.text, SITE_KIND_LABEL[SITE_KIND[site]], site === 'city' ? Object.values(CITY_INFO).join(' ') : ''].join(' '),
       status: 'in',
-      thumb: () => sitePic(site, 56),
+      // In lists, the set's place icon, made to read small (G71); the painting heads the entry itself.
+      thumb: () => (placeIcon(site, 40) ? `<span class="enc-placeicon">${placeIcon(site, 40)}</span>` : sitePic(site, 56)),
       detail: () => {
         const defenders = SITE_DEFENDERS[site];
         const foes = defenders ? defenders.map((g) => ENEMIES.filter((e) => e.group === g)).flat() : [];
@@ -281,7 +283,7 @@ function unitEntries(): Entry[] {
         ${statBox([['Cost', String(u.cost)], ['Level', ROMAN[u.level]], ['Armor', String(u.armor)], ['In the deck', String(u.copies)]])}
         ${section('Abilities', `<ol class="enc-list-plain">${u.abilities.map((a) => `<li>${kw(a)}</li>`).join('')}</ol>${para('Each Round a ready Unit can use one ability, then it is spent until the next Round.')}`)}
         ${u.resistances.length ? section('Resistances', defn(`Resists ${u.resistances.join(' and ')}`, 'Given damage from an attack of that element, it first soaks up its Armor\'s worth without harm, and only then soaks up its Armor\'s worth more and is Wounded.')) : ''}
-        ${section('Recruited at', `<p class="enc-links">${u.recruitAt.map((s) => link(`sites:${s}`, esc(SITE_NAME(s)))).join('')}</p>${para(GLOSSARY.recruit.text)}`)}`,
+        ${section('Recruited at', `<p class="enc-links">${u.recruitAt.map((s) => link(`sites:${s}`, `${placeIcon(s, 18)}${esc(SITE_NAME(s))}`)).join('')}</p>${para(GLOSSARY.recruit.text)}`)}`,
     };
   });
 }
@@ -296,7 +298,7 @@ const GET_CARD: Record<'advanced' | 'spell' | 'artifact', { text: string; sites:
 
 function howToGet(type: 'advanced' | 'spell' | 'artifact'): string {
   const g = GET_CARD[type];
-  return `${para(g.text)}<p class="enc-links">${g.sites.map((s) => link(`sites:${s}`, esc(SITE_NAME(s)))).join('')}</p>`;
+  return `${para(g.text)}<p class="enc-links">${g.sites.map((s) => link(`sites:${s}`, `${placeIcon(s, 18)}${esc(SITE_NAME(s))}`)).join('')}</p>`;
 }
 
 function cardDetail(id: string, type: 'advanced' | 'spell' | 'artifact', color: string | null, name: string, basic: string, strong: string, extra = ''): string {

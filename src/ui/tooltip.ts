@@ -1,6 +1,6 @@
 import { REPUTATION_MODIFIER } from '../engine';
 import { GLOSSARY, kw } from './glossary';
-import { markScrolls } from './cardscroll';
+import { cutCards, wireCutCards } from './cardcut';
 
 /**
  * The Reputation track (G53): its 15 places, -7 to +7, each with what it adds to Influence when dealing with locals
@@ -133,7 +133,8 @@ function open(level: number, anchor: Element, x: number, y: number): void {
   }
   box.classList.remove('held');
   box.style.display = 'flex';
-  markScrolls(box);
+  cutCards(box);
+  wireCutCards(box);
   const layer: Layer = { anchor, box, held: false, dist: Infinity, holdTimer: null, docked: null };
   stack.push(layer);
   if (anchor.hasAttribute('data-kw')) anchor.classList.add('tip-src');
@@ -282,7 +283,8 @@ function showPeek(anchor: Element, x: number, y: number): void {
   }
   if (box.dataset.html !== html) { box.innerHTML = html; box.dataset.html = html; }
   box.style.display = 'flex';
-  markScrolls(box);
+  cutCards(box);
+  wireCutCards(box);
   peek = { anchor, box };
   place(box, 0, anchor, x, y);
 }

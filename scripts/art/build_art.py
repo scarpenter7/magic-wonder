@@ -80,7 +80,7 @@ SITE_HEIGHT = {'mageTower': 56}   # a thin tower is sized by its height, or it w
 EXTRA = {'mana': ('emblem', 88), 'shield': ('emblem', 120), 'time': ('emblem', 88), 'ruin': ('emblem', 120), 'token': ('emblem', 128),
          'tactic': ('wide', (480, 272)), 'scene': ('wide', (480, 272)), 'back': ('upright', (240, 340)),
          'tile': ('fog', 512), 'screen': ('screen', (1280, 718)), 'skill': ('square', (192, 192)),
-         'icon': ('emblem', 96), 'mat': ('texture', 384)}
+         'icon': ('emblem', 96), 'mat': ('texture', 384), 'hero': ('emblem', 360)}
 # Repeating pictures kept as sharp as the ground, and how many map units each repeats over: the paper map around the
 # land (G14) repeats over a wider span, so its drawings are not seen to repeat.
 CRISP_FOG = {'tile-sea': (GROUND_PX, GROUND_SPAN), 'tile-beach': (GROUND_PX, GROUND_SPAN), 'tile-ocean': (GROUND_PX, GROUND_SPAN), 'tile-paper': (2560, 540)}

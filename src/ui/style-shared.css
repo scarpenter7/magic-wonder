@@ -681,12 +681,11 @@ body[data-css="classic"] { --fh-card: 208px; --fh-unit: 183px; --fh-big: 291px; 
 .face.ucard:not(.mini) { height: var(--fh-unit); }
 .face.big { height: var(--fh-big); }
 .face.big.ucard { height: var(--fh-bigunit); }
-.face:not(.mini) .cfx { min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #9a7a3c99 transparent; }
-.face:not(.mini) .cfx::-webkit-scrollbar { width: 5px; }
-.face:not(.mini) .cfx::-webkit-scrollbar-thumb { background: #9a7a3c99; border-radius: 3px; }
-.face .cfx.scrolls:not(.atend) { -webkit-mask: linear-gradient(#000 calc(100% - 28px), #0005 calc(100% - var(--bw, 6px)), #000 calc(100% - var(--bw, 6px))); mask: linear-gradient(#000 calc(100% - 28px), #0005 calc(100% - var(--bw, 6px)), #000 calc(100% - var(--bw, 6px))); }
-/* No effect is cut short by a line limit any more: the box scrolls instead (G75). */
+/* The text box is not clipped: its parchment and washes reach under its frame, and clipping them narrowed the box. */
+.face:not(.mini) .cfx { min-height: 0; overflow: visible; }
+/* G80 (in place of G75's scrolling): an effect that does not fit ends in "…" (its line count set where it is drawn). */
 .face:not(.mini) .fx { display: block; -webkit-line-clamp: unset; line-clamp: unset; overflow: visible; }
+.face:not(.mini) .fx.cut { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------------------------------------------------------------- G76: the first screen fits a full screen */
 /* Tighter, Play online folded to its heading, and when the window is still too small the panel scrolls inside itself
@@ -733,3 +732,52 @@ body[data-css="classic"] { --fh-card: 208px; --fh-unit: 183px; --fh-big: 291px; 
 .recruitcard button { font-size: 12px; white-space: normal; line-height: 1.25; }
 .recruitcard.off .face { filter: grayscale(.7) brightness(.7); }
 .recruitcard .sitewhy { font-size: 12px; color: #f0a48a; text-align: center; }
+
+/* ---------------------------------------------------------------- G80: the whole text over a cut card */
+/* Pointing at a card whose text is cut opens its effects box again, whole, growing upward over the picture: the
+   card's parchment, washes, divider and emblems, no picture. In hand its two parts play the two halves. */
+.face .fulltext { position: absolute; left: 0; right: 0; z-index: 8; display: flex; flex-direction: column; justify-content: flex-end; pointer-events: none; filter: drop-shadow(0 -4px 10px #000b); }
+.face .fulltext .cfx.cfxfull { flex: none; height: auto; max-height: none; overflow: visible; margin: 0; }
+.face .fulltext.playable { pointer-events: auto; }
+.face .fulltext .fullhalf { position: absolute; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; border-radius: 6px; }
+.face .fulltext .fullhalf.basic { top: 0; height: var(--split, 50%); }
+.face .fulltext .fullhalf.strong { top: var(--split, 50%); bottom: 0; }
+.face .fulltext .fullhalf > * { display: none; position: relative; z-index: 2; box-shadow: 0 1px 4px #000c; }
+.face .fulltext .fullhalf:hover { background: #fff2; outline: 2px solid #e9c25a; outline-offset: -2px; }
+.face .fulltext .fullhalf.none:hover { background: #0003; outline-color: #a33; cursor: not-allowed; }
+.face .fulltext .fullhalf:hover > * { display: inline-block; }
+.face.showfull .sidetab, .face.showfull .sidemenu { z-index: 9; }
+/* Laid over the page at the card's place: only the text box, its frame and picture left behind. */
+.face.fullface { position: fixed; height: auto !important; padding: 0; margin: 0; transform: translateY(-100%) !important; transition: none; background: none !important; border: 0 !important; box-shadow: none !important; outline: 0 !important; z-index: 3000; pointer-events: none; filter: drop-shadow(0 -4px 10px #000b); animation: none !important; }
+.face.fullface::before, .face.fullface::after { display: none !important; }
+.face.fullface.playable { pointer-events: auto; }
+.face.fullface .cfx.cfxfull { flex: none; height: auto; max-height: none; overflow: visible; }
+.face.fullface .fullhalf { position: absolute; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; border-radius: 6px; }
+.face.fullface .fullhalf.basic { top: 0; height: var(--split, 50%); }
+.face.fullface .fullhalf.strong { top: var(--split, 50%); bottom: 0; }
+.face.fullface .fullhalf > * { display: none; position: relative; z-index: 2; box-shadow: 0 1px 4px #000c; }
+.face.fullface .fullhalf:hover { background: #fff2; outline: 2px solid #e9c25a; outline-offset: -2px; }
+.face.fullface .fullhalf.none:hover { background: #0003; outline-color: #a33; cursor: not-allowed; }
+.face.fullface .fullhalf:hover > * { display: inline-block; }
+/* In a tip, a cut card shows its whole text in place of its picture. */
+.face.tipfull { height: auto !important; }
+.face.tipfull > .cart { aspect-ratio: auto !important; height: 26px !important; min-height: 0 !important; background: none !important; }
+.face.tipfull > .cart > * { display: none !important; }
+.face.tipfull > .cname { position: relative; z-index: 3; }
+
+/* ---------------------------------------------------------------- G81: an enemy's traits as icons */
+.traitrow { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 6px 0 2px; }
+.traitrow .trait { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 3px; border-radius: 999px; background: #00000040; border: 1px solid #ffffff22; font-size: 12px; line-height: 1.2; white-space: nowrap; cursor: help; }
+.traitrow .trait.plain { padding-left: 8px; }
+.traitrow .trait svg { flex: none; filter: drop-shadow(0 1px 1px #000a); }
+.combat td .traitrow { margin: 0; gap: 3px; }
+.combat td .traitrow .trait { font-size: 11px; padding: 1px 6px 1px 2px; }
+.enc-detail .traitrow, .enc .traitrow { margin: 8px 0; }
+
+/* ---------------------------------------------------------------- G71: the painted place icons */
+.picon.siteicon { vertical-align: -3px; margin-right: 4px; filter: drop-shadow(0 1px 1px #000a); }
+.enc-link .picon.siteicon { vertical-align: -4px; }
+.enc-placeicon { display: inline-grid; place-items: center; width: 56px; height: 56px; }
+.sitebox h3 .picon.siteicon { vertical-align: -4px; }
+.enc-tags > span { display: inline-flex; align-items: center; gap: 3px; }
+.enc-tags > span svg { flex: none; }
