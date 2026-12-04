@@ -66,7 +66,6 @@ const TERRAIN_PLURAL: Record<string, string> = { plains: 'plains', hills: 'hills
 const LAND = ['plains', 'hills', 'forest', 'wasteland', 'desert', 'swamp'];
 const andList = (xs: string[]): string => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 const terrainWords = (ts: string[]): string => (ts.length === LAND.length && LAND.every((t) => ts.includes(t)) ? 'all terrain' : andList(ts.map((t) => TERRAIN_PLURAL[t] ?? t)));
-const costVerb = (words: string): string => (words === 'all terrain' ? 'costs' : 'cost');
 
 /**
  * What a terrain effect does, said in full: which terrains, and what they cost this turn. Never "cheaper terrain".
@@ -79,14 +78,14 @@ export function terrainText(e: { set?: Partial<Record<string, number>>; reduce?:
     for (const [t, cost] of Object.entries(e.set)) if (cost !== undefined) byCost.set(cost, [...(byCost.get(cost) ?? []), t]);
     const lakes = 'lake' in e.set;
     for (const [cost, ts] of byCost) {
-      if (ts.length === 1 && ts[0] === 'lake') { parts.push(`lakes can be crossed for ${cost} Move`); continue; }
+      if (ts.length === 1 && ts[0] === 'lake') { parts.push(`cross lakes for ${cost} Move`); continue; }
       const words = terrainWords(ts);
-      parts.push(`${lakes && ts.includes('lake') ? 'lakes can be crossed, and ' : ''}${words} ${costVerb(words)} ${cost} Move`);
+      parts.push(`${lakes && ts.includes('lake') ? 'cross lakes, and ' : ''}pay ${cost} Move for ${words}`);
     }
   }
   if (e.reduce) {
     const words = terrainWords(e.reduce.terrains);
-    parts.push(`${words} ${costVerb(words)} ${e.reduce.by} less${e.reduce.min > 0 ? ` (not below ${e.reduce.min})` : ''}`);
+    parts.push(`pay ${e.reduce.by} less for ${words}${e.reduce.min > 0 ? ` (not below ${e.reduce.min})` : ''}`);
   }
   return `${parts.join('; ')} this turn`;
 }
@@ -141,7 +140,7 @@ export function opText(o: Op, s: GameState, p: Player): string {
       return `${name}: ${[o.noAttack && 'does not attack', o.attack && `attack ${o.attack > 0 ? '+' : ''}${o.attack}`, o.armor && `Armor ${o.armor}`, o.loseFort && 'loses fortification', o.loseRes && 'loses resistances', o.destroy && 'destroyed', o.loseAbility && `is no longer ${cap(o.loseAbility)}`, o.loseResist && `loses ${cap(o.loseResist)} Resistance`, o.element && `its attack becomes ${o.element === 'physical' ? 'physical' : ELEMENT[o.element].trim()}`, o.cumbersome && 'becomes Cumbersome'].filter(Boolean).join(', ')}`;
     }
     case 'tempo': return o.where === 'top' ? 'at end of turn it goes back on top of the deck' : 'at end of turn it goes under the deck';
-    case 'crystalsReturn': return 'crystals spent this turn come back at its end';
+    case 'crystalsReturn': return 'get back the crystals spent this turn, at its end';
     case 'agility': return o.ranged ? 'in a fight this turn, Move becomes Attack one for one, or Ranged Attack two for one' : 'in a fight this turn, Move becomes Attack one for one';
     case 'moveInCombat': return `Move ${o.n}, kept for this fight`;
     case 'diplomacy': return `Influence can be used as ${ELEMENT[o.element]}Block this turn`;
@@ -152,7 +151,7 @@ export function opText(o: Op, s: GameState, p: Player): string {
     case 'rollWounds': return `roll ${o.n === 1 ? 'a die' : `${o.n} dice`}: a Wound for each black or red`;
     case 'healDraw': return 'draw a card for each Wound healed from hand this turn';
     case 'daySight': return 'garrisons and ruins nearby are seen as by day';
-    case 'blackAnytime': return 'black mana works as at night';
+    case 'blackAnytime': return 'use black mana as at night';
     case 'attacksBecome': return o.what === 'coldFire' ? 'all your attacks this combat are Cold Fire' : 'all your attacks this combat count as Siege too';
     case 'howl': return "until your next turn, the others' Units attack and block for 1 less";
     case 'flip': return `${SKILL[o.skill]?.name ?? 'the Skill'} is turned face down`;
@@ -192,11 +191,11 @@ export function opText(o: Op, s: GameState, p: Player): string {
     case 'handBonus': return `draw ${o.n} more at end of turn`;
     case 'banner': return `${UNIT[p.units[o.unit].id].name} carries it`;
     case 'bannerFlip': return 'by its Banner of Courage';
-    case 'gloryAll': return 'this turn every Unit gets Armor +1 and +1 to Attacks and Blocks; Fame +1 for each that attacks or blocks';
-    case 'shedWounds': return 'at end of turn, throw away every Wound received this turn';
+    case 'gloryAll': return 'give every Unit Armor +1 and +1 to Attacks and Blocks this turn; Fame +1 for each that attacks or blocks';
+    case 'shedWounds': return 'throw away every Wound received this turn, at its end';
     case 'famePerEnemy': return 'Fame +1 for each enemy defeated this turn';
     case 'justice': return 'physical attacks count double in the Attack phase; enemies lose Physical Resistance';
-    case 'enemies': return `all enemies: ${[o.armor && `Armor ${o.armor}`, o.loseFort && 'lose fortification', o.loseRes && 'lose resistances'].filter(Boolean).join(', ')}${UNLESS(o.armor || o.loseFort || o.loseRes ? o.resisted : undefined)}${o.ignoreSiteFort ? '; walls ignored' : ''}`.replace('all enemies: ;', 'all enemies:');
+    case 'enemies': return `target all enemies: ${[o.armor && `Armor ${o.armor}`, o.loseFort && 'lose fortification', o.loseRes && 'lose resistances'].filter(Boolean).join(', ')}${UNLESS(o.armor || o.loseFort || o.loseRes ? o.resisted : undefined)}${o.ignoreSiteFort ? '; walls ignored' : ''}`.replace('all enemies: ;', 'all enemies:');
     case 'unitsResistAll': return 'Units gain all resistances';
     case 'recruitBonus': return 'bonus for each Unit recruited';
     case 'courtesy': return 'Fame if you deal with locals';
@@ -205,7 +204,7 @@ export function opText(o: Op, s: GameState, p: Player): string {
     case 'harvest': return o.charges > 1 ? 'after each step, may discard a card for a crystal' : 'after one step, may discard a card for a crystal';
     case 'recruitDiscount': return `next Unit costs ${o.amount} less (Reputation ${o.reputation} if used)`;
     case 'terrainOnce': return `first space over ${o.min} Move costs ${o.by} less`;
-    case 'noRecruit': return 'no recruiting this turn';
+    case 'noRecruit': return 'recruit no Units this turn';
     case 'sideways': return 'next sideways card is worth more';
   }
 }
@@ -221,30 +220,38 @@ function briefText(e: Effect): string | null {
       if (e.set) {
         const byCost = new Map<number, string[]>();
         for (const [t, cost] of Object.entries(e.set)) if (cost !== undefined) byCost.set(cost, [...(byCost.get(cost) ?? []), t]);
-        for (const [cost, ts] of byCost) parts.push(ts.length === 1 && ts[0] === 'lake' ? `cross lakes for ${cost} Move` : `${terrainWords(ts).replace(' and ', ', ')}: ${cost} Move${ts.includes('lake') ? ' (lakes crossable)' : ''}`);
+        for (const [cost, ts] of byCost) parts.push(ts.length === 1 && ts[0] === 'lake' ? `cross lakes for ${cost} Move` : `pay ${cost} Move for ${terrainWords(ts).replace(' and ', ', ')}${ts.includes('lake') ? ' (lakes crossable)' : ''}`);
       }
-      if (e.reduce) parts.push(`${terrainWords(e.reduce.terrains).replace(' and ', ', ')} −${e.reduce.by} Move${e.reduce.min > 0 ? ` (min ${e.reduce.min})` : ''}`);
+      if (e.reduce) parts.push(`pay ${e.reduce.by} less Move for ${terrainWords(e.reduce.terrains).replace(' and ', ', ')}${e.reduce.min > 0 ? ` (min ${e.reduce.min})` : ''}`);
       return parts.join('; ');
     }
-    case 'setDieForTokens': return "set a Source die to any colour but gold: 2 tokens of it";
-    case 'boost': return `another Action's strong effect, free, +${e.bonus}`;
+    case 'setDieForTokens': return "set a Source die to any colour but gold: gain 2 tokens of it";
+    case 'boost': return `play another Action card's strong effect free, +${e.bonus}`;
     case 'featureBlock': return `Ice Block ${e.amount}, +1 per ability, resistance and element of the enemy`;
-    case 'courtesy': return `if you spend Influence at a site: Fame +1${e.reputation ? ', Reputation +1' : ''}`;
-    case 'recruitBonus': return `${e.fame ? 'Fame and ' : ''}Reputation +1 per Unit recruited`;
-    case 'dieCrystal': return "crystal of a Source die's colour; re-roll it";
+    case 'courtesy': return `gain Fame +1${e.reputation ? ', Reputation +1' : ''} if you spend Influence at a site`;
+    case 'recruitBonus': return `gain ${e.fame ? 'Fame and ' : ''}Reputation +1 per Unit recruited`;
+    case 'dieCrystal': return "gain a crystal of a Source die's colour, then re-roll that die";
     case 'rollCrystals': return `roll ${e.rolls} dice: crystals of their colours (gold any, black Fame +1)`;
     case 'rollWound': return 'roll a die: Wound on red or black';
-    case 'terrainChoice': return `one terrain of your choice −${e.by} Move (min ${e.min})`;
-    case 'terrainOnce': return `first space over ${e.min} Move −${e.by}`;
-    case 'unitsResistAll': return 'all your Units resist everything this turn';
-    case 'crystalOwned': return 'crystal of a colour you have';
+    case 'terrainChoice': return `pick a terrain: −${e.by} Move (min ${e.min})`;
+    case 'terrainOnce': return `pay ${e.by} less for the first space over ${e.min} Move`;
+    case 'unitsResistAll': return 'give all your Units every Resistance this turn';
+    case 'crystalOwned': return 'gain a crystal of a colour you have';
     case 'lakes': return `pay ${e.color}: lakes cost ${e.cost} Move`;
+    // G58: "an Action card", never "an Action", and a verb first, in room for three lines.
+    case 'decompose': return e.others ? 'Throw away an Action card: a crystal of each other colour' : 'Throw away an Action card: 2 crystals of its colour';
+    case 'multiply': return `throw away an Action card: its ${e.strong ? 'strong' : 'basic'} effect ×${e.times}${e.strong ? ', free' : ''}`;
+    // The full text, shown on pointing, says where the card goes (the discard pile, or the hand).
+    case 'gainFromOffer': return e.cost === 'mana' ? null : e.which === 'advanced' ? 'throw away an Action card: Advanced Action, same colour' : `throw away an Action card: Spell of its colour${e.crystal ? ' + crystal' : ''}`;
+    case 'manaStorm': return 're-roll the Source; 3 more dice, gold and black as any colour';
     default: return null;
   }
 }
 
-/** A card effect in a few words, for the card faces. `brief`: the shorter forms for a card in hand. */
-export function effectText(e: Effect, brief = false): string {
+/** A card effect in a few words, for the card faces, starting with what you do (G58). `brief`: the shorter forms for a card in hand. */
+export const effectText = (e: Effect, brief = false): string => { const t = effectWords(e, brief); return t.charAt(0).toUpperCase() + t.slice(1); };
+/** The words of a card effect, as they run on inside a sentence. */
+function effectWords(e: Effect, brief = false): string {
   if (brief) { const short = briefText(e); if (short !== null) return short; }
   switch (e.kind) {
     case 'move': return `Move ${e.amount}`;
@@ -255,115 +262,115 @@ export function effectText(e: Effect, brief = false): string {
     case 'draw': return `draw ${e.amount}`;
     case 'reputation': return `Reputation ${e.amount}`;
     case 'fame': return `Fame +${e.amount}`;
-    case 'gainToken': return `${e.colors.join('/')} token`;
-    case 'gainCrystal': return `${e.color} crystal`;
-    case 'specialToken': return `${e.color} token`;
-    case 'tokens': return e.any ? `${e.count} mana tokens of any colours, gold and black too` : `${e.count} tokens of any colours`;
-    case 'crystallize': return e.free ? 'crystal of any colour' : 'pay mana for a crystal of its colour';
-    case 'crystalOwned': return 'a crystal of a colour you already have a crystal of';
+    case 'gainToken': return e.colors.length > 2 ? `gain a ${e.colors.join('/')} mana token` : `gain a ${e.colors.join(' or ')} mana token`;
+    case 'gainCrystal': return `gain a ${e.color} crystal`;
+    case 'specialToken': return `gain a ${e.color} mana token`;
+    case 'tokens': return e.any ? `gain ${e.count} mana tokens of any colours, gold and black too` : `gain ${e.count} mana tokens of any colours`;
+    case 'crystallize': return e.free ? 'gain a crystal of any colour' : 'pay one mana to gain a crystal of its colour';
+    case 'crystalOwned': return 'gain a crystal of a colour you already have a crystal of';
     case 'extraDie': return 'use one more Source die';
     case 'setDieForTokens': return 'take a Source die and turn it to any colour but gold (black only where black mana works): 2 mana tokens of that colour; it is not re-rolled when it goes back';
     case 'discardFor': return `discard a card: Move, Influence, Attack or Block ${e.amount}`;
     case 'boost': return `play another Action card's strong effect for free, with +${e.bonus} to its Move, Influence, Attack or Block`;
     case 'featureBlock': return `Ice Block ${e.amount}, +1 for each ability, resistance and attack element of the enemy blocked`;
-    case 'courtesy': return `if you spend Influence at a site this turn: Fame +1${e.reputation ? ' and Reputation +1' : ''}`;
-    case 'byTime': return !effectText(e.day, brief) ? `at night: ${effectText(e.night, brief)}` : !effectText(e.night, brief) ? `by day: ${effectText(e.day, brief)}` : `${effectText(e.day, brief)} by day, ${effectText(e.night, brief)} at night`;
+    case 'courtesy': return `gain Fame +1${e.reputation ? ' and Reputation +1' : ''} if you spend Influence at a site this turn`;
+    case 'byTime': return !effectWords(e.day, brief) ? `${effectWords(e.night, brief)}, at night only` : !effectWords(e.night, brief) ? `${effectWords(e.day, brief)}, by day only` : `${effectWords(e.day, brief)} by day, ${effectWords(e.night, brief)} at night`;
     case 'takeWound': return 'take a Wound';
     case 'terrain': return terrainText(e);
     case 'payFor': {
       // A payment that asks for a second one (Altem Mages: blue, then red) is said as one: "blue and red: ...".
       const flat = (opts: Partial<Record<string, Effect>>, paid: string[]): string[] => Object.entries(opts).flatMap(([c, x]) =>
-        x!.kind === 'payFor' ? flat(x!.options, [...paid, c]) : [`${andList([...paid, c])} for ${effectText(x!, brief)}`]);
+        x!.kind === 'payFor' ? flat(x!.options, [...paid, c]) : [`${andList([...paid, c])} for ${effectWords(x!, brief)}`]);
       return `pay mana: ${flat(e.options, []).join('; ')}`;
     }
     case 'readyUnit': return `ready a Unit up to level ${e.maxLevel}`;
     case 'healUnit': return 'heal a Unit';
-    case 'enemy': return `one enemy: ${[e.noAttack && 'no attack', e.loseResist && `loses ${cap(e.loseResist)} Resistance`, e.attack && `attack ${e.attack > 0 ? '+' : ''}${e.attack}`, e.armor && `Armor ${e.armor}`, e.armorPerResistance && 'Armor -1 per resistance', e.loseFort && 'no fortification', e.loseRes && 'no resistances', e.destroy && 'destroyed'].filter(Boolean).join(', ')}`;
-    case 'enemies': return `all enemies: ${[e.armor && `Armor ${e.armor}`, e.loseFort && 'no fortification', e.loseRes && 'no resistances', e.ignoreSiteFort && 'ignore walls'].filter(Boolean).join(', ')}`;
+    case 'enemy': return `target one enemy: ${[e.noAttack && 'no attack', e.loseResist && `loses ${cap(e.loseResist)} Resistance`, e.attack && `attack ${e.attack > 0 ? '+' : ''}${e.attack}`, e.armor && `Armor ${e.armor}`, e.armorPerResistance && 'Armor -1 per resistance', e.loseFort && 'no fortification', e.loseRes && 'no resistances', e.destroy && 'destroyed'].filter(Boolean).join(', ')}`;
+    case 'enemies': return `target all enemies: ${[e.armor && `Armor ${e.armor}`, e.loseFort && 'no fortification', e.loseRes && 'no resistances', e.ignoreSiteFort && 'ignore walls'].filter(Boolean).join(', ')}`;
     case 'influencePerWound': return `Influence ${e.base}, +${e.per} per Wound`;
-    case 'perEnemy': return `${effectText(e.effect, brief)}, +${e.bonus} per enemy`;
+    case 'perEnemy': return `${effectWords(e.effect, brief)}, +${e.bonus} per enemy`;
     case 'rollWound': return 'roll a mana die: a Wound if it shows red or black';
     case 'rollCrystals': return `roll a mana die ${e.rolls === 2 ? 'twice' : `${e.rolls} times`}: a crystal of each basic colour rolled, one of your choice for gold, Fame +1 for black`;
-    case 'decompose': return e.others ? 'throw away an Action: a crystal of each other colour' : 'throw away an Action: 2 crystals of its colour';
-    case 'dieCrystal': return 'a crystal of the colour of a basic-colour Source die, which is then re-rolled';
+    case 'decompose': return e.others ? "throw away an Action card from your hand: gain a crystal of each of the three colours other than that card's" : "throw away an Action card from your hand: gain 2 crystals of that card's colour";
+    case 'dieCrystal': return 'gain a crystal of the colour of one basic-colour Source die, then re-roll that die';
     case 'blockFlag': return [e.ignoreSwift && 'ignores Swift', e.armor && `blocked enemy Armor ${e.armor}`, e.destroy && 'destroys the blocked enemy', e.fireAttack && `then Fire Attack ${e.fireAttack}`].filter(Boolean).join(', ');
-    case 'unitsResistAll': return 'all your Units gain Physical, Fire and Ice Resistance this turn';
-    case 'recruitBonus': return `${e.fame ? 'Fame +1 and ' : ''}Reputation +1 for each Unit recruited this turn`;
+    case 'unitsResistAll': return 'give all your Units Physical, Fire and Ice Resistance this turn';
+    case 'recruitBonus': return `gain ${e.fame ? 'Fame +1 and ' : ''}Reputation +1 for each Unit recruited this turn`;
     case 'moveByUnits': return `Move 1 per ready Unit (max ${e.max})`;
     case 'influencePerCrystalColor': return 'Influence 1 per crystal colour';
     case 'woundDraw': return 'discard a Wound, draw';
-    case 'ifLeastFame': return `if last in Fame: ${effectText(e.effect, brief)}`;
-    case 'goldAnytime': return 'gold mana can be used at night';
-    case 'moveBonus': return e.persistent ? 'every other Move card gives +1' : 'the next Move card gives +1';
-    case 'harvest': return e.charges > 1 ? 'after each space moved, may discard a card for a crystal of its colour' : 'once, after moving a space, may discard a card for a crystal of its colour';
+    case 'ifLeastFame': return `${effectWords(e.effect, brief)}, if you are last in Fame`;
+    case 'goldAnytime': return 'use gold mana at night too';
+    case 'moveBonus': return e.persistent ? 'add +1 to every other Move card' : 'add +1 to the next Move card';
+    case 'harvest': return e.charges > 1 ? 'discard a card for a crystal of its colour after any space moved, as often as you like' : 'discard a card for a crystal of its colour after moving a space, once';
     case 'coercion': return 'Influence 6, Reputation -1; may ready level I-II Units for 2 Influence per level';
-    case 'recruitDiscount': return `next Unit costs ${e.amount} less (Reputation ${e.reputation} if used)`;
+    case 'recruitDiscount': return `pay ${e.amount} less for the next Unit (Reputation ${e.reputation} if used)`;
     case 'landBlock': return "Block equal to your space's Move cost (Fire by day, Ice at night)";
-    case 'terrainOnce': return `the first space you enter this turn that costs more than ${e.min} Move costs ${e.by} less`;
-    case 'terrainChoice': return `one terrain of your choice costs ${e.by} less this turn (not below ${e.min})`;
-    case 'noRecruit': return 'no recruiting this turn';
-    case 'sideways': return e.perEmptyCommand ? `the next card played sideways gives +${e.value}, and 1 more for each Command token with no Unit` : e.colorValue ? `the next card played sideways gives +${e.value}, or +${e.colorValue} if it is an Action or Spell of that colour` : 'next sideways card is worth more';
+    case 'terrainOnce': return `pay ${e.by} less for the first space you enter this turn that costs more than ${e.min} Move`;
+    case 'terrainChoice': return `pick a terrain: it costs ${e.by} less this turn (not below ${e.min})`;
+    case 'noRecruit': return 'recruit no Units this turn';
+    case 'sideways': return e.perEmptyCommand ? `play the next card sideways for +${e.value}, and 1 more for each Command token with no Unit` : e.colorValue ? `play the next card sideways for +${e.value}, or +${e.colorValue} if it is an Action card or Spell of that colour` : 'play the next card sideways for more';
     case 'woundSideways': return `play one Wound sideways, for ${e.value}`;
     case 'invocation': return 'discard a Wound for a red or black mana token, or another card for a white or green one';
-    case 'polarize': return 'one mana becomes its opposite colour (red and blue, green and white); by day black becomes any basic colour, at night gold becomes black';
-    case 'healingRitual': return 'outside combat: throw away up to 2 Wounds from hand; one of them goes to the nearest hero';
-    case 'manaExploit': return 'a mana token of any colour but gold; until your next turn the others take a Wound for using any other colour, once for each colour';
-    case 'unitBoost': return `the next Unit used gets Block +${e.block}, Attack +${e.attack} or Ranged Attack +${e.ranged}`;
+    case 'polarize': return 'turn one mana into its opposite colour (red and blue, green and white); by day black can become any basic colour, at night gold can become black';
+    case 'healingRitual': return 'throw away up to 2 Wounds from hand, outside combat; one of them goes to the nearest hero';
+    case 'manaExploit': return 'gain a mana token of any colour but gold; until your next turn the others take a Wound for using any other colour, once for each colour';
+    case 'unitBoost': return `give the next Unit used Block +${e.block}, Attack +${e.attack} or Ranged Attack +${e.ranged}`;
     case 'passive': return 'always in effect';
-    case 'weather': return 'until your next turn, terrain costs you 2 less Move (never under 1) and everyone else 1 more (never over 5)';
+    case 'weather': return 'pay 2 less Move for terrain until your next turn (never under 1), while everyone else pays 1 more (never over 5)';
     case 'flight': return FLIGHT(e);
-    case 'sourceFreeze': return 'the others cannot take their Source die until your next turn; then gain a crystal of a basic colour showing in the Source';
+    case 'sourceFreeze': return 'stop the others taking their Source die until your next turn; then gain a crystal of a basic colour showing in the Source';
     case 'shrug': return SHRUG(e.amounts);
-    case 'shapeshift': return 'one Basic Action card gives its Move, Attack or Block as one of the other two instead';
-    case 'vengeance': return "one enemy: attack -1 and Cumbersome; until your next turn the others' enemies are 1 harder to block";
+    case 'shapeshift': return 'turn the Move, Attack or Block of one Basic Action card into one of the other two';
+    case 'vengeance': return "target one enemy: attack -1 and Cumbersome; until your next turn the others' enemies are 1 harder to block";
     case 'puppet': return 'keep the token of an enemy defeated this turn; or give up a kept token for Attack of half its attack or Block of half its Armor';
     case 'chaos': return 'turn the marker one colour on: blue Block 3, green Move 1, black Ranged Cold Fire Attack 1, white Influence 2, red Attack 2, gold any of these';
-    case 'manaSuppression': return 'until your next turn, the first basic mana each of the others uses in a turn costs one more of its colour; then gain a crystal of one of those colours';
-    case 'cardAttackBonus': return `the next card that attacks gives +${e.ranged} in the Ranged and Siege phase, or +${e.melee} in the Attack phase`;
-    case 'knowPrey': return 'one enemy: ignore one of its abilities or resistances, or take one element out of its attack';
+    case 'manaSuppression': return 'make the first basic mana each of the others uses in a turn cost one more of its colour, until your next turn; then gain a crystal of one of those colours';
+    case 'cardAttackBonus': return `add +${e.ranged} to the next card that attacks in the Ranged and Siege phase, or +${e.melee} in the Attack phase`;
+    case 'knowPrey': return 'target one enemy: ignore one of its abilities or resistances, or take one element out of its attack';
     case 'duel': return 'Block 1 against one enemy, then Attack 1 against it in the Attack phase; Fame +1 if it falls with no help from a Unit';
-    case 'unitsBoost': return `at the start of a fight: Units get +${e.amount} Attack and Block this combat and cannot be assigned damage`;
-    case 'multiply': return `with another Action card: its ${e.strong ? 'strong' : 'basic'} effect ${TIMES[e.times] ?? `${e.times} times`}${e.strong ? ' for free' : ''}; that card is thrown away`;
+    case 'unitsBoost': return `give your Units +${e.amount} Attack and Block this combat, at the start of a fight; they cannot be assigned damage`;
+    case 'multiply': return `throw away another Action card from your hand and use its ${e.strong ? 'strong' : 'basic'} effect ${TIMES[e.times] ?? `${e.times} times`}${e.strong ? ', for free' : ''}`;
     case 'offerSpell': return 'discard a card: cast a Spell of its colour from the offer, paying for it as usual; it stays in the offer';
     case 'gainFromOffer': {
       const what = e.which === 'advanced' ? 'an Advanced Action' : 'a Spell';
       const where = e.to === 'hand' ? 'hand' : 'the discard pile';
       return e.cost === 'mana' ? `pay a mana: take ${what} of that colour from the offer to ${where}`
-        : `throw away an Action card: take ${what} of its colour from the offer to ${where}${e.crystal ? ', and a crystal of that colour' : ''}`;
+        : `throw away an Action card from your hand: take ${what} of that card's colour from the offer to ${where}${e.crystal ? ', and gain a crystal of that colour' : ''}`;
     }
-    case 'spaceBending': return 'this turn spaces two away count as next to you, for moving and exploring; no enemy is provoked';
+    case 'spaceBending': return 'treat spaces two away as next to you this turn, for moving and exploring; no enemy is provoked';
     case 'timeBending': return 'set this aside for the Round; at end of turn take back the other cards played, draw nothing, and take another turn';
-    case 'wingsOfNight': return 'one enemy does not attack; further enemies can be stopped for Move kept from before the fight or played in it: 1 for the second, 2 for the third, and so on';
-    case 'meltdown': return 'each other hero loses a crystal at random, or takes a Wound for having none; you may keep one of the crystals lost';
+    case 'wingsOfNight': return 'stop one enemy attacking; further enemies can be stopped for Move kept from before the fight or played in it: 1 for the second, 2 for the third, and so on';
+    case 'meltdown': return 'make each other hero lose a crystal at random, or take a Wound for having none; you may keep one of the crystals lost';
     case 'radiance': return 'name a basic colour: every hero, you too, takes a Wound for each crystal of it they hold; then gain 2 crystals of it';
     case 'manaClaim': return `hold a basic-colour die from the Source until the Round ends: 3 mana tokens of its colour now, or 1 at the start of each of your later turns${e.curse ? '; until then each other hero takes a Wound, once a turn, for using mana of that colour' : ''}`;
     case 'mindRead': return `name a colour and gain a crystal of it; each other hero discards a Spell or Action card of that colour from hand, or shows a hand with none${e.steal ? '; you may take one Action card discarded this way into your hand, for good' : ''}`;
     case 'energyFlow': return `ready one of your spent Units${e.heal ? ' and heal it' : ''}; then you may spend one Unit of level ${e.maxLevel === 2 ? 'I or II' : 'III or less'} of each other hero`;
     case 'offerUnitAbility': return 'use one ability of a Unit in the offer';
     case 'freeRecruit': return 'recruit one Unit from the offer for free';
-    case 'meditation': return `${e.choose ? 'two cards of your choice' : 'two random cards'} from the discard pile go on top of or under the deck; draw 2 more at end of turn`;
+    case 'meditation': return `put ${e.choose ? 'two cards of your choice' : 'two random cards'} from the discard pile on top of or under the deck; draw 2 more at end of turn`;
     case 'banner': return BANNER[e.card] ?? 'give it to a Unit';
-    case 'gloryAll': return 'this turn every Unit gets Armor +1 and +1 to Attacks and Blocks; Fame +1 for each that attacks or blocks';
-    case 'enemiesNoAttack': return `up to ${e.max} enemies do not attack this combat`;
-    case 'shedWounds': return 'at end of turn, throw away every Wound received this turn';
-    case 'readyAll': return 'outside combat: ready all your Units';
+    case 'gloryAll': return 'give every Unit Armor +1 and +1 to Attacks and Blocks this turn; Fame +1 for each that attacks or blocks';
+    case 'enemiesNoAttack': return `stop up to ${e.max} enemies attacking this combat`;
+    case 'shedWounds': return 'throw away every Wound received this turn, at its end';
+    case 'readyAll': return 'ready all your Units, outside combat';
     case 'swordDiscard': return `discard any number of cards for Attack ${e.amount} each; Fame +1 for each enemy defeated this turn`;
-    case 'swordStrong': return 'physical attacks count double in the Attack phase and enemies lose Physical Resistance; Fame +1 for each enemy defeated this turn';
-    case 'tempo': return e.where === 'top' ? 'at end of turn it may go back on top of the deck' : 'at end of turn it may go under the deck';
-    case 'crystalsReturn': return 'crystals spent this turn come back at its end';
+    case 'swordStrong': return "double your physical attacks in the Attack phase and take away enemies' Physical Resistance; Fame +1 for each enemy defeated this turn";
+    case 'tempo': return e.where === 'top' ? 'put it back on top of the deck at end of turn, if you like' : 'put it under the deck at end of turn, if you like';
+    case 'crystalsReturn': return 'get back the crystals spent this turn, at its end';
     case 'agility': return `Move ${e.amount}; in a fight this turn Move can be spent as Attack, one for one${e.ranged ? ', or as Ranged Attack, two for one' : ''}`;
     case 'lakes': return `pay ${e.color} mana: lakes can be crossed for ${e.cost} Move this turn`;
     case 'diplomacy': return `Influence ${e.amount}; Influence can be used as ${e.elements.map((x) => (x === 'physical' ? 'Block' : `${ELEMENT[x]}Block`)).join(' or ')} this turn`;
     case 'manaStorm': return 're-roll the Source; use three more dice this turn, gold and black as any basic colour';
-    case 'learning': return `once this turn, pay ${e.cost} Influence for an Advanced Action from the offer, to ${e.to === 'hand' ? 'hand' : 'the discard pile'}`;
-    case 'ambush': return `+${e.attack} to the first card that attacks or +${e.block} to the first that blocks this turn, whichever comes first`;
+    case 'learning': return `pay ${e.cost} Influence, once this turn, for an Advanced Action from the offer, to ${e.to === 'hand' ? 'hand' : 'the discard pile'}`;
+    case 'ambush': return `add +${e.attack} to the first card that attacks or +${e.block} to the first that blocks this turn, whichever comes first`;
     case 'readyLevels': return `ready Units worth up to ${e.levels} levels${e.forest ? ` (${e.forest} in forest)` : ''}`;
-    case 'endless': return `endless ${e.color} and black mana this turn; Fame +1 for each ${e.color} Spell cast`;
+    case 'endless': return `use endless ${e.color} and black mana this turn; Fame +1 for each ${e.color} Spell cast`;
     case 'horn': return `Siege Attack ${e.amount}, and up to ${e.extra} more: roll a die for each extra point, a Wound for each black or red`;
-    case 'daySight': return 'garrisons and ruins are seen as by day';
-    case 'blackAnytime': return 'black mana works as at night';
-    case 'attacksBecome': return e.what === 'coldFire' ? 'all your attacks this combat are Cold Fire' : 'all your attacks this combat count as Siege too';
-    case 'howl': return "until your next turn the others' Units attack and block for 1 less";
+    case 'daySight': return 'see garrisons and ruins as by day';
+    case 'blackAnytime': return 'use black mana as at night';
+    case 'attacksBecome': return e.what === 'coldFire' ? 'make all your attacks this combat Cold Fire' : 'count all your attacks this combat as Siege too';
+    case 'howl': return "weaken the others' Units by 1 in attack and block until your next turn";
     case 'flipSelf': return 'this Skill stays face down until a turn spent resting';
     case 'ignoreReputation': return 'turn this face down to ignore your Reputation this turn; a green mana turns it back';
     case 'beguile': return 'Influence 3; 2 at a fortified site; 4 at a magical glade';
@@ -371,14 +378,14 @@ export function effectText(e: Effect, brief = false): string {
     case 'choice': {
       // "This, or the same with something more": said once, with the something more after it.
       const [plain, more] = e.options;
-      if (e.options.length === 2 && more.kind === 'all' && more.effects[0]?.kind === 'tempo') return `${effectText(plain, brief)}; ${effectText(more.effects[0], brief)}`;
-      const texts = e.options.map((x) => effectText(x, brief));
+      if (e.options.length === 2 && more.kind === 'all' && more.effects[0]?.kind === 'tempo') return `${effectWords(plain, brief)}; ${effectWords(more.effects[0], brief)}`;
+      const texts = e.options.map((x) => effectWords(x, brief));
       // A choice between something and nothing is something one may do.
       if (texts.some((t) => !t)) return `may ${texts.filter(Boolean).join(' or ')}`;
       return texts.join(' or ');
     }
     case 'all': {
-      const texts = e.effects.map((x) => effectText(x, brief)).filter(Boolean);
+      const texts = e.effects.map((x) => effectWords(x, brief)).filter(Boolean);
       // What one may do comes after what the card does anyway.
       const ordered = [...texts.filter((t) => !t.startsWith('may ')), ...texts.filter((t) => t.startsWith('may '))];
       // The same thing more than once is said once, with how many times.

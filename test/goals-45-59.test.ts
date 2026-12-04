@@ -24,7 +24,7 @@ async function show(s: GameState, set = 'midjourney'): Promise<void> {
   document.getElementById('ready')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 }
 
-describe('UI goals G45 to G54', () => {
+describe('UI goals G45 to G59', () => {
   beforeEach(() => {
     document.body.innerHTML = '<div id="app"></div>';
     vi.resetModules();
@@ -151,5 +151,78 @@ describe('UI goals G45 to G54', () => {
     expect(panel().classList.contains('closed')).toBe(false);
     expect(panel().textContent).not.toContain('Robin');
     vi.useRealTimers();
+  });
+
+  it('G56: Preparation is picked from every card in the draw pile, laid out face up, with how many there are', async () => {
+    const s = createGame({ seed: 7, players: [{ name: 'Sam', hero: 'Tovak', controller: 'human' }, { name: 'Bot', hero: 'Goldyx', controller: 'ai' }] });
+    s.pendingTactic = { playerId: 0, kind: 'preparation' };
+    const deck = [...s.players[0].deck];
+    await show(s);
+    // It opens by itself the first time.
+    const picks = [...document.querySelectorAll<HTMLElement>('.prepview .prepick')];
+    expect(picks).toHaveLength(new Set(deck).size);
+    const twice = [...new Set(deck)].filter((id) => deck.filter((x) => x === id).length > 1);
+    expect(document.querySelectorAll('.prepview .copies').length).toBe(twice.length);
+    // Closed to look at the map, it opens again from the Turn box.
+    click(document.querySelector('[data-prep-close]'));
+    expect(document.querySelector('.prepview')).toBeNull();
+    click(document.querySelector('[data-prepview]'));
+    expect(document.querySelector('.prepview')).not.toBeNull();
+    // A click on a card takes it.
+    const hand = document.querySelectorAll('.hand .card').length;
+    const pick = document.querySelectorAll<HTMLElement>('.prepview .prepick')[1];
+    const name = pick.getAttribute('title')!.replace(/^Take /, '');
+    click(pick);
+    expect(document.querySelector('.prepview')).toBeNull();
+    expect(document.querySelectorAll('.hand .card').length).toBe(hand + 1);
+    expect(document.querySelector('.log')!.textContent).toContain(`Preparation: take ${name}`);
+  });
+
+  it('G57: the replay goes back a step at a time, by button or arrow key, down to the first', async () => {
+    vi.useFakeTimers();
+    const ui = await import('../src/ui/main');
+    ui.startGame([{ name: 'Ann', hero: 'Tovak', controller: 'ai' }, { name: 'Bot', hero: 'Arythea', controller: 'ai' }], 4, 2, 20);
+    const replayOf = (id: number) => document.querySelector<HTMLButtonElement>(`[data-replay="${id}"]`);
+    for (let i = 0; i < 400 && (!replayOf(1) || replayOf(1)!.disabled); i++) vi.advanceTimersByTime(400);
+    replayOf(1)!.click();
+    const step = () => Number(document.querySelector('.replaybar')!.textContent!.match(/Step (\d+) of/)![1]);
+    const total = Number(document.querySelector('.replaybar')!.textContent!.match(/of (\d+)/)![1]);
+    expect(total).toBeGreaterThan(2);
+    vi.advanceTimersByTime(total * 1200 + 2000);
+    expect(step()).toBe(total);
+    const prev = () => document.querySelector<HTMLButtonElement>('[data-rp="prev"]')!;
+    click(prev());
+    expect(step()).toBe(total - 1);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    expect(step()).toBe(total - 2);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    expect(step()).toBe(total - 1);
+    // It stays paused, and stops at the first step.
+    vi.advanceTimersByTime(5000);
+    expect(step()).toBe(total - 1);
+    for (let i = 0; i < total + 3; i++) click(prev());
+    expect(step()).toBe(1);
+    expect(prev().disabled).toBe(true);
+    click(document.querySelector('[data-rp="next"]'));
+    expect(step()).toBe(2);
+    vi.useRealTimers();
+  });
+
+  it('G59: a card shown at a readable size gets no magnified copy and no copy as a tip; a small one still does', async () => {
+    await show(game());
+    click(document.querySelector('[data-pile="draw"]'));
+    const card = document.querySelector<HTMLElement>('.pilecards .card')!;
+    const point = (el: Element) => el.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 10, clientY: 10 }));
+    const { READABLE_CARD } = await import('../src/ui/tooltip');
+    card.getBoundingClientRect = () => ({ width: READABLE_CARD + 20, height: 200, top: 0, left: 0, right: 140, bottom: 200, x: 0, y: 0, toJSON() {} });
+    point(card);
+    const peek = document.getElementById('tippeek');
+    expect(!peek || peek.style.display === 'none').toBe(true);
+    expect(document.querySelector('#tip .face')).toBeNull();
+    // The same card drawn small is magnified while pointed at.
+    card.getBoundingClientRect = () => ({ width: 70, height: 110, top: 0, left: 0, right: 70, bottom: 110, x: 0, y: 0, toJSON() {} });
+    point(document.body);
+    point(card);
+    expect(document.getElementById('tippeek')!.style.display).toBe('flex');
   });
 });

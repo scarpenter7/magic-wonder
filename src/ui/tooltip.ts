@@ -31,7 +31,8 @@ export function reputationTrack(here?: number): string {
  * stays lit while it is up. Without the map (the first screen, the encyclopedia) a tip sits beside its thing.
  *
  * A card marked `data-peek` (a card in a pile being looked through, or offered as a reward) is only magnified while the
- * pointer is on it: the big card goes the moment the pointer leaves, and never stays.
+ * pointer is on it: the big card goes the moment the pointer leaves, and never stays. A card already shown at a
+ * readable size (READABLE_CARD wide or more) is not magnified at all (G59).
  *
  * Elements marked `data-terms` have no tip of their own: their terms are highlighted where they are written.
  * A finger gets the same: a tap shows a tip, a tap on a term in it opens the next, a tap elsewhere puts them away.
@@ -256,9 +257,15 @@ function place(el: HTMLElement, level: number, anchor: Element, x: number, y: nu
 
 let peek: { anchor: Element; box: HTMLElement } | null = null;
 
+/**
+ * A card shown at a size that can be read needs no magnified copy (G59): pointing at it lifts it (the stylesheet), and
+ * its highlighted words explain themselves. Only a card drawn small gets the copy.
+ */
+export const READABLE_CARD = 100;
+const readable = (a: Element): boolean => a.getBoundingClientRect().width >= READABLE_CARD;
 const peekAt = (target: Element | null): Element | null => {
   const a = target?.closest('[data-peek]') ?? null;
-  return a && !a.closest('.tiplayer') && contentFor(a) ? a : null;
+  return a && !a.closest('.tiplayer') && !readable(a) && contentFor(a) ? a : null;
 };
 
 function showPeek(anchor: Element, x: number, y: number): void {
@@ -291,6 +298,8 @@ function anchorAt(target: Element | null): { k: number; anchor: Element | null }
   let anchor = target?.closest(ANCHOR) ?? null;
   if (anchor && (within ? !within.contains(anchor) : anchor.closest('.tiplayer'))) anchor = null;
   if (anchor && !contentFor(anchor)) anchor = null;
+  // A readable card that would only be magnified has no tip of its own.
+  if (anchor?.hasAttribute('data-peek') && readable(anchor)) anchor = null;
   return { k, anchor };
 }
 
