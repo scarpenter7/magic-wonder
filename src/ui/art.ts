@@ -113,7 +113,8 @@ export function effectIcon(e: Effect): string {
     case 'gainToken': case 'gainCrystal': case 'specialToken': case 'tokens': case 'crystallize': case 'crystalOwned': case 'extraDie': case 'setDieForTokens': case 'dieCrystal': case 'rollCrystals': case 'decompose': case 'payFor': return 'mana';
     case 'draw': return 'draw';
     case 'takeWound': case 'rollWound': return 'wound';
-    case 'reputation': case 'fame': return 'reputation';
+    case 'reputation': return 'reputation';
+    case 'fame': return 'fame';
     case 'choice': return effectIcon(e.options[0]);
     case 'all': return effectIcon(e.effects.find((x) => x.kind !== 'takeWound') ?? e.effects[0]);
     case 'byTime': return effectIcon(e.day);

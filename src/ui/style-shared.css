@@ -764,3 +764,12 @@ body[data-css="classic"] { --fh-card: 208px; --fh-unit: 183px; --fh-big: 291px; 
 .face.tipfull > .cart { aspect-ratio: auto !important; height: 26px !important; min-height: 0 !important; background: none !important; }
 .face.tipfull > .cart > * { display: none !important; }
 .face.tipfull > .cname { position: relative; z-index: 3; }
+
+/* ---------------------------------------------------------------- G81: an enemy's traits as icons */
+.traitrow { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 6px 0 2px; }
+.traitrow .trait { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 3px; border-radius: 999px; background: #00000040; border: 1px solid #ffffff22; font-size: 12px; line-height: 1.2; white-space: nowrap; cursor: help; }
+.traitrow .trait.plain { padding-left: 8px; }
+.traitrow .trait svg { flex: none; filter: drop-shadow(0 1px 1px #000a); }
+.combat td .traitrow { margin: 0; gap: 3px; }
+.combat td .traitrow .trait { font-size: 11px; padding: 1px 6px 1px 2px; }
+.enc-detail .traitrow, .enc .traitrow { margin: 8px 0; }

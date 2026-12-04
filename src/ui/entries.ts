@@ -1,11 +1,11 @@
-import { HERO_HUE } from './theme';
+import { HERO_HUE, artSet } from './theme';
 import {
   ADVANCED_ACTIONS, ARTIFACTS, CARDS, CITY_GARRISON, ENEMIES, HERO_CARDS, HEROES, RUIN_TOKENS, SKILLS, SKILL_EFFECTS, SPELLS, TACTICS,
   TERRAIN_COST, UNITS, UNIT_ABILITIES, type CardDef, type Effect, type EnemyDef, type EnemyGroup, type Site, type Terrain,
 } from '../engine';
 import { crystalSvg, enemyToken, hexArt, inlineSvg, siteArt } from './art';
 import { cardArt, unitArt } from './cardart';
-import { cardFace, unitFace } from './cards';
+import { cardFace, traitRow, unitFace } from './cards';
 import { heroPortrait } from './figures';
 import { extraOf, growthArt, pictureSvg, skillPicture, tacticPicture, wholeOf, wholeSvg } from './painted';
 import { CITY_INFO, GLOSSARY, SITE_INFO, TERRAIN_INFO, kw } from './glossary';
@@ -174,6 +174,7 @@ function monsterEntries(): Entry[] {
         const whole = wholeOf(e.id);
         return `<div class="enc-hero${whole ? ' enc-whole' : ''}">${whole ? wholeSvg(whole) : tokenPic(e.id, 132)}</div>
           ${statBox([['Attack', esc(attack)], ['Armor', String(e.armor)], ['Fame', String(e.fame)], ['Tokens', String(e.copies)]])}
+          ${artSet() ? traitRow({ attack: e.attack?.element ?? null, abilities: e.abilities, resists: e.resistances }, 24) : ''}
           ${section('Abilities', abilities)}
           ${section('How to beat it', beatIt(e))}
           ${section('Where it is met', where)}

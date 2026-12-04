@@ -224,3 +224,28 @@ describe('G72: at a site, every option is listed, with why one cannot be taken',
     expect(why.slice(0, 2).every((w) => /refuse to deal with you \(Reputation -7\)/.test(w ?? ''))).toBe(true);
   });
 });
+
+describe('G81: an enemy\'s traits as icons, and Fame with the laurel', () => {
+  it('shows every trait as its painted icon with its name and help, and Fame with the laurel, in the Midjourney set', async () => {
+    vi.resetModules();
+    localStorage.setItem('mw-visuals', 'midjourney');
+    const { enemyCard, traitRow } = await import('../src/ui/cards');
+    const { ENEMY } = await import('../src/engine');
+    const { extraOf } = await import('../src/ui/painted');
+    const id = Object.keys(ENEMY).find((k) => ENEMY[k].abilities.includes('brutal') && ENEMY[k].resistances.includes('physical'))!;
+    document.body.innerHTML = enemyCard(id);
+    const traits = [...document.querySelectorAll('.traitrow .trait')];
+    const names = traits.map((t) => t.textContent);
+    expect(names).toContain('Brutal');
+    expect(names).toContain('Resists Physical');
+    expect(names[0]).toMatch(/attack$/);
+    for (const t of traits) { expect(t.querySelector('svg')).not.toBeNull(); expect(t.getAttribute('data-kw')).toBeTruthy(); }
+    expect(document.body.textContent).not.toMatch(/Abilities:/);
+    const fame = [...document.querySelectorAll('.stats .stat')].find((s) => s.textContent!.includes('Fame'))!;
+    expect(fame.innerHTML).toContain(extraOf('icon-fame')!.slice(0, 40));
+    // Every kind there is has its icon.
+    document.body.innerHTML = traitRow({ attack: 'coldFire', abilities: ['fortified', 'swift', 'brutal', 'poison', 'paralyze', 'summon', 'cumbersome'], resists: ['physical', 'fire', 'ice'] });
+    expect(document.querySelectorAll('.trait.plain').length).toBe(0);
+    expect(document.querySelectorAll('.trait svg').length).toBe(11);
+  });
+});
