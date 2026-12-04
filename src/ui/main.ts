@@ -1552,9 +1552,16 @@ function playerBox(s: GameState, p: Player, current: boolean, own = false, place
   const tactic = p.tactic ? TACTICS[s.time].find((t) => t.number === p.tactic) : null;
   // The hero whose turn it is (or who is choosing a tactic) stands out in their own colour, with a word on why.
   const now = current ? (s.phase === 'tactics' ? 'Choosing a tactic' : 'Playing now') : '';
+  // Once the end of the Round is announced, each hero says whether their last turn is still to come (G79).
+  const ending = lastTurns(s);
+  const lastTag = !ending ? '' : ending.by === p.id
+    ? `<span class="lasttag done" ${tip(`<b class="ttitle">Announced the end of the Round</b>${line(kw(`${p.name} announced that the Round ends: every other hero has one last turn.`))}`)}>⌛ Announced the end</span>`
+    : ending.left.includes(p.id)
+      ? `<span class="lasttag" ${tip(`<b class="ttitle">Last turn to come</b>${line(kw(`${p.name} has one last turn before the Round ends.`))}`)}>⌛ Last turn${current ? ' (now)' : ''}</span>`
+      : `<span class="lasttag done">Last turn done</span>`;
   // Each hero folds on its own to one line (G39), remembered per seat; the tutorial keeps them open.
   const shut = folded.has(`hero-${p.id}`) && !tutorial;
-  return `<div class="player${current ? ' cur' : ''}${shut ? ' pclosed' : ''}" data-key="player-${p.id}" style="--hero:${heroColor(p.hero, p.id)}">${now ? `<span class="nowtag">${now}</span>` : ''}<div class="phead"><span data-key="portrait-${p.id}" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, heroColor(p.hero, p.id), 46)}</span>
+  return `<div class="player${current ? ' cur' : ''}${shut ? ' pclosed' : ''}" data-key="player-${p.id}" style="--hero:${heroColor(p.hero, p.id)}">${now ? `<span class="nowtag">${now}</span>` : ''}${lastTag}<div class="phead"><span data-key="portrait-${p.id}" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, heroColor(p.hero, p.id), 46)}</span>
     <div class="pname"><button class="pfold" data-pfold="${p.id}" aria-expanded="${!shut}" title="${shut ? 'Open' : 'Fold'} ${esc(p.name)}">${shut ? '▸' : '▾'}</button>${place ? `<span class="chip order" data-key="order-${p.id}" data-state="${esc(place.place)}" ${tip(`<b class="ttitle">${esc(cap(place.place))}</b>${line(kw(place.about))}`)}>${esc(place.place)}</span> ` : ''}<b class="hname" style="--hero:${heroColor(p.hero, p.id)}">${esc(p.name)}</b> <span class="dim">${whoPlays(p)}</span>${tactic ? `<span class="chip tac" data-key="tac-${p.id}" data-state="${tactic.number}" ${tip(`${tacticPicture(tactic.name) ? bandSvg(tacticPicture(tactic.name)!, 480 / 272, 0.5) : ''}<b class="ttitle">Tactic ${tactic.number}: ${esc(tactic.name)}</b>${line(kw(tactic.effect))}`)}>${tactic.number} ${esc(tactic.name)}</span>` : ''}
     <div class="bar">${chip('fame', `${p.fame}${nextLevelAt(p) === null ? '' : `/${nextLevelAt(p)}`}`, '', '', `${w('fame', p.fame)} ${tip(levelTip(p))}`)}${chip('level', `Lv ${p.level}`, '', '', `${w('level', p.level)} ${tip(levelTip(p))}`)}${chip('reputation', `${p.reputation > 0 ? '+' : ''}${p.reputation}`, '', 'more repchip', `${w('rep', p.reputation)} ${tip(reputationTip(p))}`)}${chip('block', `${p.armor}`, 'armor', 'more', w('armor', p.armor))}${wounds ? chip('wound', `${wounds}`, 'wound', 'bad more', w('wounds', wounds, 'bad')) : ''}</div><div class="bar heroicons">${skillsButton(p)}${commandChip(p, w('units', p.units.length))}${pileChips(p, own, w)}</div></div>
     <button class="rp" data-replay="${p.id}" ${record && !replay ? '' : 'disabled'} title="${record ? `Watch ${esc(p.name)}'s last turn again` : turnsLost.has(p.id) ? `${esc(p.name)}'s last turn was too large to keep with the saved game, so it cannot be replayed. Their next turn can.` : 'No finished turn to replay yet'}">▶ Replay${!record && turnsLost.has(p.id) ? '<span class="rplost"> · not kept</span>' : ''}</button></div>
@@ -1668,6 +1675,32 @@ function rewardView(s: GameState, p: Player, claims: Action[], legal: Action[]):
   return `<div class="lvlup"><span class="ask">${ask}</span><div class="rewardcards">${faces}</div>${none}</div>`;
 }
 
+// ---------------------------------------------------------------- the end of the Round announced (G79)
+
+/**
+ * After a hero announces the end of the Round, each other hero has one last turn, in turn order after them. Returns
+ * who announced it, whose last turns are still to come (the hero playing now included until they end it), and whose
+ * are done; null when nothing is announced.
+ */
+export function lastTurns(s: GameState): { by: number; left: number[]; done: number[] } | null {
+  if (s.endAnnouncedBy === null || s.endAnnouncedBy === undefined || s.phase !== 'turns') return null;
+  const order = s.turnOrder.length === s.players.length ? s.turnOrder : s.players.map((p) => p.id);
+  const at = order.indexOf(s.endAnnouncedBy);
+  const after = [...order.slice(at + 1), ...order.slice(0, at)];
+  const n = Math.max(0, Math.min(after.length, s.finalTurnsLeft ?? 0));
+  return { by: s.endAnnouncedBy, left: after.slice(after.length - n), done: after.slice(0, after.length - n) };
+}
+
+/** The band at the top of the map while the Round is ending (G79): it stays until the Round is over. */
+function roundBand(s: GameState): string {
+  const ending = lastTurns(s);
+  if (!ending) return '';
+  const by = s.players[ending.by];
+  const names = ending.left.map((id) => `<span class="hname" style="--hero:${heroColor(s.players[id].hero, id)}">${esc(s.players[id].name)}</span>`);
+  const left = names.length ? `Last turns to come: ${names.join(', ')}` : 'No turns left';
+  return `<div class="roundband" role="status" data-key="roundband" ${tip(`<b class="ttitle">The Round is ending</b>${line(kw(`${by.name} announced the end of the Round. Every other hero has one last turn, in turn order; then the Round ends.`))}`)}><b>⌛ Round ${s.round} ends: one last turn each</b><span>announced by <span class="hname" style="--hero:${heroColor(by.hero, by.id)}">${esc(by.name)}</span> · ${left}</span></div>`;
+}
+
 // ---------------------------------------------------------------- "Your turn" (G19)
 
 /** The turn last announced, so each turn and each tactic choice is announced once. */
@@ -1687,7 +1720,9 @@ function yourTurn(s: GameState, p: Player, shared: boolean): void {
   announced = key;
   document.getElementById('yourturn')?.remove();
   const who = shared ? `<span class="hname" style="--hero:${heroColor(p.hero, p.id)}">${esc(p.name)}</span>` : '';
-  const words = choosing ? (shared ? `${who}, choose your tactic` : 'Choose your tactic') : (shared ? `${who}'s turn` : 'Your turn');
+  const last = !choosing && lastTurns(s)?.left.includes(p.id);
+  const words = choosing ? (shared ? `${who}, choose your tactic` : 'Choose your tactic')
+    : last ? (shared ? `${who}'s last turn this Round` : 'Your last turn this Round') : (shared ? `${who}'s turn` : 'Your turn');
   const el = document.createElement('div');
   el.id = 'yourturn';
   el.className = `yourturn${animationsOn() ? '' : ' still'}`;
@@ -1921,7 +1956,7 @@ function draw(): void {
 
   app().innerHTML = `<div class="layout${replay ? ' replaying' : ''}">
     <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${extraOf(`time-${s.time}`) ? `<span class="chip ${s.time} painted" data-kw="${s.time}">${pictureSvg(extraOf(`time-${s.time}`)!, 20)}${s.time === 'day' ? 'Day' : 'Night'}</span>` : chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}${chip('map', `${s.tileStack.length} tiles left`, 'explore', '', watch('tiles', s.tileStack.length))}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn">${heroPortrait(p.hero, heroColor(p.hero, p.id), 26)} ${prompt}</span><button class="scorebtn" data-guide-open title="How to win: the score so far, what every point comes from, and what wins games">${scoreMark()}Score</button><button class="encbtn" data-enc-open="" title="Encyclopedia: every monster, site, Unit, card and Skill, to search and read (E)">📖 Encyclopedia</button>${visualsMenu()}${textMenu()}<button id="anim" title="Turn the animations on or off">Animations: ${animationsOn() ? 'on' : 'off'}</button><button id="reload" title="Reload the page, for instance to get a newer version. The game carries on from where it is.">⟳ Reload</button>${online || tutorial ? '' : saveButton()}${online ? '' : `<button id="menu" title="${tutorial ? 'Leave the tutorial for the first screen.' : 'Back to the first screen. This game is kept, and can be continued from there.'}">Menu</button>`}</div>
-    <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}${replay || s.phase !== 'turns' ? '' : inPlay(p)}<div class="mapctl"><button data-turn="-1" title="Turn the map left by one side (double-click: back to the usual view)" aria-label="Turn the map left">⟲</button><button data-turn="1" title="Turn the map right by one side (double-click: back to the usual view)" aria-label="Turn the map right">⟳</button>${mapTurn ? `<button data-turn="0" class="turnback" title="Turn the map back to the usual view">${mapTurn <= 3 ? mapTurn * 60 : (mapTurn - 6) * 60}° ✕</button>` : ''}<button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, legal)}${step ? coach() : ''}${!replay && pileHero !== null && s.players[pileHero] && pileHero !== shown?.id ? pileView(s.players[pileHero], false) : shown && !replay ? pileView(shown) : (pileOpen = null, '')}${preparing && prepActs.length ? prepView(p, prepActs, legal) : ''}</div>
+    <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}${roundBand(s)}${replay || s.phase !== 'turns' ? '' : inPlay(p)}<div class="mapctl"><button data-turn="-1" title="Turn the map left by one side (double-click: back to the usual view)" aria-label="Turn the map left">⟲</button><button data-turn="1" title="Turn the map right by one side (double-click: back to the usual view)" aria-label="Turn the map right">⟳</button>${mapTurn ? `<button data-turn="0" class="turnback" title="Turn the map back to the usual view">${mapTurn <= 3 ? mapTurn * 60 : (mapTurn - 6) * 60}° ✕</button>` : ''}<button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, legal)}${step ? coach() : ''}${!replay && pileHero !== null && s.players[pileHero] && pileHero !== shown?.id ? pileView(s.players[pileHero], false) : shown && !replay ? pileView(shown) : (pileOpen = null, '')}${preparing && prepActs.length ? prepView(p, prepActs, legal) : ''}</div>
     <div class="tray${s.time === 'night' ? ' night' : ''}">${tray}</div>${grips()}
     <div class="side">
       <div class="sidescroll">
@@ -1958,6 +1993,11 @@ function draw(): void {
     el.removeAttribute('data-kw');
   };
   app().querySelectorAll<HTMLElement>('.turnbox [data-act], .choices [data-act]').forEach((el) => { const a = legal[Number(el.dataset.act)]; if (a) helpOn(el, actionHelp(a, s, p)); });
+  // On a hero's last turn of the Round, End turn says so (G79).
+  if (lastTurns(s)?.left.includes(p.id)) app().querySelectorAll<HTMLElement>('.turnbox [data-act]').forEach((el) => {
+    const a = legal[Number(el.dataset.act)];
+    if (a && (a.type === 'endTurn' || a.type === 'finishTurn')) el.firstChild && el.childNodes.forEach((n) => { if (n.nodeType === 3 && /End turn/.test(n.textContent ?? '')) n.textContent = n.textContent!.replace('End turn', 'End your last turn'); });
+  });
   app().querySelectorAll<HTMLElement>('.turnbox [data-pick], .choices [data-pick]').forEach((el) => {
     const to = pickTargets[Number(el.dataset.pick)];
     const a = to && legal.find((x) => { const path = decisionPath(x, s); return to.path.every((label, k) => path[k] === label); });

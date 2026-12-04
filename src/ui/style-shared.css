@@ -704,3 +704,10 @@ body[data-css="classic"] { --fh-card: 208px; --fh-unit: 183px; --fh-big: 291px; 
 .setup .heroabout { margin: -2px 0 6px 8px; padding: 8px 12px; border-left: 3px solid #9a7a3c; background: #00000033; border-radius: 0 6px 6px 0; font-size: 13px; }
 .setup .heroabout .ttitle { display: block; margin-bottom: 2px; }
 .setup .moresaves > summary { cursor: pointer; margin: 4px 0; opacity: .85; }
+
+/* ---------------------------------------------------------------- G79: the end of the Round announced */
+.roundband { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 6; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 16px 6px; border-radius: 10px; background: #2a1606ee; border: 1.5px solid #e9a23a; box-shadow: 0 4px 16px #000a, 0 0 18px #e9a23a44; color: #fbe6c2; font-size: 13px; text-align: center; max-width: 70%; }
+.roundband b { font-size: 15px; color: #ffcf7a; letter-spacing: .02em; }
+.roundband .hname { color: var(--hero); font-weight: 700; }
+.player .lasttag { position: absolute; top: -8px; left: 14px; z-index: 1; display: inline-block; padding: 1px 8px; border-radius: 9px; font: 700 11px system-ui; color: #2a1606; background: #ffcf7a; box-shadow: 0 0 8px #ffcf7a66; vertical-align: middle; }
+.player .lasttag.done { background: #5b5040; color: #e8dcc6; box-shadow: none; font-weight: 600; }

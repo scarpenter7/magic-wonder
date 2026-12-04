@@ -55,3 +55,42 @@ describe('G76 to G78: the first screen', () => {
     expect(about()).toBeNull();
   });
 });
+
+describe('G79: the end of the Round announced', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '<div id="app"></div>';
+    vi.useFakeTimers();
+    vi.resetModules();
+    localStorage.clear();
+  });
+
+  it('shows a lasting band, marks each hero\'s last turn, and words the banner and End turn', async () => {
+    const { Game, createGame, currentPlayerId } = await import('../src/engine');
+    const g = new Game(createGame({ seed: 3, players: [{ name: 'Sam', hero: 'Goldyx', controller: 'human' }, { name: 'Ann', hero: 'Tovak', controller: 'human' }, { name: 'Bo', hero: 'Krang', controller: 'human' }], totalRounds: 4 }));
+    while (g.state.phase === 'tactics') g.act(g.legal()[0]);
+    const s = structuredClone(g.state);
+    const now = currentPlayerId(s)!;
+    const order = s.turnOrder;
+    const by = order[(order.indexOf(now) + order.length - 1) % order.length];
+    s.endAnnouncedBy = by;
+    s.finalTurnsLeft = 2;
+    localStorage.setItem('mw-save', JSON.stringify({ v: 1, state: s, log: [], ai: { playouts: 120, maxMs: 800 } }));
+    const ui = await import('../src/ui/main');
+    document.getElementById('ready')?.click();
+    const band = document.querySelector('.mapwrap .roundband')!;
+    expect(band.textContent).toContain(`Round ${s.round} ends: one last turn each`);
+    expect(band.textContent).toContain(`announced by ${s.players[by].name}`);
+    const tag = (id: number) => [...document.querySelectorAll('.player')].find((el) => el.querySelector('.pname')!.textContent!.includes(s.players[id].name))!.querySelector('.lasttag')!.textContent;
+    expect(tag(by)).toContain('Announced the end');
+    expect(tag(now)).toContain('Last turn (now)');
+    const third = order.find((id) => id !== now && id !== by)!;
+    expect(tag(third)).toContain('Last turn');
+    expect(document.getElementById('yourturn')!.textContent).toMatch(/last turn this Round/);
+    expect(ui.lastTurns(s)).toEqual({ by, left: [now, third], done: [] });
+    // Play a card, and End turn says it is the last.
+    document.querySelector<HTMLElement>('.hand .card .sidetab')!.click();
+    document.querySelector<HTMLElement>('.hand .sidemenu button')?.click();
+    const end = [...document.querySelectorAll<HTMLElement>('.turnbox [data-act]')].find((b) => /End your last turn/.test(b.textContent ?? ''));
+    expect(end).toBeDefined();
+  });
+});
