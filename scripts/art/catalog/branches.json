@@ -1,6 +1,12 @@
 {
-  "_about": "Which branches the illustration catalogue shows. Unmerged branches that change art/midjourney/ are found on their own and shown as 'waiting to merge'; list one under 'iterating' if its art is still being worked on, or under 'ignore' to leave it out. 'notes' adds a line to a component, by its name in the catalogue.",
+  "_about": "Which branches the illustration catalogue shows. Unmerged branches that change art/midjourney/ are found on their own and shown as 'waiting to merge'; list one under 'iterating' if its art is still being worked on, or under 'ignore' to leave it out. 'notes' adds a line to a component, by its name in the catalogue. 'retired' lists pictures (by file name, * allowed) that the game once used and no longer does, with why; they show as Retired.",
   "iterating": [],
-  "ignore": [],
-  "notes": {}
+  "ignore": [
+    "unit-badges"
+  ],
+  "notes": {},
+  "retired": {
+    "ruin-enemies": "G40 took ruins tokens off the map",
+    "ruin-altar-*": "G40 took ruins tokens off the map"
+  }
 }
