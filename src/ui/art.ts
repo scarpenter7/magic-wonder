@@ -168,6 +168,12 @@ export function hexArt(terrain: Terrain, q = 0, r = 0): string {
   return `${groundArt(terrain, q, r)}<polygon points="${hexPoints(36)}" fill="url(#g-vig)"/>`;
 }
 
+/** The set's small painted icon for a kind of place (G71), made to read at 16 to 24 pixels; '' where it has none. */
+export function placeIcon(site: string, size = 18): string {
+  const key = extraOf(`icon-site-${site}`);
+  return key ? pictureSvg(key, size, size, 'picon siteicon') : '';
+}
+
 /** The painted building or landmark of a site. Mines carry a crystal of their colour and cities a banner. */
 export function siteArt(site: Site, color?: string, faded = false, q = 0, r = 0): string {
   if (!artSet()) {

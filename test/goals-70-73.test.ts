@@ -249,3 +249,16 @@ describe('G81: an enemy\'s traits as icons, and Fame with the laurel', () => {
     expect(document.querySelectorAll('.trait svg').length).toBe(11);
   });
 });
+
+describe('G68 and G71, UI\'s parts', () => {
+  it('stands a hero in the painted frame, and names places with their painted icons', async () => {
+    vi.resetModules();
+    localStorage.setItem('mw-visuals', 'midjourney');
+    const { heroPiece } = await import('../src/ui/figures');
+    const { placeIcon } = await import('../src/ui/art');
+    const piece = heroPiece('Tovak', '#3b7bd8');
+    expect(piece).toContain('class="heroframe"');
+    expect(piece).toContain('drop-shadow(0 0 1.4px #3b7bd8)');
+    for (const site of ['village', 'monastery', 'mageTower', 'keep', 'city', 'mine', 'glade', 'ruins', 'dungeon', 'tomb', 'den', 'spawningGrounds', 'portal']) expect(placeIcon(site), site).toContain('siteicon');
+  });
+});
