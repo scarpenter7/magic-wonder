@@ -83,3 +83,17 @@ describe('G70: a Unit card shows its Armor and resistances plainly', () => {
     expect(document.querySelector('.offers .face.ucard .ustats .uarm')).not.toBeNull();
   });
 });
+
+describe('G74: a Spell\'s basic emblem', () => {
+  it('is drawn as one of the strong effect\'s emblems, so its crystal sits in the same setting', async () => {
+    vi.resetModules();
+    const { cardFace } = await import('../src/ui/cards');
+    const { CARDS } = await import('../src/engine');
+    const spell = Object.keys(CARDS).find((k) => CARDS[k].type === 'spell')!;
+    document.body.innerHTML = cardFace(spell, { cls: 'big' });
+    const top = document.querySelector('.rule.top')!;
+    const pair = document.querySelectorAll('.rule.two .emb');
+    expect(top.querySelector('.emb > .pay svg')).not.toBeNull();
+    expect(pair[0].querySelector('.pay svg')!.getAttribute('width')).toBe(top.querySelector('.pay svg')!.getAttribute('width'));
+  });
+});

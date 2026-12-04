@@ -43,7 +43,8 @@ export function cardFace(id: string, o: FaceOptions = {}): string {
   const gem = def.color ? crystalSvg(def.color, 13) : '';
   // A spell needs a crystal of its colour for its basic effect too: an emblem above it (Sam).
   const basicCost = '';
-  const topRule = type === 'spell' ? `<div class="rule top"><span class="pay">${gem}</span></div>` : '';
+  // Drawn as one of the strong effect's emblems, so it is the same size and its crystal sits inside the rim (G74).
+  const topRule = type === 'spell' ? `<div class="rule top"><span class="emb"><span class="pay">${gem}</span></span></div>` : '';
   // A spell's strong effect needs its colour and black mana: two emblems, the black one in dark purple.
   const strongCost = type === 'artifact' ? '<span class="pay word">Throw away</span>' : type === 'spell'
     ? `<span class="emb"><span class="pay">${gem}</span></span><span class="emb night"><span class="pay">${crystalSvg('black', 13)}</span></span>` : `<span class="pay">${gem}</span>`;

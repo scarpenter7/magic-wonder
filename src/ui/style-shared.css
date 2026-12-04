@@ -659,3 +659,9 @@ body[data-theme="midjourney"] .inspect > .ihead + svg.scene { margin-top: 12px; 
 .face.ucard .resmark svg { display: block; }
 .face.mini .ustats { transform: scale(.75); transform-origin: bottom right; }
 .big .face.ucard .ustats, .face.ucard.big .ustats { transform: scale(1.45); transform-origin: bottom right; }
+
+/* ---------------------------------------------------------------- G74: the crystal above a Spell's basic effect */
+/* The emblem above the basic effect is the size of the strong effect's pair, so its crystal sits inside the rim. */
+body.cardtex .face .rule.top { display: flex; justify-content: center; background: none; min-height: 22px; }
+body.cardtex .face .rule.top .emb { flex: 0 1 48%; align-self: stretch; min-height: 22px; display: flex; align-items: center; justify-content: center; background: var(--cart) center / contain no-repeat; }
+body.cardtex .face.big .rule.top, body.cardtex .face.big .rule.top .emb { min-height: 38px; }
