@@ -398,7 +398,7 @@ ICONS = [
         'siege': 'medieval wooden catapult on four wheels seen from the side, long throwing arm raised with a round boulder in its bucket', 'block': 'round wooden shield with an iron rim and boss', 'influence': 'round red wax seal with an embossed lion crest, seen from the front, nothing else',
         'heal': 'small glass flask of glowing red healing draught', 'mana': 'faceted crystal gem shimmering in red, blue, green and white, nothing else', 'wound': 'three red claw slash wounds with dripping blood, bold simple shape',
         'special': 'golden four-pointed star sigil', 'reputation': 'steel armoured gauntlet giving a thumbs up', 'fame': 'golden laurel wreath',
-        'level': 'golden heraldic badge with three rising chevrons', 'unit': 'steel knight helmet with a red plume', 'day': 'radiant golden sun',
+        'level': 'golden royal crown with red and blue gems', 'unit': 'steel knight helmet with a red plume', 'day': 'radiant golden sun',
         'night': 'silver crescent moon with small stars', 'map': 'two hexagonal map tiles of painted countryside stacked one on another',
         'lock': 'simple bright golden padlock, front view, perfectly centred', 'swords': 'two steel longswords crossed in an X, both hilts at the bottom and both blades pointing up, mirror symmetrical, crisp clean edges', 'die': 'crystal die whose faces glow red, blue and green',
     }, 'Small symbols beside numbers: keep each one simple and bold, one object, so it still reads at the size of a letter. Cut each out of its backdrop (a see-through background).'),

@@ -2574,7 +2574,7 @@ a single {worn leather travelling boot, steel longsword held upright, wooden lon
 ```
 
 ```
-a single {steel armoured gauntlet giving a thumbs up, golden laurel wreath, golden heraldic badge with three rising chevrons, steel knight helmet with a red plume, radiant golden sun, silver crescent moon with small stars, two hexagonal map tiles of painted countryside stacked one on another, simple bright golden padlock front view perfectly centred, two steel longswords crossed in an X both hilts at the bottom and both blades pointing up mirror symmetrical crisp clean edges, crystal die whose faces glow red blue and green}, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+a single {steel armoured gauntlet giving a thumbs up, golden laurel wreath, golden royal crown with red and blue gems, steel knight helmet with a red plume, radiant golden sun, silver crescent moon with small stars, two hexagonal map tiles of painted countryside stacked one on another, simple bright golden padlock front view perfectly centred, two steel longswords crossed in an X both hilts at the bottom and both blades pointing up mirror symmetrical crisp clean edges, crystal die whose faces glow red blue and green}, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -2654,7 +2654,7 @@ a single golden laurel wreath, game icon, centred, simple dark painted backdrop,
 `icon-level.png`
 
 ```
-a single golden heraldic badge with three rising chevrons, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+a single golden royal crown with red and blue gems, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `icon-unit.png`
