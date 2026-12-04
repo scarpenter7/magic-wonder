@@ -258,24 +258,24 @@ def main():
     # In play: screenshots of each build.
     shots = []
     if not args.no_shots:
-        WHAT = {'cards': ('Cards', 'The hand and three hovered offer cards.'), 'map': ('Map', 'The opening map.'), 'terrain': ('Terrain test', 'A test map with all eight terrains.')}
-        for r in REFS:
-            page = os.path.join(work, r.replace('/', '-') + '.html')
-            open(page, 'wb').write(git('show', f'{r}:dist/index.html', text=False))
-            pre = os.path.join(work, r.replace('/', '-'))
-            res = subprocess.run([sys.executable, os.path.join(HERE, 'shots.py'), page, pre], capture_output=True, text=True) if not os.path.exists(pre + '-terrain.png') else None
-            if res and res.returncode: print('screenshots failed for', r, res.stderr[-400:], file=sys.stderr); continue
-            b = r.split('/', 1)[1]
+        # The live game only. Each run deals a different hand and map, so a branch's screenshots always look different
+        # from main's even when the branch changes nothing they show; its changes appear in their own sections instead.
+        WHAT = {'hand': ('Hand', 'The starting hand at the bottom of the screen.'), 'map': ('Map', 'The opening map.'), 'terrain': ('Terrain test', 'A test map with all eight terrains.')}
+        r = 'origin/main'
+        page = os.path.join(work, 'origin-main.html')
+        open(page, 'wb').write(git('show', f'{r}:dist/index.html', text=False))
+        pre = os.path.join(work, 'origin-main')
+        res = subprocess.run([sys.executable, os.path.join(HERE, 'shots.py'), page, pre], capture_output=True, text=True) if not os.path.exists(pre + '-hand.png') else None
+        if res and res.returncode: print('screenshots failed for', r, res.stderr[-400:], file=sys.stderr)
+        else:
             for k, (sub, w) in WHAT.items():
                 im = Image.open(f'{pre}-{k}.png').convert('RGB'); im.thumbnail((1600, 1600))
                 buf = io.BytesIO(); im.save(buf, 'WEBP', quality=78)
-                src = f'shots/{b}-{k}.webp'
+                src = f'shots/main-{k}.webp'
                 pics[('shot', src)] = (src, 'data:image/webp;base64,' + base64.b64encode(buf.getvalue()).decode(), 'screenshot')
-                label = 'The game now (main)' if r == 'origin/main' else f'{b} branch'
-                shots.append({'cat': 'In play', 'sub': sub, 'name': label, 'where': w, 'wide': 1, 'note': '',
-                              'imgs': [{'src': src, 'label': label, 'file': f'{b} build', 'px': 'screenshot', 'st': STATUS[r], 'ar': f'{im.width}/{im.height}',
-                                        'cap': {'live': 'in the game', 'merge': 'waiting to merge', 'iterate': 'still iterating'}[STATUS[r]]}]})
-    shots.sort(key=lambda s: ['Cards', 'Map', 'Terrain test'].index(s['sub']))
+                shots.append({'cat': 'In play', 'sub': sub, 'name': 'The game now (main)', 'where': w, 'wide': 1, 'note': '',
+                              'imgs': [{'src': src, 'label': 'The game now (main)', 'file': 'main build', 'px': 'screenshot', 'st': 'live', 'ar': f'{im.width}/{im.height}', 'cap': 'in the game'}]})
+    shots.sort(key=lambda s: ['Hand', 'Map', 'Terrain test'].index(s['sub']))
 
     # Each terrain as it finally looks on the board: one space close up, from every build.
     if not args.no_shots:
