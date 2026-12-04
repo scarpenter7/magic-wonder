@@ -420,6 +420,8 @@ tr.gone { opacity: .4; } .state { color: var(--accent); font-size: 11.5px; }
 .badge.lvl { top: 3px; right: 3px; background: #1b1410e0; color: #f6d36a; border: 1px solid #f6d36a; border-radius: 3px; padding: 0 5px; }
 .badge.arm { bottom: 10px; right: 2px; width: 22px; height: 22px; } .badge.arm svg { position: absolute; inset: 0; filter: drop-shadow(0 1px 1px #000a); } .badge.arm i { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-style: normal; color: #1b1410; font-size: 10.5px; padding-bottom: 2px; }
 .sites { position: absolute; left: 2px; bottom: 10px; display: flex; gap: 1px; background: #000a; border-radius: 4px; padding: 1px 2px; }
+/* The painted place icons stand clear of the title bar (Sam, 2026-12-04). */
+.sites:has(.siteicon) { bottom: 20px; padding: 2px 3px; } .big .sites:has(.siteicon) { bottom: 26px; }
 .flag { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%) rotate(-8deg); background: #000c; color: #fff; font: 700 10px var(--serif); padding: 1px 6px; border-radius: 3px; border: 1px solid #fff6; white-space: nowrap; } .flag.hurt { background: #8a1c1ce6; top: 64%; }
 .big .badge.cost { transform: scale(1.5); transform-origin: top left; } .big .badge.lvl { transform: scale(1.5); transform-origin: top right; } .big .badge.arm { transform: scale(1.5); transform-origin: bottom right; bottom: 16px; } .big .sites { transform: scale(1.4); transform-origin: bottom left; bottom: 16px; }
 
@@ -1487,12 +1489,12 @@ body.still .pilecards > .card:hover, body.still .rewardpick:hover > .card, body.
 
 /* ---------------------------------------------------------------- G70: a Unit's Armor and resistances, plainly */
 .face.ucard .ustatline { position: relative; height: 0; z-index: 6; }
-.face.ucard .ustats { position: absolute; right: 4px; bottom: -3px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.face.ucard .ustats { position: absolute; right: 4px; bottom: 7px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
 .face.ucard .badge.uarm { position: relative; width: 25px; height: 29px; display: grid; place-items: center; }
 .face.ucard .badge.uarm:has(svg.picon) { width: 30px; height: 30px; } /* the set's painted block shield (Sam, 2026-12-04) */
 .face.ucard .badge.uarm svg { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 1px 2px #000c); }
 /* A white number on darker steel, so it reads at a glance (Sam, 2026-12-04). */
-.face.ucard .badge.uarm i { position: relative; top: -1px; font: 800 14px var(--serif, Georgia, serif); font-style: normal; color: #fbf7ee; text-shadow: 0 0 2px #000, 0 0 3px #000, 0 1px 1px #000; }
+.face.ucard .badge.uarm i { position: relative; top: 0; font: 800 14px var(--serif, Georgia, serif); font-style: normal; color: #fbf7ee; text-shadow: 0 0 2px #000, 0 0 3px #000, 0 1px 1px #000; }
 .face.ucard .resrow { display: flex; flex-direction: column; gap: 2px; }
 .face.ucard .resmark { width: 21px; height: 21px; border-radius: 50%; display: grid; place-items: center; background: #1b1410e8; border: 1.5px solid #ffffff55; box-shadow: 0 1px 2px #000a; }
 .face.ucard .resmark.r-fire { border-color: #ff8a2a; } .face.ucard .resmark.r-ice { border-color: #7fd0ff; } .face.ucard .resmark.r-physical { border-color: #c9d2db; }

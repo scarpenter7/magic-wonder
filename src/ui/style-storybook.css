@@ -106,6 +106,8 @@ tr.gone { opacity: .4; } .state { color: var(--accent); font-size: 11.5px; }
 .badge.lvl { top: 3px; right: 3px; background: #1b1410e0; color: #f6d36a; border: 1px solid #f6d36a; border-radius: 3px; padding: 0 5px; }
 .badge.arm { bottom: 10px; right: 2px; width: 22px; height: 22px; } .badge.arm svg { position: absolute; inset: 0; filter: drop-shadow(0 1px 1px #000a); } .badge.arm i { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-style: normal; color: #1b1410; font-size: 10.5px; padding-bottom: 2px; }
 .sites { position: absolute; left: 2px; bottom: 10px; display: flex; gap: 1px; background: #000a; border-radius: 4px; padding: 1px 2px; }
+/* The painted place icons stand clear of the title bar (Sam, 2026-12-04). */
+.sites:has(.siteicon) { bottom: 20px; padding: 2px 3px; } .big .sites:has(.siteicon) { bottom: 26px; }
 .flag { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%) rotate(-8deg); background: #000c; color: #fff; font: 700 10px var(--serif); padding: 1px 6px; border-radius: 3px; border: 1px solid #fff6; white-space: nowrap; } .flag.hurt { background: #8a1c1ce6; top: 64%; }
 .big .badge.cost { transform: scale(1.5); transform-origin: top left; } .big .badge.lvl { transform: scale(1.5); transform-origin: top right; } .big .badge.arm { transform: scale(1.5); transform-origin: bottom right; bottom: 16px; } .big .sites { transform: scale(1.4); transform-origin: bottom left; bottom: 16px; }
 
