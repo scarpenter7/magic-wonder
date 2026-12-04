@@ -76,7 +76,7 @@ SITE_HEIGHT = {'mageTower': 56}   # a thin tower is sized by its height, or it w
 EXTRA = {'mana': ('emblem', 88), 'shield': ('emblem', 120), 'time': ('emblem', 88), 'ruin': ('emblem', 120), 'token': ('emblem', 128),
          'tactic': ('wide', (480, 272)), 'scene': ('wide', (480, 272)), 'back': ('upright', (240, 340)),
          'tile': ('fog', 512), 'screen': ('screen', (1280, 718)), 'skill': ('square', (192, 192)),
-         'icon': ('emblem', 96)}
+         'icon': ('emblem', 96), 'mat': ('texture', 384)}
 # Repeating pictures kept as sharp as the ground, and how many map units each repeats over: the paper map around the
 # land (G14) repeats over a wider span, so its drawings are not seen to repeat.
 CRISP_FOG = {'tile-sea': (GROUND_PX, GROUND_SPAN), 'tile-beach': (GROUND_PX, GROUND_SPAN), 'tile-ocean': (GROUND_PX, GROUND_SPAN), 'tile-paper': (2560, 540)}
@@ -264,6 +264,11 @@ def make_set(folder):
                 # Fog is soft by nature and stays small; the sea, beach, ocean and paper are kept as sharp as the ground.
                 px, span = CRISP_FOG.get(name, (dims, GROUND_SPAN))
                 art[k] = (avif(im.convert('RGB').resize((px, px), Image.LANCZOS), (44 if name == 'tile-paper' else 52) if name in CRISP_FOG else 50), span, span)
+            elif how == 'texture':
+                # A material for the stylesheet (the cards' parchment and frames, G2): repeating, never drawn on the map.
+                k = f'b-{folder}-{name}'
+                im = im.convert('RGBA' if 'A' in im.getbands() else 'RGB'); im.thumbnail((dims, dims), Image.LANCZOS)
+                art[k] = (avif(im, 62), im.width, im.height)
             else:
                 k = f'{"b" if how == "screen" else "x"}-{folder}-{name}'
                 if how == 'screen':
