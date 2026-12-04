@@ -26,7 +26,7 @@ import { diff, patch, type Delta } from './delta';
 import { canon, type Entry, type GameInfo, type Net, type Seat } from '../net/protocol';
 import { Session, freshGame, resolve, type Hooks } from '../net/session';
 import {
-  BASIC_DECK, CARDS, CHAOS_WHEEL, ENEMY, Game, HEROES, LEVEL_FAME, RUIN, SKILL, SKILL_EFFECTS, TACTICS, UNIT, commandTokens, createGame, currentPlayerId, deckFor, enemyAbilities, upgrade,
+  BASIC_DECK, CARDS, CHAOS_WHEEL, ENEMY, Game, HEROES, bondsFree, commandFree, LEVEL_FAME, RUIN, SKILL, SKILL_EFFECTS, TACTICS, UNIT, commandTokens, createGame, currentPlayerId, deckFor, enemyAbilities, upgrade,
   applyAction, damagePreview, diceAllowed, legalActions, reputationModifier, levelStats, type EnemyGroup, enemyArmor, enemyAttack, enemyResists, neighbors, scoreGame, slotHexes, slotInWedge, terrainCost,
   type Action, type Combat, type CombatEnemy, type GameState, type Hex, type Payment, type Player, type PlayerSetup,
 } from '../engine';
@@ -1568,6 +1568,151 @@ function playerBox(s: GameState, p: Player, current: boolean, own = false, place
     ${Object.values(p.crystals).some((n) => n > 0) ? `<div class="bar"><span class="lbl" style="margin-left:0" data-kw="crystal">Crystals</span> ${mana(p.crystals, 'crystal', `c${p.id}`)}</div>` : ''}${lasting ? `<div class="bar">${lasting}</div>` : ''}</div>`;
 }
 
+// ---------------------------------------------------------------- dealing with the locals (G72)
+
+/** Which Units a site recruits: by kind of place, or any in a conquered white city. Null: none here. */
+function recruitsAt(h: Hex, p: Player): string | null {
+  switch (h.site) {
+    case 'village': return 'village';
+    case 'monastery': return h.burned ? null : 'monastery';
+    case 'keep': return h.owner === p.id ? 'keep' : null;
+    case 'mageTower': return h.owner !== undefined ? 'mageTower' : null;
+    case 'city': return cityTaken(h) ? (h.color === 'white' ? 'any' : 'city') : null;
+    default: return null;
+  }
+}
+const cityTaken = (h: Hex): boolean => h.site === 'city' && h.owner !== undefined;
+
+/** Influence to spend here: the Reputation modifier and a city's Shields count once, at the first dealing. Null: they refuse. */
+function influenceAt(p: Player, h: Hex): number | null {
+  if (p.interacted) return p.influencePoints;
+  const m = p.ignoreReputation ? 0 : reputationModifier(p.reputation);
+  if (m === null) return null;
+  return p.influencePoints + m + (h.site === 'city' ? h.shields?.[p.id] ?? 0 : 0);
+}
+
+interface SiteOption { key: string; label: string; cost: string; acts: Action[]; why: string; term?: string; about: string }
+
+/** Everything a hero may do with the locals where they stand, each with its cost, and why it cannot be done when it cannot. */
+function siteOptions(s: GameState, p: Player, legal: Action[]): { place: string; options: SiteOption[] } | null {
+  const h = s.hexes[`${p.q},${p.r}`];
+  if (!h?.site || s.phase !== 'turns' || s.combat || s.endOfTurn) return null;
+  const site = h.site;
+  const dealsHere = ['village', 'monastery', 'keep', 'mageTower', 'city'].includes(site);
+  if (!dealsHere) return null;
+  if ((site === 'keep' || site === 'mageTower' || site === 'city') && recruitsAt(h, p) === null && !(site === 'city' && cityTaken(h))) return null;
+  const place = site === 'city' && h.color ? `the ${h.color} city` : `the ${SITE_INFO[site].name.toLowerCase()}`;
+  const inf = influenceAt(p, h);
+  const have = inf ?? p.influencePoints;
+  const needs = (n: number) => `Needs ${n} Influence (you have ${Math.max(0, have)})`;
+  const done = p.rested ? 'You rested this turn' : p.actionDone ? 'Your action this turn is taken' : '';
+  const refuse = inf === null ? `The locals refuse to deal with you (Reputation ${p.reputation})` : '';
+  const block = done || refuse;
+  const options: SiteOption[] = [];
+  // Recruit: one option, opening the Units this place recruits.
+  const at = recruitsAt(h, p);
+  if (at) {
+    const acts = legal.filter((a) => a.type === 'recruit');
+    const offered = s.offers.units.filter((id) => at === 'any' || UNIT[id].recruitAt.includes(at as never));
+    const discount = p.recruitDiscount?.amount ?? 0;
+    const cheapest = offered.length ? Math.min(...offered.map((id) => Math.max(0, UNIT[id].cost - discount))) : 0;
+    const room = commandFree(p) || p.units.some((u) => !u.bonded) || bondsFree(p);
+    const why = acts.length ? '' : block || (p.noRecruit ? 'No recruiting this turn' : !offered.length ? `No Units on offer that ${place} recruits` : !room ? 'No free command token' : needs(cheapest));
+    options.push({ key: 'recruit', label: 'Recruit', cost: offered.length ? `from ${cheapest} Influence` : '', acts, why, term: 'unit', about: `Hire a Unit from the offer that ${place} recruits, paying its cost in Influence. With no command token free, one of your Units is disbanded to make room.` });
+  }
+  // Healing at a village or monastery.
+  if (site === 'village' || (site === 'monastery' && !h.burned)) {
+    const cost = site === 'village' ? 3 : 2;
+    const acts = legal.filter((a) => a.type === 'buyHealing');
+    const hurt = p.hand.includes('wound') || p.units.some((u) => u.wounds > 0);
+    options.push({ key: 'heal', label: 'Buy healing', cost: `${cost} Influence a point`, acts, why: acts.length ? '' : block || (!hurt ? 'No Wounds to heal' : needs(cost)), term: 'heal', about: `One point of Healing for ${cost} Influence: it heals a Wound in your hand, or a wounded Unit's Wound.` });
+  }
+  // Spells at a conquered mage tower or blue city; Advanced Actions in a green city; an Artifact in a red city.
+  if ((site === 'mageTower' && h.owner !== undefined) || (cityTaken(h) && h.color === 'blue')) {
+    const acts = legal.filter((a) => a.type === 'buy' && a.item === 'spell');
+    options.push({ key: 'spell', label: 'Buy a Spell', cost: '7 Influence and a mana of its colour', acts, why: acts.length ? '' : block || (have < 7 ? needs(7) : 'No mana of a colour on offer'), term: 'spell', about: 'A Spell from the offer, for 7 Influence and one mana of the Spell\'s colour. It goes to your discard pile.' });
+  }
+  if (cityTaken(h) && h.color === 'green') {
+    const acts = legal.filter((a) => a.type === 'buy' && a.item === 'advancedAction' && !a.learn);
+    options.push({ key: 'advanced', label: 'Buy an Advanced Action', cost: '6 Influence', acts, why: acts.length ? '' : block || needs(6), term: 'advanced', about: 'An Advanced Action from the offer for 6 Influence. It goes to your discard pile.' });
+  }
+  if (cityTaken(h) && h.color === 'red') {
+    const acts = legal.filter((a) => a.type === 'buy' && a.item === 'artifact');
+    options.push({ key: 'artifact', label: 'Buy an Artifact', cost: '12 Influence', acts, why: acts.length ? '' : block || (s.decks.artifacts.length ? needs(12) : 'No Artifacts left'), term: 'artifact', about: 'The top Artifact of the deck for 12 Influence. It goes to your discard pile.' });
+  }
+  if (site === 'village') {
+    const acts = legal.filter((a) => a.type === 'plunder');
+    options.push({ key: 'plunder', label: 'Plunder', cost: 'Reputation \u22121', acts, why: acts.length ? '' : p.plundered ? 'Already plundered this turn' : p.interacted ? 'Not after dealing with the locals' : done || 'Only at the start of your turn', term: 'reputation', about: 'Burn the village\'s goods: draw 2 cards now. Costs 1 Reputation. Only at the start of a turn, before anything else.' });
+  }
+  if (site === 'monastery' && !h.burned) {
+    const acts = legal.filter((a) => a.type === 'burnMonastery');
+    options.push({ key: 'burn', label: 'Burn the monastery', cost: 'Reputation \u22123 and a fight', acts, why: acts.length ? '' : p.interacted ? 'Not after dealing with the locals' : done || 'Not possible right now', term: 'reputation', about: 'Fight a violet enemy here. Beaten, the monastery is burned and you gain an Artifact; nobody can recruit or buy here again. Costs 3 Reputation; your action for this turn.' });
+  }
+  return options.length ? { place, options } : null;
+}
+
+/** The box listing the locals' options where the hero stands (G72). */
+function siteBox(s: GameState, p: Player, legal: Action[], tree: (acts: Action[], scope: string, heading?: string) => string): string {
+  const site = siteOptions(s, p, legal);
+  if (!site) return '';
+  const h = s.hexes[`${p.q},${p.r}`];
+  const inf = influenceAt(p, h);
+  const rows = site.options.map((o) => {
+    const one = o.acts.length === 1 && o.key !== 'recruit';
+    const attrs = one ? `data-act="${legal.indexOf(o.acts[0])}"` : o.acts.length ? `data-siteopt="${o.key}"` : 'disabled';
+    const lock = o.acts.length && o.acts.every(fixedOf) ? LOCK : '';
+    const help = tip(`<b class="ttitle">${esc(o.label)}</b>${line(kw(o.about))}${o.why ? line(esc(o.why), 'bad') : ''}`);
+    return `<div class="siteopt${o.acts.length ? '' : ' off'}${siteOpen === o.key ? ' open' : ''}"><button ${attrs} ${help}>${esc(o.label)}${lock}${o.acts.length > 1 && o.key !== 'recruit' ? ' <span class="more">\u25b8</span>' : ''}</button><span class="sitecost">${esc(o.cost)}</span>${o.why ? `<span class="sitewhy">${esc(o.why)}</span>` : ''}</div>`
+      + (siteOpen === o.key && o.key !== 'recruit' && o.acts.length > 1 ? `<div class="choices">${tree(o.acts, `site-${o.key}`, `<b>${esc(o.label)}</b>`)}<button class="closex" data-siteclose title="Close">\u2715</button></div>` : '');
+  }).join('');
+  return `<div class="sitebox" data-key="sitebox"><h3>At ${esc(site.place)}<span class="siteinf">${inf === null ? 'They will not deal with you' : `Influence to spend: ${inf}`}</span></h3>${rows}</div>`;
+}
+
+/** Which of the locals' options is open, and the recruiting pop-up's step (G72). */
+let siteOpen: string | null = null;
+let recruiting: { step: 'pick' } | { step: 'disband'; index: number } | null = null;
+
+/** The Units this place recruits, each with its cost and whether it can be recruited now, and why not (G72). */
+function recruitView(s: GameState, p: Player, legal: Action[]): string {
+  if (!recruiting) return '';
+  const h = s.hexes[`${p.q},${p.r}`];
+  const at = recruitsAt(h, p);
+  if (!at) return '';
+  const inf = influenceAt(p, h) ?? p.influencePoints;
+  const discount = p.recruitDiscount?.amount ?? 0;
+  const color = heroColor(p.hero, p.id);
+  if (recruiting.step === 'disband') {
+    const index = recruiting.index;
+    const name = UNIT[s.offers.units[index]].name;
+    const choices = p.units.map((u, i) => {
+      const a = legal.find((x) => x.type === 'recruit' && x.index === index && x.disband === i);
+      return `<div class="recruitcard${a ? ' ok' : ' off'}">${unitFace(u.id, { cls: 'card', unit: u, owner: { hero: p.hero, color }, terms: true })}${a ? `<button class="primary" data-act="${legal.indexOf(a)}">Disband ${esc(UNIT[u.id].name)}${fixedOf(a) ? LOCK : ''}</button>` : `<span class="sitewhy">${u.bonded ? 'Bound by Bonds of Loyalty' : 'Cannot be disbanded'}</span>`}</div>`;
+    }).join('');
+    return `<div class="pileview recruitview" data-recruitview><div class="pilehead"><b>Disband which Unit to make room for ${esc(name)}?</b><button data-recruitback>\u25c2 Back</button><button data-recruit-close title="Close (Esc)">\u2715</button></div><div class="pilebody"><p class="pilenote">${kw('Every command token holds a Unit. The one you disband leaves for good.')}</p><div class="pilecards">${choices}</div></div></div>`;
+  }
+  const seen = new Set<string>();
+  const cards = s.offers.units.map((id, index) => {
+    const def = UNIT[id];
+    if (at !== 'any' && !def.recruitAt.includes(at as never)) return '';
+    const cost = Math.max(0, def.cost - discount);
+    const acts = legal.filter((a) => a.type === 'recruit' && a.index === index);
+    const twice = seen.has(id);
+    seen.add(id);
+    const plain = acts.find((a) => a.type === 'recruit' && a.disband === undefined && !a.bonds);
+    const bonds = acts.find((a) => a.type === 'recruit' && a.bonds);
+    const disband = acts.some((a) => a.type === 'recruit' && a.disband !== undefined);
+    const why = acts.length ? '' : p.rested || p.actionDone ? 'Your action this turn is taken' : influenceAt(p, h) === null ? `The locals refuse (Reputation ${p.reputation})` : twice ? 'The same Unit is offered twice: recruit the first' : cost > inf ? `Needs ${cost} Influence (you have ${Math.max(0, inf)})` : 'No free command token';
+    const buttons = [
+      plain ? `<button class="primary" data-act="${legal.indexOf(plain)}">Recruit for ${cost} Influence${fixedOf(plain) ? LOCK : ''}</button>` : '',
+      disband ? `<button class="primary" data-recruitpick="${index}">Recruit for ${cost}, disbanding one of yours</button>` : '',
+      bonds ? `<button data-act="${legal.indexOf(bonds)}">Recruit under Bonds of Loyalty (${Math.max(0, cost - 5)})${fixedOf(bonds) ? LOCK : ''}</button>` : '',
+    ].join('');
+    return `<div class="recruitcard${acts.length ? ' ok' : ' off'}">${unitFace(id, { cls: 'card', terms: true, attrs: tip(unitFace(id, { cls: 'big', terms: true }) + unitNotes(id)) })}${buttons || `<span class="sitewhy">${esc(why)}</span>`}</div>`;
+  }).join('');
+  const place = h.site === 'city' && h.color ? `the ${h.color} city` : `the ${SITE_INFO[h.site!].name.toLowerCase()}`;
+  return `<div class="pileview recruitview" data-recruitview><div class="pilehead"><b>Recruit at ${esc(place)}</b><span class="chip">Influence to spend: ${inf}</span><span class="chip">Command tokens free: ${Math.max(0, commandTokens(p) - p.units.length)}</span><button data-recruit-close title="Close (Esc)">\u2715</button></div><div class="pilebody"><p class="pilenote">${kw(`The Units on offer that ${place} recruits. Each costs its Influence${p.interacted ? '' : ', with your Reputation counted once'}.`)}</p><div class="pilecards">${cards || '<div class="pilenone">No Units on offer here.</div>'}</div></div></div>`;
+}
+
 const PHASES = [['ranged', 'Ranged & Siege'], ['block', 'Block'], ['damage', 'Damage'], ['attack', 'Attack']] as const;
 
 function combatBox(s: GameState, legal: Action[] = []): string {
@@ -1868,7 +2013,11 @@ function draw(): void {
   // only when no enemy attacks, or in the tutorial once all are settled.
   const blockRows = human && !replay && s.combat?.phase === 'block' && attackers(s.combat).length > 0;
   const unsettled = blockRows ? attackers(s.combat!).filter((i) => !acceptedIn(s).has(i)).length : 0;
-  const others = legal.filter((a) => !['playCard', 'rest', 'move', 'explore'].includes(a.type))
+  // Where the hero can deal with the locals, their options are listed together, with why one cannot be taken (G72).
+  const atSite = human && !replay && !tutorial && !!siteOptions(s, p, legal);
+  if (!atSite) { siteOpen = null; recruiting = null; }
+  const siteKinds = (a: Action) => atSite && (a.type === 'recruit' || a.type === 'buyHealing' || (a.type === 'buy' && !a.learn) || a.type === 'plunder' || a.type === 'burnMonastery');
+  const others = legal.filter((a) => !['playCard', 'rest', 'move', 'explore'].includes(a.type) && !siteKinds(a))
     .filter((a) => !(blockRows && (a.type === 'block' || (a.type === 'endPhase' && unsettled > 0))));
   const rests = human ? legal.filter((a) => a.type === 'rest') : [];
   // A long list of choices is offered a decision at a time; a list of combinations as things to tick.
@@ -1956,7 +2105,7 @@ function draw(): void {
 
   app().innerHTML = `<div class="layout${replay ? ' replaying' : ''}">
     <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${extraOf(`time-${s.time}`) ? `<span class="chip ${s.time} painted" data-kw="${s.time}">${pictureSvg(extraOf(`time-${s.time}`)!, 20)}${s.time === 'day' ? 'Day' : 'Night'}</span>` : chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}${chip('map', `${s.tileStack.length} tiles left`, 'explore', '', watch('tiles', s.tileStack.length))}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn">${heroPortrait(p.hero, heroColor(p.hero, p.id), 26)} ${prompt}</span><button class="scorebtn" data-guide-open title="How to win: the score so far, what every point comes from, and what wins games">${scoreMark()}Score</button><button class="encbtn" data-enc-open="" title="Encyclopedia: every monster, site, Unit, card and Skill, to search and read (E)">📖 Encyclopedia</button>${visualsMenu()}${textMenu()}<button id="anim" title="Turn the animations on or off">Animations: ${animationsOn() ? 'on' : 'off'}</button><button id="reload" title="Reload the page, for instance to get a newer version. The game carries on from where it is.">⟳ Reload</button>${online || tutorial ? '' : saveButton()}${online ? '' : `<button id="menu" title="${tutorial ? 'Leave the tutorial for the first screen.' : 'Back to the first screen. This game is kept, and can be continued from there.'}">Menu</button>`}</div>
-    <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}${roundBand(s)}${replay || s.phase !== 'turns' ? '' : inPlay(p)}<div class="mapctl"><button data-turn="-1" title="Turn the map left by one side (double-click: back to the usual view)" aria-label="Turn the map left">⟲</button><button data-turn="1" title="Turn the map right by one side (double-click: back to the usual view)" aria-label="Turn the map right">⟳</button>${mapTurn ? `<button data-turn="0" class="turnback" title="Turn the map back to the usual view">${mapTurn <= 3 ? mapTurn * 60 : (mapTurn - 6) * 60}° ✕</button>` : ''}<button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, legal)}${step ? coach() : ''}${!replay && pileHero !== null && s.players[pileHero] && pileHero !== shown?.id ? pileView(s.players[pileHero], false) : shown && !replay ? pileView(shown) : (pileOpen = null, '')}${preparing && prepActs.length ? prepView(p, prepActs, legal) : ''}</div>
+    <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}${roundBand(s)}${replay || s.phase !== 'turns' ? '' : inPlay(p)}<div class="mapctl"><button data-turn="-1" title="Turn the map left by one side (double-click: back to the usual view)" aria-label="Turn the map left">⟲</button><button data-turn="1" title="Turn the map right by one side (double-click: back to the usual view)" aria-label="Turn the map right">⟳</button>${mapTurn ? `<button data-turn="0" class="turnback" title="Turn the map back to the usual view">${mapTurn <= 3 ? mapTurn * 60 : (mapTurn - 6) * 60}° ✕</button>` : ''}<button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, legal)}${step ? coach() : ''}${atSite && recruiting ? recruitView(s, p, legal) : ''}${!replay && pileHero !== null && s.players[pileHero] && pileHero !== shown?.id ? pileView(s.players[pileHero], false) : shown && !replay ? pileView(shown) : (pileOpen = null, '')}${preparing && prepActs.length ? prepView(p, prepActs, legal) : ''}</div>
     <div class="tray${s.time === 'night' ? ' night' : ''}">${tray}</div>${grips()}
     <div class="side">
       <div class="sidescroll">
@@ -1972,6 +2121,7 @@ function draw(): void {
         ${!replay && s.phase === 'tactics' && s.players.length > 1 ? `<div class="order" ${tip(`<b class="ttitle">Who chooses a tactic first</b>${line(kw('In the first Round the order is drawn by lot when the game is set up. In every later Round the hero with the least Fame chooses first; on a tie, whoever played later in the Round before.'))}${line(kw('The tactic chosen then sets the order of turns: lowest number first.'), 'dim')}`)}>${s.round === 1 ? 'Order drawn by lot' : 'Least Fame chooses first'}: ${[...s.players.filter((x) => x.tactic !== null && !s.tacticsQueue.includes(x.id)).map((x) => `<s>${esc(x.name)}</s>`), ...s.tacticsQueue.map((id, i) => (i === 0 ? `<b>${esc(s.players[id].name)}</b>` : esc(s.players[id].name)))].join(' → ')}</div>` : ''}
         ${combos.map((c) => setView(c.family, c.acts.map(leaf), ticks?.family === c.family ? ticks.chosen : [], s)).join('')}
         ${choosing ? `<div class="rewardnote"><span>${popHidden ? 'The choice is put away. Bring it back to choose; the turn cannot go on until you do.' : 'Make your choice in the window over the game.'}</span>${popHidden ? `<button class="primary" data-rewardshow>Choose ${esc(choiceName)}</button>` : ''}</div>` : tacticCards.length ? `<div class="tacticshead">${deckMark(`tactic-${s.time}`)}${s.time === 'day' ? 'Day' : 'Night'} tactics: the lowest number plays first</div><div class="tactics">${tacticCards.join('')}</div>${plain.length > tacticCards.length ? `<div class="actions">${tree(plain.filter((a) => a.type !== 'chooseTactic'), 'side')}</div>` : ''}` : plain.length ? `<div class="actions">${prepActs.length ? `<button class="branch" data-prepview title="Every card in your draw pile, to take one">Preparation: take a card from your draw pile${prepActs.every(fixedOf) ? LOCK : ''} <span class="more">▸</span></button>` : ''}${plain.length > prepActs.length ? tree(plain.filter((a) => a.type !== 'prepare'), 'side') : ''}</div>` : ''}
+        ${atSite ? siteBox(s, p, legal, tree) : ''}
         ${rests.length ? `<div class="actions rest">${restRow()}</div>` : ''}
         ${human && !tutorial ? `<div class="bar" style="margin-top:8px"><button id="undo" ${game.canUndo() ? '' : 'disabled'}>Undo</button><small class="dim">Click a card's upper half for its basic effect, its lower half for its strong one, or its Sideways tab for 1 point. Click a glowing space to move; the dashed ones are further off and are walked to step by step. Click a bright dashed outline at the edge of the land to explore. Point at anything to see what it is. ${LOCK} marks what cannot be undone.</small></div>` : ''}
         ${replay ? '<small class="dim">The turn plays back step by step. The game itself has not changed.</small>' : ''}
@@ -2184,6 +2334,18 @@ function draw(): void {
     }
     render();
   }));
+  // The locals' options (G72): Recruit opens the Units this place recruits; others with several choices open them.
+  app().querySelectorAll<HTMLElement>('[data-siteopt]').forEach((el) => (el.onclick = () => {
+    const key = el.dataset.siteopt!;
+    picks = null;
+    if (key === 'recruit') { recruiting = recruiting ? null : { step: 'pick' }; siteOpen = null; }
+    else siteOpen = siteOpen === key ? null : key;
+    render(replay ? null : 350);
+  }));
+  app().querySelectorAll<HTMLElement>('[data-siteclose]').forEach((el) => (el.onclick = () => { siteOpen = null; picks = null; render(); }));
+  app().querySelectorAll<HTMLElement>('[data-recruitpick]').forEach((el) => (el.onclick = () => { recruiting = { step: 'disband', index: Number(el.dataset.recruitpick) }; render(replay ? null : 350); }));
+  app().querySelectorAll<HTMLElement>('[data-recruitback]').forEach((el) => (el.onclick = () => { recruiting = { step: 'pick' }; render(replay ? null : 350); }));
+  app().querySelectorAll<HTMLElement>('[data-recruit-close]').forEach((el) => (el.onclick = () => { recruiting = null; render(replay ? null : 350); }));
   app().querySelectorAll<HTMLElement>('[data-tabclose]').forEach((el) => (el.onclick = () => { tabOpen = null; picks = null; render(); }));
   const closer = app().querySelector<HTMLElement>('[data-inspect-close]');
   if (closer) closer.onclick = () => look(null);
@@ -2267,6 +2429,8 @@ function perform(a: Action, heard = false): number {
   sideMenu = null;
   payMenu = null;
   tabOpen = null;
+  recruiting = null;
+  siteOpen = null;
   if (!heard) online?.local(a);
   const after = game.state;
   // Undo history is empty exactly when the action just taken was irreversible.
@@ -3000,7 +3164,7 @@ if (typeof document !== 'undefined') {
   });
   wireCardWheel();
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && game && preparing) { preparing = false; render(null); return; } });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && game && (inspect || sideMenu !== null || payMenu !== null || saveMenu || pile)) { if (pile) pile = null; else { inspect = null; sideMenu = null; payMenu = null; saveMenu = false; } render(replay ? null : 350); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && game && (inspect || sideMenu !== null || payMenu !== null || saveMenu || pile || recruiting)) { if (recruiting) recruiting = null; else if (pile) pile = null; else { inspect = null; sideMenu = null; payMenu = null; saveMenu = false; } render(replay ? null : 350); } });
   // A click anywhere else puts the Sideways menu away. Whatever was clicked acts first; the menu is redrawn away
   // only if that did not already redraw the screen.
   let shut = false;

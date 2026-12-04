@@ -138,3 +138,66 @@ describe('G75: every card keeps one height; long text scrolls inside it', () => 
     expect(free.defaultPrevented).toBe(false);
   });
 });
+
+describe('G72: at a site, every option is listed, with why one cannot be taken', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '<div id="app"></div>';
+    vi.useFakeTimers();
+    vi.resetModules();
+    localStorage.clear();
+  });
+
+  const atVillage = (influence: number, wounds = 0) => (s: GameState, pid: number) => {
+    const k = Object.keys(s.hexes).find((key) => s.hexes[key].site === 'village')!;
+    const [q, r] = k.split(',').map(Number);
+    const p = s.players[pid];
+    p.q = q; p.r = r;
+    p.influencePoints = influence;
+    p.reputation = 0;
+    p.hand = [...p.hand.slice(0, 5 - wounds), ...Array(wounds).fill('wound')];
+  };
+
+  it('lists recruiting, healing and plunder at a village, greys what cannot be done with the reason, and Recruit opens only the village\'s Units', async () => {
+    const { UNIT } = await import('../src/engine');
+    await open('midjourney', atVillage(4));
+    const box = document.querySelector('.turnbox .sitebox')!;
+    expect(box.querySelector('h3')!.textContent).toContain('At the village');
+    const rows = [...box.querySelectorAll('.siteopt')].map((r) => r.querySelector('button')!.textContent!.trim());
+    expect(rows).toEqual(['Recruit', 'Buy healing', 'Plunder']);
+    const heal = [...box.querySelectorAll('.siteopt')].find((r) => r.textContent!.includes('Buy healing'))!;
+    expect(heal.classList.contains('off')).toBe(true);
+    expect(heal.querySelector('.sitewhy')!.textContent).toBe('No Wounds to heal');
+    // Recruit opens the Units this kind of place recruits, and none of any other.
+    click(box.querySelector('[data-siteopt="recruit"]'));
+    const view = document.querySelector('.recruitview')!;
+    const names = [...view.querySelectorAll('.recruitcard .cname')].map((n) => n.textContent);
+    const offer = JSON.parse(localStorage.getItem('mw-save')!).state.offers.units as string[];
+    expect(names.length).toBe(offer.filter((id) => UNIT[id].recruitAt.includes('village' as never)).length);
+    for (const n of names) expect(offer.some((id) => UNIT[id].name === n && UNIT[id].recruitAt.includes('village' as never))).toBe(true);
+    // One that costs more than there is to spend says so.
+    const dear = [...view.querySelectorAll('.recruitcard.off .sitewhy')].map((x) => x.textContent);
+    for (const d of dear) expect(d).toMatch(/Needs \d+ Influence \(you have 4\)|offered twice/);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(document.querySelector('.recruitview')).toBeNull();
+  });
+
+  it('says why when the locals will not deal, and asks which Unit to disband when no command token is free', async () => {
+    await open('midjourney', (s, pid) => { atVillage(9, 1)(s, pid); s.offers.units = ['peasants', 'herbalists']; s.players[pid].units = [{ id: 'peasants', spent: false, wounds: 0 } as never]; });
+    const box = document.querySelector('.turnbox .sitebox')!;
+    const heal = [...box.querySelectorAll('.siteopt')].find((r) => r.textContent!.includes('Buy healing'))!;
+    expect(heal.classList.contains('off')).toBe(false);
+    click(box.querySelector('[data-siteopt="recruit"]'));
+    const pick = document.querySelector<HTMLElement>('.recruitview [data-recruitpick]')!;
+    expect(pick.textContent).toContain('disbanding one of yours');
+    click(pick);
+    expect(document.querySelector('.recruitview .pilehead')!.textContent).toMatch(/Disband which Unit to make room for/);
+    const disband = document.querySelector<HTMLElement>('.recruitview [data-act]')!;
+    expect(disband.textContent).toContain('Disband Peasants');
+  });
+
+  it('greys every option when Reputation makes the locals refuse', async () => {
+    await open('midjourney', (s, pid) => { atVillage(9, 1)(s, pid); s.players[pid].reputation = -7; });
+    const why = [...document.querySelectorAll('.turnbox .sitebox .siteopt .sitewhy')].map((x) => x.textContent);
+    expect(why.slice(0, 2).every((w) => /refuse to deal with you \(Reputation -7\)/.test(w ?? ''))).toBe(true);
+  });
+});

@@ -711,3 +711,19 @@ body[data-css="classic"] { --fh-card: 208px; --fh-unit: 183px; --fh-big: 291px; 
 .roundband .hname { color: var(--hero); font-weight: 700; }
 .player .lasttag { position: absolute; top: -8px; left: 14px; z-index: 1; display: inline-block; padding: 1px 8px; border-radius: 9px; font: 700 11px system-ui; color: #2a1606; background: #ffcf7a; box-shadow: 0 0 8px #ffcf7a66; vertical-align: middle; }
 .player .lasttag.done { background: #5b5040; color: #e8dcc6; box-shadow: none; font-weight: 600; }
+
+/* ---------------------------------------------------------------- G72: dealing with the locals */
+.sitebox { margin: 6px 0 8px; padding: 6px 8px 8px; border-radius: 8px; background: #00000030; border: 1px solid #9a7a3c55; }
+.sitebox h3 { margin: 0 0 6px; font-size: 14px; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.sitebox .siteinf { margin-left: auto; font: 600 12px system-ui; opacity: .8; }
+.siteopt { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 2px 10px; margin: 4px 0; }
+.siteopt > button { min-width: 9em; text-align: left; }
+.siteopt .sitecost { font-size: 12px; opacity: .85; }
+.siteopt .sitewhy { grid-column: 1 / -1; font-size: 12px; color: #f0a48a; margin-left: 4px; }
+.siteopt.off > button { opacity: .5; cursor: not-allowed; }
+.recruitview .pilecards { align-items: flex-start; }
+.recruitcard { display: flex; flex-direction: column; align-items: stretch; gap: 5px; width: 150px; }
+.recruitcard .face { margin: 0 auto; }
+.recruitcard button { font-size: 12px; white-space: normal; line-height: 1.25; }
+.recruitcard.off .face { filter: grayscale(.7) brightness(.7); }
+.recruitcard .sitewhy { font-size: 12px; color: #f0a48a; text-align: center; }
