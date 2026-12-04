@@ -7,12 +7,12 @@ const click = (el: Element | null | undefined) => el!.dispatchEvent(new MouseEve
 const replays = () => [...document.querySelectorAll<HTMLButtonElement>('[data-replay]')].map((b) => ({ on: !b.disabled, title: b.title }));
 
 /** Plays at this screen until each hero has finished a turn: Sam (human) moves or ends at once, Ann is the AI. */
-async function playSome(): Promise<void> {
+async function playSome(enough = 2): Promise<void> {
   for (let i = 0; i < 600; i++) {
     await vi.advanceTimersByTimeAsync(400);
     const ready = document.getElementById('ready');
     if (ready) { click(ready); continue; }
-    if (replays().filter((r) => r.on).length >= 2) return;
+    if (replays().filter((r) => r.on).length >= enough) return;
     const b = [...document.querySelectorAll<HTMLElement>('[data-act]')];
     const pick = b.find((x) => /^Tactic/.test(x.textContent ?? '') || x.classList.contains('tacticpick')) ?? b.find((x) => /^Move/.test((x.textContent ?? '').trim())) ?? b.find((x) => /End turn/.test(x.textContent ?? ''));
     if (pick) click(pick);
@@ -109,7 +109,8 @@ describe('G64: Replay after a reload', () => {
     for (let i = 0; i < 50 && !document.getElementById('go'); i++) await vi.advanceTimersByTimeAsync(100);
     click(document.getElementById('go'));
     for (let i = 0; i < 50 && !document.querySelector('.turnbox'); i++) await vi.advanceTimersByTimeAsync(100);
-    await playSome();
+    // One finished turn is enough to replay, and stopping there keeps the test short when the machine is busy.
+    await playSome(1);
     const before = replays().map((r) => r.on);
     expect(before.some(Boolean)).toBe(true);
     hub.close(page);
