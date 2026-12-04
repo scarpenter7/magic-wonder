@@ -244,9 +244,9 @@ const crystalDrawn = (color: string, size: number): string =>
 export const dieSvg = (color: string, taken: boolean, size = 20): string => {
   const gem = extraOf(`mana-${color}`);
   // A painted gem sits on the face of the die.
-  // Where the set paints a die, the gem lies on its carved face (G3).
+  // Where the set paints a die, the die's own colour sits on the face turned toward us, over the gem painted there (G3).
   const die = extraOf('icon-die');
-  if (gem && die) return `<svg class="art" width="${size}" height="${size}" viewBox="0 0 24 24" opacity="${taken ? 0.3 : 1}">${fitted(die, 12, 12, 24)}${fitted(gem, 12, 12, 14, 'filter="url(#soft)"')}</svg>`;
+  if (gem && die) return `<svg class="art" width="${size}" height="${size}" viewBox="0 0 24 24" opacity="${taken ? 0.3 : 1}">${fitted(die, 12, 12, 24)}${fitted(gem, 15.3, 15.4, 10.5, 'filter="url(#soft)"')}</svg>`;
   return gem
     ? `<svg class="art" width="${size}" height="${size}" viewBox="0 0 24 24" opacity="${taken ? 0.3 : 1}"><rect x="1.5" y="1.5" width="21" height="21" rx="5" fill="#2a2018" stroke="#c9a257" stroke-width="1.2"/><rect x="3" y="3" width="18" height="18" rx="3.6" fill="#f3e9d2" opacity=".16"/>${fitted(gem, 12, 12, 18)}</svg>`
     : dieDrawn(color, taken, size);
