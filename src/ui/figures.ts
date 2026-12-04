@@ -4,7 +4,7 @@
  * The designs are our own fantasy archetypes; none is copied from the board game's illustrations.
  */
 
-import { extraOf, faceOf, isFlat, picture, portraitOf } from './painted';
+import { extraOf, faceOf, isFlat, picture, portraitOf, size, wholeOf } from './painted';
 
 export type Held = 'sword' | 'greatsword' | 'dagger' | 'staff' | 'skullstaff' | 'spear' | 'pitchfork' | 'bow' | 'crossbow' | 'shield' | 'axe' | 'mace' | 'flask' | 'orb';
 
@@ -181,8 +181,19 @@ export function heroPiece(hero: string, color: string, scale = 0.6): string {
   const frame = extraOf('hero-frame');
   if (frame) {
     const win = 'M-8.1-3.6V-27.5Q-8.1-36.4 0.1-38.6Q8.4-36.4 8.4-27.5V-3.6Z';
-    const who = isFlat(p) && f ? picture(f, -11.4, -36.5, 23, 23) : picture(p, -17, -38.5, 34, 34);
-    return `<g class="heroframe"><clipPath id="hw-${hero}"><path d="${win}"/></clipPath><path d="${win}" fill="${shade(color, 0.45)}"/><path d="${win}" fill="url(#g-tokbg)" opacity=".35"/><g clip-path="url(#hw-${hero})">${who}</g><path d="${win}" fill="none" stroke="${color}" stroke-width="1.1" opacity=".9"/>${picture(frame, -13.5, -43.1, 27, 44.1, `style="filter: drop-shadow(0 0 .6px #000) drop-shadow(0 0 1.4px ${color}) drop-shadow(0 0 2.6px ${color})"`)}<rect x="-9" y="-2.9" width="18" height="2.2" rx="1" fill="${color}" stroke="#1b1410" stroke-width=".4"/></g>`;
+    // A painting fills the whole window, top to sill (Sam, 2026-12-04): the hero's whole picture, as tall as the window,
+    // cut at the sides about the middle, where every hero stands; the face, at the top of the painting, falls in its upper third.
+    const whole = isFlat(p) ? wholeOf(hero, 'hero') ?? p : null;
+    let who: string;
+    if (whole) {
+      const [ww, wh] = size(whole);
+      const h = 35.4, w = (h * ww) / wh;
+      who = picture(whole, 0.15 - w / 2, -38.8, w, h);
+    } else who = picture(p, -17, -38.5, 34, 34);
+    // The glow is a copy of the frame laid underneath: the painting covers its spill into the window, so the hero's
+    // colour shines round the outside of the frame and never washes over the painting.
+    const glow = picture(frame, -13.5, -43.1, 27, 44.1, `style="filter: drop-shadow(0 0 1.4px ${color}) drop-shadow(0 0 2.6px ${color})"`);
+    return `<g class="heroframe">${glow}<clipPath id="hw-${hero}"><path d="${win}"/></clipPath><path d="${win}" fill="${shade(color, 0.45)}"/><path d="${win}" fill="url(#g-tokbg)" opacity=".35"/><g clip-path="url(#hw-${hero})">${who}</g><path d="${win}" fill="none" stroke="${color}" stroke-width="1.1" opacity=".9"/>${picture(frame, -13.5, -43.1, 27, 44.1, 'style="filter: drop-shadow(0 0 .35px #000)"')}<rect x="-9" y="-2.9" width="18" height="2.2" rx="1" fill="${color}" stroke="#1b1410" stroke-width=".4"/></g>`;
   }
   // A picture with a painted background cannot stand as a cut-out, so it becomes a medallion on a stem.
   if (isFlat(p) && f) return `<g filter="url(#soft)"><ellipse cy="1.5" rx="10" ry="4" fill="${color}" stroke="#fff" stroke-width="1"/><path d="M-1.6 1V-9h3.2V1Z" fill="${shade(color, 0.6)}"/><clipPath id="hm-${hero}"><circle cy="-22" r="13"/></clipPath><circle cy="-22" r="14.5" fill="${color}" stroke="#1b1410" stroke-width=".8"/><g clip-path="url(#hm-${hero})">${picture(f, -13, -35, 26, 26)}</g><circle cy="-22" r="13.6" fill="none" stroke="url(#g-rim)" stroke-width="1.8"/></g>`;
