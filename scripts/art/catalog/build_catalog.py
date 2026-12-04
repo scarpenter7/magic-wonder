@@ -153,8 +153,11 @@ def main():
 
     # Heroes and Skills
     for h in D['hero']:
-        add('Heroes', 'Heroes', h, 'Hero choice, the player panel and the figure on the map. The Shield token marks sites the hero has conquered.',
+        add('Heroes', 'Heroes', h, 'Hero choice, the player panel and the figure on the map. The Shield, glowing in the hero\'s colour, marks sites the hero holds, spent Units and command tokens (G66, G69).',
             one(f'hero-{h}.webp', 'Portrait') + one(f'shield-{h}.webp', 'Shield token'))
+    if 'hero-frame.webp' in ALL:
+        add('Heroes', 'Map piece', 'Hero frame', 'Every hero on the map stands in this frame: the face in its arched window on an enamel ground of the hero\'s colour, a band of that colour on the sill, and a glow in that colour around the frame (G68).',
+            one('hero-frame.webp', 'Frame'))
     for s in D['skills']:
         f = f"skill-{s['hero'].lower()}-{slug(s['name'])}.webp"
         add('Skills', s['hero'], s['name'], f"One of {s['hero']}'s Skill tokens, offered on level-up and shown in the player panel.", one(f, 'Skill token'))
@@ -241,9 +244,19 @@ def main():
           'reputation': 'Reputation', 'level': 'Level', 'siege': 'Siege attack', 'ranged': 'Ranged attack', 'unit': 'Units', 'day': 'Day', 'night': 'Night',
           'special': 'Special effect', 'lock': 'Locked (map padlock)', 'swords': 'Fight (map label and combat)', 'deck': 'Deck', 'hand': 'Hand',
           'draw': 'Draw a card', 'drawpile': 'Draw pile', 'discardpile': 'Discard pile', 'map': 'Map', 'wound': 'Wound', 'die': 'Source die'}
+    # Monster traits (G62) and places (G71) have their own groups, saying where the game shows them.
+    TRAITS = {'fortified': 'Fortified', 'swift': 'Swift', 'brutal': 'Brutal', 'poison': 'Poison', 'paralyze': 'Paralyze', 'summon': 'Summons', 'cumbersome': 'Cumbersome',
+              'resist-physical': 'Resists Physical', 'resist-fire': 'Resists Fire', 'resist-ice': 'Resists Ice', 'fire': 'Fire attack', 'ice': 'Ice attack', 'coldfire': 'Cold Fire attack'}
+    PLACES = {'village': 'Village', 'monastery': 'Monastery', 'mageTower': 'Mage tower', 'keep': 'Keep', 'city': 'City', 'mine': 'Crystal mine', 'glade': 'Magical glade',
+              'ruins': 'Ancient ruins', 'dungeon': 'Dungeon', 'tomb': 'Tomb', 'den': 'Monster den', 'spawningGrounds': 'Spawning grounds', 'portal': 'Portal'}
     for f in pref('icon-'):
         k = f[5:].rsplit('.', 1)[0]
-        add('Icons', 'Icons', IW.get(k, k.title()), 'Painted icon in the panels, buttons and card corners.', one(f, 'Icon'))
+        if k in TRAITS:
+            add('Icons', 'Monster traits', TRAITS[k], 'In an enemy\'s row of traits, with its name: its tip and info panel, the Combat table and the encyclopedia (G81). Resistances also mark Unit cards (G70).', one(f, 'Icon'))
+        elif k.startswith('site-'):
+            add('Icons', 'Places', PLACES.get(k[5:], k[5:].title()), 'Wherever a kind of place is named: the space info panel and its tip, the box at a site, where a Unit is recruited, the encyclopedia\'s links, lists and tags, the end screen (G71).', one(f, 'Icon'))
+        else:
+            add('Icons', 'Icons', IW.get(k, k.title()), 'Painted icon in the panels, buttons and card corners.', one(f, 'Icon'))
     for k in ('wound', 'die'):
         if f'icon-{k}.webp' not in ALL:
             add('Icons', 'Not painted yet', IW[k], 'Still drawn by the game.', [], 'No painting yet; its Midjourney prompt is in the prompts doc, Part 5.')
@@ -265,7 +278,9 @@ def main():
     if not args.no_shots:
         # The live game only. Each run deals a different hand and map, so a branch's screenshots always look different
         # from main's even when the branch changes nothing they show; its changes appear in their own sections instead.
-        WHAT = {'hand': ('Hand', 'The starting hand at the bottom of the screen.'), 'map': ('Map', 'The opening map.'), 'terrain': ('Terrain test', 'A test map with all eight terrains.')}
+        WHAT = {'hand': ('Hand', 'The starting hand at the bottom of the screen.'), 'cardtext': ('Card text', 'A card whose text is cut short, pointed at: its whole text opens over it (G80).'),
+                'map': ('Map', 'The opening map, the heroes in their frames (G68).'), 'enemy': ('Enemy help', 'Pointing at an enemy: its picture, stats and row of traits (G81).'),
+                'terrain': ('Terrain test', 'A test map with all eight terrains.')}
         r = 'origin/main'
         page = os.path.join(work, 'origin-main.html')
         open(page, 'wb').write(git('show', f'{r}:dist/index.html', text=False))
@@ -274,13 +289,14 @@ def main():
         if res and res.returncode: print('screenshots failed for', r, res.stderr[-400:], file=sys.stderr)
         else:
             for k, (sub, w) in WHAT.items():
+                if not os.path.exists(f'{pre}-{k}.png'): continue
                 im = Image.open(f'{pre}-{k}.png').convert('RGB'); im.thumbnail((1600, 1600))
                 buf = io.BytesIO(); im.save(buf, 'WEBP', quality=78)
                 src = f'shots/main-{k}.webp'
                 pics[('shot', src)] = (src, 'data:image/webp;base64,' + base64.b64encode(buf.getvalue()).decode(), 'screenshot')
                 shots.append({'cat': 'In play', 'sub': sub, 'name': 'The game now (main)', 'where': w, 'wide': 1, 'note': '',
                               'imgs': [{'src': src, 'label': 'The game now (main)', 'file': 'main build', 'px': 'screenshot', 'st': 'live', 'ar': f'{im.width}/{im.height}', 'cap': 'in the game'}]})
-    shots.sort(key=lambda s: ['Hand', 'Map', 'Terrain test'].index(s['sub']))
+    shots.sort(key=lambda s: ['Hand', 'Card text', 'Map', 'Enemy help', 'Terrain test'].index(s['sub']))
 
     # Each terrain as it finally looks on the board: one space close up, from every build.
     if not args.no_shots:
