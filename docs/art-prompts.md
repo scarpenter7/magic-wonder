@@ -2570,11 +2570,11 @@ Small symbols beside numbers: keep each one simple and bold, one object, so it s
 Batch prompts:
 
 ```
-a single {worn leather travelling boot, steel longsword held upright, longbow with an arrow nocked, small wooden catapult, round wooden shield with an iron rim and boss, rolled parchment scroll with a red wax seal, small glass flask of glowing red healing draught, faceted crystal glowing violet, torn linen bandage stained dark red, golden four-pointed star sigil}, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+a single {worn leather travelling boot, steel longsword held upright, wooden longbow drawn back with one arrow nocked bow upright and arrow pointing right bold clear silhouette, medieval wooden catapult on four wheels seen from the side long throwing arm raised with a round boulder in its bucket, round wooden shield with an iron rim and boss, round red wax seal with an embossed lion crest seen from the front nothing else, small glass flask of glowing red healing draught, faceted crystal gem shimmering in red blue green and white nothing else, three red claw slash wounds with dripping blood bold simple shape, golden four-pointed star sigil}, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 ```
-a single {small bronze balance scale, golden laurel wreath, golden heraldic badge with three rising chevrons, steel knight helmet with a red plume, radiant golden sun, silver crescent moon with small stars, two hexagonal map tiles of painted countryside stacked one on another, old black iron padlock, two crossed steel swords, blank carved ivory die seen from above}, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+a single {steel armoured gauntlet giving a thumbs up, golden laurel wreath, golden heraldic badge with three rising chevrons, steel knight helmet with a red plume, radiant golden sun, silver crescent moon with small stars, two hexagonal map tiles of painted countryside stacked one on another, simple bright golden padlock front view perfectly centred, two steel longswords crossed in an X both hilts at the bottom and both blades pointing up mirror symmetrical crisp clean edges, crystal die whose faces glow red blue and green}, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 Single prompts:
@@ -2594,13 +2594,13 @@ a single steel longsword held upright, game icon, centred, simple dark painted b
 `icon-ranged.png`
 
 ```
-a single longbow with an arrow nocked, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+a single wooden longbow drawn back with one arrow nocked, bow upright and arrow pointing right, bold clear silhouette, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `icon-siege.png`
 
 ```
-a single small wooden catapult, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+a single medieval wooden catapult on four wheels seen from the side, long throwing arm raised with a round boulder in its bucket, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `icon-block.png`
@@ -2612,7 +2612,7 @@ a single round wooden shield with an iron rim and boss, game icon, centred, simp
 `icon-influence.png`
 
 ```
-a single rolled parchment scroll with a red wax seal, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+a single round red wax seal with an embossed lion crest, seen from the front, nothing else, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `icon-heal.png`
@@ -2624,13 +2624,13 @@ a single small glass flask of glowing red healing draught, game icon, centred, s
 `icon-mana.png`
 
 ```
-a single faceted crystal glowing violet, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+a single faceted crystal gem shimmering in red, blue, green and white, nothing else, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `icon-wound.png`
 
 ```
-a single torn linen bandage stained dark red, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+a single three red claw slash wounds with dripping blood, bold simple shape, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `icon-special.png`
@@ -2642,7 +2642,7 @@ a single golden four-pointed star sigil, game icon, centred, simple dark painted
 `icon-reputation.png`
 
 ```
-a single small bronze balance scale, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+a single steel armoured gauntlet giving a thumbs up, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `icon-fame.png`
@@ -2684,26 +2684,26 @@ a single two hexagonal map tiles of painted countryside stacked one on another, 
 `icon-lock.png`
 
 ```
-a single old black iron padlock, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+a single simple bright golden padlock, front view, perfectly centred, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `icon-swords.png`
 
 ```
-a single two crossed steel swords, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+a single two steel longswords crossed in an X, both hilts at the bottom and both blades pointing up, mirror symmetrical, crisp clean edges, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 `icon-die.png`
 
 ```
-a single blank carved ivory die seen from above, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
+a single crystal die whose faces glow red, blue and green, game icon, centred, simple dark painted backdrop, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 1:1 --no fire, flames, embers, torches
 ```
 
 ### Piles of cards
 
 Aspect ratio 1:1. Save as `icon-NAME.png` (JPG and WebP also work).
 
-The Hand, Draw and Discard counts beside every hero and the pile buttons beside the hand. The draw and discard piles must be easy to tell apart. Cut each out of its backdrop.
+The Hand, Draw and Discard counts beside every hero and the pile buttons beside the hand. Made from the game's own deck back by scripts/art/icon_tools.py (Sam: use the card backs we have); a picture here replaces it. Cut each out of its backdrop.
 
 Batch prompt:
 

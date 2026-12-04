@@ -394,19 +394,19 @@ OPTIONAL = [(f"{hero}'s Skills", 'skill', '1:1', SKILL_FRAME, {skill_id(hero, n)
 ICON = 'a single {}, game icon, centred, simple dark painted backdrop'
 ICONS = [
     ('Symbols', 'icon', '1:1', ICON, {
-        'move': 'worn leather travelling boot', 'attack': 'steel longsword held upright', 'ranged': 'longbow with an arrow nocked',
-        'siege': 'small wooden catapult', 'block': 'round wooden shield with an iron rim and boss', 'influence': 'rolled parchment scroll with a red wax seal',
-        'heal': 'small glass flask of glowing red healing draught', 'mana': 'faceted crystal glowing violet', 'wound': 'torn linen bandage stained dark red',
-        'special': 'golden four-pointed star sigil', 'reputation': 'small bronze balance scale', 'fame': 'golden laurel wreath',
+        'move': 'worn leather travelling boot', 'attack': 'steel longsword held upright', 'ranged': 'wooden longbow drawn back with one arrow nocked, bow upright and arrow pointing right, bold clear silhouette',
+        'siege': 'medieval wooden catapult on four wheels seen from the side, long throwing arm raised with a round boulder in its bucket', 'block': 'round wooden shield with an iron rim and boss', 'influence': 'round red wax seal with an embossed lion crest, seen from the front, nothing else',
+        'heal': 'small glass flask of glowing red healing draught', 'mana': 'faceted crystal gem shimmering in red, blue, green and white, nothing else', 'wound': 'three red claw slash wounds with dripping blood, bold simple shape',
+        'special': 'golden four-pointed star sigil', 'reputation': 'steel armoured gauntlet giving a thumbs up', 'fame': 'golden laurel wreath',
         'level': 'golden heraldic badge with three rising chevrons', 'unit': 'steel knight helmet with a red plume', 'day': 'radiant golden sun',
         'night': 'silver crescent moon with small stars', 'map': 'two hexagonal map tiles of painted countryside stacked one on another',
-        'lock': 'old black iron padlock', 'swords': 'two crossed steel swords', 'die': 'blank carved ivory die seen from above',
+        'lock': 'simple bright golden padlock, front view, perfectly centred', 'swords': 'two steel longswords crossed in an X, both hilts at the bottom and both blades pointing up, mirror symmetrical, crisp clean edges', 'die': 'crystal die whose faces glow red, blue and green',
     }, 'Small symbols beside numbers: keep each one simple and bold, one object, so it still reads at the size of a letter. Cut each out of its backdrop (a see-through background).'),
     ('Piles of cards', 'icon', '1:1', ICON, {
         'draw': 'single card with a plain dark blue back and a gold edge', 'hand': 'three cards with plain dark blue backs fanned out in a hand',
         'drawpile': 'neat stack of face-down cards with plain dark blue backs', 'discardpile': 'loose heap of face-up cards with painted pictures',
         'deck': 'tall stack of cards with dark red backs tied with a leather strap',
-    }, 'The Hand, Draw and Discard counts beside every hero and the pile buttons beside the hand. The draw and discard piles must be easy to tell apart. Cut each out of its backdrop.', '--no letters, numbers, card suits, playing cards'),
+    }, 'The Hand, Draw and Discard counts beside every hero and the pile buttons beside the hand. Made from the game\'s own deck back by scripts/art/icon_tools.py (Sam: use the card backs we have); a picture here replaces it. Cut each out of its backdrop.', '--no letters, numbers, card suits, playing cards'),
 ]
 
 PARTS = [
