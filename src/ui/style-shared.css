@@ -655,9 +655,10 @@ body.still .pilecards > .card:hover, body.still .rewardpick:hover > .card, body.
 .face.ucard .ustatline { position: relative; height: 0; z-index: 6; }
 .face.ucard .ustats { position: absolute; right: 4px; bottom: -3px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
 .face.ucard .badge.uarm { position: relative; width: 25px; height: 29px; display: grid; place-items: center; }
+.face.ucard .badge.uarm:has(svg.picon) { width: 30px; height: 30px; } /* the set's painted block shield (Sam, 2026-12-04) */
 .face.ucard .badge.uarm svg { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 1px 2px #000c); }
 /* A white number on darker steel, so it reads at a glance (Sam, 2026-12-04). */
-.face.ucard .badge.uarm i { position: relative; top: -1px; font: 800 14px var(--serif, Georgia, serif); font-style: normal; color: #fbf7ee; text-shadow: 0 0 2px #000, 0 1px 1px #000; }
+.face.ucard .badge.uarm i { position: relative; top: -1px; font: 800 14px var(--serif, Georgia, serif); font-style: normal; color: #fbf7ee; text-shadow: 0 0 2px #000, 0 0 3px #000, 0 1px 1px #000; }
 .face.ucard .resrow { display: flex; flex-direction: column; gap: 2px; }
 .face.ucard .resmark { width: 21px; height: 21px; border-radius: 50%; display: grid; place-items: center; background: #1b1410e8; border: 1.5px solid #ffffff55; box-shadow: 0 1px 2px #000a; }
 .face.ucard .resmark.r-fire { border-color: #ff8a2a; } .face.ucard .resmark.r-ice { border-color: #7fd0ff; } .face.ucard .resmark.r-physical { border-color: #c9d2db; }

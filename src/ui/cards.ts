@@ -69,7 +69,9 @@ export function unitFace(id: string, o: FaceOptions & { unit?: PlayerUnit; owner
     const mana = ability?.mana ?? (ability?.black ? 'black' as const : undefined);
     return `<div class="fx${mana ? ` paid w-${mana}` : ''}">${mana ? `<span class="pay">${crystalSvg(mana, 12)}</span>` : ''}${say(line)}</div>`;
   }).join('');
-  const sites = def.recruitAt.map((s) => `<svg class="art" width="15" height="15" viewBox="-24 -24 48 48"><use href="#s-${s}" x="-24" y="-24" width="48" height="48"/></svg>`).join('');
+  // Where it is recruited: the set's painted place icons (G71), else the drawn site marks.
+  const sites = def.recruitAt.map((s) => extraOf(`icon-site-${s}`) ? pictureSvg(extraOf(`icon-site-${s}`)!, 18, 18, 'picon siteicon')
+    : `<svg class="art" width="15" height="15" viewBox="-24 -24 48 48"><use href="#s-${s}" x="-24" y="-24" width="48" height="48"/></svg>`).join('');
   const u = o.unit;
   // A spent Unit carries its hero's Shield; a wounded one the set's painted Wound mark, once for each Wound (G66):
   // no words on the card, the help on pointing says what each means. Both together when it is spent and wounded.
@@ -87,7 +89,7 @@ export function unitFace(id: string, o: FaceOptions & { unit?: PlayerUnit; owner
   const lvlTip = tip(`<b class="ttitle">Level ${ROMAN[def.level]}</b><div class="tline">${kw(`A level ${ROMAN[def.level]} Unit. Some effects, and the Unit offer after the first Rounds, go by level.`)}</div>`);
   const sitesTip = tip(`<b class="ttitle">Where to recruit</b><div class="tline">${kw(`Recruited at a ${whereText}.`)}</div>`);
   const armor = plain
-    ? `<span class="badge uarm" ${tip(`<b class="ttitle">Armor ${def.armor}</b><div class="tline">${kw(`Damage it can take before it is wounded: a blow of ${def.armor} or more wounds it, and a wounded Unit that takes another is destroyed.`)}</div>`)}><svg viewBox="-11 -12 22 26" aria-hidden="true"><defs><linearGradient id="uarm-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a7b2bf"/><stop offset="1" stop-color="#3f4954"/></linearGradient></defs><path d="M-9.5-10.5H9.5V1Q9.5 9.5 0 13.5Q-9.5 9.5-9.5 1Z" fill="url(#uarm-g)" stroke="#1b1410" stroke-width="1.5" stroke-linejoin="round"/></svg><i>${def.armor}</i></span>`
+    ? `<span class="badge uarm" ${tip(`<b class="ttitle">Armor ${def.armor}</b><div class="tline">${kw(`Damage it can take before it is wounded: a blow of ${def.armor} or more wounds it, and a wounded Unit that takes another is destroyed.`)}</div>`)}>${extraOf('icon-block') ? pictureSvg(extraOf('icon-block')!, 30, 30, 'picon') : '<svg viewBox="-11 -12 22 26" aria-hidden="true"><defs><linearGradient id="uarm-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a7b2bf"/><stop offset="1" stop-color="#3f4954"/></linearGradient></defs><path d="M-9.5-10.5H9.5V1Q9.5 9.5 0 13.5Q-9.5 9.5-9.5 1Z" fill="url(#uarm-g)" stroke="#1b1410" stroke-width="1.5" stroke-linejoin="round"/></svg>'}<i>${def.armor}</i></span>`
     : `<span class="badge arm">${iconSvg('block', 22, '#dfe6ee')}<i>${def.armor}</i></span>`;
   const resMarks = plain && def.resistances.length ? `<span class="resrow">${def.resistances.map((r) => `<span class="resmark r-${r}" ${tip(`<b class="ttitle">Resists ${cap(r)}</b><div class="tline">${kw(r === 'physical' ? 'Ordinary (physical) attacks against it count for half.' : `${cap(r)} attacks against it count for half.`)}</div>`)}>${resistMark(r)}</span>`).join('')}</span>` : '';
   return `<div class="face ucard ${def.elite ? 'elite' : 'regular'}${u?.spent ? ' spent' : ''}${spentMark ? ' shielded' : ''}${woundMark ? ' woundmarked' : ''}${u?.wounds ? ' hurt' : ''} ${o.cls ?? ''}" ${o.attrs ?? ''}>

@@ -514,6 +514,6 @@ svg.picon { overflow: visible; filter: drop-shadow(0 1px 1px #0009); vertical-al
   font-style: normal; color: #fff4dc; text-shadow: 0 0 2px #000, 0 1px 2px #000; }
 /* The numeral sits on the hanging cloth, below the rod and above the swallowtail; the cost on the seal's disc, above its drips. */
 .badge.pennant i { padding-bottom: 10px; font-size: 10.5px; color: #ffe8a0; letter-spacing: -.02em; }
-.badge.seal i { padding-bottom: 3px; }
+.badge.seal i { padding-bottom: 5px; }
 .chip.skill.used svg.spentmark { width: 14px; height: 14px; margin: -2px 0 -2px 4px; opacity: 1; }
 .usetag.used svg.spentmark { width: 14px; height: 14px; margin: -2px 4px -2px 0; vertical-align: -2px; }
