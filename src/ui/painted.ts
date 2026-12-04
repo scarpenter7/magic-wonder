@@ -192,8 +192,8 @@ export function growthArt(terrain: string, q: number, r: number, night = false):
   const list = artSet()?.overlay[terrain]?.filter((k) => k);
   if (!list?.length) return '';
   if (stands(list[0])) {
-    // Only when the set stands a peak on each mountain (build_art.py STANDING_PEAKS). Otherwise every terrain is told
-    // by its painted ground alone: a dense canopy, rolling hills, muddy swamp, cracked waste, dunes, snowy peaks.
+    // A mountain is one towering peak on its space, as on the board game's tiles (Sam: keep it). Every other terrain is
+    // told by its painted ground alone: a dense canopy, rolling hills, muddy swamp, cracked waste, dunes.
     if (terrain === 'mountain') {
       const key = list[pick(q, r, list.length, 7)];
       const [w] = size(key);

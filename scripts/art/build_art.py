@@ -56,11 +56,11 @@ SITES = ['portal', 'village', 'village2', 'village3', 'monastery', 'monastery-bu
 GROUND_SPAN = 216
 # Some grounds repeat over a shorter span, so their features (tree crowns, stones, dunes) are drawn at the size the board
 # game's tiles show them: several to a space (Sam, 2026-12-03).
-GROUND_SPANS = {'forest': 132, 'swamp': 160, 'wasteland': 150, 'desert': 170, 'hills': 150, 'mountain': 150}
+GROUND_SPANS = {'forest': 132, 'swamp': 160, 'wasteland': 150, 'desert': 170, 'hills': 150}
 # A map space is a regular flat-topped hexagon, 72 units across corner to corner and this tall (G24).
 SPACE_H = 36 * math.sqrt(3)
 GROUND_PX = 1280
-STANDING_PEAKS = False
+STANDING_PEAKS = True
 MAP_PX = 8
 # A site takes about half its space, so the terrain it stands on shows around it.
 SITE_WIDTH = {'city-red': 62, 'city-blue': 62, 'city-green': 62, 'city-white': 62, 'keep': 50, 'monastery': 49, 'monastery-burned': 49, 'village': 48, 'village2': 48, 'village3': 48,
@@ -223,8 +223,8 @@ def make_set(folder):
             span = GROUND_SPANS.get(name, GROUND_SPAN)
             art[k] = (avif(Image.open(path).convert('RGB').resize((round(GROUND_PX * span / GROUND_SPAN),) * 2, Image.LANCZOS), 52), span, span)
             ground[name].append(k)
-        # Nothing is pasted on the ground: every terrain, mountains included, is one painting with its trees, rocks,
-        # mud or peaks already in it. Set STANDING_PEAKS to stand a separate peak picture on each mountain space again.
+        # Nothing is pasted on the ground of other terrains: each is one painting with its trees, rocks or mud in it.
+        # A mountain keeps its one towering peak standing on its rock ground, as Sam asked (2026-12-03).
         for path in (own(f'prop-{name}*') if name == 'mountain' and STANDING_PEAKS else []):
             im = fitted(lift(Image.open(path).convert('RGBA'), os.path.basename(path)), PROP_WIDTH.get(name, 48))
             k = f't-{folder}-prop-{name}-{len(overlay.get(name, []))}'

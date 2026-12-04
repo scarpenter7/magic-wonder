@@ -34,13 +34,17 @@ describe('G27 to G31', () => {
     expect(wholeOf('Tovak', 'hero')).toBeNull();
   });
 
-  it('G28, as revised by Sam (2026-12-03): every terrain is one painting; nothing is pasted onto the ground', async () => {
+  it('G28, as revised by Sam (2026-12-03): each terrain is told by its ground; a mountain is one towering peak', async () => {
     const { setTheme } = await import('../src/ui/theme');
     setTheme('midjourney');
     const { growthArt } = await import('../src/ui/painted');
-    // No trees, rocks, reeds or peaks pasted on: the painted ground of each terrain, peaks included for mountains, says it all.
-    for (let q = -6; q <= 6; q++) for (const terrain of ['forest', 'hills', 'wasteland', 'desert', 'swamp', 'plains', 'lake', 'mountain'])
-      expect(growthArt(terrain, q, 2 - q)).toBe('');
+    // No trees, rocks or reeds pasted on: the painted ground of forest, hills, wasteland, desert and swamp says it all.
+    for (let q = -6; q <= 6; q++) for (const terrain of ['forest', 'hills', 'wasteland', 'desert', 'swamp', 'plains', 'lake']) expect(growthArt(terrain, q, 2 - q)).toBe('');
+    // A mountain carries one peak, the same every time it is drawn, darkened with the night.
+    const peak = growthArt('mountain', 2, 1);
+    expect(peak).toBe(growthArt('mountain', 2, 1));
+    expect(peak.match(/<use href="#a-[^"]*prop-mountain/g)?.length).toBe(1);
+    expect(growthArt('mountain', 2, 1, true)).toContain('url(#tint-mountain-n)');
   });
 
   it('G29: the Source dice sit above the hand, not in the top bar, and the tutorial points there', async () => {

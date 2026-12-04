@@ -273,7 +273,7 @@ describe('UI', () => {
 
     expect(menu().value).toBe('midjourney');
     expect([...menu().options].map((o) => o.textContent)).toEqual(['Visuals: Hand-drawn (original)', 'Visuals: Midjourney']);
-    // Sites are pictures; every terrain is told by its painted ground.
+    // Sites and mountain peaks are pictures; every other terrain is told by its painted ground.
     expect(painted('.mapwrap')).toBeGreaterThanOrEqual(8);
     expect(document.querySelectorAll('#app .mapwrap [fill^="url(#gp-"]').length).toBeGreaterThanOrEqual(7);
     expect(painted('.hand')).toBeGreaterThan(0);
@@ -312,9 +312,9 @@ describe('UI', () => {
     const order = ['lake', 'swamp', 'plains', 'desert', 'wasteland', 'hills', 'forest', 'mountain'];
     const laid = patches.map((r) => order.indexOf(terrainOf(r)));
     expect(laid).toEqual([...laid].sort((a, b) => a - b));
-    // Its sites are cut-outs standing on that ground; nothing else is pasted on (each terrain is one painting).
+    // Its sites, and a towering peak on each mountain, are cut-outs standing on that ground; nothing else is pasted on.
     expect(document.querySelectorAll('#map use[href^="#a-t-midjourney-site-"]').length).toBeGreaterThan(0);
-    expect(document.querySelectorAll('#map use[href^="#a-t-midjourney-prop-"]').length).toBe(0);
+    expect([...document.querySelectorAll('#map use[href^="#a-t-midjourney-prop-"]')].every((u) => u.getAttribute('href')!.includes('prop-mountain'))).toBe(true);
     // Beyond the land it paints the sea past the coast, and fog on every space a tile can still be laid.
     expect(document.querySelectorAll('#map rect[fill="url(#gp-g-midjourney-tile-sea)"]').length).toBeGreaterThan(0);
     const fogged = document.querySelectorAll('#map polygon.fog').length;
