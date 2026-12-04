@@ -58,8 +58,12 @@ export function applyTheme(): void {
   }
   document.body.classList.toggle('screens', BACKDROPS.some((name) => name.startsWith('screen-') && extra[name]));
   document.body.classList.toggle('backs', !!extra['back-deed']);
+  // A paper map around the land (G14) takes the place of the blurred table behind the map.
+  document.body.classList.toggle('paper', !!extra['tile-paper']);
+  // A painted padlock for the words that say a choice cannot be undone (G3).
+  document.body.classList.toggle('plock', !!extra['icon-lock']);
 }
-const BACKDROPS = ['screen-title', 'screen-map-day', 'screen-map-night', 'screen-combat', 'screen-victory', 'back-deed'];
+const BACKDROPS = ['screen-title', 'screen-map-day', 'screen-map-night', 'screen-combat', 'screen-victory', 'back-deed', 'icon-lock'];
 
 /** Seat colours, by player number: only for a hero with no colour of its own. */
 export const SEAT_COLOR = ['#d9432f', '#3b86d4', '#2f9f4a', '#9a5cd0'];

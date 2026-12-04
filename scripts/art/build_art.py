@@ -54,9 +54,13 @@ SITES = ['portal', 'village', 'village2', 'village3', 'monastery', 'monastery-bu
 # and kept MAP_PX pixels to a unit: the map zooms in to about four spaces across, where a unit is some 8 screen pixels
 # on a sharp display, so nothing there is stretched. Map pictures are AVIF, which keeps that sharpness for half the size.
 GROUND_SPAN = 216
+# Some grounds repeat over a shorter span, so their features (tree crowns, stones, dunes) are drawn at the size the board
+# game's tiles show them: several to a space (Sam, 2026-12-03).
+GROUND_SPANS = {'forest': 132, 'swamp': 160, 'wasteland': 150, 'desert': 110, 'hills': 150}
 # A map space is a regular flat-topped hexagon, 72 units across corner to corner and this tall (G24).
 SPACE_H = 36 * math.sqrt(3)
 GROUND_PX = 1280
+STANDING_PEAKS = True
 MAP_PX = 8
 # A site takes about half its space, so the terrain it stands on shows around it.
 SITE_WIDTH = {'city-red': 62, 'city-blue': 62, 'city-green': 62, 'city-white': 62, 'keep': 50, 'monastery': 49, 'monastery-burned': 49, 'village': 48, 'village2': 48, 'village3': 48,
@@ -71,8 +75,14 @@ SITE_HEIGHT = {'mageTower': 56}   # a thin tower is sized by its height, or it w
 #   fog: square and repeating, a pattern on the map                   screen: a backdrop for the page, never drawn on the map
 EXTRA = {'mana': ('emblem', 88), 'shield': ('emblem', 120), 'time': ('emblem', 88), 'ruin': ('emblem', 120), 'token': ('emblem', 128),
          'tactic': ('wide', (480, 272)), 'scene': ('wide', (480, 272)), 'back': ('upright', (240, 340)),
-         'tile': ('fog', 512), 'screen': ('screen', (1280, 718)), 'skill': ('square', (192, 192))}
+         'tile': ('fog', 512), 'screen': ('screen', (1280, 718)), 'skill': ('square', (192, 192)),
+         'icon': ('emblem', 96)}
+# Repeating pictures kept as sharp as the ground, and how many map units each repeats over: the paper map around the
+# land (G14) repeats over a wider span, so its drawings are not seen to repeat.
+CRISP_FOG = {'tile-sea': (GROUND_PX, GROUND_SPAN), 'tile-beach': (GROUND_PX, GROUND_SPAN), 'tile-ocean': (GROUND_PX, GROUND_SPAN), 'tile-paper': (2560, 540)}
 # Kinds drawn at the size above but stored with more pixels, for help panels and the encyclopedia on a 2x screen (G1).
+# How wide a backdrop for the whole window is kept (G34).
+SCREEN_PX = 2560
 SHARP = {'tactic': (840, 476), 'scene': (840, 476), 'skill': (384, 384)}
 
 
@@ -213,10 +223,12 @@ def make_set(folder):
         ground[name] = []
         for path in mine:
             k = f'g-{folder}-{name}-{len(ground[name])}'
-            art[k] = (avif(Image.open(path).convert('RGB').resize((GROUND_PX, GROUND_PX), Image.LANCZOS), 52), GROUND_SPAN, GROUND_SPAN)
+            span = GROUND_SPANS.get(name, GROUND_SPAN)
+            art[k] = (avif(Image.open(path).convert('RGB').resize((round(GROUND_PX * span / GROUND_SPAN),) * 2, Image.LANCZOS), 52), span, span)
             ground[name].append(k)
-        # What grows on the ground: the props made for this terrain, or nothing.
-        for path in own(f'prop-{name}*'):
+        # Nothing is pasted on the ground of other terrains: each is one painting with its trees, rocks or mud in it.
+        # A mountain keeps its one towering peak standing on its rock ground, as Sam asked (2026-12-03).
+        for path in (own(f'prop-{name}*') if name == 'mountain' and STANDING_PEAKS else []):
             im = fitted(lift(Image.open(path).convert('RGBA'), os.path.basename(path)), PROP_WIDTH.get(name, 48))
             k = f't-{folder}-prop-{name}-{len(overlay.get(name, []))}'
             art[k] = (avif(im, 62), im.width / MAP_PX, im.height / MAP_PX)
@@ -249,15 +261,16 @@ def make_set(folder):
                 art[k] = (uri(im, 88), im.width, im.height)
             elif how == 'fog':
                 k = f'g-{folder}-{name}'
-                # Fog is soft by nature and stays small; the sea is crisp water like a lake, so it is kept as sharp as the ground.
-                sharp = name in ('tile-sea', 'tile-beach')    # the beach is crisp sand along the coast, like the ground
-                px = GROUND_PX if sharp else dims
-                art[k] = (avif(im.convert('RGB').resize((px, px), Image.LANCZOS), 52 if sharp else 50), GROUND_SPAN, GROUND_SPAN)
+                # Fog is soft by nature and stays small; the sea, beach, ocean and paper are kept as sharp as the ground.
+                px, span = CRISP_FOG.get(name, (dims, GROUND_SPAN))
+                art[k] = (avif(im.convert('RGB').resize((px, px), Image.LANCZOS), (44 if name == 'tile-paper' else 52) if name in CRISP_FOG else 50), span, span)
             else:
                 k = f'{"b" if how == "screen" else "x"}-{folder}-{name}'
-                if name in ('screen-map-day', 'screen-map-night'):
-                    # These also lie unblurred behind the hand (G15), so they keep every pixel the picture has.
-                    art[k] = (avif(im.convert('RGB'), 66), im.width, im.height)
+                if how == 'screen':
+                    # Backdrops fill the whole window (and the map day and night lie unblurred behind the hand, G15): upscaled
+                    # sources are kept SCREEN_PX wide, sharp on a 2560-wide window (G34).
+                    w = min(im.width, SCREEN_PX)
+                    art[k] = (avif(im.convert('RGB').resize((w, round(im.height * w / im.width)), Image.LANCZOS), 50), w, round(im.height * w / im.width))
                 elif kind in SHARP:
                     # Shown large in help panels and the encyclopedia: stored with more pixels than the size it is drawn at (G1).
                     w, h = SHARP[kind]

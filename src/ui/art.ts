@@ -150,6 +150,11 @@ export function artDefs(): string {
     ${radial('g-portal', [[0, '#f3e9ff', 1], [0.55, '#a274e0', 0.9], [1, '#5a2ea0', 0.2]])}
     ${radial('g-glade', [[0, '#ffffff', 1], [0.5, '#d9c2ff', 0.8], [1, '#b48cf0', 0]])}
     ${radial('g-token', [[0, '#ffffff', 0.55], [1, '#ffffff', 0]])}
+    <radialGradient id="g-bead" cx=".38" cy=".32" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></radialGradient>
+    <linearGradient id="g-steel" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset=".55" stop-color="#000" stop-opacity=".05"/><stop offset="1" stop-color="#2a3442" stop-opacity=".55"/></linearGradient>
+    <linearGradient id="g-cloth" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".35"/><stop offset=".3" stop-color="#fff" stop-opacity=".25"/><stop offset=".6" stop-color="#000" stop-opacity=".1"/><stop offset="1" stop-color="#fff" stop-opacity=".15"/></linearGradient>
+    <radialGradient id="g-medal" cx=".4" cy=".3" r=".8"><stop offset="0" stop-color="#5a4426"/><stop offset=".6" stop-color="#2a1d0f"/><stop offset="1" stop-color="#140c05"/></radialGradient>
+    <linearGradient id="g-ribbon" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e2493a"/><stop offset=".5" stop-color="#b3241a"/><stop offset="1" stop-color="#6e120c"/></linearGradient>
     <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="1" stdDeviation="1" flood-opacity=".45"/></filter>
     ${symbols}</defs></svg>`;
 }
@@ -168,8 +173,9 @@ export function siteArt(site: Site, color?: string, faded = false, q = 0, r = 0)
     return `<use href="#s-${site}" x="${-big / 2}" y="${-big / 2 - 7}" width="${big}" height="${big}" filter="url(#soft)" ${faded ? 'opacity=".35"' : ''} style="--c:${color ? manaColor(color) : '#bbb'}"/>`;
   }
   const mark = !color ? ''
+    : site === 'mine' && extraOf(`mana-${color}`) ? `<g transform="translate(15 -14)" filter="url(#soft)">${fitted(extraOf(`mana-${color}`)!, 0, 0, 17)}</g>`
     : site === 'mine' ? `<g transform="translate(15 -14)" filter="url(#soft)"><path d="M0-8 5-2 0 8-5-2Z" fill="${manaColor(color)}" stroke="#1b1410" stroke-width=".8"/><path d="M0-8-2-2 0 8 2-2Z" fill="#fff" opacity=".35"/></g>`
-    : site === 'city' ? `<g transform="translate(0 -31)" filter="url(#soft)"><path d="M0 0V-13" stroke="#3a2a16" stroke-width="1.2"/><path d="M0-13h11l-3 3.5 3 3.5H0Z" fill="${manaColor(color)}" stroke="#1b1410" stroke-width=".7"/></g>`
+    : site === 'city' ? `<g transform="translate(0 -31)" filter="url(#soft)"><path d="M0 0V-13" stroke="#3a2a16" stroke-width="1.2"/><path d="M0-13h11l-3 3.5 3 3.5H0Z" fill="${manaColor(color)}" stroke="#1b1410" stroke-width=".7"/><path d="M0-13h11l-3 3.5 3 3.5H0Z" fill="url(#g-cloth)"/><circle cy="-13.4" r="1" fill="#e8c46a" stroke="#3a2a16" stroke-width=".3"/></g>`
     : '';
   return `<g filter="url(#soft)">${sitePicture(site, color, faded, q, r)}</g>${mark}`;
 }
@@ -196,8 +202,8 @@ export function enemyToken(id: string, r: number, revealed = true, stats = true)
   }
   const [bg, fg] = ATTACK_COLOR[def.attack?.element ?? 'physical'];
   const badges = stats
-    ? `<circle cx="-6.6" cy="6.4" r="3.7" fill="${bg}" stroke="${ink}" stroke-width=".7"/><text x="-6.6" y="8.1" style="font:700 4.8px system-ui;fill:${fg}">${def.attack?.value ?? 'S'}</text>` +
-      `<path d="M3.2 3h6.8v3.6q0 3-3.4 4.4-3.4-1.4-3.4-4.4Z" fill="#dfe6ee" stroke="${ink}" stroke-width=".7"/><text x="6.6" y="8.3" style="font:700 4.8px system-ui;fill:#1b1410">${def.armor}</text>`
+    ? `<circle cx="-6.6" cy="6.4" r="3.7" fill="${bg}" stroke="${ink}" stroke-width=".7"/>${artSet() ? '<circle cx="-6.6" cy="6.4" r="3.7" fill="url(#g-bead)"/><circle cx="-6.6" cy="6.4" r="3.25" fill="none" stroke="#e6c46a" stroke-width=".35"/>' : ''}<text x="-6.6" y="8.1" style="font:700 4.8px system-ui;fill:${fg}">${def.attack?.value ?? 'S'}</text>` +
+      `<path d="M3.2 3h6.8v3.6q0 3-3.4 4.4-3.4-1.4-3.4-4.4Z" fill="#dfe6ee" stroke="${ink}" stroke-width=".7"/>${artSet() ? '<path d="M3.2 3h6.8v3.6q0 3-3.4 4.4-3.4-1.4-3.4-4.4Z" fill="url(#g-steel)"/>' : ''}<text x="6.6" y="8.3" style="font:700 4.8px system-ui;fill:#1b1410">${def.armor}</text>`
     : '';
   const face = faceOf('enemy', id);
   // The drawn look: a drawn bust on a token of the group's colour.
@@ -221,8 +227,12 @@ export function shieldMark(color: string, r = 5, hero = ''): string {
 export const inlineSvg = (inner: string, size: number, box = 24): string =>
   `<svg class="art" width="${size}" height="${size}" viewBox="${-box / 2} ${-box / 2} ${box} ${box}">${inner}</svg>`;
 
-export const iconSvg = (name: string, size: number, color = 'currentColor'): string =>
-  `<svg class="art" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${color}"><use href="#i-${name}"/></svg>`;
+/** A symbol: the set's own painted icon where it has one (G3, G4), or the drawn one in the colour given. */
+export const iconSvg = (name: string, size: number, color = 'currentColor'): string => {
+  const painted = extraOf(`icon-${name}`);
+  if (painted) return pictureSvg(painted, size, size, 'picon');
+  return `<svg class="art" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${color}"><use href="#i-${name}"/></svg>`;
+};
 
 /** A mana crystal or a Source die face. */
 export const crystalSvg = (color: string, size = 16): string => {
@@ -234,6 +244,9 @@ const crystalDrawn = (color: string, size: number): string =>
 export const dieSvg = (color: string, taken: boolean, size = 20): string => {
   const gem = extraOf(`mana-${color}`);
   // A painted gem sits on the face of the die.
+  // Where the set paints a die, the die's own colour sits on the face turned toward us, over the gem painted there (G3).
+  const die = extraOf('icon-die');
+  if (gem && die) return `<svg class="art" width="${size}" height="${size}" viewBox="0 0 24 24" opacity="${taken ? 0.3 : 1}">${fitted(die, 12, 12, 24)}${fitted(gem, 15.3, 15.4, 10.5, 'filter="url(#soft)"')}</svg>`;
   return gem
     ? `<svg class="art" width="${size}" height="${size}" viewBox="0 0 24 24" opacity="${taken ? 0.3 : 1}"><rect x="1.5" y="1.5" width="21" height="21" rx="5" fill="#2a2018" stroke="#c9a257" stroke-width="1.2"/><rect x="3" y="3" width="18" height="18" rx="3.6" fill="#f3e9d2" opacity=".16"/>${fitted(gem, 12, 12, 18)}</svg>`
     : dieDrawn(color, taken, size);

@@ -167,6 +167,8 @@ const SCATTER: Record<string, { n: [number, number]; size: [number, number] }> =
   forest: { n: [5, 7], size: [0.3, 0.4] }, hills: { n: [3, 4], size: [0.3, 0.38] }, mountain: { n: [2, 3], size: [0.34, 0.44] },
   wasteland: { n: [2, 4], size: [0.3, 0.38] }, desert: { n: [2, 3], size: [0.3, 0.38] }, swamp: { n: [3, 4], size: [0.3, 0.4] },
 };
+/** The terrains still given scattered props: none, since the ground carries each terrain (Sam, 2026-12-03). */
+const SCATTERED = new Set<string>();
 /** Out of a hundred spaces of a terrain, how many carry props. Bare ground between them keeps the land from looking planted. */
 const DENSITY: Record<string, number> = { swamp: 70, wasteland: 70, desert: 60, hills: 85 };
 /** The colour of each terrain's ground, which its props lean towards. */
@@ -192,6 +194,15 @@ export function growthArt(terrain: string, q: number, r: number, night = false):
   const list = artSet()?.overlay[terrain]?.filter((k) => k);
   if (!list?.length) return '';
   if (stands(list[0])) {
+    // A mountain is one towering peak on its space, as on the board game's tiles (Sam: keep it). Every other terrain is
+    // told by its painted ground alone: a dense canopy, rolling hills, muddy swamp, cracked waste, dunes.
+    if (terrain === 'mountain') {
+      const key = list[pick(q, r, list.length, 7)];
+      const [w] = size(key);
+      return `<ellipse class="propshadow" cx="0" cy="${FOOT - 1}" rx="${(w * 0.42).toFixed(1)}" ry="${(w * 0.1).toFixed(1)}" fill="url(#g-propshadow)"/>`
+        + `<g class="prop"${pick(q, r, 2, 13) ? ' transform="scale(-1 1)"' : ''} filter="url(#tint-mountain${night ? '-n' : ''})">${onFoot(key)}</g>`;
+    }
+    if (!SCATTERED.has(terrain)) return '';
     if (pick(q, r, 100, 11) >= (DENSITY[terrain] ?? 100)) return '';
     const rule = SCATTER[terrain] ?? { n: [2, 3] as [number, number], size: [0.3, 0.4] as [number, number] };
     const rnd = stream(q, r);

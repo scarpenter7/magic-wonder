@@ -24,6 +24,11 @@ The map ground in `art/midjourney/`, except the mountains (`terrain-*.webp`, `ti
 instead on the project owner's own computer with Stable Diffusion XL (SDXL 1.0 base, CreativeML Open RAIL++-M licence) in
 ComfyUI, and enlarged with the 4x-UltraSharp upscaler by Kim2091 (CC BY-NC-SA 4.0).
 
+The ocean, the paper map, the symbols (`icon-*.webp`) in that folder were made
+the same way, on the project owner's computer with SDXL in ComfyUI (the paper map enlarged with 4x-UltraSharp). The
+deep ocean is `tile-sea.webp` darkened. The hand, draw-pile, discard-pile and tiles-left symbols were put together from
+one of those card backs, three of the card pictures and two of the ground pictures.
+
 ## Typefaces
 
 The Midjourney set's first screen uses Cinzel (Natanael Gama, The Cinzel Project Authors) and Alegreya Sans (Juan Pablo del Peral, Huerta Tipográfica), both under the SIL Open Font License 1.1, taken from the @fontsource packages and carried inside the page.

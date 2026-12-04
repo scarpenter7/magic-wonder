@@ -34,37 +34,17 @@ describe('G27 to G31', () => {
     expect(wholeOf('Tovak', 'hero')).toBeNull();
   });
 
-  it('G28: props are small, scattered differently on each space, steady, clear of the middle, and blended in', async () => {
+  it('G28, as revised by Sam (2026-12-03): each terrain is told by its ground; a mountain is one towering peak', async () => {
     const { setTheme } = await import('../src/ui/theme');
     setTheme('midjourney');
-    const { growthArt, PROP_DEFS } = await import('../src/ui/painted');
-    const { ART } = await import('../src/ui/artdata');
-    const layouts = new Set<string>();
-    for (let q = -6; q <= 6; q++) for (const terrain of ['forest', 'hills', 'wasteland', 'desert', 'swamp']) {
-      const art = growthArt(terrain, q, 2 - q);
-      expect(growthArt(terrain, q, 2 - q)).toBe(art);
-      if (!art) continue;
-      layouts.add(art);
-      const props = [...art.matchAll(/translate\(([-\d.]+) ([-\d.]+)\)( scale\(-1 1\))?" filter="url\(#tint-(\w+)\)"><use href="#a-([^"]+)" x="[-\d.]+" y="[-\d.]+" width="([\d.]+)"/g)];
-      expect(props.length).toBeGreaterThanOrEqual(2);
-      for (const [, xs, ys, , tint, key, ws] of props) {
-        const [x, y, w] = [Number(xs), Number(ys), Number(ws)];
-        expect(tint).toBe(terrain);
-        // At most two fifths of the size the picture was built at, inside the space, and off its middle.
-        expect(w).toBeLessThanOrEqual(ART[key][1] * 0.45);
-        expect(Math.abs(y)).toBeLessThan(18 * Math.sqrt(3));
-        expect(Math.abs(x)).toBeLessThanOrEqual(31 - Math.abs(y) / Math.sqrt(3) + 0.1);
-        expect((x / 17) ** 2 + ((y - 4) / 15) ** 2).toBeGreaterThanOrEqual(0.99);
-      }
-      expect(art).toContain('mask="url(#m-propfade)"');
-      expect(art).toContain('fill="url(#g-propshadow)"');
-    }
-    expect(layouts.size).toBeGreaterThan(20);
-    // Some spaces are bare; mirror flips occur; by night the tint is the night one.
-    expect([...Array(40).keys()].some((i) => growthArt('desert', i, -i) === '')).toBe(true);
-    expect([...layouts].some((a) => a.includes('scale(-1 1)'))).toBe(true);
-    expect(growthArt('forest', 1, 1, true)).toContain('url(#tint-forest-n)');
-    expect(PROP_DEFS).toContain('id="tint-forest-n"');
+    const { growthArt } = await import('../src/ui/painted');
+    // No trees, rocks or reeds pasted on: the painted ground of forest, hills, wasteland, desert and swamp says it all.
+    for (let q = -6; q <= 6; q++) for (const terrain of ['forest', 'hills', 'wasteland', 'desert', 'swamp', 'plains', 'lake']) expect(growthArt(terrain, q, 2 - q)).toBe('');
+    // A mountain carries one peak, the same every time it is drawn, darkened with the night.
+    const peak = growthArt('mountain', 2, 1);
+    expect(peak).toBe(growthArt('mountain', 2, 1));
+    expect(peak.match(/<use href="#a-[^"]*prop-mountain/g)?.length).toBe(1);
+    expect(growthArt('mountain', 2, 1, true)).toContain('url(#tint-mountain-n)');
   });
 
   it('G29: the Source dice sit above the hand, not in the top bar, and the tutorial points there', async () => {
