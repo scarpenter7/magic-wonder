@@ -1164,6 +1164,20 @@ const mana = (rec: Record<string, number>, term: string, key: string, size = 16)
 
 const unitMini = (id: string, key: string, unit?: Player['units'][number]): string =>
   unitFace(id, { cls: 'mini', unit, attrs: `data-key="${key}"${unit ? ` data-state="${unit.spent}-${unit.wounds}"` : ''} ${tip(unitFace(id, { cls: 'big', terms: true, unit }) + unitNotes(id, unit))}` });
+/**
+ * An Advanced Action or Spell offer. At the end of each Round its oldest card (the first) leaves and a new one is
+ * turned up at the end of the row, so the leaving card is marked, and a line under the row says so. Not in the
+ * last Round, which ends the game.
+ */
+function cardOffer(s: GameState, ids: string[], note: string): string {
+  const turns = s.round < s.totalRounds && ids.length > 0;
+  const cards = ids.map((id, i) => {
+    const leaving = turns && i === 0;
+    const mini = cardMini(id, `offer-${id}`, leaving ? `${note} Leaves the offer at the end of this Round.` : note);
+    return leaving ? `<span class="oslot leaving">${mini}<span class="obadge" title="At the end of this Round this card leaves the offer and a new one is turned up">⌛ Leaves</span></span>` : mini;
+  }).join('');
+  return `<div class="minis">${cards || '<span class="dim">none</span>'}</div>${turns ? `<div class="offernote">${kw('At the end of each Round the card marked ⌛ leaves and a new one is turned up on the right.')}</div>` : ''}`;
+}
 const cardMini = (id: string, key: string, note: string): string =>
   cardFace(id, { cls: 'mini', attrs: `data-key="${key}" ${tip(cardFace(id, { cls: 'big', terms: true }) + `<div class="tipnote">${kw(note)}</div>`)}` });
 
@@ -1556,9 +1570,9 @@ function draw(): void {
   if (!s.endOfTurn || replay) levelSkill = null;
 
   const unitKeys = copies(s.offers.units);
-  const offers = fold('units', `${deckMark('unit-regular', 'unit-elite')}Units for hire`, `<div class="minis">${s.offers.units.map((id, i) => unitMini(id, `offer-${unitKeys[i]}`)).join('') || '<span class="dim">none</span>'}</div>`, { term: 'unit', sum: `${s.offers.units.length}` })
-    + fold('advanced', `${deckMark('advanced')}Advanced Actions`, `<div class="minis">${s.offers.advanced.map((id) => cardMini(id, `offer-${id}`, 'On offer. Taken when you reach an even Level, or bought in a conquered green city for 6 Influence.')).join('')}</div>`, { term: 'advanced', sum: `${s.offers.advanced.length}` })
-    + fold('spells', `${deckMark('spell')}Spells`, `<div class="minis">${s.offers.spells.map((id) => cardMini(id, `offer-${id}`, 'On offer. Won by conquering a mage tower, or bought at a conquered tower or blue city for 7 Influence and one mana of its colour.')).join('')}</div>`, { term: 'spell', sum: `${s.offers.spells.length}` });
+  const offers = fold('units', `${deckMark('unit-regular', 'unit-elite')}Units for hire`, `<div class="minis">${s.offers.units.map((id, i) => unitMini(id, `offer-${unitKeys[i]}`)).join('') || '<span class="dim">none</span>'}</div>${s.round < s.totalRounds && s.offers.units.length ? `<div class="offernote">${kw('At the end of the Round all of them go, and new Units are dealt.')}</div>` : ''}`, { term: 'unit', sum: `${s.offers.units.length}` })
+    + fold('advanced', `${deckMark('advanced')}Advanced Actions`, cardOffer(s, s.offers.advanced, 'On offer. Taken when you reach an even Level, or bought in a conquered green city for 6 Influence.'), { term: 'advanced', sum: `${s.offers.advanced.length}` })
+    + fold('spells', `${deckMark('spell')}Spells`, cardOffer(s, s.offers.spells, 'On offer. Won by conquering a mage tower, or bought at a conquered tower or blue city for 7 Influence and one mana of its colour.'), { term: 'spell', sum: `${s.offers.spells.length}` });
   const tactic = p.tactic ? TACTICS[s.time].find((t) => t.number === p.tactic)!.name : '';
   const prompt = replay ? `Replay: ${esc(p.name)}'s last turn`
     : mine && !human ? esc(online!.status())
