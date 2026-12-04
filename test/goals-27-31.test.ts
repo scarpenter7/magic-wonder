@@ -18,9 +18,11 @@ describe('G27 to G31', () => {
     const { ART, SETS } = await import('../src/ui/artdata');
     for (const k of Object.values(SETS.midjourney.pic.hero)) expect(ART[`e-${k}`], k).toBeDefined();
     const ui = await import('../src/ui/main');
-    // On the first screen, before a game.
+    // On the first screen the pictures open nothing on pointing (G78); the ⓘ beside the hero opens who they are.
     point(document.querySelector('#rows .fig')!);
-    expect(tipText()).toContain('svg class="art scene band whole heroscene"');
+    expect(document.getElementById('tip')?.style.display ?? 'none').not.toBe('flex');
+    document.querySelector<HTMLElement>('#rows [data-heroinfo]')!.click();
+    expect(document.querySelector('#rows .heroabout')!.textContent).toContain('Starts with the usual sixteen cards');
     ui.startGame([{ name: 'Sam', hero: 'Tovak', controller: 'human' }, { name: 'Bot', hero: 'Goldyx', controller: 'ai' }], 7, 2);
     // From the map and from the Heroes panel.
     for (const el of [document.querySelector('#map [data-key^="hero-"]')!, document.querySelector('[data-key^="portrait-"]')!]) {

@@ -584,3 +584,150 @@ body.still .pilecards > .card:hover, body.still .rewardpick:hover > .card, body.
 .prepview .prepick:focus-visible { outline: 2px solid #d9a547; outline-offset: 3px; border-radius: 8px; }
 .prepview .prepick .face { width: 140px; }
 .card .fx.snug { font-size: .88em; line-height: 1.12; }
+
+/* ---------------------------------------------------------------- G60, G61: hints on a card in hand, and how to pay */
+/* What shows on pointing sits above everything printed on the card, the type label included, on its own backing. */
+.hand .card .zone { z-index: 4; }
+.hand .card .zone .zlabel, .hand .card .zone .zinfo { position: relative; z-index: 5; box-shadow: 0 1px 4px #000c; }
+.hand .card .zone.strong { padding-bottom: 6px; }
+.hand .card .zone .zinfo { white-space: normal; text-align: center; max-width: calc(100% - 12px); }
+/* The prompt that asks how to pay, opened from the Strong half, like the Sideways menu. */
+.sidemenu.paymenu { top: auto; bottom: 8px; left: 4px; right: 4px; min-width: 0; z-index: 7; background: #1b1410; }
+.sidemenu.paymenu .ask { white-space: normal; line-height: 1.25; }
+.sidemenu.paymenu button { display: flex; align-items: center; gap: 6px; white-space: normal; line-height: 1.2; }
+.sidemenu.paymenu button svg, .sidemenu.paymenu button .tok { flex: none; }
+.sidemenu.paymenu .tok { display: inline-block; width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 1px #0008; }
+/* Save in the top bar, and the note it opens. */
+.savewrap { position: relative; display: inline-block; }
+.savepanel { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; display: flex; flex-direction: column; gap: 6px; width: 15em; padding: 9px 11px; font: 400 12.5px system-ui; line-height: 1.35; text-align: left; white-space: normal; color: #f3ead6; background: #1b1410f7; border: 1.5px solid #e9c25a; border-radius: 8px; box-shadow: 0 6px 18px #000a; }
+.savepanel b { color: #9fe08a; }
+.savepanel button { align-self: flex-start; }
+
+/* ---------------------------------------------------------------- G66: spent Units and command tokens as Shields */
+.face.ucard.shielded .pic { filter: grayscale(.6) brightness(.8); }
+.face.ucard.shielded.hurt .pic { filter: grayscale(.8) brightness(.65); }
+.face.ucard .unitmarks { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); width: 86%; display: flex; justify-content: center; align-items: center; gap: 4%; pointer-events: none; z-index: 4; }
+.face.ucard .spentshield { width: 54%; aspect-ratio: 1; display: grid; place-items: center; }
+.face.ucard .unitmarks:has(.woundmark) .spentshield { width: 46%; }
+.face.ucard .woundmark { display: flex; gap: 2px; filter: drop-shadow(0 2px 4px #000d) drop-shadow(0 0 6px #b0101099); }
+.face.ucard .woundmark svg { width: 42px; height: 42px; }
+.face.big .woundmark svg, .big .face.ucard .woundmark svg { width: 64px; height: 64px; }
+.face.mini .woundmark svg { width: 24px; height: 24px; }
+.face.ucard .spentshield svg { width: 100%; height: 100%; overflow: visible; }
+.face.ucard.shielded .flag.hurt { z-index: 3; }
+.chip.cmdchip { gap: 1px; }
+.chip.cmdchip .cmd { display: inline-grid; place-items: center; }
+.chip.cmdchip .cmd svg { overflow: visible; }
+.chip.cmdchip .cmd:not(.held) { opacity: .4; filter: grayscale(1); }
+.chip.cmdchip b { margin-left: 4px; font-weight: 600; }
+/* G69: the Shield on a held site has no disc; its glow may spill past its box. */
+.glowshield, svg.art:has(.glowshield) { overflow: visible; }
+/* G65: a face-down token's help opens with its back, drawn large. */
+.tokback { display: flex; justify-content: center; margin: 2px 0 6px; }
+.tokback svg { filter: drop-shadow(0 3px 6px #000a); }
+
+/* ---------------------------------------------------------------- G67: Hand / Skills / Units in the hand panel */
+.handtabs { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin: 4px 0 2px; }
+.handtabs .htab { padding: 3px 12px; border-radius: 7px 7px 2px 2px; opacity: .8; }
+.handtabs .htab.on { opacity: 1; box-shadow: inset 0 -2px 0 var(--accent, #e9c25a); font-weight: 700; }
+.handtabs .htab b { font-weight: 600; opacity: .75; margin-left: 2px; }
+.handtabs .htab.home { margin-left: auto; }
+.handtabs .tabwho { display: inline-flex; align-items: center; gap: 6px; margin-right: 6px; }
+.handtabs .tabwho b { color: var(--hero); }
+.tabcards { display: flex; gap: 10px; align-items: flex-start; overflow-x: auto; padding: 6px 2px 8px; min-height: 120px; }
+.tabcards > .dim { align-self: center; }
+.skilltile { position: relative; flex: none; width: 210px; padding: 8px 10px 10px; border-radius: 9px; background: #1b1410e6; color: #f3ead6; border: 1.5px solid #ffffff2a; font-size: 12.5px; line-height: 1.35; }
+.skilltile .skillscene { display: block; width: 100%; height: auto; border-radius: 6px; margin-bottom: 6px; }
+.skilltile .ttitle { display: block; font-size: 14px; }
+.skilltile .tsub { opacity: .75; font-size: 11.5px; margin: 1px 0 4px; }
+.skilltile.used { filter: grayscale(.6) brightness(.75); }
+.skilltile.usable, .unitslot.usable { cursor: pointer; border-color: #e9c25a; box-shadow: 0 0 0 1px #e9c25a55, 0 0 12px #e9c25a33; }
+.skilltile.usable:hover, .unitslot.usable:hover { transform: translateY(-3px); }
+.skilltile.sel, .unitslot.sel { outline: 2px solid #e9c25a; outline-offset: 2px; }
+.unitslot { position: relative; flex: none; border-radius: 9px; transition: transform .12s; }
+.usetag { position: absolute; left: 50%; transform: translateX(-50%); top: 6px; z-index: 5; padding: 1px 8px; border-radius: 9px; font: 700 11px system-ui; letter-spacing: .04em; text-transform: uppercase; color: #1b1410; background: #e9c25a; }
+.usetag.used { background: #6b6253; color: #eee; }
+.heroicons { gap: 4px; }
+.chip.herotab { cursor: pointer; }
+.chip.herotab.on { box-shadow: 0 0 0 1.5px #e9c25a; }
+
+/* ---------------------------------------------------------------- G70: a Unit's Armor and resistances, plainly */
+.face.ucard .ustatline { position: relative; height: 0; z-index: 6; }
+.face.ucard .ustats { position: absolute; right: 4px; bottom: -9px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.face.ucard .badge.uarm { position: relative; width: 25px; height: 29px; display: grid; place-items: center; }
+.face.ucard .badge.uarm svg { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 1px 2px #000c); }
+.face.ucard .badge.uarm i { position: relative; top: -1px; font: 800 14px var(--serif, Georgia, serif); font-style: normal; color: #1b1410; }
+.face.ucard .resrow { display: flex; flex-direction: column; gap: 2px; }
+.face.ucard .resmark { width: 21px; height: 21px; border-radius: 50%; display: grid; place-items: center; background: #1b1410e8; border: 1.5px solid #ffffff55; box-shadow: 0 1px 2px #000a; }
+.face.ucard .resmark.r-fire { border-color: #ff8a2a; } .face.ucard .resmark.r-ice { border-color: #7fd0ff; } .face.ucard .resmark.r-physical { border-color: #c9d2db; }
+.face.ucard .resmark svg { display: block; }
+.face.mini .ustats { transform: scale(.75); transform-origin: bottom right; }
+.big .face.ucard .ustats, .face.ucard.big .ustats { transform: scale(1.45); transform-origin: bottom right; }
+
+/* ---------------------------------------------------------------- G74: the crystal above a Spell's basic effect */
+/* The emblem above the basic effect is the size of the strong effect's pair, so its crystal sits inside the rim. */
+body.cardtex .face .rule.top { display: flex; justify-content: center; background: none; min-height: 22px; }
+body.cardtex .face .rule.top .emb { flex: 0 1 48%; align-self: stretch; min-height: 22px; display: flex; align-items: center; justify-content: center; background: var(--cart) center / contain no-repeat; }
+body.cardtex .face.big .rule.top, body.cardtex .face.big .rule.top .emb { min-height: 38px; }
+
+/* ---------------------------------------------------------------- G75: every card keeps one height */
+/* Each size of card keeps its kind's height; effects that do not fit scroll inside the card, under one slim bar,
+   with a soft fade where they are cut off. Title, picture and type line stay where they are. */
+body[data-css="storybook"] { --fh-card: 233px; --fh-unit: 194px; --fh-big: 350px; --fh-bigunit: 335px; }
+body[data-css="classic"] { --fh-card: 208px; --fh-unit: 183px; --fh-big: 291px; --fh-bigunit: 291px; }
+.face:not(.mini) { height: var(--fh-card); }
+.face.ucard:not(.mini) { height: var(--fh-unit); }
+.face.big { height: var(--fh-big); }
+.face.big.ucard { height: var(--fh-bigunit); }
+.face:not(.mini) .cfx { min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #9a7a3c99 transparent; }
+.face:not(.mini) .cfx::-webkit-scrollbar { width: 5px; }
+.face:not(.mini) .cfx::-webkit-scrollbar-thumb { background: #9a7a3c99; border-radius: 3px; }
+.face .cfx.scrolls:not(.atend) { -webkit-mask: linear-gradient(#000 calc(100% - 28px), #0005 calc(100% - var(--bw, 6px)), #000 calc(100% - var(--bw, 6px))); mask: linear-gradient(#000 calc(100% - 28px), #0005 calc(100% - var(--bw, 6px)), #000 calc(100% - var(--bw, 6px))); }
+/* No effect is cut short by a line limit any more: the box scrolls instead (G75). */
+.face:not(.mini) .fx { display: block; -webkit-line-clamp: unset; line-clamp: unset; overflow: visible; }
+
+/* ---------------------------------------------------------------- G76: the first screen fits a full screen */
+/* Tighter, Play online folded to its heading, and when the window is still too small the panel scrolls inside itself
+   while the picture behind stays put. Its height is counted in the panel's own zoomed pixels. */
+.setup.title { max-height: calc((100vh - 36px) / var(--ts, 1)); overflow-y: auto; box-sizing: border-box; margin-top: calc(18px / var(--ts, 1)); margin-bottom: 0; scrollbar-width: thin; }
+.setup.title.withstrip { margin-top: calc(18px / var(--ts, 1)); margin-bottom: 0; }
+.setup.title h1 { margin: 0 0 2px; }
+.setup.title .setupmain > p.dim { margin: 0 0 8px; }
+.setup.title .row { margin: 5px 0; }
+.setup.title #rows .row { margin: 4px 0; padding-top: 2px; padding-bottom: 2px; }
+.setup.title .setupbtns { margin-top: 10px; gap: 8px 10px; }
+.setup.title .setupmenus { margin: 10px 0 4px; }
+.setup.title details.onlinebox { margin-top: 6px; }
+.setup.title details.onlinebox > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; }
+.setup.title details.onlinebox > summary::-webkit-details-marker { display: none; }
+.setup.title details.onlinebox > summary::before { content: '▸'; opacity: .7; font-size: 12px; }
+.setup.title details.onlinebox[open] > summary::before { content: '▾'; }
+.setup.title details.onlinebox > summary h2 { margin: 6px 0; flex: 1; }
+.setup.title .credits { margin: 8px 0 0; font-size: 11px; }
+.setup .heroinfo { padding: 3px 9px; font-size: 15px; line-height: 1; }
+.setup .heroabout { margin: -2px 0 6px 8px; padding: 8px 12px; border-left: 3px solid #9a7a3c; background: #00000033; border-radius: 0 6px 6px 0; font-size: 13px; }
+.setup .heroabout .ttitle { display: block; margin-bottom: 2px; }
+.setup .moresaves > summary { cursor: pointer; margin: 4px 0; opacity: .85; }
+
+/* ---------------------------------------------------------------- G79: the end of the Round announced */
+.roundband { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 6; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 16px 6px; border-radius: 10px; background: #2a1606ee; border: 1.5px solid #e9a23a; box-shadow: 0 4px 16px #000a, 0 0 18px #e9a23a44; color: #fbe6c2; font-size: 13px; text-align: center; max-width: 70%; }
+.roundband b { font-size: 15px; color: #ffcf7a; letter-spacing: .02em; }
+.roundband .hname { color: var(--hero); font-weight: 700; }
+.player .lasttag { position: absolute; top: -8px; left: 14px; z-index: 1; display: inline-block; padding: 1px 8px; border-radius: 9px; font: 700 11px system-ui; color: #2a1606; background: #ffcf7a; box-shadow: 0 0 8px #ffcf7a66; vertical-align: middle; }
+.player .lasttag.done { background: #5b5040; color: #e8dcc6; box-shadow: none; font-weight: 600; }
+
+/* ---------------------------------------------------------------- G72: dealing with the locals */
+.sitebox { margin: 6px 0 8px; padding: 6px 8px 8px; border-radius: 8px; background: #00000030; border: 1px solid #9a7a3c55; }
+.sitebox h3 { margin: 0 0 6px; font-size: 14px; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.sitebox .siteinf { margin-left: auto; font: 600 12px system-ui; opacity: .8; }
+.siteopt { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 2px 10px; margin: 4px 0; }
+.siteopt > button { min-width: 9em; text-align: left; }
+.siteopt .sitecost { font-size: 12px; opacity: .85; }
+.siteopt .sitewhy { grid-column: 1 / -1; font-size: 12px; color: #f0a48a; margin-left: 4px; }
+.siteopt.off > button { opacity: .5; cursor: not-allowed; }
+.recruitview .pilecards { align-items: flex-start; }
+.recruitcard { display: flex; flex-direction: column; align-items: stretch; gap: 5px; width: 150px; }
+.recruitcard .face { margin: 0 auto; }
+.recruitcard button { font-size: 12px; white-space: normal; line-height: 1.25; }
+.recruitcard.off .face { filter: grayscale(.7) brightness(.7); }
+.recruitcard .sitewhy { font-size: 12px; color: #f0a48a; text-align: center; }

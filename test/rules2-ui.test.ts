@@ -59,7 +59,10 @@ describe('rules 2 on screen', () => {
       const app = () => document.getElementById('app')!;
       // What lasts is shown: a Banner on its Unit, the token kept, the Skills lying in the centre.
       document.getElementById('ready')?.click();
+      // The Units are under their tab beside the hand (G67).
+      document.querySelector<HTMLElement>('.handtabs [data-handtab="units"]')!.click();
       expect(app().textContent).toContain('Banner');
+      document.querySelector<HTMLElement>('.handtabs [data-handtab="hand"]')!.click();
       expect(app().textContent).toContain('Kept: Fire Mages');
       expect(app().textContent).toMatch(/Mana Exploit: red|Prayer of Weather/);
       let clicks = 0;

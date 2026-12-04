@@ -218,9 +218,11 @@ export function enemyToken(id: string, r: number, revealed = true, stats = true)
 
 /** A small Shield marker showing who holds a site. */
 export function shieldMark(color: string, r = 5, hero = ''): string {
-  // The hero's own painted Shield, on a small disc of the player's colour so that two players with one hero are told apart.
+  // The hero's own painted Shield on its own, glowing in the player's colour so that two players with one hero are
+  // told apart (G69): no disc behind it, a soft light around its outline, and a dark edge that keeps it clear of any
+  // picture beneath, by day and night.
   const own = extraOf(`shield-${hero}`);
-  if (own) return `<g transform="scale(${r / 10})" filter="url(#soft)"><circle r="12.5" fill="${color}" stroke="#fff" stroke-width="1.6"/>${fitted(own, 0, 0.5, 21)}</g>`;
+  if (own) return `<g transform="scale(${r / 10})" class="glowshield" style="filter: drop-shadow(0 0 .6px #000) drop-shadow(0 0 1.6px ${color}) drop-shadow(0 0 3.2px ${color}) drop-shadow(0 0 5px ${color})">${fitted(own, 0, 0, 26)}</g>`;
   return `<g transform="scale(${r / 10})" filter="url(#soft)"><path d="M-9-10H9V1Q9 9 0 13Q-9 9-9 1Z" fill="${color}" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M-9-10H9V-5H-9Z" fill="#fff" opacity=".25"/></g>`;
 }
 

@@ -1,9 +1,11 @@
 import type { Effect } from '../engine/types';
 import { CARDS, ENEMY, SKILL, UNIT, UNITS, UNIT_ABILITIES, type PlayerUnit } from '../engine';
-import { crystalSvg, effectIcon, enemyToken, iconSvg } from './art';
+import { crystalSvg, effectIcon, enemyToken, iconSvg, inlineSvg, shieldMark } from './art';
 import { cardArt, unitArt } from './cardart';
-import { bandSvg, pictureSvg, skillPicture, wholeOf, wholeSvg } from './painted';
+import { bandSvg, extraOf, pictureSvg, skillPicture, wholeOf, wholeSvg } from './painted';
 import { GROUP_INFO, kw } from './glossary';
+import { tip } from './tooltip';
+import { artSet } from './theme';
 import { bannerText, cap, effectText, esc } from './text';
 
 /** The faces of cards and tokens: what a card looks like in the hand, in an offer and in a tooltip. */
@@ -41,7 +43,8 @@ export function cardFace(id: string, o: FaceOptions = {}): string {
   const gem = def.color ? crystalSvg(def.color, 13) : '';
   // A spell needs a crystal of its colour for its basic effect too: an emblem above it (Sam).
   const basicCost = '';
-  const topRule = type === 'spell' ? `<div class="rule top"><span class="pay">${gem}</span></div>` : '';
+  // Drawn as one of the strong effect's emblems, so it is the same size and its crystal sits inside the rim (G74).
+  const topRule = type === 'spell' ? `<div class="rule top"><span class="emb"><span class="pay">${gem}</span></span></div>` : '';
   // A spell's strong effect needs its colour and black mana: two emblems, the black one in dark purple.
   const strongCost = type === 'artifact' ? '<span class="pay word">Throw away</span>' : type === 'spell'
     ? `<span class="emb"><span class="pay">${gem}</span></span><span class="emb night"><span class="pay">${crystalSvg('black', 13)}</span></span>` : `<span class="pay">${gem}</span>`;
@@ -53,7 +56,11 @@ export function cardFace(id: string, o: FaceOptions = {}): string {
 const SITE_NAME: Record<string, string> = { village: 'Village', monastery: 'Monastery', keep: 'Keep', mageTower: 'Mage tower', city: 'City' };
 
 /** A Unit card: picture with cost, level and Armor, then one line per ability. */
-export function unitFace(id: string, o: FaceOptions & { unit?: PlayerUnit } = {}): string {
+/**
+ * A Unit's card. A spent Unit of a hero whose set paints that hero's Shield carries the Shield over the middle of its
+ * card, standing for the command token (G66), in place of the "Spent" flag.
+ */
+export function unitFace(id: string, o: FaceOptions & { unit?: PlayerUnit; owner?: { hero: string; color: string } } = {}): string {
   const def = UNIT[id];
   const text = UNITS.find((u) => u.id === id)!.abilities;
   const say = o.terms ? kw : esc;
@@ -64,12 +71,38 @@ export function unitFace(id: string, o: FaceOptions & { unit?: PlayerUnit } = {}
   }).join('');
   const sites = def.recruitAt.map((s) => `<svg class="art" width="15" height="15" viewBox="-24 -24 48 48"><use href="#s-${s}" x="-24" y="-24" width="48" height="48"/></svg>`).join('');
   const u = o.unit;
-  const state = u ? `${u.wounds ? `<span class="flag hurt">Wounded${u.wounds > 1 ? ' ×2' : ''}</span>` : ''}${u.spent ? '<span class="flag">Spent</span>' : ''}${u.banner ? '<span class="flag">⚑ Banner</span>' : ''}${u.bonded ? '<span class="flag">Bonds</span>' : ''}` : '';
+  // A spent Unit carries its hero's Shield; a wounded one the set's painted Wound mark, once for each Wound (G66):
+  // no words on the card, the help on pointing says what each means. Both together when it is spent and wounded.
+  const spentMark = u?.spent && o.owner && extraOf(`shield-${o.owner.hero}`) ? `<span class="spentshield" data-kw="command">${inlineSvg(shieldMark(o.owner.color, 10, o.owner.hero), 64, 28)}</span>` : '';
+  const woundMark = u?.wounds && extraOf('icon-wound') ? `<span class="woundmark" data-kw="wound">${iconSvg('wound', 40).repeat(Math.min(2, u.wounds))}</span>` : '';
+  const shield = spentMark || woundMark ? `<span class="unitmarks">${spentMark}${woundMark}</span>` : '';
+  const state = u ? `${u.wounds && !woundMark ? `<span class="flag hurt">Wounded${u.wounds > 1 ? ' ×2' : ''}</span>` : ''}${u.spent && !spentMark ? '<span class="flag">Spent</span>' : ''}${u.banner ? '<span class="flag">⚑ Banner</span>' : ''}${u.bonded ? '<span class="flag">Bonds</span>' : ''}` : '';
   const resist = def.resistances.length ? ` · resists ${def.resistances.join(', ')}` : '';
-  return `<div class="face ucard ${def.elite ? 'elite' : 'regular'}${u?.spent ? ' spent' : ''}${u?.wounds ? ' hurt' : ''} ${o.cls ?? ''}" ${o.attrs ?? ''}>
-    <div class="cart">${unitArt(id)}<span class="badge cost">${def.cost}</span><span class="badge lvl">${ROMAN[def.level]}</span><span class="badge arm">${iconSvg('block', 22, '#dfe6ee')}<i>${def.armor}</i></span><span class="sites">${sites}</span>${state}</div>
+  // The painted set says Armor with a plain shield and its number, and each resistance with its own mark, each
+  // explained on pointing (G70); the cost, level and where it is recruited are explained too.
+  const plain = !!artSet();
+  const where = def.recruitAt.map((s) => SITE_NAME[s].toLowerCase());
+  const whereText = where.length > 1 ? `${where.slice(0, -1).join(', ')} or ${where[where.length - 1]}` : where[0];
+  const costTip = tip(`<b class="ttitle">Cost ${def.cost}</b><div class="tline">${kw(`Recruiting costs ${def.cost} Influence.`)}</div>`);
+  const lvlTip = tip(`<b class="ttitle">Level ${ROMAN[def.level]}</b><div class="tline">${kw(`A level ${ROMAN[def.level]} Unit. Some effects, and the Unit offer after the first Rounds, go by level.`)}</div>`);
+  const sitesTip = tip(`<b class="ttitle">Where to recruit</b><div class="tline">${kw(`Recruited at a ${whereText}.`)}</div>`);
+  const armor = plain
+    ? `<span class="badge uarm" ${tip(`<b class="ttitle">Armor ${def.armor}</b><div class="tline">${kw(`Damage it can take before it is wounded: a blow of ${def.armor} or more wounds it, and a wounded Unit that takes another is destroyed.`)}</div>`)}><svg viewBox="-11 -12 22 26" aria-hidden="true"><defs><linearGradient id="uarm-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eef2f6"/><stop offset="1" stop-color="#8a96a4"/></linearGradient></defs><path d="M-9.5-10.5H9.5V1Q9.5 9.5 0 13.5Q-9.5 9.5-9.5 1Z" fill="url(#uarm-g)" stroke="#1b1410" stroke-width="1.5" stroke-linejoin="round"/></svg><i>${def.armor}</i></span>`
+    : `<span class="badge arm">${iconSvg('block', 22, '#dfe6ee')}<i>${def.armor}</i></span>`;
+  const resMarks = plain && def.resistances.length ? `<span class="resrow">${def.resistances.map((r) => `<span class="resmark r-${r}" ${tip(`<b class="ttitle">Resists ${cap(r)}</b><div class="tline">${kw(r === 'physical' ? 'Ordinary (physical) attacks against it count for half.' : `${cap(r)} attacks against it count for half.`)}</div>`)}>${resistMark(r)}</span>`).join('')}</span>` : '';
+  return `<div class="face ucard ${def.elite ? 'elite' : 'regular'}${u?.spent ? ' spent' : ''}${spentMark ? ' shielded' : ''}${woundMark ? ' woundmarked' : ''}${u?.wounds ? ' hurt' : ''} ${o.cls ?? ''}" ${o.attrs ?? ''}>
+    <div class="cart">${unitArt(id)}<span class="badge cost" ${costTip}>${def.cost}</span><span class="badge lvl" ${lvlTip}>${ROMAN[def.level]}</span>${plain ? '' : armor}<span class="sites" ${sitesTip}>${sites}</span>${state}</div>${plain ? `<div class="ustatline"><span class="ustats">${resMarks}${armor}</span></div>` : ''}${shield}
     <div class="cname">${esc(def.name)}</div><div class="cfx">${abilities}</div>
     <div class="ctype">${def.elite ? 'Elite' : 'Regular'} Unit${o.cls?.includes('big') ? esc(resist) : ''}</div></div>`;
+}
+
+/** A resistance's mark: the set's painted icon where it has one (G62), else a small drawn one. */
+function resistMark(r: string): string {
+  const painted = artSet()?.extra?.[`icon-resist-${r}`];
+  if (painted) return iconSvg(`resist-${r}`, 16);
+  if (r === 'fire') return '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 2c1.2 4.2 6.5 6.3 6.5 12.2a6.5 6.5 0 0 1-13 0c0-3.2 2-5.3 3.2-7.4.2 3 1.3 4.3 3.1 4.3.1-3.2-1.1-6 .2-9.1z" fill="#ff8a2a" stroke="#4a1a00" stroke-width="1"/></svg>';
+  if (r === 'ice') return '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" stroke="#bfeaff" stroke-width="2.2" stroke-linecap="round"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9 4l3 2.5L15 4M9 20l3-2.5 3 2.5"/></svg>';
+  return '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" stroke-linecap="round"><path d="M5 19 17.5 6.5" stroke="#e3e8ee" stroke-width="2.6"/><path d="M14.5 3.5l6 6M3.5 15.5l5 5" stroke="#b9a27a" stroke-width="2.4"/></svg>';
 }
 
 /** What a Unit tooltip adds below the card. */
