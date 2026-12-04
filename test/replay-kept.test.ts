@@ -104,9 +104,9 @@ describe('G64: Replay after a reload', () => {
     const pick = (el: Element | null, value: string) => { (el as HTMLSelectElement).value = value; el!.dispatchEvent(new Event('change', { bubbles: true })); };
     pick(document.querySelector('[data-row="1"] .ctl'), 'remote');
     click(document.getElementById('start'));
-    await vi.advanceTimersByTimeAsync(200);
+    for (let i = 0; i < 50 && !document.getElementById('go'); i++) await vi.advanceTimersByTimeAsync(100);
     click(document.getElementById('go'));
-    await vi.advanceTimersByTimeAsync(300);
+    for (let i = 0; i < 50 && !document.querySelector('.turnbox'); i++) await vi.advanceTimersByTimeAsync(100);
     await playSome();
     const before = replays().map((r) => r.on);
     expect(before.some(Boolean)).toBe(true);

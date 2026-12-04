@@ -21,6 +21,7 @@ import { FAMILIES, LOCK, decisionPath, distinct, setView, treeView, type Family,
 import { connect } from '../net/platform';
 import { Saves, newSaveId, type SaveMeta } from './saves';
 import { actionHelp, type Help } from './actionhelp';
+import { markScrolls, wireCardWheel } from './cardscroll';
 import { diff, patch, type Delta } from './delta';
 import { canon, type Entry, type GameInfo, type Net, type Seat } from '../net/protocol';
 import { Session, freshGame, resolve, type Hooks } from '../net/session';
@@ -2073,6 +2074,13 @@ function draw(): void {
     const at = splitAt(card);
     if (at !== null) card.style.setProperty('--split', `${at}px`);
   });
+  // Cards keep one height; effects that do not fit scroll inside (G75). In hand, the halves follow the dividing line
+  // as it scrolls, kept within the card.
+  markScrolls(app(), (face) => {
+    if (!face.matches('.hand .card.halves')) return;
+    const at = splitAt(face);
+    if (at !== null) face.style.setProperty('--split', `${Math.min(face.offsetHeight - 24, Math.max(24, at))}px`);
+  });
   app().querySelectorAll<HTMLElement>('[data-pick]').forEach((el) => (el.onclick = () => {
     const to = pickTargets[Number(el.dataset.pick)];
     picks = to && to.path.length ? to : null;
@@ -2928,6 +2936,7 @@ if (typeof document !== 'undefined') {
     if (e.key === 'ArrowLeft') { e.preventDefault(); replayControl('prev'); }
     else if (e.key === 'ArrowRight') { e.preventDefault(); replayControl('next'); }
   });
+  wireCardWheel();
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && game && preparing) { preparing = false; render(null); return; } });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && game && (inspect || sideMenu !== null || payMenu !== null || saveMenu || pile)) { if (pile) pile = null; else { inspect = null; sideMenu = null; payMenu = null; saveMenu = false; } render(replay ? null : 350); } });
   // A click anywhere else puts the Sideways menu away. Whatever was clicked acts first; the menu is redrawn away

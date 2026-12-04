@@ -665,3 +665,19 @@ body[data-theme="midjourney"] .inspect > .ihead + svg.scene { margin-top: 12px; 
 body.cardtex .face .rule.top { display: flex; justify-content: center; background: none; min-height: 22px; }
 body.cardtex .face .rule.top .emb { flex: 0 1 48%; align-self: stretch; min-height: 22px; display: flex; align-items: center; justify-content: center; background: var(--cart) center / contain no-repeat; }
 body.cardtex .face.big .rule.top, body.cardtex .face.big .rule.top .emb { min-height: 38px; }
+
+/* ---------------------------------------------------------------- G75: every card keeps one height */
+/* Each size of card keeps its kind's height; effects that do not fit scroll inside the card, under one slim bar,
+   with a soft fade where they are cut off. Title, picture and type line stay where they are. */
+body[data-css="storybook"] { --fh-card: 233px; --fh-unit: 194px; --fh-big: 350px; --fh-bigunit: 335px; }
+body[data-css="classic"] { --fh-card: 208px; --fh-unit: 183px; --fh-big: 291px; --fh-bigunit: 291px; }
+.face:not(.mini) { height: var(--fh-card); }
+.face.ucard:not(.mini) { height: var(--fh-unit); }
+.face.big { height: var(--fh-big); }
+.face.big.ucard { height: var(--fh-bigunit); }
+.face:not(.mini) .cfx { min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #9a7a3c99 transparent; }
+.face:not(.mini) .cfx::-webkit-scrollbar { width: 5px; }
+.face:not(.mini) .cfx::-webkit-scrollbar-thumb { background: #9a7a3c99; border-radius: 3px; }
+.face .cfx.scrolls:not(.atend) { -webkit-mask: linear-gradient(#000 calc(100% - 28px), #0005 calc(100% - var(--bw, 6px)), #000 calc(100% - var(--bw, 6px))); mask: linear-gradient(#000 calc(100% - 28px), #0005 calc(100% - var(--bw, 6px)), #000 calc(100% - var(--bw, 6px))); }
+/* No effect is cut short by a line limit any more: the box scrolls instead (G75). */
+.face:not(.mini) .fx { display: block; -webkit-line-clamp: unset; line-clamp: unset; overflow: visible; }

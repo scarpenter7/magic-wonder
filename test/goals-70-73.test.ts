@@ -97,3 +97,44 @@ describe('G74: a Spell\'s basic emblem', () => {
     expect(pair[0].querySelector('.pay svg')!.getAttribute('width')).toBe(top.querySelector('.pay svg')!.getAttribute('width'));
   });
 });
+
+describe('G75: every card keeps one height; long text scrolls inside it', () => {
+  it('sets one height per kind and size, and lets the effects box scroll', async () => {
+    const { readFileSync } = await import('node:fs');
+    const css = readFileSync('src/ui/style-shared.css', 'utf8');
+    for (const rule of ['.face:not(.mini) { height: var(--fh-card); }', '.face.big { height: var(--fh-big); }', '.face.ucard:not(.mini) { height: var(--fh-unit); }']) expect(css).toContain(rule);
+    expect(css).toMatch(/\.face:not\(\.mini\) \.cfx \{[^}]*overflow-y: auto/);
+    expect(css).toMatch(/\.face:not\(\.mini\) \.fx \{[^}]*line-clamp: unset/);
+  });
+
+  it('marks a box that holds more than it shows, fades it until the end, and turns the wheel into its scroll', async () => {
+    vi.resetModules();
+    const { markScrolls, wireCardWheel } = await import('../src/ui/cardscroll');
+    document.body.innerHTML = '<div class="face card"><div class="cfx"><div class="fx">a</div><div class="rule"></div><div class="fx">b</div></div></div><div class="face card short"><div class="cfx"><div class="fx">c</div></div></div>';
+    const [box, small] = [...document.querySelectorAll<HTMLElement>('.cfx')];
+    const set = (el: HTMLElement, k: string, v: number) => Object.defineProperty(el, k, { configurable: true, get: () => v });
+    set(box, 'clientHeight', 100);
+    set(small, 'clientHeight', 100);
+    const kids = [...box.children] as HTMLElement[];
+    kids.forEach((c, i) => { set(c, 'offsetTop', i * 70); set(c, 'offsetHeight', 60); });
+    set(small.children[0] as HTMLElement, 'offsetTop', 0);
+    set(small.children[0] as HTMLElement, 'offsetHeight', 40);
+    let moved = 0;
+    markScrolls(document, () => moved++);
+    expect(box.classList.contains('scrolls')).toBe(true);
+    expect(box.classList.contains('atend')).toBe(false);
+    expect(small.classList.contains('scrolls')).toBe(false);
+    wireCardWheel();
+    const wheel = new WheelEvent('wheel', { deltaY: 200, bubbles: true, cancelable: true });
+    box.children[0].dispatchEvent(wheel);
+    expect(wheel.defaultPrevented).toBe(true);
+    expect(box.scrollTop).toBeGreaterThan(0);
+    box.dispatchEvent(new Event('scroll'));
+    expect(box.classList.contains('atend')).toBe(true);
+    expect(moved).toBe(1);
+    // Over a card that does not scroll, the wheel is left alone.
+    const free = new WheelEvent('wheel', { deltaY: 200, bubbles: true, cancelable: true });
+    small.dispatchEvent(free);
+    expect(free.defaultPrevented).toBe(false);
+  });
+});
