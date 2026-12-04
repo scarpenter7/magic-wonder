@@ -19,6 +19,7 @@ import { HERO_TINT } from './entries';
 import { reachable, type Reach } from './reach';
 import { FAMILIES, LOCK, decisionPath, distinct, setView, treeView, type Family, type Leaf } from './choices';
 import { connect } from '../net/platform';
+import { Saves, newSaveId, type SaveMeta } from './saves';
 import { type Entry, type GameInfo, type Net, type Seat } from '../net/protocol';
 import { Session, type Hooks } from '../net/session';
 import {
@@ -133,7 +134,7 @@ const SAVE = 'mw-save';
 const RESTORING = 'mw-restoring';
 /** Which online game this screen was in, so that a reload goes back to it. */
 const ONLINE = 'mw-online';
-interface Kept { v: 1; state: GameState; log: string[]; ai: typeof aiOptions; turns?: KeptTurn[] }
+interface Kept { v: 1; id?: string; created?: number; state: GameState; log: string[]; ai: typeof aiOptions; turns?: KeptTurn[] }
 /**
  * A turn kept with the game, so Replay still works after a reload: where it began and what was done, without the
  * states in between, which are worked out again from the actions.
@@ -152,34 +153,63 @@ function turnBack(k: KeptTurn): TurnRecord | null {
 let keptState: GameState | null = null;
 const forget = (key: string): void => { try { localStorage.removeItem(key); } catch { /* nothing kept */ } };
 
+/**
+ * Every game played at this screen has a slot of its own among the saved games (`saves.ts`), kept in the shared
+ * page's store for this player and in the browser. `mw-save` above is only the game that was last on screen, so that
+ * a reload opens straight into it.
+ */
+let slot: { id: string; created: number } | null = null;
+const saves = new Saves(() => { if (!game && !online) drawSaveList(); });
+/** Saved games that would not open in this version of the game. */
+const broken = new Set<string>();
+/** Something to tell the player about saving, shown above the list. */
+let saveNote = '';
+let savesShown = '';
+
+function metaOf(kept: Kept & { id: string; created: number }): SaveMeta {
+  const s = kept.state;
+  return { id: kept.id, created: kept.created, updated: Date.now(), players: s.players.map((p) => ({ name: p.name, hero: p.hero, ai: p.controller === 'ai' })), round: s.round, totalRounds: s.totalRounds };
+}
+
 function keepGame(): void {
   // The tutorial is short and scripted; it is not kept, and does not push a real game out of its place.
   if (!game || online || tutorial || game.state === keptState) return;
   keptState = game.state;
-  if (game.state.phase === 'gameOver') return forget(SAVE);
+  slot ??= { id: newSaveId(), created: Date.now() };
+  // A finished game is not kept: there is nothing left to play.
+  if (game.state.phase === 'gameOver') { forget(SAVE); void saves.remove(slot.id); return; }
   const turns = [...Object.values(lastTurn).map((r) => keepTurn(r)), ...(recording ? [keepTurn(recording, true)] : [])];
-  const kept: Kept = { v: 1, state: game.state, log: log.slice(-60), ai: aiOptions, turns };
+  const kept = { v: 1 as const, id: slot.id, created: slot.created, state: game.state, log: log.slice(-60), ai: aiOptions, turns };
   try { localStorage.setItem(SAVE, JSON.stringify(kept)); } catch {
     // Too much to keep: the game first, without the turns to replay.
-    try { localStorage.setItem(SAVE, JSON.stringify({ ...kept, turns: [] })); } catch { /* storage full or unavailable: the game simply is not kept */ }
+    try { localStorage.setItem(SAVE, JSON.stringify({ ...kept, turns: [] })); } catch { /* storage full or unavailable: the slot below still has it */ }
   }
+  saves.put({ meta: metaOf(kept), kept });
 }
 
-function keptGame(): Kept | null {
+/** A kept game as read from anywhere (the browser, the store, a file), checked; null if it is not one this page can go on with. */
+function readKept(x: unknown): Kept | null {
   try {
-    const kept = JSON.parse(localStorage.getItem(SAVE) ?? 'null') as Kept | null;
+    const kept = x as Kept | null;
     const s = kept?.state;
     if (!kept || kept.v !== 1 || !s || !Array.isArray(s.players) || !s.players.length || typeof s.hexes !== 'object' || !['tactics', 'turns'].includes(s.phase)) return null;
     // A game kept by an older page goes on with the cards and Skills it began with.
     kept.state = upgrade(s);
+    if (typeof kept.id !== 'string' || !/^[A-Za-z0-9_-]{1,60}$/.test(kept.id)) delete kept.id;
+    if (typeof kept.created !== 'number' || !Number.isFinite(kept.created)) delete kept.created;
     return kept;
   } catch { return null; }
+}
+
+function keptGame(): Kept | null {
+  try { return readKept(JSON.parse(localStorage.getItem(SAVE) ?? 'null')); } catch { return null; }
 }
 
 /** Put a kept game back on screen. */
 function continueGame(kept: Kept): void {
   if (online) leaveOnline(false, false);
   show(new Game(kept.state));
+  slot = { id: kept.id ?? newSaveId(), created: kept.created ?? Date.now() };
   log = Array.isArray(kept.log) ? kept.log.map(String) : [];
   if (kept.ai && Number.isFinite(kept.ai.playouts) && Number.isFinite(kept.ai.maxMs)) aiOptions = { playouts: kept.ai.playouts, maxMs: kept.ai.maxMs };
   // The turns that can be replayed, and the one under way, come back with the game.
@@ -189,13 +219,15 @@ function continueGame(kept: Kept): void {
     if (k.open) recording = r;
     else lastTurn[r.pid] = r;
   }
-  keptState = game!.state;
+  // Kept again at once, in its slot, as the game last played.
+  keptState = null;
   render();
 }
 
 /** Reload the page. The game is found again afterwards: from the browser if it is played here, from its host if online. */
 async function reloadPage(): Promise<void> {
   keepGame();
+  await Promise.race([saves.flush(), new Promise((done) => setTimeout(done, 3000))]);
   if (online?.role === 'host') await online.settled();
   try { location.reload(); } catch { announce('This page cannot reload itself here. Reload it from your browser: the game will still be here.', 4000); }
 }
@@ -1930,7 +1962,7 @@ function draw(): void {
   document.getElementById('anim')!.onclick = () => { setAnimations(!animationsOn()); render(replay ? null : 350); };
   document.getElementById('reload')!.onclick = () => { void reloadPage(); };
   const menu = document.getElementById('menu');
-  if (menu) menu.onclick = () => { keepGame(); if (aiTimer) clearTimeout(aiTimer); if (replayTimer) clearTimeout(replayTimer); replay = null; tutorial = null; game = null; render(); };
+  if (menu) menu.onclick = () => { keepGame(); void saves.flush(); if (aiTimer) clearTimeout(aiTimer); if (replayTimer) clearTimeout(replayTimer); replay = null; tutorial = null; game = null; render(); };
   wireVisuals();
   wireMap();
   if (step) wireCoach();
@@ -2195,22 +2227,22 @@ function wireVisuals(): void {
 function renderSetup(): void {
   applyTextScale();
   const row = (i: number, hero = HEROES[i]) => `<div class="row" data-row="${i}"><span class="fig" ${tip(heroBlurb(hero))}>${heroStanding(hero, heroColor(hero, i), 78)}</span><input value="${i === 0 ? 'Player 1' : `Rival ${i}`}" size="12"><select class="hero">${HEROES.map((h) => `<option${h === hero ? ' selected' : ''}>${h}</option>`).join('')}</select><select class="ctl"><option value="human"${i === 0 ? ' selected' : ''}>Human</option><option value="ai"${i > 0 ? ' selected' : ''}>AI</option>${net?.mayHost() ? '<option value="remote">Online player</option>' : ''}</select></div>`;
-  const saved = keptGame();
   const strip = heroStrip();
   app().innerHTML = `<div class="setup title${strip ? ' withstrip' : ''}">${strip}<div class="setupmain"><h1>Magic Wonder</h1><p class="dim">A personal-use digital take on Mage Knight: competitive conquest against AI heroes, or pass-and-play on one screen.</p>
-    ${saved ? `<div class="gamerow keptgame"><div><b>Your game in progress</b><br><span class="dim">Round ${saved.state.round} of ${saved.state.totalRounds} · ${saved.state.players.map((x) => esc(x.name)).join(', ')}</span></div><div class="bar"><button class="primary" id="continue">Continue</button><button id="discard">Discard</button></div></div>` : ''}
+    <div id="savelist" class="savelist"></div><input type="file" id="importfile" accept=".json,application/json" hidden>
     <div class="row">Heroes <select id="count"><option>2</option><option>3</option><option>4</option></select> Rounds <select id="rounds"><option>6</option><option>4</option><option>2</option></select> Seed <input id="seed" size="8" value="${Math.floor(Math.random() * 1e6)}"></div>
     <div class="row">AI <select id="strength"><option value="120">Quick (weaker)</option><option value="320" selected>Thoughtful (a few seconds a turn)</option></select></div>
-    <div id="rows">${row(0)}${row(1)}</div><p class="setupbtns"><button class="primary" id="start">Start game</button> <button id="tutorial">Play the tutorial</button> <button class="scorebtn" data-guide-open title="What the score is made of, when the game ends, and what wins games">${scoreMark()}How to win</button> <button class="encbtn" data-enc-open="" title="Every monster, site, Unit, Advanced Action, Spell and more, to search and read (E)">📖 Encyclopedia</button></p><p class="setupmenus"><span class="dim">Look</span>${visualsMenu()}${textMenu()}</p>
+    <div id="rows">${row(0)}${row(1)}</div><p class="setupbtns"><button class="primary" id="start">Start game</button> <button id="tutorial">Play the tutorial</button> <button id="importsave" title="Open a game saved to a file with Export">Import a save file</button> <button class="scorebtn" data-guide-open title="What the score is made of, when the game ends, and what wins games">${scoreMark()}How to win</button> <button class="encbtn" data-enc-open="" title="Every monster, site, Unit, Advanced Action, Spell and more, to search and read (E)">📖 Encyclopedia</button></p><p class="setupmenus"><span class="dim">Look</span>${visualsMenu()}${textMenu()}</p>
     <div class="onlinebox"><h2>Play online</h2>${!netChecked ? `<p class="dim">${rejoin ? 'Going back into your online game…' : 'Looking for the other players…'}</p>` : !net ? '<p class="dim">Online play needs the shared page this game is hosted on. Opened on its own like this, the game is for one screen.</p>'
       : `<p class="dim" id="hosthint">${hostHint()}</p>
         <div class="row">Your name <input id="nick" size="14" maxlength="20" placeholder="shown to the others" value="${esc(nick)}"></div><div id="gamelist"></div>`}</div>
     ${credit()}</div></div>`;
   wireVisuals();
-  const go = document.getElementById('continue');
-  if (go && saved) go.onclick = () => continueGame(saved);
-  const drop = document.getElementById('discard');
-  if (drop) twice(drop, () => { forget(SAVE); keptState = null; render(); });
+  savesShown = '';
+  drawSaveList();
+  const pick = document.getElementById('importfile') as HTMLInputElement;
+  document.getElementById('importsave')!.onclick = () => pick.click();
+  pick.onchange = () => { const f = pick.files?.[0]; pick.value = ''; if (f) void importSave(f); };
   listShown = '';
   drawGameList();
   const name = document.getElementById('nick') as HTMLInputElement | null;
@@ -2313,12 +2345,15 @@ export function startGame(players: PlayerSetup[], seed: number, totalRounds = 6,
   aiOptions = { playouts, maxMs: playouts > 200 ? 3000 : 800 };
   if (online) leaveOnline(false, false);
   show(new Game(createGame({ seed, players, totalRounds })));
+  // A new game takes a new slot: the games saved before it stay as they are.
+  slot = { id: newSaveId(), created: Date.now() };
   if (players.length > 1) log.push(`Drawn by lot, the order to choose tactics: ${game!.state.tacticsQueue.map((id) => game!.state.players[id].name).join(', then ')}`);
   render();
 }
 
 /** Put a game on screen from scratch: nothing of an earlier one is left over. */
 function show(g: Game): void {
+  slot = null;
   if (aiTimer) clearTimeout(aiTimer);
   if (replayTimer) clearTimeout(replayTimer);
   game = g;
@@ -2465,6 +2500,107 @@ function drawGameList(): void {
   });
 }
 
+// ---------------------------------------------------------------- the list of saved games
+
+/** How long ago, in words. */
+function ago(t: number): string {
+  const min = Math.round((Date.now() - t) / 60000);
+  if (min < 1) return 'just now';
+  if (min < 60) return `${min} min ago`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `${h} h ago`;
+  if (h < 48) return 'yesterday';
+  return new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: new Date(t).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
+}
+
+/** The saved games on the first screen, each with Continue, Export and Delete. Drawn again as the store answers. */
+function drawSaveList(): void {
+  const el = document.getElementById('savelist');
+  if (!el) return;
+  const entries = saves.list();
+  const who = (m: SaveMeta): string => m.players.map((p) => (p.ai ? `${esc(p.hero)} <span class="dim">(AI)</span>` : `${esc(p.name)} <span class="dim">(${esc(p.hero)})</span>`)).join(', ');
+  const rows = entries.map(({ meta: m, remote }) => {
+    const here = saves.online && saves.state === 'ready' && !remote ? ' · <span title="Not yet saved online: it will be the next time this page can reach the store">in this browser only</span>' : '';
+    const bad = broken.has(m.id) ? '<br><span class="warn">This game was saved by an older version of Magic Wonder and cannot be continued.</span>' : '';
+    return `<div class="gamerow keptgame" data-slot="${esc(m.id)}"><div><b>${who(m)}</b><br><span class="dim">Round ${m.round} of ${m.totalRounds} · last played ${ago(m.updated)}${here}</span>${bad}</div>`
+      + `<div class="bar"><button class="primary" data-save="${esc(m.id)}" data-do="continue"${broken.has(m.id) ? ' disabled' : ''}>Continue</button><button data-save="${esc(m.id)}" data-do="export" title="Save this game to a file, to keep or to open on another computer with Import">Export</button><button data-save="${esc(m.id)}" data-do="delete">Delete</button></div></div>`;
+  }).join('');
+  const where = saves.state === 'loading' ? '<p class="dim">Looking for the games you saved on other devices…</p>'
+    : saves.state === 'slow' || saves.state === 'failed' ? '<p class="dim">The games you saved on other devices cannot be reached right now. These are the ones kept in this browser.</p>'
+    : !saves.online && entries.length ? '<p class="dim">Saved in this browser only.</p>' : '';
+  const note = saveNote || saves.trouble;
+  const html = entries.length || note || saves.state === 'loading' ? `<h2>Your saved games</h2>${note ? `<p class="warn">${esc(note)}</p>` : ''}${rows}${where}` : '';
+  if (html === savesShown) return;
+  savesShown = html;
+  el.innerHTML = html;
+  el.querySelectorAll<HTMLButtonElement>('[data-save]').forEach((b) => {
+    const id = b.dataset.save!;
+    if (b.dataset.do === 'delete') {
+      twice(b, () => {
+        void saves.remove(id);
+        if (keptGame()?.id === id) { forget(SAVE); keptState = null; }
+      });
+    } else if (b.dataset.do === 'export') {
+      b.onclick = () => { void exportSave(id); };
+    } else {
+      b.onclick = () => { b.disabled = true; void openSave(id); };
+    }
+  });
+}
+
+/** Continue a saved game from the list. */
+async function openSave(id: string): Promise<void> {
+  const file = await saves.load(id);
+  if (game || online) return;
+  const kept = file ? readKept(file.kept) : null;
+  if (kept && file) {
+    try { continueGame({ ...kept, id, created: kept.created ?? file.meta.created }); saveNote = ''; return; } catch { game = null; }
+  }
+  broken.add(id);
+  render();
+}
+
+/** A saved game, as a file to keep or to carry to another computer. */
+async function exportSave(id: string): Promise<void> {
+  const file = await saves.load(id);
+  if (!file) { saveNote = 'That game could not be read, so it was not exported.'; savesShown = ''; drawSaveList(); return; }
+  const data = JSON.stringify({ format: 'magic-wonder-save', v: 1, exported: new Date().toISOString(), meta: file.meta, kept: file.kept });
+  const stamp = new Date(file.meta.updated).toISOString().slice(0, 10);
+  const filename = `Magic Wonder - ${file.meta.players.map((p) => p.hero).join(' vs ')} - round ${file.meta.round} - ${stamp}.json`.replace(/[^A-Za-z0-9 ._-]/g, '');
+  const claude = (globalThis as { claude?: { use?: (n: string) => unknown } }).claude;
+  const downloads = typeof claude?.use === 'function' ? await Promise.resolve().then(() => claude.use!('downloads')).catch(() => null) as { save(r: { filename: string; data: string }): Promise<unknown> } | null : null;
+  if (downloads) {
+    try { await downloads.save({ filename, data }); } catch (e) {
+      const code = (e as { code?: string } | null)?.code;
+      if (code !== 'declined') { saveNote = 'The file could not be saved from here. Try again in a moment, or from a browser on a computer.'; savesShown = ''; drawSaveList(); }
+    }
+    return;
+  }
+  // The game opened on its own, outside the shared page: the browser saves the file.
+  const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+/** Open a game from a file saved with Export. It goes on in a slot of its own, beside the game it came from. */
+async function importSave(f: File): Promise<void> {
+  let x: unknown = null;
+  try { x = JSON.parse(await f.text()); } catch { /* not JSON */ }
+  const raw = (x as { format?: unknown; kept?: unknown } | null)?.format === 'magic-wonder-save' ? (x as { kept: unknown }).kept : x;
+  const kept = readKept(raw);
+  if (game || online) return;
+  if (kept) {
+    try { continueGame({ ...kept, id: newSaveId(), created: Date.now() }); saveNote = ''; return; } catch { game = null; }
+  }
+  saveNote = `${f.name} is not a Magic Wonder saved game, or it was saved by an older version of the game that cannot continue it.`;
+  render();
+}
+
 /** Before an online game begins: who has which seat. */
 function renderLobby(): void {
   const s = online!;
@@ -2563,6 +2699,14 @@ if (typeof document !== 'undefined') {
   let shut = false;
   document.addEventListener('click', (e) => { if (sideMenu !== null && !(e.target as HTMLElement | null)?.closest?.('.sidetab, .sidemenu')) { sideMenu = null; shut = true; } }, true);
   document.addEventListener('click', () => { if (shut && game && document.querySelector('.sidemenu')) render(replay ? null : 350); shut = false; });
+}
+
+// The player's saved games, from the shared page's store if there is one; and whatever is waiting is sent before the page goes.
+void saves.attach((globalThis as { claude?: unknown }).claude);
+{
+  const away = (): void => { keepGame(); void saves.flush(); };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') away(); });
+  window.addEventListener('pagehide', away);
 }
 
 // Find out whether there is anyone to play with. Until the answer comes, and if it is no, the game is as it always was.

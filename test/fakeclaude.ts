@@ -10,6 +10,8 @@ interface Tab { peer: string; opts: Required<ViewerOptions>; presence: Record<st
 const sortKeys = (v: Any): Any => (Array.isArray(v) ? v.map(sortKeys) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortKeys(v[k])])) : v);
 const bytes = (v: Any): number => new TextEncoder().encode(JSON.stringify(v)).length;
 const fail = (code: string, message: string): Promise<never> => Promise.reject({ code, message });
+/** Whether a path lies in someone else's private corner of the store (`data/users/<id>/`), which reads as empty. */
+const hidden = (path: string, id: string | null): boolean => { const m = /^data\/users\/([^/]+)(\/|$)/.exec(path); return !!m && m[1] !== id; };
 
 export class Hub {
   docs = new Map<string, Any>();
@@ -29,8 +31,8 @@ export class Hub {
 
   private later(fn: () => void): void { setTimeout(fn, this.latency); }
 
-  private snap(col: string, where: [string, Any] | null): Any {
-    const docs = [...this.docs.entries()].filter(([path]) => path.startsWith(`${col}/`) && path.split('/').length === col.split('/').length + 1)
+  private snap(col: string, where: [string, Any] | null, viewer: string | null = null): Any {
+    const docs = [...this.docs.entries()].filter(([path]) => !hidden(path, viewer) && path.startsWith(`${col}/`) && path.split('/').length === col.split('/').length + 1)
       .filter(([, body]) => !where || body[where[0]] === where[1]).sort(([a], [b]) => (a < b ? -1 : 1))
       .map(([path, body]) => ({ id: path.split('/').pop()!, exists: true, data: () => structuredClone(body), metadata: { fromCache: false, hasPendingWrites: false } }));
     return { docs, size: docs.length, empty: !docs.length, docChanges: () => [], metadata: { fromCache: false, hasPendingWrites: false } };
@@ -38,7 +40,7 @@ export class Hub {
 
   private touched(path: string): void {
     const col = path.split('/').slice(0, -1).join('/');
-    for (const w of this.watchers) if (w.col === col) this.later(() => { if (this.watchers.includes(w)) w.fn(this.snap(w.col, w.where)); });
+    for (const w of this.watchers) if (w.col === col) this.later(() => { if (this.watchers.includes(w)) w.fn(this.snap(w.col, w.where, w.tab.opts.id)); });
   }
 
   private peersFor(me: Tab): Any[] {
@@ -71,9 +73,9 @@ export class Hub {
 
     const docRef = (path: string): Any => ({
       id: path.split('/').pop(), path,
-      get: async () => ({ id: path.split('/').pop(), exists: this.docs.has(path), data: () => structuredClone(this.docs.get(path)), metadata: { fromCache: false, hasPendingWrites: false } }),
+      get: async () => ({ id: path.split('/').pop(), exists: this.docs.has(path) && !hidden(path, opts.id), data: () => structuredClone(this.docs.get(path)), metadata: { fromCache: false, hasPendingWrites: false } }),
       set: (data: Any) => {
-        if (!mayWrite) return fail('invalid_argument', 'this viewer may not write');
+        if (!mayWrite || hidden(path, opts.id)) return fail('invalid_argument', 'this viewer may not write');
         if (!data || typeof data !== 'object' || Array.isArray(data)) return fail('invalid_argument', 'body must be an object');
         if (bytes(data) > 256 * 1024) { this.errors.push(`document too large: ${path}`); return fail('invalid_argument', 'too large'); }
         this.writes++;
@@ -84,7 +86,7 @@ export class Hub {
         return new Promise<void>((done) => this.later(done));
       },
       delete: () => {
-        if (!mayWrite) return fail('invalid_argument', 'this viewer may not write');
+        if (!mayWrite || hidden(path, opts.id)) return fail('invalid_argument', 'this viewer may not write');
         this.docs.delete(path);
         this.touched(path);
         return Promise.resolve();
@@ -93,11 +95,11 @@ export class Hub {
     const query = (col: string, where: [string, Any] | null): Any => ({
       path: col,
       where: (field: string, op: string, value: Any) => { if (op !== '==') throw new Error('fake store: only == is supported'); return query(col, [field, value]); },
-      get: async () => this.snap(col, where),
+      get: async () => this.snap(col, where, opts.id),
       onSnapshot: (fn: (snap: Any) => void) => {
         const w = { col, where, fn, tab };
         this.watchers.push(w);
-        this.later(() => { if (this.watchers.includes(w)) fn(this.snap(col, where)); });
+        this.later(() => { if (this.watchers.includes(w)) fn(this.snap(col, where, opts.id)); });
         return () => { this.watchers = this.watchers.filter((x) => x !== w); };
       },
       doc: (id: string) => docRef(`${col}/${id}`),
