@@ -51,7 +51,7 @@ describe('carrying a game across a reload', () => {
 
   it('saves the game as it goes, offers it again from the first screen, and has a button to reload', async () => {
     const ui = await import('../src/ui/main');
-    expect(text()).not.toContain('Your game in progress');
+    expect(text()).not.toContain('Your saved games');
     ui.startGame([{ name: 'Sam', hero: 'Goldyx', controller: 'human' }, { name: 'Ann', hero: 'Tovak', controller: 'human' }], 9, 4);
     for (let i = 0; i < 12; i++) {
       const next = document.getElementById('ready') ?? (/tactic/i.test(document.querySelector('.turn')?.textContent ?? '') ? document.querySelector('[data-act]') : null);
@@ -74,9 +74,10 @@ describe('carrying a game across a reload', () => {
     // Menu leaves for the first screen without losing the game.
     click(document.getElementById('menu'));
     expect(document.getElementById('start')).not.toBeNull();
-    expect(text()).toContain('Your game in progress');
-    expect(text()).toContain('Sam, Ann');
-    click(document.getElementById('continue'));
+    expect(text()).toContain('Your saved games');
+    expect(text()).toContain('Sam (Goldyx), Ann (Tovak)');
+    click(document.querySelector('[data-do="continue"]'));
+    await vi.advanceTimersByTimeAsync(0);
     click(document.getElementById('ready'));
     expect(document.querySelector('.turn')!.textContent).toBe(turn);
     expect(document.querySelectorAll('.hand .card').length).toBe(hand);
@@ -86,13 +87,15 @@ describe('carrying a game across a reload', () => {
     click(document.getElementById('tutorial'));
     expect(document.querySelector('.coach')).not.toBeNull();
     click(document.getElementById('menu'));
-    expect(text()).toContain('Your game in progress');
-    // Discarding takes two clicks.
-    click(document.getElementById('discard'));
+    expect(text()).toContain('Your saved games');
+    // Deleting takes two clicks.
+    click(document.querySelector('[data-do="delete"]'));
     expect(localStorage.getItem('mw-save')).not.toBeNull();
-    click(document.getElementById('discard'));
+    click(document.querySelector('[data-do="delete"]'));
+    await vi.advanceTimersByTimeAsync(0);
     expect(localStorage.getItem('mw-save')).toBeNull();
-    expect(text()).not.toContain('Your game in progress');
+    expect(Object.keys(localStorage).filter((k) => k.startsWith('mw-slot-'))).toEqual([]);
+    expect(text()).not.toContain('Your saved games');
   });
 
   it('opens straight into the game that was on screen when the page was last loaded', async () => {
@@ -118,7 +121,7 @@ describe('carrying a game across a reload', () => {
     localStorage.setItem('mw-save', '{"v":1,"state":{"players":"<img src=x onerror=alert(1)>"}}');
     await import('../src/ui/main');
     expect(document.getElementById('start')).not.toBeNull();
-    expect(text()).not.toContain('Your game in progress');
+    expect(text()).not.toContain('Your saved games');
   });
 
   it('goes back into an online game after a reload, as its host or as a guest', async () => {
