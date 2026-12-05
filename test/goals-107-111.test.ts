@@ -51,4 +51,13 @@ describe('G107-G111', () => {
     expect(css).toContain('* var(--tab-fit, 1)); }');
     expect(readFileSync('src/ui/resize.ts', 'utf8')).toContain("row.style.setProperty('--tab-fit', (1 / over).toFixed(3));");
   });
+
+  it('G110: each hero\'s chips, crystals included, sit in one even grid beside the portrait', async () => {
+    await open((s) => { for (const p of s.players) p.crystals = { red: 1, blue: 0, green: 0, white: 1 } as never; });
+    const hero = document.querySelector('.player')!;
+    const grid = hero.querySelector('.phead .pchips')!;
+    expect(grid.querySelector('[data-kw="crystal"]')).not.toBeNull();
+    expect(grid.querySelectorAll('.chip').length).toBeGreaterThanOrEqual(8);
+    expect([...hero.children].filter((c) => c.classList.contains('bar') && c.querySelector('[data-kw="crystal"]')).length).toBe(0);
+  });
 });

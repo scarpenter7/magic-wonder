@@ -67,8 +67,20 @@ function fitTabs(): void {
   if (over > 1.001) row.style.setProperty('--tab-fit', (1 / over).toFixed(3));
 }
 
+/** G110: in each hero's grid of chips the last chip stretches over the columns left empty, so none stands alone. */
+function fitChips(): void {
+  for (const grid of document.querySelectorAll<HTMLElement>('.player:not(.pclosed) .pchips')) {
+    const chips = [...grid.querySelectorAll<HTMLElement>(':scope > .bar > *')];
+    for (const c of chips) c.style.gridColumn = '';
+    const cols = getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length;
+    const left = cols > 1 ? chips.length % cols : 0;
+    if (left && chips.length) chips[chips.length - 1].style.gridColumn = `span ${cols - left + 1}`;
+  }
+}
+
 function fitHand(): void {
   fitTabs();
+  fitChips();
   // The panel keeps one height whichever it shows (G87): the Skills and Units take the height the hand has.
   const cards = document.querySelector<HTMLElement>('.tray .hand');
   if (cards?.offsetHeight) document.body.style.setProperty('--hand-h', `${cards.offsetHeight}px`);

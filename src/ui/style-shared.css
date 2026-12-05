@@ -888,3 +888,14 @@ body.screens .combatscreen .cscontrols > .box { background: #140e09cc; }
 .tabcards.skills .skilltile .tline ~ .tline { display: none; }
 .tabcards.skills .skilltile .ttitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tabcards.skills .skilltile .whynot { margin-top: auto; }
+
+/* G110: each hero in the Heroes panel fills the panel's width: the header line (fold, order, name, who plays, tactic,
+   Replay), then the portrait beside one even grid of chips of one height, crystals among them, no chip alone on a
+   line and no wide empty strip. The grid reflows as the panel is resized. */
+.player .phead { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 8px; align-items: start; }
+.player .phead > .pname { min-width: 0; }
+.player .pchips { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 4px; margin-top: 5px; }
+.player .pchips > .bar { display: contents; }
+.player .pchips .chip, .player .pchips button.chip { display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 24px; margin: 0; box-sizing: border-box; min-width: 0; white-space: nowrap; overflow: hidden; }
+.player.pclosed .pchips { display: flex; flex-wrap: wrap; }
+.player.pclosed .pchips > .bar { display: flex; }
