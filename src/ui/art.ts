@@ -240,11 +240,11 @@ export function enemyToken(id: string, r: number, revealed = true, stats = true)
 /**
  * G84: the painted set's Attack and Armor on a token: Attack as its painted icon (the element's: fire, ice or cold
  * fire; a fist for physical once painted, a blade till then; the summoning circle and "?" for a summoner, whose attack is the monster it calls) with its number
- * beside it, and Armor as the painted round shield with its number on it. Numbers are white on a dark outline, clear
+ * beside it, and Armor as the painted heater shield (icon-armor; Block keeps the round one) with its number on it. Numbers are white on a dark outline, clear
  * at map size. Null where the set lacks the icons: the drawn badges stay.
  */
 function paintedBadges(def: (typeof ENEMY)[string]): string | null {
-  const shield = extraOf('icon-block');
+  const shield = extraOf('icon-armor') ?? extraOf('icon-block');
   const el = def.attack?.element ?? 'physical';
   const icon = !def.attack ? extraOf('icon-summon') : el === 'physical' ? extraOf('icon-fist') ?? extraOf('icon-attack') : extraOf(`icon-${el === 'coldFire' ? 'coldfire' : el}`);
   if (!shield || !icon) return null;
@@ -273,7 +273,8 @@ export const inlineSvg = (inner: string, size: number, box = 24): string =>
 export const iconSvg = (name: string, size: number, color = 'currentColor'): string => {
   const painted = extraOf(`icon-${name}`);
   if (painted) return pictureSvg(painted, size, size, 'picon');
-  return `<svg class="art" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${color}"><use href="#i-${name}"/></svg>`;
+  // Armor has no drawn symbol of its own: without the painted heater shield it falls back to Block's.
+  return `<svg class="art" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${color}"><use href="#i-${name === 'armor' ? 'block' : name}"/></svg>`;
 };
 
 /** A mana crystal or a Source die face. */
