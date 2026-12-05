@@ -869,3 +869,9 @@ body[data-theme="midjourney"] polygon.hex.sel { stroke: #fff2c4; stroke-width: 1
 body.screens .mapwrap > .combatscreen { background: linear-gradient(#150f0add, #110c08e6), var(--screen-combat) center / cover no-repeat, #150f0a; }
 body.screens .combatscreen .cenemy { background: #0f0a07b3; }
 body.screens .combatscreen .cscontrols > .box { background: #140e09cc; }
+/* G108: the level-up's Skills in two sections: drawn for the hero, and the common offer. */
+.rewardpop .lvlup.skillsections { display: flex; flex-direction: column; }
+.skillsec { border-top: 1px solid #ffffff22; padding-top: 8px; }
+.skillsec h3 { margin: 0 0 2px; font-size: 16px; }
+.skillsec > p { margin: 0 0 8px; font-size: 13px; }
+.skillsec .skillgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 460px)); gap: 10px; }

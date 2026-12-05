@@ -1965,7 +1965,7 @@ function skillCard(id: string, from: string, attrs: string): string {
   const painted = skillPicture(id);
   const face = painted ? `<span class="skillface">${pictureSvg(painted, 72, 72, 'skillart')}${heroPortrait(def.hero, HERO_TINT[def.hero] ?? '#888', 26)}</span>` : heroPortrait(def.hero, HERO_TINT[def.hero] ?? '#888', 38);
   return `<button class="skillpick" ${attrs}>${face}<span class="skillbody"><span class="skillhead"><b>${esc(def.name)}</b><span class="chip">${FREQ[def.frequency]}</span></span>
-    <span class="skillfx">${kw(def.effect)}</span><small class="dim">${esc(from)}${def.interactive ? ' · also affects the other players' : ''}</small>${later}</span></button>`;
+    <span class="skillfx">${kw(def.effect)}</span>${from || def.interactive ? `<small class="dim">${esc(from)}${def.interactive ? `${from ? ' · ' : ''}also affects the other players` : ''}</small>` : ''}${later}</span></button>`;
 }
 
 /**
@@ -1984,7 +1984,13 @@ function rewardView(s: GameState, p: Player, claims: Action[], legal: Action[]):
     if (levelSkill && !skills.includes(levelSkill)) levelSkill = null;
     if (!levelSkill || !skills.length) {
       const drawn = head.skills ?? [];
-      return `<div class="lvlup"><span class="ask">Pick a new Skill</span>${skills.map((id) => skillCard(id, drawn.includes(id) ? `Drawn for you: comes with any Advanced Action on offer` : `From the common offer: comes with the first Advanced Action on offer`, `data-levelskill="${id}"`)).join('')}
+      // G108: the hero's own two drawn Skills and the common offer, each in a section of its own that says what taking
+      // from it means.
+      const mine = skills.filter((id) => drawn.includes(id));
+      const common = skills.filter((id) => !drawn.includes(id));
+      const section = (title: string, note: string, ids: string[], empty: string) => `<section class="skillsec"><h3>${esc(title)}</h3><p class="dim">${kw(note)}</p><div class="skillgrid">${ids.length ? ids.map((id) => skillCard(id, '', `data-levelskill="${id}"`)).join('') : `<span class="dim">${esc(empty)}</span>`}</div></section>`;
+      return `<div class="lvlup skillsections"><span class="ask">Pick a new Skill</span>${skills.length ? section(`Drawn for ${p.hero}`, 'Drawn from your skill stack. Take one, and you may take any Advanced Action on offer with it. Whichever you do not take goes to the common offer, where the other heroes can take it.', mine, 'No Skills drawn for you this time.')
+        + section('Common offer', 'Skills other heroes left behind. Taking one gives you the first (lowest) Advanced Action on offer, and both of your drawn Skills go to the common offer.', common, 'No skills in the common offer yet') : ''}
         ${skills.length ? '' : claims.filter((a) => a.type === 'claim' && a.index >= 0).map((a) => a.type === 'claim' ? cardOf(s.offers.advanced[a.index], a) : '').join('')}${none}</div>`;
     }
     const withIt = claims.filter((a) => a.type === 'claim' && a.skill === levelSkill);
