@@ -826,3 +826,10 @@ svg.tokpic { overflow: visible; }
 .usedot.ready { opacity: 1; width: 9px; height: 9px; background: #ffd56a; box-shadow: 0 0 6px 2px #ffd56acc; animation: readyglow 2.4s ease-in-out infinite; }
 [data-act] .skillnote { display: block; margin-top: 2px; font: 600 10.5px system-ui; color: #ffd98a; opacity: .9; }
 @media (prefers-reduced-motion: reduce) { .readyskills .skillready, .usedot.ready { animation: none; } }
+
+/* G97: in the painted set a selected space glows along its six edges: a thin bright core with a soft light either
+   side, gently pulsing, in place of the thick white outline. */
+body[data-theme="midjourney"] polygon.hex.sel { stroke: #fff2c4; stroke-width: 1.6; stroke-linejoin: round; stroke-dasharray: none;
+  filter: drop-shadow(0 0 1px #fff2c4) drop-shadow(0 0 2.5px #ffd76a) drop-shadow(0 0 5px #ffc84a) drop-shadow(0 0 9px #ffb83acc); animation: selglow 2.2s ease-in-out infinite; }
+@keyframes selglow { 50% { stroke: #ffffff; filter: drop-shadow(0 0 1px #ffffff) drop-shadow(0 0 3px #ffe08a) drop-shadow(0 0 7px #ffc84a) drop-shadow(0 0 12px #ffb83ae6); } }
+@media (prefers-reduced-motion: reduce) { body[data-theme="midjourney"] polygon.hex.sel { animation: none; } }

@@ -130,3 +130,12 @@ describe('G93: Skills say when they can help right now', () => {
     vi.useRealTimers();
   });
 });
+
+describe('G97: a selected space glows at its edges', () => {
+  it('in the painted set: a thin bright core with a soft gold light, pulsing unless motion is reduced', () => {
+    const rule = css.slice(css.indexOf('body[data-theme="midjourney"] polygon.hex.sel {'));
+    expect(rule).toMatch(/^body\[data-theme="midjourney"\] polygon\.hex\.sel \{ stroke: #fff2c4; stroke-width: 1\.6;/);
+    expect(rule).toMatch(/drop-shadow\(0 0 5px #ffc84a\)/);
+    expect(css).toContain('@media (prefers-reduced-motion: reduce) { body[data-theme="midjourney"] polygon.hex.sel { animation: none; } }');
+  });
+});
