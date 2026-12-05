@@ -105,3 +105,22 @@ describe('G105: defenders of fortified sites show the Fortified trait', () => {
     expect(traitList({ attack: 'physical', abilities: ['walls'], resists: [], site: 'mageTower' }).replace(/<[^>]+>/g, '')).toContain('Only Siege attacks hit it');
   });
 });
+
+describe('G104: crystal reward rolls say what each die rolled and what it gave', () => {
+  it('keeps the dice, and puts each result in words', async () => {
+    vi.resetModules();
+    const { rollCrystals } = await import('../src/engine/effects');
+    const g = new Game(createGame({ seed: 3, players: [{ name: 'Sam', hero: 'Goldyx', controller: 'human' }], totalRounds: 4 }));
+    const s = structuredClone(g.state);
+    const p = s.players[0];
+    const faces = ['gold', 'black'];
+    let k = 0;
+    const fame = p.fame;
+    rollCrystals(s, p, 2, { pick: <T,>(xs: T[]) => faces[k++] as unknown as T } as never);
+    expect(p.crystalRolls).toEqual({ seq: 1, rolls: ['gold', 'black'] });
+    expect([p.pendingCrystals, p.fame - fame]).toEqual([1, 1]);
+    document.body.innerHTML = '<div id="app"></div>';
+    const { rollWords } = await import('../src/ui/main');
+    expect(rollWords(['gold', 'black', 'red'])).toBe('Gold (choose a crystal colour), Black (+1 Fame instead of a crystal), Red (a red crystal)');
+  });
+});

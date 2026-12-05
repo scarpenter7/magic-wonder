@@ -1506,7 +1506,9 @@ function tabView(s: GameState, who: Player, own: boolean, legal: Action[], tree:
     const chaosNote = (k: Player['skills'][number]) => (k.chaos ? `The marker is on ${k.chaos}; the next step takes it to ${CHAOS_WHEEL[(CHAOS_WHEEL.indexOf(k.chaos) + 1) % CHAOS_WHEEL.length]}.${k.idle ? ' Unused last turn: it may be turned one step for nothing.' : ''}` : '');
     const tiles = who.skills.map((k) => {
       const acts = own ? legal.filter((a) => a.type === 'useSkill' && a.skill === k.id) : [];
-      return `<div class="skilltile${k.flipped ? ' used' : ''}${acts.length ? ' usable' : ''}${tabOpen === `skill-${k.id}` ? ' sel' : ''}" data-key="skill-${who.id}-${k.id}" data-state="${k.flipped}"${acts.length ? ` data-tabuse="skill-${k.id}" role="button" tabindex="0"` : ''} ${tip(skillTip(k.id, k.flipped, chaosNote(k)))}>${skillTip(k.id, k.flipped, chaosNote(k))}${acts.length ? `<span class="usetag">Use${acts.every(fixedOf) ? LOCK : ''}</span>` : k.flipped ? `<span class="usetag used">${extraOf('icon-spent') ? pictureSvg(extraOf('icon-spent')!, 14, 14, 'picon spentmark') : ''}Used</span>` : ''}</div>`;
+      // Why a Skill of one's own cannot be used now, in one line (G106, with G93).
+      const why = own && !acts.length ? skillWhyNot(s, who, k) : '';
+      return `<div class="skilltile${k.flipped ? ' used' : ''}${acts.length ? ' usable' : ''}${tabOpen === `skill-${k.id}` ? ' sel' : ''}" data-key="skill-${who.id}-${k.id}" data-state="${k.flipped}"${acts.length ? ` data-tabuse="skill-${k.id}" role="button" tabindex="0"` : ''} ${tip(skillTip(k.id, k.flipped, chaosNote(k)))}>${skillTip(k.id, k.flipped, chaosNote(k))}${acts.length ? `<span class="usetag">Use${acts.every(fixedOf) ? LOCK : ''}</span>` : k.flipped ? `<span class="usetag used">${extraOf('icon-spent') ? pictureSvg(extraOf('icon-spent')!, 14, 14, 'picon spentmark') : ''}Used</span>` : ''}${why && !k.flipped ? `<span class="whynot">${esc(why)}</span>` : ''}</div>`;
     }).join('');
     const open = own && tabOpen?.startsWith('skill-') ? legal.filter((a) => a.type === 'useSkill' && `skill-${a.skill}` === tabOpen) : [];
     return `<div class="tabcards skills">${tiles || `<span class="dim">${esc(who.name)} has no Skills yet: the first comes at Level 2.</span>`}</div>${open.length ? `<div class="choices">${tree(open, tabOpen!, `<b>${esc(SKILL[tabOpen!.slice(6)].name)}</b>`)}<button class="closex" data-tabclose title="Close without using it">✕</button></div>` : ''}`;
@@ -1520,6 +1522,20 @@ function tabView(s: GameState, who: Player, own: boolean, legal: Action[], tree:
   const open = own && tabOpen?.startsWith('unit-') ? legal.filter((a) => a.type === 'useUnit' && `unit-${a.unit}` === tabOpen) : [];
   const unitName = open.length ? UNIT[who.units[Number(tabOpen!.slice(5))]?.id]?.name ?? '' : '';
   return `<div class="tabcards units">${cards || `<span class="dim">${esc(who.name)} has no Units. Recruit them at villages, keeps, mage towers, monasteries and cities.</span>`}</div>${open.length ? `<div class="choices">${tree(open, tabOpen!, `<b>${esc(unitName)}</b>`)}<button class="closex" data-tabclose title="Close without using it">✕</button></div>` : ''}`;
+}
+/** Why a player's Skill cannot be used now (G106): used, always on, not in a fight, nothing to heal, not their turn. */
+function skillWhyNot(s: GameState, who: Player, k: Player['skills'][number]): string {
+  const def = SKILL[k.id];
+  if (!def) return '';
+  if (def.frequency === 'passive') return 'Always in effect';
+  if (k.flipped) return def.frequency === 'round' ? 'Used this round' : 'Used this turn';
+  if (k.usedThisTurn) return 'Used this turn';
+  if (currentPlayerId(s) !== who.id && !def.interactive) return 'Only on your turn';
+  if (s.combat && /outside combat/i.test(def.effect)) return 'Not during combat';
+  if (!s.combat && /^(?:in the )?(?:block|attack|ranged)/i.test(def.effect)) return 'Only in a fight';
+  if (/\bheal\b/i.test(def.effect) && !who.hand.includes('wound') && !who.units.some((u) => u.wounds > 0)) return 'No Wounds to heal';
+  if (who.actionDone) return 'Not after this turn\'s action';
+  return 'Not usable right now';
 }
 /** The Skill or Unit whose choices are open in the tab (G67). */
 let tabOpen: string | null = null;
@@ -2231,7 +2247,9 @@ function draw(): void {
     : !human ? (control(pid) === 'ai' || !online ? `${esc(p.name)} is thinking…` : online.info.seats[pid].kind === 'remote' && online.info.seats[pid].who === null ? `${esc(p.name)}'s seat is open — waiting for a player` : `Waiting for ${esc(p.name)}`)
     : s.mindRead ? (s.mindRead.queue.length ? `${esc(s.players[s.mindRead.by].name)} cast ${s.mindRead.steal ? 'Mind Steal' : 'Mind Read'}: give up a ${s.mindRead.color} card` : 'Mind Steal: keep one of the cards given up?')
     : s.endOfTurn ? (s.endOfTurn.confirm || !p.pending.length ? 'End of turn: all chosen. Undo to change your mind, or end the turn' : `End of turn: choose your ${p.pending[0].kind === 'levelUp' ? 'level-up' : p.pending[0].kind}`)
-    : s.phase === 'tactics' ? 'Choose a tactic' : `${esc(p.name)}'s turn${tactic ? ` — ${tactic}` : ''}`;
+    : s.phase === 'tactics' ? 'Choose a tactic'
+    : p.pendingCrystals > 0 && legal.some((a) => a.type === 'chooseCrystal') ? (p.crystalRolls?.rolls.includes('gold') ? 'Gold rolled: choose the colour of your crystal' : 'Choose the colour of your crystal')
+    : `${esc(p.name)}'s turn${tactic ? ` — ${tactic}` : ''}`;
   const tokens = { ...p.tokens, gold: p.goldTokens, black: p.blackTokens };
   const res = (name: string, value: number, flag = '') => watch(`res-${p.id}-${name}`, value, flag);
 
@@ -2623,6 +2641,11 @@ function walkTo(k: string): void {
   stride();
 }
 
+/** What each crystal roll gave, in words (G104): "Gold (choose a crystal colour), Black (+1 Fame instead of a crystal)". */
+export function rollWords(rolls: string[]): string {
+  return rolls.map((r) => (r === 'gold' ? 'Gold (choose a crystal colour)' : r === 'black' ? 'Black (+1 Fame instead of a crystal)' : `${cap(r)} (a ${r} crystal)`)).join(', ');
+}
+
 /** Take an action in the game and show it. `heard` marks one that came from another player's page. Returns how long its motion lasts. */
 function perform(a: Action, heard = false): number {
   if (!game || replay) return 0;
@@ -2644,6 +2667,13 @@ function perform(a: Action, heard = false): number {
   siteOpen = null;
   if (!heard) online?.local(a);
   const after = game.state;
+  // G104: a reward that rolled for crystals says what each die showed and what it gave, in the log and on screen.
+  const rolled = after.players[pid].crystalRolls;
+  if (rolled && rolled.seq !== before.players[pid].crystalRolls?.seq) {
+    const said = rollWords(rolled.rolls);
+    log.push(`${after.players[pid].name}: crystal rolls: ${said}`);
+    announce(`Crystal rolls: ${said}`, 5200);
+  }
   // Undo history is empty exactly when the action just taken was irreversible.
   ais[pid]?.observe(!game.canUndo());
   remember(before, a, after, pid, text, cardId);

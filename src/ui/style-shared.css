@@ -862,3 +862,5 @@ body[data-theme="midjourney"] polygon.hex.sel { stroke: #fff2c4; stroke-width: 1
 @media (max-width: 900px) { .combatscreen .csbody { grid-template-columns: 1fr; } .mapwrap > .combatscreen { overflow: auto; } }
 /* The tutorial's coach stays above the combat screen (G101). */
 .mapwrap > .coach { z-index: 40; }
+/* G106: why a Skill cannot be used now, in one line on its tile. */
+.skilltile .whynot { display: block; margin-top: 5px; font: 600 11px system-ui; color: #f0c98a; opacity: .85; }

@@ -504,6 +504,8 @@ export interface Player {
   plundered: boolean;
   /** Reward crystals still to be given a colour. */
   pendingCrystals: number;
+  /** The last crystal reward's dice (G104): a basic colour gave that crystal, gold a crystal of a chosen colour, black 1 Fame. */
+  crystalRolls?: { seq: number; rolls: string[] };
   /** Rewards earned but not yet claimable because those card types are not in the game yet. */
   rewards: ('spell' | 'artifact' | 'advancedAction' | 'unit')[];
   /** Gold and black mana tokens; like other tokens they vanish at end of turn. */
