@@ -24,3 +24,19 @@ describe('G92: tokens off the map look like their map tokens', () => {
     expect(readFileSync('src/ui/entries.ts', 'utf8')).toContain('enemyToken(id, 11, true, true)');
   });
 });
+
+describe('G94: heroes in the hero frame, never a circle', () => {
+  it('draws every hero portrait of the painted set as the arch, simplified when small', async () => {
+    const { vi } = await import('vitest');
+    vi.resetModules();
+    const { heroPortrait } = await import('../src/ui/figures');
+    for (const size of [16, 26, 44]) {
+      const svg = heroPortrait('Tovak', '#3b86d4', size);
+      expect(svg, String(size)).toContain('portrait arch');
+      expect(svg, String(size)).not.toContain('<circle');
+      expect(svg, String(size)).toContain('#a-e-midjourney-hero-Tovak');
+    }
+    expect(heroPortrait('Tovak', '#3b86d4', 44)).toContain('#a-x-midjourney-hero-frame');
+    expect(heroPortrait('Tovak', '#3b86d4', 16)).not.toContain('hero-frame');
+  });
+});
