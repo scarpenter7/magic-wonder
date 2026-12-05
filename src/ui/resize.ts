@@ -19,13 +19,15 @@ const SIDE_MIN = 340;
 const MAP_MIN_W = 460;
 const MAP_MIN_H = 300;
 const HAND_MAX_SHARE = 0.5;
+/** The cards never grow past this many times their usual size, whatever was kept or dragged (Sam, 2026-12-05). */
+const HAND_MAX = 2.5;
 
 interface Sizes { side: number; hand: number }
 const sizes: Sizes = { side: SIDE_DEFAULT, hand: 1 };
 try {
   const kept = JSON.parse(localStorage.getItem(KEEP) ?? 'null');
   if (kept && typeof kept.side === 'number') sizes.side = kept.side;
-  if (kept && typeof kept.hand === 'number') sizes.hand = kept.hand;
+  if (kept && typeof kept.hand === 'number' && Number.isFinite(kept.hand)) sizes.hand = Math.min(HAND_MAX, Math.max(1, kept.hand));
 } catch { /* nothing kept */ }
 const save = (): void => { try { localStorage.setItem(KEEP, JSON.stringify(sizes)); } catch { /* not kept */ } };
 
@@ -45,6 +47,7 @@ export function applySizes(): void {
   if (typeof document === 'undefined') return;
   sizes.side = Math.round(Math.min(sideMax(), Math.max(SIDE_MIN, sizes.side)));
   document.body.style.setProperty('--side-w', `${Math.round(sizes.side * textScale())}px`);
+  sizes.hand = Math.min(HAND_MAX, Math.max(1, sizes.hand));
   document.body.style.setProperty('--hand-scale', String(sizes.hand));
   fitHand();
 }
@@ -121,7 +124,7 @@ if (typeof document !== 'undefined') {
     if (!grip) return;
     e.preventDefault();
     const hand = document.querySelector<HTMLElement>('.tray .hand, .tray .tabcards');
-    drag = { kind: grip.dataset.grip!, x: e.clientX, y: e.clientY, side: sizes.side, hand: sizes.hand, per: hand ? hand.getBoundingClientRect().height / sizes.hand : 200, moved: false };
+    drag = { kind: grip.dataset.grip!, x: e.clientX, y: e.clientY, side: sizes.side, hand: sizes.hand, per: Math.max(120, hand ? hand.getBoundingClientRect().height / sizes.hand : 200), moved: false };
     grip.setPointerCapture?.(e.pointerId);
     document.body.classList.add('resizing', `resizing-${drag.kind}`);
   });

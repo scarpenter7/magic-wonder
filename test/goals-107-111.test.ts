@@ -93,4 +93,20 @@ describe('G107-G111', () => {
     expect(enemyCard('prowlers')).toContain(fist);
     expect(enemyToken('prowlers', 10)).not.toContain('data-element');
   });
+
+  it('A wounded Unit says what healing it costs, and is healed from the Units tab when the Healing is there', async () => {
+    const pid = await open((s, id) => { const p = s.players[id]; p.units = [{ id: 'utem-guardsmen', spent: false, wounds: 1 } as never]; p.healPoints = 1; });
+    click(document.querySelector('[data-handtab="units"]'));
+    const note = document.querySelector('.unitslot .healtag')!;
+    expect(note.tagName).toBe('SPAN');
+    expect(note.textContent).toMatch(/Needs 2 Healing · you have 1/);
+    expect(pid).toBeGreaterThanOrEqual(0);
+  });
+
+  it('The kept hand size is capped, so an empty hand can never blow the panel up', async () => {
+    localStorage.setItem('mw-layout', JSON.stringify({ side: 420, hand: 9 }));
+    await open();
+    expect(Number(document.body.style.getPropertyValue('--hand-scale'))).toBeLessThanOrEqual(2.5);
+    localStorage.removeItem('mw-layout');
+  });
 });

@@ -106,7 +106,7 @@ export function actionHelp(a: Action | { type: 'undo' }, s: GameState, p: Player
     case 'wings':
       return { title: 'Wings of Night', lines: ['Stop one more enemy from attacking, for 1 Move more than the last one.'] };
     case 'healUnit':
-      return { title: 'Heal a Unit', lines: ['Spend Healing on this Unit: one point heals one of its Wounds.'] };
+      return { title: 'Heal a Unit', lines: ['Spend Healing on this Unit: healing one of its Wounds costs Healing equal to the Unit\'s level.'] };
     case 'harvest':
       return { title: 'Harvest', lines: ['Discard this card for a crystal of the mine\'s colour.'] };
     case 'undo':

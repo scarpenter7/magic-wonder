@@ -1544,9 +1544,16 @@ function tabView(s: GameState, who: Player, own: boolean, legal: Action[], tree:
   const barWhy = barred ? `Units cannot be used ${barred === 'monastery' ? 'while burning a monastery' : `in a ${barred}`}.` : '';
   const cards = who.units.map((u, i) => {
     const acts = own ? legal.filter((a) => a.type === 'useUnit' && a.unit === i) : [];
+    // A wounded Unit says what healing it costs: Healing equal to its level. A button when it can be paid now.
+    const lvl = UNIT[u.id].level;
+    const healAct = own ? legal.find((a) => a.type === 'healUnit' && a.unit === i) : undefined;
+    const healWhy = `Healing one Wound of a Unit costs Healing equal to its level: ${lvl} for ${UNIT[u.id].name}.${own && !healAct ? (s.combat ? ' Healing cannot be used during a fight.' : ` ${who.name} has ${who.healPoints} Healing.`) : ''}`;
+    const heal = u.wounds <= 0 ? '' : healAct
+      ? `<button class="healtag" data-act="${legal.indexOf(healAct)}" data-unitheal ${tip(`<b class="ttitle">Heal ${esc(UNIT[u.id].name)}</b>${line(kw(healWhy))}`)}>Heal · ${lvl} Healing</button>`
+      : `<span class="healtag" ${tip(`<b class="ttitle">Wounded</b>${line(kw(healWhy))}`)}>Needs ${lvl} Healing${own && who.healPoints > 0 && !s.combat ? ` · you have ${who.healPoints}` : ''}</span>`;
     const bar = barred && !u.bonded ? `<span class="unitbar" ${tip(`<b class="ttitle">Cannot be used here</b>${line(kw(barWhy))}`)}>${placeIcon(barred, 44) || iconSvg('dungeon', 44)}</span>` : '';
     const key = `unit-${who.id}-${i}-${u.id}`;
-    return `<div class="unitslot${acts.length ? ' usable' : ''}${bar ? ' barred' : ''}${tabOpen === `unit-${i}` ? ' sel' : ''}"${acts.length ? ` data-tabuse="unit-${i}" role="button" tabindex="0"` : ''}>${unitFace(u.id, { cls: 'card', unit: u, owner: { hero: who.hero, color }, terms: true, attrs: `data-key="${key}" data-state="${u.spent}-${u.wounds}" ${tip(unitFace(u.id, { cls: 'big', terms: true, unit: u, owner: { hero: who.hero, color } }) + unitNotes(u.id, u))}` })}${acts.length ? `<span class="usetag">Use${acts.every(fixedOf) ? LOCK : ''}</span>` : ''}${bar}</div>`;
+    return `<div class="unitslot${acts.length ? ' usable' : ''}${bar ? ' barred' : ''}${tabOpen === `unit-${i}` ? ' sel' : ''}"${acts.length ? ` data-tabuse="unit-${i}" role="button" tabindex="0"` : ''}>${unitFace(u.id, { cls: 'card', unit: u, owner: { hero: who.hero, color }, terms: true, attrs: `data-key="${key}" data-state="${u.spent}-${u.wounds}" ${tip(unitFace(u.id, { cls: 'big', terms: true, unit: u, owner: { hero: who.hero, color } }) + unitNotes(u.id, u))}` })}${acts.length ? `<span class="usetag">Use${acts.every(fixedOf) ? LOCK : ''}</span>` : ''}${bar}${heal}</div>`;
   }).join('');
   const open = own && tabOpen?.startsWith('unit-') ? legal.filter((a) => a.type === 'useUnit' && `unit-${a.unit}` === tabOpen) : [];
   const unitName = open.length ? UNIT[who.units[Number(tabOpen!.slice(5))]?.id]?.name ?? '' : '';
@@ -2556,6 +2563,7 @@ function draw(): void {
     render(replay ? null : 350);
   }));
   app().querySelectorAll<HTMLElement>('[data-tabhome]').forEach((el) => (el.onclick = () => { handTab = 'hand'; tabHero = null; tabOpen = null; render(replay ? null : 350); }));
+  app().querySelectorAll<HTMLElement>('[data-unitheal]').forEach((el) => (el.onclick = (e) => { e.stopPropagation(); act(legal[Number(el.dataset.act)]); }));
   app().querySelectorAll<HTMLElement>('[data-tabuse]').forEach((el) => (el.onclick = () => {
     const key = el.dataset.tabuse!;
     tabOpen = tabOpen === key ? null : key;

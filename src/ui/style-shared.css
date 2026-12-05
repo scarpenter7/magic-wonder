@@ -915,3 +915,13 @@ body.screens .combatscreen .cscontrols > .box { background: #140e09cc; }
 .unitslot > .unitbar { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 3; display: grid; place-items: center; width: 62px; height: 62px; border-radius: 50%;
   background: radial-gradient(#140d07ee 55%, #140d0700 72%); filter: drop-shadow(0 2px 4px #000); }
 .unitslot > .unitbar svg { width: 44px; height: 44px; }
+
+/* An empty hand keeps a hand's height (Sam, 2026-12-05): the panel does not collapse, and dragging its border or
+   fitting it to the screen measures a card's height, not a line of text. Its words stay at reading size. */
+.tray .hand { min-height: calc(var(--fh-card) + 20px); box-sizing: border-box; }
+.tray .hand > .dim:only-child { zoom: calc(1 / (var(--hand-scale, 1) * var(--hand-fit, 1))); align-self: center; padding-left: 8px; }
+
+/* Healing a wounded Unit (Sam, 2026-12-05): its cost shows on the Unit, as a button when it can be paid. */
+.unitslot > .healtag { position: absolute; left: 4px; right: 4px; bottom: 8px; z-index: 5; text-align: center; line-height: 1.25; padding: 3px 10px; border-radius: 10px; font: 700 12px system-ui; color: #fff; background: #7d1f1f; border: 1px solid #e8b9a8; box-shadow: 0 2px 6px #000a; }
+.unitslot > button.healtag { cursor: pointer; background: #2f7d3a; border-color: #cfe9b8; }
+.unitslot > button.healtag:hover { background: #3a9947; }
