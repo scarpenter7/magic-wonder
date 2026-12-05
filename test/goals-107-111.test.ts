@@ -122,4 +122,22 @@ describe('G107-G111', () => {
     document.querySelector('#map polygon')!.dispatchEvent(onMap);
     expect(onMap.defaultPrevented).toBe(true);
   });
+
+  it('G116: a Unit ability button says its whole cost: the mana it asks for, and that the Unit is wounded', async () => {
+    const { unitAbilityNote, decisionPath } = await import('../src/ui/choices');
+    const { UNIT, UNIT_ABILITIES, legalActions } = await import('../src/engine');
+    const g = new Game(createGame({ seed: 3, players: [{ name: 'Sam', hero: 'Goldyx', controller: 'human' }], totalRounds: 4 }));
+    while (g.state.phase === 'tactics') g.act(g.legal()[0]);
+    const s = structuredClone(g.state), p = s.players[0];
+    expect(unitAbilityNote(s, 'utem-swordsmen', 0)).toBe('');
+    expect(unitAbilityNote(s, 'utem-swordsmen', 1)).toBe('this Unit is wounded');
+    expect(unitAbilityNote(s, 'herbalists', 0)).toBe('pay green mana');
+    // Every ability with a mana cost or a self-wound says so.
+    for (const id of Object.keys(UNIT)) UNIT_ABILITIES[id].forEach((ab, i) => expect(!!unitAbilityNote(s, id, i)).toBe(!!(ab.mana || ab.black || ab.woundsSelf)));
+    // On the button itself.
+    p.units = [{ id: 'herbalists', spent: false, wounds: 0 } as never];
+    p.tokens.green = 1; p.hand = ['wound', ...p.hand];
+    const heal = legalActions(s).filter((a) => a.type === 'useUnit').map((a) => decisionPath(a, s)[1]);
+    expect(heal).toContain('Heal 2 (pay green mana)');
+  });
 });

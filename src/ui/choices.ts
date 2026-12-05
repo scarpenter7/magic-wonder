@@ -2,7 +2,7 @@
 // play the card, what to pay with, what to discard, what to gain) is offered one decision at a time, as a path
 // through a tree: every button is the answer to one question, never to two at once.
 
-import { CARDS, ENEMY, SKILL, UNIT, applyAction, currentPlayerId, type Action, type GameState, type Op, type Player } from '../engine';
+import { CARDS, ENEMY, SKILL, UNIT, applyAction, currentPlayerId, unitAbilitiesOf, type Action, type GameState, type Op, type Player } from '../engine';
 import { MODE, actionText, cap, esc, opText, payText } from './text';
 import { kw } from './glossary';
 
@@ -39,11 +39,25 @@ function steps(ops: Op[], s: GameState, p: Player): string[] {
  * A Unit or a Skill is asked what it should do before it is asked what that is paid with: Catapults offer "Siege
  * Attack 3", "Siege Fire Attack 5" and "Siege Ice Attack 5", and only then the ways to pay for the one chosen.
  */
-function ability(ops: Op[], s: GameState, p: Player): string[] {
+function ability(ops: Op[], s: GameState, p: Player, note = ''): string[] {
   let paid = 0;
   while (ops[paid]?.op === 'pay') paid++;
-  if (!paid) return steps(ops, s, p);
-  return [steps(ops.slice(paid), s, p).join(', ') || 'no effect', ...steps(ops.slice(0, paid), s, p)];
+  const tag = (words: string[]): string[] => (note && words.length ? [`${words[0]} (${note})`, ...words.slice(1)] : words);
+  if (!paid) return tag(steps(ops, s, p));
+  return [`${steps(ops.slice(paid), s, p).join(', ') || 'no effect'}${note ? ` (${note})` : ''}`, ...steps(ops.slice(0, paid), s, p)];
+}
+
+/** The words that mark an ability that wounds its own Unit; buttons carrying them are marked (G116). */
+export const SELF_WOUND = 'this Unit is wounded';
+
+/**
+ * G116: what using a Unit's ability costs beyond spending the Unit, said on the button itself: the mana it asks
+ * for, and that the Unit is wounded by it. '' when it costs nothing more.
+ */
+export function unitAbilityNote(s: GameState, unitId: string, index: number): string {
+  const def = unitAbilitiesOf(s, unitId)[index];
+  if (!def) return '';
+  return [def.mana ? `pay ${def.mana} mana` : '', def.black ? 'pay black mana' : '', def.woundsSelf ? SELF_WOUND : ''].filter(Boolean).join('; ');
 }
 
 /** The decisions that make up an action, from the first to the last. A simple action is a path of one. */
@@ -93,7 +107,16 @@ export function decisionPath(a: Action, s: GameState): string[] {
         const ops = steps(a.ops, s, rest);
         return [MODE[a.mode], ...(ops.length ? ops : ['no effect'])];
       }
-      case 'useUnit': return [UNIT[p.units[a.unit].id].name, ...ability(a.ops, s, p)];
+      case 'useUnit': {
+        // G116: the button says what the ability costs. Mana the effect itself asks for (Altem Mages' 7 and 9) is
+        // read off what is paid.
+        let note = unitAbilityNote(s, p.units[a.unit].id, a.ability);
+        if (!note.includes('pay ')) {
+          const paid = a.ops.filter((o): o is Extract<Op, { op: 'pay' }> => o.op === 'pay').map((o) => ('as' in o.payment ? o.payment.as : 'color' in o.payment ? o.payment.color : 'black'));
+          if (paid.length) note = [`pay ${[...new Set(paid)].join(' and ')} mana`, note].filter(Boolean).join('; ');
+        }
+        return [UNIT[p.units[a.unit].id].name, ...ability(a.ops, s, p, note)];
+      }
       case 'useSkill': return [SKILL[a.skill].name, ...ability(a.ops, s, p)];
       case 'recruit': return a.disband === undefined ? whole() : [`Recruit ${UNIT[s.offers.units[a.index]].name} (${UNIT[s.offers.units[a.index]].cost})`, `disbanding ${UNIT[p.units[a.disband].id].name}`];
       case 'buy': return a.item === 'spell' ? [`Buy ${CARDS[s.offers.spells[a.index!]].name} (7 Influence)`, `pay ${payText(a.payment!, s)}`] : whole();
@@ -221,7 +244,7 @@ export function treeView(given: Leaf[], picks: string[], heading: string, first 
   // A decision with only one answer is taken for the player and shown as part of the way so far.
   while (leaves.length > 1 && leaves.every((l) => l.path.length > depth + 1 && l.path[depth] === leaves[0].path[depth])) trail.push(leaves[0].path[depth++]);
   const longest = Math.max(...leaves.map((l) => l.path.length));
-  const button = (l: Leaf, text: string) => `<button data-act="${l.index}" data-terms${l.a.type === 'endTurn' || l.a.type === 'finishTurn' ? ' class="primary"' : ''}>${kw(text)}${l.fixed ? LOCK : ''}</button>`;
+  const button = (l: Leaf, text: string) => `<button data-act="${l.index}" data-terms${l.a.type === 'endTurn' || l.a.type === 'finishTurn' ? ' class="primary"' : text.includes(SELF_WOUND) ? ' class="selfwound"' : ''}>${kw(text)}${l.fixed ? LOCK : ''}</button>`;
   // An answer that leaves nothing more to decide, with what it brings: "Green token → green crystal" under a
   // question, "take a Wound, Attack 9" where the answer is the first part of one effect.
   // A payment that follows with no choice in it is put in brackets: "Blue crystal (pay blue Source die)".
@@ -262,7 +285,7 @@ export function treeView(given: Leaf[], picks: string[], heading: string, first 
         buttons += leafButton(group[0], depth === 0 ? group[0].text : settled(short(label), group[0], depth, !!ask));
       } else {
         targets.push([...trail, label]);
-        buttons += `<button class="branch" data-pick="${first + targets.length - 1}" data-terms title="${group.length} ways">${kw(short(label))}${group.every((l) => l.fixed) ? LOCK : ''} <span class="more">▸</span></button>`;
+        buttons += `<button class="branch${label.includes(SELF_WOUND) ? ' selfwound' : ''}" data-pick="${first + targets.length - 1}" data-terms title="${group.length} ways">${kw(short(label))}${group.every((l) => l.fixed) ? LOCK : ''} <span class="more">▸</span></button>`;
       }
     }
   }

@@ -928,3 +928,7 @@ body.screens .combatscreen .cscontrols > .box { background: #140e09cc; }
 
 /* G115: scrolling inside the combat screen stays inside it. */
 .mapwrap > .combatscreen, .mapwrap > .combatscreen * { overscroll-behavior: contain; }
+
+/* G116: a Unit ability that wounds its own Unit is marked plainly on its button: a drop of blood before the words. */
+button.selfwound { border-color: #c4553f; }
+button.selfwound::before { content: ''; display: inline-block; width: .62em; height: .62em; margin-right: .4em; vertical-align: -.02em; background: #d8402f; border: 1px solid #fff9; border-radius: 0 60% 60% 60%; transform: rotate(45deg); }
