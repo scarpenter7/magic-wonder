@@ -2246,7 +2246,7 @@ function draw(): void {
     : mine && !human ? esc(online!.status())
     : !human ? (control(pid) === 'ai' || !online ? `${esc(p.name)} is thinking…` : online.info.seats[pid].kind === 'remote' && online.info.seats[pid].who === null ? `${esc(p.name)}'s seat is open — waiting for a player` : `Waiting for ${esc(p.name)}`)
     : s.mindRead ? (s.mindRead.queue.length ? `${esc(s.players[s.mindRead.by].name)} cast ${s.mindRead.steal ? 'Mind Steal' : 'Mind Read'}: give up a ${s.mindRead.color} card` : 'Mind Steal: keep one of the cards given up?')
-    : s.endOfTurn ? (s.endOfTurn.confirm || !p.pending.length ? 'End of turn: all chosen. Undo to change your mind, or end the turn' : `End of turn: choose your ${p.pending[0].kind === 'levelUp' ? 'level-up' : p.pending[0].kind}`)
+    : s.endOfTurn ? (s.endOfTurn.confirm || !p.pending.length ? (plain.some((a) => a.type === 'tidy') ? 'End of turn: before you draw, discard any cards you do not want, or end the turn to keep them' : 'End of turn: all chosen. Undo to change your mind, or end the turn') : `End of turn: choose your ${p.pending[0].kind === 'levelUp' ? 'level-up' : p.pending[0].kind}`)
     : s.phase === 'tactics' ? 'Choose a tactic'
     : p.pendingCrystals > 0 && legal.some((a) => a.type === 'chooseCrystal') ? (p.crystalRolls?.rolls.includes('gold') ? 'Gold rolled: choose the colour of your crystal' : 'Choose the colour of your crystal')
     : `${esc(p.name)}'s turn${tactic ? ` — ${tactic}` : ''}`;

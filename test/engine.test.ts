@@ -4,6 +4,13 @@ import {
   type Action, type GameState,
 } from '../src/engine';
 
+/** End the turn and draw: past the end-of-turn step where cards may be discarded before drawing, if nothing is left to choose. */
+function endTurn(s: GameState): GameState {
+  let t = applyAction(s, { type: 'endTurn' }).state;
+  while (t.endOfTurn?.confirm) t = applyAction(t, { type: 'finishTurn' }).state;
+  return t;
+}
+
 const twoPlayers = (seed = 7, revealedTiles = 2): GameState =>
   createGame({
     seed,
@@ -95,7 +102,7 @@ function toTurnOf(s: GameState, id: number): GameState {
   }
   while (currentPlayerId(s) !== id) {
     s = applyAction(s, find(s, (a) => a.type === 'rest')).state;
-    s = applyAction(s, { type: 'endTurn' }).state;
+    s = endTurn(s);
   }
   return s;
 }
@@ -123,11 +130,11 @@ describe('tactic effects', () => {
     s.players[id].diceUsed = 1; // usual die already spent
     const stolen = (a: Action) => a.type === 'playCard' && a.ops.some((o) => o.op === 'pay' && o.payment.from === 'stolen');
     // Unused, it survives the end of a turn.
-    let kept = applyAction(applyAction(s, find(s, (a) => a.type === 'rest')).state, { type: 'endTurn' }).state;
+    let kept = endTurn(applyAction(s, find(s, (a) => a.type === 'rest')).state);
     expect(kept.players[id].stolenDie).toBe(die);
     s = applyAction(s, find(s, stolen)).state;
     expect(legalActions(s).some(stolen)).toBe(false);
-    s = applyAction(s, { type: 'endTurn' }).state;
+    s = endTurn(s);
     expect(s.players[id].stolenDie).toBeNull();
     expect(s.source[die].takenBy).toBeNull();
   });
@@ -137,11 +144,11 @@ describe('tactic effects', () => {
     s = toTurnOf(s, id);
     s = applyAction(s, { type: 'rightMoment' }).state;
     s = applyAction(s, find(s, (a) => a.type === 'rest')).state;
-    s = applyAction(s, { type: 'endTurn' }).state;
+    s = endTurn(s);
     expect(currentPlayerId(s)).toBe(id);
     expect(legalActions(s)).not.toContainEqual({ type: 'rightMoment' });
     s = applyAction(s, find(s, (a) => a.type === 'rest')).state;
-    s = applyAction(s, { type: 'endTurn' }).state;
+    s = endTurn(s);
     expect(currentPlayerId(s)).not.toBe(id);
   });
 
@@ -163,7 +170,7 @@ describe('tactic effects', () => {
     expect([s.players[id].tacticStore.length, s.players[id].deck.length]).toEqual([1, 10]);
     expect((viewFor(s, id).players[id] as any).tacticStore).toBeUndefined();
     s = applyAction(s, find(s, (a) => a.type === 'rest')).state;
-    s = toTurnOf(applyAction(s, { type: 'endTurn' }).state, id);
+    s = toTurnOf(endTurn(s), id);
     const hand = s.players[id].hand.length;
     s = applyAction(s, { type: 'sparingPower', choice: 'take' }).state;
     expect(s.players[id].hand.length).toBe(hand + 1);
@@ -258,7 +265,7 @@ describe('cards and mana', () => {
     let t = applyAction(s, find(s, (a) => a.type === 'playCard' && a.mode === 'strong' && a.ops.some((o) => o.op === 'crystal' && o.color === 'red'))).state;
     t = applyAction(t, find(t, (a) => a.type === 'playCard' && a.mode === 'basic' && a.ops.some((o) => o.op === 'token' && o.color === 'white'))).state;
     expect(t.players[p.id].tokens.white).toBe(1);
-    t = applyAction(t, { type: 'endTurn' }).state;
+    t = endTurn(t);
     expect(t.players[p.id].crystals.red).toBe(1);
     expect(t.players[p.id].tokens.white).toBe(0);
     expect(t.players[p.id].hand.length).toBe(5);
@@ -507,7 +514,7 @@ describe('combat', () => {
     Object.assign(s.players[id], { fame: 8, hand: ['wound', 'wound'] });
     expect(legalActions(s)).toEqual([{ type: 'slowRecovery' }]);
     s = applyAction(s, { type: 'slowRecovery' }).state;
-    s = applyAction(s, { type: 'endTurn' }).state;
+    s = endTurn(s);
     // Reaching level 2 on the way brings a Skill and an Advanced Action to choose.
     expect(currentPlayerId(s)).toBe(id);
     const offered = s.offers.advanced[1];
@@ -575,7 +582,7 @@ describe('sites', () => {
     expect(s.players[id].fame).toBe(4);
     // Ending the turn on an owned keep raises the hand limit by one per keep.
     s.players[id].hand = [];
-    s = applyAction(s, { type: 'endTurn' }).state;
+    s = endTurn(s);
     while (s.endOfTurn) s = applyAction(s, legalActions(s)[0]).state; // the level-up from 4 Fame
     expect(s.players[id].hand.length).toBe(6);
   });
@@ -672,12 +679,12 @@ describe('sites', () => {
   it('a glade removes a Wound and a mine gives its crystal at end of turn', () => {
     let { s, id } = atSite({ site: 'glade' }, true);
     Object.assign(s.players[id], { hand: ['wound', 'march'], cardsUsed: 1 });
-    s = applyAction(s, { type: 'endTurn' }).state;
+    s = endTurn(s);
     expect(s.players[id].hand.includes('wound')).toBe(false);
 
     const m = atSite({ site: 'mine', color: 'green' }, true);
     m.s.players[m.id].cardsUsed = 1;
-    expect(applyAction(m.s, { type: 'endTurn' }).state.players[m.id].crystals.green).toBe(1);
+    expect(endTurn(m.s).players[m.id].crystals.green).toBe(1);
   });
 });
 
@@ -731,10 +738,10 @@ describe('hero cards', () => {
     Object.assign(s.players[id], { hand: ['noble-manners', 'promise', 'wound'] });
     s = play(s, card(0, 'basic'));
     s = play(s, card(0, 'basic'));
-    const idle = applyAction(s, { type: 'endTurn' }).state;
+    const idle = endTurn(s);
     expect(idle.players[id].fame).toBe(0);
     s = applyAction(s, { type: 'buyHealing' }).state;
-    s = applyAction(s, { type: 'endTurn' }).state;
+    s = endTurn(s);
     expect(s.players[id].fame).toBe(1);
   });
 });
@@ -893,7 +900,7 @@ describe('more sites', () => {
     const other = 1 - first;
     s.hexes['1,0'].site = 'glade';
     Object.assign(s.players[other], { q: 1, r: 0 });
-    s = applyAction(applyAction(s, find(s, (a) => a.type === 'rest')).state, { type: 'endTurn' }).state;
+    s = endTurn(applyAction(s, find(s, (a) => a.type === 'rest')).state);
     expect(s.players[other].goldTokens).toBe(1);
     s.players[other].hand = ['march'];
     s.source.forEach((d) => (d.color = 'black'));
@@ -1053,7 +1060,7 @@ describe('skills and gained cards', () => {
     s = applyAction(s, find(s, (a) => a.type === 'useSkill' && a.skill === 'goldyx-white-crystal-craft')).state;
     expect([s.players[id].crystals.blue, s.players[id].tokens.white]).toEqual([1, 1]);
     expect(legalActions(s).some((a) => a.type === 'useSkill')).toBe(false);
-    s = toTurnOf(applyAction(applyAction(s, find(s, (a) => a.type === 'rest')).state, { type: 'endTurn' }).state, id);
+    s = toTurnOf(endTurn(applyAction(s, find(s, (a) => a.type === 'rest')).state), id);
     expect(legalActions(s).filter((a) => a.type === 'useSkill').map((a: any) => a.skill)).toEqual(['tovak-double-time']);
   });
 
@@ -1088,7 +1095,7 @@ describe('skills and gained cards', () => {
     const id = currentPlayerId(s)!;
     Object.assign(s.players[id], { rewards: ['artifact'], cardsUsed: 1 });
     const top = s.decks.artifacts.slice(-2).reverse();
-    s = applyAction(s, { type: 'endTurn' }).state;
+    s = endTurn(s);
     expect(s.players[id].pending[0]).toEqual({ kind: 'artifact', options: top });
     const claimed = applyAction(s, { type: 'claim', index: 1 });
     expect(claimed.irreversible).toBe(false);
@@ -1113,7 +1120,9 @@ describe('skills and gained cards', () => {
     expect(g.state.offers.spells).toEqual(spells.slice(1));
     expect(g.canUndo()).toBe(true);
     g.act(g.legal().find((a) => a.type === 'claim' && !!a.skill)!);
-    expect(g.legal()).toEqual([{ type: 'finishTurn' }]);
+    // All chosen: what is left is to discard cards before drawing, if wanted, and finish.
+    expect(g.legal().at(-1)).toEqual({ type: 'finishTurn' });
+    expect(g.legal().slice(0, -1).every((a) => a.type === 'tidy')).toBe(true);
     expect(g.canUndo()).toBe(true);
     g.undo();
     g.undo();
