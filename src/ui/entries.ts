@@ -3,7 +3,7 @@ import {
   ADVANCED_ACTIONS, ARTIFACTS, CARDS, CITY_GARRISON, ENEMIES, HERO_CARDS, HEROES, RUIN_TOKENS, SKILLS, SKILL_EFFECTS, SPELLS, TACTICS,
   TERRAIN_COST, UNITS, UNIT_ABILITIES, type CardDef, type Effect, type EnemyDef, type EnemyGroup, type Site, type Terrain,
 } from '../engine';
-import { crystalSvg, enemyToken, hexArt, inlineSvg, placeIcon, siteArt } from './art';
+import { crystalSvg, enemyToken, hexArt, placeIcon, siteArt } from './art';
 import { cardArt, unitArt } from './cardart';
 import { cardFace, traitRow, unitFace } from './cards';
 import { heroPortrait } from './figures';
@@ -111,7 +111,8 @@ const cardStatus = (id: string): Status => (!CARDS[id] ? 'out' : hasUnbuilt(CARD
 const svgBox = (inner: string, size: number, box: number): string =>
   `<svg class="art" width="${size}" height="${size}" viewBox="${-box / 2} ${-box / 2} ${box} ${box}">${inner}</svg>`;
 const wide = (svg: string): string => `<span class="enc-wide">${svg}</span>`;
-const tokenPic = (id: string, size: number): string => inlineSvg(enemyToken(id, 11, true, true), size);
+// Drawn as on the map (G92): round, glowing past its box, with its badges; nothing behind it.
+const tokenPic = (id: string, size: number): string => `<svg class="art tokpic" width="${size}" height="${size}" viewBox="-12 -12 24 24">${enemyToken(id, 11, true, true)}</svg>`;
 const sitePic = (site: Site, size: number, color?: string): string => svgBox(siteArt(site, color ?? (site === 'mine' ? 'blue' : site === 'city' ? 'white' : undefined)), size, 70);
 // With its standing peak, as on the map: a mountain is told by its peak, not its rocky ground (Sam, 2026-12-04).
 const terrainPic = (t: Terrain, size: number): string => svgBox(hexArt(t) + growthArt(t, 0, 0), size, 78);

@@ -183,8 +183,11 @@ export function blackPayments(state: GameState, p: Player): Payment[] {
 
 /** Reward rolls of a mana die: a basic colour is a crystal, gold a free choice, black 1 Fame. */
 export function rollCrystals(state: GameState, p: Player, rolls: number, rng: Rng): void {
+  // What the dice showed is kept, so the screen can say what each gave (G104); `seq` tells one set of rolls from the next.
+  p.crystalRolls = { seq: (p.crystalRolls?.seq ?? 0) + 1, rolls: [] };
   for (let k = 0; k < rolls; k++) {
     const roll = rng.pick(DIE_FACES);
+    p.crystalRolls.rolls.push(roll);
     if (roll === 'gold') p.pendingCrystals++;
     else if (roll === 'black') p.fame++;
     else applyOps(state, p, [{ op: 'crystal', color: roll }]);

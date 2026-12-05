@@ -66,9 +66,15 @@ export function tip(html: string): string {
 const ANCHOR = '[data-kw], [data-tip]';
 
 /** What to show for an element that carries a tip, or null. */
+/** A hero's help, for a portrait with nothing fuller round it (G96): set by the game, which knows the heroes' cards. */
+let heroHelp: (hero: string) => string | null = () => null;
+export function setHeroHelp(fn: (hero: string) => string | null): void { heroHelp = fn; }
+
 function contentFor(anchor: Element): string | null {
   const key = anchor.getAttribute('data-kw');
   if (key && GLOSSARY[key]) return `<div class="tipbox term"><b>${GLOSSARY[key].name}</b>${kw(GLOSSARY[key].text, key)}${key === 'reputation' ? reputationTrack() : ''}</div>`;
+  const hero = anchor.getAttribute('data-herotip');
+  if (hero !== null && !anchor.matches(ANCHOR)) { const html = heroHelp(hero); return html ? `<div class="tipmain">${html}</div>` : null; }
   const id = anchor.getAttribute('data-tip');
   if (id !== null) {
     const html = registry.get(id);
@@ -300,7 +306,8 @@ function anchorAt(target: Element | null): { k: number; anchor: Element | null }
   let k = -1;
   for (let i = stack.length - 1; i >= 0; i--) if (target && stack[i].box.contains(target)) { k = i; break; }
   const within = k >= 0 ? stack[k].box : null;
-  let anchor = target?.closest(ANCHOR) ?? null;
+  // A hero's portrait explains itself (G96), unless something round it already has a fuller help.
+  let anchor = target?.closest(ANCHOR) ?? target?.closest('[data-herotip]') ?? null;
   if (anchor && (within ? !within.contains(anchor) : anchor.closest('.tiplayer'))) anchor = null;
   if (anchor && !contentFor(anchor)) anchor = null;
   // A readable card that would only be magnified has no tip of its own.

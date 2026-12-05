@@ -116,7 +116,7 @@ export const TUTORIAL: TutorialStep[] = [
   },
   {
     title: 'Combat', spot: '.combat',
-    text: 'A fight has four phases, listed at the top of the Combat box. First you may shoot with Ranged or Siege Attacks. Then the enemy strikes, and you Block it or take the damage as Wounds. Last, you strike back with Attack.',
+    text: 'A fight opens on the combat screen, over the map. It has four phases, listed across its top. First you may shoot with Ranged or Siege Attacks. Then the enemy strikes, and you Block it or take the damage as Wounds. Last, you strike back with Attack.',
   },
   {
     title: 'Ranged phase', button: 'End ranged phase', want: (a) => a.type === 'endPhase',
@@ -128,7 +128,7 @@ export const TUTORIAL: TutorialStep[] = [
   },
   {
     title: 'Block', button: 'Defend', want: (a) => a.type === 'block',
-    text: 'You have Block 5 against an attack of 4. In the Prowlers\' row of the Combat box, click Defend. (Beside it, "Take 4 damage" would accept the attack instead; in a game of your own it then asks who takes the damage, your hero or a Unit.)',
+    text: 'You have Block 5 against an attack of 4. In the Prowlers\' row of the combat screen\'s table, click Defend. (Beside it, "Take 4 damage" would accept the attack instead; in a game of your own it then asks who takes the damage, your hero or a Unit.)',
   },
   {
     title: 'No Wounds', button: 'End block phase', want: (a) => a.type === 'endPhase',

@@ -3,7 +3,7 @@ import { CARDS, ENEMY, SKILL, UNIT, UNITS, UNIT_ABILITIES, type PlayerUnit } fro
 import { crystalSvg, effectIcon, enemyToken, iconSvg, inlineSvg, shieldMark } from './art';
 import { cardArt, unitArt } from './cardart';
 import { bandSvg, extraOf, pictureSvg, skillPicture, wholeOf, wholeSvg } from './painted';
-import { GROUP_INFO, kw } from './glossary';
+import { GLOSSARY, GROUP_INFO, kw } from './glossary';
 import { tip } from './tooltip';
 import { artSet } from './theme';
 import { bannerText, cap, effectText, esc } from './text';
@@ -133,33 +133,55 @@ const TRAIT_TERM: Record<string, string> = { walls: 'fortified', 'resist-physica
  * An enemy's traits as a row of icons, each with its name and its help on pointing (G81): its attack's kind, its
  * abilities and its resistances. Where the set paints no icon for a trait, the trait is its word alone.
  */
-export function traitRow(o: { attack?: string | null; abilities: string[]; resists: string[] }, size = 20): string {
+/** An enemy's traits, each with its help word and its icon and name as a little picture with words. */
+type Traits = { attack?: string | null; abilities: string[]; resists: string[]; site?: string };
+/** The words for a site's fortification (G105): by which place, and whether it doubles the enemy's own. */
+const SITE_WORD: Record<string, string> = { keep: 'keep', mageTower: 'mage tower', city: 'city' };
+function traitItems(o: Traits, size: number): { term: string; html: string; painted: boolean; rule?: string }[] {
+  // Defending a fortified site is fortified by its walls; fortified itself too, it is doubly fortified (G105).
+  const walls = o.abilities.includes('walls');
+  const twice = walls && o.abilities.includes('fortified');
   const keys = [
     ...(o.attack ? [`attack-${o.attack}`] : []),
-    ...o.abilities,
+    ...o.abilities.filter((a) => !(twice && a === 'walls')),
     ...o.resists.map((r) => `resist-${r}`),
   ];
-  const label = (k: string) => k.startsWith('resist-') ? `Resists ${cap(k.slice(7))}` : k.startsWith('attack-') ? (k === 'attack-physical' ? 'Physical attack' : `${ELEMENT_NAME[k.slice(7) as keyof typeof ELEMENT_NAME].trim()} attack`) : k === 'walls' ? 'Fortified (site)' : k === 'summon' ? 'Summons' : cap(k);
-  const items = keys.map((k) => {
+  const label = (k: string) => k.startsWith('resist-') ? `Resists ${cap(k.slice(7))}` : k.startsWith('attack-') ? (k === 'attack-physical' ? 'Physical attack' : `${ELEMENT_NAME[k.slice(7) as keyof typeof ELEMENT_NAME].trim()} attack`) : k === 'walls' ? `Fortified (by the ${SITE_WORD[o.site ?? ''] ?? 'site'})` : k === 'fortified' && twice ? 'Doubly fortified' : k === 'summon' ? 'Summons' : cap(k);
+  return keys.map((k) => {
     const name = TRAIT_ICON[k];
     const painted = name && extraOf(`icon-${name}`);
-    return `<span class="trait${painted ? '' : ' plain'}" data-kw="${TRAIT_TERM[k] ?? k}">${painted ? iconSvg(name, size) : ''}<span>${esc(label(k))}</span></span>`;
-  }).join('');
+    const rule = k === 'walls' ? 'Only Siege attacks hit it in the Ranged & Siege phase.' : k === 'fortified' && twice ? `Fortified itself and behind the ${SITE_WORD[o.site ?? ''] ?? 'site'}'s walls: it cannot be attacked in the Ranged & Siege phase at all.` : undefined;
+    return { term: TRAIT_TERM[k] ?? k, html: `${painted ? iconSvg(name, size) : ''}<span>${esc(label(k))}</span>`, painted: !!painted, rule };
+  });
+}
+export function traitRow(o: Traits, size = 20): string {
+  const items = traitItems(o, size).map((x) => `<span class="trait${x.painted ? '' : ' plain'}" data-kw="${x.term}">${x.html}</span>`).join('');
   return items ? `<div class="traitrow">${items}</div>` : '';
 }
 
+/**
+ * An enemy's traits, one a line, each with its icon, its name and its rule spelled out (G101: readable at a glance on
+ * the combat screen, with no pointing needed).
+ */
+export function traitList(o: Traits, size = 22): string {
+  const items = traitItems(o, size).map((x) => `<div class="traititem" data-kw="${x.term}"><span class="traitname">${x.html}</span>${x.rule ? `<small>${kw(x.rule)}</small>` : GLOSSARY[x.term] ? `<small>${kw(GLOSSARY[x.term].text)}</small>` : ''}</div>`);
+  return items.length ? `<div class="traitlist">${items.join('')}</div>` : '';
+}
+
 /** Everything about one enemy token, for tooltips. A live combat enemy shows its current numbers. */
-export function enemyCard(id: string, live?: { armor: number; attack: { value: number; element: keyof typeof ELEMENT_NAME } | null; abilities: string[]; resists: string[] }): string {
+/** An enemy's help. `site`: the fortified place it defends (G105), whose walls fortify it. */
+export function enemyCard(id: string, live?: { armor: number; attack: { value: number; element: keyof typeof ELEMENT_NAME } | null; abilities: string[]; resists: string[] }, site?: string): string {
   const def = ENEMY[id];
   const attack = live ? live.attack : def.attack;
-  const abilities = live ? live.abilities : def.abilities;
+  const own = live ? live.abilities : def.abilities;
+  const abilities = site && SITE_WORD[site] && !own.includes('walls') ? [...own, 'walls'] : own;
   const resists = live ? live.resists : def.resistances;
   const stat = (icon: string, label: string, value: string) => `<span class="stat">${iconSvg(icon, 15)}<b>${value}</b> ${label}</span>`;
   // A set with the enemy's whole picture shows it across the head of the panel, and the token is not needed.
   const whole = wholeOf(id);
-  return `<div class="ecard">${whole ? wholeSvg(whole, 'enemyscene') : ''}<div class="ehead">${whole ? '' : `<svg class="art" width="54" height="54" viewBox="-11 -11 22 22">${enemyToken(id, 10, true, false)}</svg>`}<div><b class="ttitle">${esc(def.name)}</b><div class="tsub">${kw(GROUP_INFO[def.group])}</div></div></div>
+  return `<div class="ecard">${whole ? wholeSvg(whole, 'enemyscene') : ''}<div class="ehead">${whole ? '' : `<svg class="art tokpic" width="54" height="54" viewBox="-11 -11 22 22">${enemyToken(id, 10, true, true)}</svg>`}<div><b class="ttitle">${esc(def.name)}</b><div class="tsub">${kw(GROUP_INFO[def.group])}</div></div></div>
     <div class="stats">${stat('attack', 'Attack', attack ? `${ELEMENT_NAME[attack.element]}${attack.value}` : 'Summons')}${stat('armor', 'Armor', String(live ? live.armor : def.armor))}${stat('fame', 'Fame', String(def.fame))}</div>
-    ${artSet() ? traitRow({ attack: attack?.element ?? null, abilities, resists }) : `${abilities.length ? `<div class="tline">Abilities: ${abilities.map((a) => kw(cap(a))).join(', ')}</div>` : ''}
+    ${artSet() ? traitRow({ attack: attack?.element ?? null, abilities, resists, site }) : `${abilities.length ? `<div class="tline">Abilities: ${abilities.map((a) => (a === 'walls' ? kw(`Fortified by the ${SITE_WORD[site ?? ''] ?? 'site'}`) : kw(cap(a)))).join(', ')}</div>` : ''}
     ${resists.length ? `<div class="tline">${kw('Resists')}: ${resists.map((r) => esc(cap(r === 'physical' ? 'physical' : r))).join(', ')}</div>` : ''}`}</div>`;
 }
 

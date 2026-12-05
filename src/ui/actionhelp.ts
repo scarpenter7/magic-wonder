@@ -81,7 +81,7 @@ export function actionHelp(a: Action | { type: 'undo' }, s: GameState, p: Player
     case 'buy':
       return { title: a.item === 'spell' ? 'Buy a Spell' : a.item === 'artifact' ? 'Buy an Artifact' : 'Buy an Advanced Action', lines: [a.item === 'spell' ? 'Pay 7 Influence and one mana of the Spell\'s colour; the Spell goes to your discard pile.' : a.item === 'artifact' ? 'Pay 12 Influence; the Artifact goes to your discard pile.' : 'Pay 6 Influence; the card goes to your discard pile.', 'Dealing with the locals is your action for this turn.'] };
     case 'plunder':
-      return { title: 'Plunder', lines: ['Burn the village\'s goods: draw 2 cards now.', 'Costs 1 Reputation. Only at the start of a turn, before anything else.'] };
+      return { title: 'Plunder', lines: [`Burn the village's goods and take what you can carry: ${p.deck.length >= 2 ? 'draw 2 cards now' : p.deck.length === 1 ? 'draw 1 card now, the only one left in your draw pile' : 'nothing to draw, as your draw pile is empty'}.`, 'Costs 1 Reputation. Only at the start of a turn, before anything else, and once a turn.'] };
     case 'burnMonastery':
       return { title: 'Burn the monastery', lines: ['Fight a violet enemy here. Beaten, the monastery is burned and you gain an Artifact.', 'Costs 3 Reputation, and nobody can recruit or buy here again.', 'Starts a fight: your action for this turn.'] };
     case 'endPhase':

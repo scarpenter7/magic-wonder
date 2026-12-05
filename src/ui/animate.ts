@@ -148,7 +148,7 @@ function phantom(enemyId: string, x: number, y: number, size: number, ms: number
       { transform: 'translate(-50%, -50%) scale(1)', opacity: 1, offset: 0.8 }, { transform: 'translate(-50%, -50%) scale(.6)', opacity: 0 }]
     : [{ transform: 'translate(-50%, -50%) scale(.6)', opacity: 0 }, { transform: 'translate(-50%, -50%) scale(1)', opacity: 1, offset: 0.2 },
       { transform: 'translate(-50%, -50%) scale(1)', opacity: 1, offset: 0.75 }, { transform: 'translate(-50%, -50%) scale(.7)', opacity: 0 }];
-  spawn(`<svg width="${size}" height="${size}" viewBox="-11 -11 22 22">${enemyToken(enemyId, 10, true, false)}</svg>`, 'phantom', x, y, frames, ms);
+  spawn(`<svg class="tokpic" width="${size}" height="${size}" viewBox="-11 -11 22 22">${enemyToken(enemyId, 10, true, false)}</svg>`, 'phantom', x, y, frames, ms);
 }
 
 interface Blow { ms: number; hit: number; /** Tokens already shattered by the blow. */ fell?: Set<string> }
