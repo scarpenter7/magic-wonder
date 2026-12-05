@@ -191,7 +191,7 @@ button.skillpick .portrait { flex: none; margin-top: 2px; }
 .rewardpick { position: relative; cursor: pointer; border-radius: 9px; transition: transform .1s; }
 .rewardpick:hover { transform: translateY(-3px); }
 .rewardpick:hover .face { box-shadow: 0 0 0 2px var(--accent), 0 6px 14px #000c; }
-.rewardpick .face { width: 112px; }
+.rewardpick .face { zoom: .8; }
 .rewardpick > .lock { position: absolute; top: 4px; right: 4px; }
 
 /* ---------------------------------------------------------------- how to win: the guide and the score so far */
@@ -273,8 +273,8 @@ body.still .rewardpop, body.still .rewardpanel { animation: none; }
 .rewardpop .skillpick small { font-size: 12.5px; }
 .rewardpop .skillface svg.skillart { width: 120px; height: 120px; }
 .rewardpop .rewardcards { gap: 16px; justify-content: center; }
-.rewardpop .rewardpick .face { width: 190px; font-size: 1.35em; }
-.rewardpop .rewardpick .face.ucard, .rewardpop .rewardpick .ucard { width: 190px; }
+/* G107: a card to pick keeps a card's proportions: it is the card itself, scaled up whole, never widened and squashed. */
+.rewardpop .rewardpick .face, .rewardpop .rewardpick .face.ucard, .rewardpop .rewardpick .ucard { zoom: 1.36; }
 .rewardpop .crumbs { font-size: 14px; }
 /* While it is put away, the turn box says why the game waits, and a button in the corner brings it back. */
 .rewardnote { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
@@ -286,7 +286,7 @@ body.rewardopen .coach { position: fixed; z-index: 43; left: 50%; top: 10px; tra
 @media (max-width: 700px) {
   .rewardpop { padding: 0; }
   .rewardpanel { border-radius: 0; height: 100%; }
-  .rewardpop .rewardpick .face { width: 140px; }
+  .rewardpop .rewardpick .face, .rewardpop .rewardpick .ucard { zoom: 1; }
 }
 
 /* ---- G10: the map, the hand and the side column can be resized by dragging the borders between them (resize.ts) */

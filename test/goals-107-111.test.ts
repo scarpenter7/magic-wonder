@@ -34,4 +34,12 @@ describe('G107-G111', () => {
     const after = polys();
     expect(after[after.length - 1].classList.contains('sel')).toBe(true);
   });
+
+  it('G107: cards to pick are the card itself scaled whole, never widened and squashed', async () => {
+    const { readFileSync } = await import('node:fs');
+    const css = readFileSync('src/ui/style-shared.css', 'utf8');
+    expect(css).toContain('.rewardpop .rewardpick .face, .rewardpop .rewardpick .face.ucard, .rewardpop .rewardpick .ucard { zoom: 1.36; }');
+    expect(css).toContain('.rewardpick .face { zoom: .8; }');
+    expect(css).not.toMatch(/\.rewardpick \.face \{ width:/);
+  });
 });
