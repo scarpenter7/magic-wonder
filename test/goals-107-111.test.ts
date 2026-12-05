@@ -78,4 +78,19 @@ describe('G107-G111', () => {
     p.goldAnytime = true;
     expect(manaOff(s, p, 'gold')).toBe('');
   });
+
+  it('G114: an elemental Attack shows its element, never the fist; tokens use the painted element rings', async () => {
+    await open();
+    const { enemyToken, attackIcon } = await import('../src/ui/art');
+    const { artSet } = await import('../src/ui/theme');
+    const { enemyCard } = await import('../src/ui/cards');
+    const fist = attackIcon('physical', 15);
+    for (const [id, el] of [['fire-golems', 'fire'], ['ice-mages', 'ice'], ['altem-mages', 'coldFire']] as const) {
+      expect(attackIcon(el, 15)).not.toBe(fist);
+      expect(enemyCard(id)).not.toContain(fist);
+      if (artSet()) expect(enemyToken(id, 10)).toContain(`data-element="${el}"`);
+    }
+    expect(enemyCard('prowlers')).toContain(fist);
+    expect(enemyToken('prowlers', 10)).not.toContain('data-element');
+  });
 });
