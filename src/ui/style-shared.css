@@ -279,9 +279,7 @@ body.still .rewardpop, body.still .rewardpanel { animation: none; }
 /* While it is put away, the turn box says why the game waits, and a button in the corner brings it back. */
 .rewardnote { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
 .rewardnote button { align-self: flex-start; }
-.rewardfab { position: fixed; right: 18px; bottom: 18px; z-index: 41; display: inline-flex; align-items: center; gap: 7px; padding: 10px 18px; font-size: 15px; font-weight: 700; border-radius: 999px; box-shadow: 0 6px 22px #000c, 0 0 0 2px var(--accent); animation: rp-pulse 2.4s ease-in-out infinite; }
 @keyframes rp-pulse { 50% { box-shadow: 0 6px 22px #000c, 0 0 0 5px color-mix(in srgb, var(--accent) 45%, transparent); } }
-body.still .rewardfab { animation: none; }
 /* In the tutorial its words stay readable above the pop-up. */
 body.rewardopen .coach { position: fixed; z-index: 43; left: 50%; top: 10px; transform: translateX(-50%); }
 .rewardpop.withcoach { padding-top: 150px; }
@@ -289,7 +287,6 @@ body.rewardopen .coach { position: fixed; z-index: 43; left: 50%; top: 10px; tra
   .rewardpop { padding: 0; }
   .rewardpanel { border-radius: 0; height: 100%; }
   .rewardpop .rewardpick .face { width: 140px; }
-  .rewardfab { right: 10px; bottom: 10px; }
 }
 
 /* ---- G10: the map, the hand and the side column can be resized by dragging the borders between them (resize.ts) */
@@ -437,7 +434,7 @@ body.still .tcard, body.still .tcard:hover { transition: none; }
    and things placed by script are zoomed inside, so they stay where they are put. The map's own pictures are not. */
 body { --ts: 1; }
 .topbar, .side > *, .tray > :not(.hand):not(.tabcards), .mapwrap > .mapctl, .mapwrap > .inspect, .mapwrap > .coach, .mapwrap > .caption, .mapwrap > .tablecards,
-.pileview, .setup, .cover > *, .enc-panel, .guide > *, .rewardpop > *, .tiplayer > *, .rewardfab { zoom: var(--ts); }
+.pileview, .setup, .cover > *, .enc-panel, .guide > *, .rewardpop > *, .tiplayer > * { zoom: var(--ts); }
 /* The Skills and Units shown in the hand panel grow with it as the cards in hand do (G87). */
 .tray .hand, .tray .tabcards { zoom: calc(var(--hand-scale, 1) * var(--ts) * var(--hand-fit, 1)); }
 .yourturn { transform: translate(-50%, -50%) scale(var(--ts)); }
