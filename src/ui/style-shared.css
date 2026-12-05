@@ -295,7 +295,7 @@ body.rewardopen .coach { position: fixed; z-index: 43; left: 50%; top: 10px; tra
 /* ---- G10: the map, the hand and the side column can be resized by dragging the borders between them (resize.ts) */
 @media (min-width: 901px) {
   .layout { grid-template-columns: minmax(0, 1fr) var(--side-w, 420px); }
-  .tray .hand { zoom: var(--hand-scale, 1); }
+  .tray .hand, .tray .tabcards { zoom: var(--hand-scale, 1); }
   .grip { position: relative; z-index: 8; touch-action: none; }
   .grip::after { content: ''; position: absolute; border-radius: 3px; background: var(--accent); opacity: 0; transition: opacity .12s; }
   .grip:hover::after, .grip:focus-visible::after, body.resizing-side .grip-v::after, body.resizing-hand .grip-h::after { opacity: .75; }
@@ -436,11 +436,12 @@ body.still .tcard, body.still .tcard:hover { transition: none; }
    and gaps with their text, so nothing is clipped; percentages and the space each panel is given stay as they are,
    and things placed by script are zoomed inside, so they stay where they are put. The map's own pictures are not. */
 body { --ts: 1; }
-.topbar, .side > *, .tray > :not(.hand), .mapwrap > .mapctl, .mapwrap > .inspect, .mapwrap > .coach, .mapwrap > .caption, .mapwrap > .tablecards,
+.topbar, .side > *, .tray > :not(.hand):not(.tabcards), .mapwrap > .mapctl, .mapwrap > .inspect, .mapwrap > .coach, .mapwrap > .caption, .mapwrap > .tablecards,
 .pileview, .setup, .cover > *, .enc-panel, .guide > *, .rewardpop > *, .tiplayer > *, .rewardfab { zoom: var(--ts); }
-.tray .hand { zoom: calc(var(--hand-scale, 1) * var(--ts) * var(--hand-fit, 1)); }
+/* The Skills and Units shown in the hand panel grow with it as the cards in hand do (G87). */
+.tray .hand, .tray .tabcards { zoom: calc(var(--hand-scale, 1) * var(--ts) * var(--hand-fit, 1)); }
 .yourturn { transform: translate(-50%, -50%) scale(var(--ts)); }
-@media (max-width: 900px) { .tray .hand { zoom: var(--ts); } }
+@media (max-width: 900px) { .tray .hand, .tray .tabcards { zoom: var(--ts); } }
 
 /* ---- G29: the Source dice sit in the row above the hand, after the Mana and Crystals, kept together as one group. */
 .res .srcbox { display: inline-flex; align-items: center; gap: 6px; margin-left: 4px; white-space: nowrap; }
@@ -588,6 +589,11 @@ body.still .pilecards > .card:hover, body.still .rewardpick:hover > .card, body.
 /* ---------------------------------------------------------------- G60, G61: hints on a card in hand, and how to pay */
 /* What shows on pointing sits above everything printed on the card, the type label included, on its own backing. */
 .hand .card .zone { z-index: 4; }
+/* G90: the Sideways tab and its menu sit above the card's click halves, so they can be clicked on every card. */
+.hand .card > .sidetab, .hand .card > .sidemenu { z-index: 6; }
+/* G90: the menu's words are light on its dark buttons; a help word there takes a light gold, not the card's dark red. */
+.sidemenu button, .sidemenu button b, .sidemenu .ask { color: #fff8ea; text-shadow: none; }
+body .face .sidemenu .kw, body.cardtex .face .sidemenu .kw, .sidemenu .kw { color: #ffd98a; text-shadow: none; }
 .hand .card .zone .zlabel, .hand .card .zone .zinfo { position: relative; z-index: 5; box-shadow: 0 1px 4px #000c; }
 .hand .card .zone.strong { padding-bottom: 6px; }
 .hand .card .zone .zinfo { white-space: normal; text-align: center; max-width: calc(100% - 12px); }
@@ -627,14 +633,16 @@ body.still .pilecards > .card:hover, body.still .rewardpick:hover > .card, body.
 .tokback svg { filter: drop-shadow(0 3px 6px #000a); }
 
 /* ---------------------------------------------------------------- G67: Hand / Skills / Units in the hand panel */
-.handtabs { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin: 4px 0 2px; }
-.handtabs .htab { padding: 3px 12px; border-radius: 7px 7px 2px 2px; opacity: .8; }
-.handtabs .htab.on { opacity: 1; box-shadow: inset 0 -2px 0 var(--accent, #e9c25a); font-weight: 700; }
-.handtabs .htab b { font-weight: 600; opacity: .75; margin-left: 2px; }
+.handtabs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 6px 0 4px; }
+/* Clean round buttons, as the encyclopedia's filters (Sam, 2026-12-04): the one shown ringed and lit in gold. */
+.handtabs .htab { padding: 3px 13px; border-radius: 999px; box-shadow: none; }
+.handtabs .htab.on { border-color: var(--accent, #e9c25a); box-shadow: inset 0 0 0 1px var(--accent, #e9c25a); background: color-mix(in srgb, var(--accent, #e9c25a) 22%, transparent); }
+.handtabs .htab b { font-weight: 400; font-size: .85em; opacity: .6; margin-left: 3px; }
 .handtabs .htab.home { margin-left: auto; }
 .handtabs .tabwho { display: inline-flex; align-items: center; gap: 6px; margin-right: 6px; }
 .handtabs .tabwho b { color: var(--hero); }
-.tabcards { display: flex; gap: 10px; align-items: flex-start; overflow-x: auto; padding: 12px 2px 8px; min-height: 120px; }
+.tabcards { display: flex; gap: 10px; align-items: flex-start; overflow-x: auto; padding: 6px 2px 8px; min-height: 120px; box-sizing: border-box; }
+.tray .tabcards { height: var(--hand-h, auto); }
 .tabcards > .dim { align-self: center; }
 .skilltile { position: relative; flex: none; width: 210px; padding: 8px 10px 10px; border-radius: 9px; background: #1b1410e6; color: #f3ead6; border: 1.5px solid #ffffff2a; font-size: 12.5px; line-height: 1.35; }
 .skilltile .skillscene { display: block; width: 100%; height: auto; border-radius: 6px; margin-bottom: 6px; }
@@ -747,10 +755,11 @@ body[data-css="classic"] { --fh-card: 208px; --fh-unit: 183px; --fh-big: 291px; 
 .face .fulltext .fullhalf.none:hover { background: #0003; outline-color: #a33; cursor: not-allowed; }
 .face .fulltext .fullhalf:hover > * { display: inline-block; }
 .face.showfull .sidetab, .face.showfull .sidemenu { z-index: 9; }
+.face.fullface > .sidetab { display: block; z-index: 9; }
 /* Laid over the page at the card's place: only the text box, its frame and picture left behind. */
 .face.fullface { position: fixed; height: auto !important; padding: 0; margin: 0; transform: translateY(-100%) !important; transition: none; background: none !important; border: 0 !important; box-shadow: none !important; outline: 0 !important; z-index: 3000; pointer-events: none; filter: drop-shadow(0 -4px 10px #000b); animation: none !important; }
 .face.fullface::before, .face.fullface::after { display: none !important; }
-.face.fullface.playable { pointer-events: auto; }
+.face.fullface.playable { pointer-events: auto; cursor: pointer; }
 .face.fullface .cfx.cfxfull { flex: none; height: auto; max-height: none; overflow: visible; }
 .face.fullface .fullhalf { position: absolute; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; border-radius: 6px; }
 .face.fullface .fullhalf.basic { top: 0; height: var(--split, 50%); }
@@ -760,6 +769,9 @@ body[data-css="classic"] { --fh-card: 208px; --fh-unit: 183px; --fh-big: 291px; 
 .face.fullface .fullhalf.none:hover { background: #0003; outline-color: #a33; cursor: not-allowed; }
 .face.fullface .fullhalf:hover > * { display: inline-block; }
 /* In a tip, a cut card shows its whole text in place of its picture. */
+/* G89: a card in a tip, or shown large, grows to hold its whole text and keeps its picture. */
+.face.tipgrow { height: auto !important; }
+.face.tipgrow .cfx { flex: none; }
 .face.tipfull { height: auto !important; }
 .face.tipfull > .cart { aspect-ratio: auto !important; height: 26px !important; min-height: 0 !important; background: none !important; }
 .face.tipfull > .cart > * { display: none !important; }
@@ -782,13 +794,11 @@ body[data-css="classic"] { --fh-card: 208px; --fh-unit: 183px; --fh-big: 291px; 
 .enc-tags > span { display: inline-flex; align-items: center; gap: 3px; }
 .enc-tags > span svg { flex: none; }
 
-/* G82: a badge on the Skills and Units tabs when something new arrives; the new ones marked New inside. */
+/* G82: a New badge on the Skills and Units tabs when something new arrives. */
 .handtabs .htab { position: relative; }
-.newbadge { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 6px; border-radius: 9px; box-sizing: border-box; vertical-align: 1px;
-  font: 800 11px/1 system-ui; color: #1b1410; background: radial-gradient(circle at 35% 30%, #fff4c8, #e9c25a 55%, #b8862a); box-shadow: 0 0 0 2px var(--hero, #e9c25a), 0 1px 3px #000a; }
+.newbadge { display: inline-grid; place-items: center; height: 18px; padding: 0 7px; margin-left: 6px; border-radius: 9px; box-sizing: border-box; vertical-align: 1px;
+  font: 800 10px/1 system-ui; letter-spacing: .06em; text-transform: uppercase; color: #1b1410; background: radial-gradient(circle at 35% 30%, #fff4c8, #e9c25a 55%, #b8862a); box-shadow: 0 0 0 2px var(--hero, #e9c25a), 0 1px 3px #000a; }
 .newbadge.glow { animation: newglow 1.4s ease-out 1; }
 @keyframes newglow { 0% { transform: scale(.4); box-shadow: 0 0 0 2px var(--hero, #e9c25a), 0 0 0 0 #ffe9a0; } 35% { transform: scale(1.25); box-shadow: 0 0 0 2px var(--hero, #e9c25a), 0 0 14px 6px #ffe9a0cc; } 100% { transform: scale(1); box-shadow: 0 0 0 2px var(--hero, #e9c25a), 0 1px 3px #000a; } }
 .usedot { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; vertical-align: 2px; background: #e9c25a; opacity: .7; box-shadow: 0 0 4px #e9c25a99; }
-.newtag { position: absolute; right: 10px; top: -9px; z-index: 6; padding: 1px 7px; border-radius: 9px; font: 800 10px system-ui; letter-spacing: .06em; text-transform: uppercase; color: #1b1410; background: #ffe9a0; box-shadow: 0 0 8px #ffe9a0aa; pointer-events: none; }
-.skilltile.fresh, .unitslot.fresh { box-shadow: 0 0 0 2px #ffe9a0, 0 0 12px #ffe9a088; }
 @media (prefers-reduced-motion: reduce) { .newbadge.glow { animation: none; } }

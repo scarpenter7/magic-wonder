@@ -59,8 +59,11 @@ const overBy = (tray: HTMLElement, map: HTMLElement): number => {
 };
 /** The largest the cards may be: the hand within half the screen, and the map no shorter than its least. */
 function fitHand(): void {
+  // The panel keeps one height whichever it shows (G87): the Skills and Units take the height the hand has.
+  const cards = document.querySelector<HTMLElement>('.tray .hand');
+  if (cards?.offsetHeight) document.body.style.setProperty('--hand-h', `${cards.offsetHeight}px`);
   const tray = document.querySelector<HTMLElement>('.tray');
-  const hand = document.querySelector<HTMLElement>('.tray .hand');
+  const hand = document.querySelector<HTMLElement>('.tray .hand, .tray .tabcards');
   const map = document.querySelector<HTMLElement>('.mapwrap');
   if (!tray || !hand || !map || window.innerWidth <= 900) return;
   for (let k = 0; k < 8 && sizes.hand > 1; k++) {
@@ -95,7 +98,7 @@ if (typeof document !== 'undefined') {
     const grip = (e.target as HTMLElement | null)?.closest?.<HTMLElement>('[data-grip]');
     if (!grip) return;
     e.preventDefault();
-    const hand = document.querySelector<HTMLElement>('.tray .hand');
+    const hand = document.querySelector<HTMLElement>('.tray .hand, .tray .tabcards');
     drag = { kind: grip.dataset.grip!, x: e.clientX, y: e.clientY, side: sizes.side, hand: sizes.hand, per: hand ? hand.getBoundingClientRect().height / sizes.hand : 200, moved: false };
     grip.setPointerCapture?.(e.pointerId);
     document.body.classList.add('resizing', `resizing-${drag.kind}`);
