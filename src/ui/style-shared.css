@@ -864,3 +864,8 @@ body[data-theme="midjourney"] polygon.hex.sel { stroke: #fff2c4; stroke-width: 1
 .mapwrap > .coach { z-index: 40; }
 /* G106: why a Skill cannot be used now, in one line on its tile. */
 .skilltile .whynot { display: block; margin-top: 5px; font: 600 11px system-ui; color: #f0c98a; opacity: .85; }
+/* G101 (Sam, 2026-12-04): in the painted set the combat screen lies on the set's combat backdrop, faded low under a dark
+   veil so the words and enemies stay clear on it. */
+body.screens .mapwrap > .combatscreen { background: linear-gradient(#150f0add, #110c08e6), var(--screen-combat) center / cover no-repeat, #150f0a; }
+body.screens .combatscreen .cenemy { background: #0f0a07b3; }
+body.screens .combatscreen .cscontrols > .box { background: #140e09cc; }
