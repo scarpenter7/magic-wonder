@@ -89,3 +89,19 @@ describe('G103: one way back to a choice put away', () => {
     expect(readFileSync('src/ui/main.ts', 'utf8')).not.toContain('rewardfab');
   });
 });
+
+describe('G105: defenders of fortified sites show the Fortified trait', () => {
+  it('says which walls fortify them, doubly where they are fortified themselves, and nothing on open ground', async () => {
+    vi.resetModules();
+    localStorage.setItem('mw-visuals', 'midjourney');
+    const { enemyCard, traitList } = await import('../src/ui/cards');
+    expect(enemyCard('swordsmen', undefined, 'keep')).toContain('Fortified (by the keep)');
+    expect(enemyCard('swordsmen')).not.toContain('Fortified (by');
+    expect(enemyCard('prowlers', undefined, 'ruins')).not.toContain('Fortified (by');
+    const twice = traitList({ attack: 'physical', abilities: ['fortified', 'walls'], resists: [], site: 'city' });
+    expect(twice).toContain('Doubly fortified');
+    expect(twice.replace(/<[^>]+>/g, '')).toContain('cannot be attacked in the Ranged &amp; Siege phase at all');
+    expect(twice).not.toContain('Fortified (by the city)');
+    expect(traitList({ attack: 'physical', abilities: ['walls'], resists: [], site: 'mageTower' }).replace(/<[^>]+>/g, '')).toContain('Only Siege attacks hit it');
+  });
+});
