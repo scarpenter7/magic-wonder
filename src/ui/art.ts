@@ -222,7 +222,7 @@ export function enemyToken(id: string, r: number, revealed = true, stats = true)
   const [bg, fg] = ATTACK_COLOR[def.attack?.element ?? 'physical'];
   const painted = paintedBadges(def);
   const badges = painted !== null ? (stats ? painted : '') : stats
-    ? `<circle cx="-6.6" cy="6.4" r="3.7" fill="${bg}" stroke="${ink}" stroke-width=".7"/>${artSet() ? '<circle cx="-6.6" cy="6.4" r="3.7" fill="url(#g-bead)"/><circle cx="-6.6" cy="6.4" r="3.25" fill="none" stroke="#e6c46a" stroke-width=".35"/>' : ''}<text x="-6.6" y="8.1" style="font:700 4.8px system-ui;fill:${fg}">${def.attack?.value ?? 'S'}</text>` +
+    ? `<circle cx="-6.6" cy="6.4" r="3.7" fill="${bg}" stroke="${ink}" stroke-width=".7"/>${artSet() ? '<circle cx="-6.6" cy="6.4" r="3.7" fill="url(#g-bead)"/><circle cx="-6.6" cy="6.4" r="3.25" fill="none" stroke="#e6c46a" stroke-width=".35"/>' : ''}<text x="-6.6" y="8.1" style="font:700 4.8px system-ui;fill:${fg}">${def.attack?.value ?? '?'}</text>` +
       `<path d="M3.2 3h6.8v3.6q0 3-3.4 4.4-3.4-1.4-3.4-4.4Z" fill="#dfe6ee" stroke="${ink}" stroke-width=".7"/>${artSet() ? '<path d="M3.2 3h6.8v3.6q0 3-3.4 4.4-3.4-1.4-3.4-4.4Z" fill="url(#g-steel)"/>' : ''}<text x="6.6" y="8.3" style="font:700 4.8px system-ui;fill:#1b1410">${def.armor}</text>`
     : '';
   const face = faceOf('enemy', id);
@@ -239,7 +239,7 @@ export function enemyToken(id: string, r: number, revealed = true, stats = true)
 
 /**
  * G84: the painted set's Attack and Armor on a token: Attack as its painted icon (the element's: fire, ice or cold
- * fire; a fist for physical once painted, a blade till then; the summoning circle for a summoner) with its number
+ * fire; a fist for physical once painted, a blade till then; the summoning circle and "?" for a summoner, whose attack is the monster it calls) with its number
  * beside it, and Armor as the painted round shield with its number on it. Numbers are white on a dark outline, clear
  * at map size. Null where the set lacks the icons: the drawn badges stay.
  */
@@ -250,7 +250,7 @@ function paintedBadges(def: (typeof ENEMY)[string]): string | null {
   if (!shield || !icon) return null;
   const num = (x: number, y: number, v: string | number, size = 5.2) => `<text x="${x}" y="${y}" style="font:800 ${size}px system-ui;fill:#fff;stroke:#140d06;stroke-width:1.15px;paint-order:stroke;stroke-linejoin:round">${v}</text>`;
   // The icon on a small dark medallion so it reads on any painting, its number just beside it.
-  const atk = `<g class="tokatk"><circle cx="-7.3" cy="4.9" r="3.35" fill="#1b1410" stroke="#d8b35a" stroke-width=".45"/>${fitted(icon, -7.3, 4.9, 5.4)}${def.attack ? num(-3.1, 9.5, def.attack.value, 5) : ''}</g>`;
+  const atk = `<g class="tokatk"><circle cx="-7.3" cy="4.9" r="3.35" fill="#1b1410" stroke="#d8b35a" stroke-width=".45"/>${fitted(icon, -7.3, 4.9, 5.4)}${num(-3.1, 9.5, def.attack ? def.attack.value : '?', 5)}</g>`;
   const arm = `<g class="tokarm">${fitted(shield, 6.4, 6.2, 8.6)}${num(6.4, 8.1, def.armor)}</g>`;
   return `<g style="filter: drop-shadow(0 0 .5px #000) drop-shadow(0 .4px .6px #000c)">${atk}${arm}</g>`;
 }
