@@ -215,8 +215,8 @@ export function enemyToken(id: string, r: number, revealed = true, stats = true)
   if (!revealed) {
     // Face down, a token shows the painted back of its kind where the set has one.
     const back = extraOf(`token-${def.group}`);
-    // No ring (G83): the back glows in its group's colour.
-    if (back) return `<g transform="scale(${r / 10})"><g class="tokglow" data-group="${def.group}" ${tokenGlow(GLOW_COLOR[def.group])}>${fitted(back, 0, 0, 20)}</g></g>`;
+    // No ring and no glow (G83; Sam, 2026-12-04: face-down tokens need no glow): the painted back alone, with its soft shadow.
+    if (back) return `<g transform="scale(${r / 10})" filter="url(#soft)">${fitted(back, 0, 0, 20)}</g>`;
     return `<g transform="scale(${r / 10})" filter="url(#soft)"><circle r="10" fill="#3d3f47" stroke="${ink}" stroke-width="1"/><circle r="6.6" fill="none" stroke="${fill}" stroke-width="2.2"/><text y="2.6" style="font:700 7.5px system-ui;fill:${fill}">?</text></g>`;
   }
   const [bg, fg] = ATTACK_COLOR[def.attack?.element ?? 'physical'];

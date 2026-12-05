@@ -71,7 +71,7 @@ describe('G86, G88, G89: card text and washes', () => {
 });
 
 describe('G83: painted enemy tokens glow in their group\'s colour, with no ring', () => {
-  it('face up and face down, in the painted set', async () => {
+  it('face up glows; face down has neither ring nor glow, in the painted set', async () => {
     const { vi } = await import('vitest');
     vi.resetModules();
     localStorage.setItem('mw-visuals', 'midjourney');
@@ -84,8 +84,9 @@ describe('G83: painted enemy tokens glow in their group\'s colour, with no ring'
       // No coloured ring: no stroked circle around the picture.
       expect(up).not.toMatch(/<circle r="9\.5" fill="none" stroke=/);
       expect(up).not.toContain('r="10.4"');
+      // Face down: no ring and no glow (Sam, 2026-12-04).
       const down = enemyToken(id, 14, false);
-      expect(down).toContain('class="tokglow"');
+      expect(down).not.toContain('tokglow');
       expect(down).not.toMatch(/<circle r="9\.9" fill="none"/);
     }
   });
