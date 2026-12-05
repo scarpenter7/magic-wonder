@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyAction, createGame, currentPlayerId, legalActions, type GameState } from '../src/engine';
 
 // G33: in the block phase each attacking enemy is settled in its own row: "Defend ✓" spends the Block gathered,
-// "Take X damage → Y Wounds" accepts the attack. Its dangers are named; losing the hand asks once more; the phase
+// "Take X damage → Y Wounds in hand" accepts the attack. Its dangers are named; losing the hand asks once more; the phase
 // ends when the last enemy is settled.
 function blockPhase(enemies: string[], tweak: (s: GameState) => void = () => undefined): GameState {
   let s = createGame({ seed: 7, players: [{ name: 'Sam', hero: 'Tovak', controller: 'human' }, { name: 'Bot', hero: 'Goldyx', controller: 'ai' }] });
@@ -43,9 +43,10 @@ describe('the block phase, enemy by enemy', () => {
     // No single "End block phase", and no "Block …" in the turn box.
     expect([...document.querySelectorAll('.turnbox [data-act]')].map((b) => b.textContent).filter((t) => /End block phase|^Block /.test(t!))).toEqual([]);
     // Armor 2: Brutal 4 is 8 damage, 4 Wounds; Ice 2 is 1 Wound; Poison 3 is 2 Wounds.
-    expect(take(0).textContent).toBe('Take 8 damage → 4 Wounds');
-    expect(take(1).textContent).toBe('Take 2 damage → 1 Wound');
-    expect(take(2).textContent).toBe('Take 3 damage → 2 Wounds');
+    // G98: the whole cost, Brutal's doubling, Paralyze's lost hand and Poison's Wounds in the discard pile included.
+    expect(take(0).textContent).toBe('Take 8 damage (doubled: Brutal) → 4 Wounds in hand');
+    expect(take(1).textContent).toBe('Take 2 damage → 1 Wound in hand, and the rest of your hand is discarded (Paralyze)');
+    expect(take(2).textContent).toBe('Take 3 damage → 2 Wounds in hand + 2 in discard (Poison)');
     expect(defend(0).disabled).toBe(true);
     expect(defend(0).textContent).toBe('Defend: 4 more Block');
     expect(row(0).textContent).toContain('Brutal: its damage is doubled, to 8.');
@@ -54,11 +55,11 @@ describe('the block phase, enemy by enemy', () => {
     // Accepting the Ironclads brings the Hags to a knockout (4 + 2 Wounds against a hand limit of 5).
     click(take(0));
     expect(take(0).classList.contains('on')).toBe(true);
-    expect(take(2).textContent).toBe('Take 3 damage → 2 Wounds (knockout)');
+    expect(take(2).textContent).toBe('Take 3 damage → 2 Wounds in hand + 2 in discard (Poison) (knockout)');
     expect(row(2).textContent).toContain('Knockout');
     // Taken back freely.
     click(take(0));
-    expect(take(2).textContent).toBe('Take 3 damage → 2 Wounds');
+    expect(take(2).textContent).toBe('Take 3 damage → 2 Wounds in hand + 2 in discard (Poison)');
     // Paralyze asks once more.
     click(take(1));
     expect(take(1).textContent).toContain('lose your hand? Click again');
@@ -84,7 +85,7 @@ describe('the block phase, enemy by enemy', () => {
     await show(s);
     expect(defend(0).disabled).toBe(false);
     expect(defend(0).textContent).toBe('Defend ✓');
-    expect(take(1).textContent).toBe('Take 3 damage → up to 2 Wounds');
+    expect(take(1).textContent).toBe('Take 3 damage → up to 2 Wounds in hand + up to 2 in discard (Poison) (less if a Unit takes it)');
     click(defend(0));
     expect(document.querySelector('[data-key="defend-0"]')).toBeNull();
     expect(phase()).toBe('Block');

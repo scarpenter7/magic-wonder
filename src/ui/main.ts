@@ -825,6 +825,20 @@ function dangers(p: Player, c: Combat, i: number, ko: boolean, damage: number): 
   if (traits.includes('cumbersome') && p.movePoints > 0) lines.push(said('Cumbersome', `your ${p.movePoints} Move can still weaken its attack, 1 for each Move, before this phase ends; Move is lost after blocking.`));
   return { loud, lines };
 }
+/**
+ * The Take button's words (G98): the whole cost, as the rules engine plays it. Wounds into the hand; with Poison as many
+ * again into the discard pile; with Paralyze the rest of the hand is discarded too; with Brutal the damage shows doubled.
+ * Where a Unit could take some of it, the hero's share is the most it can be.
+ */
+function takeLabel(damage: number, wounds: number, traits: string[], units: boolean, ko: boolean): string {
+  const n = (k: number) => `${k} Wound${k === 1 ? '' : 's'}`;
+  const upto = units ? 'up to ' : '';
+  let cost = `${upto}${n(wounds)} in hand`;
+  if (traits.includes('poison') && wounds) cost += ` + ${upto}${wounds} in discard (Poison)`;
+  if (traits.includes('paralyze') && wounds) cost += ', and the rest of your hand is discarded (Paralyze)';
+  const more = [ko ? 'knockout' : '', units ? 'less if a Unit takes it' : ''].filter(Boolean).join('; ');
+  return `Take ${damage} damage${traits.includes('brutal') ? ' (doubled: Brutal)' : ''} → ${cost}${more ? ` (${more})` : ''}`;
+}
 /** The buttons and warnings under one attacking enemy in the block phase. */
 function defendCell(s: GameState, p: Player, c: Combat, i: number, legal: Action[]): string {
   const taken = acceptedIn(s);
@@ -841,7 +855,7 @@ function defendCell(s: GameState, p: Player, c: Combat, i: number, legal: Action
   const result = planned ? shareOut(s, taken, i, planned, true) : null;
   const label = planned && result
     ? `Taken: ${result.shares.map((sh) => (sh.kind ? `${name(sh.kind)} ${sh.fate === 'destroyed' ? 'destroyed' : sh.fate === 'unhurt' ? 'unhurt' : 'wounded'}` : `${sh.wounds} Wound${sh.wounds === 1 ? '' : 's'}`)).join(', ')}`
-    : `Take ${damage} damage → ${units ? 'up to ' : ''}${wounds} Wound${wounds === 1 ? '' : 's'}${ko ? ' (knockout)' : ''}`;
+    : takeLabel(damage, wounds, enemyAbilities(c.enemies[i]), units, ko);
   if (sharing?.enemy === i) return `<div class="defendbar">${defend}</div>${takeChooser(s, c, i, name)}${warn.lines.length ? `<div class="dangers${warn.loud ? ' loud' : ''}">${warn.lines.map((l) => `<div>${l}</div>`).join('')}</div>` : ''}`;
   const take = taken.has(i)
     ? `<button class="take on" data-accept="${i}" title="Taken back until the last enemy is settled">✓ ${label} <i>✕</i></button>`
