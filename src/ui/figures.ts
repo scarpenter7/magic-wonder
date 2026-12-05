@@ -226,11 +226,11 @@ export function heroPortrait(hero: string, color: string, size = 40): string {
     const [, , bw, bh] = box.split(' ').map(Number);
     // Where it stands in for a large circle, the arch is taller than the circle was, so the painting reads as well.
     const tall = size >= 30 ? Math.round(size * 1.35) : size;
-    return `<svg class="art portrait arch" width="${Math.round((tall * bw) / bh)}" height="${tall}" viewBox="${box}">${arch}</svg>`;
+    return `<svg class="art portrait arch" data-herotip="${hero}" width="${Math.round((tall * bw) / bh)}" height="${tall}" viewBox="${box}">${arch}</svg>`;
   }
   const f = faceOf('hero', hero);
-  if (!f) return `<svg class="art portrait" width="${size}" height="${size}" viewBox="-12 -51 24 24"><circle cy="-39" r="11.2" fill="${shade(color, 0.55)}"/><clipPath id="pc-${hero}"><circle cy="-39" r="11.2"/></clipPath><g clip-path="url(#pc-${hero})">${figure(heroLook(hero))}</g><circle cy="-39" r="11.2" fill="none" stroke="${color}" stroke-width="1.6"/></svg>`;
-  return `<svg class="art portrait" width="${size}" height="${size}" viewBox="0 0 112 112"><circle cx="56" cy="56" r="53" fill="url(#g-tokbg)"/><clipPath id="pc-${hero}"><circle cx="56" cy="56" r="50"/></clipPath><g clip-path="url(#pc-${hero})">${picture(f, 0, 0, 112, 112)}</g><circle cx="56" cy="56" r="50" fill="none" stroke="${color}" stroke-width="8"/><circle cx="56" cy="56" r="50" fill="none" stroke="url(#g-rim)" stroke-width="8"/><circle cx="56" cy="56" r="54.5" fill="none" stroke="#1b1410" stroke-width="2"/></svg>`;
+  if (!f) return `<svg class="art portrait" data-herotip="${hero}" width="${size}" height="${size}" viewBox="-12 -51 24 24"><circle cy="-39" r="11.2" fill="${shade(color, 0.55)}"/><clipPath id="pc-${hero}"><circle cy="-39" r="11.2"/></clipPath><g clip-path="url(#pc-${hero})">${figure(heroLook(hero))}</g><circle cy="-39" r="11.2" fill="none" stroke="${color}" stroke-width="1.6"/></svg>`;
+  return `<svg class="art portrait" data-herotip="${hero}" width="${size}" height="${size}" viewBox="0 0 112 112"><circle cx="56" cy="56" r="53" fill="url(#g-tokbg)"/><clipPath id="pc-${hero}"><circle cx="56" cy="56" r="50"/></clipPath><g clip-path="url(#pc-${hero})">${picture(f, 0, 0, 112, 112)}</g><circle cx="56" cy="56" r="50" fill="none" stroke="${color}" stroke-width="8"/><circle cx="56" cy="56" r="50" fill="none" stroke="url(#g-rim)" stroke-width="8"/><circle cx="56" cy="56" r="54.5" fill="none" stroke="#1b1410" stroke-width="2"/></svg>`;
 }
 
 /** The whole figure as an inline picture. */

@@ -11,7 +11,7 @@ import { DEFAULT_THEME, THEMES, applyTheme, artSet, heroColor, heroColors, setTh
 import { TUTORIAL, tutorialGame } from './tutorial';
 import { guideSource } from './guide';
 import { ELEMENT, actionText, cap, effectText, esc, opText, payText } from './text';
-import { installTips, refreshTip, reputationTrack, resetTips, tip } from './tooltip';
+import { installTips, refreshTip, reputationTrack, resetTips, setHeroHelp, tip } from './tooltip';
 import './encyclopedia';
 import { applySizes, grips, onResize } from './resize';
 import { APP_ICON } from './appicon';
@@ -441,14 +441,28 @@ function cardMark(name: string, color: string): string {
   return key ? pictureSvg(key, 15, 21, 'deckmark')
     : `<svg class="art deckmark" width="13" height="18" viewBox="0 0 13 18"><rect x=".5" y=".5" width="12" height="17" rx="2" fill="${color}" stroke="#0008"/><path d="M3 5h7M3 9h7M3 13h5" stroke="#fff8" stroke-width="1.2"/></svg>`;
 }
+/** Each reward's icon, with help on pointing (G96): what the reward is, and how it is chosen when the guards are beaten. */
+const REWARD_HELP: Record<string, [string, string]> = {
+  spell: ['Spell reward', 'A Spell: a powerful card for your deck. When you win you take one of the Spells in the offer.'],
+  artifact: ['Artifact reward', 'An Artifact: a treasure card for your deck. When you win, two are drawn from the Artifact deck and you keep one.'],
+  advancedAction: ['Advanced Action reward', 'An Advanced Action: a stronger Action card for your deck. When you win you take one of the Advanced Actions in the offer.'],
+  unit: ['Unit reward', 'A Unit: when you win you take one of the Units for hire, for free, if you have a Command token for it.'],
+  crystals4: ['Four crystals', 'Four crystals, one of each colour: red, blue, green and white, added to your crystals.'],
+};
+const withHelp = (icon: string, title: string, text: string): string => `<span class="rbicon" ${tip(`<b class="ttitle">${esc(title)}</b>${line(kw(text))}`)}>${icon}</span>`;
 const REWARD_ICON: Record<string, () => string> = {
   spell: () => cardMark('spell', '#3b4f9a'), artifact: () => cardMark('artifact', '#a8812c'), advancedAction: () => cardMark('advanced', '#7a4a2c'),
   unit: () => cardMark('unit-regular', '#556b3a'), crystals4: () => ['red', 'blue', 'green', 'white'].map((c) => crystalSvg(c, 14)).join(''),
 };
-/** The face-down token of a group, as a small picture. */
+const rewardIcon = (r: string): string => (REWARD_ICON[r] ? withHelp(REWARD_ICON[r](), ...(REWARD_HELP[r] ?? [r, r])) : '');
+/** The face-down token of a group, as a small picture, with the face-down token's help on pointing (G96). */
 const groupBack = (g: EnemyGroup): string => {
   const id = Object.keys(ENEMY).find((e) => ENEMY[e].group === g)!;
-  return `<svg class="art tokpic" width="24" height="24" viewBox="-11 -11 22 22">${enemyToken(id, 10, false, false)}</svg>`;
+  const all = Object.values(ENEMY).filter((e) => e.group === g);
+  const span = (xs: number[]) => (Math.min(...xs) === Math.max(...xs) ? `${xs[0]}` : `${Math.min(...xs)} to ${Math.max(...xs)}`);
+  const attacks = all.map((e) => e.attack?.value ?? 0).filter((v) => v > 0);
+  const range = `Such enemies have Attack ${attacks.length ? span(attacks) : '(they summon)'} and Armor ${span(all.map((e) => e.armor))}.`;
+  return `<span class="rbicon" ${tip(`<div class="tokback" data-group="${g}">${tokenPic(id, 88, false)}</div><b class="ttitle">Face-down ${esc(GROUP_NAME[g])}</b>${line(kw(GROUP_INFO[g]))}${line(kw(range))}${line(kw('Which one guards the ruins stays hidden: it is drawn face up when a hero enters.'), 'dim')}`)}><svg class="art tokpic" width="24" height="24" viewBox="-11 -11 22 22">${enemyToken(id, 10, false, false)}</svg></span>`;
 };
 
 /**
@@ -462,13 +476,14 @@ export function ruinBox(h: Hex, fight: boolean): string {
   const safe = `${fight ? 'The ruins themselves start no fight.' : 'Moving here is safe.'} ${what} is an action you choose once here: Enter the ruins.`;
   let body: string;
   if (!token) {
-    body = `<div class="rbline"><span class="rbicons">${extraOf('ruin-back') ? `<span class="tokback">${pictureSvg(extraOf('ruin-back')!, 64, 64)}</span>` : (placeIcon('ruins', 28) || '<span class="ipic ruin">?</span>')}</span><span>Face down. Unknown until the next Day, or until a hero enters: either an altar or guards with a reward.</span></div>`;
+    const back = extraOf('ruin-back') ? `<span class="tokback">${pictureSvg(extraOf('ruin-back')!, 64, 64)}</span>` : (placeIcon('ruins', 28) || '<span class="ipic ruin">?</span>');
+    body = `<div class="rbline"><span class="rbicons">${withHelp(back, 'Ruins token, face down', 'A yellow ruins token. It shows either an altar, where mana buys Fame, or guards who keep a reward. It is turned face up at the next Day, or when a hero enters the ruins.')}</span><span>${kw('Face down. Unknown until the next Day, or until a hero enters: either an altar or guards with a reward.')}</span></div>`;
   } else if (token.kind === 'altar') {
-    body = `<div class="rbline"><span class="rbicons">${crystalSvg(token.color, 14).repeat(3)}</span><span>Altar: pay 3 ${token.color} mana here…</span></div>`
-      + `<div class="rbline"><span class="rbicons">${iconSvg('fame', 16)}</span><span>…and gain 7 Fame.</span></div>`;
+    body = `<div class="rbline"><span class="rbicons">${withHelp(crystalSvg(token.color, 14).repeat(3), `3 ${token.color} mana`, `The altar asks for 3 ${token.color} mana, paid from your mana tokens, crystals or the Source, all at once.`)}</span><span>${kw(`Altar: pay 3 ${token.color} mana here…`)}</span></div>`
+      + `<div class="rbline"><span class="rbicons">${withHelp(iconSvg('fame', 16), '7 Fame', 'Fame is your score, and it raises your Level.')}</span><span>${kw('…and gain 7 Fame.')}</span></div>`;
   } else {
-    body = `<div class="rbline"><span class="rbicons">${token.enemies.map(groupBack).join('')}</span><span>${GuardWords(token.enemies)}. They are drawn face up when a hero enters.</span></div>`
-      + `<div class="rbline"><span class="rbicons">${token.rewards.map((r) => REWARD_ICON[r]?.() ?? '').join('')}</span><span>Reward: ${rewardWords(token.rewards)}.</span></div>`;
+    body = `<div class="rbline"><span class="rbicons">${token.enemies.map(groupBack).join('')}</span><span>${kw(`${GuardWords(token.enemies)}. They are drawn face up when a hero enters.`)}</span></div>`
+      + `<div class="rbline"><span class="rbicons">${token.rewards.map(rewardIcon).join('')}</span><span>${kw(`Reward: ${rewardWords(token.rewards)}.`)}</span></div>`;
   }
   return `<div class="ruinsafe">${safe}</div><div class="ruinbox" data-ruin="${!token ? 'down' : token.kind}"><b class="rbhead">Ruins rewards</b>${body}</div>`;
 }
@@ -2206,7 +2221,7 @@ function draw(): void {
   const steps = replay ? replay.rec.steps.slice(0, replay.k).map((x) => x.text).reverse() : log.slice(-40).reverse();
 
   app().innerHTML = `<div class="layout${replay ? ' replaying' : ''}">
-    <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${extraOf(`time-${s.time}`) ? `<span class="chip ${s.time} painted" data-kw="${s.time}">${pictureSvg(extraOf(`time-${s.time}`)!, 20)}${s.time === 'day' ? 'Day' : 'Night'}</span>` : chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}${chip('map', `${s.tileStack.length} tiles left`, 'explore', '', watch('tiles', s.tileStack.length))}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn">${heroPortrait(p.hero, heroColor(p.hero, p.id), 26)} ${prompt}</span><button class="scorebtn" data-guide-open title="How to win: the score so far, what every point comes from, and what wins games">${scoreMark()}Score</button><button class="encbtn" data-enc-open="" title="Encyclopedia: every monster, site, Unit, card and Skill, to search and read (E)">${bookMark()} Encyclopedia</button>${visualsMenu()}${textMenu()}${animButton()}<button id="reload" title="Reload the page, for instance to get a newer version. The game carries on from where it is.">⟳ Reload</button>${online || tutorial ? '' : saveButton()}${online ? '' : `<button id="menu" title="${tutorial ? 'Leave the tutorial for the first screen.' : 'Back to the first screen. This game is kept, and can be continued from there.'}">Menu</button>`}</div>
+    <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${extraOf(`time-${s.time}`) ? `<span class="chip ${s.time} painted" data-kw="${s.time}">${pictureSvg(extraOf(`time-${s.time}`)!, 20)}${s.time === 'day' ? 'Day' : 'Night'}</span>` : chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}${chip('map', `${s.tileStack.length} tiles left`, 'explore', '', watch('tiles', s.tileStack.length))}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn"><span class="turnpic" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, heroColor(p.hero, p.id), 26)}</span> ${prompt}</span><button class="scorebtn" data-guide-open title="How to win: the score so far, what every point comes from, and what wins games">${scoreMark()}Score</button><button class="encbtn" data-enc-open="" title="Encyclopedia: every monster, site, Unit, card and Skill, to search and read (E)">${bookMark()} Encyclopedia</button>${visualsMenu()}${textMenu()}${animButton()}<button id="reload" title="Reload the page, for instance to get a newer version. The game carries on from where it is.">⟳ Reload</button>${online || tutorial ? '' : saveButton()}${online ? '' : `<button id="menu" title="${tutorial ? 'Leave the tutorial for the first screen.' : 'Back to the first screen. This game is kept, and can be continued from there.'}">Menu</button>`}</div>
     <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}${roundBand(s)}${replay || s.phase !== 'turns' ? '' : inPlay(p)}<div class="mapctl"><button data-turn="-1" title="Turn the map left by one side (double-click: back to the usual view)" aria-label="Turn the map left">⟲</button><button data-turn="1" title="Turn the map right by one side (double-click: back to the usual view)" aria-label="Turn the map right">⟳</button>${mapTurn ? `<button data-turn="0" class="turnback" title="Turn the map back to the usual view">${mapTurn <= 3 ? mapTurn * 60 : (mapTurn - 6) * 60}° ✕</button>` : ''}<button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, legal)}${step ? coach() : ''}${atSite && recruiting ? recruitView(s, p, legal) : ''}${!replay && pileHero !== null && s.players[pileHero] && pileHero !== shown?.id ? pileView(s.players[pileHero], false) : shown && !replay ? pileView(shown) : (pileOpen = null, '')}${preparing && prepActs.length ? prepView(p, prepActs, legal) : ''}</div>
     <div class="tray${s.time === 'night' ? ' night' : ''}">${tray}</div>${grips()}
     <div class="side">
@@ -2744,6 +2759,8 @@ function onlineWanted(): boolean {
   try { return !!localStorage.getItem(ONLINE) || localStorage.getItem('mw-onlineopen') === '1'; } catch { return false; }
 }
 
+// A hero's portrait anywhere explains itself (G96).
+setHeroHelp((hero) => (HEROES.includes(hero) ? heroBlurb(hero) : null));
 function heroBlurb(hero: string, pic = true): string {
   const own = deckFor(hero).filter((c) => !BASIC_DECK.includes(c));
   const whole = wholeOf(hero, 'hero');

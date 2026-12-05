@@ -1,5 +1,5 @@
 import { artDefs, iconSvg, placeIcon } from './art';
-import { SITE_INFO } from './glossary';
+import { SITE_INFO, kw } from './glossary';
 import { extraOf } from './painted';
 import { CAT, CATS, entries, matches, namesakes, rank, type Cat, type Entry } from './entries';
 import { bookMark } from './painted';
@@ -119,7 +119,7 @@ function tile(e: Entry): string {
   return `<button class="enc-tile s-${e.status}${st.sel === e.key ? ' on' : ''}" data-key="${e.key}" aria-pressed="${st.sel === e.key}">
     <span class="enc-thumb">${thumb(e)}</span>
     <span class="enc-tbody"><b>${marked(e.name, st.query)}${e.aka ? ` <i>/ ${marked(e.aka, st.query)}</i>` : ''}</b><small>${esc(e.sub)}</small>
-    ${e.tags.length ? `<span class="enc-tags">${e.tags.map((t) => `<span>${tagIcon(t)}${esc(t)}</span>`).join('')}</span>` : ''}</span>
+    ${e.tags.length ? `<span class="enc-tags">${e.tags.map((t) => `<span${tagTerm(t)}>${tagIcon(t)}${esc(t)}</span>`).join('')}</span>` : ''}</span>
     ${FLAG[e.status] ? `<em class="enc-flag">${FLAG[e.status]}</em>` : ''}</button>`;
 }
 
@@ -385,6 +385,11 @@ if (typeof document !== 'undefined') {
 }
 
 /** A list entry's tag with the set's icon for it, where it has one: a trait (G81) or a kind of place (G71). */
+/** A tag that is a help word explains itself on pointing, icon and all (G96). */
+function tagTerm(tag: string): string {
+  const key = /data-kw="([^"]+)"/.exec(kw(tag))?.[1];
+  return key ? ` data-kw="${key}"` : '';
+}
 function tagIcon(tag: string): string {
   const low = tag.toLowerCase();
   const trait = low === 'summons' ? 'summon' : low.startsWith('resists ') ? `resist-${low.slice(8)}` : low;

@@ -139,3 +139,29 @@ describe('G97: a selected space glows at its edges', () => {
     expect(css).toContain('@media (prefers-reduced-motion: reduce) { body[data-theme="midjourney"] polygon.hex.sel { animation: none; } }');
   });
 });
+
+describe('G96: every icon in the Ruins rewards box explains itself on pointing', () => {
+  it('gives the guards\' token backs, the rewards and the altar their help, and highlights the words', async () => {
+    const { vi } = await import('vitest');
+    vi.resetModules();
+    const { ruinBox } = await import('../src/ui/main');
+    const guarded = ruinBox({ q: 0, r: 0, terrain: 'plains', site: 'ruins', ruin: { token: 'grey-white', revealed: true } } as never, false);
+    const tips = guarded.match(/class="rbicon" data-tip="/g) ?? [];
+    expect(tips.length).toBe(4);
+    expect(guarded).toMatch(/data-kw="greyToken"/);
+    expect(guarded).toMatch(/data-kw="artifact"/);
+    expect(guarded).toMatch(/data-kw="spell"/);
+    const altar = ruinBox({ q: 0, r: 0, terrain: 'plains', site: 'ruins', ruin: { token: 'altar-blue', revealed: true } } as never, false);
+    expect((altar.match(/class="rbicon" data-tip="/g) ?? []).length).toBe(2);
+    const down = ruinBox({ q: 0, r: 0, terrain: 'plains', site: 'ruins', ruin: { token: 'altar-blue', revealed: false } } as never, false);
+    expect((down.match(/class="rbicon" data-tip="/g) ?? []).length).toBe(1);
+  });
+
+  it('every hero portrait explains itself where nothing round it does', async () => {
+    const { vi } = await import('vitest');
+    vi.resetModules();
+    const { heroPortrait } = await import('../src/ui/figures');
+    expect(heroPortrait('Goldyx', '#2f9f4a', 30)).toContain('data-herotip="Goldyx"');
+    expect(readFileSync('src/ui/tooltip.ts', 'utf8')).toContain("target?.closest(ANCHOR) ?? target?.closest('[data-herotip]')");
+  });
+});
