@@ -108,3 +108,17 @@ describe('G85: every round token is centred on its face', () => {
     }
   });
 });
+
+describe('G84, UI part: painted Attack and Armor badges on tokens', () => {
+  it('draws the element\'s icon with the Attack beside it, and the Armor on the painted shield', async () => {
+    const { vi } = await import('vitest');
+    vi.resetModules();
+    const { enemyToken } = await import('../src/ui/art');
+    const fire = enemyToken('fire-mages', 14);
+    expect(fire).toContain('class="tokatk"');
+    expect(fire).toContain('#a-x-midjourney-icon-fire');
+    expect(fire).toContain('#a-x-midjourney-icon-block');
+    expect(enemyToken('orc-summoners', 14)).toContain('#a-x-midjourney-icon-summon');
+    expect(enemyToken('prowlers', 14, true, false)).not.toContain('tokatk');
+  });
+});
