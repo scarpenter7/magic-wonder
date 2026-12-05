@@ -69,3 +69,24 @@ describe('G86, G88, G89: card text and washes', () => {
     expect(used).toBe(1);
   });
 });
+
+describe('G83: painted enemy tokens glow in their group\'s colour, with no ring', () => {
+  it('face up and face down, in the painted set', async () => {
+    const { vi } = await import('vitest');
+    vi.resetModules();
+    localStorage.setItem('mw-visuals', 'midjourney');
+    const { enemyToken, GLOW_COLOR } = await import('../src/ui/art');
+    expect(GLOW_COLOR).toMatchObject({ orc: expect.any(String), city: '#f5cf3f', draconum: expect.any(String) });
+    for (const [id, group] of [['prowlers', 'orc'], ['swordsmen', 'keep']] as const) {
+      const up = enemyToken(id, 14);
+      expect(up).toContain(`class="tokglow" data-group="${group}"`);
+      expect(up).toContain(`drop-shadow(0 0 2.2px ${GLOW_COLOR[group]})`);
+      // No coloured ring: no stroked circle around the picture.
+      expect(up).not.toMatch(/<circle r="9\.5" fill="none" stroke=/);
+      expect(up).not.toContain('r="10.4"');
+      const down = enemyToken(id, 14, false);
+      expect(down).toContain('class="tokglow"');
+      expect(down).not.toMatch(/<circle r="9\.9" fill="none"/);
+    }
+  });
+});

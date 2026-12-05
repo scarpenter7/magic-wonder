@@ -137,7 +137,7 @@ export function artDefs(): string {
     (Object.keys(ENEMY_ART) as EnemyGroup[]).map((g) => `<symbol id="e-${g}" viewBox="-10 -10 20 20">${ENEMY_ART[g]}</symbol>`).join('') +
     Object.entries(ICONS).map(([k, d]) => `<symbol id="i-${k}" viewBox="0 0 24 24">${d}</symbol>`).join('');
   return `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-    <clipPath id="hexclip"><polygon points="${pointyPoints(POINTY)}"/></clipPath><clipPath id="tokclip"><circle r="9.3"/></clipPath>
+    <clipPath id="hexclip"><polygon points="${pointyPoints(POINTY)}"/></clipPath><clipPath id="tokclip"><circle r="9.3"/></clipPath><clipPath id="tokclipw"><circle r="10"/></clipPath>
     ${PROP_DEFS}
     <radialGradient id="g-vig"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></radialGradient>
     <radialGradient id="g-tokbg"><stop offset="0" stop-color="#4a4038"/><stop offset="1" stop-color="#17120e"/></radialGradient>
@@ -193,6 +193,16 @@ export const GROUP_COLOR: Record<EnemyGroup, [string, string]> = {
   dungeon: ['#c09a66', '#46321a'], city: ['#f4f4f0', '#3a3a3a'], draconum: ['#d9523c', '#4d140c'],
 };
 
+/**
+ * The light a painted enemy token glows with, by its group (G83, Sam's colours): orcs green, mage tower defenders
+ * purple, keep defenders grey-white, city defenders yellow, the creatures underground brown, Draconum red.
+ */
+export const GLOW_COLOR: Record<EnemyGroup, string> = {
+  orc: '#8fd34f', mageTower: '#b07ce8', keep: '#e4e7ee', city: '#f5cf3f', dungeon: '#c08a4a', draconum: '#f0482c',
+};
+/** A token's glow: a thin dark edge that keeps it clear on any ground, then a soft light of its group's colour. */
+const tokenGlow = (c: string): string => `style="filter: drop-shadow(0 0 .35px #000) drop-shadow(0 0 .35px #000) drop-shadow(0 0 1.1px ${c}) drop-shadow(0 0 2.2px ${c}) drop-shadow(0 0 3.4px ${c})"`;
+
 const ATTACK_COLOR = { physical: ['#efe8d6', '#221c14'], fire: ['#d9432f', '#fff'], ice: ['#3b86d4', '#fff'], coldFire: ['#8a54c8', '#fff'] } as const;
 
 /**
@@ -205,7 +215,8 @@ export function enemyToken(id: string, r: number, revealed = true, stats = true)
   if (!revealed) {
     // Face down, a token shows the painted back of its kind where the set has one.
     const back = extraOf(`token-${def.group}`);
-    if (back) return `<g transform="scale(${r / 10})" filter="url(#soft)">${fitted(back, 0, 0, 20)}<circle r="9.9" fill="none" stroke="${ink}" stroke-width=".6"/></g>`;
+    // No ring (G83): the back glows in its group's colour.
+    if (back) return `<g transform="scale(${r / 10})"><g class="tokglow" data-group="${def.group}" ${tokenGlow(GLOW_COLOR[def.group])}>${fitted(back, 0, 0, 20)}</g></g>`;
     return `<g transform="scale(${r / 10})" filter="url(#soft)"><circle r="10" fill="#3d3f47" stroke="${ink}" stroke-width="1"/><circle r="6.6" fill="none" stroke="${fill}" stroke-width="2.2"/><text y="2.6" style="font:700 7.5px system-ui;fill:${fill}">?</text></g>`;
   }
   const [bg, fg] = ATTACK_COLOR[def.attack?.element ?? 'physical'];
@@ -218,9 +229,11 @@ export function enemyToken(id: string, r: number, revealed = true, stats = true)
   if (!face) return `<g transform="scale(${r / 10})" filter="url(#soft)"><circle r="10" fill="${fill}"/><circle r="10" fill="url(#g-token)"/><g clip-path="url(#tokclip)"><g transform="translate(0 ${stats ? 36.6 : 39}) scale(.96)">${enemyBust(id)}</g></g><circle r="9.3" fill="none" stroke="${fill}" stroke-width="1.4"/><circle r="10" fill="none" stroke="${ink}" stroke-width="1"/>${badges}</g>`;
   // A painted face in a metal ring of the group's colour; the drawn bust stands in where there is no painting.
   const inside = face
-    ? `<circle r="9.3" fill="url(#g-tokbg)"/><g clip-path="url(#tokclip)">${picture(face, -9.6, stats ? -10.6 : -9.6, 19.2, 19.2)}</g>`
+    ? `<circle r="10" fill="url(#g-tokbg)"/><g clip-path="url(#tokclipw)">${picture(face, -10.3, stats ? -11.3 : -10.3, 20.6, 20.6)}</g>`
     : `<circle r="10" fill="${fill}"/><circle r="10" fill="url(#g-token)"/><g clip-path="url(#tokclip)"><g transform="translate(0 ${stats ? 36.6 : 39}) scale(.96)">${enemyBust(id)}</g></g>`;
-  return `<g transform="scale(${r / 10})" filter="url(#soft)">${inside}<circle r="9.5" fill="none" stroke="${fill}" stroke-width="1.7"/><circle r="9.5" fill="none" stroke="url(#g-rim)" stroke-width="1.7"/><circle r="10.4" fill="none" stroke="${ink}" stroke-width=".7"/><circle r="8.6" fill="none" stroke="#000" stroke-width=".5" opacity=".6"/>${badges}</g>`;
+  // The painted face with no ring (G83): the round picture itself glows in its group's colour, as a held site's
+  // Shield glows in its hero's (G69). The badges sit on it, outside the glow.
+  return `<g transform="scale(${r / 10})"><g class="tokglow" data-group="${def.group}" ${tokenGlow(GLOW_COLOR[def.group])}>${inside}</g><g filter="url(#soft)">${badges}</g></g>`;
 }
 
 /** A small Shield marker showing who holds a site. */
