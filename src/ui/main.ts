@@ -1736,7 +1736,8 @@ function siteOptions(s: GameState, p: Player, legal: Action[]): { place: string;
     const cost = site === 'village' ? 3 : 2;
     const acts = legal.filter((a) => a.type === 'buyHealing');
     const hurt = p.hand.includes('wound') || p.units.some((u) => u.wounds > 0);
-    options.push({ key: 'heal', label: 'Buy healing', cost: `${cost} Influence a point`, acts, why: acts.length ? '' : block || (!hurt ? 'No Wounds to heal' : needs(cost)), term: 'heal', about: `One point of Healing for ${cost} Influence: it heals a Wound in your hand, or a wounded Unit's Wound.` });
+    const toHeal = p.hand.filter((c) => c === 'wound').length + p.units.reduce((n, u) => n + (u.wounds > 0 ? 1 : 0), 0);
+    options.push({ key: 'heal', label: 'Buy healing', cost: `${cost} Influence a point${toHeal ? ` · ${toHeal} Wound${toHeal === 1 ? '' : 's'} to heal` : ''}`, acts, why: acts.length ? '' : block || (!hurt ? 'No Wounds to heal' : needs(cost)), term: 'heal', about: `One point of Healing for ${cost} Influence: it heals a Wound in your hand, or a wounded Unit's Wound.` });
   }
   // Spells at a conquered mage tower or blue city; Advanced Actions in a green city; an Artifact in a red city.
   if ((site === 'mageTower' && h.owner !== undefined) || (cityTaken(h) && h.color === 'blue')) {
@@ -1753,7 +1754,7 @@ function siteOptions(s: GameState, p: Player, legal: Action[]): { place: string;
   }
   if (site === 'village') {
     const acts = legal.filter((a) => a.type === 'plunder');
-    options.push({ key: 'plunder', label: 'Plunder', cost: 'Reputation \u22121', acts, why: acts.length ? '' : p.plundered ? 'Already plundered this turn' : p.interacted ? 'Not after dealing with the locals' : done || 'Only at the start of your turn', term: 'reputation', about: 'Burn the village\'s goods: draw 2 cards now. Costs 1 Reputation. Only at the start of a turn, before anything else.' });
+    options.push({ key: 'plunder', label: 'Plunder', cost: `${plunderDraw(p)}, Reputation \u22121`, acts, why: acts.length ? '' : p.plundered ? 'Already plundered this turn' : p.interacted ? 'Not after dealing with the locals' : done || 'Only at the start of your turn', term: 'reputation', about: 'Burn the village\'s goods: draw 2 cards now. Costs 1 Reputation. Only at the start of a turn, before anything else.' });
   }
   if (site === 'monastery' && !h.burned) {
     const acts = legal.filter((a) => a.type === 'burnMonastery');
@@ -1762,6 +1763,11 @@ function siteOptions(s: GameState, p: Player, legal: Action[]): { place: string;
   return options.length ? { place, options } : null;
 }
 
+/** What plundering would draw now (G99): two cards, or fewer when the draw pile holds fewer. */
+export function plunderDraw(p: Player): string {
+  const n = Math.min(2, p.deck.length);
+  return n === 2 ? 'draw 2 cards' : n === 1 ? 'draw 1 card (only 1 left in your draw pile)' : 'draws nothing (your draw pile is empty)';
+}
 /** The box listing the locals' options where the hero stands (G72). */
 function siteBox(s: GameState, p: Player, legal: Action[], tree: (acts: Action[], scope: string, heading?: string) => string): string {
   const site = siteOptions(s, p, legal);
