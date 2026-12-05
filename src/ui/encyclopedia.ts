@@ -6,6 +6,7 @@ import { bookMark } from './painted';
 import { esc } from './text';
 import { theme } from './theme';
 import { hideTips } from './tooltip';
+import { cutCards, wireCutCards } from './cardcut';
 
 /**
  * The encyclopedia: every monster, site, Unit, card, Skill, tactic and terrain in one place, to search, filter,
@@ -205,6 +206,9 @@ function draw(part: 'all' | 'list' | 'detail' = 'all'): void {
   const pane = el.querySelector<HTMLElement>('.enc-detail')!;
   const keep = pane.dataset.sel === (st.sel ?? '') ? pane.scrollTop : 0;
   pane.innerHTML = detail(shown);
+  // A card shown large keeps its text inside its box like any other (G80, G86): here it grows to hold it (G89).
+  cutCards(pane);
+  wireCutCards(pane);
   pane.dataset.sel = st.sel ?? '';
   pane.scrollTop = keep;
   el.classList.toggle('has-sel', !!st.sel);

@@ -160,6 +160,17 @@ describe('G80: long card text ends in an ellipsis; the whole text opens over the
     halves[0].click();
     expect(played).toEqual(['strong', 'basic']);
   });
+
+  it('stays closed over a card whose menu is open, so the menu can be read and clicked (found in the tutorial)', async () => {
+    vi.resetModules();
+    const { cutCards, wireCutCards } = await import('../src/ui/cardcut');
+    document.body.innerHTML = '<div class="hand"><div class="face card halves menu"><div class="cfx"><div class="fx" style="line-height:10px">a</div><div class="rule"></div><div class="fx" style="line-height:10px">b</div></div><div class="zone basic"></div><div class="zone strong"></div><div class="sidemenu paymenu"><button>White die</button></div></div></div>';
+    layout(document.querySelector<HTMLElement>('.cfx')!, [60, 10, 60], 70);
+    cutCards(document);
+    wireCutCards(document);
+    document.querySelector<HTMLElement>('.face')!.dispatchEvent(new PointerEvent('pointerenter'));
+    expect(document.querySelector('.fullface')).toBeNull();
+  });
 });
 
 describe('G72: at a site, every option is listed, with why one cannot be taken', () => {
