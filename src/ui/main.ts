@@ -369,7 +369,8 @@ function turnMap(way: -1 | 0 | 1): void {
 }
 const corners = (x: number, y: number): string => geo().shape.map(([dx, dy]) => `${(x + dx).toFixed(1)},${(y + dy).toFixed(1)}`).join(' ');
 const line = (html: string, cls = ''): string => `<div class="tline ${cls}">${html}</div>`;
-const tokenPic = (id: string, size = 28, revealed = true): string => `<svg class="art" width="${size}" height="${size}" viewBox="-11 -11 22 22">${enemyToken(id, 10, revealed, false)}</svg>`;
+/** An enemy token in a panel or list, as it is on the map (G92): round, glowing past its box, with its badges. */
+const tokenPic = (id: string, size = 28, revealed = true): string => `<svg class="art tokpic" width="${size}" height="${size}" viewBox="-11 -11 22 22">${enemyToken(id, 10, revealed, revealed)}</svg>`;
 
 /** What one half of a card in hand does, in full, with what it costs (G22: in place of an enlarged copy of the card). */
 function halfTip(id: string, mode: 'basic' | 'strong', can = true): string {
@@ -442,7 +443,7 @@ const REWARD_ICON: Record<string, () => string> = {
 /** The face-down token of a group, as a small picture. */
 const groupBack = (g: EnemyGroup): string => {
   const id = Object.keys(ENEMY).find((e) => ENEMY[e].group === g)!;
-  return `<svg class="art" width="24" height="24" viewBox="-11 -11 22 22">${enemyToken(id, 10, false, false)}</svg>`;
+  return `<svg class="art tokpic" width="24" height="24" viewBox="-11 -11 22 22">${enemyToken(id, 10, false, false)}</svg>`;
 };
 
 /**

@@ -35,7 +35,7 @@ export function shatter(enemyId: string, x: number, y: number, size: number, del
   const big = isBig(enemyId);
   const roar = big ? 650 : 0;
   const crack = roar + 170;
-  const token = `<svg width="${size}" height="${size}" viewBox="-11 -11 22 22">${enemyToken(enemyId, 10, face, false)}` +
+  const token = `<svg class="tokpic" width="${size}" height="${size}" viewBox="-11 -11 22 22">${enemyToken(enemyId, 10, face, false)}` +
     '<path class="crack" d="M-2-10 1-4-3 0 2 3-1 7 1 10M1-4 6-3M-3 0-8 2M2 3 7 6" fill="none" stroke="#fff" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   // The token: (a roar,) a jolt as the blow cracks it, then it is gone and the shards fly.
   const frames: Keyframe[] = big

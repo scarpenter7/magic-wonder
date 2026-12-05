@@ -810,3 +810,6 @@ body[data-theme="midjourney"] {
   --grain: none;
   --panel: radial-gradient(ellipse 120% 60% at 50% 0%, #ffffff0b, #fff0 70%), linear-gradient(#35291d, #231a12);
 }
+
+/* G92: a token off the map is drawn as on it: its glow spills past its little picture's box, so no square shows. */
+svg.tokpic { overflow: visible; }
