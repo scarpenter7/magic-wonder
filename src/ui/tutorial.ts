@@ -120,7 +120,7 @@ export const TUTORIAL: TutorialStep[] = [
   },
   {
     title: 'Block', button: 'Defend', want: (a) => a.type === 'block',
-    text: 'You have Block 5 against an attack of 4. In the Prowlers\' row of the Combat box, click Defend. (Beside it, "Take 4 damage" would accept the attack instead; in a game of your own it then asks who takes the damage, your hero or a Unit.)',
+    text: 'You have Block 5 against an attack of 4. In the Prowlers\' row of the combat screen\'s table, click Defend. (Beside it, "Take 4 damage" would accept the attack instead; in a game of your own it then asks who takes the damage, your hero or a Unit.)',
   },
   {
     title: 'No Wounds', button: 'End block phase', want: (a) => a.type === 'endPhase',
