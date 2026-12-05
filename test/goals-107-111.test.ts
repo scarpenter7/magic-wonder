@@ -1,0 +1,37 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Game, createGame, currentPlayerId, type GameState } from '../src/engine';
+
+const click = (el: Element | null | undefined) => el!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+async function open(arrange: (s: GameState, pid: number) => void = () => undefined): Promise<number> {
+  const g = new Game(createGame({ seed: 3, players: [{ name: 'Sam', hero: 'Goldyx', controller: 'human' }, { name: 'Ann', hero: 'Tovak', controller: 'human' }], totalRounds: 4 }));
+  while (g.state.phase === 'tactics') g.act(g.legal()[0]);
+  const s = structuredClone(g.state);
+  const pid = currentPlayerId(s)!;
+  arrange(s, pid);
+  localStorage.setItem('mw-save', JSON.stringify({ v: 1, state: s, log: [], ai: { playouts: 120, maxMs: 800 } }));
+  await import('../src/ui/main');
+  click(document.getElementById('ready'));
+  return pid;
+}
+
+describe('G107-G111', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '<div id="app"></div>';
+    vi.useFakeTimers();
+    vi.resetModules();
+    localStorage.clear();
+  });
+
+  it('G111: the glowing outlines are drawn after the plain ones, the selected space last', async () => {
+    await open();
+    const polys = () => [...document.querySelectorAll('polygon.hex')];
+    const lit = (p: Element) => p.classList.contains('go') || p.classList.contains('fight') || p.classList.contains('sel');
+    const first = polys().findIndex(lit);
+    if (first >= 0) expect(polys().slice(first).every(lit)).toBe(true);
+    click(polys()[0]);
+    const after = polys();
+    expect(after[after.length - 1].classList.contains('sel')).toBe(true);
+  });
+});

@@ -1271,13 +1271,20 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
   out += beachArt(edge.shore, dusk, 'lake');
   out += coastLakes(hexes, edge.sea, dusk);
   const about = new Map<string, string>();
+  // The spaces' outlines: plain ones first, then the glowing ones (reach, fights, the selected space last), so no
+  // neighbour's border line is drawn across a glow (G111).
+  const lit: [number, string][] = [];
   for (const h of hexes) {
     const [x, y] = px(h.q, h.r);
     const k = `${h.q},${h.r}`;
     const go = interactive && moves.has(k);
     about.set(k, `${tip(alarm(k) + hexTip(s, h))} data-hex="${k}"${go ? ` data-move="${k}"` : walk(k) ? ` data-walk="${k}"` : ''}${fight(k) ? ` data-fight="${fight(k)!.provokes.join(' ')}"` : ''}`);
-    out += `<polygon class="hex${lakeCoast.has(k) ? ' coastlake' : ''}${go ? ' go' : walk(k) ? ' go far' : ''}${fight(k) ? ' fight' : ''}${inspect === k ? ' sel' : ''}" ${about.get(k)} points="${corners(x, y)}"/>`;
+    const poly = `<polygon class="hex${lakeCoast.has(k) ? ' coastlake' : ''}${go ? ' go' : walk(k) ? ' go far' : ''}${fight(k) ? ' fight' : ''}${inspect === k ? ' sel' : ''}" ${about.get(k)} points="${corners(x, y)}"/>`;
+    const rank = inspect === k ? 3 : fight(k) ? 2 : go || walk(k) ? 1 : 0;
+    if (rank) lit.push([rank, poly]);
+    else out += poly;
   }
+  out += lit.sort((a, b) => a[0] - b[0]).map(([, poly]) => poly).join('');
   // From the back of the map to the front, so that trees and towers overlap the spaces behind them.
   for (const h of [...hexes].sort((a, b) => px(a.q, a.r)[1] - px(b.q, b.r)[1])) {
     const [x, y] = px(h.q, h.r);
