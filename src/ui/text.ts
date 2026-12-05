@@ -147,7 +147,7 @@ export function opText(o: Op, s: GameState, p: Player): string {
     case 'diplomacy': return `Influence can be used as ${ELEMENT[o.element]}Block this turn`;
     case 'manaStorm': return 're-roll the Source; three more dice this turn, gold and black as any basic colour';
     case 'learning': return `once this turn: an Advanced Action from the offer for ${o.cost} Influence, to ${o.to === 'hand' ? 'hand' : 'the discard pile'}`;
-    case 'ambush': return `the first card that attacks gives +${o.attack}, or the first that blocks +${o.block}, whichever comes first`;
+    case 'ambush': return `your first Attack card of any kind gets +${o.attack}, or your first Block card +${o.block}, whichever you play first`;
     case 'endless': return `endless ${o.color} and black mana this turn; Fame +1 for each ${o.color} Spell cast`;
     case 'rollWounds': return `roll ${o.n === 1 ? 'a die' : `${o.n} dice`}: a Wound for each black or red`;
     case 'healDraw': return 'draw a card for each Wound healed from hand this turn';
@@ -245,6 +245,7 @@ function briefText(e: Effect): string | null {
     // The full text, shown on pointing, says where the card goes (the discard pile, or the hand).
     case 'gainFromOffer': return e.cost === 'mana' ? null : e.which === 'advanced' ? 'throw away an Action card: Advanced Action, same colour' : `throw away an Action card: Spell of its colour${e.crystal ? ' + crystal' : ''}`;
     case 'manaStorm': return 're-roll the Source; 3 more dice, gold and black as any colour';
+    case 'ambush': return `add +${e.attack} to your first Attack card of any kind or +${e.block} to your first Block card, whichever you play first`;
     default: return null;
   }
 }
@@ -364,7 +365,7 @@ function effectWords(e: Effect, brief = false): string {
     case 'diplomacy': return `Influence ${e.amount}; Influence can be used as ${e.elements.map((x) => (x === 'physical' ? 'Block' : `${ELEMENT[x]}Block`)).join(' or ')} this turn`;
     case 'manaStorm': return 're-roll the Source; use three more dice this turn, gold and black as any basic colour';
     case 'learning': return `pay ${e.cost} Influence, once this turn, for an Advanced Action from the offer, to ${e.to === 'hand' ? 'hand' : 'the discard pile'}`;
-    case 'ambush': return `add +${e.attack} to the first card that attacks or +${e.block} to the first that blocks this turn, whichever comes first`;
+    case 'ambush': return `add +${e.attack} to your first Attack card this turn or +${e.block} to your first Block card, whichever you play first; the bonus is of that card's own kind (Ranged, Siege, Fire, Ice or Cold Fire); cards played sideways, Units and Skills do not count`;
     case 'readyLevels': return `ready Units worth up to ${e.levels} levels${e.forest ? ` (${e.forest} in forest)` : ''}`;
     case 'endless': return `use endless ${e.color} and black mana this turn; Fame +1 for each ${e.color} Spell cast`;
     case 'horn': return `Siege Attack ${e.amount}, and up to ${e.extra} more: roll a die for each extra point, a Wound for each black or red`;
