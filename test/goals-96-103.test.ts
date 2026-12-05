@@ -37,3 +37,55 @@ describe('G99: plundering a village says how many cards it will draw', () => {
     });
   }
 });
+
+describe('G101: combat opens as a large screen over the map', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '<div id="app"></div>';
+    vi.useFakeTimers();
+    vi.resetModules();
+    localStorage.clear();
+  });
+
+  it('shows every enemy and every control on the screen, none in the side column, and hides and shows with nothing changed', async () => {
+    const { applyAction, legalActions } = await import('../src/engine');
+    const { TUTORIAL, tutorialGame } = await import('../src/ui/tutorial');
+    let s = tutorialGame();
+    for (const step of TUTORIAL) {
+      if (step.title === 'Block') break;
+      if (!step.want) continue;
+      s = structuredClone(applyAction(s, legalActions(s).find((x) => step.want!(x, s))!).state);
+      step.after?.(s);
+    }
+    localStorage.setItem('mw-save', JSON.stringify({ v: 1, state: s, log: [], ai: { playouts: 120, maxMs: 800 } }));
+    await import('../src/ui/main');
+    document.getElementById('ready')?.click();
+    const screen = document.querySelector('.mapwrap > .combatscreen')!;
+    expect(screen).not.toBeNull();
+    // The enemy at full size: its figures and its traits with their rules, readable without pointing.
+    const enemy = screen.querySelector('.cenemy')!;
+    expect(enemy.querySelector('.cename')!.textContent).toBe('Prowlers');
+    expect(enemy.querySelectorAll('.cestat').length).toBe(3);
+    expect(enemy.querySelector('.traitlist .traititem small')!.textContent!.length).toBeGreaterThan(20);
+    expect(screen.querySelector('.cshead .phase.on')!.textContent).toBe('Block');
+    // Every control of the fight is on the screen; the side column only says the fight is on.
+    expect(screen.querySelector('.turnbox [data-act]')).not.toBeNull();
+    expect(screen.querySelector('#undo')).not.toBeNull();
+    expect(document.querySelector('.sidefoot [data-act], .sidefoot .combat, .sidefoot .turnbox')).toBeNull();
+    expect(document.querySelector('.sidefoot .combataside')!.textContent).toContain('Combat is on');
+    // Hidden, then shown again: the same fight, in the same phase.
+    const before = JSON.parse(localStorage.getItem('mw-save')!).state.combat;
+    click(screen.querySelector('[data-combathide]'));
+    expect(document.querySelector('.combatscreen')).toBeNull();
+    expect(document.querySelectorAll('[data-combatshow]').length).toBe(1);
+    click(document.querySelector('.combatshowbar'));
+    expect(document.querySelector('.combatscreen .cshead .phase.on')!.textContent).toBe('Block');
+    expect(JSON.parse(localStorage.getItem('mw-save')!).state.combat).toEqual(before);
+  });
+});
+
+describe('G103: one way back to a choice put away', () => {
+  it('has no floating second button', async () => {
+    const { readFileSync } = await import('node:fs');
+    expect(readFileSync('src/ui/main.ts', 'utf8')).not.toContain('rewardfab');
+  });
+});

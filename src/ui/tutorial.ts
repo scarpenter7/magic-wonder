@@ -108,7 +108,7 @@ export const TUTORIAL: TutorialStep[] = [
   },
   {
     title: 'Combat', spot: '.combat',
-    text: 'A fight has four phases, listed at the top of the Combat box. First you may shoot with Ranged or Siege Attacks. Then the enemy strikes, and you Block it or take the damage as Wounds. Last, you strike back with Attack.',
+    text: 'A fight opens on the combat screen, over the map. It has four phases, listed across its top. First you may shoot with Ranged or Siege Attacks. Then the enemy strikes, and you Block it or take the damage as Wounds. Last, you strike back with Attack.',
   },
   {
     title: 'Ranged phase', button: 'End ranged phase', want: (a) => a.type === 'endPhase',

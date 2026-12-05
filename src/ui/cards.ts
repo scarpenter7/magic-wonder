@@ -3,7 +3,7 @@ import { CARDS, ENEMY, SKILL, UNIT, UNITS, UNIT_ABILITIES, type PlayerUnit } fro
 import { crystalSvg, effectIcon, enemyToken, iconSvg, inlineSvg, shieldMark } from './art';
 import { cardArt, unitArt } from './cardart';
 import { bandSvg, extraOf, pictureSvg, skillPicture, wholeOf, wholeSvg } from './painted';
-import { GROUP_INFO, kw } from './glossary';
+import { GLOSSARY, GROUP_INFO, kw } from './glossary';
 import { tip } from './tooltip';
 import { artSet } from './theme';
 import { bannerText, cap, effectText, esc } from './text';
@@ -133,19 +133,32 @@ const TRAIT_TERM: Record<string, string> = { walls: 'fortified', 'resist-physica
  * An enemy's traits as a row of icons, each with its name and its help on pointing (G81): its attack's kind, its
  * abilities and its resistances. Where the set paints no icon for a trait, the trait is its word alone.
  */
-export function traitRow(o: { attack?: string | null; abilities: string[]; resists: string[] }, size = 20): string {
+/** An enemy's traits, each with its help word and its icon and name as a little picture with words. */
+function traitItems(o: { attack?: string | null; abilities: string[]; resists: string[] }, size: number): { term: string; html: string; painted: boolean }[] {
   const keys = [
     ...(o.attack ? [`attack-${o.attack}`] : []),
     ...o.abilities,
     ...o.resists.map((r) => `resist-${r}`),
   ];
   const label = (k: string) => k.startsWith('resist-') ? `Resists ${cap(k.slice(7))}` : k.startsWith('attack-') ? (k === 'attack-physical' ? 'Physical attack' : `${ELEMENT_NAME[k.slice(7) as keyof typeof ELEMENT_NAME].trim()} attack`) : k === 'walls' ? 'Fortified (site)' : k === 'summon' ? 'Summons' : cap(k);
-  const items = keys.map((k) => {
+  return keys.map((k) => {
     const name = TRAIT_ICON[k];
     const painted = name && extraOf(`icon-${name}`);
-    return `<span class="trait${painted ? '' : ' plain'}" data-kw="${TRAIT_TERM[k] ?? k}">${painted ? iconSvg(name, size) : ''}<span>${esc(label(k))}</span></span>`;
-  }).join('');
+    return { term: TRAIT_TERM[k] ?? k, html: `${painted ? iconSvg(name, size) : ''}<span>${esc(label(k))}</span>`, painted: !!painted };
+  });
+}
+export function traitRow(o: { attack?: string | null; abilities: string[]; resists: string[] }, size = 20): string {
+  const items = traitItems(o, size).map((x) => `<span class="trait${x.painted ? '' : ' plain'}" data-kw="${x.term}">${x.html}</span>`).join('');
   return items ? `<div class="traitrow">${items}</div>` : '';
+}
+
+/**
+ * An enemy's traits, one a line, each with its icon, its name and its rule spelled out (G101: readable at a glance on
+ * the combat screen, with no pointing needed).
+ */
+export function traitList(o: { attack?: string | null; abilities: string[]; resists: string[] }, size = 22): string {
+  const items = traitItems(o, size).map((x) => `<div class="traititem" data-kw="${x.term}"><span class="traitname">${x.html}</span>${GLOSSARY[x.term] ? `<small>${kw(GLOSSARY[x.term].text)}</small>` : ''}</div>`);
+  return items.length ? `<div class="traitlist">${items.join('')}</div>` : '';
 }
 
 /** Everything about one enemy token, for tooltips. A live combat enemy shows its current numbers. */

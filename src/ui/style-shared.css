@@ -830,3 +830,35 @@ body[data-theme="midjourney"] polygon.hex.sel { stroke: #fff2c4; stroke-width: 1
   filter: drop-shadow(0 0 1px #fff2c4) drop-shadow(0 0 2.5px #ffd76a) drop-shadow(0 0 5px #ffc84a) drop-shadow(0 0 9px #ffb83acc); animation: selglow 2.2s ease-in-out infinite; }
 @keyframes selglow { 50% { stroke: #ffffff; filter: drop-shadow(0 0 1px #ffffff) drop-shadow(0 0 3px #ffe08a) drop-shadow(0 0 7px #ffc84a) drop-shadow(0 0 12px #ffb83ae6); } }
 @media (prefers-reduced-motion: reduce) { body[data-theme="midjourney"] polygon.hex.sel { animation: none; } }
+
+/* ---------------------------------------------------------------- G101: the combat screen over the map */
+.mapwrap > .combatscreen { position: absolute; inset: 10px; z-index: 30; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; overflow: hidden;
+  background: linear-gradient(#1c1510f4, #120d09f4); border: 1px solid var(--accent, #e9c25a); border-radius: 10px; box-shadow: 0 0 0 100vmax #0007, 0 18px 50px #000c; zoom: var(--ts); }
+.combatscreen .cshead { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.combatscreen .cshead h2 { margin: 0; display: inline-flex; align-items: center; gap: 8px; font-size: 20px; }
+.combatscreen .cshead .phases { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+.combatscreen .cshead .phase { padding: 2px 10px; border-radius: 999px; opacity: .6; }
+.combatscreen .cshead .phase.on { opacity: 1; background: var(--accent, #e9c25a); color: #1b1410; font-weight: 700; }
+.combatscreen .cshide { margin-left: auto; }
+.combatscreen .csbody { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(330px, 1fr); gap: 12px; }
+.combatscreen .csenemies { overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; align-content: start; padding-right: 4px; }
+.combatscreen .cscontrols { overflow: auto; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.combatscreen .cscontrols > .combat > h2, .combatscreen .cscontrols > .combat > .phases { display: none; }
+.cenemy { border: 1px solid #ffffff26; border-radius: 9px; padding: 10px; background: #00000033; display: flex; flex-direction: column; gap: 8px; }
+.cenemy.defeated { opacity: .55; filter: grayscale(.5); }
+.cenemy.blocked { border-color: #6fc06f99; }
+.cenemy .cehead { display: flex; gap: 10px; align-items: center; }
+.cenemy .cename { font-size: 17px; }
+.cenemy .cestate { display: inline-block; margin-top: 3px; padding: 1px 8px; border-radius: 9px; font: 700 11px system-ui; letter-spacing: .04em; text-transform: uppercase; background: #ffffff1a; }
+.cenemy.defeated .cestate { background: #6b6253; } .cenemy.blocked .cestate { background: #2f6b2f; color: #eaffea; } .cenemy.open .cestate { background: #7a2a1a; color: #ffe9e0; }
+.cenemy .cestats { display: flex; gap: 8px; flex-wrap: wrap; }
+.cenemy .cestat { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 8px; background: #ffffff12; }
+.cenemy .cestat b { font-size: 18px; } .cenemy .cestat small { opacity: .7; }
+.traitlist { display: flex; flex-direction: column; gap: 6px; }
+.traititem .traitname { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+.traititem small { display: block; margin: 1px 0 0 28px; line-height: 1.35; opacity: .85; }
+.combatshowbar { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 30; display: inline-flex; align-items: center; gap: 7px; padding: 7px 16px; font-weight: 700; border: 1px solid var(--accent, #e9c25a); box-shadow: 0 0 14px #e9c25a66; zoom: var(--ts); }
+.combataside h2 { display: flex; align-items: center; gap: 7px; }
+@media (max-width: 900px) { .combatscreen .csbody { grid-template-columns: 1fr; } .mapwrap > .combatscreen { overflow: auto; } }
+/* The tutorial's coach stays above the combat screen (G101). */
+.mapwrap > .coach { z-index: 40; }
