@@ -15,6 +15,7 @@ import { installTips, refreshTip, reputationTrack, resetTips, tip } from './tool
 import './encyclopedia';
 import { applySizes, grips, onResize } from './resize';
 import { APP_ICON } from './appicon';
+import { readyKey, readySkills, type ReadySkill } from './readyskills';
 import { applyTextScale, setTextScale, textMenu, textScale } from './textsize';
 import { HERO_TINT } from './entries';
 import { reachable, type Reach } from './reach';
@@ -70,6 +71,9 @@ let seen = new Map<number, Seen>();
 let looking: { pid: number; kind: 'skills' | 'units' } | null = null;
 /** How many new were on each badge at the last drawing, so a badge that grows glows once. */
 let badgeWas = new Map<string, number>();
+/** G93: the Skills that would help right now, at this drawing, and the phase whose reminder the player waved away. */
+let ready: ReadySkill[] = [];
+let readyQuiet = '';
 /** What is new for the hero whose hand is on screen, at this drawing. */
 let fresh: { pid: number; skills: Set<string>; units: Set<number> } | null = null;
 const unitCounts = (who: Player): Record<string, number> => { const n: Record<string, number> = {}; for (const u of who.units) n[u.id] = (n[u.id] ?? 0) + 1; return n; };
@@ -1997,6 +2001,8 @@ function draw(): void {
     if (human && handTab !== 'hand') { handTab = 'hand'; tabHero = null; tabOpen = null; }
   }
   handOf = shown?.id ?? null;
+  ready = human && !replay && mine ? readySkills(s, p, legal) : [];
+  const readyOn = ready.length > 0 && readyQuiet !== readyKey(s, p);
 
   const firstIndex = new Map<string, number>();
   shown?.hand.forEach((id, i) => { if (!firstIndex.has(id)) firstIndex.set(id, i); });
@@ -2182,7 +2188,9 @@ function draw(): void {
       if (n) return `<span class="newbadge${grew ? ' glow' : ''}" style="--hero:${heroColor(shown.hero, shown.id)}" title="${kind === 'skills' ? 'A new Skill' : 'A new Unit'} since you last looked: click to see">New</span>`;
       // A quieter dot when something in the tab can be used now.
       const usable = handTab !== kind && legal.some((a) => a.type === (kind === 'skills' ? 'useSkill' : 'useUnit'));
-      return usable ? `<span class="usedot" title="Something here can be used now" aria-label="can be used now"></span>` : '';
+      const lit = kind === 'skills' && handTab !== kind && ready.length > 0;
+      return lit ? `<span class="usedot ready" title="${esc(ready.map((r) => r.name).join(', '))} can help right now" aria-label="a Skill can help now"></span>`
+        : usable ? `<span class="usedot" title="Something here can be used now" aria-label="can be used now"></span>` : '';
     };
     const tabBtn = (kind: typeof handTab, label: string, n?: number) => `<button role="tab" class="htab${handTab === kind ? ' on' : ''}" aria-selected="${handTab === kind}" data-handtab="${kind}"${away && kind !== 'hand' ? ` data-hero="${tabWho!.id}"` : ''}>${label}${n === undefined ? '' : ` <b>${n}</b>`}${kind === 'hand' ? '' : badge(kind)}</button>`;
     const tabs = tabWho ? `<div class="handtabs" role="tablist">${away
@@ -2212,6 +2220,7 @@ function draw(): void {
       <div class="sidefoot">
       ${s.combat ? combatBox(s, human && !replay ? legal : []) : ''}
       <div class="box turnbox"><h2>${prompt}</h2>
+        ${readyOn ? `<div class="readyskills" aria-label="Skills that can help now">${ready.map((r) => `<button class="skillready" data-readyskill="${esc(r.id)}" title="Use ${esc(r.name)} now">${extraOf(`skill-${r.id}`) ? pictureSvg(extraOf(`skill-${r.id}`)!, 22, 22, 'skillready-pic') : ''}<span><b>${esc(r.name)}</b>: ${kw(esc(r.effect))}</span><span class="now">Use now</span></button>`).join('')}<button class="readyquiet" data-readyquiet title="Hide these until the next phase or turn">Not now</button></div>` : ''}
         ${!replay && s.phase === 'tactics' && s.players.length > 1 ? `<div class="order" ${tip(`<b class="ttitle">Who chooses a tactic first</b>${line(kw('In the first Round the order is drawn by lot when the game is set up. In every later Round the hero with the least Fame chooses first; on a tie, whoever played later in the Round before.'))}${line(kw('The tactic chosen then sets the order of turns: lowest number first.'), 'dim')}`)}>${s.round === 1 ? 'Order drawn by lot' : 'Least Fame chooses first'}: ${[...s.players.filter((x) => x.tactic !== null && !s.tacticsQueue.includes(x.id)).map((x) => `<s>${esc(x.name)}</s>`), ...s.tacticsQueue.map((id, i) => (i === 0 ? `<b>${esc(s.players[id].name)}</b>` : esc(s.players[id].name)))].join(' → ')}</div>` : ''}
         ${combos.map((c) => setView(c.family, c.acts.map(leaf), ticks?.family === c.family ? ticks.chosen : [], s)).join('')}
         ${choosing ? `<div class="rewardnote"><span>${popHidden ? 'The choice is put away. Bring it back to choose; the turn cannot go on until you do.' : 'Make your choice in the window over the game.'}</span>${popHidden ? `<button class="primary" data-rewardshow>Choose ${esc(choiceName)}</button>` : ''}</div>` : tacticCards.length ? `<div class="tacticshead">${deckMark(`tactic-${s.time}`)}${s.time === 'day' ? 'Day' : 'Night'} tactics: the lowest number plays first</div><div class="tactics">${tacticCards.join('')}</div>${plain.length > tacticCards.length ? `<div class="actions">${tree(plain.filter((a) => a.type !== 'chooseTactic'), 'side')}</div>` : ''}` : plain.length ? `<div class="actions">${prepActs.length ? `<button class="branch" data-prepview title="Every card in your draw pile, to take one">Preparation: take a card from your draw pile${prepActs.every(fixedOf) ? LOCK : ''} <span class="more">▸</span></button>` : ''}${plain.length > prepActs.length ? tree(plain.filter((a) => a.type !== 'prepare'), 'side') : ''}</div>` : ''}
@@ -2428,6 +2437,30 @@ function draw(): void {
     }
     render();
   }));
+  // G93: a ready Skill's chip uses it, or opens its choices in the Skills; "Not now" quiets them until the next phase.
+  app().querySelectorAll<HTMLElement>('[data-readyskill]').forEach((el) => (el.onclick = () => {
+    const r = ready.find((x) => x.id === el.dataset.readyskill);
+    if (!r) return;
+    if (r.acts.length === 1) return act(r.acts[0]);
+    handTab = 'skills';
+    tabHero = null;
+    tabOpen = `skill-${r.id}`;
+    picks = null;
+    const all = r.acts.map((a) => decisionPath(a, game!.state));
+    let shared = 0;
+    while (all.every((path) => path.length > shared + 1 && path[shared] === all[0][shared])) shared++;
+    if (shared) picks = { scope: tabOpen, path: all[0].slice(0, shared) };
+    render();
+  }));
+  app().querySelectorAll<HTMLElement>('[data-readyquiet]').forEach((el) => (el.onclick = () => { if (game) { readyQuiet = readyKey(game.state, game.state.players[currentPlayerId(game.state)!]); render(); } }));
+  // ... and the buttons that end the phase or the turn say which ready Skills would go unused, without stopping them.
+  if (readyOn) {
+    const names = ready.map((r) => r.name).join(', ');
+    app().querySelectorAll<HTMLElement>('[data-act]').forEach((el) => {
+      const a = legal[Number(el.dataset.act)];
+      if (a && (a.type === 'endPhase' || a.type === 'endTurn')) el.insertAdjacentHTML('beforeend', `<small class="skillnote">${esc(names)} not used ${s.combat ? 'this phase' : 'this turn'}</small>`);
+    });
+  }
   // The locals' options (G72): Recruit opens the Units this place recruits; others with several choices open them.
   app().querySelectorAll<HTMLElement>('[data-siteopt]').forEach((el) => (el.onclick = () => {
     const key = el.dataset.siteopt!;

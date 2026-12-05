@@ -73,3 +73,60 @@ describe('G91: the desktop app shows the MK icon', () => {
     expect(document.getElementById('installapp')).toBeNull();
   });
 });
+
+describe('G93: Skills say when they can help right now', () => {
+  const skill = (id: string) => ({ id, flipped: false, usedThisTurn: false });
+
+  /** The tutorial's fight, walked to the step whose title is given, with the hero's Skills set. */
+  async function fightAt(title: string, skills: string[]) {
+    const { applyAction, legalActions } = await import('../src/engine');
+    const { TUTORIAL, tutorialGame } = await import('../src/ui/tutorial');
+    let s = tutorialGame();
+    for (const step of TUTORIAL) {
+      if (step.title === title) break;
+      if (!step.want) continue;
+      const a = legalActions(s).find((x) => step.want!(x, s))!;
+      s = structuredClone(applyAction(s, a).state);
+      step.after?.(s);
+    }
+    s.players[0].skills = skills.map(skill) as never;
+    return s;
+  }
+
+  it('names Skills by what would help: Attack in the Attack phase, Block in the Block phase, Move on the map', async () => {
+    const { legalActions } = await import('../src/engine');
+    const { readySkills } = await import('../src/ui/readyskills');
+    const all = ['arythea-hot-swordsmanship', 'tovak-shield-mastery', 'tovak-double-time'];
+    const names = (s: Awaited<ReturnType<typeof fightAt>>) => readySkills(s, s.players[0], legalActions(s)).map((r) => r.name);
+    expect(names(await fightAt('Attack', all))).toEqual(['Hot Swordsmanship']);
+    expect(names(await fightAt('Block', all))).toEqual(['Shield Mastery']);
+    expect(names(await fightAt('Move', all))).toContain('Double Time');
+    expect(names(await fightAt('Move', all))).not.toContain('Hot Swordsmanship');
+  });
+
+  it('in a fight, offers Hot Swordsmanship in the Attack phase without opening the Skills, and the end button notes it', async () => {
+    const { vi } = await import('vitest');
+    vi.resetModules();
+    vi.useFakeTimers();
+    document.body.innerHTML = '<div id="app"></div>';
+    localStorage.clear();
+    const s = await fightAt('Attack', ['arythea-hot-swordsmanship']);
+    localStorage.setItem('mw-save', JSON.stringify({ v: 1, state: s, log: [], ai: { playouts: 120, maxMs: 800 } }));
+    await import('../src/ui/main');
+    document.getElementById('ready')?.click();
+    const chip = document.querySelector<HTMLElement>('.turnbox .skillready')!;
+    expect(chip.textContent).toMatch(/Hot Swordsmanship: Attack 2 or Fire Attack 2.*Use now/);
+    expect(document.querySelector('.handtabs [data-handtab="skills"] .usedot.ready')).not.toBeNull();
+    expect([...document.querySelectorAll('[data-act] .skillnote')].map((n) => n.textContent)).toContain('Hot Swordsmanship not used this phase');
+    // Two ways to use it: the chip opens them in the Skills.
+    chip.click();
+    expect(document.querySelector('.handtabs [data-handtab="skills"]')!.classList.contains('on')).toBe(true);
+    expect(document.querySelector('.tray .choices')).not.toBeNull();
+    // "Not now" quiets the chips and the note for the rest of the phase.
+    document.querySelector<HTMLElement>('[data-readyquiet]')?.click();
+    document.querySelector<HTMLElement>('.handtabs [data-handtab="hand"]')!.click();
+    expect(document.querySelector('.skillready')).toBeNull();
+    expect(document.querySelector('[data-act] .skillnote')).toBeNull();
+    vi.useRealTimers();
+  });
+});
