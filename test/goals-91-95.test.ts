@@ -40,3 +40,36 @@ describe('G94: heroes in the hero frame, never a circle', () => {
     expect(heroPortrait('Tovak', '#3b86d4', 16)).not.toContain('hero-frame');
   });
 });
+
+describe('G91: the desktop app shows the MK icon', () => {
+  it('sets the icon when the desktop namespace is there, and offers to install where it can', async () => {
+    const { vi } = await import('vitest');
+    vi.resetModules();
+    vi.useFakeTimers();
+    document.body.innerHTML = '<div id="app"></div>';
+    localStorage.clear();
+    const icons: string[] = [];
+    let asked = 0;
+    const desktop = { app: { dock: { setIcon: async (u: string) => { icons.push(u); } } }, install: { state: async () => 'available', request: async () => { asked++; } } };
+    (globalThis as { claude?: unknown }).claude = { use: async (n: string) => (n === 'desktop' ? desktop : null) };
+    await import('../src/ui/main');
+    await vi.advanceTimersByTimeAsync(50);
+    expect(icons.length).toBe(1);
+    expect(icons[0]).toMatch(/^data:image\/png;base64,iVBOR/);
+    const b = document.getElementById('installapp')!;
+    expect(b.textContent).toBe('Install as app');
+    b.click();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(asked).toBe(1);
+    delete (globalThis as { claude?: unknown }).claude;
+    vi.useRealTimers();
+  });
+
+  it('changes nothing in a browser', async () => {
+    const { vi } = await import('vitest');
+    vi.resetModules();
+    document.body.innerHTML = '<div id="app"></div>';
+    await import('../src/ui/main');
+    expect(document.getElementById('installapp')).toBeNull();
+  });
+});
