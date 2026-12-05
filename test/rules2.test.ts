@@ -33,7 +33,8 @@ const skill = (id: string, ops?: (ops: Op[]) => boolean) => (a: Action) => a.typ
 const card = (s: GameState, cardId: string, mode: string, ops?: (ops: Op[]) => boolean) => (a: Action) =>
   a.type === 'playCard' && a.mode === mode && s.players[currentPlayerId(s)!].hand[a.handIndex] === cardId && (!ops || ops(a.ops));
 const hasOp = (name: Op['op']) => (ops: Op[]) => ops.some((o) => o.op === name);
-const endPhase = (s: GameState): GameState => applyAction(s, { type: 'endPhase' }).state;
+/** End the phase; a fight already won (no enemy left standing ends it at once) is left as it is. */
+const endPhase = (s: GameState): GameState => (s.combat ? applyAction(s, { type: 'endPhase' }).state : s);
 const skipTo = (s: GameState, phase: string): GameState => { while (s.combat && s.combat.phase !== phase) s = endPhase(s); return s; };
 const unit = (id: string, more: object = {}) => ({ id, spent: false, wounds: 0, damaged: false, ...more });
 
@@ -484,8 +485,9 @@ describe('rules 2: Braevalar, Krang and Wolfhawk', () => {
       s = applyAction(s, { type: 'attack', targets: [0] }).state;
       return s.players[id].fame - fame;
     };
-    expect(duel(false)).toBe(1);
-    expect(duel(true)).toBe(0);
+    // The Prowlers' 2 Fame come with the blow that fells them, the fight being won (G100); Dueling adds 1 more.
+    expect(duel(false)).toBe(3);
+    expect(duel(true)).toBe(2);
   });
 });
 

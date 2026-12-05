@@ -147,8 +147,8 @@ export const TUTORIAL: TutorialStep[] = [
     text: 'Attack 4 against Armor 3. Attack the Prowlers.',
   },
   {
-    title: 'Victory', button: 'End combat', want: (a) => a.type === 'endPhase',
-    text: 'The Prowlers are beaten. End the combat to take what you have won.',
+    title: 'Victory', spot: '.player .phead',
+    text: 'The Prowlers are beaten. A fight ends the moment no enemy is left standing, whatever phase it is in, and what you have won comes at once.',
   },
   {
     title: 'Fame', spot: '.player .phead',

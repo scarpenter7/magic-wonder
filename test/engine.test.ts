@@ -4,6 +4,18 @@ import {
   type Action, type GameState,
 } from '../src/engine';
 
+/** After the turn's action or a rest: no moving, no other action, nothing played sideways and no Move, Influence,
+ * attack or block gained; healing and special effects still work (G106), and the turn can be ended. */
+function onlyAfterAction(s: GameState): void {
+  const legal = legalActions(s);
+  expect(legal).toContainEqual({ type: 'endTurn' });
+  for (const a of legal) {
+    expect(['endTurn', 'playCard', 'useUnit', 'useSkill', 'healUnit', 'rightMoment']).toContain(a.type);
+    if (a.type === 'playCard') expect(a.mode.startsWith('sideways')).toBe(false);
+    if ('ops' in a) for (const o of a.ops) expect(['move', 'influence', 'attack', 'block']).not.toContain(o.op);
+  }
+}
+
 /** End the turn and draw: past the end-of-turn step where cards may be discarded before drawing, if nothing is left to choose. */
 function endTurn(s: GameState): GameState {
   let t = applyAction(s, { type: 'endTurn' }).state;
@@ -320,8 +332,8 @@ describe('turn rules', () => {
     const s = intoTurns(twoPlayers());
     expect(legalActions(s)).not.toContainEqual({ type: 'endTurn' });
     const t = applyAction(s, find(s, (a) => a.type === 'rest')).state;
-    // Resting ends everything else: no movement or card play afterwards.
-    expect(legalActions(t)).toEqual([{ type: 'endTurn' }]);
+    // Resting ends everything else: no movement, no other action, only healing and special effects (G106).
+    onlyAfterAction(t);
   });
 
   it('undo rewinds a turn until hidden information is revealed', () => {
@@ -377,7 +389,8 @@ function fight(enemy: string, hand: string[]): GameState {
 const me = (s: GameState) => s.players[s.combat?.playerId ?? currentPlayerId(s)!];
 const play = (s: GameState, pred: (a: Action) => boolean) => applyAction(s, find(s, pred)).state;
 const card = (hand: number, mode: string) => (a: Action) => a.type === 'playCard' && a.handIndex === hand && a.mode === mode;
-const endPhase = (s: GameState) => applyAction(s, { type: 'endPhase' }).state;
+/** End the phase; a fight already won (no enemy left standing ends it at once) is left as it is. */
+const endPhase = (s: GameState): GameState => (s.combat ? applyAction(s, { type: 'endPhase' }).state : s);
 
 describe('combat', () => {
   it('a ranged attack defeats an enemy before it strikes, for Fame and Reputation', () => {
@@ -393,7 +406,7 @@ describe('combat', () => {
     expect(s.players[id].reputation).toBe(1);
     expect(s.hexes['1,0'].enemy).toBeUndefined();
     expect(s.players[id].hand).toEqual(['march']);
-    // Combat was the action: nothing left but ending the turn.
+    // Combat was the action: March, a Move card, cannot be played now; ending the turn is all that is left.
     expect(legalActions(s)).toEqual([{ type: 'endTurn' }]);
   });
 
@@ -952,7 +965,7 @@ describe('more sites', () => {
     expect([p.fame, p.tokens.blue, p.crystals.blue]).toEqual([7, 0, 1]);
     expect(s.hexes['1,0'].ruin).toBeUndefined();
     expect(s.hexes['1,0'].owner).toBe(id);
-    expect(legalActions(s)).toEqual([{ type: 'endTurn' }]);
+    onlyAfterAction(s);
   });
 
   it('enemies in the ruins guard a reward, and a hidden token is turned over on entry', () => {

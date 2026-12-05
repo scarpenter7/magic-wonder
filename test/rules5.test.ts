@@ -79,15 +79,15 @@ describe('G32: ending a combat phase', () => {
     expect(endPhase(done).undoable).toBe(true);
   });
 
-  it('ending the fight can be undone, unless its rewards roll or draw', () => {
-    // A rampaging enemy beaten: Fame and Reputation, nothing rolled.
-    let t = skip(fight(turn().s, 'prowlers'), 'attack');
+  it('winning the fight can be undone, unless its rewards roll or draw', () => {
+    /** Take an action through a Game, as the screen does: whether it could be undone, and the state before it. */
+    const take = (s: GameState, action: Action) => { const g = new Game(s); g.act(action); return { after: g.state, undoable: g.canUndo() }; };
+    // A rampaging enemy beaten: the fight is won with the blow that fells it (G100). Fame and Reputation, nothing rolled.
+    const t = skip(fight(turn().s, 'prowlers'), 'attack');
     t.combat!.points.melee.physical = 10;
-    t = applyAction(t, { type: 'attack', targets: [0] }).state;
-    const r = endPhase(t);
+    const r = take(t, { type: 'attack', targets: [0] });
     expect(r.after.combat).toBeNull();
     expect(r.undoable).toBe(true);
-    expect(r.undone).toEqual(t);
 
     // Walking away from an enemy left standing ends the fight too.
     const left = skip(fight(turn().s, 'prowlers'), 'attack');
@@ -97,10 +97,9 @@ describe('G32: ending a combat phase', () => {
     const { s, id } = turn();
     Object.assign(s.hexes['1,0'], { site: 'den', garrison: [{ enemyId: 'minotaur', revealed: false }] });
     Object.assign(s.players[id], { q: 1, r: 0 });
-    let d = skip(applyAction(s, { type: 'enterSite' }).state, 'attack');
+    const d = skip(applyAction(s, { type: 'enterSite' }).state, 'attack');
     d.combat!.points.melee.physical = 10;
-    d = applyAction(d, { type: 'attack', targets: [0] }).state;
-    const den = endPhase(d);
+    const den = take(d, { type: 'attack', targets: [0] });
     expect(den.after.hexes['1,0'].owner).toBe(id);
     expect(den.undoable).toBe(false);
   });

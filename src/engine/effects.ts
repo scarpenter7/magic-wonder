@@ -935,7 +935,14 @@ export function resolutions(state: GameState, p: Player, effect: Effect): Op[][]
       const size = Math.min(effect.max, open.length);
       return subsets(open).filter((set) => set.length === size).map((set) => set.map((target) => ({ op: 'enemy', target, armor: -1, strike: true }) as Op));
     }
-    case 'choice': return effect.options.flatMap((o) => resolutions(state, p, o));
+    case 'choice':
+      // Every option the rules allow is offered, even one that would do nothing now (G52): a Heal with nothing to heal
+      // stays a choice outside combat (Tranquility: heal, or draw), and is simply spent.
+      return effect.options.flatMap((o) => {
+        const ways = resolutions(state, p, o);
+        if (!ways.length && o.kind === 'heal' && !phase) return [[{ op: 'heal', n: o.amount } as Op]];
+        return ways;
+      });
     case 'all':
       // Later parts are resolved as if the earlier ones had already happened.
       return effect.effects.reduce<Op[][]>(

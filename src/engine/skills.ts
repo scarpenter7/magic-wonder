@@ -19,7 +19,7 @@ const S = (hero: string, name: string, frequency: SkillDef['frequency'], effect:
 
 const motivation = (hero: string, color: string) =>
   S(hero, 'Motivation', 'round',
-    `Usable on any player's turn: draw 2 cards; with the lowest Fame (not tied) also gain a ${color} mana token. No other Motivation skill until the end of your next turn.`);
+    `On your turn: draw 2 cards; with the lowest Fame (not tied) also gain a ${color} mana token. No other Motivation skill until the end of your next turn.`);
 
 export const SKILLS: SkillDef[] = [
   S('Arythea', 'Dark Paths', 'turn', 'Move 1 by day or Move 2 at night.'),
@@ -94,7 +94,7 @@ export const SKILLS: SkillDef[] = [
   S('Wolfhawk', 'Know Your Prey', 'round', 'In combat: ignore one offensive or defensive ability of an enemy, or strip one element from an enemy attack (Fire or Ice becomes physical; Cold Fire becomes Fire or Ice). Not against arcane-immune enemies.'),
   S('Wolfhawk', 'Taunt', 'turn', 'In the Block phase: reduce one enemy attack by 1, or raise it by 2 and lower that enemy\'s Armor by 2 (minimum 1). No Armor reduction if the enemy is prevented from attacking.'),
   S('Wolfhawk', 'Dueling', 'turn', 'In the Block phase: Block 1, then Attack 1 against the same enemy in the Attack phase. +1 Fame for defeating it if no Unit blocked, attacked, affected it or took damage. No bonus if it falls in the Ranged phase.'),
-  S('Wolfhawk', 'Motivation', 'round', "Usable on any player's turn: draw 2 cards; with the lowest Fame (not tied) also gain Fame 1. No other Motivation skill until the end of your next turn."),
+  S('Wolfhawk', 'Motivation', 'round', "On your turn: draw 2 cards; with the lowest Fame (not tied) also gain Fame 1. No other Motivation skill until the end of your next turn."),
   S('Wolfhawk', "Wolf's Howl", 'round', 'Outside interaction: one card played sideways gives +4 instead of +1, plus 1 per Command token with no Unit. Until your next turn, other players\' Units get -1 to all Attacks and Blocks.', true),
 
   S('Goldyx', 'Flight', 'round', 'Move to an adjacent space for free, or two spaces for 2 Move. Must end on a safe space; does not provoke rampaging enemies.'),

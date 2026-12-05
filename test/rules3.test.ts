@@ -38,7 +38,8 @@ const card = (s: GameState, cardId: string, mode: string, ops?: (ops: Op[]) => b
   a.type === 'playCard' && a.mode === mode && s.players[currentPlayerId(s)!].hand[a.handIndex] === cardId && (!ops || ops(a.ops));
 const hasOp = (name: Op['op']) => (ops: Op[]) => ops.some((o) => o.op === name);
 const noOp = (name: Op['op']) => (ops: Op[]) => !ops.some((o) => o.op === name);
-const endPhase = (s: GameState): GameState => applyAction(s, { type: 'endPhase' }).state;
+/** End the phase; a fight already won (no enemy left standing ends it at once) is left as it is. */
+const endPhase = (s: GameState): GameState => (s.combat ? applyAction(s, { type: 'endPhase' }).state : s);
 /** On to a phase of the fight; blows on the way fall on the hero. */
 const skipTo = (s: GameState, phase: string): GameState => {
   while (s.combat && s.combat.phase !== phase) s = s.combat.phase === 'damage' ? applyAction(s, { type: 'assignDamage', to: -1 }).state : endPhase(s);

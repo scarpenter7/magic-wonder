@@ -99,6 +99,16 @@ function exploreCost(state: GameState, p: Player): number {
 }
 
 /** The tile places this hero can explore now: where the next tile may legally go (exploreSlots), within reach. */
+/** What cannot be gained once the turn's action is done: Move, Influence, and attacks and blocks outside a fight. */
+const AFTER_ACTION_BARRED = new Set<Op['op']>(['move', 'influence', 'attack', 'block', 'moveInCombat']);
+
+/** A card, Unit or Skill use that still means something after the turn's action (G106): no sideways play, nothing barred. */
+function afterAction(a: Action): boolean {
+  if (a.type === 'playCard') return !a.mode.startsWith('sideways') && !a.ops.some((o) => AFTER_ACTION_BARRED.has(o.op));
+  if (a.type === 'useUnit' || a.type === 'useSkill') return !a.ops.some((o) => AFTER_ACTION_BARRED.has(o.op));
+  return false;
+}
+
 function exploreTargets(state: GameState, p: Player): [number, number][] {
   if (p.movePoints < exploreCost(state, p)) return [];
   // Space Bending reaches a tile from two spaces away.
@@ -587,9 +597,11 @@ export function legalActions(state: GameState): Action[] {
   const rightMoment: Action[] =
     !night && p.tactic === 6 && unused && state.endAnnouncedBy === null ? [{ type: 'rightMoment' }] : [];
   if (p.rested || p.actionDone) {
-    // Puppet Master may still keep the token of an enemy brought down this turn.
-    const keeps = p.defeated.length ? skillActions(state, p).filter((a) => a.type === 'useSkill' && a.ops.some((o) => o.op === 'puppetKeep')) : [];
-    return [...rightMoment, ...healUnitActions(p), ...keeps, { type: 'endTurn' }];
+    // After the turn's action (a fight, dealing with locals) or a rest the hero cannot move, interact or take another
+    // action, but cards, Units and Skills still work for what applies then: Heal above all, and special effects
+    // such as mana and crystals (G106). Puppet Master may still keep the token of an enemy brought down this turn.
+    const after = [...cardActions(state, p), ...unitActions(state, p), ...skillActions(state, p)].filter(afterAction);
+    return [...rightMoment, ...after, ...healUnitActions(p), { type: 'endTurn' }];
   }
 
   // Sparing Power (night 6): a choice owed before each turn begins.
@@ -1288,7 +1300,9 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
         : action.tactic === 5 && p.deck.length > 0 ? 'preparation' : null;
       if (kind) state.pendingTactic = { playerId: p.id, kind };
       else beginTurnsIfReady(state);
-      irreversible = true;
+      // It can be taken back while it turns nothing up (Great Start's draw does) and the same hero is still to act:
+      // once another hero has the next choice, it stands (G55).
+      irreversible = (state.time === 'day' && action.tactic === 5) || currentPlayerId(state) !== p.id;
       break;
     }
     case 'rethink': {
@@ -1315,7 +1329,9 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
       rng.shuffle(p.deck);
       state.pendingTactic = null;
       beginTurnsIfReady(state);
-      irreversible = true;
+      // The hero knows what the deck holds and its new order stays hidden, so nothing comes to light: it can be taken
+      // back while the same hero is still to act (G55).
+      irreversible = currentPlayerId(state) !== p.id;
       break;
     case 'rightMoment':
       p.tacticFlipped = true;
@@ -1775,6 +1791,15 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
       p.hand.splice(p.hand.indexOf(action.card), 1);
       p.discard.push(action.card);
       break;
+  }
+  // A fight is over the moment no enemy is left standing, in whatever phase (G100): the phases still to come are
+  // skipped and the victory is taken at once. It stays open to Undo unless the victory rolls or draws something.
+  const fight = state.combat;
+  if (fight && standing(fight).length === 0) {
+    const piles = () => Object.values(state.enemyPiles).map((pile) => pile.draw.length).join();
+    const [rolled, drawn] = [state.rngState, piles()];
+    finishCombat(state, state.players[fight.playerId], fight, rng);
+    if (state.rngState !== rolled || piles() !== drawn) irreversible = true;
   }
   // Garrisons next to the hero who just acted are turned face up.
   if (state.phase === 'turns') {

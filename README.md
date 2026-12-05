@@ -142,7 +142,8 @@ Simplified:
 - Cumbersome (given by Nature's Vengeance): Move from card effects, or a card played sideways, can be gathered in the Block phase and spent on the enemy, all of it at once.
 - Druidic Paths' basic effect goes on the first space entered that costs more than 2, rather than a space the player names: the saving is 1 Move wherever it is used, so this is never worse. Mana Draw offers black only where black mana can be used (at night, in a dungeon or tomb, or with a Skill that allows it).
 - Each attack or block spends the whole pool of points gathered so far.
-- After combat only healing Units and ending the turn are possible.
+- After the turn's action (a fight, dealing with locals) or a rest, cards, Units and Skills can still be used for Heal and special effects, but not for Move, Influence, attacks or blocks, and not sideways (G106).
+- A fight ends as soon as no enemy is left standing, in any phase (G100). A Heal offered as one choice of a card (Tranquility) is offered even with nothing to heal, and is then simply spent (G52).
 - Healing goes to Wounds in hand first; only what is left can be spent on Units.
 - A Standard Rest discards every Wound in hand; a glade heals a Wound from hand before one from the discard pile.
 - Villages are plundered at the start of your own turn, not during another player's.
@@ -151,7 +152,7 @@ Simplified:
 - Rampaging enemies provoked by an assault join the fight; choosing to challenge extra ones is not offered.
 - Savage Harvesting's crystal is offered right after a step and lapses with the next one; an Artifact cannot be discarded for it.
 - Krang's flipped Skills (Battle Frenzy, Shamanic Ritual, Arcane Disguise) also turn face up at the start of each Round, as his rules say; turned back in the same turn, one cannot be used again until the next.
-- Motivation skills can only be used on your own turn. The Right Moment is blocked once the end of the Round is announced.
+- Motivation skills can only be used on your own turn: a house rule (G102), where the printed Skills may be used on any player's turn. The Right Moment is blocked once the end of the Round is announced.
 
 From recollection or small images, to be checked against the physical game:
 
@@ -165,6 +166,6 @@ From recollection or small images, to be checked against the physical game:
 ## Next
 
 1. Hero-versus-hero combat
-2. Motivation on other players' turns, and the other shortcuts listed under Simplified
+2. The other shortcuts listed under Simplified
 3. A stronger and faster AI: it explores the whole map, fights and levels up, but ends a six-round game on roughly 10-30 Fame and has not yet taken a city. Its strength grows with the number of playouts, so speeding up `legalActions` is the first lever
 4. Individual illustrations per card and per enemy (each enemy currently shares its group's token), and a friendlier screen

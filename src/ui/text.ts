@@ -1,5 +1,6 @@
 import { enterWords } from './ruins';
 import {
+  WOUND,
   CARDS, ENEMY, RUIN, SKILL, SPELLS, TACTICS, UNIT, currentPlayerId, enemyAttack,
   type Action, type Effect, type GameState, type Op, type Payment, type Player,
 } from '../engine';
@@ -101,7 +102,7 @@ export function opText(o: Op, s: GameState, p: Player): string {
     case 'attack': return `${o.kind === 'melee' ? '' : cap(o.kind) + ' '}${ELEMENT[o.element]}Attack ${o.n}`;
     case 'block': return `${ELEMENT[o.element]}Block ${o.n}`;
     case 'draw': return `draw ${o.n}`;
-    case 'heal': return `Heal ${o.n}${o.fame ? ', Fame +1 for each point spent' : ''}`;
+    case 'heal': return `Heal ${o.n}${o.fame ? ', Fame +1 for each point spent' : ''}${!p.hand.includes(WOUND) && !p.units.some((u) => u.wounds > 0) && !p.healPoints ? ' (nothing to heal)' : ''}`;
     case 'reputation': return `Reputation ${o.n > 0 ? '+' : ''}${o.n}`;
     case 'fame': return `Fame +${o.n}`;
     case 'token': return `${o.color} mana token`;

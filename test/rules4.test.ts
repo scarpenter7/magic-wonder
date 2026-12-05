@@ -38,7 +38,8 @@ const act = (s: GameState, pred: (a: Action) => boolean): GameState => applyActi
 const card = (s: GameState, cardId: string, mode: string, ops?: (ops: Op[]) => boolean) => (a: Action) =>
   a.type === 'playCard' && a.mode === mode && s.players[currentPlayerId(s)!].hand[a.handIndex] === cardId && (!ops || ops(a.ops));
 const opOf = <K extends Op['op']>(ops: Op[], name: K) => ops.find((o) => o.op === name) as Extract<Op, { op: K }> | undefined;
-const endPhase = (s: GameState): GameState => applyAction(s, { type: 'endPhase' }).state;
+/** End the phase; a fight already won (no enemy left standing ends it at once) is left as it is. */
+const endPhase = (s: GameState): GameState => (s.combat ? applyAction(s, { type: 'endPhase' }).state : s);
 const skipTo = (s: GameState, phase: string): GameState => {
   while (s.combat && s.combat.phase !== phase) s = s.combat.phase === 'damage' ? applyAction(s, { type: 'assignDamage', to: -1 }).state : endPhase(s);
   return s;
