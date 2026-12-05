@@ -899,3 +899,19 @@ body.screens .combatscreen .cscontrols > .box { background: #140e09cc; }
 .player .pchips .chip, .player .pchips button.chip { display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 24px; margin: 0; box-sizing: border-box; min-width: 0; white-space: nowrap; overflow: hidden; }
 .player.pclosed .pchips { display: flex; flex-wrap: wrap; }
 .player.pclosed .pchips > .bar { display: flex; }
+
+/* Mana that cannot be used now by day/night rules (gold at night or underground, black by day) is crossed out in red,
+   on the Source dice and on the hero's own mana; the reason shows on hover. */
+.manaoff { position: relative; display: inline-flex; }
+.manaoff::after { content: ''; position: absolute; inset: -1px; pointer-events: none; filter: drop-shadow(0 0 1.5px #000) drop-shadow(0 0 1px #000);
+  background:
+    linear-gradient(45deg, transparent calc(50% - 1.6px), #e5262b calc(50% - 1.6px), #e5262b calc(50% + 1.6px), transparent calc(50% + 1.6px)),
+    linear-gradient(-45deg, transparent calc(50% - 1.6px), #e5262b calc(50% - 1.6px), #e5262b calc(50% + 1.6px), transparent calc(50% + 1.6px)); }
+[data-off] > .manaoff > svg, .mana.off > .manaoff > svg { opacity: .7; }
+
+/* Units that cannot be used where the fight is (a dungeon, a tomb, a burning monastery) carry the place's mark. */
+.unitslot { position: relative; }
+.unitslot.barred > .card, .unitslot.barred > .ucard { filter: grayscale(.55) brightness(.72); }
+.unitslot > .unitbar { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 3; display: grid; place-items: center; width: 62px; height: 62px; border-radius: 50%;
+  background: radial-gradient(#140d07ee 55%, #140d0700 72%); filter: drop-shadow(0 2px 4px #000); }
+.unitslot > .unitbar svg { width: 44px; height: 44px; }

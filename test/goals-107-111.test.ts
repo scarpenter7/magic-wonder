@@ -60,4 +60,22 @@ describe('G107-G111', () => {
     expect(grid.querySelectorAll('.chip').length).toBeGreaterThanOrEqual(8);
     expect([...hero.children].filter((c) => c.classList.contains('bar') && c.querySelector('[data-kw="crystal"]')).length).toBe(0);
   });
+
+  it('Gold mana at night and black mana by day are crossed out on the Source and in the hero\'s mana', async () => {
+    await open((st) => { st.time = 'day'; for (const q of st.players) { q.blackTokens = 1; q.goldTokens = 1; } st.source.push({ color: 'black', takenBy: null } as never); });
+    expect(document.querySelector('[data-state="black-false"][data-off] .manaoff')).not.toBeNull();
+    expect(document.querySelector('.mana.off[data-kw="black"] .manaoff')).not.toBeNull();
+    expect(document.querySelector('.mana.off[data-kw="gold"]')).toBeNull();
+    const { manaOff } = await import('../src/ui/main');
+    const g = new Game(createGame({ seed: 3, players: [{ name: 'Sam', hero: 'Goldyx', controller: 'human' }], totalRounds: 4 }));
+    const s = structuredClone(g.state), p = s.players[0];
+    s.time = 'day';
+    expect(manaOff(s, p, 'black')).toMatch(/by day/);
+    expect(manaOff(s, p, 'gold')).toBe('');
+    s.time = 'night';
+    expect(manaOff(s, p, 'gold')).toMatch(/at night/);
+    expect(manaOff(s, p, 'black')).toBe('');
+    p.goldAnytime = true;
+    expect(manaOff(s, p, 'gold')).toBe('');
+  });
 });

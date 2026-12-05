@@ -28,7 +28,7 @@ import { diff, patch, type Delta } from './delta';
 import { canon, type Entry, type GameInfo, type Net, type Seat } from '../net/protocol';
 import { Session, freshGame, resolve, type Hooks } from '../net/session';
 import {
-  BASIC_DECK, CARDS, CHAOS_WHEEL, ENEMY, Game, HEROES, bondsFree, commandFree, LEVEL_FAME, RUIN, SKILL, SKILL_EFFECTS, TACTICS, UNIT, commandTokens, createGame, currentPlayerId, deckFor, enemyAbilities, upgrade,
+  BASIC_DECK, CARDS, CHAOS_WHEEL, ENEMY, Game, HEROES, bondsFree, commandFree, LEVEL_FAME, RUIN, SKILL, SKILL_EFFECTS, TACTICS, UNIT, commandTokens, createGame, currentPlayerId, deckFor, isNight, enemyAbilities, upgrade,
   applyAction, damagePreview, diceAllowed, exploreSlots, nextTileKind, legalActions, reputationModifier, levelStats, type EnemyGroup, enemyArmor, enemyAttack, enemyResists, neighbors, scoreGame, slotHexes, slotInWedge, terrainCost,
   type Action, type Combat, type CombatEnemy, type GameState, type Hex, type Payment, type Player, type PlayerSetup,
 } from '../engine';
@@ -1487,10 +1487,28 @@ const chip = (icon: string, text: string, term = '', cls = '', attrs = ''): stri
 const watch = (key: string, value: number, flag = ''): string => ` data-watch="${key}" data-v="${value}"${flag ? ` data-${flag}="1"` : ''}`;
 /** Keys for a list that may hold the same thing twice: the name plus which copy it is. */
 const copies = (ids: string[]): string[] => ids.map((id, i) => `${id}-${ids.slice(0, i).filter((o) => o === id).length}`);
-const dice = (s: GameState): string =>
-  s.source.map((d, i) => `<span data-key="die-${i}" data-state="${d.color}-${d.takenBy !== null}" ${tip(`<b class="ttitle">${cap(d.color)} die</b>${line(kw(`One of the mana dice in the Source. ${d.takenBy !== null ? 'Already taken this turn.' : `Free to use as ${d.color} mana.`}`))}`)}>${dieSvg(d.color, d.takenBy !== null, 30)}</span>`).join('');
-const mana = (rec: Record<string, number>, term: string, key: string, size = 16): string =>
-  Object.entries(rec).filter(([, n]) => n > 0).map(([c, n]) => `<span class="mana" data-kw="${c === 'gold' || c === 'black' ? c : term}"${watch(`${key}-${c}`, n, 'pop')}>${crystalSvg(c, size)}${size > 16 ? `<b>${n}</b>` : `×${n}`}</span>`).join(' ') || '<span class="dim">none</span>';
+/**
+ * Why gold or black mana cannot be used now by day/night rules, or '' (Sam, 2026-12-05): gold not at night or
+ * underground unless something lets it; black not by day unless something lets it. A Mana Storm frees the dice.
+ */
+export function manaOff(s: GameState, p: Player | undefined, color: string, die = false): string {
+  if (!p || (die && p.stormDice)) return '';
+  const night = isNight(s), under = !!s.combat?.nightRules && s.time !== 'night';
+  if (color === 'gold' && night && !p.goldAnytime) return under ? 'Gold mana cannot be used here: night rules apply underground.' : 'Gold mana cannot be used at night.';
+  if (color === 'black' && !night && !p.blackAnytime) return 'Black mana cannot be used by day.';
+  return '';
+}
+/** A red cross over mana that cannot be used now, with the reason. */
+const crossed = (pic: string, why: string): string => (why ? `<span class="manaoff">${pic}</span>` : pic);
+const dice = (s: GameState): string => {
+  const p = s.players[currentPlayerId(s) ?? -1];
+  return s.source.map((d, i) => {
+    const why = d.takenBy === null ? manaOff(s, p, d.color, true) : '';
+    return `<span data-key="die-${i}" data-state="${d.color}-${d.takenBy !== null}"${why ? ' data-off="1"' : ''} ${tip(`<b class="ttitle">${cap(d.color)} die</b>${line(kw(`One of the mana dice in the Source. ${d.takenBy !== null ? 'Already taken this turn.' : why ? why : `Free to use as ${d.color} mana.`}`))}`)}>${crossed(dieSvg(d.color, d.takenBy !== null, 30), why)}</span>`;
+  }).join('');
+};
+const mana = (rec: Record<string, number>, term: string, key: string, size = 16, off: (color: string) => string = () => ''): string =>
+  Object.entries(rec).filter(([, n]) => n > 0).map(([c, n]) => `<span class="mana${off(c) ? ' off' : ''}" data-kw="${c === 'gold' || c === 'black' ? c : term}"${off(c) ? ` title="${esc(off(c))}"` : ''}${watch(`${key}-${c}`, n, 'pop')}>${crossed(crystalSvg(c, size), off(c))}${size > 16 ? `<b>${n}</b>` : `×${n}`}</span>`).join(' ') || '<span class="dim">none</span>';
 
 /**
  * The hero's command tokens. Where the set paints the hero's Shield, each is a small Shield (G66): lit for each Unit
@@ -1521,10 +1539,14 @@ function tabView(s: GameState, who: Player, own: boolean, legal: Action[], tree:
     return `<div class="tabcards skills">${tiles || `<span class="dim">${esc(who.name)} has no Skills yet: the first comes at Level 2.</span>`}</div>${open.length ? `<div class="choices">${tree(open, tabOpen!, `<b>${esc(SKILL[tabOpen!.slice(6)].name)}</b>`)}<button class="closex" data-tabclose title="Close without using it">✕</button></div>` : ''}`;
   }
   const color = heroColor(who.hero, who.id);
+  // Units that cannot fight here (a dungeon, a tomb, a monastery being burned) carry the place's mark, ready or not.
+  const barred = s.combat?.noUnits && who.id === currentPlayerId(s) ? s.combat.site?.kind ?? 'dungeon' : '';
+  const barWhy = barred ? `Units cannot be used ${barred === 'monastery' ? 'while burning a monastery' : `in a ${barred}`}.` : '';
   const cards = who.units.map((u, i) => {
     const acts = own ? legal.filter((a) => a.type === 'useUnit' && a.unit === i) : [];
+    const bar = barred && !u.bonded ? `<span class="unitbar" ${tip(`<b class="ttitle">Cannot be used here</b>${line(kw(barWhy))}`)}>${placeIcon(barred, 44) || iconSvg('dungeon', 44)}</span>` : '';
     const key = `unit-${who.id}-${i}-${u.id}`;
-    return `<div class="unitslot${acts.length ? ' usable' : ''}${tabOpen === `unit-${i}` ? ' sel' : ''}"${acts.length ? ` data-tabuse="unit-${i}" role="button" tabindex="0"` : ''}>${unitFace(u.id, { cls: 'card', unit: u, owner: { hero: who.hero, color }, terms: true, attrs: `data-key="${key}" data-state="${u.spent}-${u.wounds}" ${tip(unitFace(u.id, { cls: 'big', terms: true, unit: u, owner: { hero: who.hero, color } }) + unitNotes(u.id, u))}` })}${acts.length ? `<span class="usetag">Use${acts.every(fixedOf) ? LOCK : ''}</span>` : ''}</div>`;
+    return `<div class="unitslot${acts.length ? ' usable' : ''}${bar ? ' barred' : ''}${tabOpen === `unit-${i}` ? ' sel' : ''}"${acts.length ? ` data-tabuse="unit-${i}" role="button" tabindex="0"` : ''}>${unitFace(u.id, { cls: 'card', unit: u, owner: { hero: who.hero, color }, terms: true, attrs: `data-key="${key}" data-state="${u.spent}-${u.wounds}" ${tip(unitFace(u.id, { cls: 'big', terms: true, unit: u, owner: { hero: who.hero, color } }) + unitNotes(u.id, u))}` })}${acts.length ? `<span class="usetag">Use${acts.every(fixedOf) ? LOCK : ''}</span>` : ''}${bar}</div>`;
   }).join('');
   const open = own && tabOpen?.startsWith('unit-') ? legal.filter((a) => a.type === 'useUnit' && `unit-${a.unit}` === tabOpen) : [];
   const unitName = open.length ? UNIT[who.units[Number(tabOpen!.slice(5))]?.id]?.name ?? '' : '';
@@ -2276,7 +2298,7 @@ function draw(): void {
       <button data-rp="pause"${done ? ' disabled' : ''}>${replay.paused ? '▶ Resume' : '❚❚ Pause'}</button><button data-rp="prev"${k <= 1 ? ' disabled' : ''} title="Back one step (←)">◂ Previous step</button><button data-rp="next"${done ? ' disabled' : ''} title="On one step (→)">Next step ▸</button><button data-rp="speed">Speed ${replay.speed}×</button><button data-rp="again">↺ From the start</button><button data-rp="stop" class="primary">Back to the game</button></div>
       <div class="hand played">${played || '<span class="dim">Cards played this turn will gather here.</span>'}</div>`;
   } else {
-    const counters = human ? `${chip('move', `Move ${p.movePoints}`, 'move', 'big', res('move', p.movePoints))}${influenceChip(s, p, res('influence', p.influencePoints))}${p.healPoints ? chip('heal', `Healing ${p.healPoints}`, 'heal', 'big', res('heal', p.healPoints, 'pop')) : ''}<span class="poolbox"><span class="lbl" data-kw="token">Mana</span>${mana(tokens, 'token', `t${p.id}`, 30)}</span><span class="poolbox"><span class="lbl" data-kw="crystal">Crystals</span>${mana(p.crystals, 'crystal', `tc${p.id}`, 30)}</span>` : '';
+    const counters = human ? `${chip('move', `Move ${p.movePoints}`, 'move', 'big', res('move', p.movePoints))}${influenceChip(s, p, res('influence', p.influencePoints))}${p.healPoints ? chip('heal', `Healing ${p.healPoints}`, 'heal', 'big', res('heal', p.healPoints, 'pop')) : ''}<span class="poolbox"><span class="lbl" data-kw="token">Mana</span>${mana(tokens, 'token', `t${p.id}`, 30, (c) => manaOff(s, p, c))}</span><span class="poolbox"><span class="lbl" data-kw="crystal">Crystals</span>${mana(p.crystals, 'crystal', `tc${p.id}`, 30)}</span>` : '';
     // The Source is shared, so its dice show above the hand whoever's turn it is, beside the Mana and Crystals (G29).
     const source = `<span class="srcbox poolbox"><span class="lbl" data-kw="source">${extraOf('icon-die') ? iconSvg('die', 16) : ''}Source</span><span class="dice">${dice(s)}</span></span>`;
     // The hand panel's tabs (G67): the hand, and the Skills and Units of the hero shown, or of the hero picked.
