@@ -802,3 +802,11 @@ body[data-css="classic"] { --fh-card: 208px; --fh-unit: 183px; --fh-big: 291px; 
 @keyframes newglow { 0% { transform: scale(.4); box-shadow: 0 0 0 2px var(--hero, #e9c25a), 0 0 0 0 #ffe9a0; } 35% { transform: scale(1.25); box-shadow: 0 0 0 2px var(--hero, #e9c25a), 0 0 14px 6px #ffe9a0cc; } 100% { transform: scale(1); box-shadow: 0 0 0 2px var(--hero, #e9c25a), 0 1px 3px #000a; } }
 .usedot { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; vertical-align: 2px; background: #e9c25a; opacity: .7; box-shadow: 0 0 4px #e9c25a99; }
 @media (prefers-reduced-motion: reduce) { .newbadge.glow { animation: none; } }
+
+/* G95: smooth panels in the painted set. The storybook look laid a fine noise texture (--grain) over every panel, tip,
+   menu and the page itself; here it goes, and the panels keep their warm dark brown as a clean gradient with a soft
+   sheen at the top. Card parchment keeps its own paper. */
+body[data-theme="midjourney"] {
+  --grain: none;
+  --panel: radial-gradient(ellipse 120% 60% at 50% 0%, #ffffff0b, #fff0 70%), linear-gradient(#35291d, #231a12);
+}
