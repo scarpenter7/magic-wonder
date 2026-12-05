@@ -95,6 +95,14 @@ function fullText(face: HTMLElement, inside: boolean): HTMLElement | null {
     };
     holder.classList.add('playable');
     holder.append(...halves.map(part));
+    // The Sideways tab stays at hand over the whole text (G90): a click on it is a click on the card's own.
+    const side = face.querySelector<HTMLElement>(':scope > .sidetab');
+    if (side) {
+      const tab = side.cloneNode(true) as HTMLElement;
+      tab.removeAttribute('data-side');
+      tab.addEventListener('click', (e) => { e.stopPropagation(); side.click(); });
+      holder.appendChild(tab);
+    }
     // The halves meet at the divider, wherever it lies in the whole text.
     requestAnimationFrame(() => {
       const at = rule ? rule.offsetTop + rule.offsetHeight / 2 + copy.offsetTop : holder.clientHeight / 2;

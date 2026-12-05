@@ -589,6 +589,11 @@ body.still .pilecards > .card:hover, body.still .rewardpick:hover > .card, body.
 /* ---------------------------------------------------------------- G60, G61: hints on a card in hand, and how to pay */
 /* What shows on pointing sits above everything printed on the card, the type label included, on its own backing. */
 .hand .card .zone { z-index: 4; }
+/* G90: the Sideways tab and its menu sit above the card's click halves, so they can be clicked on every card. */
+.hand .card > .sidetab, .hand .card > .sidemenu { z-index: 6; }
+/* G90: the menu's words are light on its dark buttons; a help word there takes a light gold, not the card's dark red. */
+.sidemenu button, .sidemenu button b, .sidemenu .ask { color: #fff8ea; text-shadow: none; }
+body .face .sidemenu .kw, body.cardtex .face .sidemenu .kw, .sidemenu .kw { color: #ffd98a; text-shadow: none; }
 .hand .card .zone .zlabel, .hand .card .zone .zinfo { position: relative; z-index: 5; box-shadow: 0 1px 4px #000c; }
 .hand .card .zone.strong { padding-bottom: 6px; }
 .hand .card .zone .zinfo { white-space: normal; text-align: center; max-width: calc(100% - 12px); }
@@ -750,6 +755,7 @@ body[data-css="classic"] { --fh-card: 208px; --fh-unit: 183px; --fh-big: 291px; 
 .face .fulltext .fullhalf.none:hover { background: #0003; outline-color: #a33; cursor: not-allowed; }
 .face .fulltext .fullhalf:hover > * { display: inline-block; }
 .face.showfull .sidetab, .face.showfull .sidemenu { z-index: 9; }
+.face.fullface > .sidetab { display: block; z-index: 9; }
 /* Laid over the page at the card's place: only the text box, its frame and picture left behind. */
 .face.fullface { position: fixed; height: auto !important; padding: 0; margin: 0; transform: translateY(-100%) !important; transition: none; background: none !important; border: 0 !important; box-shadow: none !important; outline: 0 !important; z-index: 3000; pointer-events: none; filter: drop-shadow(0 -4px 10px #000b); animation: none !important; }
 .face.fullface::before, .face.fullface::after { display: none !important; }
