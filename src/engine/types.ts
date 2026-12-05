@@ -407,7 +407,12 @@ export type Action =
   | { type: 'announceEndOfRound' }
   | { type: 'endTurn' }
   /** After the end-of-turn choices: draw up and pass the turn. */
-  | { type: 'finishTurn' };
+  | { type: 'finishTurn' }
+  /**
+   * End of turn, before drawing: discard a card that is not a Wound from the hand (one copy of it). Any number may go,
+   * one at a time; each can be taken back until the turn is finished.
+   */
+  | { type: 'tidy'; card: string };
 
 export interface Die {
   color: ManaColor;
@@ -743,7 +748,7 @@ export interface GameState {
    * `finishTurn`, so the choices can still be taken back. `refill`: offers a card was taken from, topped up
    * from their decks only when the turn is finished (a new card turned up could not be taken back).
    */
-  endOfTurn: { playerId: number; again: boolean; confirm?: boolean; refill?: ('advanced' | 'spells')[]; /** Time Bending: no cards are drawn. */ noDraw?: boolean } | null;
+  endOfTurn: { playerId: number; again: boolean; /** Waiting for the hero to finish the turn: claims are made, and cards may be discarded before drawing. */ confirm?: boolean; refill?: ('advanced' | 'spells')[]; /** Time Bending: no cards are drawn. */ noDraw?: boolean } | null;
   coreRevealed: boolean;
   cityLevel: number;
   cityCount: number;

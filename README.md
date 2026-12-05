@@ -32,6 +32,7 @@ npm run typecheck
 - **Core:** setup for 1-4 heroes chosen from all seven (Arythea, Tovak, Goldyx, Norowas, plus Wolfhawk, Krang and Braevalar from the expansions), deed decks with each hero's own starting cards, mana source and crystals, day and night, all twelve tactics, rounds and turn order, undo, per-player hidden-information views
 - **Map:** the base-game tiles on a wedge map, movement with terrain costs and card effects that change them, exploring. New tiles follow the rulebook's placement rules (`exploreSlots` in `state.ts`): never behind the coastline; a Countryside tile beside two tiles or beside a tile that borders two; a Core tile beside two tiles and off the coastline; once the deck is empty, a tile left out at setup (Countryside first, then non-City Core) fills a hole with three or more tiles beside it
 - **Combat:** ranged and siege, block, damage assignment and attack phases; enemy abilities and resistances; Wounds, knock-out, resting
+- **End of turn:** rewards and level-ups are chosen, then, before drawing, any non-Wound cards may be discarded from the hand, one at a time and each open to Undo, until End turn draws back up to the hand limit (`tidy` actions; none when Time Bending skips the draw)
 - **Sites:** rampaging enemies, keeps, mage towers, monster dens, spawning grounds, dungeons, tombs, ancient ruins, monasteries, villages, magical glades, crystal mines and cities
 - **Growth:** Fame and levels, Units (offer, recruiting, abilities, damage, healing), and every card and Skill there is: all 70 Skills of the seven heroes, the interactive ones included, and all 28 Advanced Actions, 20 Spells and 16 Artifacts, with their offers and end-of-turn rewards
 - **Skills that reach other players** lie in the centre of the table until their owner's next turn and show on the owner's panel while they do: Mana Exploit, Prayer of Weather, Source Freeze, Mana Suppression, Nature's Vengeance, and Healing Ritual's Wound for the nearest hero
@@ -147,7 +148,6 @@ Simplified:
 - Villages are plundered at the start of your own turn, not during another player's.
 - Turning over a face-down altar uses the turn's action; paying its tribute takes a later visit.
 - Tile placement only checks the wedge shape, not the rule that a new tile must border two others.
-- End of turn draws straight up to the hand limit, without the option to discard cards first.
 - Rampaging enemies provoked by an assault join the fight; choosing to challenge extra ones is not offered.
 - Savage Harvesting's crystal is offered right after a step and lapses with the next one; an Artifact cannot be discarded for it.
 - Krang's flipped Skills (Battle Frenzy, Shamanic Ritual, Arcane Disguise) also turn face up at the start of each Round, as his rules say; turned back in the same turn, one cannot be used again until the next.

@@ -532,7 +532,7 @@ export function legalActions(state: GameState): Action[] {
     // Mind Steal: its caster may keep one of the Action cards given up.
     return [...mindStealPicks(state).map((index): Action => ({ type: 'mindSteal', index })), { type: 'mindSteal', index: -1 }];
   }
-  if (state.endOfTurn) return state.endOfTurn.confirm ? [{ type: 'finishTurn' }] : claimActions(state, p);
+  if (state.endOfTurn) return state.endOfTurn.confirm ? [...tidyActions(state, p), { type: 'finishTurn' }] : claimActions(state, p);
   if (state.pendingTactic) return pendingTacticActions(state, p);
   if (state.phase === 'tactics') return state.availableTactics.map((tactic) => ({ type: 'chooseTactic', tactic }));
 
@@ -1138,11 +1138,21 @@ function continueEndOfTurn(state: GameState, rng: Rng, chosen = false): void {
     }
     p.pending.shift();
   }
-  if (chosen) {
+  // The turn also waits, before drawing, while the hand holds a card the hero may discard.
+  if (chosen || tidyActions(state, p).length) {
     state.endOfTurn!.confirm = true;
     return;
   }
   finishEndOfTurn(state, rng);
+}
+
+/**
+ * Before drawing at the end of a turn, any number of non-Wound cards may be discarded from the hand (rulebook, End of
+ * the Turn, step 7a): one action per kind of card held. Not when nothing will be drawn (Time Bending).
+ */
+function tidyActions(state: GameState, p: Player): Action[] {
+  if (state.endOfTurn?.noDraw) return [];
+  return [...new Set(p.hand.filter((id) => id !== WOUND))].map((card): Action => ({ type: 'tidy', card }));
 }
 
 /** The end of the end of turn: top up the offers cards were taken from, draw up to the hand limit, and pass. */
@@ -1761,6 +1771,10 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
       finishEndOfTurn(state, rng);
       break;
     }
+    case 'tidy':
+      p.hand.splice(p.hand.indexOf(action.card), 1);
+      p.discard.push(action.card);
+      break;
   }
   // Garrisons next to the hero who just acted are turned face up.
   if (state.phase === 'turns') {
