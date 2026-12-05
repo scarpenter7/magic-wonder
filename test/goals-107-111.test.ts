@@ -109,4 +109,17 @@ describe('G107-G111', () => {
     expect(Number(document.body.style.getPropertyValue('--hand-scale'))).toBeLessThanOrEqual(2.5);
     localStorage.removeItem('mw-layout');
   });
+
+  it('G115: the wheel zooms the map only over the map, never through something shown on top of it', async () => {
+    await open();
+    const wrap = document.querySelector('.mapwrap')!;
+    const over = document.createElement('div');
+    wrap.appendChild(over);
+    const onTop = new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true });
+    over.dispatchEvent(onTop);
+    expect(onTop.defaultPrevented).toBe(false);
+    const onMap = new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true });
+    document.querySelector('#map polygon')!.dispatchEvent(onMap);
+    expect(onMap.defaultPrevented).toBe(true);
+  });
 });

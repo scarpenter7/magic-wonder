@@ -925,3 +925,6 @@ body.screens .combatscreen .cscontrols > .box { background: #140e09cc; }
 .unitslot > .healtag { position: absolute; left: 4px; right: 4px; bottom: 8px; z-index: 5; text-align: center; line-height: 1.25; padding: 3px 10px; border-radius: 10px; font: 700 12px system-ui; color: #fff; background: #7d1f1f; border: 1px solid #e8b9a8; box-shadow: 0 2px 6px #000a; }
 .unitslot > button.healtag { cursor: pointer; background: #2f7d3a; border-color: #cfe9b8; }
 .unitslot > button.healtag:hover { background: #3a9947; }
+
+/* G115: scrolling inside the combat screen stays inside it. */
+.mapwrap > .combatscreen, .mapwrap > .combatscreen * { overscroll-behavior: contain; }

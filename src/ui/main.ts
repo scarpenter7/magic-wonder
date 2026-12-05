@@ -992,13 +992,15 @@ function wireMap(): void {
   const wrap = document.querySelector<HTMLElement>('.mapwrap');
   if (!wrap) return;
   applyView(true);
-  wrap.addEventListener('wheel', (e) => { if ((e.target as Element).closest('.inspect, .pileview')) return; e.preventDefault(); zoom(e.deltaY > 0 ? 1.15 : 1 / 1.15, { x: e.clientX, y: e.clientY }); }, { passive: false });
+  // G115: the wheel zooms the map only over the map itself. Over anything shown on top of it (the combat screen,
+  // the cards in play, a band, a pop-up) it scrolls that, and never reaches the map.
+  wrap.addEventListener('wheel', (e) => { const t = e.target as Element; if (t !== wrap && !t.closest('#map')) return; if (t.closest('.inspect, .pileview')) return; e.preventDefault(); zoom(e.deltaY > 0 ? 1.15 : 1 / 1.15, { x: e.clientX, y: e.clientY }); }, { passive: false });
   let start: { x: number; y: number; cx: number; cy: number; id: number } | null = null;
   // Pressing on the map is the map's (G45): the browser neither starts its own drag of selected text nor starts or
   // extends a selection, so the drag always pans and any selected text stays as it was. Once the pointer has moved
   // far enough to be a drag, the map takes it, so the pan goes on even off the map; a mere click keeps its target.
   wrap.addEventListener('pointerdown', (e) => {
-    if ((e.target as Element).closest('.mapctl, .inspect, .coach, .pileview, input, select, textarea')) return;
+    if ((e.target as Element).closest('.mapctl, .inspect, .coach, .pileview, .combatscreen, input, select, textarea')) return;
     if (e.button !== 0) return;
     e.preventDefault();
     start = { x: e.clientX, y: e.clientY, cx: view.cx, cy: view.cy, id: e.pointerId };
