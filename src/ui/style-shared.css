@@ -875,3 +875,16 @@ body.screens .combatscreen .cscontrols > .box { background: #140e09cc; }
 .skillsec h3 { margin: 0 0 2px; font-size: 16px; }
 .skillsec > p { margin: 0 0 8px; font-size: 13px; }
 .skillsec .skillgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 460px)); gap: 10px; }
+
+/* G109: Skills in the hand panel are tiles of one fixed size, as cards are: a picture band, the name, and the text cut
+   with an ellipsis where it runs long (the whole Skill shows on pointing). The row never scrolls: when the tiles do not
+   all fit, they shrink evenly together. */
+.tabcards { overflow: hidden; }
+.tray .hand, .tray .tabcards { --tab-fit: 1; }
+.tray .tabcards { zoom: calc(var(--hand-scale, 1) * var(--ts) * var(--hand-fit, 1) * var(--tab-fit, 1)); }
+.tabcards.skills .skilltile { width: 150px; height: var(--fh-card); box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; }
+.tabcards.skills .skilltile .skillscene { flex: none; }
+.tabcards.skills .skilltile .tline { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
+.tabcards.skills .skilltile .tline ~ .tline { display: none; }
+.tabcards.skills .skilltile .ttitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tabcards.skills .skilltile .whynot { margin-top: auto; }

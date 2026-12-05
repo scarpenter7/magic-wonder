@@ -58,7 +58,17 @@ const overBy = (tray: HTMLElement, map: HTMLElement): number => {
   return Math.max(t.height - window.innerHeight * HAND_MAX_SHARE, MAP_MIN_H - (t.top - 8 - m.top));
 };
 /** The largest the cards may be: the hand within half the screen, and the map no shorter than its least. */
+/** G109: the hand panel's Skills or Units shrink evenly together when they do not all fit across it, never scrolling. */
+function fitTabs(): void {
+  const row = document.querySelector<HTMLElement>('.tray .tabcards');
+  if (!row) return;
+  row.style.setProperty('--tab-fit', '1');
+  const over = row.scrollWidth / Math.max(1, row.clientWidth);
+  if (over > 1.001) row.style.setProperty('--tab-fit', (1 / over).toFixed(3));
+}
+
 function fitHand(): void {
+  fitTabs();
   // The panel keeps one height whichever it shows (G87): the Skills and Units take the height the hand has.
   const cards = document.querySelector<HTMLElement>('.tray .hand');
   if (cards?.offsetHeight) document.body.style.setProperty('--hand-h', `${cards.offsetHeight}px`);

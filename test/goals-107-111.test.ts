@@ -42,4 +42,13 @@ describe('G107-G111', () => {
     expect(css).toContain('.rewardpick .face { zoom: .8; }');
     expect(css).not.toMatch(/\.rewardpick \.face \{ width:/);
   });
+
+  it('G109: Skill tiles are one fixed size like cards, the row never scrolls and shrinks evenly to fit', async () => {
+    const { readFileSync } = await import('node:fs');
+    const css = readFileSync('src/ui/style-shared.css', 'utf8');
+    expect(css).toContain('.tabcards.skills .skilltile { width: 150px; height: var(--fh-card);');
+    expect(css).toMatch(/\.tabcards \{ overflow: hidden; \}/);
+    expect(css).toContain('* var(--tab-fit, 1)); }');
+    expect(readFileSync('src/ui/resize.ts', 'utf8')).toContain("row.style.setProperty('--tab-fit', (1 / over).toFixed(3));");
+  });
 });
