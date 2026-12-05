@@ -753,7 +753,7 @@ body[data-css="classic"] { --fh-card: 208px; --fh-unit: 183px; --fh-big: 291px; 
 /* Laid over the page at the card's place: only the text box, its frame and picture left behind. */
 .face.fullface { position: fixed; height: auto !important; padding: 0; margin: 0; transform: translateY(-100%) !important; transition: none; background: none !important; border: 0 !important; box-shadow: none !important; outline: 0 !important; z-index: 3000; pointer-events: none; filter: drop-shadow(0 -4px 10px #000b); animation: none !important; }
 .face.fullface::before, .face.fullface::after { display: none !important; }
-.face.fullface.playable { pointer-events: auto; }
+.face.fullface.playable { pointer-events: auto; cursor: pointer; }
 .face.fullface .cfx.cfxfull { flex: none; height: auto; max-height: none; overflow: visible; }
 .face.fullface .fullhalf { position: absolute; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; border-radius: 6px; }
 .face.fullface .fullhalf.basic { top: 0; height: var(--split, 50%); }
@@ -763,6 +763,9 @@ body[data-css="classic"] { --fh-card: 208px; --fh-unit: 183px; --fh-big: 291px; 
 .face.fullface .fullhalf.none:hover { background: #0003; outline-color: #a33; cursor: not-allowed; }
 .face.fullface .fullhalf:hover > * { display: inline-block; }
 /* In a tip, a cut card shows its whole text in place of its picture. */
+/* G89: a card in a tip, or shown large, grows to hold its whole text and keeps its picture. */
+.face.tipgrow { height: auto !important; }
+.face.tipgrow .cfx { flex: none; }
 .face.tipfull { height: auto !important; }
 .face.tipfull > .cart { aspect-ratio: auto !important; height: 26px !important; min-height: 0 !important; background: none !important; }
 .face.tipfull > .cart > * { display: none !important; }

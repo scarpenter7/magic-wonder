@@ -12,7 +12,9 @@ export function cutCards(root: ParentNode): void {
     const fx = [...box.querySelectorAll<HTMLElement>(':scope > .fx')];
     fx.forEach((el) => { el.classList.remove('cut'); el.style.removeProperty('-webkit-line-clamp'); });
     face.classList.remove('textcut');
+    // A card in a tip or shown large that has grown to hold its text (G89) is measured as it now stands.
     if (!fx.length || !box.clientHeight) return;
+    washes(box, fx);
     const need = Math.max(0, ...[...box.children].map((c) => (c as HTMLElement).offsetTop + (c as HTMLElement).offsetHeight));
     if (need <= box.clientHeight + 2) return;
     // Lines each effect needs, and lines there is room for once the dividers and emblems have theirs.
@@ -33,7 +35,20 @@ export function cutCards(root: ParentNode): void {
     spare = 0;
     fx.forEach((el, i) => { if (keep[i] < lines[i]) { el.classList.add('cut'); el.style.setProperty('-webkit-line-clamp', String(keep[i])); } });
     face.classList.add('textcut');
+    washes(box, fx);
   });
+}
+
+/**
+ * Where the top wash of a card's text box reaches (G88): from the frame at the top of the box down to the divider,
+ * however much room the box gives above its first line. Measured, as the room varies with the card and its text.
+ */
+function washes(box: HTMLElement, fx: HTMLElement[]): void {
+  const basic = fx[0];
+  if (!basic.classList.contains('basic')) return;
+  const rule = basic.nextElementSibling as HTMLElement | null;
+  basic.style.setProperty('--above', `${basic.offsetTop}px`);
+  if (rule?.classList.contains('rule')) basic.style.setProperty('--below', `${rule.offsetTop + rule.offsetHeight / 2 - basic.offsetTop}px`);
 }
 
 /**
@@ -86,6 +101,12 @@ function fullText(face: HTMLElement, inside: boolean): HTMLElement | null {
       holder.style.setProperty('--split', `${at}px`);
     });
   }
+  // A Unit in the hand panel's Units (G86): clicking its whole abilities is clicking the card, which offers them.
+  const use = face.closest<HTMLElement>('[data-tabuse]');
+  if (!halves.length && use) {
+    holder.classList.add('playable');
+    holder.addEventListener('click', (e) => { e.stopPropagation(); use.click(); });
+  }
   return holder;
 }
 
@@ -99,12 +120,17 @@ export function wireCutCards(root: ParentNode): void {
   root.querySelectorAll<HTMLElement>('.face.textcut:not(.mini)').forEach((face) => {
     if (face.dataset.cutwired) return;
     face.dataset.cutwired = '1';
-    const inside = !!face.closest('.tiplayer, #tip');
-    // A card in a tip cannot be pointed at: it shows its whole text at once, in place of its picture, and the tip is
-    // placed around it as it then stands.
+    const inside = !!face.closest('.tiplayer, #tip, .enc-detail');
+    // A card in a tip (or shown large in the encyclopedia) cannot be pointed at: it shows its whole text at once. The
+    // card as shown there decides (G89): it keeps its picture and grows to hold the text, unless that would make it
+    // far taller than such a card is; only then the text takes the picture's place. The tip is placed around it.
     if (inside) {
       face.querySelectorAll<HTMLElement>('.fx.cut').forEach((el) => { el.classList.remove('cut'); el.style.removeProperty('-webkit-line-clamp'); });
-      face.classList.add('tipfull');
+      const usual = face.offsetHeight;
+      face.classList.add('tipgrow');
+      if (usual && face.offsetHeight > usual * GROW_MAX) { face.classList.remove('tipgrow'); face.classList.add('tipfull'); }
+      const box = face.querySelector<HTMLElement>('.cfx');
+      if (box) washes(box, [...box.querySelectorAll<HTMLElement>(':scope > .fx')]);
       return;
     }
     const id = face.dataset.cutid ?? (face.dataset.cutid = String(++seq));
@@ -120,6 +146,8 @@ export function wireCutCards(root: ParentNode): void {
       full.dataset.owner = id;
       document.body.appendChild(full);
       opened.set(face, full);
+      const copy = full.querySelector<HTMLElement>('.cfx');
+      if (copy) washes(copy, [...copy.querySelectorAll<HTMLElement>(':scope > .fx')]);
       full.addEventListener('pointerleave', (e) => { if (!face.contains(e.relatedTarget as Node | null)) close(); });
     };
     face.addEventListener('pointerenter', open);
@@ -128,3 +156,5 @@ export function wireCutCards(root: ParentNode): void {
   });
 }
 let seq = 0;
+/** How much taller than usual a card in a tip may grow to keep its picture with its whole text (G89). */
+const GROW_MAX = 1.3;
