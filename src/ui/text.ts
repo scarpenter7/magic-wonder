@@ -468,6 +468,7 @@ export function actionText(a: Action, s: GameState): string {
     case 'announceEndOfRound': return 'Announce the end of the Round';
     case 'endTurn': return 'End turn';
     case 'finishTurn': return 'End turn';
+    case 'tidy': return `Discard ${CARDS[a.card].name}`;
   }
 }
 

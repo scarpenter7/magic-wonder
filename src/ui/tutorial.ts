@@ -96,6 +96,14 @@ export const TUTORIAL: TutorialStep[] = [
   {
     title: 'End the turn', button: 'End turn', spot: '.tablecards', want: (a) => a.type === 'endTurn',
     text: 'When a turn ends, the cards you played, gathered In play at the corner of the map, are discarded and you draw back up to your hand limit of 5. Move and Influence you did not spend are lost. End your turn.',
+  },
+  {
+    title: 'Fresh cards', button: 'Discard Tranquility', spot: '.tray', want: (a) => a.type === 'tidy' && a.card === 'tranquility',
+    text: 'Before you draw, you may discard any cards left in your hand that you do not want, as many as you like: each one discarded is a fresh card drawn in its place. Tranquility heals Wounds, and you have none. Discard it.',
+  },
+  {
+    title: 'Draw', button: 'End turn', want: (a) => a.type === 'finishTurn',
+    text: 'Wounds can never be discarded this way: they stay in your hand until healed. Keep the rest of your cards and end the turn, to draw back up to 5.',
     after: (s) => { s.players[0].hand = ['determination', 'rage', 'swiftness', 'stamina', 'tranquility']; },
   },
   {
@@ -156,7 +164,7 @@ export const TUTORIAL: TutorialStep[] = [
   },
   {
     title: 'Keep them', button: 'End turn', want: (a) => a.type === 'finishTurn',
-    text: 'In a game of your own, what you choose at the end of a turn can be taken back until the turn is ended. End the turn to keep your new Skill and card.',
+    text: 'In a game of your own, what you choose at the end of a turn can be taken back until the turn is ended, and you may discard cards before drawing, as before. End the turn to keep your new Skill and card.',
   },
   {
     title: 'A stronger deck', spot: '.pilebtn[data-pile="deck"], .handtabs [data-handtab="skills"]',

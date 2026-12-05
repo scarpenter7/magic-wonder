@@ -106,18 +106,21 @@ describe('G32: ending a combat phase', () => {
   });
 
   it('the AI still plays whole games, its plans following what can and cannot be undone', () => {
-    let s = createGame({ seed: 11, players: ['Krang', 'Goldyx'].map((hero) => ({ name: hero, hero, controller: 'ai' as const })), totalRounds: 2 });
-    const ais = [0, 1].map((i) => new AiHero({ playouts: 6, seed: 40 + i }));
-    let steps = 0;
+    // A few short games, so that some fight is sure to come up whatever the seeds do.
     let undoableEnds = 0;
-    while (s.phase !== 'gameOver' && steps++ < 3000) {
-      const a = ais[currentPlayerId(s)!].choose(s);
-      const done = applyAction(s, a);
-      if (a.type === 'endPhase' && !done.irreversible) undoableEnds++;
-      ais.forEach((h) => h.observe(done.irreversible));
-      s = done.state;
+    for (const seed of [11, 12, 13]) {
+      let s = createGame({ seed, players: ['Krang', 'Goldyx'].map((hero) => ({ name: hero, hero, controller: 'ai' as const })), totalRounds: 2 });
+      const ais = [0, 1].map((i) => new AiHero({ playouts: 6, seed: seed * 4 + i }));
+      let steps = 0;
+      while (s.phase !== 'gameOver' && steps++ < 3000) {
+        const a = ais[currentPlayerId(s)!].choose(s);
+        const done = applyAction(s, a);
+        if (a.type === 'endPhase' && !done.irreversible) undoableEnds++;
+        ais.forEach((h) => h.observe(done.irreversible));
+        s = done.state;
+      }
+      expect(s.phase).toBe('gameOver');
     }
-    expect(s.phase).toBe('gameOver');
     expect(undoableEnds).toBeGreaterThan(0);
   }, 120000);
 });

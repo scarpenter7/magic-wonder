@@ -26,12 +26,21 @@ export function actionHelp(a: Action | { type: 'undo' }, s: GameState, p: Player
           'Good for: clearing Wounds and weak cards out of your hand, so that you draw better next turn.',
         ],
       };
+    case 'tidy':
+      return {
+        title: 'Discard before drawing',
+        lines: [
+          'At the end of your turn, before you draw, you may discard any cards you do not want from your hand, as many as you like. Wounds cannot be discarded this way.',
+          'You then draw back up to your hand limit, so every card discarded is a fresh card drawn in its place.',
+          'Good for: cards that will not help next turn, such as Block cards when you mean to explore. Each discard can be taken back until you end the turn.',
+        ],
+      };
     case 'endTurn':
     case 'finishTurn':
       return {
         title: 'End turn',
         lines: [
-          'Ends your turn. Cards played go to your discard pile, mana tokens left over are lost, and you draw back up to your hand limit.',
+          'Ends your turn. Cards played go to your discard pile, mana tokens left over are lost. Before you draw back up to your hand limit, you may discard any cards you do not want from your hand.',
           'Things that happen at the end of a turn come first: a reward to choose, a crystal from a mine you stand on, a level reached.',
           'It cannot be taken back once the next hero has begun.',
         ],
