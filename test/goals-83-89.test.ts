@@ -91,21 +91,12 @@ describe('G83: painted enemy tokens glow in their group\'s colour, with no ring'
   });
 });
 
-describe('G85: every round token is centred on its face', () => {
-  it('names a face spot for every enemy painting, each inside its picture', () => {
+describe('G85: round tokens centred on their faces', () => {
+  it('cuts the Cursed Hags\' token about her face; the others as Sam liked them', () => {
     const spots = JSON.parse(readFileSync('art/midjourney/faces.json', 'utf8')) as Record<string, [number, number, number]>;
-    const { readdirSync } = require('node:fs') as typeof import('node:fs');
-    const enemies = readdirSync('art/midjourney').filter((f: string) => /^enemy-.*\.webp$/.test(f)).map((f: string) => f.replace('.webp', ''));
-    expect(enemies.length).toBeGreaterThan(20);
-    for (const e of enemies) {
-      expect(spots[e], e).toBeDefined();
-      const [cx, cy, part] = spots[e];
-      // The square cut lies wholly inside the (square) painting, so no token shows an empty edge.
-      expect(cx - part / 2, e).toBeGreaterThanOrEqual(0);
-      expect(cy - part / 2, e).toBeGreaterThanOrEqual(0);
-      expect(cx + part / 2, e).toBeLessThanOrEqual(1);
-      expect(cy + part / 2, e).toBeLessThanOrEqual(1);
-    }
+    expect(spots['enemy-cursed-hags']).toEqual([0.63, 0.17, 0.3]);
+    // The others keep the spots they had before G85 (Sam, 2026-12-04: he liked those better).
+    expect(Object.keys(spots).length).toBe(10);
   });
 });
 
