@@ -1040,3 +1040,10 @@ body.screens .setup.victory > .vsub { font-size: 17px; }
 body.screens .scoretable thead th { font-family: 'MW Cinzel', Georgia, serif; }
 body.screens .scoretable td { font-size: 17px; } body.screens .scoretable td.total { font-size: 19px; } body.screens .scoretable tbody th { font-size: 16px; }
 body.screens .setup.victory button { font-family: inherit; }
+/* G125: the title menu sits in the middle of the window, both ways. The page is as tall as the window and lays the
+   menu in its middle; a menu taller than the window starts at the top instead (safe), where it scrolls inside itself
+   as before (G76). The page keeps a margin of its own on every side, so the menu never touches the window's edge and
+   the page never scrolls sideways. */
+#app:has(> .setup.title) { min-height: 100vh; box-sizing: border-box; padding: 18px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: safe center; }
+/* As wide as the page lets it be, up to its own limit: an item laid out by its side margins alone would shrink to its words. */
+#app > .setup.title, #app > .setup.title.withstrip { margin-top: 0; margin-bottom: 0; width: 100%; justify-self: center; }
