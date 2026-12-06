@@ -15,6 +15,7 @@ import { ELEMENT, actionText, cap, effectText, esc, opText, payText } from './te
 import { installTips, refreshTip, reputationTrack, resetTips, setHeroHelp, tip } from './tooltip';
 import './encyclopedia';
 import { applySizes, fitVictory, grips, onResize } from './resize';
+import { actionIcon, buttonIcon, setIconState } from './acticons';
 import { TITLES, cellHelp, columnHelp, scoreLines, type ScoreKey } from './scorehelp';
 import { APP_ICON } from './appicon';
 import { readyKey, readySkills, type ReadySkill } from './readyskills';
@@ -886,8 +887,8 @@ function defendCell(s: GameState, p: Player, c: Combat, i: number, legal: Action
   const ko = knocksOut(s, i, taken);
   const warn = dangers(p, c, i, ko, damage);
   const defend = block
-    ? `<button class="defend primary" data-act="${legal.indexOf(block)}" data-defend="${i}" title="Spend the Block gathered on this enemy">Defend ✓</button>`
-    : `<button class="defend" disabled title="Gather more Block, then defend">Defend: ${blockShort(c, i)} more Block</button>`;
+    ? `<button class="defend primary" data-act="${legal.indexOf(block)}" data-defend="${i}" title="Spend the Block gathered on this enemy">${buttonIcon('block')}Defend ✓</button>`
+    : `<button class="defend" disabled title="Gather more Block, then defend">${buttonIcon('block')}Defend: ${blockShort(c, i)} more Block</button>`;
   const name = (kind: string) => UNIT[kind.split(' ')[0]]?.name ?? kind;
   const planned = taken.get(i);
   const result = planned ? shareOut(s, taken, i, planned, true) : null;
@@ -896,10 +897,10 @@ function defendCell(s: GameState, p: Player, c: Combat, i: number, legal: Action
     : takeLabel(damage, wounds, enemyAbilities(c.enemies[i]), units, ko);
   if (sharing?.enemy === i) return `<div class="defendbar">${defend}</div>${takeChooser(s, c, i, name)}${warn.lines.length ? `<div class="dangers${warn.loud ? ' loud' : ''}">${warn.lines.map((l) => `<div>${l}</div>`).join('')}</div>` : ''}`;
   const take = taken.has(i)
-    ? `<button class="take on" data-accept="${i}" title="Taken back until the last enemy is settled">✓ ${label} <i>✕</i></button>`
+    ? `<button class="take on" data-accept="${i}" title="Taken back until the last enemy is settled">${buttonIcon('wound')}✓ ${label} <i>✕</i></button>`
     : confirming === i
-      ? `<button class="take danger confirm" data-accept="${i}">Take ${damage} damage and lose your hand? Click again</button>`
-      : `<button class="take${warn.loud ? ' danger' : ''}" data-accept="${i}" ${tutorial ? 'disabled title="Not in this lesson: here the attack is blocked"' : 'title="Accept this attack and spend nothing on it"'}>${label}</button>`;
+      ? `<button class="take danger confirm" data-accept="${i}">${buttonIcon('wound')}Take ${damage} damage and lose your hand? Click again</button>`
+      : `<button class="take${warn.loud ? ' danger' : ''}" data-accept="${i}" ${tutorial ? 'disabled title="Not in this lesson: here the attack is blocked"' : 'title="Accept this attack and spend nothing on it"'}>${buttonIcon('wound')}${label}</button>`;
   const lines = [...warn.lines, ...(warn.loud && units && !planned ? ['A Unit can take this attack instead of you: Take asks who takes the damage.'] : [])];
   return `<div class="defendbar">${defend}${take}</div>${lines.length ? `<div class="dangers${warn.loud ? ' loud' : ''}">${lines.map((l) => `<div>${l}</div>`).join('')}</div>` : ''}`;
 }
@@ -925,14 +926,14 @@ function takeChooser(s: GameState, c: Combat, i: number, name: (kind: string) =>
     const rest = r.left > 0 ? `; ${r.left} left to place` : '';
     const paralyze = enemyAbilities(c.enemies[i]).includes('paralyze');
     const costly = mine.some((sh) => sh.knockout || sh.fate === 'destroyed' || (!sh.kind && sh.wounds > 0 && paralyze));
-    return `<button class="tk${costly ? ' danger' : ''}" data-take-to="${kind === null ? '' : esc(kind)}"><b>${title}</b><span>${kw(`${said}${rest}.`)}</span></button>`;
+    return `<button class="tk${costly ? ' danger' : ''}" data-take-to="${kind === null ? '' : esc(kind)}"><b>${buttonIcon(kind === null ? 'wound' : 'unit')}${title}</b><span>${kw(`${said}${rest}.`)}</span></button>`;
   };
   const units = freeUnits(s, taken, i, steps);
   const heroLine = option(null, 'Your hero');
   const unitLines = units.map((u) => option(u.kind, `${esc(u.name)}${u.spare > 1 ? ` (one of ${u.spare})` : ''} · Armor ${u.armor}`)).join('');
   const head = steps.length ? `${left} damage from ${enemyName} left: who takes it?` : `${left || hurtOf(s, i).damage} damage from ${enemyName}: who takes it?`;
   return `<div class="takechoice"><b class="tkhead">${head}</b>${done}${heroLine}${unitLines}
-    <div class="tkfoot"><small class="dim">A Unit takes a Wound and its Armor's worth of the damage; a Unit that resists the attack takes its Armor off first and is only wounded if damage is left. Each Unit takes damage once in a fight.</small><button class="tkcancel" data-take-cancel>Cancel</button></div></div>`;
+    <div class="tkfoot"><small class="dim">A Unit takes a Wound and its Armor's worth of the damage; a Unit that resists the attack takes its Armor off first and is only wounded if damage is left. Each Unit takes damage once in a fight.</small><button class="tkcancel" data-take-cancel>${buttonIcon('cancel')}Cancel</button></div></div>`;
 }
 /** In the damage phase, the same warnings beside the choice of who takes the attack: the hero or a Unit. */
 function damageWarning(p: Player, c: Combat): string {
@@ -1922,6 +1923,19 @@ export function plunderDraw(p: Player): string {
   const n = Math.min(2, p.deck.length);
   return n === 2 ? 'draw 2 cards' : n === 1 ? 'draw 1 card (only 1 left in your draw pile)' : 'draws nothing (your draw pile is empty)';
 }
+/** The mark of one of the locals' options (G123). */
+const siteOptIcon = (key: string): string => {
+  switch (key) {
+    case 'recruit': return actionIcon('', { type: 'recruit', index: 0 } as Action);
+    case 'heal': return buttonIcon('heal');
+    case 'spell': return actionIcon('', { type: 'buy', item: 'spell' } as Action);
+    case 'advanced': return actionIcon('', { type: 'buy', item: 'advancedAction' } as Action);
+    case 'artifact': return actionIcon('', { type: 'buy', item: 'artifact' } as Action);
+    case 'plunder': return buttonIcon('plunder');
+    case 'burn': return buttonIcon('burn');
+    default: return buttonIcon('special');
+  }
+};
 /** The box listing the locals' options where the hero stands (G72). */
 function siteBox(s: GameState, p: Player, legal: Action[], tree: (acts: Action[], scope: string, heading?: string) => string): string {
   const site = siteOptions(s, p, legal);
@@ -1933,7 +1947,7 @@ function siteBox(s: GameState, p: Player, legal: Action[], tree: (acts: Action[]
     const attrs = one ? `data-act="${legal.indexOf(o.acts[0])}"` : o.acts.length ? `data-siteopt="${o.key}"` : 'disabled';
     const lock = o.acts.length && o.acts.every(fixedOf) ? LOCK : '';
     const help = tip(`<b class="ttitle">${esc(o.label)}</b>${line(kw(o.about))}${o.why ? line(esc(o.why), 'bad') : ''}`);
-    return `<div class="siteopt${o.acts.length ? '' : ' off'}${siteOpen === o.key ? ' open' : ''}"><button ${attrs} ${help}>${esc(o.label)}${lock}${o.acts.length > 1 && o.key !== 'recruit' ? ' <span class="more">\u25b8</span>' : ''}</button><span class="sitecost">${esc(o.cost)}</span>${o.why ? `<span class="sitewhy">${esc(o.why)}</span>` : ''}</div>`
+    return `<div class="siteopt${o.acts.length ? '' : ' off'}${siteOpen === o.key ? ' open' : ''}"><button ${attrs} ${help}>${siteOptIcon(o.key)}${esc(o.label)}${lock}${o.acts.length > 1 && o.key !== 'recruit' ? ' <span class="more">\u25b8</span>' : ''}</button><span class="sitecost">${esc(o.cost)}</span>${o.why ? `<span class="sitewhy">${esc(o.why)}</span>` : ''}</div>`
       + (siteOpen === o.key && o.key !== 'recruit' && o.acts.length > 1 ? `<div class="choices">${tree(o.acts, `site-${o.key}`, `<b>${esc(o.label)}</b>`)}<button class="closex" data-siteclose title="Close">\u2715</button></div>` : '');
   }).join('');
   return `<div class="sitebox" data-key="sitebox"><h3>${placeIcon(h.site!, 20)}At ${esc(site.place)}<span class="siteinf">${inf === null ? 'They will not deal with you' : `Influence to spend: ${inf}`}</span></h3>${rows}</div>`;
@@ -1957,7 +1971,7 @@ function recruitView(s: GameState, p: Player, legal: Action[]): string {
     const name = UNIT[s.offers.units[index]].name;
     const choices = p.units.map((u, i) => {
       const a = legal.find((x) => x.type === 'recruit' && x.index === index && x.disband === i);
-      return `<div class="recruitcard${a ? ' ok' : ' off'}">${unitFace(u.id, { cls: 'card', unit: u, owner: { hero: p.hero, color }, terms: true })}${a ? `<button class="primary" data-act="${legal.indexOf(a)}">Disband ${esc(UNIT[u.id].name)}${fixedOf(a) ? LOCK : ''}</button>` : `<span class="sitewhy">${u.bonded ? 'Bound by Bonds of Loyalty' : 'Cannot be disbanded'}</span>`}</div>`;
+      return `<div class="recruitcard${a ? ' ok' : ' off'}">${unitFace(u.id, { cls: 'card', unit: u, owner: { hero: p.hero, color }, terms: true })}${a ? `<button class="primary" data-act="${legal.indexOf(a)}">${buttonIcon('unit')}Disband ${esc(UNIT[u.id].name)}${fixedOf(a) ? LOCK : ''}</button>` : `<span class="sitewhy">${u.bonded ? 'Bound by Bonds of Loyalty' : 'Cannot be disbanded'}</span>`}</div>`;
     }).join('');
     return `<div class="pileview recruitview" data-recruitview><div class="pilehead"><b>Disband which Unit to make room for ${esc(name)}?</b><button data-recruitback>\u25c2 Back</button><button data-recruit-close title="Close (Esc)">\u2715</button></div><div class="pilebody"><p class="pilenote">${kw('Every command token holds a Unit. The one you disband leaves for good.')}</p><div class="pilecards">${choices}</div></div></div>`;
   }
@@ -1974,9 +1988,9 @@ function recruitView(s: GameState, p: Player, legal: Action[]): string {
     const disband = acts.some((a) => a.type === 'recruit' && a.disband !== undefined);
     const why = acts.length ? '' : p.rested || p.actionDone ? 'Your action this turn is taken' : influenceAt(p, h) === null ? `The locals refuse (Reputation ${p.reputation})` : twice ? 'The same Unit is offered twice: recruit the first' : cost > inf ? `Needs ${cost} Influence (you have ${Math.max(0, inf)})` : 'No free command token';
     const buttons = [
-      plain ? `<button class="primary" data-act="${legal.indexOf(plain)}">Recruit for ${cost} Influence${fixedOf(plain) ? LOCK : ''}</button>` : '',
-      disband ? `<button class="primary" data-recruitpick="${index}">Recruit for ${cost}, disbanding one of yours</button>` : '',
-      bonds ? `<button data-act="${legal.indexOf(bonds)}">Recruit under Bonds of Loyalty (${Math.max(0, cost - 5)})${fixedOf(bonds) ? LOCK : ''}</button>` : '',
+      plain ? `<button class="primary" data-act="${legal.indexOf(plain)}">${buttonIcon('unit')}Recruit for ${cost} Influence${fixedOf(plain) ? LOCK : ''}</button>` : '',
+      disband ? `<button class="primary" data-recruitpick="${index}">${buttonIcon('unit')}Recruit for ${cost}, disbanding one of yours</button>` : '',
+      bonds ? `<button data-act="${legal.indexOf(bonds)}">${buttonIcon('unit')}Recruit under Bonds of Loyalty (${Math.max(0, cost - 5)})${fixedOf(bonds) ? LOCK : ''}</button>` : '',
     ].join('');
     return `<div class="recruitcard${acts.length ? ' ok' : ' off'}">${unitFace(id, { cls: 'card', terms: true, attrs: tip(unitFace(id, { cls: 'big', terms: true }) + unitNotes(id)) })}${buttons || `<span class="sitewhy">${esc(why)}</span>`}</div>`;
   }).join('');
@@ -2049,7 +2063,7 @@ function combatScreen(s: GameState, legal: Action[], turnbox: string): string {
   if (combatHidden && combatHidden === fightId(s)) return `<button class="combatshowbar" data-combatshow title="Bring the combat screen back: nothing in the fight has changed">${iconSvg('swords', 18)} Combat: show</button>`;
   const phases = PHASES.map(([k, name]) => `<span class="phase${c.phase === k ? ' on' : ''}">${name}</span>`).join('<i>›</i>');
   return `<div class="combatscreen" data-key="combat-screen" role="dialog" aria-label="Combat">
-    <div class="cshead"><h2>${iconSvg('swords', 22)} Combat${c.nightRules ? ' · night rules' : ''}</h2><div class="phases">${phases}</div><button class="cshide" data-combathide title="Hide the combat screen to see the map; it comes back from the Combat: show button, with nothing changed">Hide ▾</button></div>
+    <div class="cshead"><h2>${iconSvg('swords', 22)} Combat${c.nightRules ? ' · night rules' : ''}</h2><div class="phases">${phases}</div><button class="cshide" data-combathide title="Hide the combat screen to see the map; it comes back from the Combat: show button, with nothing changed">${buttonIcon('hide')}Hide ▾</button></div>
     <div class="csbody"><div class="csenemies">${c.enemies.map((e) => combatEnemy(c, e)).join('')}</div>
       <div class="cscontrols">${combatBox(s, legal)}${turnbox}</div></div>
   </div>`;
@@ -2259,6 +2273,7 @@ function draw(): void {
   if (!replay) keepGame();
   // A replay shows the turn as it was; otherwise the screen shows the game as it stands.
   const s = replay ? (replay.k === 0 ? replay.rec.start : replay.rec.steps[replay.k - 1].state) : game.state;
+  setIconState(s);
   if (!replay && s.phase === 'gameOver') return renderGameOver(s);
   const pid = replay ? replay.rec.pid : currentPlayerId(s)!;
   const p = s.players[pid];
@@ -2395,7 +2410,7 @@ function draw(): void {
   const tabUses: Action[] = human && !replay ? legal.filter((a) => a.type === 'useUnit' || a.type === 'useSkill') : [];
   const others = legal.filter((a) => !['playCard', 'rest', 'move', 'explore'].includes(a.type) && !siteKinds(a) && !tabUses.includes(a))
     .filter((a) => !(blockRows && (a.type === 'block' || (a.type === 'endPhase' && unsettled > 0))));
-  const tabLink = (kind: 'units' | 'skills') => `<button class="tablink" data-handtab="${kind}">${kind === 'units' ? 'Units' : 'Skills'}</button>`;
+  const tabLink = (kind: 'units' | 'skills') => `<button class="tablink" data-handtab="${kind}">${buttonIcon(kind === 'units' ? 'unit' : 'special')}${kind === 'units' ? 'Units' : 'Skills'}</button>`;
   const tabKinds = [tabUses.some((a) => a.type === 'useUnit') ? tabLink('units') : '', tabUses.some((a) => a.type === 'useSkill') ? tabLink('skills') : ''].filter(Boolean);
   const tabHint = tabKinds.length ? `<small class="tabhint dim" data-tabhint>Use ${tabKinds.join(' and ')} from ${tabKinds.length > 1 ? 'their tabs' : 'the tab'} below.</small>` : '';
   const rests = human ? legal.filter((a) => a.type === 'rest') : [];
@@ -2412,7 +2427,7 @@ function draw(): void {
     if (!rests.length) return '';
     if (picks?.scope === 'rest') return tree(rests, 'rest', '', true);
     pickTargets.push({ scope: 'rest', path: ['Rest'] });
-    return `<button class="branch" data-pick="${pickTargets.length - 1}" data-kw="rest" title="${rests.length} card${rests.length === 1 ? '' : 's'} to choose from">Rest${rests.every(fixedOf) ? LOCK : ''} <span class="more">▸</span></button>`;
+    return `<button class="branch" data-pick="${pickTargets.length - 1}" data-kw="rest" title="${rests.length} card${rests.length === 1 ? '' : 's'} to choose from">${buttonIcon('rest')}Rest${rests.every(fixedOf) ? LOCK : ''} <span class="more">▸</span></button>`;
   };
   const combos = FAMILIES.map((family) => ({ family, acts: others.filter((a) => a.type === family) })).filter((c) => c.acts.length > 3);
   const plain = others.filter((a) => !combos.some((c) => c.family === a.type));
@@ -2512,14 +2527,14 @@ function draw(): void {
 
   // The turn panel. During a fight it stands in the combat screen, over the map (G101).
   const turnbox = `<div class="box turnbox"><h2>${prompt}</h2>
-        ${readyOn ? `<div class="readyskills" aria-label="Skills that can help now">${ready.map((r) => `<button class="skillready" data-readyskill="${esc(r.id)}" title="Use ${esc(r.name)} now">${extraOf(`skill-${r.id}`) ? pictureSvg(extraOf(`skill-${r.id}`)!, 22, 22, 'skillready-pic') : ''}<span><b>${esc(r.name)}</b>: ${kw(esc(r.effect))}</span><span class="now">Use now</span></button>`).join('')}<button class="readyquiet" data-readyquiet title="Hide these until the next phase or turn">Not now</button></div>` : ''}
+        ${readyOn ? `<div class="readyskills" aria-label="Skills that can help now">${ready.map((r) => `<button class="skillready" data-readyskill="${esc(r.id)}" title="Use ${esc(r.name)} now">${extraOf(`skill-${r.id}`) ? pictureSvg(extraOf(`skill-${r.id}`)!, 22, 22, 'skillready-pic') : buttonIcon('special')}<span><b>${esc(r.name)}</b>: ${kw(esc(r.effect))}</span><span class="now">Use now</span></button>`).join('')}<button class="readyquiet" data-readyquiet title="Hide these until the next phase or turn">${buttonIcon('cancel')}Not now</button></div>` : ''}
         ${!replay && s.phase === 'tactics' && s.players.length > 1 ? `<div class="order" ${tip(`<b class="ttitle">Who chooses a tactic first</b>${line(kw('In the first Round the order is drawn by lot when the game is set up. In every later Round the hero with the least Fame chooses first; on a tie, whoever played later in the Round before.'))}${line(kw('The tactic chosen then sets the order of turns: lowest number first.'), 'dim')}`)}>${s.round === 1 ? 'Order drawn by lot' : 'Least Fame chooses first'}: ${[...s.players.filter((x) => x.tactic !== null && !s.tacticsQueue.includes(x.id)).map((x) => `<s>${esc(x.name)}</s>`), ...s.tacticsQueue.map((id, i) => (i === 0 ? `<b>${esc(s.players[id].name)}</b>` : esc(s.players[id].name)))].join(' → ')}</div>` : ''}
         ${combos.map((c) => setView(c.family, c.acts.map(leaf), ticks?.family === c.family ? ticks.chosen : [], s)).join('')}
-        ${choosing ? `<div class="rewardnote"><span>${popHidden ? 'The choice is put away. Bring it back to choose; the turn cannot go on until you do.' : 'Make your choice in the window over the game.'}</span>${popHidden ? `<button class="primary" data-rewardshow>${iconSvg('level', 16)} Choose ${esc(choiceName)}</button>` : ''}</div>` : tacticCards.length ? `<div class="tacticshead">${deckMark(`tactic-${s.time}`)}${s.time === 'day' ? 'Day' : 'Night'} tactics: the lowest number plays first</div><div class="tactics">${tacticCards.join('')}</div>${plain.length > tacticCards.length ? `<div class="actions">${tree(plain.filter((a) => a.type !== 'chooseTactic'), 'side')}</div>` : ''}` : plain.length ? `<div class="actions">${prepActs.length ? `<button class="branch" data-prepview title="Every card in your draw pile, to take one">Preparation: take a card from your draw pile${prepActs.every(fixedOf) ? LOCK : ''} <span class="more">▸</span></button>` : ''}${plain.length > prepActs.length ? tree(plain.filter((a) => a.type !== 'prepare'), 'side') : ''}</div>` : ''}
+        ${choosing ? `<div class="rewardnote"><span>${popHidden ? 'The choice is put away. Bring it back to choose; the turn cannot go on until you do.' : 'Make your choice in the window over the game.'}</span>${popHidden ? `<button class="primary" data-rewardshow>${iconSvg('level', 16)} Choose ${esc(choiceName)}</button>` : ''}</div>` : tacticCards.length ? `<div class="tacticshead">${deckMark(`tactic-${s.time}`)}${s.time === 'day' ? 'Day' : 'Night'} tactics: the lowest number plays first</div><div class="tactics">${tacticCards.join('')}</div>${plain.length > tacticCards.length ? `<div class="actions">${tree(plain.filter((a) => a.type !== 'chooseTactic'), 'side')}</div>` : ''}` : plain.length ? `<div class="actions">${prepActs.length ? `<button class="branch" data-prepview title="Every card in your draw pile, to take one">${buttonIcon('drawpile')}Preparation: take a card from your draw pile${prepActs.every(fixedOf) ? LOCK : ''} <span class="more">▸</span></button>` : ''}${plain.length > prepActs.length ? tree(plain.filter((a) => a.type !== 'prepare'), 'side') : ''}</div>` : ''}
         ${atSite ? siteBox(s, p, legal, tree) : ''}
         ${rests.length ? `<div class="actions rest">${restRow()}</div>` : ''}
         ${tabHint}
-        ${human && !tutorial ? `<div class="bar" style="margin-top:8px"><button id="undo" ${game.canUndo() ? '' : 'disabled'}>Undo</button><small class="dim">Click a card's upper half for its basic effect, its lower half for its strong one, or its Sideways tab for 1 point. Click a glowing space to move; the dashed ones are further off and are walked to step by step. Click a bright dashed outline at the edge of the land to explore. Point at anything to see what it is. ${LOCK} marks what cannot be undone.</small></div>` : ''}
+        ${human && !tutorial ? `<div class="bar" style="margin-top:8px"><button id="undo" ${game.canUndo() ? '' : 'disabled'}>${buttonIcon('undo')}Undo</button><small class="dim">Click a card's upper half for its basic effect, its lower half for its strong one, or its Sideways tab for 1 point. Click a glowing space to move; the dashed ones are further off and are walked to step by step. Click a bright dashed outline at the edge of the land to explore. Point at anything to see what it is. ${LOCK} marks what cannot be undone.</small></div>` : ''}
         ${replay ? '<small class="dim">The turn plays back step by step. The game itself has not changed.</small>' : ''}
       </div>`;
   const scrolledTo = keptScroll();
