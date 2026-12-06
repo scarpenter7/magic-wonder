@@ -319,7 +319,7 @@ function emblemFor(step: Step): string {
     case 'attack': case 'challenge': case 'enterSite': case 'burnMonastery': return 'attack';
     case 'block': return 'block';
     case 'assignDamage': return 'wound';
-    case 'buyHealing': case 'healUnit': return 'heal';
+    case 'buyHealing': case 'healUnit': case 'healWound': return 'heal';
     case 'recruit': case 'useUnit': return 'unit';
     case 'buy': return 'influence';
     case 'plunder': case 'rest': case 'slowRecovery': case 'prepare': case 'rethink': return 'draw';

@@ -386,6 +386,8 @@ export type Action =
   | { type: 'useSkill'; skill: string; ops: Op[] }
   /** Spend banked Healing points on a wounded Unit. */
   | { type: 'healUnit'; unit: number }
+  /** Spend 1 Healing on a Wound in hand. */
+  | { type: 'healWound' }
   /** Savage Harvesting: discard a card just after moving for a crystal of its colour. */
   | { type: 'harvest'; handIndex: number }
   /** Recruit from the Unit offer, disbanding a Unit first when at the command limit. */

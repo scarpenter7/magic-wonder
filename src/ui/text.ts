@@ -466,6 +466,7 @@ export function actionText(a: Action, s: GameState): string {
     case 'useUnit': return `${UNIT[p.units[a.unit].id].name}: ${opsText(a.ops, s, p)}${unitAbilitiesOf(s, p.units[a.unit].id)[a.ability]?.woundsSelf ? ' (this Unit is wounded)' : ''}`;
     case 'useSkill': return `${SKILL[a.skill].name}: ${opsText(a.ops, s, p)}`;
     case 'healUnit': return `Heal ${UNIT[p.units[a.unit].id].name}`;
+    case 'healWound': return 'Heal a Wound in your hand';
     case 'harvest': return `Savage Harvesting: discard ${CARDS[p.hand[a.handIndex]].name} for a ${CARDS[p.hand[a.handIndex]].color} crystal`;
     case 'recruit': return `Recruit ${UNIT[s.offers.units[a.index]].name} (${a.bonds ? Math.max(0, UNIT[s.offers.units[a.index]].cost - 5) : UNIT[s.offers.units[a.index]].cost})${a.bonds ? ' under Bonds of Loyalty' : ''}${a.disband !== undefined ? `, disbanding ${UNIT[p.units[a.disband].id].name}` : ''}`;
     case 'buy': return a.item === 'artifact' ? 'Buy an Artifact (12)' : a.item === 'spell' ? `Buy ${CARDS[s.offers.spells[a.index!]].name} (7 + ${payText(a.payment!)}${a.tax ? ` + ${payText(a.tax)}` : ''})` : a.learn ? `Learning: take ${CARDS[s.offers.advanced[a.index!]].name} (${p.learning?.cost ?? 6} Influence)` : `Buy ${CARDS[s.offers.advanced[a.index!]].name} (6)`;

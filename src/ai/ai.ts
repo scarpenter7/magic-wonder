@@ -116,6 +116,7 @@ function weight(a: Action, state: GameState, goal: Goal | null): number {
     case 'useUnit': return 5;
     case 'claim': return a.index >= 0 ? 10 : 1;
     case 'healUnit': return 10;
+    case 'healWound': return 10;
     case 'buy': return 8;
     case 'buyHealing': return 6;
     case 'chooseCrystal': return 5;

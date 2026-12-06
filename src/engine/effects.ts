@@ -1085,9 +1085,12 @@ export function applyOps(state: GameState, p: Player, ops: Op[], preview = false
         break;
       }
       case 'heal': {
-        // Wounds in hand are healed first; what is left can be spent on Units this turn.
+        // Healing is one pool, spent on Wounds in hand (1 each) or on Units (their level each) as the hero likes. With no
+        // wounded Unit there is nothing to choose, and Wounds in hand are healed at once; with one, every point is
+        // kept for the hero to spend (healWound, healUnit).
         let points = o.n;
-        while (points > 0 && p.hand.includes(WOUND)) {
+        const choose = p.units.some((u) => u.wounds > 0);
+        while (!choose && points > 0 && p.hand.includes(WOUND)) {
           p.hand.splice(p.hand.indexOf(WOUND), 1);
           points--;
         }

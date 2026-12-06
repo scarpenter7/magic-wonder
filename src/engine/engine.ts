@@ -465,8 +465,10 @@ function skillActions(state: GameState, p: Player): Action[] {
   return actions;
 }
 
+/** Ways to spend the Healing kept this turn: 1 on a Wound in hand, or a Unit's level on one of its Wounds. */
 function healUnitActions(p: Player): Action[] {
   const actions: Action[] = [];
+  if (p.healPoints >= 1 && p.hand.includes(WOUND)) actions.push({ type: 'healWound' });
   p.units.forEach((u, unit) => {
     if (u.wounds > 0 && p.healPoints >= UNIT[u.id].level) actions.push({ type: 'healUnit', unit });
   });
@@ -724,7 +726,8 @@ function startCombat(
   state: GameState, p: Player, enemies: CombatEnemy[],
   opts: Partial<Pick<Combat, 'site' | 'from' | 'nightRules' | 'noUnits'>> = {},
 ): void {
-  // Combat is the turn's action: unspent Move and Influence are lost.
+  // Combat is the turn's action: unspent Move and Influence are lost, and so is unspent Healing (rulebook, Healing).
+  p.healPoints = p.healFame = 0;
   const moveLeft = p.movePoints;
   const influenceLeft = p.influencePoints;
   p.movePoints = p.influencePoints = 0;
@@ -1449,6 +1452,16 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
       const famed = Math.min(cost, p.healFame);
       p.fame += famed;
       p.healFame -= famed;
+      break;
+    }
+    case 'healWound': {
+      p.healPoints--;
+      p.hand.splice(p.hand.indexOf(WOUND), 1);
+      // Golden Grail: Fame for each point of its Healing spent, and a card for each Wound healed from hand.
+      const famed = Math.min(1, p.healFame);
+      p.fame += famed;
+      p.healFame -= famed;
+      if (p.healDraw) drawCards(p, 1);
       break;
     }
     case 'rest':

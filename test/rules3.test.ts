@@ -313,7 +313,10 @@ describe('rules 3: Spells, Artifacts and the Altem Mages', () => {
     s.players[id].units = [unit('peasants', { wounds: 1 })];
     const fame = s.players[id].fame;
     s = act(s, card(s, 'golden-grail', 'basic'));
-    expect([s.players[id].fame, s.players[id].healPoints]).toEqual([fame + 1, 1]);
+    // With a Unit wounded the hero spends the points; each one spent pays its Fame then.
+    expect([s.players[id].fame, s.players[id].healPoints]).toEqual([fame, 2]);
+    s = applyAction(s, { type: 'healWound' }).state;
+    expect([s.players[id].fame, s.players[id].healPoints, s.players[id].hand]).toEqual([fame + 1, 1, []]);
     s = applyAction(s, { type: 'healUnit', unit: 0 }).state;
     expect(s.players[id].fame).toBe(fame + 2);
 
