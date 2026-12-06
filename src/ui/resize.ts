@@ -11,6 +11,7 @@
  * screens, where the panels stack, have no borders to drag.
  */
 
+import { fitSkillTiles } from './skilltiles';
 import { textScale } from './textsize';
 
 const KEEP = 'mw-layout';
@@ -70,14 +71,6 @@ function fitTabs(): void {
   if (over > 1.001) row.style.setProperty('--tab-fit', (1 / over).toFixed(3));
 }
 
-/** A Skill tile's words are made smaller, step by step, until the whole text fits the tile (Sam, 2026-12-06). */
-function fitSkills(): void {
-  for (const tile of document.querySelectorAll<HTMLElement>('.tabcards.skills .skilltile')) {
-    tile.style.removeProperty('--tfs');
-    for (let size = 12; size >= 9 && tile.scrollHeight > tile.clientHeight + 1; size -= 0.5) tile.style.setProperty('--tfs', `${size}px`);
-  }
-}
-
 /**
  * G110: each hero's chips sit in even columns, the same for every hero. No chip is narrower than its words and the
  * room round them (Sam, 2026-12-06): the chips are measured, and the most columns are used in which at most one
@@ -123,7 +116,7 @@ function fitChips(): void {
 }
 
 function fitHand(): void {
-  fitSkills();
+  fitSkillTiles();
   fitTabs();
   fitChips();
   // The panel keeps one height whichever it shows (G87): the Skills and Units take the height the hand has.

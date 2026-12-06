@@ -185,11 +185,11 @@ export function enemyCard(id: string, live?: { armor: number; attack: { value: n
     ${resists.length ? `<div class="tline">${kw('Resists')}: ${resists.map((r) => esc(cap(r === 'physical' ? 'physical' : r))).join(', ')}</div>` : ''}`}</div>`;
 }
 
-export function skillTip(id: string, flipped = false, note = '', band = 1.8): string {
+export function skillTip(id: string, flipped = false, note = '', band = 1.8, focus = 0.42): string {
   const def = SKILL[id];
   const when = id === 'norowas-bonds-of-loyalty' ? 'Always in effect' : def.frequency === 'turn' ? 'Once a turn' : def.frequency === 'round' ? 'Once a Round' : 'Flip to use';
   const painted = skillPicture(id);
-  return `${painted ? bandSvg(painted, band, 0.42, 'skillscene') : ''}<b class="ttitle">${esc(def.name)}</b><div class="tsub">${esc(def.hero)}'s Skill · ${kw(when)}${flipped ? ' · used this Round' : ''}</div><div class="tline">${kw(def.effect)}</div>${note ? `<div class="tline">${kw(note)}</div>` : ''}`;
+  return `${painted ? bandSvg(painted, band, focus, 'skillscene') : ''}<b class="ttitle">${esc(def.name)}</b><div class="tsub">${esc(def.hero)}'s Skill · ${kw(when)}${flipped ? ' · used this Round' : ''}</div><div class="tline">${kw(def.effect)}</div>${note ? `<div class="tline">${kw(note)}</div>` : ''}`;
 }
 
 

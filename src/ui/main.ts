@@ -5,6 +5,7 @@ import { artDefs, attackIcon, crystalSvg, dieSvg, effectIcon, enemyToken, hexArt
 import { cardFace, enemyCard, skillTip, traitList, traitRow, unitFace, unitNotes } from './cards';
 import { heroPiece, heroPortrait, heroStanding } from './figures';
 import { CITY_INFO, GROUP_INFO, GROUP_NAME, REPUTATION_WORDS, SITE_INFO, TERRAIN_INFO, kw } from './glossary';
+import { resetTiles, wholeTile, wireSkillTiles } from './skilltiles';
 import { GuardWords, guardWords, rewardWords, ruinWords } from './ruins';
 import { bandSvg, bookMark, coverSvg, wholeOf, wholeSvg, extraOf, fitted, fogPatch, groundRank, growthArt, pictureSvg, seamless, siteFillsSpace, skillPicture, softGround, tacticPicture } from './painted';
 import { DEFAULT_THEME, THEMES, applyTheme, artSet, heroColor, heroColors, setTheme, theme } from './theme';
@@ -1593,7 +1594,10 @@ function tabView(s: GameState, who: Player, own: boolean, legal: Action[], tree:
       const acts = own ? legal.filter((a) => a.type === 'useSkill' && a.skill === k.id) : [];
       // Why a Skill of one's own cannot be used now, in one line (G106, with G93).
       const why = own && !acts.length ? skillWhyNot(s, who, k) : '';
-      return `<div class="skilltile${k.flipped ? ' used' : ''}${acts.length ? ' usable' : ''}${tabOpen === `skill-${k.id}` ? ' sel' : ''}" data-key="skill-${who.id}-${k.id}" data-state="${k.flipped}"${acts.length ? ` data-tabuse="skill-${k.id}" role="button" tabindex="0"` : ''} ${tip(skillTip(k.id, k.flipped, chaosNote(k)))}>${skillTip(k.id, k.flipped, chaosNote(k), 3)}${acts.length ? `<span class="usetag">Use${acts.every(fixedOf) ? LOCK : ''}</span>` : k.flipped ? `<span class="usetag used">${extraOf('icon-spent') ? pictureSvg(extraOf('icon-spent')!, 14, 14, 'picon spentmark') : ''}Used</span>` : ''}${why && !k.flipped ? `<span class="whynot">${esc(why)}</span>` : ''}</div>`;
+      const marks = `${acts.length ? `<span class="usetag">Use${acts.every(fixedOf) ? LOCK : ''}</span>` : k.flipped ? `<span class="usetag used">${extraOf('icon-spent') ? pictureSvg(extraOf('icon-spent')!, 14, 14, 'picon spentmark') : ''}Used</span>` : ''}${why && !k.flipped ? `<span class="whynot">${esc(why)}</span>` : ''}`;
+      // The tile shows the picture from its top edge and as much text as fits; pointing at it opens the whole of it:
+      // the whole picture and all the words (skilltiles.ts).
+      return `<div class="skilltile${k.flipped ? ' used' : ''}${acts.length ? ' usable' : ''}${tabOpen === `skill-${k.id}` ? ' sel' : ''}" data-key="skill-${who.id}-${k.id}" data-state="${k.flipped}"${acts.length ? ` data-tabuse="skill-${k.id}" role="button" tabindex="0"` : ''} ${wholeTile(`${who.id}-${k.id}`, `${skillTip(k.id, k.flipped, chaosNote(k), 1, 0.5)}${marks}`)}>${skillTip(k.id, k.flipped, chaosNote(k), 1.5, 0)}${marks}</div>`;
     }).join('');
     const open = own && tabOpen?.startsWith('skill-') ? legal.filter((a) => a.type === 'useSkill' && `skill-${a.skill}` === tabOpen) : [];
     return `<div class="tabcards skills">${tiles || `<span class="dim">${esc(who.name)} has no Skills yet: the first comes at Level 2.</span>`}</div>${open.length ? `<div class="choices">${tree(open, tabOpen!, `<b>${esc(SKILL[tabOpen!.slice(6)].name)}</b>`)}<button class="closex" data-tabclose title="Close without using it">✕</button></div>` : ''}`;
@@ -2062,6 +2066,7 @@ function render(aiDelay: number | null = 350): void {
   }
   installTips();
   resetTips();
+  resetTiles();
   applyTheme();
   applyTextScale();
   draw();
@@ -2628,6 +2633,7 @@ function draw(): void {
     const at = splitAt(card);
     if (at !== null) card.style.setProperty('--split', `${at}px`);
   });
+  wireSkillTiles(app());
   // G119: every scrolled part goes back to where it was before this redraw.
   restoreScroll(scrolledTo);
   app().querySelectorAll<HTMLElement>('[data-pick]').forEach((el) => (el.onclick = () => {
