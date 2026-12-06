@@ -104,7 +104,7 @@ export const GLOSSARY: Record<string, Term> = {
   cityLevel: { name: 'City level', match: 'city levels?|(?<=\\bIts )level(?= is)', text: 'How strongly a city is held. The higher its level, the more defenders it has and the tougher they are. It is fixed when the game is set up.' },
   level: { name: 'Level', match: 'levels?', text: 'Grows with Fame. Even levels bring a new Skill and an Advanced Action. Odd levels raise your Armor or hand limit and add a Command token.' },
   handLimit: { name: 'Hand limit', match: 'hand limit', text: 'How many cards you draw up to at the end of your turn. Keeps you own nearby and a conquered city raise it.' },
-  command: { name: 'Command token', match: 'command tokens?', text: 'Each Command token lets you keep one Unit. You start with one and gain more at odd levels.' },
+  command: { name: 'Command token', match: 'command tokens?', text: 'Each Command token lets you keep one Unit. You start with one and gain more at odd levels. With every token holding a Unit, recruiting another means disbanding one you have.' },
   unit: { name: 'Unit', match: 'units?', text: 'Followers recruited with Influence. Each can use one of its abilities once a Round, then it is spent until the next Round. A Unit can also take an enemy\'s damage instead of you.' },
   spent: { name: 'Spent', match: 'spent(?! resting)|ready|readied|readies', text: 'A Unit that has used an ability is spent and cannot act again until it is readied, normally at the start of the next Round.' },
   crystal: { name: 'Crystal', match: 'crystals?', text: 'Stored mana. Crystals stay with you between turns, up to three of each colour. Spend one as mana of its colour.' },

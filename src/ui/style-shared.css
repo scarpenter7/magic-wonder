@@ -1047,3 +1047,11 @@ body.screens .setup.victory button { font-family: inherit; }
 #app:has(> .setup.title) { min-height: 100vh; box-sizing: border-box; padding: 18px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: safe center; }
 /* As wide as the page lets it be, up to its own limit: an item laid out by its side margins alone would shrink to its words. */
 #app > .setup.title, #app > .setup.title.withstrip { margin-top: 0; margin-bottom: 0; width: 100%; justify-self: center; }
+
+/* G126: the Units tab carries the hero's command tokens as the Heroes panel shows them. */
+.handtabs .htab .tabcmd { display: inline-flex; align-items: center; gap: 1px; margin-left: 5px; vertical-align: middle; }
+.handtabs .htab .tabcmd .cmdmarks { display: inline-flex; align-items: center; gap: 1px; height: 17px; }
+.handtabs .htab .tabcmd .cmd { display: inline-grid; place-items: center; } .handtabs .htab .tabcmd .cmd svg { overflow: visible; }
+.handtabs .htab .tabcmd .cmd:not(.held) { opacity: .4; filter: grayscale(1); }
+.handtabs .htab .tabcmd b { margin-left: 4px; font-weight: 600; font-size: .92em; opacity: 1; }
+.handtabs .cmdnote { align-self: center; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; cursor: help; }

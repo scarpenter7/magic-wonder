@@ -1674,14 +1674,20 @@ function tabActs(key: string): Action[] {
 
 /** Whose Skills or Units the hand panel's tab shows now, for marking the button that opened it. */
 let tabFor: number | null = null;
-const commandChip = (p: Player, attrs: string): string => {
+/** A hero's command tokens: how many, how many hold a Unit, and their marks (the hero's Shields where they are painted), one lit for each Unit. */
+export function commandMarks(p: Player): { tokens: number; used: number; free: number; marks: string } {
   const tokens = commandTokens(p) + (p.skills.some((k) => k.id === 'norowas-bonds-of-loyalty') ? 1 : 0);
-  const open = ` data-herotab="units" data-hero="${p.id}" title="${esc(p.name)}'s Units: ${p.units.length} of ${tokens} command token${tokens === 1 ? '' : 's'} used. Click to see them."`;
-  if (!extraOf(`shield-${p.hero}`)) return `<button class="chip more herotab${handTab === 'units' && tabFor === p.id ? ' on' : ''}" data-kw="command"${attrs}${open}>${iconSvg('unit', 13)}Units ${p.units.length}/${tokens}</button>`;
-  const mark = inlineSvg(shieldMark(heroColor(p.hero, p.id), 10, p.hero), 17, 28);
-  const free = Math.max(0, tokens - p.units.length);
-  const shields = Array.from({ length: Math.max(tokens, p.units.length) }, (_, i) => `<span class="cmd${i < p.units.length ? ' held' : ''}">${mark}</span>`).join('');
-  return `<button class="chip more cmdchip herotab${handTab === 'units' && tabFor === p.id ? ' on' : ''}" data-kw="command"${attrs}${open} aria-label="${p.units.length} Units, ${free} free command token${free === 1 ? '' : 's'}">${shields}<b>${p.units.length}/${tokens}</b></button>`;
+  const used = p.units.length;
+  const marks = extraOf(`shield-${p.hero}`)
+    ? Array.from({ length: Math.max(tokens, used) }, (_, i) => `<span class="cmd${i < used ? ' held' : ''}">${inlineSvg(shieldMark(heroColor(p.hero, p.id), 10, p.hero), 17, 28)}</span>`).join('')
+    : iconSvg('unit', 13);
+  return { tokens, used, free: Math.max(0, tokens - used), marks };
+}
+const commandChip = (p: Player, attrs: string): string => {
+  const { tokens, used, free, marks } = commandMarks(p);
+  const open = ` data-herotab="units" data-hero="${p.id}" title="${esc(p.name)}'s Units: ${used} of ${tokens} command token${tokens === 1 ? '' : 's'} used. Click to see them."`;
+  if (!extraOf(`shield-${p.hero}`)) return `<button class="chip more herotab${handTab === 'units' && tabFor === p.id ? ' on' : ''}" data-kw="command"${attrs}${open}>${marks}Units ${used}/${tokens}</button>`;
+  return `<button class="chip more cmdchip herotab${handTab === 'units' && tabFor === p.id ? ' on' : ''}" data-kw="command"${attrs}${open} aria-label="${used} Units, ${free} free command token${free === 1 ? '' : 's'}">${marks}<b>${used}/${tokens}</b></button>`;
 };
 const unitMini = (id: string, key: string, unit?: Player['units'][number], owner?: Player): string => {
   const who = owner ? { hero: owner.hero, color: heroColor(owner.hero, owner.id) } : undefined;
@@ -2483,10 +2489,18 @@ function draw(): void {
       return lit ? `<span class="usedot ready" title="${esc(ready.map((r) => r.name).join(', '))} can help right now" aria-label="a Skill can help now"></span>`
         : usable ? `<span class="usedot" title="Something here can be used now" aria-label="can be used now"></span>` : '';
     };
-    const tabBtn = (kind: typeof handTab, label: string, n?: number) => `<button role="tab" class="htab${handTab === kind ? ' on' : ''}" aria-selected="${handTab === kind}" data-handtab="${kind}"${away && kind !== 'hand' ? ` data-hero="${tabWho!.id}"` : ''}>${label}${n === undefined ? '' : ` <b>${n}</b>`}${kind === 'hand' ? '' : badge(kind)}</button>`;
+    // The Units tab carries the hero's command tokens as the Heroes panel shows them (G126): the marks, one lit for
+    // each Unit, and "used/available", with the same help.
+    const cmd = tabWho ? commandMarks(tabWho) : null;
+    const tabCount = (kind: typeof handTab, n?: number): string => (kind === 'units' && cmd
+      ? ` <span class="tabcmd" data-kw="command" data-tabcmd aria-label="${cmd.used} of ${cmd.tokens} command token${cmd.tokens === 1 ? '' : 's'} used"><span class="cmdmarks">${cmd.marks}</span><b>${cmd.used}/${cmd.tokens}</b></span>`
+      : n === undefined ? '' : ` <b>${n}</b>`);
+    const tabBtn = (kind: typeof handTab, label: string, n?: number) => `<button role="tab" class="htab${handTab === kind ? ' on' : ''}" aria-selected="${handTab === kind}" data-handtab="${kind}"${away && kind !== 'hand' ? ` data-hero="${tabWho!.id}"` : ''}>${label}${tabCount(kind, n)}${kind === 'hand' ? '' : badge(kind)}</button>`;
+    const cmdNote = handTab === 'units' && cmd
+      ? `<span class="cmdnote dim" data-kw="command" data-cmdnote>${cmd.used} of ${cmd.tokens} command token${cmd.tokens === 1 ? '' : 's'} used${cmd.used > cmd.tokens ? `, ${cmd.used - cmd.tokens} over` : cmd.free ? `, ${cmd.free} free for a new Unit` : ': a new Unit takes the place of one of these'}</span>` : '';
     const tabs = tabWho ? `<div class="handtabs" role="tablist">${away
-      ? `<span class="tabwho" style="--hero:${heroColor(tabWho.hero, tabWho.id)}">${heroPortrait(tabWho.hero, heroColor(tabWho.hero, tabWho.id), 20)}<b>${esc(tabWho.name)}'s ${handTab === 'skills' ? 'Skills' : 'Units'}</b><small class="dim">to look at</small></span>${tabBtn('skills', 'Skills', tabWho.skills.length)}${tabBtn('units', 'Units', tabWho.units.length)}${shown ? '<button class="htab home" data-tabhome>◂ My hand</button>' : ''}`
-      : `${shown ? tabBtn('hand', 'Hand', shown.hand.length) : ''}${tabBtn('skills', 'Skills', tabWho.skills.length)}${tabBtn('units', 'Units', tabWho.units.length)}`}</div>` : '';
+      ? `<span class="tabwho" style="--hero:${heroColor(tabWho.hero, tabWho.id)}">${heroPortrait(tabWho.hero, heroColor(tabWho.hero, tabWho.id), 20)}<b>${esc(tabWho.name)}'s ${handTab === 'skills' ? 'Skills' : 'Units'}</b><small class="dim">to look at</small></span>${tabBtn('skills', 'Skills', tabWho.skills.length)}${tabBtn('units', 'Units', tabWho.units.length)}${cmdNote}${shown ? '<button class="htab home" data-tabhome>◂ My hand</button>' : ''}`
+      : `${shown ? tabBtn('hand', 'Hand', shown.hand.length) : ''}${tabBtn('skills', 'Skills', tabWho.skills.length)}${tabBtn('units', 'Units', tabWho.units.length)}${cmdNote}`}</div>` : '';
     const body = handTab !== 'hand' && tabWho
       ? tabView(s, tabWho, !away && human, legal, tree)
       : `${selected.length ? `<div class="choices">${tree(selected, `card-${selectedCard}`, `<b>${esc(CARDS[p.hand[selectedCard!]].name)}</b>`)}<button class="closex" data-closechoices title="Close without playing the card">✕</button></div>` : ''}
