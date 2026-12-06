@@ -182,3 +182,16 @@ describe('cards on the move', () => {
     expect(ms).toBeGreaterThan(400);
   });
 });
+
+describe('In play strip sizes (G49)', () => {
+  it('takes its card height from the set card height, so a turned card is never cut off', async () => {
+    const { readFileSync } = await import('node:fs');
+    const css = readFileSync('src/ui/style-shared.css', 'utf8');
+    // The holder is half the card: its height (and a sideways holder's width) follows --fh-card, not a number.
+    expect(css).toMatch(/\.tablecards \{[^}]*--th: calc\(var\(--fh-card[^)]*\) \/ 2\)/);
+    expect(css).toMatch(/\.tcard \.face \{[^}]*zoom: \.5;[^}]*height: var\(--fh-card\)/);
+    expect(css).not.toMatch(/--tfh/);
+    // Every set that draws cards gives them a height.
+    for (const set of ['storybook', 'classic']) expect(css).toMatch(new RegExp(`body\\[data-css="${set}"\\] \\{[^}]*--fh-card: \\d+px`));
+  });
+});

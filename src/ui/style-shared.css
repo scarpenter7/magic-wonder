@@ -354,15 +354,17 @@ body.still .tray .hand .card { transition: none; }
 /* G49: each card is laid out at half size (zoom), not drawn large and shrunk, so its edges and text stay sharp. The
    face is trimmed to an even size so a sideways card turns about a whole-pixel centre, once, inside a holder sized
    for it lying down. Sizes: Midjourney cards are 140 wide, hand-drawn ones 138. */
-.tablecards { --tw: 70px; --th: 122px; --tfh: 244px; }
-body[data-theme="drawn"] .tablecards { --tw: 69px; --th: 97px; --tfh: 194px; }
+/* Half the set's card: width from the set's card face, height from --fh-card (G49, reopened: hard-coded heights went
+   stale when the faces got a set height, and the turned card was cut off and set apart). */
+.tablecards { --tw: 70px; --th: calc(var(--fh-card, 233px) / 2); }
+body[data-css="classic"] .tablecards { --tw: 69px; }
 .tcard { position: relative; flex: none; width: var(--tw); height: var(--th); pointer-events: auto; transition: transform .15s; }
 .tcard + .tcard { margin-left: -24px; }
 .tcard.side { width: var(--th); height: var(--tw); margin-inline: 10px; }
 .tcard.side + .tcard, .tcard + .tcard.side { margin-left: 10px; }
 .tcard .tpos { width: var(--tw); height: var(--th); }
 .tcard.side .tpos { position: absolute; left: calc((var(--th) - var(--tw)) / 2); top: calc((var(--tw) - var(--th)) / 2); transform: rotate(90deg); }
-.tcard .face { zoom: .5; height: var(--tfh); overflow: hidden; margin: 0; box-shadow: 0 6px 14px #000c; cursor: help; }
+.tcard .face { zoom: .5; height: var(--fh-card); overflow: hidden; margin: 0; box-shadow: 0 6px 14px #000c; cursor: help; }
 .tcard:hover { z-index: 2; }
 body:not(.still) .tcard:hover { transform: translateY(-8px); }
 .flycard.played .face { box-shadow: 0 0 0 2px var(--kc), 0 0 30px 4px color-mix(in srgb, var(--kc) 55%, transparent), 0 14px 30px #000c; }
