@@ -159,4 +159,30 @@ describe('G107-G111', () => {
     const { SKILL } = await import('../src/engine');
     expect(tile.querySelector('.tline')!.textContent).toBe(SKILL['krang-puppet-master'].effect);
   });
+
+  it('The Source says how many dice the hero may still use this turn', async () => {
+    // On the screen: the count beside the Source, and no free die marked while one may be used.
+    await open();
+    expect(document.querySelector('.srcbox .srcleft')!.getAttribute('data-srcleft')).toBe('1');
+    expect(document.querySelector('.srcbox .srcleft')!.textContent).toBe('1 left');
+    expect(document.querySelector('.dice [data-noleft]')).toBeNull();
+    const { sourceLeft } = await import('../src/ui/main');
+    const g = new Game(createGame({ seed: 3, players: [{ name: 'Sam', hero: 'Goldyx', controller: 'human' }, { name: 'Bot', hero: 'Tovak', controller: 'ai' }], totalRounds: 4 }));
+    const s = structuredClone(g.state), p = s.players[0];
+    expect(sourceLeft(s, p)).toMatchObject({ left: 1, of: 1 });
+    p.diceUsed = 1;
+    expect(sourceLeft(s, p).left).toBe(0);
+    p.extraDice = 2;
+    expect(sourceLeft(s, p)).toMatchObject({ left: 2, of: 3 });
+    s.center.freeze = 1;
+    expect(sourceLeft(s, p)).toMatchObject({ left: 1, of: 2, frozen: true });
+    p.diceLocked = true;
+    expect(sourceLeft(s, p).left).toBe(0);
+  });
+
+  it('With no Source dice left the count says 0 and the free dice are marked', async () => {
+    await open((st, id) => { st.players[id].diceUsed = 1; });
+    expect(document.querySelector('.srcbox .srcleft.none')!.textContent).toBe('0 left');
+    expect(document.querySelectorAll('.dice [data-noleft]').length).toBeGreaterThan(0);
+  });
 });

@@ -945,3 +945,15 @@ button.selfwound::before { content: ''; display: inline-block; width: .62em; hei
 
 /* Units in the hand panel stand as tall as the cards in hand, filling the panel (Sam, 2026-12-06). */
 .tray .tabcards.units .unitslot { zoom: var(--unit-fill, 1); }
+
+/* How many Source dice the hero may still use this turn (Sam, 2026-12-06), beside the Source's name; with none
+   left, the free dice are dimmed and still. */
+.res .srcleft { display: inline-flex; align-items: baseline; gap: 4px; padding: 2px 9px; border-radius: 999px; font: 600 12.5px system-ui; letter-spacing: .02em; color: #1b1410; background: #e9c25a; border: 1px solid #fff6; white-space: nowrap; }
+.res .srcleft b { font-size: 15px; line-height: 1; }
+.res .srcleft.none { color: #e8dcc6; background: #5a4f43; border-color: #ffffff2a; }
+.res .dice [data-noleft] > svg, .res .dice [data-noleft] > .manaoff > svg { opacity: .45; filter: saturate(.45); animation: none !important; }
+
+/* Indicators keep room round their words (Sam, 2026-12-06): a chip in the Heroes panel is never narrower than its
+   content and its padding. resize.ts measures the chips, picks how many even columns hold them, and lets a wide chip
+   take two; nothing is cut off. */
+.player .pchips .chip, .player .pchips button.chip { padding: 0 8px; overflow: visible; }
