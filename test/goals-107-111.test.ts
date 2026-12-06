@@ -46,7 +46,17 @@ describe('G107-G111', () => {
   it('G109: Skill tiles are one fixed size like cards, the row never scrolls and shrinks evenly to fit', async () => {
     const { readFileSync } = await import('node:fs');
     const css = readFileSync('src/ui/style-shared.css', 'utf8');
-    expect(css).toContain('.tabcards.skills .skilltile { width: 150px; height: var(--fh-card);');
+    expect(css).toContain('.tabcards.skills .skilltile { width: 178px; height: var(--fh-card);');
+    // Sam, 2026-12-06: a Skill's whole text shows, made smaller until it fits; no line is cut off.
+    expect(css).not.toContain('.tabcards.skills .skilltile .tline { display: -webkit-box;');
+    expect(readFileSync('src/ui/resize.ts', 'utf8')).toContain("tile.style.setProperty('--tfs', `${size}px`)");
+    // Units in the panel stand as tall as the cards in hand.
+    expect(css).toContain('.tray .tabcards.units .unitslot { zoom: var(--unit-fill, 1); }');
+    for (const [card, unit, fill] of [...css.matchAll(/--unit-fill: ([\d.]+); --fh-card: (\d+)px; --fh-unit: (\d+)px/g)].map((m) => [Number(m[2]), Number(m[3]), Number(m[1])])) expect(Math.abs(unit * fill - card)).toBeLessThan(1);
+    expect([...css.matchAll(/--unit-fill: /g)].length).toBe(2);
+    // The Armor shield stands above the Unit's name and the resistances line up beside it, just above the name.
+    expect(css).toContain('.face.ucard .ustats { position: absolute; right: 4px; bottom: 18px; display: flex; flex-direction: row;');
+    expect(css).toContain('.face.ucard .resrow { display: flex; flex-direction: row;');
     expect(css).toMatch(/\.tabcards \{ overflow: hidden; \}/);
     expect(css).toContain('* var(--tab-fit, 1)); }');
     expect(readFileSync('src/ui/resize.ts', 'utf8')).toContain("row.style.setProperty('--tab-fit', (1 / over).toFixed(3));");
@@ -139,5 +149,14 @@ describe('G107-G111', () => {
     p.tokens.green = 1; p.hand = ['wound', ...p.hand];
     const heal = legalActions(s).filter((a) => a.type === 'useUnit').map((a) => decisionPath(a, s)[1]);
     expect(heal).toContain('Heal 2 (pay green mana)');
+  });
+
+  it('A Skill tile in the hand panel carries the Skill\'s whole text under a low picture', async () => {
+    const pid = await open((s, id) => { s.players[id].skills = [{ id: 'krang-puppet-master', flipped: false } as never]; });
+    expect(pid).toBeGreaterThanOrEqual(0);
+    click(document.querySelector('[data-handtab="skills"]'));
+    const tile = document.querySelector('.tabcards.skills .skilltile')!;
+    const { SKILL } = await import('../src/engine');
+    expect(tile.querySelector('.tline')!.textContent).toBe(SKILL['krang-puppet-master'].effect);
   });
 });

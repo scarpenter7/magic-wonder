@@ -70,6 +70,14 @@ function fitTabs(): void {
   if (over > 1.001) row.style.setProperty('--tab-fit', (1 / over).toFixed(3));
 }
 
+/** A Skill tile's words are made smaller, step by step, until the whole text fits the tile (Sam, 2026-12-06). */
+function fitSkills(): void {
+  for (const tile of document.querySelectorAll<HTMLElement>('.tabcards.skills .skilltile')) {
+    tile.style.removeProperty('--tfs');
+    for (let size = 12; size >= 9 && tile.scrollHeight > tile.clientHeight + 1; size -= 0.5) tile.style.setProperty('--tfs', `${size}px`);
+  }
+}
+
 /** G110: in each hero's grid of chips the last chip stretches over the columns left empty, so none stands alone. */
 function fitChips(): void {
   for (const grid of document.querySelectorAll<HTMLElement>('.player:not(.pclosed) .pchips')) {
@@ -82,6 +90,7 @@ function fitChips(): void {
 }
 
 function fitHand(): void {
+  fitSkills();
   fitTabs();
   fitChips();
   // The panel keeps one height whichever it shows (G87): the Skills and Units take the height the hand has.

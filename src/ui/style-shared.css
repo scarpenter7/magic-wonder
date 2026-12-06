@@ -658,13 +658,15 @@ body .face .sidemenu .kw, body.cardtex .face .sidemenu .kw, .sidemenu .kw { colo
 
 /* ---------------------------------------------------------------- G70: a Unit's Armor and resistances, plainly */
 .face.ucard .ustatline { position: relative; height: 0; z-index: 6; }
-.face.ucard .ustats { position: absolute; right: 4px; bottom: 7px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+/* Sam, 2026-12-06: the Armor shield stands above the name, only its tip touching it, and the resistances line up
+   beside it just above the name, not up the picture. */
+.face.ucard .ustats { position: absolute; right: 4px; bottom: 18px; display: flex; flex-direction: row; align-items: flex-end; gap: 2px; }
 .face.ucard .badge.uarm { position: relative; width: 25px; height: 29px; display: grid; place-items: center; }
 .face.ucard .badge.uarm:has(svg.picon) { width: 30px; height: 30px; } /* the set's painted block shield (Sam, 2026-12-04) */
 .face.ucard .badge.uarm svg { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 1px 2px #000c); }
 /* A white number on darker steel, so it reads at a glance (Sam, 2026-12-04). */
 .face.ucard .badge.uarm i { position: relative; top: 0; font: 800 14px var(--serif, Georgia, serif); font-style: normal; color: #fbf7ee; text-shadow: 0 0 2px #000, 0 0 3px #000, 0 1px 1px #000; }
-.face.ucard .resrow { display: flex; flex-direction: column; gap: 2px; }
+.face.ucard .resrow { display: flex; flex-direction: row; gap: 2px; margin-bottom: 2px; }
 .face.ucard .resmark { width: 21px; height: 21px; border-radius: 50%; display: grid; place-items: center; background: #1b1410e8; border: 1.5px solid #ffffff55; box-shadow: 0 1px 2px #000a; }
 .face.ucard .resmark.r-fire { border-color: #ff8a2a; } .face.ucard .resmark.r-ice { border-color: #7fd0ff; } .face.ucard .resmark.r-physical { border-color: #c9d2db; }
 .face.ucard .resmark svg { display: block; }
@@ -680,8 +682,8 @@ body.cardtex .face.big .rule.top, body.cardtex .face.big .rule.top .emb { min-he
 /* ---------------------------------------------------------------- G75: every card keeps one height */
 /* Each size of card keeps its kind's height; effects that do not fit scroll inside the card, under one slim bar,
    with a soft fade where they are cut off. Title, picture and type line stay where they are. */
-body[data-css="storybook"] { --fh-card: 233px; --fh-unit: 194px; --fh-big: 350px; --fh-bigunit: 335px; }
-body[data-css="classic"] { --fh-card: 208px; --fh-unit: 183px; --fh-big: 291px; --fh-bigunit: 291px; }
+body[data-css="storybook"] { --unit-fill: 1.201; --fh-card: 233px; --fh-unit: 194px; --fh-big: 350px; --fh-bigunit: 335px; }
+body[data-css="classic"] { --unit-fill: 1.137; --fh-card: 208px; --fh-unit: 183px; --fh-big: 291px; --fh-bigunit: 291px; }
 .face:not(.mini) { height: var(--fh-card); }
 .face.ucard:not(.mini) { height: var(--fh-unit); }
 .face.big { height: var(--fh-big); }
@@ -882,12 +884,15 @@ body.screens .combatscreen .cscontrols > .box { background: #140e09cc; }
 .tabcards { overflow: hidden; }
 .tray .hand, .tray .tabcards { --tab-fit: 1; }
 .tray .tabcards { zoom: calc(var(--hand-scale, 1) * var(--ts) * var(--hand-fit, 1) * var(--tab-fit, 1)); }
-.tabcards.skills .skilltile { width: 150px; height: var(--fh-card); box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; }
-.tabcards.skills .skilltile .skillscene { flex: none; }
-.tabcards.skills .skilltile .tline { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
-.tabcards.skills .skilltile .tline ~ .tline { display: none; }
-.tabcards.skills .skilltile .ttitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tabcards.skills .skilltile .whynot { margin-top: auto; }
+/* A Skill tile holds its whole text (Sam, 2026-12-06): the picture is a low band, and the words are made smaller by
+   resize.ts (--tfs) until they fit; nothing is cut off. */
+.tabcards.skills .skilltile { width: 178px; height: var(--fh-card); box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; padding: 7px 9px 8px; font-size: var(--tfs, 12.5px); line-height: 1.3; }
+.tabcards.skills .skilltile > * { flex: none; }
+.tabcards.skills .skilltile .skillscene { margin-bottom: 4px; }
+.tabcards.skills .skilltile .ttitle { font-size: 1.12em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tabcards.skills .skilltile .tsub { font-size: .9em; margin: 0 0 3px; }
+.tabcards.skills .skilltile .tline + .tline { margin-top: 3px; }
+.tabcards.skills .skilltile .whynot { margin-top: auto; padding-top: 3px; font-size: .88em; }
 
 /* G110: each hero in the Heroes panel fills the panel's width: the header line (fold, order, name, who plays, tactic,
    Replay), then the portrait beside one even grid of chips of one height, crystals among them, no chip alone on a
@@ -937,3 +942,6 @@ button.selfwound::before { content: ''; display: inline-block; width: .62em; hei
 .ruintip { max-width: 330px; }
 .ruintip .ruinsafe { margin: 2px 0 5px; font-size: .92em; line-height: 1.35; opacity: .9; }
 .ruintip .ruinbox { padding: 6px 8px; border-radius: 8px; border: 1px solid #d9b35a88; background: #d9b35a1f; }
+
+/* Units in the hand panel stand as tall as the cards in hand, filling the panel (Sam, 2026-12-06). */
+.tray .tabcards.units .unitslot { zoom: var(--unit-fill, 1); }
