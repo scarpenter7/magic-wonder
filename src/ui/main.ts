@@ -493,6 +493,30 @@ export function ruinBox(h: Hex, fight: boolean): string {
   return `<div class="ruinsafe">${safe}</div><div class="ruinbox" data-ruin="${!token ? 'down' : token.kind}"><b class="rbhead">Ruins rewards</b>${body}</div>`;
 }
 
+/**
+ * A city's Shields as a table (Sam, 2026-12-06): each hero with a Shield there, by picture and name, the Shields
+ * themselves, and the Fame the city will bring that hero when the game is scored: 7 to its leader (the most Shields;
+ * on a tie, whoever laid one first) and 4 to every other hero with a Shield there.
+ */
+export function cityShields(s: GameState, h: Hex): string {
+  const held = Object.entries(h.shields ?? {}).map(([id, n]) => ({ p: s.players[Number(id)], n })).filter((x) => x.p && x.n > 0);
+  if (!held.length) return '';
+  const order = h.shieldOrder ?? [];
+  const first = (id: number) => (order.includes(id) ? order.indexOf(id) : 99);
+  held.sort((a, b) => b.n - a.n || first(a.p.id) - first(b.p.id));
+  const conquered = h.owner !== undefined;
+  const leader = h.owner ?? held[0].p.id;
+  held.sort((a, b) => Number(b.p.id === leader) - Number(a.p.id === leader));
+  const rows = held.map(({ p, n }) => {
+    const color = heroColor(p.hero, p.id);
+    const mark = inlineSvg(shieldMark(color, 10, p.hero), 15, 24);
+    const fame = p.id === leader ? 7 : 4;
+    return `<tr class="${p.id === leader ? 'lead' : ''}" data-hero="${p.id}"><td class="who">${heroPortrait(p.hero, color, 22)}<span><b style="color:${color}">${esc(p.name)}</b>${p.id === leader ? `<small>${conquered ? 'Leader' : 'Leading'}</small>` : p.name !== p.hero ? `<small>${esc(p.hero)}</small>` : ''}</span></td><td class="marks" title="${n} Shield${n > 1 ? 's' : ''}">${Array.from({ length: Math.min(n, 6) }, () => mark).join('')}<b>${n}</b></td><td class="fame">${iconSvg('fame', 14)}<b>+${fame}</b></td></tr>`;
+  }).join('');
+  const about = `<b class="ttitle">Shields on the city</b>${line(kw('A hero lays a Shield for each defender they defeat. When the last defender falls the city is conquered, and the hero with the most Shields is its leader; on a tie, whoever laid a Shield first.'))}${line(kw('When the game is scored, the leader gains 7 Fame for the city and every other hero with a Shield there gains 4. The hero with the most Fame from cities gains 5 more (2 each on a tie).'))}${line(kw('In a conquered city each of your Shields there also counts as 1 Influence.'))}`;
+  return `<table class="citytable" data-city="${conquered ? 'conquered' : 'assault'}" ${tip(about)}><tr><th>Hero</th><th>Shields</th><th>Fame at the end</th></tr>${rows}</table>${conquered ? '' : '<small class="citynote dim">Not conquered yet: the Fame is scored only if every defender has fallen by the end of the game.</small>'}`;
+}
+
 /** G113: the help of the token(s) lying on a ruins space: what the token is, then the same Ruins rewards box. */
 function ruinTokenTip(h: Hex, fight: boolean): string {
   const token = h.ruin!.revealed ? RUIN[h.ruin!.token] : null;
@@ -571,19 +595,20 @@ function hexPanel(s: GameState, legal: Action[]): string {
   const cost = pid === null ? null : terrainCost(s, s.players[pid], h.terrain);
   const pic = (inner: string): string => `<svg class="art" width="40" height="40" viewBox="-38 -38 76 76">${inner}</svg>`;
   // Under a row, its rules in full. Each highlighted word there can be pointed at for its own meaning.
-  const row = (picture: string, name: string, detail: string, about: string, text = '', look = ''): string =>
-    `<div class="irow" ${tip(about)}>${picture}<span><b>${name}</b>${detail ? `<br><small>${detail}</small>` : ''}</span>${look ? `<button class="enclook" data-enc-open="${look}" title="Look it up in the encyclopedia">${bookMark(16)}</button>` : ''}</div>${text ? `<div class="itext">${kw(text)}</div>` : ''}`;
+  const row = (picture: string, name: string, detail: string, about: string, text = '', look = '', under = ''): string =>
+    `<div class="irow" ${tip(about)}>${picture}<span><b>${name}</b>${detail ? `<br><small>${detail}</small>` : ''}</span>${look ? `<button class="enclook" data-enc-open="${look}" title="Look it up in the encyclopedia">${bookMark(16)}</button>` : ''}</div>${under}${text ? `<div class="itext">${kw(text)}</div>` : ''}`;
   const rows: string[] = [];
   let siteRow = -1;
   let title = land.name;
   if (h.site) {
     title = h.site === 'mine' && h.color ? `${cap(h.color)} crystal mine` : h.site === 'city' && h.color ? `${cap(h.color)} city` : SITE_INFO[h.site].name;
-    const notes = [h.burned ? 'Burned down' : '', h.owner !== undefined ? `Held by ${esc(s.players[h.owner].name)}` : '',
-      ...Object.entries(h.shields ?? {}).filter(([, n]) => n > 0).map(([id, n]) => `${esc(s.players[Number(id)].name)}: ${n} shield${n > 1 ? 's' : ''}`)].filter(Boolean).join(' · ');
+    // A city's Shields are set out in a table under its row (cityShields), not strung into this line.
+    const notes = [h.burned ? 'Burned down' : '', h.owner !== undefined ? `${h.site === 'city' ? 'Conquered · led' : 'Held'} by ${esc(s.players[h.owner].name)}` : '',
+      ...(h.site === 'city' ? [] : Object.entries(h.shields ?? {}).filter(([, n]) => n > 0).map(([id, n]) => `${esc(s.players[Number(id)].name)}: ${n} shield${n > 1 ? 's' : ''}`))].filter(Boolean).join(' · ');
     const more = `${line(kw(SITE_INFO[h.site].text))}${h.site === 'city' && h.color ? line(kw(`${CITY_INFO[h.color]} Its level is ${s.cityLevel}.`)) : ''}${h.burned ? line('<i>Burned to the ground. Nothing more can be done here.</i>') : ''}`;
     siteRow = rows.length;
     rows.push(row(pic(`${siteFillsSpace(h.site) ? '' : hexArt(h.terrain, h.q, h.r)}${siteArt(h.site, h.color, !!h.burned, h.q, h.r)}`), `${placeIcon(h.site, 16)}${esc(title)}`, notes || 'Site', `<b class="ttitle">${placeIcon(h.site, 20)}${esc(title)}</b>${more}`,
-      `${SITE_INFO[h.site].text}${h.site === 'city' && h.color ? ` ${CITY_INFO[h.color]} Its level is ${s.cityLevel}.` : ''}`, `sites:${h.site}`));
+      `${SITE_INFO[h.site].text}${h.site === 'city' && h.color ? ` ${CITY_INFO[h.color]} Its level is ${s.cityLevel}.` : ''}`, `sites:${h.site}`, h.site === 'city' ? cityShields(s, h) : ''));
   }
   rows.push(row(pic(hexArt(h.terrain, h.q, h.r) + growthArt(h.terrain, h.q, h.r)), esc(land.name), cost === null ? 'Cannot be entered' : `Terrain · ${cost} Move to enter`,
     `<b class="ttitle">${esc(land.name)}</b>${line(kw(land.text))}${line(cost === null ? 'Cannot be entered.' : kw(`Entering costs ${cost} Move right now.`), 'dim')}`, h.site ? '' : land.text, `terrain:${h.terrain}`));

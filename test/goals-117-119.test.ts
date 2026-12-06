@@ -117,4 +117,33 @@ describe('G117-G119 and G110 reopened', () => {
     expect(part('siege', 'coldFire').innerHTML).toContain(html(iconSvg('siege', 13)));
     expect(part('siege', 'coldFire').innerHTML).toContain(html(attackIcon('coldFire', 14)));
   });
+
+  it('A city\'s Shields are a table: each hero\'s picture, Shields, and the Fame the city brings them at the end', async () => {
+    await open();
+    const { cityShields } = await import('../src/ui/main');
+    const s = JSON.parse(localStorage.getItem('mw-save')!).state as GameState;
+    const h = Object.values(s.hexes)[0];
+    Object.assign(h, { site: 'city', color: 'white', owner: 1, shields: { 0: 1, 1: 2 }, shieldOrder: [0, 1] });
+    const box = document.createElement('div');
+    box.innerHTML = cityShields(s, h);
+    const rows = [...box.querySelectorAll('.citytable tr[data-hero]')];
+    // The leader first with 7 Fame, every other hero with a Shield 4: as the game is scored.
+    expect(rows.map((r) => [r.getAttribute('data-hero'), r.querySelector('.marks b')!.textContent, r.querySelector('.fame')!.textContent])).toEqual([['1', '2', '+7'], ['0', '1', '+4']]);
+    expect(rows[0].classList.contains('lead')).toBe(true);
+    expect(rows[0].querySelector('.who svg')).not.toBeNull();
+    const engine = await import('../src/engine');
+    const scores = engine.scoreGame(s);
+    expect([scores[1].cities, scores[0].cities]).toEqual([7, 4]);
+    // During an assault nobody leads yet: the most Shields, and on a tie whoever laid one first.
+    delete h.owner;
+    h.shields = { 0: 1, 1: 1 };
+    h.shieldOrder = [1, 0];
+    box.innerHTML = cityShields(s, h);
+    expect(box.querySelector('.citytable')!.getAttribute('data-city')).toBe('assault');
+    expect(box.querySelector('tr.lead')!.getAttribute('data-hero')).toBe('1');
+    expect(box.querySelector('.citynote')).not.toBeNull();
+    // No Shields, no table.
+    h.shields = {};
+    expect(cityShields(s, h)).toBe('');
+  });
 });

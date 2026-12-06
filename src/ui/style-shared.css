@@ -980,3 +980,20 @@ button.selfwound::before { content: ''; display: inline-block; width: .62em; hei
 .chip.pool { display: inline-flex; align-items: center; gap: 5px; }
 .chip.pool .poolpart { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
 .chip.pool .plus { font-style: normal; opacity: .7; }
+
+/* A city's Shields in the info panel: who has laid them, how many, and the Fame the city brings each at the end. */
+.citytable { width: 100%; border-collapse: collapse; margin: 2px 0 4px; font-size: 12.5px; line-height: 1.2; }
+.citytable th { text-align: left; font: 600 10.5px system-ui; letter-spacing: .04em; text-transform: uppercase; color: var(--muted, #b9a98a); padding: 2px 6px 3px; border-bottom: 1px solid #ffffff22; vertical-align: bottom; line-height: 1.15; }
+.citytable td { padding: 4px 6px; border-bottom: 1px solid #ffffff12; vertical-align: middle; }
+.citytable tr.lead td { background: #e9c25a14; }
+.citytable .who { display: flex; align-items: center; gap: 7px; }
+.citytable .who > span { display: flex; flex-direction: column; min-width: 0; }
+.citytable .who small { color: var(--muted, #b9a98a); font-size: 10.5px; }
+.citytable tr.lead .who small { color: #e9c25a; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.citytable .marks { white-space: nowrap; }
+.citytable .marks svg { vertical-align: middle; margin-right: -3px; }
+.citytable .marks b { margin-left: 8px; }
+.citytable .fame { white-space: nowrap; }
+.citytable .fame svg { vertical-align: -2px; margin-right: 3px; }
+.citytable .fame b { font-size: 14px; }
+.citynote { display: block; margin: 0 2px 4px; line-height: 1.35; }
