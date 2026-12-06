@@ -186,4 +186,22 @@ describe('G117-G119 and G110 reopened', () => {
     // Folded, a hero is one line: name, Fame and Level.
     expect(css).toContain('.player.pclosed .pchips > .heroicons, .player.pclosed .pchips > .pcrystals { display: none; }');
   });
+
+  it('G120: a city is drawn a little smaller than painted on the map, the whole picture, standing where it stood', async () => {
+    localStorage.setItem('mw-visuals', 'midjourney');
+    const { sitePicture, CITY_SCALE } = await import('../src/ui/painted');
+    expect(CITY_SCALE).toBeGreaterThan(0.75);
+    expect(CITY_SCALE).toBeLessThan(0.95);
+    const dims = (svg: string) => { const m = /x="(-?[\d.]+)" y="(-?[\d.]+)" width="([\d.]+)" height="([\d.]+)"/.exec(svg)!; return m.slice(1).map(Number); };
+    for (const color of ['white', 'red', 'green', 'blue']) {
+      const city = sitePicture('city', color, false, 0, 0);
+      expect(city).toContain(`city-${color}`);
+      expect(city).not.toMatch(/mask=|clip-path=/);
+      const [x, y, w, h] = dims(city);
+      // Centred on the space, and its foot where a full-size standing picture has its foot.
+      expect(Math.abs(x + w / 2)).toBeLessThan(0.11);
+      const keep = dims(sitePicture('keep', undefined, false, 0, 0));
+      if (Math.abs(keep[0] + keep[2] / 2) < 0.11 && keep[3] > 60) expect(Math.abs(y + h - (keep[1] + keep[3]))).toBeLessThan(0.11);
+    }
+  });
 });
