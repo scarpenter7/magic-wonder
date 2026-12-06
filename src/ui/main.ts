@@ -10,11 +10,12 @@ import { GuardWords, guardWords, rewardWords, ruinWords } from './ruins';
 import { bandSvg, bookMark, coverSvg, wholeOf, wholeSvg, extraOf, fitted, fogPatch, groundRank, growthArt, pictureSvg, seamless, siteFillsSpace, skillPicture, softGround, tacticPicture } from './painted';
 import { DEFAULT_THEME, THEMES, applyTheme, artSet, heroColor, heroColors, setTheme, theme } from './theme';
 import { TUTORIAL, tutorialGame } from './tutorial';
-import { guideSource } from './guide';
+import { SCORE_PARTS, guideSource } from './guide';
 import { ELEMENT, actionText, cap, effectText, esc, opText, payText } from './text';
 import { installTips, refreshTip, reputationTrack, resetTips, setHeroHelp, tip } from './tooltip';
 import './encyclopedia';
-import { applySizes, grips, onResize } from './resize';
+import { applySizes, fitVictory, grips, onResize } from './resize';
+import { TITLES, cellHelp, columnHelp, scoreLines, type ScoreKey } from './scorehelp';
 import { APP_ICON } from './appicon';
 import { readyKey, readySkills, type ReadySkill } from './readyskills';
 import { applyTextScale, setTextScale, textMenu, textScale } from './textsize';
@@ -3045,14 +3046,55 @@ function replayControl(what: string): void {
   if (!replay.paused) replayTimer = setTimeout(replayStep, what === 'again' ? 600 : 300);
 }
 
+/** A site's small mark: the painted one, or the drawn landmark where the set has none. */
+const siteMark = (site: string, size: number): string =>
+  placeIcon(site, size) || `<svg class="art picon" width="${size}" height="${size}" viewBox="-19 -21 38 38"><use href="#s-${site}" x="-24" y="-24" width="48" height="48" style="--c:#bbb"/></svg>`;
+
+/** The mark of a score column (G121). */
+export function scoreIcon(key: ScoreKey, size = 20): string {
+  switch (key) {
+    case 'fame': return iconSvg('fame', size);
+    case 'knowledge': return extraOf('icon-book') ? pictureSvg(extraOf('icon-book')!, size, size, 'picon') : iconSvg('deck', size);
+    case 'loot': return crystalSvg('gold', size);
+    case 'leader': return iconSvg('unit', size);
+    case 'conqueror': return siteMark('keep', size);
+    case 'adventurer': return siteMark('dungeon', size);
+    case 'beating': return iconSvg('wound', size);
+    case 'cities': return siteMark('city', size);
+    case 'titles': return extraOf('icon-rank') ? pictureSvg(extraOf('icon-rank')!, size, size, 'picon') : iconSvg('reputation', size);
+    default: return iconSvg('level', size);
+  }
+}
+
+/**
+ * The end of the game (G121): the winner in the hero frame beside the title, and the score, every column with its mark.
+ * Pointing at a heading says what the column counts; pointing at a number lists what that hero's number is made of.
+ * The box is sized to the window (`fitVictory`), so the page never needs a scroll bar.
+ */
 function renderGameOver(s: GameState): void {
   const scores = scoreGame(s).sort((a, b) => b.total - a.total);
-  const rows = scores.map((x) => { const p = s.players[x.playerId]; return `<tr><td>${heroPortrait(p.hero, heroColor(p.hero, p.id), 30)} ${esc(p.name)}</td><td>${x.fame}</td><td>${x.knowledge}</td><td>${x.loot}</td><td>${x.leader}</td><td>${x.conqueror}</td><td>${x.adventurer}</td><td>${x.beating}</td><td>${x.cities}</td><td>${x.titles}</td><td><b>${x.total}</b></td></tr>`; }).join('');
+  const lines = scoreLines(s);
+  const cols: { key: ScoreKey; name: string }[] = [...SCORE_PARTS.map((c) => ({ key: c.key as ScoreKey, name: c.name })), { key: 'total', name: 'Total' }];
+  const best = (key: ScoreKey): number => (key === 'beating' ? Math.min : Math.max)(...scores.map((x) => x[key]));
+  const head = cols.map((c) => `<th scope="col" data-col="${c.key}" ${tip(columnHelp(c.key, c.name, scoreIcon(c.key, 18)))}><span class="sico">${scoreIcon(c.key, 22)}</span><span class="sname">${c.name}</span></th>`).join('');
+  const rows = scores.map((x, i) => {
+    const p = s.players[x.playerId];
+    const cells = cols.map((c) => {
+      const v = x[c.key];
+      const titled = TITLES.some((t) => t.key === c.key) && scores.length > 1 && v === best(c.key) && (c.key === 'beating' ? v < 0 : v > 0);
+      return `<td data-col="${c.key}" class="${c.key === 'total' ? 'total' : ''}${titled ? (c.key === 'beating' ? ' worst' : ' lead') : ''}${v < 0 ? ' neg' : ''}" ${tip(cellHelp(c.key, c.name, scoreIcon(c.key, 18), p.name, v, lines[p.id][c.key]))}>${v < 0 ? `−${-v}` : v}</td>`;
+    }).join('');
+    return `<tr data-score-row="${p.id}"${i === 0 ? ' class="won"' : ''}><th scope="row"><span class="swho">${heroPortrait(p.hero, heroColor(p.hero, p.id), 30)}<span class="sname">${esc(p.name)}</span></span></th>${cells}</tr>`;
+  }).join('');
   const winner = s.players[scores[0].playerId];
+  const ahead = scores.length > 1 ? scores[0].total - scores[1].total : 0;
+  const sub = `${scores[0].total} points${ahead > 0 ? `, ${ahead} ahead of ${esc(s.players[scores[1].playerId].name)}` : ''}`;
   // Seen from a screen whose own heroes all lost, the end shows the defeat backdrop instead of the victory one (Sam, 2026-12-04).
   const mine = s.players.filter((p) => control(p.id) === 'local');
   const lost = mine.length > 0 && !mine.some((p) => p.id === winner.id);
-  app().innerHTML = `<div class="setup wide victory${lost ? ' defeat' : ''}">${heroStanding(winner.hero, heroColor(winner.hero, winner.id), 150)}<h1>${esc(winner.name)} wins</h1><table><tr><th>Hero</th><th>Fame</th><th>Knowledge</th><th>Loot</th><th>Leader</th><th>Conqueror</th><th>Adventurer</th><th>Beating</th><th>${placeIcon("city", 16)}Cities</th><th>Titles</th><th>Total</th></tr>${rows}</table><p><button class="primary" id="again">New game</button> <button class="scorebtn" data-guide-open title="What every column counts">${scoreMark()}What the score counts</button></p></div>`;
+  // The winner stands in the regular hero frame until the victory frame (G122) is painted.
+  app().innerHTML = `<div class="setup wide victory${lost ? ' defeat' : ''}" data-victory><span class="standing vport">${heroPortrait(winner.hero, heroColor(winner.hero, winner.id), 104)}</span><h1>${esc(winner.name)} wins</h1><p class="vsub">${sub}</p><table class="scoretable"><thead><tr><th class="shero">Hero</th>${head}</tr></thead><tbody>${rows}</tbody></table><p class="vbtns"><button class="primary" id="again">New game</button> <button class="scorebtn" data-guide-open>${scoreMark()}What the score counts</button></p></div>`;
+  fitVictory();
   if (!online) forget(SAVE);
   if (celebrated !== s) { celebrated = s; celebrate(); }
   document.getElementById('again')!.onclick = () => { if (online) return leaveOnline(online.isCreator()); game = null; render(); };

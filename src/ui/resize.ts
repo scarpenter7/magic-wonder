@@ -43,6 +43,24 @@ export const grips = (): string =>
   '<div class="grip grip-v" data-grip="side" role="separator" aria-orientation="vertical" aria-label="Resize the side column" title="Drag to resize the side column; double-click to reset" tabindex="0"></div>'
   + '<div class="grip grip-h" data-grip="hand" role="separator" aria-orientation="horizontal" aria-label="Resize the hand" title="Drag to make the hand and its cards larger or smaller; double-click to reset" tabindex="0"></div>';
 
+/**
+ * The end-of-game box at a size the window holds whole (G121): it is laid out at the text size, measured, and scaled
+ * down by as much as it is too wide or too tall, so that the page never needs a scroll bar, whatever the text size and
+ * however many heroes are in the table.
+ */
+export function fitVictory(): void {
+  if (typeof document === 'undefined') return;
+  const box = document.querySelector<HTMLElement>('.setup.victory');
+  if (!box) return;
+  box.style.setProperty('--vfit', '1');
+  const r = box.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  const fit = Math.min(1, (window.innerWidth - 2 * VICTORY_EDGE) / r.width, (window.innerHeight - 2 * VICTORY_EDGE) / r.height);
+  box.style.setProperty('--vfit', String(Math.max(0.3, Math.floor(fit * 1000) / 1000)));
+}
+/** The room left between the end-of-game box and the window's edge, in pixels. */
+export const VICTORY_EDGE = 14;
+
 /** Put the sizes on the page, keeping them within their limits for the window as it is now. */
 export function applySizes(): void {
   if (typeof document === 'undefined') return;
@@ -51,6 +69,7 @@ export function applySizes(): void {
   sizes.hand = Math.min(HAND_MAX, Math.max(1, sizes.hand));
   document.body.style.setProperty('--hand-scale', String(sizes.hand));
   fitHand();
+  fitVictory();
 }
 
 /**

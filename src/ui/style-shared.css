@@ -1004,3 +1004,39 @@ button.selfwound::before { content: ''; display: inline-block; width: .62em; hei
 .citytable .fame svg { vertical-align: -2px; margin-right: 3px; }
 .citytable .fame b { font-size: 14px; }
 .citynote { display: block; margin: 0 2px 4px; line-height: 1.35; }
+
+/* The end of the game (G121). The box is fixed in the window and sized to it (--vfit, resize.ts), so the page never
+   scrolls: in the middle of the window, or at its foot under the victory painting. Its three parts are a grid: the
+   winner in the hero frame beside the title, the score, the buttons. */
+.setup.victory { position: fixed; inset: 0; margin: auto; width: max-content; height: max-content; max-width: none; zoom: calc(var(--ts) * var(--vfit, 1)); padding: 16px 22px 14px;
+  display: grid; grid-template-columns: 1fr auto auto 1fr; align-items: center; column-gap: 18px; text-align: left; }
+.setup.victory > .vport { grid-column: 2; grid-row: 1 / span 2; display: block; line-height: 0; filter: drop-shadow(0 6px 14px #000a); }
+.setup.victory > h1 { grid-column: 3; align-self: end; margin: 0; white-space: nowrap; }
+.setup.victory > .vsub { grid-column: 3; align-self: start; margin: 4px 0 0; color: var(--muted, #cdbb96); font-size: 15px; white-space: nowrap; }
+.setup.victory > .scoretable, .setup.victory > .vbtns { grid-column: 1 / -1; }
+.setup.victory > .vbtns { margin: 12px 0 0; text-align: center; }
+.scoretable { width: auto; margin: 12px auto 0; border-collapse: collapse; }
+.scoretable th, .scoretable td { padding: 6px 9px; white-space: nowrap; text-align: center; font-variant-numeric: tabular-nums; cursor: help; }
+.scoretable td { font-size: 15px; }
+.scoretable thead th { vertical-align: bottom; padding-bottom: 5px; }
+.scoretable thead th .sico { display: block; height: 22px; line-height: 0; margin-bottom: 3px; } .scoretable thead th .sico svg { vertical-align: top; }
+.scoretable thead th.shero { text-align: left; cursor: default; }
+.scoretable tbody th { text-align: left; cursor: default; font-weight: 600; font-size: 14px; letter-spacing: 0; text-transform: none; color: inherit; padding: 3px 12px 3px 6px; }
+.scoretable .swho { display: flex; align-items: center; gap: 8px; } .scoretable .swho .sname { max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
+.scoretable tr.won > * { background: #e9c25a1c; } .scoretable tr.won .swho .sname { color: #ffe9a8; }
+.scoretable td.lead { color: #ffd76a; font-weight: 700; } .scoretable td.neg, .scoretable td.worst { color: #ff9a8f; } .scoretable td.worst { font-weight: 700; }
+.scoretable td.total { font-size: 17px; font-weight: 700; color: #fff; border-left: 1px solid #ffffff22; } .scoretable thead th[data-col="total"] { border-left: 1px solid #ffffff22; }
+.scoretable td:hover, .scoretable thead th[data-col]:hover { background: #ffffff14; }
+.scorehelp { min-width: 230px; } .scorehelp h4 { margin: 0 0 5px; font-size: 15px; display: flex; align-items: center; gap: 6px; } .scorehelp h4 small { margin-left: auto; font-weight: 400; opacity: .75; }
+.scorehelp p { margin: 5px 0 0; font-size: 13px; line-height: 1.35; }
+.scorelines { width: 100%; margin: 7px 0 2px; border-collapse: collapse; } .scorelines td { padding: 3px 0; font-size: 13px; text-align: left; border-bottom: 1px solid #ffffff1c; white-space: normal; }
+.scorelines td:last-child { text-align: right; padding-left: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 700; vertical-align: bottom; }
+.scorelines tr.sum td { border-bottom: 0; border-top: 1px solid #ffffff55; font-weight: 700; }
+/* Under the victory painting the end screen is set like the title screen: Cinzel for the title and the headings,
+   Alegreya Sans for names and numbers. */
+body.screens .setup.victory { font-family: 'MW Alegreya Sans', system-ui, sans-serif; font-variant-numeric: lining-nums; font-feature-settings: 'lnum' 1; }
+body.screens .setup.victory > h1 { font: 700 38px/1.05 'MW Cinzel', Georgia, serif; color: #fbf1dc; text-shadow: 0 2px 10px #000a; }
+body.screens .setup.victory > .vsub { font-size: 17px; }
+body.screens .scoretable thead th { font-family: 'MW Cinzel', Georgia, serif; }
+body.screens .scoretable td { font-size: 17px; } body.screens .scoretable td.total { font-size: 19px; } body.screens .scoretable tbody th { font-size: 16px; }
+body.screens .setup.victory button { font-family: inherit; }
