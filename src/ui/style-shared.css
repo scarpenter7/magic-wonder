@@ -609,7 +609,8 @@ body .face .sidemenu .kw, body.cardtex .face .sidemenu .kw, .sidemenu .kw { colo
 /* ---------------------------------------------------------------- G66: spent Units and command tokens as Shields */
 .face.ucard.shielded .pic { filter: grayscale(.6) brightness(.8); }
 .face.ucard.shielded.hurt .pic { filter: grayscale(.8) brightness(.65); }
-.face.ucard .unitmarks { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); width: 86%; display: flex; justify-content: center; align-items: center; gap: 4%; pointer-events: none; z-index: 4; }
+/* (Sam, 2026-12-06: the shield laid on a spent Unit lies over the card's resistance marks and Armor, not under them.) */
+.face.ucard .unitmarks { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); width: 86%; display: flex; justify-content: center; align-items: center; gap: 4%; pointer-events: none; z-index: 7; }
 .face.ucard .spentshield { width: 54%; aspect-ratio: 1; display: grid; place-items: center; }
 .face.ucard .unitmarks:has(.woundmark) .spentshield { width: 46%; }
 .face.ucard .woundmark { display: flex; gap: 2px; filter: drop-shadow(0 2px 4px #000d) drop-shadow(0 0 6px #b0101099); }

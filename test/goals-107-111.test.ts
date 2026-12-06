@@ -57,6 +57,9 @@ describe('G107-G111', () => {
     // The Armor shield stands above the Unit's name and the resistances line up beside it, just above the name.
     expect(css).toContain('.face.ucard .ustats { position: absolute; right: 4px; bottom: 18px; display: flex; flex-direction: row;');
     expect(css).toContain('.face.ucard .resrow { display: flex; flex-direction: row;');
+    // The shield laid on a spent Unit lies over those marks (Sam, 2026-12-06).
+    const z = (rule: string) => Number(new RegExp(`${rule.replace(/[.]/g, '\\.')} \\{[^}]*z-index: (\\d+)`).exec(css)![1]);
+    expect(z('.face.ucard .unitmarks')).toBeGreaterThan(z('.face.ucard .ustatline'));
     expect(css).toMatch(/\.tabcards \{ overflow: hidden; \}/);
     expect(css).toContain('* var(--tab-fit, 1)); }');
     expect(readFileSync('src/ui/resize.ts', 'utf8')).toContain("row.style.setProperty('--tab-fit', (1 / over).toFixed(3));");
