@@ -1,4 +1,5 @@
-import { TACTICS, type Action, type GameState, type Player } from '../engine';
+import { TACTICS, UNIT, type Action, type GameState, type Player } from '../engine';
+import { unitAbilityNote } from './choices';
 
 /** A tactic's button says what the tactic says. */
 const tactic = (s: GameState, name: string): Help | null => {
@@ -86,8 +87,13 @@ export function actionHelp(a: Action | { type: 'undo' }, s: GameState, p: Player
       return { title: 'Burn the monastery', lines: ['Fight a violet enemy here. Beaten, the monastery is burned and you gain an Artifact.', 'Costs 3 Reputation, and nobody can recruit or buy here again.', 'Starts a fight: your action for this turn.'] };
     case 'endPhase':
       return s.combat ? { title: 'End this phase', lines: [({ ranged: 'Ends the Ranged and Siege phase: next, enemies still standing attack and you block.', block: 'Ends the Block phase: attacks not blocked hit you or your Units.', damage: 'Ends the Damage phase: next, you attack the enemies still standing.', attack: 'Ends the fight. Enemies still standing stay where they are.' } as Record<string, string>)[s.combat.phase] ?? 'Goes on to the next phase of the fight.', 'Attack or Block not spent is lost.'] } : null;
-    case 'useUnit':
-      return { title: 'Use a Unit', lines: ['Uses one of this Unit\'s abilities. The Unit is then spent until the next Round.', 'Wounded Units cannot act.'] };
+    case 'useUnit': {
+      // G116: the Unit's whole ability text, each with what it costs, then the general rule.
+      const u = p.units[a.unit];
+      const def = u ? UNIT[u.id] : undefined;
+      const all = def ? def.abilities.map((text, i) => { const note = unitAbilityNote(s, u.id, i); return note && !/pay|Wounded/i.test(text) ? `${text} (${note})` : text; }) : [];
+      return { title: def ? def.name : 'Use a Unit', lines: [...all.map((x) => `• ${x}`), 'Using one ability spends the Unit until the next Round. Wounded Units cannot act.'] };
+    }
     case 'useSkill':
       return { title: 'Use a Skill', lines: ['Uses this Skill. Most Skills can be used once a turn or once a Round, and are turned over until then.'] };
     case 'rethink': return tactic(s, 'Rethink');
@@ -106,7 +112,7 @@ export function actionHelp(a: Action | { type: 'undo' }, s: GameState, p: Player
     case 'wings':
       return { title: 'Wings of Night', lines: ['Stop one more enemy from attacking, for 1 Move more than the last one.'] };
     case 'healUnit':
-      return { title: 'Heal a Unit', lines: ['Spend Healing on this Unit: one point heals one of its Wounds.'] };
+      return { title: 'Heal a Unit', lines: ['Spend Healing on this Unit: healing one of its Wounds costs Healing equal to the Unit\'s level.'] };
     case 'harvest':
       return { title: 'Harvest', lines: ['Discard this card for a crystal of the mine\'s colour.'] };
     case 'undo':

@@ -108,7 +108,7 @@ describe('G84, UI part: painted Attack and Armor badges on tokens', () => {
     const { enemyToken } = await import('../src/ui/art');
     const fire = enemyToken('fire-mages', 14);
     expect(fire).toContain('class="tokatk"');
-    expect(fire).toContain('#a-x-midjourney-icon-fire');
+    expect(fire).toContain('#a-x-midjourney-badge-attack-fire'); // G114: the painted Fire ring, its number in the centre
     expect(fire).toContain('#a-x-midjourney-icon-armor'); // Armor is the heater shield; Block keeps the round one (Sam, 2026-12-04)
     expect(enemyToken('orc-summoners', 14)).toContain('#a-x-midjourney-icon-summon');
     // A summoner's attack is the monster it calls: "?" (Sam, 2026-12-04).

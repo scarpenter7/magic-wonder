@@ -19,13 +19,15 @@ const SIDE_MIN = 340;
 const MAP_MIN_W = 460;
 const MAP_MIN_H = 300;
 const HAND_MAX_SHARE = 0.5;
+/** The cards never grow past this many times their usual size, whatever was kept or dragged (Sam, 2026-12-05). */
+const HAND_MAX = 2.5;
 
 interface Sizes { side: number; hand: number }
 const sizes: Sizes = { side: SIDE_DEFAULT, hand: 1 };
 try {
   const kept = JSON.parse(localStorage.getItem(KEEP) ?? 'null');
   if (kept && typeof kept.side === 'number') sizes.side = kept.side;
-  if (kept && typeof kept.hand === 'number') sizes.hand = kept.hand;
+  if (kept && typeof kept.hand === 'number' && Number.isFinite(kept.hand)) sizes.hand = Math.min(HAND_MAX, Math.max(1, kept.hand));
 } catch { /* nothing kept */ }
 const save = (): void => { try { localStorage.setItem(KEEP, JSON.stringify(sizes)); } catch { /* not kept */ } };
 
@@ -45,6 +47,7 @@ export function applySizes(): void {
   if (typeof document === 'undefined') return;
   sizes.side = Math.round(Math.min(sideMax(), Math.max(SIDE_MIN, sizes.side)));
   document.body.style.setProperty('--side-w', `${Math.round(sizes.side * textScale())}px`);
+  sizes.hand = Math.min(HAND_MAX, Math.max(1, sizes.hand));
   document.body.style.setProperty('--hand-scale', String(sizes.hand));
   fitHand();
 }
@@ -58,7 +61,29 @@ const overBy = (tray: HTMLElement, map: HTMLElement): number => {
   return Math.max(t.height - window.innerHeight * HAND_MAX_SHARE, MAP_MIN_H - (t.top - 8 - m.top));
 };
 /** The largest the cards may be: the hand within half the screen, and the map no shorter than its least. */
+/** G109: the hand panel's Skills or Units shrink evenly together when they do not all fit across it, never scrolling. */
+function fitTabs(): void {
+  const row = document.querySelector<HTMLElement>('.tray .tabcards');
+  if (!row) return;
+  row.style.setProperty('--tab-fit', '1');
+  const over = row.scrollWidth / Math.max(1, row.clientWidth);
+  if (over > 1.001) row.style.setProperty('--tab-fit', (1 / over).toFixed(3));
+}
+
+/** G110: in each hero's grid of chips the last chip stretches over the columns left empty, so none stands alone. */
+function fitChips(): void {
+  for (const grid of document.querySelectorAll<HTMLElement>('.player:not(.pclosed) .pchips')) {
+    const chips = [...grid.querySelectorAll<HTMLElement>(':scope > .bar > *')];
+    for (const c of chips) c.style.gridColumn = '';
+    const cols = getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length;
+    const left = cols > 1 ? chips.length % cols : 0;
+    if (left && chips.length) chips[chips.length - 1].style.gridColumn = `span ${cols - left + 1}`;
+  }
+}
+
 function fitHand(): void {
+  fitTabs();
+  fitChips();
   // The panel keeps one height whichever it shows (G87): the Skills and Units take the height the hand has.
   const cards = document.querySelector<HTMLElement>('.tray .hand');
   if (cards?.offsetHeight) document.body.style.setProperty('--hand-h', `${cards.offsetHeight}px`);
@@ -99,7 +124,7 @@ if (typeof document !== 'undefined') {
     if (!grip) return;
     e.preventDefault();
     const hand = document.querySelector<HTMLElement>('.tray .hand, .tray .tabcards');
-    drag = { kind: grip.dataset.grip!, x: e.clientX, y: e.clientY, side: sizes.side, hand: sizes.hand, per: hand ? hand.getBoundingClientRect().height / sizes.hand : 200, moved: false };
+    drag = { kind: grip.dataset.grip!, x: e.clientX, y: e.clientY, side: sizes.side, hand: sizes.hand, per: Math.max(120, hand ? hand.getBoundingClientRect().height / sizes.hand : 200), moved: false };
     grip.setPointerCapture?.(e.pointerId);
     document.body.classList.add('resizing', `resizing-${drag.kind}`);
   });

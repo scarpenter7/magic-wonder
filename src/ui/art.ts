@@ -203,6 +203,29 @@ export const GLOW_COLOR: Record<EnemyGroup, string> = {
 /** A token's glow: a thin dark edge that keeps it clear on any ground, then a soft light of its group's colour. */
 const tokenGlow = (c: string): string => `style="filter: drop-shadow(0 0 .35px #000) drop-shadow(0 0 .35px #000) drop-shadow(0 0 1.1px ${c}) drop-shadow(0 0 2.2px ${c}) drop-shadow(0 0 3.4px ${c})"`;
 
+/**
+ * G113: a ruins token of radius r centred on (0,0), as it lies on its space. Face down (null): the yellow ruins
+ * token's back. An altar: a round token ringed and lit in the colour of the mana it asks for, the altar on it.
+ * Painted where the set has the pictures (ruin-back, and ruin-altar-<colour> inside ruin-ring), drawn otherwise.
+ * A guarded ruin has no token of its own here: its guards' face-down tokens are laid instead (enemyToken).
+ */
+export function ruinToken(altar: string | null, r: number): string {
+  if (!altar) {
+    const back = extraOf('ruin-back');
+    if (back) return `<g transform="scale(${r / 10})" filter="url(#soft)">${fitted(back, 0, 0, 20)}</g>`;
+    return `<g transform="scale(${r / 10})" filter="url(#soft)"><circle r="10" fill="#f1d36a" stroke="#6b5417" stroke-width="1"/><circle r="7.4" fill="none" stroke="#a8842a" stroke-width=".8"/><text y="3.4" style="font:800 10px system-ui;fill:#4a3a10">?</text></g>`;
+  }
+  const c = manaColor(altar);
+  const pic = extraOf(`ruin-altar-${altar}`);
+  // The altar stone, drawn: a slab on a waisted block, the mana's colour burning on top.
+  const drawn = `<path d="M-5.6-2.6h11.2v2.2h-11.2Z" fill="#cfc6b4" stroke="#2a2118" stroke-width=".6"/><path d="M-4.2-.4h8.4l-1.3 3.2 1.9 2.6h-9.6l1.9-2.6Z" fill="#9c9484" stroke="#2a2118" stroke-width=".6"/><path d="M0-7.4c1.6 1.6 2.2 2.6 2.2 3.5a2.2 2.2 0 0 1-4.4 0c0-.9.6-1.9 2.2-3.5Z" fill="${c}" stroke="#2a2118" stroke-width=".5"/>`;
+  // Sam (2026-12-05): the painted altar stands inside his steel ring (ruin-ring), on the ring's own dark centre; the
+  // altar pictures are used as they are. The token glows in the altar's colour, as face-up tokens glow in theirs.
+  const ring = pic ? extraOf('ruin-ring') : null;
+  if (ring) return `<g transform="scale(${r / 10})"><g class="tokglow" data-altar="${altar}" ${tokenGlow(c)}>${fitted(ring, 0, 0, 20)}</g>${fitted(pic!, 0, .2, 12.4)}</g>`;
+  return `<g transform="scale(${r / 10})"><g class="tokglow" data-altar="${altar}" ${tokenGlow(c)}><circle r="10" fill="url(#g-tokbg)"/><circle r="9.2" fill="none" stroke="${c}" stroke-width="1.6"/></g><g filter="url(#soft)">${pic ? fitted(pic, 0, .3, 14.5) : drawn}</g></g>`;
+}
+
 const ATTACK_COLOR = { physical: ['#efe8d6', '#221c14'], fire: ['#d9432f', '#fff'], ice: ['#3b86d4', '#fff'], coldFire: ['#8a54c8', '#fff'] } as const;
 
 /**
@@ -249,8 +272,12 @@ function paintedBadges(def: (typeof ENEMY)[string]): string | null {
   const icon = !def.attack ? extraOf('icon-summon') : el === 'physical' ? extraOf('icon-fist') ?? extraOf('icon-attack') : extraOf(`icon-${el === 'coldFire' ? 'coldfire' : el}`);
   if (!shield || !icon) return null;
   const num = (x: number, y: number, v: string | number, size = 5.2) => `<text x="${x}" y="${y}" style="font:800 ${size}px system-ui;fill:#fff;stroke:#140d06;stroke-width:1.15px;paint-order:stroke;stroke-linejoin:round">${v}</text>`;
-  // The icon on a small dark medallion so it reads on any painting, its number just beside it.
-  const atk = `<g class="tokatk"><circle cx="-7.3" cy="4.9" r="3.35" fill="#1b1410" stroke="#d8b35a" stroke-width=".45"/>${fitted(icon, -7.3, 4.9, 5.4)}${num(-3.1, 9.5, def.attack ? def.attack.value : '?', 5)}</g>`;
+  // G114: an elemental Attack is Illustration's painted ring of its element (G84), its number in the dark centre.
+  const ring = def.attack && el !== 'physical' ? extraOf(`badge-attack-${el === 'coldFire' ? 'coldfire' : el}`) : null;
+  // Otherwise the icon on a small dark medallion so it reads on any painting, its number just beside it.
+  const atk = ring
+    ? `<g class="tokatk" data-element="${el}">${fitted(ring, -6.6, 5.6, 9.4)}${num(-6.6, 7.55, def.attack!.value, 5.4)}</g>`
+    : `<g class="tokatk"><circle cx="-7.3" cy="4.9" r="3.35" fill="#1b1410" stroke="#d8b35a" stroke-width=".45"/>${fitted(icon, -7.3, 4.9, 5.4)}${num(-3.1, 9.5, def.attack ? def.attack.value : '?', 5)}</g>`;
   const arm = `<g class="tokarm">${fitted(shield, 6.4, 6.2, 8.6)}${num(6.4, 8.1, def.armor)}</g>`;
   return `<g style="filter: drop-shadow(0 0 .5px #000) drop-shadow(0 .4px .6px #000c)">${atk}${arm}</g>`;
 }
@@ -276,6 +303,26 @@ export const iconSvg = (name: string, size: number, color = 'currentColor'): str
   // Armor has no drawn symbol of its own: without the painted heater shield it falls back to Block's.
   return `<svg class="art" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${color}"><use href="#i-${name === 'armor' ? 'block' : name}"/></svg>`;
 };
+
+/** Drawn element marks for sets without painted ones (G114): a flame, a snowflake, and the two halved. */
+const ELEMENT_DRAWN: Record<string, string> = {
+  fire: '<path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-4-1-6 1-9Z" fill="#e2542f" stroke="#7a1d0c" stroke-width="1.2"/><path d="M12 13c1 2 3 3 3 5a3 3 0 0 1-6 0c0-1.5 1-2 1.5-3 .5 1 1 1.3 1.5 1.3Z" fill="#ffc451"/>',
+  ice: '<g stroke="#5fb2ee" stroke-width="2.2" stroke-linecap="round"><path d="M12 2v20M3.4 7l17.2 10M3.4 17 20.6 7"/><path d="M9 4l3 3 3-3M9 20l3-3 3 3" fill="none" stroke-width="1.6"/></g>',
+};
+ELEMENT_DRAWN.coldfire = `<clipPath id="cfl"><rect width="12" height="24"/></clipPath><clipPath id="cfr"><rect x="12" width="12" height="24"/></clipPath><g clip-path="url(#cfl)">${ELEMENT_DRAWN.fire}</g><g clip-path="url(#cfr)">${ELEMENT_DRAWN.ice}</g>`;
+
+/**
+ * The icon for an enemy's Attack (G114): the fist (the set's Attack icon) only for physical; for Fire, Ice and Cold
+ * Fire the element's own icon, painted where the set has it, drawn otherwise; the summoning circle for a summoner.
+ */
+export function attackIcon(element: string | null | undefined, size: number): string {
+  if (!element) return extraOf('icon-summon') ? pictureSvg(extraOf('icon-summon')!, size, size, 'picon') : iconSvg('special', size);
+  if (element === 'physical') return iconSvg('attack', size);
+  const name = element === 'coldFire' ? 'coldfire' : element;
+  const painted = extraOf(`icon-${name}`);
+  if (painted) return pictureSvg(painted, size, size, 'picon');
+  return `<svg class="art" width="${size}" height="${size}" viewBox="0 0 24 24">${ELEMENT_DRAWN[name] ?? ''}</svg>`;
+}
 
 /** A mana crystal or a Source die face. */
 export const crystalSvg = (color: string, size = 16): string => {

@@ -1,6 +1,6 @@
 import type { Effect } from '../engine/types';
 import { CARDS, ENEMY, SKILL, UNIT, UNITS, UNIT_ABILITIES, type PlayerUnit } from '../engine';
-import { crystalSvg, effectIcon, enemyToken, iconSvg, inlineSvg, shieldMark } from './art';
+import { attackIcon, crystalSvg, effectIcon, enemyToken, iconSvg, inlineSvg, shieldMark } from './art';
 import { cardArt, unitArt } from './cardart';
 import { bandSvg, extraOf, pictureSvg, skillPicture, wholeOf, wholeSvg } from './painted';
 import { GLOSSARY, GROUP_INFO, kw } from './glossary';
@@ -176,11 +176,11 @@ export function enemyCard(id: string, live?: { armor: number; attack: { value: n
   const own = live ? live.abilities : def.abilities;
   const abilities = site && SITE_WORD[site] && !own.includes('walls') ? [...own, 'walls'] : own;
   const resists = live ? live.resists : def.resistances;
-  const stat = (icon: string, label: string, value: string) => `<span class="stat">${iconSvg(icon, 15)}<b>${value}</b> ${label}</span>`;
+  const stat = (icon: string, label: string, value: string, pic = iconSvg(icon, 15)) => `<span class="stat">${pic}<b>${value}</b> ${label}</span>`;
   // A set with the enemy's whole picture shows it across the head of the panel, and the token is not needed.
   const whole = wholeOf(id);
   return `<div class="ecard">${whole ? wholeSvg(whole, 'enemyscene') : ''}<div class="ehead">${whole ? '' : `<svg class="art tokpic" width="54" height="54" viewBox="-11 -11 22 22">${enemyToken(id, 10, true, true)}</svg>`}<div><b class="ttitle">${esc(def.name)}</b><div class="tsub">${kw(GROUP_INFO[def.group])}</div></div></div>
-    <div class="stats">${stat('attack', 'Attack', attack ? `${ELEMENT_NAME[attack.element]}${attack.value}` : 'Summons')}${stat('armor', 'Armor', String(live ? live.armor : def.armor))}${stat('fame', 'Fame', String(def.fame))}</div>
+    <div class="stats">${stat('attack', 'Attack', attack ? `${ELEMENT_NAME[attack.element]}${attack.value}` : 'Summons', attackIcon(attack?.element ?? null, 15))}${stat('armor', 'Armor', String(live ? live.armor : def.armor))}${stat('fame', 'Fame', String(def.fame))}</div>
     ${artSet() ? traitRow({ attack: attack?.element ?? null, abilities, resists, site }) : `${abilities.length ? `<div class="tline">Abilities: ${abilities.map((a) => (a === 'walls' ? kw(`Fortified by the ${SITE_WORD[site ?? ''] ?? 'site'}`) : kw(cap(a)))).join(', ')}</div>` : ''}
     ${resists.length ? `<div class="tline">${kw('Resists')}: ${resists.map((r) => esc(cap(r === 'physical' ? 'physical' : r))).join(', ')}</div>` : ''}`}</div>`;
 }

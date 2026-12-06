@@ -6,7 +6,6 @@
   ],
   "notes": {},
   "retired": {
-    "ruin-enemies": "G40 took ruins tokens off the map",
-    "ruin-altar-*": "G40 took ruins tokens off the map"
+    "ruin-enemies": "G40 took ruins tokens off the map; G113 shows the guards' own tokens instead"
   }
 }

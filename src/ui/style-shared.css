@@ -191,7 +191,7 @@ button.skillpick .portrait { flex: none; margin-top: 2px; }
 .rewardpick { position: relative; cursor: pointer; border-radius: 9px; transition: transform .1s; }
 .rewardpick:hover { transform: translateY(-3px); }
 .rewardpick:hover .face { box-shadow: 0 0 0 2px var(--accent), 0 6px 14px #000c; }
-.rewardpick .face { width: 112px; }
+.rewardpick .face { zoom: .8; }
 .rewardpick > .lock { position: absolute; top: 4px; right: 4px; }
 
 /* ---------------------------------------------------------------- how to win: the guide and the score so far */
@@ -273,8 +273,8 @@ body.still .rewardpop, body.still .rewardpanel { animation: none; }
 .rewardpop .skillpick small { font-size: 12.5px; }
 .rewardpop .skillface svg.skillart { width: 120px; height: 120px; }
 .rewardpop .rewardcards { gap: 16px; justify-content: center; }
-.rewardpop .rewardpick .face { width: 190px; font-size: 1.35em; }
-.rewardpop .rewardpick .face.ucard, .rewardpop .rewardpick .ucard { width: 190px; }
+/* G107: a card to pick keeps a card's proportions: it is the card itself, scaled up whole, never widened and squashed. */
+.rewardpop .rewardpick .face, .rewardpop .rewardpick .face.ucard, .rewardpop .rewardpick .ucard { zoom: 1.36; }
 .rewardpop .crumbs { font-size: 14px; }
 /* While it is put away, the turn box says why the game waits, and a button in the corner brings it back. */
 .rewardnote { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
@@ -286,7 +286,7 @@ body.rewardopen .coach { position: fixed; z-index: 43; left: 50%; top: 10px; tra
 @media (max-width: 700px) {
   .rewardpop { padding: 0; }
   .rewardpanel { border-radius: 0; height: 100%; }
-  .rewardpop .rewardpick .face { width: 140px; }
+  .rewardpop .rewardpick .face, .rewardpop .rewardpick .ucard { zoom: 1; }
 }
 
 /* ---- G10: the map, the hand and the side column can be resized by dragging the borders between them (resize.ts) */
@@ -869,3 +869,71 @@ body[data-theme="midjourney"] polygon.hex.sel { stroke: #fff2c4; stroke-width: 1
 body.screens .mapwrap > .combatscreen { background: linear-gradient(#150f0add, #110c08e6), var(--screen-combat) center / cover no-repeat, #150f0a; }
 body.screens .combatscreen .cenemy { background: #0f0a07b3; }
 body.screens .combatscreen .cscontrols > .box { background: #140e09cc; }
+/* G108: the level-up's Skills in two sections: drawn for the hero, and the common offer. */
+.rewardpop .lvlup.skillsections { display: flex; flex-direction: column; }
+.skillsec { border-top: 1px solid #ffffff22; padding-top: 8px; }
+.skillsec h3 { margin: 0 0 2px; font-size: 16px; }
+.skillsec > p { margin: 0 0 8px; font-size: 13px; }
+.skillsec .skillgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 460px)); gap: 10px; }
+
+/* G109: Skills in the hand panel are tiles of one fixed size, as cards are: a picture band, the name, and the text cut
+   with an ellipsis where it runs long (the whole Skill shows on pointing). The row never scrolls: when the tiles do not
+   all fit, they shrink evenly together. */
+.tabcards { overflow: hidden; }
+.tray .hand, .tray .tabcards { --tab-fit: 1; }
+.tray .tabcards { zoom: calc(var(--hand-scale, 1) * var(--ts) * var(--hand-fit, 1) * var(--tab-fit, 1)); }
+.tabcards.skills .skilltile { width: 150px; height: var(--fh-card); box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; }
+.tabcards.skills .skilltile .skillscene { flex: none; }
+.tabcards.skills .skilltile .tline { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
+.tabcards.skills .skilltile .tline ~ .tline { display: none; }
+.tabcards.skills .skilltile .ttitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tabcards.skills .skilltile .whynot { margin-top: auto; }
+
+/* G110: each hero in the Heroes panel fills the panel's width: the header line (fold, order, name, who plays, tactic,
+   Replay), then the portrait beside one even grid of chips of one height, crystals among them, no chip alone on a
+   line and no wide empty strip. The grid reflows as the panel is resized. */
+.player .phead { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 8px; align-items: start; }
+.player .phead > .pname { min-width: 0; }
+.player .pchips { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 4px; margin-top: 5px; }
+.player .pchips > .bar { display: contents; }
+.player .pchips .chip, .player .pchips button.chip { display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 24px; margin: 0; box-sizing: border-box; min-width: 0; white-space: nowrap; overflow: hidden; }
+.player.pclosed .pchips { display: flex; flex-wrap: wrap; }
+.player.pclosed .pchips > .bar { display: flex; }
+
+/* Mana that cannot be used now by day/night rules (gold at night or underground, black by day) is crossed out in red,
+   on the Source dice and on the hero's own mana; the reason shows on hover. */
+.manaoff { position: relative; display: inline-flex; }
+.manaoff::after { content: ''; position: absolute; inset: -1px; pointer-events: none; filter: drop-shadow(0 0 1.5px #000) drop-shadow(0 0 1px #000);
+  background:
+    linear-gradient(45deg, transparent calc(50% - 1.6px), #e5262b calc(50% - 1.6px), #e5262b calc(50% + 1.6px), transparent calc(50% + 1.6px)),
+    linear-gradient(-45deg, transparent calc(50% - 1.6px), #e5262b calc(50% - 1.6px), #e5262b calc(50% + 1.6px), transparent calc(50% + 1.6px)); }
+[data-off] > .manaoff > svg, .mana.off > .manaoff > svg { opacity: .7; }
+
+/* Units that cannot be used where the fight is (a dungeon, a tomb, a burning monastery) carry the place's mark. */
+.unitslot { position: relative; }
+.unitslot.barred > .card, .unitslot.barred > .ucard { filter: grayscale(.55) brightness(.72); }
+.unitslot > .unitbar { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 3; display: grid; place-items: center; width: 62px; height: 62px; border-radius: 50%;
+  background: radial-gradient(#140d07ee 55%, #140d0700 72%); filter: drop-shadow(0 2px 4px #000); }
+.unitslot > .unitbar svg { width: 44px; height: 44px; }
+
+/* An empty hand keeps a hand's height (Sam, 2026-12-05): the panel does not collapse, and dragging its border or
+   fitting it to the screen measures a card's height, not a line of text. Its words stay at reading size. */
+.tray .hand { min-height: calc(var(--fh-card) + 20px); box-sizing: border-box; }
+.tray .hand > .dim:only-child { zoom: calc(1 / (var(--hand-scale, 1) * var(--hand-fit, 1))); align-self: center; padding-left: 8px; }
+
+/* Healing a wounded Unit (Sam, 2026-12-05): its cost shows on the Unit, as a button when it can be paid. */
+.unitslot > .healtag { position: absolute; left: 4px; right: 4px; bottom: 8px; z-index: 5; text-align: center; line-height: 1.25; padding: 3px 10px; border-radius: 10px; font: 700 12px system-ui; color: #fff; background: #7d1f1f; border: 1px solid #e8b9a8; box-shadow: 0 2px 6px #000a; }
+.unitslot > button.healtag { cursor: pointer; background: #2f7d3a; border-color: #cfe9b8; }
+.unitslot > button.healtag:hover { background: #3a9947; }
+
+/* G115: scrolling inside the combat screen stays inside it. */
+.mapwrap > .combatscreen, .mapwrap > .combatscreen * { overscroll-behavior: contain; }
+
+/* G116: a Unit ability that wounds its own Unit is marked plainly on its button: a drop of blood before the words. */
+button.selfwound { border-color: #c4553f; }
+button.selfwound::before { content: ''; display: inline-block; width: .62em; height: .62em; margin-right: .4em; vertical-align: -.02em; background: #d8402f; border: 1px solid #fff9; border-radius: 0 60% 60% 60%; transform: rotate(45deg); }
+
+/* G113: the help of a ruins token on the map carries the Ruins rewards box of the info panel. */
+.ruintip { max-width: 330px; }
+.ruintip .ruinsafe { margin: 2px 0 5px; font-size: .92em; line-height: 1.35; opacity: .9; }
+.ruintip .ruinbox { padding: 6px 8px; border-radius: 8px; border: 1px solid #d9b35a88; background: #d9b35a1f; }

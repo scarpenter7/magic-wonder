@@ -28,7 +28,8 @@ The ocean, the paper map, some of the symbols (`icon-*.webp`) and the parchment 
 `mat-wood`, `mat-metal`, `mat-gold`, `mat-arcane`, `mat-leather`, `mat-steel`) in that folder were made the same way, on
 the project owner's computer with SDXL in ComfyUI (the paper map enlarged with 4x-UltraSharp). The deep ocean is
 `tile-sea.webp` darkened. The siege, ranged, crossed-swords, reputation, lock, wound and Source die symbols are the
-project owner's own Midjourney pictures. The day and night symbols are the day and night tokens; the deck, draw-pile,
+project owner's own Midjourney pictures. So is the steel ring the altar tokens stand in (`ruin-ring.webp`), cut to its
+circle. The day and night symbols are the day and night tokens; the deck, draw-pile,
 draw, hand and discard-pile symbols are the deck back (scripts/art/icon_tools.py). The card washes and metal pieces
 (`mat-wash-*`, `mat-cart-*`, and the text-box frames) are drawn by scripts/art/card_washes.py and card_metal.py.
 

@@ -216,10 +216,11 @@ def main():
             sum((one(f, 'On the map') for f in fs), []) + one(f'scene-{k}.webp', 'Close-up scene'))
     add('Map sites', 'Rampaging enemies', 'Marauding orcs', 'The scene shown when you look at or fight orcs on the map.', one('scene-orc.webp', 'Close-up scene'))
     add('Map sites', 'Rampaging enemies', 'Draconum', 'The scene shown when you look at or fight a Draconum on the map.', one('scene-draconum.webp', 'Close-up scene'))
-    RUINS = {'ruin-back': ('Ruins token back', 'Face-down ruins token before a hero arrives.'), 'ruin-enemies': ('Ruins: enemies', 'A ruins token that brings enemies.')}
+    RUINS = {'ruin-back': ('Ruins token back', 'On the map, on ruins whose token is still face down (G113).'), 'ruin-enemies': ('Ruins: enemies', 'A ruins token that brings enemies.'),
+             'ruin-ring': ('Altar token ring', 'The steel ring an altar stands in on the map, to make its ruins token (G113).')}
     for f in pref('ruin-'):
         k = f.rsplit('.', 1)[0]
-        n, w = RUINS.get(k, (k[11:].title() + ' altar', f'A ruins altar asking for {k[11:]} mana.'))
+        n, w = RUINS.get(k, (k[11:].title() + ' altar', f'A ruins altar asking for {k[11:]} mana: on the map it stands inside the altar token ring (G113).'))
         add('Map sites', 'Ruins tokens', n, w, one(f, 'Token'))
     # Terrain
     TN = {'plains': 'Plains', 'hills': 'Hills', 'forest': 'Forest', 'wasteland': 'Wasteland', 'desert': 'Desert', 'swamp': 'Swamp', 'lake': 'Lake', 'mountain': 'Mountains'}

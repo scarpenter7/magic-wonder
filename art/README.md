@@ -35,7 +35,9 @@ beside the built-in ones. For example, make `art/midjourney/` and put images in 
 - The smaller things, and the big ones behind everything:
   - `mana-red.webp`, `shield-Tovak.webp`, `time-day.webp`, `ruin-back.webp`, `ruin-altar-red.webp`, `ruin-enemies.webp`:
     emblems with a see-through background. Gems sit on the mana dice and beside crystals, a Shield marks what its hero
-    holds, the sun or moon stands by the Round, and the ruins tokens lie on ruins.
+    holds, the sun or moon stands by the Round, and the ruins tokens lie on ruins (G113): `ruin-back` face down, and
+    each `ruin-altar-<colour>` inside `ruin-ring.webp`, a round steel ring cut to its own circle. `ruin-enemies` is not
+    used: a guarded ruin shows its guards' own face-down tokens.
   - `token-orc.webp` and the other five: the round back of a face-down enemy token, cut to its own circle.
   - `tactic-early-bird.webp`: wide. Tactics are then chosen from cards.
   - `scene-village.webp`: wide. What a site looks like close up, at the head of its tip, its panel and its encyclopedia page.

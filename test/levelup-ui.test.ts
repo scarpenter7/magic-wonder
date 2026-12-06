@@ -48,8 +48,12 @@ describe('choosing a level-up', () => {
     for (const id of drawn) {
       const el = picks.find((b) => b.dataset.levelskill === id)!;
       expect(el.querySelector('.skillfx')!.textContent).toBe(SKILL[id].effect);
-      expect(el.textContent).toContain('Drawn for you');
+      // G108: in the section of the hero's own drawn Skills, which says what taking one means.
+      expect(el.closest('.skillsec')!.querySelector('h3')!.textContent).toBe(`Drawn for ${kept().players[pid].hero}`);
     }
+    const sections = [...document.querySelectorAll('.skillsec h3')].map((h) => h.textContent);
+    expect(sections).toEqual([`Drawn for ${kept().players[pid].hero}`, 'Common offer']);
+    expect(document.querySelectorAll('.skillsec')[1].textContent).toContain('No skills in the common offer yet');
     click(picks.find((b) => b.dataset.levelskill === drawn[0]));
     // Then the Advanced Actions on offer, as cards; pointing at one magnifies it.
     const offer = kept().offers.advanced;

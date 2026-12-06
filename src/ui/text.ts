@@ -1,7 +1,7 @@
 import { enterWords } from './ruins';
 import {
   WOUND,
-  CARDS, ENEMY, RUIN, SKILL, SPELLS, TACTICS, UNIT, currentPlayerId, enemyAttack,
+  CARDS, ENEMY, RUIN, SKILL, SPELLS, TACTICS, UNIT, currentPlayerId, enemyAttack, unitAbilitiesOf,
   type Action, type Effect, type GameState, type Op, type Payment, type Player,
 } from '../engine';
 
@@ -444,7 +444,7 @@ export function actionText(a: Action, s: GameState): string {
     case 'buyHealing': return 'Buy 1 Healing';
     case 'plunder': return 'Plunder the village (draw 2, Reputation -1)';
     case 'chooseCrystal': return `Take a ${a.color} crystal`;
-    case 'useUnit': return `${UNIT[p.units[a.unit].id].name}: ${opsText(a.ops, s, p)}`;
+    case 'useUnit': return `${UNIT[p.units[a.unit].id].name}: ${opsText(a.ops, s, p)}${unitAbilitiesOf(s, p.units[a.unit].id)[a.ability]?.woundsSelf ? ' (this Unit is wounded)' : ''}`;
     case 'useSkill': return `${SKILL[a.skill].name}: ${opsText(a.ops, s, p)}`;
     case 'healUnit': return `Heal ${UNIT[p.units[a.unit].id].name}`;
     case 'harvest': return `Savage Harvesting: discard ${CARDS[p.hand[a.handIndex]].name} for a ${CARDS[p.hand[a.handIndex]].color} crystal`;
