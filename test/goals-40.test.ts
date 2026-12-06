@@ -86,12 +86,15 @@ describe('G40: the ruins read the same on the map and clearly in the info', () =
       expect(back.getAttribute('data-state')).toBe('down');
       expect(back.querySelector('[data-guard], [data-altar]')).toBeNull();
       if (set === 'midjourney') expect(back.innerHTML).toContain('ruin-back');
+      // The back and the altars lie in the middle of the space (Sam, 2026-12-05).
+      expect(back.querySelector('.in > g')!.getAttribute('transform')).toBe('translate(0 0)');
       // An altar: the altar token of its colour; painted, the altar stands inside the steel ring.
       for (const color of ['red', 'blue', 'green', 'white']) {
         const altar = withRuins(`altar-${color}`);
         const el = at(ui.mapSvg(altar.s, [], false, null), altar.h)!;
         expect(el.getAttribute('data-ruintoken')).toBe('altar');
         expect(el.querySelector(`[data-altar="${color}"]`)).not.toBeNull();
+        expect(el.querySelector('.in > g')!.getAttribute('transform')).toBe('translate(0 0)');
         if (set === 'midjourney') { expect(el.innerHTML).toContain(`ruin-altar-${color}`); expect(el.innerHTML).toContain('ruin-ring'); }
       }
       // Guards: one face-down token for every guard the token names, each in its own place.

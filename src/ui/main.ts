@@ -1328,11 +1328,13 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
     if (h.ruin && !h.garrison?.length) {
       const token = h.ruin.revealed ? RUIN[h.ruin.token] : null;
       const flat = theme().layout === 'flat';
-      // A hero standing here fills the middle of the space: the tokens then stand to its sides. Otherwise one token
-      // lies up and to the right, beside the cost of moving here, and the guards fan out across the top.
+      // The ruins token's back and an altar lie in the middle of the space (Sam, 2026-12-05), under the cost of moving
+      // there; the guards fan out across the top. A hero standing here fills the middle: the tokens then stand to
+      // its sides.
       const hero = s.players.some((p) => p.q === h.q && p.r === h.r);
       const r = hero ? 11 : 12.5;
-      const one: [number, number] = hero ? [19.5, flat ? -6 : -8] : [13.5, flat ? -11 : -14.5];
+      const side: [number, number] = [19.5, flat ? -6 : -8];
+      const one: [number, number] = hero ? side : [0, 0];
       let lying: string;
       if (!token || token.kind === 'altar') lying = `<g transform="translate(${one[0]} ${one[1]})">${ruinToken(token ? token.color : null, r)}</g>`;
       else {
@@ -1341,7 +1343,7 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
         lying = token.enemies.map((grp, i) => {
           const id = Object.keys(ENEMY).find((e) => ENEMY[e].group === grp)!;
           const turn = n > 1 ? -9 + (18 * i) / (n - 1) : 0;
-          const at = hero ? `translate(${i % 2 ? one[0] : -one[0]} ${one[1] + Math.floor(i / 2) * 15})`
+          const at = hero ? `translate(${i % 2 ? side[0] : -side[0]} ${side[1] + Math.floor(i / 2) * 15})`
             : `translate(${(-((n - 1) * step) / 2 + i * step).toFixed(1)} ${((flat ? -17 : -22) + Math.abs(turn) / 9).toFixed(1)}) rotate(${turn.toFixed(1)})`;
           return `<g transform="${at}" data-guard="${grp}">${enemyToken(id, r - 1, false)}</g>`;
         }).join('');
