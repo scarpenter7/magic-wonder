@@ -70,18 +70,60 @@ function fitTabs(): void {
   if (over > 1.001) row.style.setProperty('--tab-fit', (1 / over).toFixed(3));
 }
 
-/** G110: in each hero's grid of chips the last chip stretches over the columns left empty, so none stands alone. */
+/** A Skill tile's words are made smaller, step by step, until the whole text fits the tile (Sam, 2026-12-06). */
+function fitSkills(): void {
+  for (const tile of document.querySelectorAll<HTMLElement>('.tabcards.skills .skilltile')) {
+    tile.style.removeProperty('--tfs');
+    for (let size = 12; size >= 9 && tile.scrollHeight > tile.clientHeight + 1; size -= 0.5) tile.style.setProperty('--tfs', `${size}px`);
+  }
+}
+
+/**
+ * G110: each hero's chips sit in even columns, the same for every hero. No chip is narrower than its words and the
+ * room round them (Sam, 2026-12-06): the chips are measured, and the most columns are used in which at most one
+ * ordinary chip of a hero needs two columns (the crystals may take more). A chip that does not fit the rest of its
+ * row starts the next, and the chip before it stretches to the row's end; so does the last chip. No chip stands
+ * alone with an empty strip beside it, and nothing is cut off.
+ */
 function fitChips(): void {
-  for (const grid of document.querySelectorAll<HTMLElement>('.player:not(.pclosed) .pchips')) {
-    const chips = [...grid.querySelectorAll<HTMLElement>(':scope > .bar > *')];
-    for (const c of chips) c.style.gridColumn = '';
-    const cols = getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length;
-    const left = cols > 1 ? chips.length % cols : 0;
-    if (left && chips.length) chips[chips.length - 1].style.gridColumn = `span ${cols - left + 1}`;
+  const grids = [...document.querySelectorAll<HTMLElement>('.player:not(.pclosed) .pchips')];
+  const chipsOf = (grid: HTMLElement) => [...grid.querySelectorAll<HTMLElement>(':scope > .bar > *')];
+  const natural = new Map<HTMLElement, number>();
+  for (const grid of grids) {
+    grid.style.gridTemplateColumns = '';
+    for (const c of chipsOf(grid)) {
+      c.style.gridColumn = '';
+      c.style.width = 'max-content';
+      natural.set(c, c.offsetWidth);
+      c.style.width = '';
+    }
+  }
+  const width = Math.min(...grids.map((g) => g.clientWidth));
+  if (!grids.length || !width) return;
+  const gap = parseFloat(getComputedStyle(grids[0]).columnGap) || 4;
+  const colWidth = (cols: number) => (width - gap * (cols - 1)) / cols;
+  const need = (c: HTMLElement, cols: number) => Math.min(cols, Math.max(1, Math.ceil((natural.get(c)! + gap) / (colWidth(cols) + gap) - 0.001)));
+  let cols = Math.max(1, Math.floor((width + gap) / (62 + gap)));
+  while (cols > 1 && !grids.every((g) => chipsOf(g).filter((c) => !c.closest('.pcrystals') && need(c, cols) > 1).length <= 1)) cols--;
+  for (const grid of grids) {
+    grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+    let used = 0;
+    let last: { el: HTMLElement; span: number } | null = null;
+    const fill = () => { if (last && used > 0 && used < cols) last.el.style.gridColumn = `span ${last.span + cols - used}`; };
+    for (const c of chipsOf(grid)) {
+      const span = need(c, cols);
+      if (used + span > cols) { fill(); used = 0; }
+      if (span > 1) c.style.gridColumn = `span ${span}`;
+      used += span;
+      last = { el: c, span };
+      if (used === cols) { used = 0; last = null; }
+    }
+    fill();
   }
 }
 
 function fitHand(): void {
+  fitSkills();
   fitTabs();
   fitChips();
   // The panel keeps one height whichever it shows (G87): the Skills and Units take the height the hand has.

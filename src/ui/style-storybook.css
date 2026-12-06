@@ -474,6 +474,14 @@ body.cardtex .face.t-spell .fx.basic::before { content: ''; position: absolute; 
   -webkit-mask: linear-gradient(#000 45%, #0000); mask: linear-gradient(#000 45%, #0000); }
 body.cardtex .face.big.t-spell .fx.basic::before { left: calc(3.6px - var(--bw, 9px) - 4px); right: calc(3.6px - var(--bw, 9px) - 4px);
   top: calc(3.6px - var(--bw, 9px) - var(--above, 41px)); height: calc(var(--above, 41px) + var(--bw, 9px) - 3.6px + var(--below, 50px) + 20px); }
+/* Where the basic line is cut short (it then hides what overflows it), the same wash is laid by the box: cardcut.ts
+   adds .washtop with the measured reach (Sam, 2026-12-06). */
+body.cardtex .face.t-spell .cfx > .washtop { position: absolute; left: calc(3.6px - var(--bw, 9px) - 2px); right: calc(3.6px - var(--bw, 9px) - 2px);
+  top: calc(3.6px - var(--bw, 9px)); height: calc(var(--wash-h, 50px) + var(--bw, 9px) - 3.6px + 12px);
+  z-index: -1; pointer-events: none; background: var(--wash) center / 160px; opacity: .72;
+  -webkit-mask: linear-gradient(#000 45%, #0000); mask: linear-gradient(#000 45%, #0000); }
+body.cardtex .face.big.t-spell .cfx > .washtop { left: calc(3.6px - var(--bw, 9px) - 4px); right: calc(3.6px - var(--bw, 9px) - 4px); height: calc(var(--wash-h, 91px) + var(--bw, 9px) - 3.6px + 20px); }
+body.cardtex .face.t-spell .cfx:has(> .washtop) > .fx.basic::before { display: none; }
 body.cardtex .face.t-spell .cfx::after { background: var(--mat-wash-black) center / 160px, var(--wash) center / 160px; background-blend-mode: multiply; }
 /* An artifact: no crystal, so no emblem; THROW AWAY in bold between the effects, the strong half washed in gold. */
 body.cardtex .face .rule.word { background: none; filter: none; min-height: 0; margin: 3px 0 1px; }

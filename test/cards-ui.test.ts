@@ -168,7 +168,7 @@ describe('the cards in hand', () => {
     await open();
     // Ending the turn draws cards, so it cannot be taken back; a card played for Move can.
     click(card('stamina').querySelector('.zone.basic'));
-    const end = [...document.querySelectorAll('button')].find((b) => b.textContent!.trim() === 'End turn')!;
+    const end = [...document.querySelectorAll('button')].find((b) => b.textContent!.trim() === 'Finish actions')!;
     expect(end.querySelector('.lock')).not.toBeNull();
     hover(end.querySelector('.lock'));
     expect(document.getElementById('tip')!.textContent).toContain('Cannot be undone');

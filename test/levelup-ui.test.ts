@@ -23,7 +23,9 @@ describe('choosing a level-up', () => {
     localStorage.setItem('mw-save', JSON.stringify({ v: 1, state: s, log: [], ai: { playouts: 120, maxMs: 800 } }));
     await import('../src/ui/main');
     click(document.getElementById('ready'));
-    click(button('End turn'));
+    // A Level is due: the button that finishes the actions says so, and End turn comes only after the choice.
+    expect([...document.querySelectorAll('button')].some((b) => b.textContent!.trim() === 'End turn')).toBe(false);
+    click(button('Level up'));
     // The choice opens in a large pop-up over the game. It can be put away, which does not make the choice,
     // and brought back from the one button in the turn box (G103: no second, floating one). Esc puts it away too.
     expect(document.querySelector('.rewardpop .skillpick')).not.toBeNull();

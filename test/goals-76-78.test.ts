@@ -87,9 +87,12 @@ describe('G79: the end of the Round announced', () => {
     expect(tag(third)).toContain('Last turn');
     expect(document.getElementById('yourturn')!.textContent).toMatch(/last turn this Round/);
     expect(ui.lastTurns(s)).toEqual({ by, left: [now, third], done: [] });
-    // Play a card, and End turn says it is the last.
+    // Play a card: the button that finishes the actions says it is the last turn, and so does End turn after it.
     document.querySelector<HTMLElement>('.hand .card .sidetab')!.click();
     document.querySelector<HTMLElement>('.hand .sidemenu button')?.click();
+    const done = [...document.querySelectorAll<HTMLElement>('.turnbox [data-act]')].find((b) => /Finish actions \(your last turn\)/.test(b.textContent ?? ''));
+    expect(done).toBeDefined();
+    done!.click();
     const end = [...document.querySelectorAll<HTMLElement>('.turnbox [data-act]')].find((b) => /End your last turn/.test(b.textContent ?? ''));
     expect(end).toBeDefined();
   });

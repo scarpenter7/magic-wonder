@@ -1532,11 +1532,37 @@ export function manaOff(s: GameState, p: Player | undefined, color: string, die 
 }
 /** A red cross over mana that cannot be used now, with the reason. */
 const crossed = (pic: string, why: string): string => (why ? `<span class="manaoff">${pic}</span>` : pic);
+/**
+ * How many of the Source's dice the hero may still use this turn (Sam, 2026-12-06): one a turn, more with cards and
+ * Skills that say so, none of the usual one under a rival's Source Freeze, none at all once Who Needs Magic? was
+ * used at full value. `of` is how many the turn allows in all.
+ */
+export function sourceLeft(s: GameState, p: Player): { left: number; of: number; used: number; frozen: boolean; locked: boolean } {
+  const frozen = s.center.freeze !== null && s.center.freeze !== p.id;
+  const of = (frozen ? 0 : 1) + p.extraDice;
+  return { left: p.diceLocked ? 0 : Math.max(0, of - p.diceUsed), of, used: p.diceUsed, frozen, locked: p.diceLocked };
+}
+/** The count beside the Source: how many dice the hero whose turn it is may still use, with why on pointing. */
+function sourceCount(s: GameState): string {
+  const p = s.players[currentPlayerId(s) ?? -1];
+  if (!p || s.phase === 'tactics') return '';
+  const n = sourceLeft(s, p);
+  const who = p.controller === 'human' && s.players.filter((x) => x.controller === 'human').length === 1 ? 'You' : p.name;
+  const may = who === 'You' ? 'You may' : `${p.name} may`;
+  const why = [
+    `${may} still use ${n.left === 0 ? 'no' : n.left} ${n.left === 1 ? 'die' : 'dice'} from the Source this turn.`,
+    n.locked ? 'Who Needs Magic? was used at its full value, which rules out Source dice for the rest of the turn.'
+      : `This turn allows ${n.of} in all${n.used ? `, and ${n.used} ${n.used === 1 ? 'has' : 'have'} been used` : ''}: ${n.frozen ? "a rival's Source Freeze holds back the usual one" : 'one every turn'}${p.extraDice ? `, and ${p.extraDice} more from cards or Skills played this turn` : ''}.`,
+    'Cards and Skills such as Mana Draw allow more. A die is used up when its mana is paid; mana tokens and crystals do not count.',
+  ];
+  return `<span class="srcleft${n.left ? '' : ' none'}" data-srcleft="${n.left}" ${tip(`<b class="ttitle">Source dice left: ${n.left}</b>${why.map((x) => line(kw(x))).join('')}`)}${watch(`srcleft-${p.id}`, n.left, 'pop')}><b>${n.left}</b> left</span>`;
+}
 const dice = (s: GameState): string => {
   const p = s.players[currentPlayerId(s) ?? -1];
+  const none = !!p && s.phase !== 'tactics' && sourceLeft(s, p).left === 0;
   return s.source.map((d, i) => {
     const why = d.takenBy === null ? manaOff(s, p, d.color, true) : '';
-    return `<span data-key="die-${i}" data-state="${d.color}-${d.takenBy !== null}"${why ? ' data-off="1"' : ''} ${tip(`<b class="ttitle">${cap(d.color)} die</b>${line(kw(`One of the mana dice in the Source. ${d.takenBy !== null ? 'Already taken this turn.' : why ? why : `Free to use as ${d.color} mana.`}`))}`)}>${crossed(dieSvg(d.color, d.takenBy !== null, 30), why)}</span>`;
+    return `<span data-key="die-${i}" data-state="${d.color}-${d.takenBy !== null}"${why ? ' data-off="1"' : ''}${none && d.takenBy === null ? ' data-noleft="1"' : ''} ${tip(`<b class="ttitle">${cap(d.color)} die</b>${line(kw(`One of the mana dice in the Source. ${d.takenBy !== null ? 'Already taken this turn.' : why ? why : none ? `Free, but ${p.name} has no Source dice left to use this turn.` : `Free to use as ${d.color} mana.`}`))}`)}>${crossed(dieSvg(d.color, d.takenBy !== null, 30), why)}</span>`;
   }).join('');
 };
 const mana = (rec: Record<string, number>, term: string, key: string, size = 16, off: (color: string) => string = () => ''): string =>
@@ -1565,7 +1591,7 @@ function tabView(s: GameState, who: Player, own: boolean, legal: Action[], tree:
       const acts = own ? legal.filter((a) => a.type === 'useSkill' && a.skill === k.id) : [];
       // Why a Skill of one's own cannot be used now, in one line (G106, with G93).
       const why = own && !acts.length ? skillWhyNot(s, who, k) : '';
-      return `<div class="skilltile${k.flipped ? ' used' : ''}${acts.length ? ' usable' : ''}${tabOpen === `skill-${k.id}` ? ' sel' : ''}" data-key="skill-${who.id}-${k.id}" data-state="${k.flipped}"${acts.length ? ` data-tabuse="skill-${k.id}" role="button" tabindex="0"` : ''} ${tip(skillTip(k.id, k.flipped, chaosNote(k)))}>${skillTip(k.id, k.flipped, chaosNote(k))}${acts.length ? `<span class="usetag">Use${acts.every(fixedOf) ? LOCK : ''}</span>` : k.flipped ? `<span class="usetag used">${extraOf('icon-spent') ? pictureSvg(extraOf('icon-spent')!, 14, 14, 'picon spentmark') : ''}Used</span>` : ''}${why && !k.flipped ? `<span class="whynot">${esc(why)}</span>` : ''}</div>`;
+      return `<div class="skilltile${k.flipped ? ' used' : ''}${acts.length ? ' usable' : ''}${tabOpen === `skill-${k.id}` ? ' sel' : ''}" data-key="skill-${who.id}-${k.id}" data-state="${k.flipped}"${acts.length ? ` data-tabuse="skill-${k.id}" role="button" tabindex="0"` : ''} ${tip(skillTip(k.id, k.flipped, chaosNote(k)))}>${skillTip(k.id, k.flipped, chaosNote(k), 3)}${acts.length ? `<span class="usetag">Use${acts.every(fixedOf) ? LOCK : ''}</span>` : k.flipped ? `<span class="usetag used">${extraOf('icon-spent') ? pictureSvg(extraOf('icon-spent')!, 14, 14, 'picon spentmark') : ''}Used</span>` : ''}${why && !k.flipped ? `<span class="whynot">${esc(why)}</span>` : ''}</div>`;
     }).join('');
     const open = own && tabOpen?.startsWith('skill-') ? legal.filter((a) => a.type === 'useSkill' && `skill-${a.skill}` === tabOpen) : [];
     return `<div class="tabcards skills">${tiles || `<span class="dim">${esc(who.name)} has no Skills yet: the first comes at Level 2.</span>`}</div>${open.length ? `<div class="choices">${tree(open, tabOpen!, `<b>${esc(SKILL[tabOpen!.slice(6)].name)}</b>`)}<button class="closex" data-tabclose title="Close without using it">✕</button></div>` : ''}`;
@@ -2339,7 +2365,7 @@ function draw(): void {
   } else {
     const counters = human ? `${chip('move', `Move ${p.movePoints}`, 'move', 'big', res('move', p.movePoints))}${influenceChip(s, p, res('influence', p.influencePoints))}${p.healPoints ? chip('heal', `Healing ${p.healPoints}`, 'heal', 'big', res('heal', p.healPoints, 'pop')) : ''}<span class="poolbox"><span class="lbl" data-kw="token">Mana</span>${mana(tokens, 'token', `t${p.id}`, 30, (c) => manaOff(s, p, c))}</span><span class="poolbox"><span class="lbl" data-kw="crystal">Crystals</span>${mana(p.crystals, 'crystal', `tc${p.id}`, 30)}</span>` : '';
     // The Source is shared, so its dice show above the hand whoever's turn it is, beside the Mana and Crystals (G29).
-    const source = `<span class="srcbox poolbox"><span class="lbl" data-kw="source">${extraOf('icon-die') ? iconSvg('die', 16) : ''}Source</span><span class="dice">${dice(s)}</span></span>`;
+    const source = `<span class="srcbox poolbox"><span class="lbl" data-kw="source">${extraOf('icon-die') ? iconSvg('die', 16) : ''}Source</span>${sourceCount(s)}<span class="dice">${dice(s)}</span></span>`;
     // The hand panel's tabs (G67): the hand, and the Skills and Units of the hero shown, or of the hero picked.
     const tabWho = tabHero !== null && s.players[tabHero] ? s.players[tabHero] : shown;
     if (!tabWho) handTab = 'hand';
@@ -2422,7 +2448,12 @@ function draw(): void {
   // On a hero's last turn of the Round, End turn says so (G79).
   if (lastTurns(s)?.left.includes(p.id)) app().querySelectorAll<HTMLElement>('.turnbox [data-act]').forEach((el) => {
     const a = legal[Number(el.dataset.act)];
-    if (a && (a.type === 'endTurn' || a.type === 'finishTurn')) el.firstChild && el.childNodes.forEach((n) => { if (n.nodeType === 3 && /End turn/.test(n.textContent ?? '')) n.textContent = n.textContent!.replace('End turn', 'End your last turn'); });
+    // (The step that finishes the actions is named by what it begins, and says so in its own way.)
+    if (!a || (a.type !== 'endTurn' && a.type !== 'finishTurn')) return;
+    const words = [...el.childNodes].filter((n) => n.nodeType === 3 && !!n.textContent?.trim());
+    const end = words.find((n) => /End turn/.test(n.textContent!));
+    if (end) end.textContent = end.textContent!.replace('End turn', 'End your last turn');
+    else if (a.type === 'endTurn' && words.length) words[words.length - 1].textContent = `${words[words.length - 1].textContent!.trimEnd()} (your last turn)`;
   });
   app().querySelectorAll<HTMLElement>('.turnbox [data-pick], .choices [data-pick]').forEach((el) => {
     const to = pickTargets[Number(el.dataset.pick)];

@@ -274,10 +274,11 @@ function paintedBadges(def: (typeof ENEMY)[string]): string | null {
   const num = (x: number, y: number, v: string | number, size = 5.2) => `<text x="${x}" y="${y}" style="font:800 ${size}px system-ui;fill:#fff;stroke:#140d06;stroke-width:1.15px;paint-order:stroke;stroke-linejoin:round">${v}</text>`;
   // G114: an elemental Attack is Illustration's painted ring of its element (G84), its number in the dark centre.
   const ring = def.attack && el !== 'physical' ? extraOf(`badge-attack-${el === 'coldFire' ? 'coldfire' : el}`) : null;
-  // Otherwise the icon on a small dark medallion so it reads on any painting, its number just beside it.
+  // Otherwise the icon on a dark medallion so it reads on any painting, its number on it.
   const atk = ring
     ? `<g class="tokatk" data-element="${el}">${fitted(ring, -6.6, 5.6, 9.4)}${num(-6.6, 7.55, def.attack!.value, 5.4)}</g>`
-    : `<g class="tokatk"><circle cx="-7.3" cy="4.9" r="3.35" fill="#1b1410" stroke="#d8b35a" stroke-width=".45"/>${fitted(icon, -7.3, 4.9, 5.4)}${num(-3.1, 9.5, def.attack ? def.attack.value : '?', 5)}</g>`;
+    // (Sam, 2026-12-06: the number goes inside the fist's medallion, as it does inside an element's ring, not beside it.)
+    : `<g class="tokatk"><circle cx="-6.6" cy="5.6" r="4.55" fill="#1b1410" stroke="#d8b35a" stroke-width=".45"/>${fitted(icon, -6.6, 5.6, 8.2)}${num(-6.6, 7.55, def.attack ? def.attack.value : '?', 5.4)}</g>`;
   const arm = `<g class="tokarm">${fitted(shield, 6.4, 6.2, 8.6)}${num(6.4, 8.1, def.armor)}</g>`;
   return `<g style="filter: drop-shadow(0 0 .5px #000) drop-shadow(0 .4px .6px #000c)">${atk}${arm}</g>`;
 }

@@ -94,8 +94,8 @@ export const TUTORIAL: TutorialStep[] = [
     text: 'The Peasants now follow you. Their card is behind the Units button above your hand, which says New until you open it: click it to see them, then Hand to come back. The Shields on your hero count your Units. A Unit can use one of its abilities each Round, and can take a blow meant for you. You may keep one Unit for each Command token: one for now, more as you grow. Recruiting was this turn\'s action. Each turn allows one: a fight, or dealing with locals.',
   },
   {
-    title: 'End the turn', button: 'End turn', spot: '.tablecards', want: (a) => a.type === 'endTurn',
-    text: 'When a turn ends, the cards you played, gathered In play at the corner of the map, are discarded and you draw back up to your hand limit of 5. Move and Influence you did not spend are lost. End your turn.',
+    title: 'End the turn', button: 'Finish actions', spot: '.tablecards', want: (a) => a.type === 'endTurn',
+    text: 'When a turn ends, the cards you played, gathered In play at the corner of the map, are discarded and you draw back up to your hand limit of 5. Move and Influence you did not spend are lost. You have nothing more to do this turn: click Finish actions.',
   },
   {
     title: 'Fresh cards', button: 'Discard Tranquility', spot: '.tray', want: (a) => a.type === 'tidy' && a.card === 'tranquility',
@@ -155,8 +155,8 @@ export const TUTORIAL: TutorialStep[] = [
     text: 'The Prowlers were worth 2 Fame. With the 1 you came with, that makes 3: enough for Level 2. Point at the star to see what every Level takes and what it brings. Beating marauders also raised your Reputation, and a good Reputation adds to your Influence whenever you deal with locals.',
   },
   {
-    title: 'Claim the Level', button: 'End turn', want: (a) => a.type === 'endTurn',
-    text: 'A new Level is claimed when the turn ends. End your turn.',
+    title: 'Claim the Level', button: 'Level up', want: (a) => a.type === 'endTurn',
+    text: 'A new Level is claimed at the end of the turn, before you pass it on. The button that finishes your actions says so: click Level up.',
   },
   {
     title: 'Level up', spot: '.lvlup', want: (a) => a.type === 'claim',

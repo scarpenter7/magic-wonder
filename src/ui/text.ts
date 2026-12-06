@@ -1,7 +1,7 @@
 import { enterWords } from './ruins';
 import {
   WOUND,
-  CARDS, ENEMY, RUIN, SKILL, SPELLS, TACTICS, UNIT, currentPlayerId, enemyAttack, unitAbilitiesOf,
+  CARDS, ENEMY, RUIN, SKILL, SPELLS, TACTICS, UNIT, currentPlayerId, enemyAttack, levelFor, unitAbilitiesOf,
   type Action, type Effect, type GameState, type Op, type Payment, type Player,
 } from '../engine';
 
@@ -410,6 +410,25 @@ export const opsText = (ops: Op[], s: GameState, p: Player): string => ops.map((
 
 export const MODE = { basic: 'Basic', strong: 'Strong', sidewaysMove: 'Sideways', sidewaysInfluence: 'Sideways', sidewaysAttack: 'Sideways', sidewaysBlock: 'Sideways' } as const;
 
+/**
+ * The step that ends a hero's actions, named by what it begins (Sam, 2026-12-06): "End turn" is only ever the last
+ * click, the one that passes play. So where a reward or a Level is due, the button claims it; where cards may be
+ * discarded before drawing, it finishes the actions; and it is "End turn" itself only when nothing comes between.
+ */
+export function endTurnWords(s: GameState): string {
+  const p = s.players[currentPlayerId(s) ?? -1];
+  if (!p) return 'End turn';
+  const rewards = p.rewards.length;
+  let levels = 0;
+  for (let level = p.level + 1; level <= levelFor(p.fame); level++) if (level % 2 === 0) levels++;
+  const claim = `Claim your reward${rewards > 1 ? 's' : ''}`;
+  if (rewards && levels) return `${claim} and level up`;
+  if (rewards) return claim;
+  if (levels) return 'Level up';
+  if (!p.timeBending && p.hand.some((id) => id !== WOUND)) return 'Finish actions';
+  return 'End turn';
+}
+
 export function actionText(a: Action, s: GameState): string {
   const p = s.players[currentPlayerId(s)!];
   const c = s.combat;
@@ -468,7 +487,7 @@ export function actionText(a: Action, s: GameState): string {
     case 'meditate': return `Meditation: swap ${a.handIndices.map((i) => CARDS[p.hand[i]].name).join(', ')}`;
     case 'sparingPower': return a.choice === 'stash' ? 'Sparing Power: store the top card' : 'Sparing Power: take the stored cards';
     case 'announceEndOfRound': return 'Announce the end of the Round';
-    case 'endTurn': return 'End turn';
+    case 'endTurn': return endTurnWords(s);
     case 'finishTurn': return 'End turn';
     case 'tidy': return `Discard ${CARDS[a.card].name}`;
   }

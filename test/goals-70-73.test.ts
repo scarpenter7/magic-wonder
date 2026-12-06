@@ -45,9 +45,11 @@ describe('G73: every action button explains itself', () => {
       click(document.querySelector('.hand .card .sidetab'));
       const line = document.querySelector('.hand .sidemenu button');
       if (line) click(line);
-      const end = [...document.querySelectorAll<HTMLElement>('.turnbox [data-act]')].find((b) => /End turn/.test(b.textContent ?? ''))!;
+      const end = [...document.querySelectorAll<HTMLElement>('.turnbox [data-act]')].find((b) => /Finish actions/.test(b.textContent ?? ''))!;
       hover(end);
-      expect(tipText()).toContain('Ends your turn');
+      // The step that finishes the actions is not called End turn: that is only the last click (Sam, 2026-12-06).
+      expect(tipText()).toContain('You are done acting this turn');
+      expect(tipText()).toContain('End turn is the last button');
     });
   }
 });
