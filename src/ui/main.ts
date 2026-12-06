@@ -2014,6 +2014,42 @@ function describeFor(a: Action, s: GameState): string {
 // ---------------------------------------------------------------- rendering
 
 /** Rebuild the screen. Afterwards an AI hero, if it is its turn, acts once `aiDelay` has passed (null: the caller arranges that). */
+/**
+ * G119: a redraw puts the whole screen in anew, so every scrolled part would jump back to its start: a hand wider
+ * than the screen lost its place when a card's menu opened. What was scrolled is noted before the redraw, by where it
+ * stands in the page, and put back after it. A part that has become shorter stops at its new end by itself.
+ */
+const SCROLLERS = 'div, aside, section, nav, ul, ol';
+function scrollKey(el: HTMLElement): string {
+  const path: string[] = [];
+  for (let e: HTMLElement | null = el; e && e !== app(); e = e.parentElement) path.push(e.classList[0] ?? e.tagName);
+  return path.join('<');
+}
+function keptScroll(): Map<string, [number, number]> {
+  const kept = new Map<string, [number, number]>();
+  for (const el of app().querySelectorAll<HTMLElement>(SCROLLERS)) if (el.scrollLeft || el.scrollTop) kept.set(scrollKey(el), [el.scrollLeft, el.scrollTop]);
+  return kept;
+}
+function restoreScroll(kept: Map<string, [number, number]>): void {
+  if (kept.size) for (const el of app().querySelectorAll<HTMLElement>(SCROLLERS)) {
+    const at = kept.get(scrollKey(el));
+    if (at) { el.scrollLeft = at[0]; el.scrollTop = at[1]; }
+  }
+  // A card with a menu open on it (how to pay, what to play it sideways for) is brought wholly into the hand's view,
+  // by as little as it takes.
+  const hand = app().querySelector<HTMLElement>('.tray .hand');
+  const open = hand?.querySelector<HTMLElement>('.card.menu');
+  if (!hand || !open) return;
+  const view = hand.getBoundingClientRect();
+  if (!view.width) return;
+  const scale = hand.offsetWidth ? view.width / hand.offsetWidth : 1;
+  let left = open.getBoundingClientRect().left, right = open.getBoundingClientRect().right;
+  for (const m of open.querySelectorAll<HTMLElement>('.sidemenu')) { const r = m.getBoundingClientRect(); if (r.width) { left = Math.min(left, r.left); right = Math.max(right, r.right); } }
+  const room = 8;
+  if (right > view.right - room) hand.scrollLeft += (right - view.right + room) / (scale || 1);
+  else if (left < view.left + room) hand.scrollLeft -= (view.left + room - left) / (scale || 1);
+}
+
 function render(aiDelay: number | null = 350): void {
   if (aiTimer) clearTimeout(aiTimer);
   if (!document.getElementById('artdefs')) {
@@ -2413,6 +2449,7 @@ function draw(): void {
         ${human && !tutorial ? `<div class="bar" style="margin-top:8px"><button id="undo" ${game.canUndo() ? '' : 'disabled'}>Undo</button><small class="dim">Click a card's upper half for its basic effect, its lower half for its strong one, or its Sideways tab for 1 point. Click a glowing space to move; the dashed ones are further off and are walked to step by step. Click a bright dashed outline at the edge of the land to explore. Point at anything to see what it is. ${LOCK} marks what cannot be undone.</small></div>` : ''}
         ${replay ? '<small class="dim">The turn plays back step by step. The game itself has not changed.</small>' : ''}
       </div>`;
+  const scrolledTo = keptScroll();
   app().innerHTML = `<div class="layout${replay ? ' replaying' : ''}">
     <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${extraOf(`time-${s.time}`) ? `<span class="chip ${s.time} painted" data-kw="${s.time}">${pictureSvg(extraOf(`time-${s.time}`)!, 20)}${s.time === 'day' ? 'Day' : 'Night'}</span>` : chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}${chip('map', `${s.tileStack.length} tiles left`, 'explore', '', watch('tiles', s.tileStack.length))}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn"><span class="turnpic" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, heroColor(p.hero, p.id), 26)}</span> ${prompt}</span><button class="scorebtn" data-guide-open title="How to win: the score so far, what every point comes from, and what wins games">${scoreMark()}Score</button><button class="encbtn" data-enc-open="" title="Encyclopedia: every monster, site, Unit, card and Skill, to search and read (E)">${bookMark()} Encyclopedia</button>${visualsMenu()}${textMenu()}${animButton()}<button id="reload" title="Reload the page, for instance to get a newer version. The game carries on from where it is.">⟳ Reload</button>${online || tutorial ? '' : saveButton()}${online ? '' : `<button id="menu" title="${tutorial ? 'Leave the tutorial for the first screen.' : 'Back to the first screen. This game is kept, and can be continued from there.'}">Menu</button>`}</div>
     <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}${roundBand(s)}${s.combat ? combatScreen(s, human && !replay ? legal : [], turnbox) : ''}${replay || s.phase !== 'turns' ? '' : inPlay(p)}<div class="mapctl"><button data-turn="-1" title="Turn the map left by one side (double-click: back to the usual view)" aria-label="Turn the map left">⟲</button><button data-turn="1" title="Turn the map right by one side (double-click: back to the usual view)" aria-label="Turn the map right">⟳</button>${mapTurn ? `<button data-turn="0" class="turnback" title="Turn the map back to the usual view">${mapTurn <= 3 ? mapTurn * 60 : (mapTurn - 6) * 60}° ✕</button>` : ''}<button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, legal)}${step ? coach() : ''}${atSite && recruiting ? recruitView(s, p, legal) : ''}${!replay && pileHero !== null && s.players[pileHero] && pileHero !== shown?.id ? pileView(s.players[pileHero], false) : shown && !replay ? pileView(shown) : (pileOpen = null, '')}${preparing && prepActs.length ? prepView(p, prepActs, legal) : ''}</div>
@@ -2578,6 +2615,8 @@ function draw(): void {
     const at = splitAt(card);
     if (at !== null) card.style.setProperty('--split', `${at}px`);
   });
+  // G119: every scrolled part goes back to where it was before this redraw.
+  restoreScroll(scrolledTo);
   app().querySelectorAll<HTMLElement>('[data-pick]').forEach((el) => (el.onclick = () => {
     const to = pickTargets[Number(el.dataset.pick)];
     picks = to && to.path.length ? to : null;
