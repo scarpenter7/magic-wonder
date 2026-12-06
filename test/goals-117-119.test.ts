@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Game, createGame, currentPlayerId, type GameState } from '../src/engine';
 
@@ -75,5 +76,12 @@ describe('G117-G119 and G110 reopened', () => {
     click(document.querySelector('.handtabs [data-handtab="skills"]'));
     click(document.querySelector('.tabcards.skills [data-tabuse]'));
     expect(state().players[pid].skills[0].flipped).toBe(true);
+  });
+
+  it('A sideways card in play is not enlarged a second time by the text size', () => {
+    const css = readFileSync('src/ui/style-shared.css', 'utf8');
+    // The side panel's rule `.side > *` would also catch the holder inside `.tcard.side`.
+    expect(css).toMatch(/\.side > \*[^{]*\{ zoom: var\(--ts\); \}/);
+    expect(css).toContain('.tcard.side > .tpos { zoom: 1; }');
   });
 });
