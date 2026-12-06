@@ -165,4 +165,25 @@ describe('G117-G119 and G110 reopened', () => {
     // Neither is cut short.
     expect(document.querySelectorAll('.fx.cut').length).toBe(0);
   });
+
+  it('G110 reopened: a hero\'s box runs its chips under the header to the right edge, and Replay can do without its word', async () => {
+    await open((s) => { for (const p of s.players) p.crystals = { red: 1, blue: 0, green: 0, white: 1 } as never; });
+    const head = document.querySelector('.player .phead')!;
+    const kids = [...head.children].map((c) => c.classList[0]);
+    // The portrait, Replay (it floats to the header line's end), the header line, then the chips as the box's own lines.
+    expect(kids).toEqual(['pport', 'rp', 'pname', 'pchips']);
+    expect(head.querySelector('.pname .pchips')).toBeNull();
+    const replay = head.querySelector<HTMLButtonElement>('.rp')!;
+    expect(replay.getAttribute('aria-label')).toMatch(/^Replay /);
+    expect(replay.querySelector('.rpword')!.textContent).toBe(' Replay');
+    expect(replay.title.length).toBeGreaterThan(10);
+    const css = readFileSync('src/ui/style-shared.css', 'utf8');
+    expect(css).toContain('.player .phead.tight > .rp .rpword { display: none; }');
+    // Chips flow at their own width: never a fixed column narrower than their words.
+    expect(css).not.toMatch(/\.player \.pchips \{[^}]*grid-template-columns/);
+    expect(css).toContain('.player .pchips .chip, .player .pchips button.chip { display: inline-flex;');
+    expect(css).not.toMatch(/\.player \.pchips \.chip[^{]*\{[^}]*overflow: hidden/);
+    // Folded, a hero is one line: name, Fame and Level.
+    expect(css).toContain('.player.pclosed .pchips > .heroicons, .player.pclosed .pchips > .pcrystals { display: none; }');
+  });
 });

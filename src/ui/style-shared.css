@@ -907,16 +907,27 @@ body.screens .combatscreen .cscontrols > .box { background: #140e09cc; }
 .tabcards.skills.tilewhole .skilltile.whole .ttitle { white-space: normal; }
 .tabcards.skills.tilewhole .skilltile.whole .whynot { margin-top: 6px; }
 
-/* G110: each hero in the Heroes panel fills the panel's width: the header line (fold, order, name, who plays, tactic,
-   Replay), then the portrait beside one even grid of chips of one height, crystals among them, no chip alone on a
-   line and no wide empty strip. The grid reflows as the panel is resized. */
-.player .phead { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 8px; align-items: start; }
-.player .phead > .pname { min-width: 0; }
-.player .pchips { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 4px; margin-top: 5px; }
+/* G110 (reopened 2026-12-06): each hero's box uses the panel's whole width. The portrait stands at the left; beside
+   it runs the header line (fold, order, name, who plays, tactic), which never wraps: the tactic's name is cut with
+   "…" where the line is short, and Replay, at the line's right end, drops its word and keeps its mark. Under the
+   header the chips flow in lines at their own width: beside the portrait at first, then under it, each line to the
+   panel's right edge (resize.ts shares a line's spare room among its chips). */
+.player .phead { display: flow-root; margin-bottom: 0; }
+.player .phead > .pport { float: left; margin: 0 8px 2px 0; line-height: 0; }
+.player .phead > .rp { float: right; margin: 0 0 0 8px; height: 24px; padding: 0 9px; box-sizing: border-box; }
+.player .phead.tight > .rp .rpword { display: none; }
+.player .phead > .pname { display: flex; align-items: center; gap: 5px; min-width: 0; height: 24px; overflow: hidden; white-space: nowrap; }
+.player .phead > .pname > * { flex: none; }
+.player .phead > .pname > .dim { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.player .phead > .pname > .chip.tac { flex: 0 1 auto; min-width: 34px; overflow: hidden; text-overflow: ellipsis; display: block; margin: 0; }
+.player .pchips { display: block; margin: 4px -4px 0 0; line-height: 0; }
 .player .pchips > .bar { display: contents; }
-.player .pchips .chip, .player .pchips button.chip { display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 24px; margin: 0; box-sizing: border-box; min-width: 0; white-space: nowrap; overflow: hidden; }
-.player.pclosed .pchips { display: flex; flex-wrap: wrap; }
-.player.pclosed .pchips > .bar { display: flex; }
+.player .pchips .chip, .player .pchips button.chip { display: inline-flex; vertical-align: top; align-items: center; justify-content: center; gap: 4px; height: 24px; margin: 0 4px 4px 0; padding: 0 8px; box-sizing: border-box; white-space: nowrap; line-height: 1; }
+/* Folded: one line. The small portrait, the name, Fame and Level; the rest waits for the box to be opened. */
+.player.pclosed .phead > .pname { display: inline-flex; vertical-align: top; max-width: 100%; }
+.player.pclosed .phead > .pname > .chip.tac, .player.pclosed .pchips > .heroicons, .player.pclosed .pchips > .pcrystals { display: none; }
+.player.pclosed .pchips { display: inline; margin: 0; }
+.player.pclosed .pchips .chip { margin: 0 0 0 4px; }
 
 /* Mana that cannot be used now by day/night rules (gold at night or underground, black by day) is crossed out in red,
    on the Source dice and on the hero's own mana; the reason shows on hover. */
@@ -966,10 +977,6 @@ button.selfwound::before { content: ''; display: inline-block; width: .62em; hei
 .res .srcleft.none { color: #e8dcc6; background: #5a4f43; border-color: #ffffff2a; }
 .res .dice [data-noleft] > svg, .res .dice [data-noleft] > .manaoff > svg { opacity: .45; filter: saturate(.45); animation: none !important; }
 
-/* Indicators keep room round their words (Sam, 2026-12-06): a chip in the Heroes panel is never narrower than its
-   content and its padding. resize.ts measures the chips, picks how many even columns hold them, and lets a wide chip
-   take two; nothing is cut off. */
-.player .pchips .chip, .player .pchips button.chip { padding: 0 8px; overflow: visible; }
 
 /* G118: the turn panel's one line pointing at the Units and Skills tabs; the names open the tabs. */
 .turnbox .tabhint { display: block; margin-top: 7px; line-height: 1.5; }

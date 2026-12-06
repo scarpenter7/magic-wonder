@@ -72,46 +72,35 @@ function fitTabs(): void {
 }
 
 /**
- * G110: each hero's chips sit in even columns, the same for every hero. No chip is narrower than its words and the
- * room round them (Sam, 2026-12-06): the chips are measured, and the most columns are used in which at most one
- * ordinary chip of a hero needs two columns (the crystals may take more). A chip that does not fit the rest of its
- * row starts the next, and the chip before it stretches to the row's end; so does the last chip. No chip stands
- * alone with an empty strip beside it, and nothing is cut off.
+ * G110 (reopened 2026-12-06): each hero's chips flow in lines at their own width, so none is ever narrower than its
+ * words (Sam). A line's spare room is then shared among its chips, so that every line ends at the panel's right edge
+ * and no strip is left empty; a line with so few chips that they would grow by more than half keeps their own width.
+ * The header's Replay button keeps its word only where the line has room for it.
  */
 function fitChips(): void {
-  const grids = [...document.querySelectorAll<HTMLElement>('.player:not(.pclosed) .pchips')];
-  const chipsOf = (grid: HTMLElement) => [...grid.querySelectorAll<HTMLElement>(':scope > .bar > *')];
-  const natural = new Map<HTMLElement, number>();
-  for (const grid of grids) {
-    grid.style.gridTemplateColumns = '';
-    for (const c of chipsOf(grid)) {
-      c.style.gridColumn = '';
-      c.style.width = 'max-content';
-      natural.set(c, c.offsetWidth);
-      c.style.width = '';
+  for (const head of document.querySelectorAll<HTMLElement>('.player:not(.pclosed) .phead')) {
+    const name = head.querySelector<HTMLElement>(':scope > .pname');
+    head.classList.remove('tight');
+    if (name && [name, ...name.querySelectorAll<HTMLElement>('.dim, .chip.tac')].some((el) => el.scrollWidth > el.clientWidth + 1)) head.classList.add('tight');
+    const box = head.querySelector<HTMLElement>(':scope > .pchips');
+    if (!box) continue;
+    const chips = [...box.querySelectorAll<HTMLElement>(':scope > .bar > *')];
+    for (const c of chips) c.style.width = '';
+    const edge = box.getBoundingClientRect();
+    if (!chips.length || !edge.width || !box.offsetWidth) continue;
+    const scale = edge.width / box.offsetWidth;
+    const at = chips.map((c) => c.getBoundingClientRect());
+    const gap = parseFloat(getComputedStyle(chips[0]).marginRight) || 0;
+    // The chips of one line stand at one height.
+    const lines: number[][] = [];
+    chips.forEach((_, i) => { const line = lines.find((l) => Math.abs(at[l[0]].top - at[i].top) < 2); if (line) line.push(i); else lines.push([i]); });
+    for (const line of lines) {
+      const used = line.reduce((sum, i) => sum + at[i].width, 0) / scale + gap * line.length;
+      const room = (edge.right - at[line[0]].left) / scale;
+      const spare = room - used - 0.5;
+      if (spare <= 0 || spare > used * 0.5) continue;
+      for (const i of line) chips[i].style.width = `${(at[i].width / scale + spare / line.length).toFixed(2)}px`;
     }
-  }
-  const width = Math.min(...grids.map((g) => g.clientWidth));
-  if (!grids.length || !width) return;
-  const gap = parseFloat(getComputedStyle(grids[0]).columnGap) || 4;
-  const colWidth = (cols: number) => (width - gap * (cols - 1)) / cols;
-  const need = (c: HTMLElement, cols: number) => Math.min(cols, Math.max(1, Math.ceil((natural.get(c)! + gap) / (colWidth(cols) + gap) - 0.001)));
-  let cols = Math.max(1, Math.floor((width + gap) / (62 + gap)));
-  while (cols > 1 && !grids.every((g) => chipsOf(g).filter((c) => !c.closest('.pcrystals') && need(c, cols) > 1).length <= 1)) cols--;
-  for (const grid of grids) {
-    grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
-    let used = 0;
-    let last: { el: HTMLElement; span: number } | null = null;
-    const fill = () => { if (last && used > 0 && used < cols) last.el.style.gridColumn = `span ${last.span + cols - used}`; };
-    for (const c of chipsOf(grid)) {
-      const span = need(c, cols);
-      if (used + span > cols) { fill(); used = 0; }
-      if (span > 1) c.style.gridColumn = `span ${span}`;
-      used += span;
-      last = { el: c, span };
-      if (used === cols) { used = 0; last = null; }
-    }
-    fill();
   }
 }
 
