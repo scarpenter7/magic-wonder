@@ -575,7 +575,8 @@ export function play(before: Snapshot, step: Step): number {
     if (kind === 'die' && round) { tumble(el, (order++ % 8) * 70); lasts(900); return; }
     if (old.state === el.dataset.state) return;
     if (kind === 'die') { run(el, [{ transform: 'rotate(0) scale(1)' }, { transform: 'rotate(360deg) scale(1.5)', offset: 0.5 }, { transform: 'rotate(720deg) scale(1)' }], 600); lasts(400); }
-    else if (kind === 'tok') lasts(revealToken(inner, 0));
+    // A ruins token turned over (G113) flips as an enemy token does.
+    else if (kind === 'tok' || kind === 'ruin') lasts(revealToken(inner, 0));
     else if (kind === 'unit') {
       lasts(unitChange(el, old.state ?? '', el.dataset.state ?? ''));
       // A Unit whose ability was used gives the sign of what it did.

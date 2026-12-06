@@ -203,6 +203,29 @@ export const GLOW_COLOR: Record<EnemyGroup, string> = {
 /** A token's glow: a thin dark edge that keeps it clear on any ground, then a soft light of its group's colour. */
 const tokenGlow = (c: string): string => `style="filter: drop-shadow(0 0 .35px #000) drop-shadow(0 0 .35px #000) drop-shadow(0 0 1.1px ${c}) drop-shadow(0 0 2.2px ${c}) drop-shadow(0 0 3.4px ${c})"`;
 
+/**
+ * G113: a ruins token of radius r centred on (0,0), as it lies on its space. Face down (null): the yellow ruins
+ * token's back. An altar: a round token ringed and lit in the colour of the mana it asks for, the altar on it.
+ * Painted where the set has the pictures (ruin-back, and ruin-altar-<colour> inside ruin-ring), drawn otherwise.
+ * A guarded ruin has no token of its own here: its guards' face-down tokens are laid instead (enemyToken).
+ */
+export function ruinToken(altar: string | null, r: number): string {
+  if (!altar) {
+    const back = extraOf('ruin-back');
+    if (back) return `<g transform="scale(${r / 10})" filter="url(#soft)">${fitted(back, 0, 0, 20)}</g>`;
+    return `<g transform="scale(${r / 10})" filter="url(#soft)"><circle r="10" fill="#f1d36a" stroke="#6b5417" stroke-width="1"/><circle r="7.4" fill="none" stroke="#a8842a" stroke-width=".8"/><text y="3.4" style="font:800 10px system-ui;fill:#4a3a10">?</text></g>`;
+  }
+  const c = manaColor(altar);
+  const pic = extraOf(`ruin-altar-${altar}`);
+  // The altar stone, drawn: a slab on a waisted block, the mana's colour burning on top.
+  const drawn = `<path d="M-5.6-2.6h11.2v2.2h-11.2Z" fill="#cfc6b4" stroke="#2a2118" stroke-width=".6"/><path d="M-4.2-.4h8.4l-1.3 3.2 1.9 2.6h-9.6l1.9-2.6Z" fill="#9c9484" stroke="#2a2118" stroke-width=".6"/><path d="M0-7.4c1.6 1.6 2.2 2.6 2.2 3.5a2.2 2.2 0 0 1-4.4 0c0-.9.6-1.9 2.2-3.5Z" fill="${c}" stroke="#2a2118" stroke-width=".5"/>`;
+  // Sam (2026-12-05): the painted altar stands inside his steel ring (ruin-ring), on the ring's own dark centre; the
+  // altar pictures are used as they are. The token glows in the altar's colour, as face-up tokens glow in theirs.
+  const ring = pic ? extraOf('ruin-ring') : null;
+  if (ring) return `<g transform="scale(${r / 10})"><g class="tokglow" data-altar="${altar}" ${tokenGlow(c)}>${fitted(ring, 0, 0, 20)}</g>${fitted(pic!, 0, .2, 12.4)}</g>`;
+  return `<g transform="scale(${r / 10})"><g class="tokglow" data-altar="${altar}" ${tokenGlow(c)}><circle r="10" fill="url(#g-tokbg)"/><circle r="9.2" fill="none" stroke="${c}" stroke-width="1.6"/></g><g filter="url(#soft)">${pic ? fitted(pic, 0, .3, 14.5) : drawn}</g></g>`;
+}
+
 const ATTACK_COLOR = { physical: ['#efe8d6', '#221c14'], fire: ['#d9432f', '#fff'], ice: ['#3b86d4', '#fff'], coldFire: ['#8a54c8', '#fff'] } as const;
 
 /**

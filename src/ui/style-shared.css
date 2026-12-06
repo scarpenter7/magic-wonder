@@ -932,3 +932,8 @@ body.screens .combatscreen .cscontrols > .box { background: #140e09cc; }
 /* G116: a Unit ability that wounds its own Unit is marked plainly on its button: a drop of blood before the words. */
 button.selfwound { border-color: #c4553f; }
 button.selfwound::before { content: ''; display: inline-block; width: .62em; height: .62em; margin-right: .4em; vertical-align: -.02em; background: #d8402f; border: 1px solid #fff9; border-radius: 0 60% 60% 60%; transform: rotate(45deg); }
+
+/* G113: the help of a ruins token on the map carries the Ruins rewards box of the info panel. */
+.ruintip { max-width: 330px; }
+.ruintip .ruinsafe { margin: 2px 0 5px; font-size: .92em; line-height: 1.35; opacity: .9; }
+.ruintip .ruinbox { padding: 6px 8px; border-radius: 8px; border: 1px solid #d9b35a88; background: #d9b35a1f; }

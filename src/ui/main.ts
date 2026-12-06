@@ -1,11 +1,11 @@
 import { AiHero } from '../ai/ai';
 import { animationsOffBySystem, animationsOn, announce, canAnimate, capture, celebrate, play, setAnimations } from './animate';
 import { tableCards } from './cardmotion';
-import { artDefs, attackIcon, crystalSvg, dieSvg, effectIcon, enemyToken, hexArt, iconSvg, inlineSvg, manaColor, placeIcon, shieldMark, siteArt } from './art';
+import { artDefs, attackIcon, crystalSvg, dieSvg, effectIcon, enemyToken, hexArt, iconSvg, inlineSvg, manaColor, placeIcon, ruinToken, shieldMark, siteArt } from './art';
 import { cardFace, enemyCard, skillTip, traitList, traitRow, unitFace, unitNotes } from './cards';
 import { heroPiece, heroPortrait, heroStanding } from './figures';
 import { CITY_INFO, GROUP_INFO, GROUP_NAME, REPUTATION_WORDS, SITE_INFO, TERRAIN_INFO, kw } from './glossary';
-import { GuardWords, rewardWords, ruinWords } from './ruins';
+import { GuardWords, guardWords, rewardWords, ruinWords } from './ruins';
 import { bandSvg, bookMark, coverSvg, wholeOf, wholeSvg, extraOf, fitted, fogPatch, groundRank, growthArt, pictureSvg, seamless, siteFillsSpace, skillPicture, softGround, tacticPicture } from './painted';
 import { DEFAULT_THEME, THEMES, applyTheme, artSet, heroColor, heroColors, setTheme, theme } from './theme';
 import { TUTORIAL, tutorialGame } from './tutorial';
@@ -488,6 +488,13 @@ export function ruinBox(h: Hex, fight: boolean): string {
       + `<div class="rbline"><span class="rbicons">${token.rewards.map(rewardIcon).join('')}</span><span>${kw(`Reward: ${rewardWords(token.rewards)}.`)}</span></div>`;
   }
   return `<div class="ruinsafe">${safe}</div><div class="ruinbox" data-ruin="${!token ? 'down' : token.kind}"><b class="rbhead">Ruins rewards</b>${body}</div>`;
+}
+
+/** G113: the help of the token(s) lying on a ruins space: what the token is, then the same Ruins rewards box. */
+function ruinTokenTip(h: Hex, fight: boolean): string {
+  const token = h.ruin!.revealed ? RUIN[h.ruin!.token] : null;
+  const title = !token ? 'Ruins token, face down' : token.kind === 'altar' ? `Ruins token: ${token.color} altar` : `Ruins token: ${guardWords(token.enemies).replace(/ \([^)]*\)/g, '')}`;
+  return `<b class="ttitle">${esc(title)}</b><div class="ruintip">${ruinBox(h, fight)}</div>`;
 }
 
 /** The starting tile's lakes that open onto the sea (G48), by "q,r": filled by coastLakes() as the map is drawn. */
@@ -1313,12 +1320,33 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
       const nth = tokens.slice(0, i).filter((o) => o.enemyId === g.enemyId).length;
       out += `<g transform="translate(${tx.toFixed(1)} ${h.site ? (theme().layout === 'flat' ? -17 : -22) : 3})" data-key="tok-${k}-${g.enemyId}-${nth}" data-tokhex="${k}" data-enemy="${g.enemyId}" data-state="${g.revealed ? 'up' : 'down'}" ${tip(g.revealed ? enemyCard(g.enemyId, undefined, h.garrison?.includes(g as never) ? h.site : undefined) : hiddenTip(g.enemyId, h.garrison?.includes(g as never) ? h.site : undefined))}${move}><g class="in">${enemyToken(g.enemyId, r, g.revealed)}</g></g>`;
     });
-    if (h.ruin) {
+    // G113 (Sam, 2026-12-05; this brings back what G40 took off the map): a ruins space shows what its token is,
+    // at the top of the space where a site's guards stand, clear of the hero and the ruins themselves. Unknown: the
+    // ruins token's back. An altar: the altar token of its colour. Guards: the face-down token of each guard the
+    // token names, fanned so that they overlap and every one shows. Once a hero has entered, the guards drawn are
+    // the garrison above, face up, and stand in their place; beaten, they go with the token.
+    if (h.ruin && !h.garrison?.length) {
       const token = h.ruin.revealed ? RUIN[h.ruin.token] : null;
-      const label = !token ? '?' : token.kind === 'altar' ? 'altar' : `${token.enemies.length} foes`;
-      // In a set with painted ruins every ruins space looks the same: the ruins picture alone, with nothing laid over
-      // it (G40). What lies there is told by the tip and the info panel.
-      if (!extraOf('ruin-back')) out += `<g transform="translate(0 18) scale(${textScale()})" data-key="ruin-${k}" data-state="${h.ruin.revealed ? 'up' : 'down'}" ${tip(`<b class="ttitle">Ruins token</b>${line(kw(ruinText(h)))}`)}${move}><rect x="-17" y="-7" width="34" height="12" rx="6" fill="${token?.kind === 'altar' ? manaColor(token.color) : '#f1d36a'}" stroke="#0007"/><text y="2.5" style="font-size:8px;font-weight:700;fill:${token?.kind === 'altar' && token.color !== 'white' ? '#fff' : '#222'}">${label}</text></g>`;
+      const flat = theme().layout === 'flat';
+      // A hero standing here fills the middle of the space: the tokens then stand to its sides. Otherwise one token
+      // lies up and to the right, beside the cost of moving here, and the guards fan out across the top.
+      const hero = s.players.some((p) => p.q === h.q && p.r === h.r);
+      const r = hero ? 11 : 12.5;
+      const one: [number, number] = hero ? [19.5, flat ? -6 : -8] : [13.5, flat ? -11 : -14.5];
+      let lying: string;
+      if (!token || token.kind === 'altar') lying = `<g transform="translate(${one[0]} ${one[1]})">${ruinToken(token ? token.color : null, r)}</g>`;
+      else {
+        const n = token.enemies.length;
+        const step = n <= 2 ? 15 : Math.max(11, 34 / (n - 1));
+        lying = token.enemies.map((grp, i) => {
+          const id = Object.keys(ENEMY).find((e) => ENEMY[e].group === grp)!;
+          const turn = n > 1 ? -9 + (18 * i) / (n - 1) : 0;
+          const at = hero ? `translate(${i % 2 ? one[0] : -one[0]} ${one[1] + Math.floor(i / 2) * 15})`
+            : `translate(${(-((n - 1) * step) / 2 + i * step).toFixed(1)} ${((flat ? -17 : -22) + Math.abs(turn) / 9).toFixed(1)}) rotate(${turn.toFixed(1)})`;
+          return `<g transform="${at}" data-guard="${grp}">${enemyToken(id, r - 1, false)}</g>`;
+        }).join('');
+      }
+      out += `<g data-key="ruin-${k}" data-ruintoken="${!token ? 'down' : token.kind}" data-state="${!token ? 'down' : h.ruin.token}" ${tip(ruinTokenTip(h, !!fight(k)))}${move}><g class="in">${lying}</g></g>`;
     }
     // A padlock beside the cost where going there cannot be taken back: something would be revealed, or a fight begun.
     const lock = extraOf('icon-lock');
