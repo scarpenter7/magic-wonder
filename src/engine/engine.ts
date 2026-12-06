@@ -1167,6 +1167,19 @@ function tidyActions(state: GameState, p: Player): Action[] {
   return [...new Set(p.hand.filter((id) => id !== WOUND))].map((card): Action => ({ type: 'tidy', card }));
 }
 
+/**
+ * The cards a hero draws over the Hand limit for where they stand, at the end of a turn and when a new Round is dealt
+ * (rulebook, Drawing new cards). On or beside a keep you own: +1 per keep owned anywhere. On or beside a conquered
+ * city: +2 for its leader, +1 with a Shield there. The two do not add up; the higher one counts.
+ */
+export function siteHandBonus(state: GameState, p: Player): number {
+  const near = [state.hexes[key(p.q, p.r)], ...neighbors(p.q, p.r).map(([q, r]) => state.hexes[key(q, r)])].filter(Boolean);
+  const ownKeep = (h: Hex) => h.site === 'keep' && h.owner === p.id;
+  const keeps = near.some(ownKeep) ? Object.values(state.hexes).filter(ownKeep).length : 0;
+  const city = Math.max(0, ...near.filter(cityConquered).map((h) => (h.owner === p.id ? 2 : h.shields?.[p.id] ? 1 : 0)));
+  return Math.max(keeps, city);
+}
+
 /** The end of the end of turn: top up the offers cards were taken from, draw up to the hand limit, and pass. */
 function finishEndOfTurn(state: GameState, rng: Rng): void {
   const { playerId, again, refill = [], noDraw } = state.endOfTurn!;
@@ -1179,13 +1192,8 @@ function finishEndOfTurn(state: GameState, rng: Rng): void {
 
   // Planning (day tactic 4): one extra card when the hand still holds two or more.
   const planning = state.time === 'day' && p.tactic === 4 && p.hand.length >= 2 ? 1 : 0;
-  // On or beside a keep you own: +1 per keep owned. On or beside a city: +2 for its leader, +1 with a Shield there.
-  const near = [state.hexes[key(p.q, p.r)], ...neighbors(p.q, p.r).map(([q, r]) => state.hexes[key(q, r)])].filter(Boolean);
-  const ownKeep = (h: Hex) => h.site === 'keep' && h.owner === p.id;
-  const keeps = near.some(ownKeep) ? Object.values(state.hexes).filter(ownKeep).length : 0;
-  const city = Math.max(0, ...near.filter(cityConquered).map((h) => (h.owner === p.id ? 2 : h.shields?.[p.id] ? 1 : 0)));
   // Meditation: two cards over the limit.
-  if (!noDraw) drawCards(p, Math.max(0, p.handLimit + planning + Math.max(keeps, city) + p.handBonus - p.hand.length));
+  if (!noDraw) drawCards(p, Math.max(0, p.handLimit + planning + siteHandBonus(state, p) + p.handBonus - p.hand.length));
   p.handBonus = 0;
 
   if (state.finalTurns !== null && --state.finalTurns <= 0) {
@@ -1232,7 +1240,8 @@ function endRound(state: GameState, rng: Rng): void {
       if (u.bannerUsed) u.bannerUsed = false;
     }
     for (const s of p.skills) s.flipped = false;
-    drawCards(p, p.handLimit);
+    // The new hand counts keeps and cities too (rulebook, preparing a new Round).
+    drawCards(p, p.handLimit + siteHandBonus(state, p));
   }
   // Interactive Skills still out come back with the rest.
   state.center = emptyCenter();
