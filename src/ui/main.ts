@@ -1965,7 +1965,18 @@ function combatBox(s: GameState, legal: Action[] = []): string {
     const settle = settling.includes(i) ? `<tr class="defendrow" data-key="defend-${i}"><td colspan="5">${defendCell(s, p, c, i, legal)}</td></tr>` : '';
     return `<tr class="${e.defeated ? 'gone' : ''}" data-key="cmb-${c.enemies.indexOf(e)}" data-state="${state}" ${tip(enemyCard(e.enemyId, live))}><td>${tokenPic(e.enemyId, 34)} <b>${esc(def.name)}</b>${e.summonedId ? `<br><span class="dim">calls ${esc(ENEMY[e.summonedId].name)}</span>` : ''}${state ? `<br><span class="state">${state}</span>` : ''}</td><td>${attack ? `${ELEMENT[attack.element]}${attack.value}` : '—'}</td><td>${live.armor}</td><td>${artSet() ? traitRow({ abilities, resists: live.resists }, 16) || '—' : [...abilities, ...live.resists.map((r) => `resists ${r}`)].map((a) => kw(a)).join(', ') || '—'}</td><td>${def.fame}</td></tr>` + settle;
   }).join('');
-  const pool = (name: string, term: string, rec: Record<string, number>) => { const t = Object.entries(rec).filter(([, n]) => n).map(([el, n]) => `${n}${el === 'physical' ? '' : ' ' + el}`).join(' + '); return t ? chip(term === 'block' ? 'block' : term === 'attack' ? 'attack' : term, `${name} ${t}`, term, 'pool', watch(`pool-${term}`, Object.values(rec).reduce((a, b) => a + b, 0), 'pop')) : ''; };
+  // The hero's points for the fight. Each element has its own icon (Sam, 2026-12-06): the fist stands for a physical
+  // Attack only; Fire, Ice and Cold Fire show their own, beside the bow of a Ranged Attack, the catapult of a Siege
+  // Attack or the shield of a Block.
+  const pool = (name: string, term: 'ranged' | 'siege' | 'attack' | 'block', rec: Record<string, number>) => {
+    const parts = Object.entries(rec).filter(([, n]) => n).map(([el, n]) => {
+      const kind = term === 'attack' ? (el === 'physical' ? attackIcon('physical', 14) : '') : iconSvg(term, 13);
+      const element = el === 'physical' ? '' : attackIcon(el, 14);
+      const words = term === 'attack' || term === 'block' ? `${ELEMENT[el as keyof typeof ELEMENT]}${name} ${n}` : `${name} ${ELEMENT[el as keyof typeof ELEMENT]}${n}`;
+      return `<span class="poolpart" data-element="${el}">${kind}${element}${words}</span>`;
+    });
+    return parts.length ? `<span class="chip pool" data-kw="${term}"${watch(`pool-${term}`, Object.values(rec).reduce((a, b) => a + b, 0), 'pop')}>${parts.join('<i class="plus">+</i>')}</span>` : '';
+  };
   const phases = PHASES.map(([k, name]) => `<span class="phase${c.phase === k ? ' on' : ''}"${c.phase === k ? ` data-key="phase-${k}"` : ''}>${name}</span>`).join('<i>›</i>');
   return `<div class="box combat" data-key="combat-box"><h2>Combat${c.nightRules ? ' · night rules' : ''}</h2><div class="phases">${phases}</div><table><tr><th>Enemy</th><th data-kw="attack">Attack</th><th data-kw="armor">Armor</th><th>Traits</th><th data-kw="fame">Fame</th></tr>${rows}</table>
     <div class="bar" style="margin-top:6px">${pool('Ranged', 'ranged', c.points.ranged)}${pool('Siege', 'siege', c.points.siege)}${pool('Attack', 'attack', c.points.melee)}${pool('Block', 'block', c.points.block)}${c.damage ? chip('wound', `Damage to assign ${c.damage.remaining}`, 'wound', 'bad') : ''}</div>${damageWarning(p, c)}</div>`;

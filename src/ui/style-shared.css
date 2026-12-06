@@ -975,3 +975,8 @@ button.selfwound::before { content: ''; display: inline-block; width: .62em; hei
 .turnbox .tabhint { display: block; margin-top: 7px; line-height: 1.5; }
 .turnbox .tabhint .tablink { all: unset; cursor: pointer; font-weight: 700; color: var(--accent, #e9c25a); text-decoration: underline; text-underline-offset: 2px; }
 .turnbox .tabhint .tablink:hover, .turnbox .tabhint .tablink:focus-visible { filter: brightness(1.2); }
+
+/* The hero's points in a fight: each element of a kind with its own icon, joined by a plus. */
+.chip.pool { display: inline-flex; align-items: center; gap: 5px; }
+.chip.pool .poolpart { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.chip.pool .plus { font-style: normal; opacity: .7; }

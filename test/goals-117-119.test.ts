@@ -84,4 +84,37 @@ describe('G117-G119 and G110 reopened', () => {
     expect(css).toMatch(/\.side > \*[^{]*\{ zoom: var\(--ts\); \}/);
     expect(css).toContain('.tcard.side > .tpos { zoom: 1; }');
   });
+
+  it('The hero\'s points in a fight show each element with its own icon: the fist only for a physical Attack', async () => {
+    const { applyAction, legalActions } = await import('../src/engine');
+    const { TUTORIAL, tutorialGame } = await import('../src/ui/tutorial');
+    let s = tutorialGame();
+    for (const step of TUTORIAL) {
+      if (step.title === 'Block') break;
+      if (!step.want) continue;
+      s = structuredClone(applyAction(s, legalActions(s).find((x) => step.want!(x, s))!).state);
+      step.after?.(s);
+    }
+    Object.assign(s.combat!.points.melee, { physical: 2, ice: 4 });
+    Object.assign(s.combat!.points.ranged, { fire: 3 });
+    Object.assign(s.combat!.points.siege, { coldFire: 1 });
+    localStorage.setItem('mw-save', JSON.stringify({ v: 1, state: s, log: [], ai: { playouts: 120, maxMs: 800 } }));
+    await import('../src/ui/main');
+    document.getElementById('ready')?.click();
+    const { attackIcon, iconSvg } = await import('../src/ui/art');
+    const part = (kind: string, el: string) => document.querySelector(`.chip.pool[data-kw="${kind}"] .poolpart[data-element="${el}"]`)!;
+    const html = (svg: string) => { const d = document.createElement('div'); d.innerHTML = svg; return d.innerHTML; };
+    const fist = html(attackIcon('physical', 14));
+    expect(part('attack', 'physical').textContent).toBe('Attack 2');
+    expect(part('attack', 'physical').innerHTML).toContain(fist);
+    expect(part('attack', 'ice').textContent).toBe('Ice Attack 4');
+    expect(part('attack', 'ice').innerHTML).not.toContain(fist);
+    expect(part('attack', 'ice').innerHTML).toContain(html(attackIcon('ice', 14)));
+    // Ranged and Siege keep the bow and the catapult, with the element beside them.
+    expect(part('ranged', 'fire').textContent).toBe('Ranged Fire 3');
+    expect(part('ranged', 'fire').innerHTML).toContain(html(iconSvg('ranged', 13)));
+    expect(part('ranged', 'fire').innerHTML).toContain(html(attackIcon('fire', 14)));
+    expect(part('siege', 'coldFire').innerHTML).toContain(html(iconSvg('siege', 13)));
+    expect(part('siege', 'coldFire').innerHTML).toContain(html(attackIcon('coldFire', 14)));
+  });
 });
