@@ -1062,3 +1062,13 @@ body.screens .setup.victory button { font-family: inherit; }
 button:disabled .bico { opacity: .55; }
 button.back .bico, button.closex .bico { margin-right: 0; }
 .tk b .bico { vertical-align: -.2em; }
+
+/* A city's bonus to its defenders: a section of its own, one line for each bonus with its icon (Sam, 2026-12-06). */
+.cityguards { margin: 6px 0 5px; padding: 5px 8px 6px; border: 1px solid #c9453a66; border-left: 3px solid #c9453a; border-radius: 6px; background: #c9453a14; text-align: left; }
+.cityguards .cghead { font: 700 10.5px system-ui; letter-spacing: .06em; text-transform: uppercase; color: #ff9a8f; margin-bottom: 3px; }
+.cityguards .cgrow { display: flex; align-items: center; gap: 7px; font-size: 12.5px; line-height: 1.25; padding: 2px 0; }
+.cityguards .cgico { display: inline-flex; gap: 2px; flex: none; min-width: 18px; justify-content: center; }
+.cityguards .cgrow b { flex: none; white-space: nowrap; color: #ffe2a8; }
+.cityguards .cgwho { opacity: .85; }
+.cityguards .cgall { opacity: .8; } .cityguards .cgall b { color: inherit; font-weight: 600; }
+.enc-city .cityguards { margin: 4px 0; }

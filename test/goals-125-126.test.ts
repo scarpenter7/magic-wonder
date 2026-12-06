@@ -90,4 +90,27 @@ describe('G125 and G126', () => {
     p.skills = [{ id: 'norowas-bonds-of-loyalty', flipped: false } as GameState['players'][number]['skills'][number]];
     expect(commandMarks(p)).toMatchObject({ tokens: 4, used: 2, free: 2 });
   });
+
+  it('each city sets out its defenders\' bonus as a section of its own, with icons, apart from what it sells', async () => {
+    localStorage.setItem('mw-visuals', 'midjourney');
+    await import('../src/ui/main');
+    const { cityGuards, cityTrade, CITY_GUARDS } = await import('../src/ui/cityinfo');
+    expect(Object.keys(CITY_GUARDS).sort()).toEqual(['blue', 'green', 'red', 'white']);
+    const box = document.createElement('div');
+    const rows = (color: string) => { box.innerHTML = cityGuards(color); return [...box.querySelectorAll('.cityguards .cgrow:not(.cgall)')].map((r) => [r.querySelectorAll('.cgico svg').length, r.querySelector('b')!.textContent, r.querySelector('.cgwho')!.textContent]); };
+    expect(rows('white')).toEqual([[1, '+1 Armor', 'every defender']]);
+    expect(rows('blue')).toEqual([[2, '+2 Attack', 'defenders that attack with Fire or Ice'], [1, '+1 Attack', 'defenders that attack with Cold Fire']]);
+    expect(rows('red')).toEqual([[1, 'Brutal', 'defenders with a physical attack: unblocked, it deals double damage']]);
+    expect(rows('green')).toEqual([[1, 'Poison', 'defenders with a physical attack: each Wound it gives brings a second']]);
+    expect(box.querySelector('.cghead')!.textContent).toBe("Its defenders' bonus");
+    expect(box.querySelector('.cgall')!.textContent).toContain('Fortified');
+    expect(box.querySelector('.cityguards')!.getAttribute('data-cityguards')).toBe('green');
+    // The words explain themselves on pointing, like everywhere.
+    expect(box.querySelector('.cgrow b [data-kw="poison"], .cgrow b[data-kw="poison"]')).not.toBeNull();
+    // What the city sells is the rest of its line, without the bonus.
+    expect(cityTrade('white')).toBe('Any Unit on offer can be recruited here.');
+    expect(cityTrade('red')).toBe('Artifacts are sold here for 12 Influence.');
+    for (const c of ['white', 'blue', 'red', 'green']) expect(cityTrade(c)).not.toMatch(/defenders/);
+    expect(cityGuards(undefined)).toBe('');
+  });
 });

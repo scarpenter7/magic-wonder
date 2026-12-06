@@ -9,6 +9,7 @@ import { cardFace, traitRow, unitFace } from './cards';
 import { heroPortrait } from './figures';
 import { extraOf, growthArt, pictureSvg, skillPicture, tacticPicture, wholeOf, wholeSvg } from './painted';
 import { CITY_INFO, GLOSSARY, SITE_INFO, TERRAIN_INFO, kw } from './glossary';
+import { cityGuards, cityTrade } from './cityinfo';
 import { cap, effectText, esc } from './text';
 import { rewardWords } from './ruins';
 
@@ -228,7 +229,7 @@ function siteEntries(): Entry[] {
       detail: () => {
         const defenders = SITE_DEFENDERS[site];
         const foes = defenders ? defenders.map((g) => ENEMIES.filter((e) => e.group === g)).flat() : [];
-        const cities = site === 'city' ? `<div class="enc-cities">${COLORS.map(([c, label]) => `<div class="enc-city">${sitePic('city', 46, c)}<div><b>${label} city</b>${para(cap(CITY_INFO[c].replace(/^\w+ city: /, '')))}</div></div>`).join('')}</div>` : '';
+        const cities = site === 'city' ? `<div class="enc-cities">${COLORS.map(([c, label]) => `<div class="enc-city">${sitePic('city', 46, c)}<div><b>${label} city</b>${cityGuards(c, 16)}${para(cap(cityTrade(c)))}</div></div>`).join('')}</div>` : '';
         const mines = site === 'mine' ? `<div class="enc-links">${COLORS.map(([c]) => sitePic('mine', 46, c)).join('')}</div>` : '';
         const scene = extraOf(`scene-${site}`);
         return `<div class="enc-hero">${scene ? pictureSvg(scene, 300, 170, 'scene') : ''}${sitePic(site, 140)}</div>

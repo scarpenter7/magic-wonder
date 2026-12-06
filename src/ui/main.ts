@@ -4,7 +4,7 @@ import { tableCards } from './cardmotion';
 import { artDefs, attackIcon, crystalSvg, dieSvg, effectIcon, enemyToken, hexArt, iconSvg, inlineSvg, manaColor, placeIcon, ruinToken, shieldMark, siteArt } from './art';
 import { cardFace, enemyCard, skillTip, traitList, traitRow, unitFace, unitNotes } from './cards';
 import { heroPiece, heroPortrait, heroStanding } from './figures';
-import { CITY_INFO, GROUP_INFO, GROUP_NAME, REPUTATION_WORDS, SITE_INFO, TERRAIN_INFO, kw } from './glossary';
+import { GROUP_INFO, GROUP_NAME, REPUTATION_WORDS, SITE_INFO, TERRAIN_INFO, kw } from './glossary';
 import { resetTiles, wholeTile, wireSkillTiles } from './skilltiles';
 import { GuardWords, guardWords, rewardWords, ruinWords } from './ruins';
 import { bandSvg, bookMark, coverSvg, wholeOf, wholeSvg, extraOf, fitted, fogPatch, groundRank, growthArt, pictureSvg, seamless, siteFillsSpace, skillPicture, softGround, tacticPicture } from './painted';
@@ -16,6 +16,7 @@ import { installTips, refreshTip, reputationTrack, resetTips, setHeroHelp, tip }
 import './encyclopedia';
 import { applySizes, fitVictory, grips, onResize } from './resize';
 import { actionIcon, buttonIcon, setIconState } from './acticons';
+import { cityGuards, cityTrade } from './cityinfo';
 import { TITLES, cellHelp, columnHelp, scoreLines, type ScoreKey } from './scorehelp';
 import { APP_ICON } from './appicon';
 import { readyKey, readySkills, type ReadySkill } from './readyskills';
@@ -569,7 +570,8 @@ function hexTip(s: GameState, h: Hex): string {
   if (h.site) {
     title = h.site === 'mine' && h.color ? `${cap(h.color)} crystal mine` : h.site === 'city' && h.color ? `${cap(h.color)} city` : SITE_INFO[h.site].name;
     out += `<div class="tsub">On ${land.name.toLowerCase()}</div>${line(kw(SITE_INFO[h.site].text))}`;
-    if (h.site === 'city' && h.color) out += line(kw(`${CITY_INFO[h.color]} Its level is ${s.cityLevel}.`));
+    // A city's bonus to its defenders is a section of its own, while there are defenders (cityinfo.ts).
+    if (h.site === 'city' && h.color) out += `${h.owner === undefined ? cityGuards(h.color) : ''}${line(kw(`${cityTrade(h.color)} Its level is ${s.cityLevel}.`))}`;
     if (h.burned) out += line('<i>Burned to the ground. Nothing more can be done here.</i>');
   } else out += line(kw(land.text));
   if (h.ruin) out += `${line(kw(ruinText(h)))}${line(kw('Moving here starts no fight; entering the ruins is a choice made once here.'), 'dim')}`;
@@ -607,10 +609,11 @@ function hexPanel(s: GameState, legal: Action[]): string {
     // A city's Shields are set out in a table under its row (cityShields), not strung into this line.
     const notes = [h.burned ? 'Burned down' : '', h.owner !== undefined ? `${h.site === 'city' ? 'Conquered · led' : 'Held'} by ${esc(s.players[h.owner].name)}` : '',
       ...(h.site === 'city' ? [] : Object.entries(h.shields ?? {}).filter(([, n]) => n > 0).map(([id, n]) => `${esc(s.players[Number(id)].name)}: ${n} shield${n > 1 ? 's' : ''}`))].filter(Boolean).join(' · ');
-    const more = `${line(kw(SITE_INFO[h.site].text))}${h.site === 'city' && h.color ? line(kw(`${CITY_INFO[h.color]} Its level is ${s.cityLevel}.`)) : ''}${h.burned ? line('<i>Burned to the ground. Nothing more can be done here.</i>') : ''}`;
+    const guards = h.site === 'city' && h.owner === undefined ? cityGuards(h.color) : '';
+    const more = `${line(kw(SITE_INFO[h.site].text))}${h.site === 'city' && h.color ? `${guards}${line(kw(`${cityTrade(h.color)} Its level is ${s.cityLevel}.`))}` : ''}${h.burned ? line('<i>Burned to the ground. Nothing more can be done here.</i>') : ''}`;
     siteRow = rows.length;
     rows.push(row(pic(`${siteFillsSpace(h.site) ? '' : hexArt(h.terrain, h.q, h.r)}${siteArt(h.site, h.color, !!h.burned, h.q, h.r)}`), `${placeIcon(h.site, 16)}${esc(title)}`, notes || 'Site', `<b class="ttitle">${placeIcon(h.site, 20)}${esc(title)}</b>${more}`,
-      `${SITE_INFO[h.site].text}${h.site === 'city' && h.color ? ` ${CITY_INFO[h.color]} Its level is ${s.cityLevel}.` : ''}`, `sites:${h.site}`, h.site === 'city' ? cityShields(s, h) : ''));
+      `${SITE_INFO[h.site].text}${h.site === 'city' && h.color ? ` ${cityTrade(h.color)} Its level is ${s.cityLevel}.` : ''}`, `sites:${h.site}`, h.site === 'city' ? `${guards}${cityShields(s, h)}` : ''));
   }
   rows.push(row(pic(hexArt(h.terrain, h.q, h.r) + growthArt(h.terrain, h.q, h.r)), esc(land.name), cost === null ? 'Cannot be entered' : `Terrain · ${cost} Move to enter`,
     `<b class="ttitle">${esc(land.name)}</b>${line(kw(land.text))}${line(cost === null ? 'Cannot be entered.' : kw(`Entering costs ${cost} Move right now.`), 'dim')}`, h.site ? '' : land.text, `terrain:${h.terrain}`));
