@@ -1,5 +1,6 @@
 import { TACTICS, UNIT, type Action, type GameState, type Player } from '../engine';
 import { unitAbilityNote } from './choices';
+import { endTurnWords } from './text';
 
 /** A tactic's button says what the tactic says. */
 const tactic = (s: GameState, name: string): Help | null => {
@@ -36,13 +37,24 @@ export function actionHelp(a: Action | { type: 'undo' }, s: GameState, p: Player
           'Good for: cards that will not help next turn, such as Block cards when you mean to explore. Each discard can be taken back until you end the turn.',
         ],
       };
-    case 'endTurn':
+    case 'endTurn': {
+      // Named by what it begins; "End turn" is only the last click (Sam, 2026-12-06).
+      const title = endTurnWords(s);
+      if (title === 'End turn') return { title, lines: ['Ends your turn and passes play to the next hero. Cards played go to your discard pile, Move, Influence and mana tokens left over are lost, and you draw back up to your hand limit.', 'It cannot be taken back.'] };
+      return {
+        title,
+        lines: [
+          'You are done acting this turn. Cards played go to your discard pile; Move, Influence and mana tokens left over are lost.',
+          'Then come the things that happen at the end of a turn: a reward to choose, a crystal from a mine you stand on, a Level reached. Before you draw, you may discard any cards you do not want from your hand.',
+          'End turn is the last button: it draws your cards and passes play. This step cannot be taken back.',
+        ],
+      };
+    }
     case 'finishTurn':
       return {
         title: 'End turn',
         lines: [
-          'Ends your turn. Cards played go to your discard pile, mana tokens left over are lost. Before you draw back up to your hand limit, you may discard any cards you do not want from your hand.',
-          'Things that happen at the end of a turn come first: a reward to choose, a crystal from a mine you stand on, a level reached.',
+          'Draws you back up to your hand limit and passes play to the next hero. What you chose at the end of this turn is kept.',
           'It cannot be taken back once the next hero has begun.',
         ],
       };

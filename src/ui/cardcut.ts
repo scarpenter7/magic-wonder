@@ -49,6 +49,16 @@ function washes(box: HTMLElement, fx: HTMLElement[]): void {
   const rule = basic.nextElementSibling as HTMLElement | null;
   basic.style.setProperty('--above', `${basic.offsetTop}px`);
   if (rule?.classList.contains('rule')) basic.style.setProperty('--below', `${rule.offsetTop + rule.offsetHeight / 2 - basic.offsetTop}px`);
+  // A cut line hides what overflows it, and the wash hangs from the line: it would be cut to a strip behind the words
+  // (Sam, 2026-12-06, on the Spells of a pick screen). So where the basic line is cut, the wash is laid by the box
+  // itself, over the same reach: from the frame at the top down to the divider.
+  box.querySelector(':scope > .washtop')?.remove();
+  if (basic.classList.contains('cut') && rule?.classList.contains('rule')) {
+    const wash = document.createElement('i');
+    wash.className = 'washtop';
+    wash.style.setProperty('--wash-h', `${rule.offsetTop + rule.offsetHeight / 2}px`);
+    box.appendChild(wash);
+  }
 }
 
 /**
@@ -59,6 +69,8 @@ function fullText(face: HTMLElement, inside: boolean): HTMLElement | null {
   const box = face.querySelector<HTMLElement>(':scope .cfx');
   if (!box) return null;
   const copy = box.cloneNode(true) as HTMLElement;
+  // The whole text is not cut, so its wash hangs from its own first line again.
+  copy.querySelector(':scope > .washtop')?.remove();
   copy.querySelectorAll<HTMLElement>('.fx').forEach((el) => { el.classList.remove('cut'); el.style.removeProperty('-webkit-line-clamp'); });
   copy.classList.add('cfxfull');
   let holder: HTMLElement;

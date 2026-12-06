@@ -2448,7 +2448,12 @@ function draw(): void {
   // On a hero's last turn of the Round, End turn says so (G79).
   if (lastTurns(s)?.left.includes(p.id)) app().querySelectorAll<HTMLElement>('.turnbox [data-act]').forEach((el) => {
     const a = legal[Number(el.dataset.act)];
-    if (a && (a.type === 'endTurn' || a.type === 'finishTurn')) el.firstChild && el.childNodes.forEach((n) => { if (n.nodeType === 3 && /End turn/.test(n.textContent ?? '')) n.textContent = n.textContent!.replace('End turn', 'End your last turn'); });
+    // (The step that finishes the actions is named by what it begins, and says so in its own way.)
+    if (!a || (a.type !== 'endTurn' && a.type !== 'finishTurn')) return;
+    const words = [...el.childNodes].filter((n) => n.nodeType === 3 && !!n.textContent?.trim());
+    const end = words.find((n) => /End turn/.test(n.textContent!));
+    if (end) end.textContent = end.textContent!.replace('End turn', 'End your last turn');
+    else if (a.type === 'endTurn' && words.length) words[words.length - 1].textContent = `${words[words.length - 1].textContent!.trimEnd()} (your last turn)`;
   });
   app().querySelectorAll<HTMLElement>('.turnbox [data-pick], .choices [data-pick]').forEach((el) => {
     const to = pickTargets[Number(el.dataset.pick)];

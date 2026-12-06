@@ -14,7 +14,7 @@ async function playSome(enough = 2): Promise<void> {
     if (ready) { click(ready); continue; }
     if (replays().filter((r) => r.on).length >= enough) return;
     const b = [...document.querySelectorAll<HTMLElement>('[data-act]')];
-    const pick = b.find((x) => /^Tactic/.test(x.textContent ?? '') || x.classList.contains('tacticpick')) ?? b.find((x) => /^Move/.test((x.textContent ?? '').trim())) ?? b.find((x) => /End turn/.test(x.textContent ?? ''));
+    const pick = b.find((x) => /^Tactic/.test(x.textContent ?? '') || x.classList.contains('tacticpick')) ?? b.find((x) => /^Move/.test((x.textContent ?? '').trim())) ?? b.find((x) => /End turn|Finish actions|Level up|Claim your/.test(x.textContent ?? ''));
     if (pick) { click(pick); continue; }
     // A card's choices are open (how to pay, say): take the first, or clicking the card again would only close them.
     if (document.querySelector('.choices') && b[0]) { click(b[0]); continue; }

@@ -180,7 +180,7 @@ describe('the Heroes panel', () => {
     if (line) click(line);
     click(document.querySelector('.handtabs [data-handtab="units"]'));
     for (let i = 0; i < 6 && document.querySelector('.handtabs .htab.on')?.getAttribute('data-handtab') !== 'hand'; i++) {
-      const end = [...document.querySelectorAll<HTMLElement>('[data-act]')].find((b) => /End turn|End the turn/.test(b.textContent ?? ''));
+      const end = [...document.querySelectorAll<HTMLElement>('[data-act]')].find((b) => /End turn|End the turn|Finish actions|Level up|Claim your/.test(b.textContent ?? ''));
       if (end) click(end); else break;
       if (document.getElementById('ready')) click(document.getElementById('ready'));
     }
