@@ -146,4 +146,23 @@ describe('G117-G119 and G110 reopened', () => {
     h.shields = {};
     expect(cityShields(s, h)).toBe('');
   });
+
+  it('G117: in the encyclopedia a card with long text keeps its picture and grows; only a small tip falls back to the text alone', async () => {
+    const { wireCutCards } = await import('../src/ui/cardcut');
+    const card = '<div class="face big textcut"><div class="cart"></div><div class="cfx"><div class="fx basic cut">Long</div><div class="rule"></div><div class="fx strong cut">Longer</div></div></div>';
+    document.body.innerHTML = `<div class="enc-detail">${card}</div><div class="tiplayer">${card}</div>`;
+    // A card that would be far taller than usual once it holds all its text.
+    const height = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get(this: HTMLElement) { return this.classList.contains('tipgrow') ? 900 : 350; } });
+    try {
+      wireCutCards(document);
+    } finally {
+      if (height) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', height); else delete (HTMLElement.prototype as { offsetHeight?: number }).offsetHeight;
+    }
+    const inBook = document.querySelector('.enc-detail .face')!, inTip = document.querySelector('.tiplayer .face')!;
+    expect([inBook.classList.contains('tipgrow'), inBook.classList.contains('tipfull')]).toEqual([true, false]);
+    expect([inTip.classList.contains('tipgrow'), inTip.classList.contains('tipfull')]).toEqual([false, true]);
+    // Neither is cut short.
+    expect(document.querySelectorAll('.fx.cut').length).toBe(0);
+  });
 });

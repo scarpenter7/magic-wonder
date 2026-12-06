@@ -148,7 +148,10 @@ export function wireCutCards(root: ParentNode): void {
       face.querySelectorAll<HTMLElement>('.fx.cut').forEach((el) => { el.classList.remove('cut'); el.style.removeProperty('-webkit-line-clamp'); });
       const usual = face.offsetHeight;
       face.classList.add('tipgrow');
-      if (usual && face.offsetHeight > usual * GROW_MAX) { face.classList.remove('tipgrow'); face.classList.add('tipfull'); }
+      // G117 (Sam, 2026-12-06): the encyclopedia has the room, so a card there is always shown whole, its picture and
+      // all its text, however tall that makes it; the text-only face is for the small tips alone.
+      const roomy = !!face.closest('.enc-detail');
+      if (!roomy && usual && face.offsetHeight > usual * GROW_MAX) { face.classList.remove('tipgrow'); face.classList.add('tipfull'); }
       const box = face.querySelector<HTMLElement>('.cfx');
       if (box) washes(box, [...box.querySelectorAll<HTMLElement>(':scope > .fx')]);
       return;
