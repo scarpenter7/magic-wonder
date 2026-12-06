@@ -958,3 +958,8 @@ button.selfwound::before { content: ''; display: inline-block; width: .62em; hei
    content and its padding. resize.ts measures the chips, picks how many even columns hold them, and lets a wide chip
    take two; nothing is cut off. */
 .player .pchips .chip, .player .pchips button.chip { padding: 0 8px; overflow: visible; }
+
+/* G118: the turn panel's one line pointing at the Units and Skills tabs; the names open the tabs. */
+.turnbox .tabhint { display: block; margin-top: 7px; line-height: 1.5; }
+.turnbox .tabhint .tablink { all: unset; cursor: pointer; font-weight: 700; color: var(--accent, #e9c25a); text-decoration: underline; text-underline-offset: 2px; }
+.turnbox .tabhint .tablink:hover, .turnbox .tabhint .tablink:focus-visible { filter: brightness(1.2); }

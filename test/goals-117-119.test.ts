@@ -43,4 +43,37 @@ describe('G117-G119 and G110 reopened', () => {
     const undo = document.getElementById('undo') as HTMLButtonElement;
     if (!undo.disabled) { click(undo); expect(hand().scrollLeft).toBe(420); }
   });
+
+  it('G118: the turn panel lists no Unit or Skill use; they are used from their tabs, which one line points at', async () => {
+    const pid = await open((s, id) => {
+      const p = s.players[id];
+      p.units = [{ id: 'peasants', spent: false, wounds: 0 } as never, { id: 'utem-swordsmen', spent: false, wounds: 0 } as never];
+      p.skills = [{ id: 'goldyx-green-crystal-craft', flipped: false } as never];
+    });
+    const engine = await import('../src/engine');
+    const state = () => JSON.parse(localStorage.getItem('mw-save')!).state as GameState;
+    const uses = engine.legalActions(state()).filter((a) => a.type === 'useUnit' || a.type === 'useSkill');
+    expect(uses.some((a) => a.type === 'useUnit')).toBe(true);
+    expect(uses.some((a) => a.type === 'useSkill')).toBe(true);
+    // Nothing in the turn panel uses a Unit or a Skill.
+    const { actionText } = await import('../src/ui/text');
+    const words = uses.map((a) => actionText(a, state()));
+    const panel = document.querySelector('.turnbox')!;
+    for (const b of panel.querySelectorAll('[data-act], button.branch')) expect(words.some((w) => b.textContent!.includes(w.split(':')[0]))).toBe(false);
+    expect(panel.querySelector('.tabhint')!.textContent).toBe('Use Units and Skills from their tabs below.');
+    // The hint's words open the tabs; there every usable Unit is marked, and using one works.
+    click(panel.querySelector('.tabhint [data-handtab="units"]'));
+    const usable = [...document.querySelectorAll<HTMLElement>('.tabcards.units [data-tabuse]')];
+    expect(usable.length).toBe(1);
+    click(usable[0]);
+    // Peasants have several uses out of a fight: their choices open under the tab, with every one of them.
+    const offered = [...document.querySelectorAll('.tray .choices [data-act], .tray .choices button.branch')];
+    expect(offered.length).toBeGreaterThan(1);
+    click(document.querySelector('.tray .choices [data-act]'));
+    expect(state().players[pid].units[0].spent).toBe(true);
+    // And a Skill from its tab.
+    click(document.querySelector('.handtabs [data-handtab="skills"]'));
+    click(document.querySelector('.tabcards.skills [data-tabuse]'));
+    expect(state().players[pid].skills[0].flipped).toBe(true);
+  });
 });

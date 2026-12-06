@@ -61,6 +61,8 @@ let handTab: 'hand' | 'skills' | 'units' = 'hand';
 let tabHero: number | null = null;
 /** When this changes (a turn begins, a choice of cards comes up), the panel goes back to the hand by itself. */
 let tabNeed = '';
+/** The tutorial step whose tab was last opened for it, so that it is opened once and the learner may leave it. */
+let tutTab = -1;
 /**
  * What each player has already seen in their own Skills and Units tabs (G82): Skills by id, Units as how many of each
  * kind (a hero may have two of one kind). While anything is not in here, its tab carries a New badge (Sam, 2026-12-04).
@@ -2231,6 +2233,9 @@ function draw(): void {
     tabNeed = need;
     if (human && handTab !== 'hand') { handTab = 'hand'; tabHero = null; tabOpen = null; }
   }
+  // A tutorial step that works in the Units or Skills tab opens it as the step begins (G118).
+  if (tutorial && step?.tab && tutTab !== tutorial.i) { tutTab = tutorial.i; handTab = step.tab; tabHero = null; tabOpen = null; }
+  if (!tutorial) tutTab = -1;
   handOf = shown?.id ?? null;
   ready = human && !replay && mine ? readySkills(s, p, legal) : [];
   const readyOn = ready.length > 0 && readyQuiet !== readyKey(s, p);
@@ -2332,8 +2337,15 @@ function draw(): void {
   const atSite = human && !replay && !tutorial && !!siteOptions(s, p, legal);
   if (!atSite) { siteOpen = null; recruiting = null; }
   const siteKinds = (a: Action) => atSite && (a.type === 'recruit' || a.type === 'buyHealing' || (a.type === 'buy' && !a.learn) || a.type === 'plunder' || a.type === 'burnMonastery');
-  const others = legal.filter((a) => !['playCard', 'rest', 'move', 'explore'].includes(a.type) && !siteKinds(a))
+  // G118 (Sam, 2026-12-06): Unit abilities and Skills are used from the Units and Skills tabs, where each usable one
+  // is marked and opens its choices; the turn panel does not list them a second time. It keeps the steps that live
+  // nowhere else, and one line pointing at the tabs when something there can be used.
+  const tabUses: Action[] = human && !replay ? legal.filter((a) => a.type === 'useUnit' || a.type === 'useSkill') : [];
+  const others = legal.filter((a) => !['playCard', 'rest', 'move', 'explore'].includes(a.type) && !siteKinds(a) && !tabUses.includes(a))
     .filter((a) => !(blockRows && (a.type === 'block' || (a.type === 'endPhase' && unsettled > 0))));
+  const tabLink = (kind: 'units' | 'skills') => `<button class="tablink" data-handtab="${kind}">${kind === 'units' ? 'Units' : 'Skills'}</button>`;
+  const tabKinds = [tabUses.some((a) => a.type === 'useUnit') ? tabLink('units') : '', tabUses.some((a) => a.type === 'useSkill') ? tabLink('skills') : ''].filter(Boolean);
+  const tabHint = tabKinds.length ? `<small class="tabhint dim" data-tabhint>Use ${tabKinds.join(' and ')} from ${tabKinds.length > 1 ? 'their tabs' : 'the tab'} below.</small>` : '';
   const rests = human ? legal.filter((a) => a.type === 'rest') : [];
   // A long list of choices is offered a decision at a time; a list of combinations as things to tick.
   const leaf = (a: Action): Leaf => ({ a, index: legal.indexOf(a), text: describeFor(a, s), path: decisionPath(a, s), fixed: fixedOf(a) });
@@ -2446,6 +2458,7 @@ function draw(): void {
         ${choosing ? `<div class="rewardnote"><span>${popHidden ? 'The choice is put away. Bring it back to choose; the turn cannot go on until you do.' : 'Make your choice in the window over the game.'}</span>${popHidden ? `<button class="primary" data-rewardshow>${iconSvg('level', 16)} Choose ${esc(choiceName)}</button>` : ''}</div>` : tacticCards.length ? `<div class="tacticshead">${deckMark(`tactic-${s.time}`)}${s.time === 'day' ? 'Day' : 'Night'} tactics: the lowest number plays first</div><div class="tactics">${tacticCards.join('')}</div>${plain.length > tacticCards.length ? `<div class="actions">${tree(plain.filter((a) => a.type !== 'chooseTactic'), 'side')}</div>` : ''}` : plain.length ? `<div class="actions">${prepActs.length ? `<button class="branch" data-prepview title="Every card in your draw pile, to take one">Preparation: take a card from your draw pile${prepActs.every(fixedOf) ? LOCK : ''} <span class="more">▸</span></button>` : ''}${plain.length > prepActs.length ? tree(plain.filter((a) => a.type !== 'prepare'), 'side') : ''}</div>` : ''}
         ${atSite ? siteBox(s, p, legal, tree) : ''}
         ${rests.length ? `<div class="actions rest">${restRow()}</div>` : ''}
+        ${tabHint}
         ${human && !tutorial ? `<div class="bar" style="margin-top:8px"><button id="undo" ${game.canUndo() ? '' : 'disabled'}>Undo</button><small class="dim">Click a card's upper half for its basic effect, its lower half for its strong one, or its Sideways tab for 1 point. Click a glowing space to move; the dashed ones are further off and are walked to step by step. Click a bright dashed outline at the edge of the land to explore. Point at anything to see what it is. ${LOCK} marks what cannot be undone.</small></div>` : ''}
         ${replay ? '<small class="dim">The turn plays back step by step. The game itself has not changed.</small>' : ''}
       </div>`;
