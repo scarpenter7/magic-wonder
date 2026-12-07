@@ -141,6 +141,8 @@ let caption: { pid: number; text: string } | null = null;
 let picks: { scope: string; path: string[] } | null = null;
 /** At a level-up: the Skill picked so far, before the Advanced Action to go with it. */
 let levelSkill: string | null = null;
+/** The Unit picked to gain as a reward, by its place in the offer, while the Unit to disband for it is chosen. */
+let rewardUnit: number | null = null;
 /**
  * The reward pop-up, put away to look at the game: which choice it was put away for. A new choice due opens it
  * again by itself, and so does reloading the page.
@@ -2213,14 +2215,39 @@ function rewardView(s: GameState, p: Player, claims: Action[], legal: Action[]):
       <span class="ask">Pick the Advanced Action that comes with it</span><div class="rewardcards">${withIt.map((a) => (a.type === 'claim' && a.index >= 0 ? cardOf(s.offers.advanced[a.index], a) : `<button data-act="${legal.indexOf(a)}">No Advanced Action${lock(a)}</button>`)).join('')}</div></div>`;
   }
   const ask = { spell: 'Pick a Spell', advancedAction: 'Pick an Advanced Action', artifact: 'Pick the Artifact to keep (the other goes back under the deck)', unit: 'Pick a Unit to join you' }[head.kind];
+  if (head.kind === 'unit') {
+    // A Unit as a reward is chosen in two steps where every command token is in use (Sam, 2026-12-06): first the
+    // Unit to gain, each shown once, then which of the hero's Units it takes the place of. Before, every pair of the
+    // two was a card of its own.
+    const unitCard = (id: string, unit?: Player['units'][number]) => unitFace(id, { cls: 'card', terms: true, unit, owner: unit ? { hero: p.hero, color: heroColor(p.hero, p.id) } : undefined, attrs: `data-peek ${tip(unitFace(id, { cls: 'big', terms: true, unit }) + unitNotes(id, unit))}` });
+    const gains = claims.filter((a): a is Extract<Action, { type: 'claim' }> => a.type === 'claim' && a.index >= 0);
+    const offered = [...new Set(gains.map((a) => a.index))];
+    if (rewardUnit !== null && !offered.includes(rewardUnit)) rewardUnit = null;
+    if (rewardUnit === null) {
+      const cards = offered.map((index) => {
+        const ways = gains.filter((a) => a.index === index);
+        const id = s.offers.units[index];
+        // Room for it already (a free command token, or Bonds of Loyalty): taking the Unit is the whole choice.
+        if (ways.length === 1 && ways[0].disband === undefined) return pickCard(ways[0], `${unitCard(id)}${ways[0].bonds ? '<small class="dim">under Bonds of Loyalty</small>' : ''}`);
+        const next = ways.some((a) => a.disband !== undefined) ? 'then choose a Unit to disband' : 'then choose where it goes';
+        return `<div class="rewardpick step" data-rewardunit="${index}" role="button" tabindex="0">${unitCard(id)}<small class="dim">${next}</small></div>`;
+      }).join('');
+      return `<div class="lvlup"><span class="ask">Pick a Unit to join you</span><div class="rewardcards">${cards}</div>${none}</div>`;
+    }
+    const gained = s.offers.units[rewardUnit];
+    const ways = gains.filter((a) => a.index === rewardUnit);
+    const swaps = ways.some((a) => a.disband !== undefined);
+    const cards = ways.map((a) => (a.disband === undefined
+      ? `<button data-act="${legal.indexOf(a)}">${buttonIcon('unit')}${a.bonds ? 'Under Bonds of Loyalty' : 'Under a command token'}${lock(a)}</button>`
+      : pickCard(a, `${unitCard(p.units[a.disband].id, p.units[a.disband])}<small class="dim">disband ${esc(UNIT[p.units[a.disband].id].name)}</small>`))).join('');
+    return `<div class="lvlup"><span class="crumbs"><button class="back" data-rewardunitback title="Pick another Unit" aria-label="Pick another Unit">◂</button><span>Unit: ${esc(UNIT[gained].name)}</span></span>
+      <div class="rewardsplit"><div class="rewardgain"><span class="ask">Joining you</span><div class="rewardpick shown">${unitCard(gained)}</div></div><div class="rewardlose"><span class="ask">${swaps ? 'Pick the Unit to disband for it' : 'Pick where it goes'}</span><div class="rewardcards">${cards}</div></div></div>${none}</div>`;
+  }
   const faces = claims.map((a) => {
     if (a.type !== 'claim' || a.index < 0) return '';
     if (head.kind === 'spell') return cardOf(s.offers.spells[a.index], a);
     if (head.kind === 'advancedAction') return cardOf(s.offers.advanced[a.index], a);
-    if (head.kind === 'artifact') return cardOf(head.options![a.index], a);
-    const id = s.offers.units[a.index];
-    const face = unitFace(id, { cls: 'card', terms: true, attrs: `data-peek ${tip(unitFace(id, { cls: 'big', terms: true }) + unitNotes(id))}` });
-    return pickCard(a, a.disband !== undefined ? `${face}<small class="dim">disbanding ${esc(UNIT[p.units[a.disband].id].name)}</small>` : face);
+    return head.kind === 'artifact' ? cardOf(head.options![a.index], a) : '';
   }).join('');
   return `<div class="lvlup"><span class="ask">${ask}</span><div class="rewardcards">${faces}</div>${none}</div>`;
 }
@@ -2496,12 +2523,12 @@ function draw(): void {
   // End-of-turn choices are made from the things themselves.
   const choosing = human && !replay && !!s.endOfTurn && !s.endOfTurn.confirm && !!p.pending.length && plain.length > 0 && plain.every((a) => a.type === 'claim');
   // Which choice is due: the pop-up put away for one choice opens again for the next.
-  const choiceKey = choosing ? `${s.round}.${p.id}.${p.pending.length}.${p.pending[0].kind}.${levelSkill ?? ''}` : '';
+  const choiceKey = choosing ? `${s.round}.${p.id}.${p.pending.length}.${p.pending[0].kind}.${levelSkill ?? ''}.${rewardUnit ?? ''}` : '';
   if (rewardHidden !== null && rewardHidden.split('.').slice(0, 4).join('.') !== choiceKey.split('.').slice(0, 4).join('.')) rewardHidden = null;
   const popHidden = choosing && rewardHidden !== null;
   const choiceName = choosing ? ({ levelUp: 'your level-up', spell: 'your Spell', advancedAction: 'your Advanced Action', artifact: 'your Artifact', unit: 'your Unit' } as Record<string, string>)[p.pending[0].kind] ?? 'your reward' : '';
   // The Skill picked stays picked through a take-back, so Undo steps back one choice, not two.
-  if (!s.endOfTurn || replay) levelSkill = null;
+  if (!s.endOfTurn || replay) { levelSkill = null; rewardUnit = null; }
 
   const unitKeys = copies(s.offers.units);
   const offers = fold('units', `${deckMark('unit-regular', 'unit-elite')}Units for hire`, `<div class="minis unitoffer">${s.offers.units.map((id, i) => unitMini(id, `offer-${unitKeys[i]}`)).join('') || '<span class="dim">none</span>'}</div>${s.round < s.totalRounds && s.offers.units.length ? `<div class="offernote">${kw('At the end of the Round all of them go, and new Units are dealt.')}</div>` : ''}`, { term: 'unit', sum: `${s.offers.units.length}` })
@@ -2690,6 +2717,8 @@ function draw(): void {
   app().querySelectorAll<HTMLElement>('.hand [data-sidemenu]').forEach((el) => (el.onclick = (e) => { if (!(e.target as HTMLElement).closest('button')) e.stopPropagation(); }));
   app().querySelectorAll<HTMLElement>('[data-levelskill]').forEach((el) => (el.onclick = () => { levelSkill = el.dataset.levelskill!; render(null); }));
   app().querySelectorAll<HTMLElement>('[data-levelback]').forEach((el) => (el.onclick = () => { levelSkill = null; render(null); }));
+  app().querySelectorAll<HTMLElement>('[data-rewardunit]').forEach((el) => (el.onclick = () => { rewardUnit = Number(el.dataset.rewardunit); hideTips(); render(null); }));
+  app().querySelectorAll<HTMLElement>('[data-rewardunitback]').forEach((el) => (el.onclick = () => { rewardUnit = null; render(null); }));
   app().querySelectorAll<HTMLElement>('[data-rewardhide]').forEach((el) => (el.onclick = () => { rewardHidden = choiceKey; render(null); }));
   app().querySelectorAll<HTMLElement>('[data-rewardshow]').forEach((el) => (el.onclick = () => { rewardHidden = null; render(null); }));
   app().querySelectorAll<HTMLElement>('[data-rewardundo]').forEach((el) => (el.onclick = () => document.getElementById('undo')?.click()));

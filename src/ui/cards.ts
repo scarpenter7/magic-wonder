@@ -38,8 +38,10 @@ export function cardFace(id: string, o: FaceOptions = {}): string {
   if (id === 'wound') {
     return `<div class="face k-wound t-wound ${o.cls ?? ''}" ${o.attrs ?? ''}>${head}<div class="cfx"><div class="fx"><span class="pay">${iconSvg('wound', 16)}</span>${say('Does nothing. It fills a place in your hand until it is healed or rested away.')}</div></div><div class="ctype">Wound</div></div>`;
   }
-  // A card in hand is small: it says each effect in its short form; the card pointed at says it in full.
-  const brief = !o.cls?.includes('big');
+  // Every card says each effect in full, whatever its size (Sam, 2026-12-06: "the card text should say everything on
+  // the card itself"). Where the words do not fit a small card they end in "…" and pointing at the card opens the
+  // whole text over it (cardcut.ts); a large card grows to hold them. The short forms of G9 are no longer shown.
+  const brief = false;
   const gem = def.color ? crystalSvg(def.color, 13) : '';
   // A spell needs a crystal of its colour for its basic effect too: an emblem above it (Sam).
   const basicCost = '';

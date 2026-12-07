@@ -51,7 +51,7 @@ const SHRUG = (a: Record<string, number>): string =>
 const FLIGHT = (f: { max: number; cost: string; assault?: boolean }): string =>
   f.cost === 'skill' ? 'fly to the next space for free, or two spaces for 2 Move, landing on a safe space; nobody is provoked'
   : f.cost === 'perSpace' ? `fly up to ${f.max} spaces for 1 Move each, landing on a safe space; nobody is provoked`
-  : f.assault ? `go underground up to ${f.max} spaces (not through swamps or lakes) and come up inside a fortified site: an assault that ignores its walls`
+  : f.assault ? `go underground up to ${f.max} spaces (not through swamps or lakes) and come up inside a fortified site: an assault that ignores its walls, after which you withdraw to where you started`
   : `go underground up to ${f.max} spaces (not through swamps or lakes) to a safe space; nobody is provoked`;
 const BANNER: Record<string, string> = {
   'banner-of-glory': 'Give it to a Unit: Armor +1 and +1 to its Attacks and Blocks; Fame +1 whenever it attacks or blocks',
@@ -86,7 +86,7 @@ export function terrainText(e: { set?: Partial<Record<string, number>>; reduce?:
   }
   if (e.reduce) {
     const words = terrainWords(e.reduce.terrains);
-    parts.push(`pay ${e.reduce.by} less for ${words}${e.reduce.min > 0 ? ` (not below ${e.reduce.min})` : ''}`);
+    parts.push(`pay ${e.reduce.by} less for ${words} (not below ${e.reduce.min})`);
   }
   return `${parts.join('; ')} this turn`;
 }
@@ -250,6 +250,8 @@ function briefText(e: Effect): string | null {
   }
 }
 
+/** Armor taken off an enemy, as the card says it: "Armor -3 (-6 if fortified; not below 1)". */
+const lessArmor = (armor: number, fortified?: number): string => (armor < 0 ? `Armor ${armor} (${fortified ? `${fortified} if fortified; ` : ''}not below 1)` : `Armor ${armor > 0 ? '+' : ''}${armor}`);
 /** A card effect in a few words, for the card faces, starting with what you do (G58). `brief`: the shorter forms for a card in hand. */
 export const effectText = (e: Effect, brief = false): string => { const t = effectWords(e, brief); return t.charAt(0).toUpperCase() + t.slice(1); };
 /** The words of a card effect, as they run on inside a sentence. */
@@ -287,15 +289,17 @@ function effectWords(e: Effect, brief = false): string {
     }
     case 'readyUnit': return `ready a Unit up to level ${e.maxLevel}`;
     case 'healUnit': return 'heal a Unit';
-    case 'enemy': return `target one enemy: ${[e.noAttack && 'no attack', e.loseResist && `loses ${cap(e.loseResist)} Resistance`, e.attack && `attack ${e.attack > 0 ? '+' : ''}${e.attack}`, e.armor && `Armor ${e.armor}`, e.armorPerResistance && 'Armor -1 per resistance', e.loseFort && 'no fortification', e.loseRes && 'no resistances', e.destroy && 'destroyed'].filter(Boolean).join(', ')}`;
-    case 'enemies': return `target all enemies: ${[e.armor && `Armor ${e.armor}`, e.loseFort && 'no fortification', e.loseRes && 'no resistances', e.ignoreSiteFort && 'ignore walls'].filter(Boolean).join(', ')}`;
-    case 'influencePerWound': return `Influence ${e.base}, +${e.per} per Wound`;
+    // (Sam, 2026-12-06: the card says everything. Armor taken off never goes below 1, a fortified enemy may lose more,
+    // an enemy can be destroyed outright only in the Attack phase, and In Need counts the Wounds on Units too.)
+    case 'enemy': return `target one enemy: ${[e.noAttack && 'no attack this combat', e.loseResist && `loses ${cap(e.loseResist)} Resistance`, e.attack && `attack ${e.attack > 0 ? '+' : ''}${e.attack}`, e.armor && lessArmor(e.armor, e.fortifiedArmor), e.armorPerResistance && 'Armor -1 per resistance (not below 1)', e.loseFort && 'no fortification', e.loseRes && 'no resistances', e.destroy && 'destroyed (Attack phase only)'].filter(Boolean).join(', ')}`;
+    case 'enemies': return `target all enemies: ${[e.armor && lessArmor(e.armor, e.fortifiedArmor), e.loseFort && 'no fortification', e.loseRes && 'no resistances', e.ignoreSiteFort && 'ignore the walls of the site this turn'].filter(Boolean).join(', ')}`;
+    case 'influencePerWound': return `Influence ${e.base}, +${e.per} per Wound in your hand or on your Units`;
     case 'perEnemy': return `${effectWords(e.effect, brief)}, +${e.bonus} per enemy`;
     case 'rollWound': return 'roll a mana die: a Wound if it shows red or black';
     case 'rollCrystals': return `roll a mana die ${e.rolls === 2 ? 'twice' : `${e.rolls} times`}: a crystal of each basic colour rolled, one of your choice for gold, Fame +1 for black`;
     case 'decompose': return e.others ? "throw away an Action card from your hand: gain a crystal of each of the three colours other than that card's" : "throw away an Action card from your hand: gain 2 crystals of that card's colour";
     case 'dieCrystal': return 'gain a crystal of the colour of one basic-colour Source die, then re-roll that die';
-    case 'blockFlag': return [e.ignoreSwift && 'ignores Swift', e.armor && `blocked enemy Armor ${e.armor}`, e.destroy && 'destroys the blocked enemy', e.fireAttack && `then Fire Attack ${e.fireAttack}`].filter(Boolean).join(', ');
+    case 'blockFlag': return [e.ignoreSwift && 'ignores Swift', e.armor && `blocked enemy ${lessArmor(e.armor)}`, e.destroy && 'destroys the blocked enemy', e.fireAttack && `then Fire Attack ${e.fireAttack}`].filter(Boolean).join(', ');
     case 'unitsResistAll': return 'give all your Units Physical, Fire and Ice Resistance this turn';
     case 'recruitBonus': return `gain ${e.fame ? 'Fame +1 and ' : ''}Reputation +1 for each Unit recruited this turn`;
     case 'moveByUnits': return `Move 1 per ready Unit (max ${e.max})`;
