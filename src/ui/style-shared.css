@@ -1107,3 +1107,8 @@ button.back .bico, button.closex .bico { margin-right: 0; }
 .lobby .row.seatopen { box-shadow: inset 3px 0 0 #e3ad4e; }
 .lobby .seattally { margin: 10px 0 4px; color: #ffd98a; }
 .lobby .seattally.ready { color: #b9f0c2; }
+/* A card's, Unit's or Skill's choices rise from the hand panel over the foot of the map. During a fight the combat
+   screen lies over the map (z-index 30), and in the hand-drawn set, where the map panel makes no layer of its own, it
+   lay over the choices too: Battle Versatility's strong effect asked nothing that could be seen (Sam, 2026-12-06).
+   The choices now stand above the combat screen in every set, under the pop-ups and the help panels. */
+.tray .choices { z-index: 35; }
