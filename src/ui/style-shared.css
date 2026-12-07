@@ -1171,3 +1171,12 @@ body[data-theme="drawn"] { --helpglow: #7fd0ff; }
 .lvlup .rewardpick.shown:hover { transform: none; }
 .lvlup .rewardpick.shown:hover > .card, .lvlup .rewardpick.shown:hover > .ucard { transform: none; box-shadow: none; }
 .lvlup .rewardpick.shown:hover .face { box-shadow: none; }
+/* A button that defeats an enemy glows, breathing (Sam, 2026-12-07): the fight can be won from here. An ember colour,
+   apart from the accent that marks what can help in the phase (G135). With animations off it is a still glow. */
+button.defeat { --defeatglow: #ff9a3d; border-color: var(--defeatglow); box-shadow: 0 0 0 1px var(--defeatglow), 0 0 12px 1px color-mix(in srgb, var(--defeatglow) 75%, transparent); position: relative; }
+body:not(.still) button.defeat { animation: defeatglow 1.5s ease-in-out infinite; }
+@keyframes defeatglow {
+  0%, 100% { box-shadow: 0 0 0 1px color-mix(in srgb, var(--defeatglow) 60%, transparent), 0 0 5px 0 color-mix(in srgb, var(--defeatglow) 45%, transparent); }
+  50% { box-shadow: 0 0 0 2px var(--defeatglow), 0 0 20px 4px color-mix(in srgb, var(--defeatglow) 85%, transparent), inset 0 0 9px color-mix(in srgb, var(--defeatglow) 35%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) { button.defeat { animation: none !important; } }
