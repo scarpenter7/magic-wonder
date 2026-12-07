@@ -1,6 +1,7 @@
 import { currentPlayerId, type Action, type GameState, type Player } from '../engine';
 import { enemyToken, iconSvg, manaColor } from './art';
 import { cardMotion, effectOf, manaMotion, playToTable, type HandShot } from './cardmotion';
+import { ROLL_MS, rollDie } from './dice';
 import { fameFlight, flames, plantShield, quake, shatter, unitAbility } from './defeat';
 import { heroPortrait } from './figures';
 import { BACK, bump, busy, centre, floater, later, layer, onScreen, pop, run, setTempo, skipAll, spawn, sparks } from './fx';
@@ -331,6 +332,13 @@ function emblemFor(step: Step): string {
   }
 }
 
+/** Whether a Source die was rolled between two screens, from its state (`<colour>-<taken>`). */
+export function rolled(was: string, now: string, round: boolean): boolean {
+  if (round) return true;
+  const [c0, t0] = was.split('-'), [c1, t1] = now.split('-');
+  return t1 === 'false' && (t0 === 'true' || (t0 === 'false' && c0 !== c1));
+}
+
 /** A die rolled again: tossed up, tumbling, and landing. */
 function tumble(el: Element, delay: number): void {
   run(el, [
@@ -513,6 +521,8 @@ export function play(before: Snapshot, step: Step): number {
 
   // Things: arrivals, changes of state, and the hero's walk.
   let order = 0;
+  let dice = 0;
+  let rolling = false;
   const seen = new Set<string>();
   const present = new Set([...document.querySelectorAll<HTMLElement>('[data-key]')].map((el) => el.dataset.key!));
   document.querySelectorAll<HTMLElement>('[data-key]').forEach((el) => {
@@ -571,8 +581,13 @@ export function play(before: Snapshot, step: Step): number {
         if (Math.abs(dx) > 2 || Math.abs(dy) > 2) { run(el, [{ transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)` }, { transform: 'translate(0px, 0px)' }], 380, 120, BACK); lasts(500); }
       }
     }
-    // A new Round rolls every die in the Source.
-    if (kind === 'die' && round) { tumble(el, (order++ % 8) * 70); lasts(900); return; }
+    // A die rolled (Sam, 2026-12-07): every die at a new Round, a used die coming back to the Source at the end of a
+    // turn, and a free die whose colour an effect changed (Mana Storm's re-roll). A die taken only spins.
+    if (kind === 'die' && !step.undo && rolled(old.state ?? '', el.dataset.state ?? '', round)) {
+      const took = rollDie(el, (el.dataset.state ?? '').split('-')[0], dice++);
+      if (took) { rolling = true; lasts(took); return; }
+      if (round) { tumble(el, (order++ % 8) * 70); lasts(900); return; }
+    }
     if (old.state === el.dataset.state) return;
     if (kind === 'die') { run(el, [{ transform: 'rotate(0) scale(1)' }, { transform: 'rotate(360deg) scale(1.5)', offset: 0.5 }, { transform: 'rotate(720deg) scale(1)' }], 600); lasts(400); }
     // A ruins token turned over (G113) flips as an enemy token does.
@@ -684,7 +699,8 @@ export function play(before: Snapshot, step: Step): number {
       if (piece) run(piece, [{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(-9px) scale(1.12, .92)', offset: 0.3 }, { transform: 'translateY(0) scale(.94, 1.08)', offset: 0.6 }, { transform: 'translateY(-3px) scale(1)', offset: 0.8 }, { transform: 'translateY(0) scale(1)' }], 600, wait + 300, 'ease-out');
     }
   }
-  return Math.min(total, 1700) * (step.fast && !step.replay ? 0.65 : 1);
+  // A die rolling holds the next step for its whole roll, so the AI's planning does not freeze it in the air.
+  return Math.min(total, rolling ? ROLL_MS : 1700) * (step.fast && !step.replay ? 0.65 : 1);
 }
 
 /** A ribbon for moments outside the game's own steps, such as a replay beginning. */
