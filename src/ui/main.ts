@@ -3241,7 +3241,7 @@ function wireVisuals(): void {
 
 function renderSetup(): void {
   applyTextScale();
-  const row = (i: number, hero = HEROES[i]) => `<div class="row" data-row="${i}"><span class="fig">${heroStanding(hero, heroColor(hero, i), 58)}</span><input value="${i === 0 ? 'Player 1' : `Rival ${i}`}" size="12"><select class="hero">${HEROES.map((h) => `<option${h === hero ? ' selected' : ''}>${h}</option>`).join('')}</select><button class="heroinfo" data-heroinfo="${i}" title="About this hero" aria-label="About this hero" aria-expanded="false">ⓘ</button><select class="ctl"><option value="human"${i === 0 ? ' selected' : ''}>Human</option><option value="ai"${i > 0 ? ' selected' : ''}>AI</option>${net?.mayHost() ? '<option value="remote">Online player</option>' : ''}</select></div>`;
+  const row = (i: number, hero = HEROES[i]) => `<div class="row" data-row="${i}"><span class="fig">${setupFigure(hero, i)}</span><input value="${i === 0 ? 'Player 1' : `Rival ${i}`}" size="12"><select class="hero">${HEROES.map((h) => `<option${h === hero ? ' selected' : ''}>${h}</option>`).join('')}<option value="${RANDOM_HERO}"${hero === RANDOM_HERO ? ' selected' : ''}>Random</option></select><button class="heroinfo" data-heroinfo="${i}" title="About this hero" aria-label="About this hero" aria-expanded="false">ⓘ</button><select class="ctl"><option value="human"${i === 0 ? ' selected' : ''}>Human</option><option value="ai"${i > 0 ? ' selected' : ''}>AI</option>${net?.mayHost() ? '<option value="remote">Online player</option>' : ''}</select></div>`;
   const strip = heroStrip();
   app().innerHTML = `<div class="setup title${strip ? ' withstrip' : ''}">${strip}<div class="setupmain"><h1>Mage Knight</h1><p class="dim">A personal-use digital version of the board game: competitive conquest against AI heroes, or pass-and-play on one screen.</p>
     <div id="savelist" class="savelist"></div><input type="file" id="importfile" accept=".json,application/json" hidden>
@@ -3282,10 +3282,10 @@ function renderSetup(): void {
   };
   // Choosing a different hero swaps the figure standing beside the row.
   const figure = (el: HTMLElement, hero: string) => {
-    el.querySelector('.fig')!.outerHTML = `<span class="fig">${heroStanding(hero, heroColor(hero, Number(el.dataset.row)), 58)}</span>`;
+    el.querySelector('.fig')!.outerHTML = `<span class="fig">${setupFigure(hero, Number(el.dataset.row))}</span>`;
     // The hero shown with the row's about box follows the choice.
     const about = el.nextElementSibling;
-    if (about?.classList.contains('heroabout')) about.innerHTML = heroBlurb(hero, false);
+    if (about?.classList.contains('heroabout')) about.innerHTML = setupBlurb(hero);
   };
   // Who a hero is opens on a click of the ⓘ beside the row's hero, never on pointing (G78).
   rows.addEventListener('click', (e) => {
@@ -3294,7 +3294,7 @@ function renderSetup(): void {
     const el = btn.closest<HTMLElement>('.row')!;
     const open = el.nextElementSibling?.classList.contains('heroabout') ? el.nextElementSibling : null;
     if (open) { open.remove(); btn.setAttribute('aria-expanded', 'false'); return; }
-    el.insertAdjacentHTML('afterend', `<div class="heroabout">${heroBlurb(el.querySelector<HTMLSelectElement>('select.hero')!.value, false)}</div>`);
+    el.insertAdjacentHTML('afterend', `<div class="heroabout">${setupBlurb(el.querySelector<HTMLSelectElement>('select.hero')!.value)}</div>`);
     btn.setAttribute('aria-expanded', 'true');
   });
   rows.addEventListener('change', (e) => {
@@ -3321,9 +3321,11 @@ function renderSetup(): void {
   document.getElementById('start')!.onclick = () => {
     const rows = [...document.querySelectorAll<HTMLElement>('[data-row]')];
     const kinds = rows.map((el) => (el.querySelector('.ctl') as HTMLSelectElement).value);
+    // Random heroes are drawn now: never a hero somebody chose, never the same one twice.
+    const heroes = drawHeroes(rows.map((el) => (el.querySelector('.hero') as HTMLSelectElement).value));
     const players: PlayerSetup[] = rows.map((el, i) => ({
       name: el.querySelector('input')!.value || 'Hero',
-      hero: (el.querySelector('.hero') as HTMLSelectElement).value,
+      hero: heroes[i],
       controller: kinds[i] === 'ai' ? 'ai' : 'human',
     }));
     const seed = Number((document.getElementById('seed') as HTMLInputElement).value) || 1;
@@ -3353,6 +3355,28 @@ function heroStrip(): string {
     `<button type="button" class="hcell" data-pick="${h}" style="--hc:${heroColor(h, 0)}" title="Play as ${h}">${coverSvg(wholeOf(h, 'hero')!)}<span class="hwho"></span><span class="hname">${h}</span></button>`).join('')}</div>`;
 }
 /** Marks each hero in the strip with the player who has chosen it. */
+/** The setup's choice for a hero drawn at random when the game starts (Sam, 2026-12-06). */
+export const RANDOM_HERO = 'random';
+/**
+ * The heroes of a game from the setup's choices: each "random" becomes a hero nobody chose and no other random pick
+ * got. There are more heroes than seats, so there is always one left to draw.
+ */
+export function drawHeroes(choices: string[], rand: () => number = Math.random): string[] {
+  const free = HEROES.filter((h) => !choices.includes(h));
+  return choices.map((c) => {
+    if (c !== RANDOM_HERO) return c;
+    const i = Math.min(free.length - 1, Math.floor(rand() * free.length));
+    return free.splice(i, 1)[0] ?? HEROES[0];
+  });
+}
+/** The figure beside a setup row: the hero's, or a question mark for a hero still to be drawn. */
+const setupFigure = (hero: string, seat: number): string => (hero === RANDOM_HERO
+  ? '<span class="figrandom" title="A hero drawn at random when the game starts" aria-label="Random hero">?</span>'
+  : heroStanding(hero, heroColor(hero, seat), 58));
+/** What a setup row's ⓘ says: who the hero is, or how a random one is drawn. */
+const setupBlurb = (hero: string): string => (hero === RANDOM_HERO
+  ? '<b class="ttitle">Random hero</b><div class="tline">Drawn when the game starts, from the heroes nobody has chosen. Two random picks never get the same hero.</div>'
+  : heroBlurb(hero, false));
 function markStrip(): void {
   const who = new Map<string, string>();
   document.querySelectorAll<HTMLElement>('#rows [data-row]').forEach((el) => {
