@@ -1817,7 +1817,16 @@ function playerBox(s: GameState, p: Player, current: boolean, own = false, place
   const wounds = [...p.deck, ...p.hand, ...p.discard].filter((id) => id === 'wound').length;
   const tactic = p.tactic ? TACTICS[s.time].find((t) => t.number === p.tactic) : null;
   // The hero whose turn it is (or who is choosing a tactic) stands out in their own colour, with a word on why.
-  const now = current ? (s.phase === 'tactics' ? 'Choosing a tactic' : 'Playing now') : '';
+  // During a replay (G134) the hero whose turn is played back says "Replaying", in a look of its own, and the hero
+  // whose turn it really is keeps a quiet word that it still is: nobody takes the replay for the live game.
+  const replaying = !!replay && current;
+  const liveId = replay && game && game.state.phase !== 'gameOver' ? currentPlayerId(game.state) : null;
+  const live = replay !== null && liveId === p.id;
+  const now = replaying ? 'Replaying' : current ? (s.phase === 'tactics' ? 'Choosing a tactic' : 'Playing now') : '';
+  const nowTag = replaying
+    ? `<span class="nowtag replay" data-now="replaying" ${tip(`<b class="ttitle">Replaying</b>${line(kw(`${p.name}'s last turn is being played back. The game itself has not changed${live ? `, and it is still ${p.name}'s turn` : ''}.`))}`)}>↺ Replaying</span>`
+    : live ? `<span class="nowtag quiet" data-now="live" ${tip(`<b class="ttitle">Their turn</b>${line(kw(`It is still ${p.name}'s turn in the game; what is on screen is a replay.`))}`)}>Their turn</span>`
+    : now ? `<span class="nowtag" data-now="${s.phase === 'tactics' ? 'tactic' : 'playing'}">${now}</span>` : '';
   // Once the end of the Round is announced, each hero says whether their last turn is still to come (G79).
   const ending = lastTurns(s);
   const lastTag = !ending ? '' : ending.by === p.id
@@ -1831,7 +1840,7 @@ function playerBox(s: GameState, p: Player, current: boolean, own = false, place
   // beside it, Replay at that line's right end (its word gives way to the mark alone where the line is tight), and
   // the chips flow in lines under the header: beside the portrait at first, then under it, to the right edge.
   const rp = `<button class="rp" data-replay="${p.id}" ${record && !replay ? '' : 'disabled'} aria-label="Replay ${esc(p.name)}'s last turn" title="${record ? `Watch ${esc(p.name)}'s last turn again` : turnsLost.has(p.id) ? `${esc(p.name)}'s last turn was too large to keep with the saved game, so it cannot be replayed. Their next turn can.` : 'No finished turn to replay yet'}">▶<span class="rpword"> Replay</span>${!record && turnsLost.has(p.id) ? '<span class="rplost"> · not kept</span>' : ''}</button>`;
-  return `<div class="player${current ? ' cur' : ''}${shut ? ' pclosed' : ''}" data-key="player-${p.id}" style="--hero:${heroColor(p.hero, p.id)}">${now ? `<span class="nowtag">${now}</span>` : ''}${lastTag}<div class="phead"><span class="pport" data-key="portrait-${p.id}" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, heroColor(p.hero, p.id), 46)}</span>
+  return `<div class="player${current ? ' cur' : ''}${replaying ? ' replaying' : ''}${live && !replaying ? ' live' : ''}${shut ? ' pclosed' : ''}" data-key="player-${p.id}" style="--hero:${heroColor(p.hero, p.id)}">${nowTag}${lastTag}<div class="phead"><span class="pport" data-key="portrait-${p.id}" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, heroColor(p.hero, p.id), 46)}</span>
     ${rp}
     <div class="pname"><button class="pfold" data-pfold="${p.id}" aria-expanded="${!shut}" title="${shut ? 'Open' : 'Fold'} ${esc(p.name)}">${shut ? '▸' : '▾'}</button>${place ? `<span class="chip order" data-key="order-${p.id}" data-state="${esc(place.place)}" ${tip(`<b class="ttitle">${esc(cap(place.place))}</b>${line(kw(place.about))}`)}>${esc(place.place)}</span> ` : ''}<b class="hname" style="--hero:${heroColor(p.hero, p.id)}">${esc(p.name)}</b> <span class="dim">${whoPlays(p)}</span>${tactic ? `<span class="chip tac" data-key="tac-${p.id}" data-state="${tactic.number}" ${tip(`${tacticPicture(tactic.name) ? bandSvg(tacticPicture(tactic.name)!, 480 / 272, 0.5) : ''}<b class="ttitle">Tactic ${tactic.number}: ${esc(tactic.name)}</b>${line(kw(tactic.effect))}`)}>${tactic.number} ${esc(tactic.name)}</span>` : ''}</div>
     <div class="pchips"><div class="bar">${chip('fame', `${p.fame}${nextLevelAt(p) === null ? '' : `/${nextLevelAt(p)}`}`, '', '', `${w('fame', p.fame)} ${tip(levelTip(p))}`)}${chip('level', `Lv ${p.level}`, '', '', `${w('level', p.level)} ${tip(levelTip(p))}`)}${chip('reputation', `${p.reputation > 0 ? '+' : ''}${p.reputation}`, '', 'more repchip', `${w('rep', p.reputation)} ${tip(reputationTip(p))}`)}${chip('armor', `${p.armor}`, 'armor', 'more', w('armor', p.armor))}${wounds ? chip('wound', `${wounds}`, 'wound', 'bad more', w('wounds', wounds, 'bad')) : ''}</div><div class="bar heroicons">${skillsButton(p)}${commandChip(p, w('units', p.units.length))}${pileChips(p, own, w)}</div>${Object.values(p.crystals).some((n) => n > 0) ? `<div class="bar pcrystals"><span class="chip" data-kw="crystal">${mana(p.crystals, 'crystal', `c${p.id}`)}</span></div>` : ''}</div></div>

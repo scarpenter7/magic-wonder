@@ -44,4 +44,47 @@ describe('G129 to G134', () => {
     // And the hand on screen is that hero's.
     expect(document.querySelector('.tray .hand')!.getAttribute('data-handof')).toBe(String(JSON.parse(localStorage.getItem('mw-save')!).state.players.findIndex((x: { controller: string }) => x.controller === 'human')));
   });
+
+  it('G134: during a replay the replayed hero says "Replaying", nothing says "Playing now", and the live hero keeps a quiet word', async () => {
+    const g = new Game(createGame({ seed: 5, players: [{ name: 'Sam', hero: 'Goldyx', controller: 'human' }, { name: 'Ann', hero: 'Tovak', controller: 'ai' }], totalRounds: 4 }));
+    localStorage.setItem('mw-save', JSON.stringify({ v: 1, state: g.state, log: [], ai: { playouts: 5, maxMs: 30 } }));
+    await import('../src/ui/main');
+    const replays = () => [...document.querySelectorAll<HTMLButtonElement>('[data-replay]')].filter((b) => !b.disabled);
+    // Play until both heroes have a finished turn to replay and it is Sam's turn again.
+    for (let i = 0; i < 600; i++) {
+      await vi.advanceTimersByTimeAsync(400);
+      const ready = document.getElementById('ready');
+      if (ready) { click(ready); continue; }
+      if (replays().length >= 2 && document.querySelector('.player.cur [data-now="playing"]') && document.querySelector('.player.cur')!.getAttribute('data-key') === 'player-0') break;
+      const b = [...document.querySelectorAll<HTMLElement>('[data-act]')];
+      const pick = b.find((x) => /^Tactic/.test(x.textContent ?? '') || x.classList.contains('tacticpick')) ?? b.find((x) => /^Move/.test((x.textContent ?? '').trim())) ?? b.find((x) => /End turn|Finish actions|Level up|Claim your/.test(x.textContent ?? ''));
+      if (pick) { click(pick); continue; }
+      if (document.querySelector('.choices') && b[0]) { click(b[0]); continue; }
+      const z = document.querySelector('.hand .zone.basic:not(.none)');
+      if (z) { click(z); continue; }
+      const any = b[0] ?? document.querySelector<HTMLElement>('button.branch');
+      if (any) click(any);
+    }
+    expect(document.querySelector('.player.cur .nowtag')!.textContent).toBe('Playing now');
+    // Ann's last turn, replayed while it is Sam's turn.
+    click(document.querySelector('[data-replay="1"]'));
+    expect(document.querySelector('.replaybar')).not.toBeNull();
+    const ann = document.querySelector('[data-key="player-1"]')!;
+    const sam = document.querySelector('[data-key="player-0"]')!;
+    expect(ann.classList.contains('replaying')).toBe(true);
+    expect(ann.querySelector('.nowtag')!.textContent).toBe('↺ Replaying');
+    expect(sam.classList.contains('cur')).toBe(false);
+    expect(sam.querySelector('.nowtag.quiet')!.textContent).toBe('Their turn');
+    expect(document.getElementById('app')!.textContent).not.toContain('Playing now');
+    expect(document.querySelector('.topbar .turn')!.textContent).toContain("Replay: Ann's last turn");
+    // Sam's own last turn, replayed: Replaying, and no second tag on him.
+    click(document.querySelector('[data-rp="stop"]'));
+    expect(document.querySelector('[data-key="player-0"] .nowtag')!.textContent).toBe('Playing now');
+    expect(document.querySelector('.nowtag.replay, .nowtag.quiet')).toBeNull();
+    click(document.querySelector('[data-replay="0"]'));
+    expect([...document.querySelectorAll('[data-key="player-0"] .nowtag')].map((x) => x.textContent)).toEqual(['↺ Replaying']);
+    expect(document.querySelector('[data-key="player-1"] .nowtag')).toBeNull();
+    click(document.querySelector('[data-rp="stop"]'));
+    expect(document.querySelector('[data-key="player-0"] .nowtag')!.textContent).toBe('Playing now');
+  }, 120000);
 });

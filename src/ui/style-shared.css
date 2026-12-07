@@ -1121,3 +1121,8 @@ button.back .bico, button.closex .bico { margin-right: 0; }
 .face.ucard .cart > .resrow .resmark { width: 19px; height: 19px; }
 .face.mini .cart > .resrow { display: none; }
 .big .face.ucard .cart > .resrow, .face.ucard.big .cart > .resrow { transform: scale(1.45); transform-origin: bottom right; right: 40px; bottom: 16px; }
+/* G134: a replay is not the live game. The hero replayed has a dashed outline with no glow and a dark "Replaying" tag;
+   the hero whose turn it really is keeps a quiet outlined tag. */
+.player.cur.replaying { border-style: dashed !important; box-shadow: none; background: color-mix(in srgb, var(--hero) 7%, transparent); animation: none; }
+.nowtag.replay { color: var(--hero); background: #14100c; border: 1px dashed var(--hero); padding: 0 8px; cursor: help; }
+.nowtag.quiet { color: var(--hero); background: #14100c; border: 1px solid color-mix(in srgb, var(--hero) 55%, transparent); padding: 0 8px; opacity: .9; cursor: help; }
