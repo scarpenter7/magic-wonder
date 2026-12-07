@@ -1353,9 +1353,10 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
       .filter((g, i, all) => all.slice(i).filter((o) => o.enemyId === g.enemyId).length > (fallen.get(g.enemyId) ?? 0));
     tokens.forEach((g, i) => {
       // A site's guards are tokens as large as a roaming monster's, standing side by side at the top of the space,
-      // above the building (G38); up to four fit, overlapping a little.
+      // above the building (G38); up to four fit, overlapping a little. Three overlap a little as well (Sam,
+      // 2026-12-06): spread to the width four take, they stood apart with a gap between them.
       const r = 13;
-      const step = tokens.length <= 2 ? 2 * r - 2 : Math.max(17, 62 / (tokens.length - 1));
+      const step = tokens.length <= 2 ? 2 * r - 2 : Math.max(17, Math.min(2 * r - 4, 62 / (tokens.length - 1)));
       const tx = -((tokens.length - 1) * step) / 2 + i * step;
       // Keyed by which copy of the enemy it is, so a token keeps its identity when a neighbour falls.
       const nth = tokens.slice(0, i).filter((o) => o.enemyId === g.enemyId).length;
