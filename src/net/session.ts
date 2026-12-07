@@ -31,6 +31,17 @@ const RENEW_MS = 3000;
 /** With nobody keeping the game, how long the game's creator waits before taking it up, and anyone else. */
 const CREATOR_WAIT = 1200;
 const OTHERS_WAIT = 4000;
+/**
+ * A page keeping the game shows a sign of life every few seconds (its beacon's `hb`). How long it may stay silent
+ * before a page that can keep the game takes it up: sooner from another page of the same player (a tab left in the
+ * background, or what is left of this very page from before it reloaded), later from someone else's.
+ */
+export const SILENT_OWN = 12_000;
+export const SILENT_OTHER = 30_000;
+/** A move waits this long for the keeper's answer before the player is asked to make it again. */
+const UNHEARD_MS = 8000;
+/** After this page itself slept (its clock skipped), how long it leaves the game with whoever keeps it. */
+const AWAKE_MS = 60_000;
 
 /** The game as it starts for these seats. Every page builds exactly this, so heroes are named for themselves. */
 export function freshGame(info: GameInfo): Game {
@@ -101,6 +112,14 @@ export class Session {
   private nick = '';
   private hostN = 0;
   private hostEpoch: number | undefined;
+  /** Host: its sign of life, counted up every few seconds. */
+  private beat = 0;
+  /** Guest: the keeper's last word (who it is and what its beacon said), and when that last changed. */
+  private refWord = '';
+  private refHeard = 0;
+  /** When the clock was last read, and when it last skipped: a page asleep in the background wakes only now and then. */
+  private lastTick = 0;
+  private sleptAt = -AWAKE_MS;
   private syncing = false;
   private hold = false;
   private need: number | undefined;
@@ -258,6 +277,19 @@ export class Session {
     return keeping.sort((a, b) => b.beacon!.host! - a.beacon!.host!)[0] ?? null;
   }
 
+  /**
+   * How long the page keeping the game has said nothing new, in milliseconds (0 with nobody keeping it). A page that
+   * is there and awake counts its `hb` up every few seconds, whether or not anything happens in the game.
+   */
+  private refSilent(): number {
+    const ref = this.referee();
+    if (!ref) { this.refWord = ''; return 0; }
+    const b = ref.beacon!;
+    const word = `${ref.key}|${b.host}|${b.hb}|${b.n}|${b.h}`;
+    if (word !== this.refWord) { this.refWord = word; this.refHeard = this.now(); }
+    return this.now() - this.refHeard;
+  }
+
   /** Whether someone is keeping the game: this page, or another that is here. */
   hostHere(): boolean {
     return this.role === 'host' || !!this.referee();
@@ -341,20 +373,31 @@ export class Session {
   private tick(): void {
     if (this.closed) return;
     const now = this.now();
+    // A page asleep in the background is woken only now and then: its clock skips.
+    if (this.lastTick && now - this.lastTick > 5000) this.sleptAt = now;
+    this.lastTick = now;
     if (this.role === 'host') {
-      if (now - this.lastRenew >= RENEW_MS) void this.renew();
+      if (now - this.lastRenew >= RENEW_MS) { this.beat++; this.tell(); void this.renew(); }
       if (!this.isCreator() && this.creatorAsks()) void this.handBack();
     } else {
       const ref = this.referee();
       if (ref) {
         this.noRefSince = 0;
+        // A keeper that is listed but says nothing (a page asleep in the background, or what is left of a page that
+        // has reloaded) is not keeping the game: a page that can, takes it up, with the move it was waiting on.
+        const silent = this.refSilent();
+        const limit = ref.key === this.net.key ? SILENT_OWN : SILENT_OTHER;
+        const taking = silent > limit && this.mayKeep();
+        if (taking) void this.takeOver(true);
         if (this.hostN > this.confirmed.length && now - this.progress > 1500) { this.need = this.confirmed.length; this.asks++; this.progress = now; this.tell(); }
-        if (this.log.length > this.acked && !this.syncing && now - this.pendingSince > 8000) {
+        // An unanswered move is held a little longer while this page may be about to take the game up itself.
+        const holding = taking || (silent > UNHEARD_MS - 2000 && this.mayKeep() && now - this.pendingSince <= limit + UNHEARD_MS);
+        if (this.log.length > this.acked && !this.syncing && now - this.pendingSince > UNHEARD_MS && !holding) {
           this.note = 'Your last move did not reach the game. Please make it again.';
           this.rebuild();
         }
-        // The creator, caught up, asks for the game back.
-        const bid = this.isCreator() && this.net.mayHost() && !this.syncing && !this.pumping && this.confirmed.length >= this.hostN && this.acked === this.log.length && this.log.length === this.confirmed.length ? this.log.length : undefined;
+        // The creator, caught up and awake, asks for the game back.
+        const bid = this.isCreator() && this.net.mayHost() && now - this.sleptAt >= AWAKE_MS && !this.syncing && !this.pumping && this.confirmed.length >= this.hostN && this.acked === this.log.length && this.log.length === this.confirmed.length ? this.log.length : undefined;
         if (bid !== this.bid) { this.bid = bid; this.tell(); }
       } else {
         this.pendingSince = now;
@@ -375,7 +418,11 @@ export class Session {
     this.wait(() => this.tick(), 1000);
   }
 
-  private async takeOver(): Promise<void> {
+  /**
+   * Take up keeping the game. `silent`: from a keeper that is listed but has gone silent; the store grants the lease
+   * only if that keeper has let it run out (or is another page of this same player).
+   */
+  private async takeOver(silent = false): Promise<void> {
     if (this.claiming) return;
     this.claiming = true;
     const epoch = Math.max(this.now(), (this.claim?.e ?? 0) + 1);
@@ -383,9 +430,11 @@ export class Session {
     try { ok = await this.net.claim(this.info.id, LEASE_MS, epoch); } catch { ok = false; }
     this.claiming = false;
     if (this.closed || this.role === 'host') return;
-    if (!ok) { this.noRefSince = this.now(); return; }
+    // The lease is still held: the keeper is there after all. It is given as long again before this page asks anew.
+    if (!ok) { this.noRefSince = this.now(); if (silent) this.refHeard = this.now(); return; }
     // Something arrived while the lease was being taken: let it go again, and look once more.
-    if (this.referee() || !this.mayKeep()) { void this.net.claim(this.info.id, 1000, epoch).catch(() => {}); this.noRefSince = this.now(); return; }
+    const kept = !!this.referee() && (!silent || this.refSilent() < 3000);
+    if (kept || !this.mayKeep()) { void this.net.claim(this.info.id, 1000, epoch).catch(() => {}); this.noRefSince = this.now(); return; }
     this.claim = { k: this.net.key, e: epoch };
     this.becomeHost(epoch);
   }
@@ -620,6 +669,7 @@ export class Session {
 
   private heardHost(): void {
     if (this.closed || this.role !== 'guest') return;
+    this.refSilent();
     const b = this.referee()?.beacon;
     if (b) {
       this.gone = false;
@@ -770,7 +820,7 @@ export class Session {
     const b: Beacon = { g: this.info.id, k: this.net.key };
     if (this.nick) b.nick = cleanName(this.nick, '');
     if (this.role === 'host') {
-      Object.assign(b, { host: this.epoch, n: this.log.length, h: this.hash, tail: tailOf(this.log), info: this.info });
+      Object.assign(b, { host: this.epoch, n: this.log.length, h: this.hash, hb: this.beat, tail: tailOf(this.log), info: this.info });
     } else {
       if (this.want !== undefined) b.want = this.want;
       if (this.log.length > this.acked) b.q = { id: this.qid, at: this.acked, e: this.log.slice(this.acked) };

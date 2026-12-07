@@ -45,6 +45,8 @@ export interface Beacon {
   n?: number;
   h?: number;
   tail?: { at: number; e: string[] };
+  /** The page keeping the game only: counts up every few seconds while that page is awake, as its sign of life. */
+  hb?: number;
   /** Host only: the game's description, for pages that cannot read the shared data. */
   info?: GameInfo;
   /** Guest: the seat it would like (-1 to give its seat up). */
@@ -125,6 +127,7 @@ export function readBeacon(raw: unknown): Beacon | null {
   if (Number.isFinite(d.host)) out.host = d.host;
   if (Number.isInteger(d.n) && d.n! >= 0) out.n = d.n;
   if (Number.isFinite(d.h)) out.h = d.h;
+  if (Number.isInteger(d.hb) && d.hb! >= 0) out.hb = d.hb;
   if (Number.isInteger(d.want)) out.want = d.want;
   if (Number.isInteger(d.need) && d.need! >= 0) out.need = d.need;
   if (Number.isInteger(d.ask)) out.ask = d.ask;

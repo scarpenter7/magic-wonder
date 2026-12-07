@@ -211,6 +211,72 @@ describe('online play', () => {
     expect(hub.errors).toEqual([]);
   });
 
+  /** The page stops doing anything, but stays listed in the room: a tab asleep in the background, or the remains of a page that reloaded. */
+  const freeze = (page: Page) => { (page.session as Any).closed = true; };
+
+  it('takes the game up from another page of the same player that has gone silent, and keeps the move made meanwhile', async () => {
+    const { host, info } = await lobby(['local', 'remote']);
+    const guest = await join(info(), { id: 'u_friend', guest: true }, 1);
+    host.session.start();
+    await tickFor(100);
+    const rnd = rng(3);
+    await play([host, guest], rnd, 12);
+    // The same player opens the game a second time (or their page reloads and the old one lingers in the room).
+    const again = await join(info(), { id: 'u_owner', level: 'admin' });
+    await tickFor(3000);
+    expect(again.session.role).toBe('guest');
+    same(host, again);
+    freeze(host);
+    // Whoever is to move makes a move that the silent page never answers.
+    const before = again.session.log.length;
+    let moved = 0;
+    for (let i = 0; i < 200 && !moved; i++) { if (again.step(rnd) || guest.step(rnd)) moved++; await tickFor(20); }
+    expect(moved).toBe(1);
+    await tickFor(5000);
+    expect(again.session.role).toBe('guest');
+    // Within a quarter of a minute the page that is awake keeps the game, and nothing was lost on it.
+    await tickFor(12_000);
+    expect(again.session.role).toBe('host');
+    expect(again.session.status()).toBe('Online');
+    await tickFor(9000);
+    expect(again.session.note).toBe('');
+    // The game goes on between the two pages that are there.
+    await play([again, guest], rnd, 25);
+    expect(again.session.log.length).toBeGreaterThan(before + 10);
+    same(again, guest);
+    expect(hub.errors).toEqual([]);
+  });
+
+  it('leaves the game with a page that keeps showing it is there, however long nobody moves', async () => {
+    const { host, info } = await lobby(['local', 'remote']);
+    const guest = await join(info(), { id: 'u_friend', guest: true }, 1);
+    host.session.start();
+    await tickFor(100);
+    const again = await join(info(), { id: 'u_owner', level: 'admin' });
+    const mate = await join(info(), { id: 'u_mate', level: 'interact' });
+    await tickFor(120_000);
+    expect(host.session.role).toBe('host');
+    expect(again.session.role).toBe('guest');
+    expect(mate.session.role).toBe('guest');
+    expect(guest.session.status()).toBe('Online');
+    expect(hub.errors).toEqual([]);
+  });
+
+  it('lets another player who may save take the game from a silent keeper once its lease has run out', async () => {
+    const { host, info } = await lobby(['local', 'remote']);
+    const mate = await join(info(), { id: 'u_mate', level: 'interact' }, 1);
+    host.session.start();
+    await tickFor(100);
+    const rnd = rng(9);
+    await play([host, mate], rnd, 10);
+    freeze(host);
+    await tickFor(25_000);
+    expect(mate.session.role).toBe('guest');
+    await tickFor(10_000);
+    expect(mate.session.role).toBe('host');
+    expect(hub.errors).toEqual([]);
+  });
+
   it('keeps a game with nobody in it, and whoever comes back first takes it up', async () => {
     const { host, info } = await lobby(['local', 'remote', 'ai'], 6);
     const member = await join(info(), { id: 'u_member', level: 'interact' }, 1, 'Ann');
