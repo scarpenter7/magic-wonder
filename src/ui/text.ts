@@ -450,7 +450,7 @@ export function actionText(a: Action, s: GameState): string {
     case 'cumber': return `Slow ${enemyName(a.target)}: its attack drops by ${Math.min(p.movePoints, enemyAttack(c!.enemies[a.target])?.value ?? 0)} for the Move spent`;
     case 'explore': return 'Explore a new tile';
     case 'challenge': return `Challenge ${a.targets.map((k) => ENEMY[s.hexes[k].enemy!].name).join(' and ')}`;
-    case 'attack': return `Attack ${a.targets.map(enemyName).join(' and ')}`;
+    case 'attack': return `Defeat ${a.targets.map(enemyName).join(' and ')}`; // offered only when the Attack gathered is enough (Sam, 2026-12-06)
     case 'block': return `Block ${enemyName(a.target)}`;
     case 'assignDamage': return a.to < 0 ? `Hero takes the damage (${c!.damage!.remaining})` : `${UNIT[p.units[a.to].id].name} takes damage`;
     case 'endPhase': return c!.phase === 'attack' ? 'End combat' : `End ${c!.phase} phase`;

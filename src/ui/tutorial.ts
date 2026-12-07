@@ -145,8 +145,8 @@ export const TUTORIAL: TutorialStep[] = [
     text: 'One more point is needed. Your Peasants can add Attack 2. (Any card can also be played sideways, ignoring its text, for 1 point.) Units are used from the Units tab beside your hand, which is open now: click the Peasants.',
   },
   {
-    title: 'Strike', button: 'Attack Prowlers', want: (a) => a.type === 'attack',
-    text: 'Attack 4 against Armor 3. Attack the Prowlers.',
+    title: 'Strike', button: 'Defeat Prowlers', want: (a) => a.type === 'attack',
+    text: 'Attack 4 against Armor 3: enough. Defeat the Prowlers.',
   },
   {
     title: 'Victory', spot: '.player .phead',

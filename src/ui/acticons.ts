@@ -90,7 +90,7 @@ export function actionIcon(text: string, a?: Action | null): string {
     case 'prepare': return named('drawpile');
     case 'tidy': case 'meditate': return named('discardpile');
     case 'rethink': case 'mindSteal': return named('hand');
-    case 'attack': return said || named('attack');
+    case 'attack': return named('attack');
     case 'block': return said || named('block');
     case 'useUnit': return said || named('unit');
     default: return said || named('special');
