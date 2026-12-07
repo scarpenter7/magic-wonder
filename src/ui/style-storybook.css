@@ -531,3 +531,6 @@ svg.picon { overflow: visible; filter: drop-shadow(0 1px 1px #0009); vertical-al
 .badge.seal i { padding-bottom: 5px; }
 .chip.skill.used svg.spentmark { width: 14px; height: 14px; margin: -2px 0 -2px 4px; opacity: 1; }
 .usetag.used svg.spentmark { width: 14px; height: 14px; margin: -2px 4px -2px 0; vertical-align: -2px; }
+.noroom { fill: transparent; stroke: none; }
+svg text.noroomnote { font: italic 700 14.5px Georgia, 'Times New Roman', serif; fill: #33230e; paint-order: stroke; stroke: #ecdab2; stroke-opacity: .85; stroke-width: 3px; stroke-linejoin: round; }
+.mapwrap.night svg text.noroomnote { fill: #efe2c2; stroke: #1b1d3a; }

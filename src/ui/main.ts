@@ -20,6 +20,7 @@ import { cityGuards, cityTrade } from './cityinfo';
 import { payRank, preferTokens } from './payorder';
 import { cardHelp, helpsPhase } from './phasehelp';
 import { TITLES, cellHelp, columnHelp, scoreLines, type ScoreKey } from './scorehelp';
+import { noRoom, noRoomHelp, noRoomNote } from './noroom';
 import { APP_ICON } from './appicon';
 import { readyKey, readySkills, type ReadySkill } from './readyskills';
 import { applyTextScale, setTextScale, textMenu, textScale } from './textsize';
@@ -1273,7 +1274,9 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
   const dares = new Set(interactive ? legal.flatMap((a) => (a.type === 'challenge' && a.targets.length === 1 ? a.targets : [])) : []);
   const dareTip = (k: string): string => (dares.has(k) ? `<div class="twarn dare"><b>${swords(13)} Click to challenge</b>${kw(`Fight the ${ENEMY[s.hexes[k].enemy!].name} from where you stand. It is your action for the turn.`)}</div>` : '');
   const edge = frontier(s);
-  const pts = [...hexes.map((h) => px(h.q, h.r)), ...edge.open.flatMap(([i, j]) => slotHexes(i, j).map(([q, r]) => px(q, r)))];
+  // The tile places beside the land where the next tile may not go: each carries a note saying why, so they are in view.
+  const shut = noRoom(s);
+  const pts = [...hexes.map((h) => px(h.q, h.r)), ...[...edge.open, ...shut.map((n) => n.slot)].flatMap(([i, j]) => slotHexes(i, j).map(([q, r]) => px(q, r)))];
   const xs = pts.map((p) => p[0]);
   const ys = pts.map((p) => p[1]);
   const g = geo();
@@ -1301,6 +1304,15 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
   for (const [i, j] of edge.open) {
     if (canExplore.has(`${i},${j}`)) continue;
     for (const [q, r] of slotHexes(i, j)) { const [x, y] = px(q, r); out += `<polygon class="maybe${foggy}" ${maybe} points="${corners(x, y)}"/>`; }
+  }
+  for (const n of shut) {
+    const help = noRoomHelp(n);
+    const why = tip(`<b class="ttitle">${esc(help.title)}</b>${help.lines.map((l) => line(kw(l))).join('')}`);
+    const cells = slotHexes(n.slot[0], n.slot[1]);
+    for (const [q, r] of cells) { const [x, y] = px(q, r); out += `<polygon class="noroom" data-noroom="${n.slot[0]},${n.slot[1]}" ${why} points="${corners(x, y)}"/>`; }
+    const [cx, cy] = px(cells[0][0], cells[0][1]);
+    const note = noRoomNote(n);
+    out += `<text class="noroomnote" data-noroom-note="${n.slot[0]},${n.slot[1]}" x="${cx.toFixed(1)}" y="${(cy - (note.length - 1) * 8.5 + 4.5).toFixed(1)}">${note.map((l, k) => `<tspan x="${cx.toFixed(1)}"${k ? ' dy="17"' : ''}>${esc(l)}</tspan>`).join('')}</text>`;
   }
   if (edge.outlines) out += `<path class="tileline" d="${edge.outlines}"/>`;
   const coastTip = tip(`<b class="ttitle">The coast</b>${line(s.tileStack.length ? 'The land is a wedge that widens from the portal. No map tile can ever be laid beyond this line.' : 'The tile deck is empty: there is no more land to discover, and the sea lies all round what has been explored.')}`);
