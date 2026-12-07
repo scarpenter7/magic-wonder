@@ -1139,3 +1139,14 @@ polygon.hex.dare:hover { fill: #ff3b2f5c; }
 .dareask button { white-space: nowrap; flex: none; }
 /* G129: the way of paying to take unless there is a reason not to (a mana token, lost when the turn ends). */
 .sidemenu.paymenu button.paydefault { border-color: var(--accent, #e9c25a); box-shadow: inset 0 0 0 1px var(--accent, #e9c25a); font-weight: 600; }
+/* G135: in a fight, what can help in the phase being played glows round its edge: a card in hand, a Unit and a Skill
+   in their tabs. The glow is the set's accent, breathing slowly; with animations off it is a still outline. A card
+   that could only be turned sideways for the phase shows it on its Sideways tab instead. */
+.hand .card.helps, .tabcards .unitslot.helps > .face, .tabcards .skilltile.helps { outline: 2px solid var(--helpglow, #ffd76a); outline-offset: 2px; filter: drop-shadow(0 0 7px var(--helpglow, #ffd76a)); }
+body:not(.still) .hand .card.helps, body:not(.still) .tabcards .unitslot.helps > .face, body:not(.still) .tabcards .skilltile.helps { animation: helpglow 1.8s ease-in-out infinite; }
+@keyframes helpglow { 0%, 100% { outline-color: color-mix(in srgb, var(--helpglow, #ffd76a) 55%, transparent); filter: drop-shadow(0 0 4px color-mix(in srgb, var(--helpglow, #ffd76a) 60%, transparent)); } 50% { outline-color: var(--helpglow, #ffd76a); filter: drop-shadow(0 0 10px var(--helpglow, #ffd76a)); } }
+@media (prefers-reduced-motion: reduce) { .hand .card.helps, .tabcards .unitslot.helps > .face, .tabcards .skilltile.helps { animation: none !important; } }
+.hand .card .sidetab.helps { box-shadow: 0 0 0 1.5px var(--helpglow, #ffd76a), 0 0 8px var(--helpglow, #ffd76a); }
+.turnbox .glowhint { display: block; margin-top: 7px; line-height: 1.5; }
+.glowhint .glowdot { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; border: 2px solid var(--helpglow, #ffd76a); box-shadow: 0 0 6px var(--helpglow, #ffd76a); vertical-align: -1px; }
+body[data-theme="drawn"] { --helpglow: #7fd0ff; }

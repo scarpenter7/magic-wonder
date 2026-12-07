@@ -18,6 +18,7 @@ import { applySizes, fitVictory, grips, onResize } from './resize';
 import { actionIcon, buttonIcon, setIconState } from './acticons';
 import { cityGuards, cityTrade } from './cityinfo';
 import { payRank, preferTokens } from './payorder';
+import { cardHelp, helpsPhase } from './phasehelp';
 import { TITLES, cellHelp, columnHelp, scoreLines, type ScoreKey } from './scorehelp';
 import { APP_ICON } from './appicon';
 import { readyKey, readySkills, type ReadySkill } from './readyskills';
@@ -1634,7 +1635,7 @@ function tabView(s: GameState, who: Player, own: boolean, legal: Action[], tree:
       const marks = `${acts.length ? `<span class="usetag">Use${acts.every(fixedOf) ? LOCK : ''}</span>` : k.flipped ? `<span class="usetag used">${extraOf('icon-spent') ? pictureSvg(extraOf('icon-spent')!, 14, 14, 'picon spentmark') : ''}Used</span>` : ''}${why && !k.flipped ? `<span class="whynot">${esc(why)}</span>` : ''}`;
       // The tile shows the picture from its top edge and as much text as fits; pointing at it opens the whole of it:
       // the whole picture and all the words (skilltiles.ts).
-      return `<div class="skilltile${k.flipped ? ' used' : ''}${acts.length ? ' usable' : ''}${tabOpen === `skill-${k.id}` ? ' sel' : ''}" data-key="skill-${who.id}-${k.id}" data-state="${k.flipped}"${acts.length ? ` data-tabuse="skill-${k.id}" role="button" tabindex="0"` : ''} ${wholeTile(`${who.id}-${k.id}`, `${skillTip(k.id, k.flipped, chaosNote(k), 1, 0.5)}${marks}`)}>${skillTip(k.id, k.flipped, chaosNote(k), 1.5, 0)}${marks}</div>`;
+      return `<div class="skilltile${k.flipped ? ' used' : ''}${acts.length ? ' usable' : ''}${s.combat && acts.some((a) => helpsPhase(a, s)) ? ' helps' : ''}${tabOpen === `skill-${k.id}` ? ' sel' : ''}" data-key="skill-${who.id}-${k.id}" data-state="${k.flipped}"${acts.length ? ` data-tabuse="skill-${k.id}" role="button" tabindex="0"` : ''} ${wholeTile(`${who.id}-${k.id}`, `${skillTip(k.id, k.flipped, chaosNote(k), 1, 0.5)}${marks}`)}>${skillTip(k.id, k.flipped, chaosNote(k), 1.5, 0)}${marks}</div>`;
     }).join('');
     const open = own && tabOpen?.startsWith('skill-') ? legal.filter((a) => a.type === 'useSkill' && `skill-${a.skill}` === tabOpen) : [];
     return `<div class="tabcards skills">${tiles || `<span class="dim">${esc(who.name)} has no Skills yet: the first comes at Level 2.</span>`}</div>${open.length ? `<div class="choices">${tree(open, tabOpen!, `<b>${esc(SKILL[tabOpen!.slice(6)].name)}</b>`)}<button class="closex" data-tabclose title="Close without using it">✕</button></div>` : ''}`;
@@ -1654,7 +1655,7 @@ function tabView(s: GameState, who: Player, own: boolean, legal: Action[], tree:
       : `<span class="healtag" ${tip(`<b class="ttitle">Wounded</b>${line(kw(healWhy))}`)}>Needs ${lvl} Healing${own && who.healPoints > 0 && !s.combat ? ` · you have ${who.healPoints}` : ''}</span>`;
     const bar = barred && !u.bonded ? `<span class="unitbar" ${tip(`<b class="ttitle">Cannot be used here</b>${line(kw(barWhy))}`)}>${placeIcon(barred, 44) || iconSvg('dungeon', 44)}</span>` : '';
     const key = `unit-${who.id}-${i}-${u.id}`;
-    return `<div class="unitslot${acts.length ? ' usable' : ''}${bar ? ' barred' : ''}${tabOpen === `unit-${i}` ? ' sel' : ''}"${acts.length ? ` data-tabuse="unit-${i}" role="button" tabindex="0"` : ''}>${unitFace(u.id, { cls: 'card', unit: u, owner: { hero: who.hero, color }, terms: true, attrs: `data-key="${key}" data-state="${u.spent}-${u.wounds}" ${tip(unitFace(u.id, { cls: 'big', terms: true, unit: u, owner: { hero: who.hero, color } }) + unitNotes(u.id, u))}` })}${acts.length ? `<span class="usetag">Use${acts.every(fixedOf) ? LOCK : ''}</span>` : ''}${bar}${heal}</div>`;
+    return `<div class="unitslot${acts.length ? ' usable' : ''}${s.combat && acts.some((a) => helpsPhase(a, s)) ? ' helps' : ''}${bar ? ' barred' : ''}${tabOpen === `unit-${i}` ? ' sel' : ''}"${acts.length ? ` data-tabuse="unit-${i}" role="button" tabindex="0"` : ''}>${unitFace(u.id, { cls: 'card', unit: u, owner: { hero: who.hero, color }, terms: true, attrs: `data-key="${key}" data-state="${u.spent}-${u.wounds}" ${tip(unitFace(u.id, { cls: 'big', terms: true, unit: u, owner: { hero: who.hero, color } }) + unitNotes(u.id, u))}` })}${acts.length ? `<span class="usetag">Use${acts.every(fixedOf) ? LOCK : ''}</span>` : ''}${bar}${heal}</div>`;
   }).join('');
   const open = own && tabOpen?.startsWith('unit-') ? legal.filter((a) => a.type === 'useUnit' && `unit-${a.unit}` === tabOpen) : [];
   const unitName = open.length ? UNIT[who.units[Number(tabOpen!.slice(5))]?.id]?.name ?? '' : '';
@@ -2415,7 +2416,7 @@ function draw(): void {
       }).join('');
       menu = `<div class="sidemenu paymenu" data-paymenu-open><span class="ask">Pay for ${esc(CARDS[id].name)}'s strong effect with</span>${buttons}</div>`;
     }
-    return `<div class="zone ${mode}${acts.length ? '' : ' none'}" data-zone="${n}"${asks && mode === 'strong' ? ` data-asks="${i}"` : ''} ${tip(halfTip(id, mode, acts.length > 0))}><span class="zlabel">${mode === 'basic' ? 'Basic' : 'Strong'}${lock}</span>${why ? `<span class="zinfo bad">${why}</span>` : ''}</div>${menu}`;
+    return `<div class="zone ${mode}${acts.length ? '' : ' none'}${s.combat && acts.some((a) => helpsPhase(a, s)) ? ' helps' : ''}" data-zone="${n}"${asks && mode === 'strong' ? ` data-asks="${i}"` : ''} ${tip(halfTip(id, mode, acts.length > 0))}><span class="zlabel">${mode === 'basic' ? 'Basic' : 'Strong'}${lock}</span>${why ? `<span class="zinfo bad">${why}</span>` : ''}</div>${menu}`;
   };
   // Turning a card sideways: one click when there is a single use for it, a short menu on the card otherwise.
   const sideTab = (i: number): string => {
@@ -2423,17 +2424,24 @@ function draw(): void {
     if (!acts.length) return '';
     const what = (a: Action) => (a.type === 'playCard' ? a.ops.map((o) => opText(o, s, p)).join(', ') : '');
     const item = (a: Action) => `data-act="${legal.indexOf(a)}"`;
-    if (acts.length === 1) return `<button class="sidetab" ${item(acts[0])} data-kw="sideways">Sideways: ${esc(what(acts[0]))}${fixedOf(acts[0]) ? LOCK : ''}</button>`;
+    const sideHelps = !!s.combat && acts.some((a) => helpsPhase(a, s)) ? ' helps' : '';
+    if (acts.length === 1) return `<button class="sidetab${sideHelps}" ${item(acts[0])} data-kw="sideways">Sideways: ${esc(what(acts[0]))}${fixedOf(acts[0]) ? LOCK : ''}</button>`;
     const menu = sideMenu === i ? `<div class="sidemenu" data-sidemenu><span class="ask" data-kw="sideways">Sideways for</span>${acts.map((a) => `<button ${item(a)} data-terms>${kw(what(a))}${fixedOf(a) ? LOCK : ''}</button>`).join('')}</div>` : '';
-    return `<button class="sidetab${sideMenu === i ? ' open' : ''}" data-side="${i}" data-kw="sideways" aria-expanded="${sideMenu === i}">Sideways ${sideMenu === i ? '▴' : '▾'}</button>${menu}`;
+    return `<button class="sidetab${sideHelps}${sideMenu === i ? ' open' : ''}" data-side="${i}" data-kw="sideways" aria-expanded="${sideMenu === i}">Sideways ${sideMenu === i ? '▴' : '▾'}</button>${menu}`;
   };
+  let glowing = 0;
   const hand = shown ? shown.hand.map((id, i) => {
     const usable = human && cardActs(i).length > 0;
     const note = !human || usable || id === 'wound' ? '' : 'Nothing to do with this card right now.';
     const areas = usable && id !== 'wound' ? `${zone(i, id, 'basic')}${zone(i, id, 'strong')}${sideTab(i)}` : '';
+    // G135: in a fight, a card one of whose halves can do something for the phase being played glows round its edge;
+    // one that could only be turned sideways for it shows that on its Sideways tab. Wounds never glow.
+    const help = usable && id !== 'wound' && s.combat ? cardHelp(cardActs(i), s) : null;
+    const glows = !!help && (help.basic || help.strong);
+    if (glows) glowing++;
     // G22: pointing at a card in hand lifts the card itself; there is no enlarged copy. Each half explains itself in
     // full (the card in hand says it briefly); a card that cannot be played explains both halves at once.
-    return cardFace(id, { extra: areas, cls: `card${areas ? ' halves' : ''}${selectedCard === i ? ' sel' : ''}${sideMenu === i || payMenu === i ? ' menu' : ''}${usable ? '' : ' dead'}`, attrs: `data-card="${i}" data-cardid="${id}" data-key="card-${i}"${areas ? '' : ` ${tip(wholeTip(id, note))}`}` });
+    return cardFace(id, { extra: areas, cls: `card${areas ? ' halves' : ''}${selectedCard === i ? ' sel' : ''}${sideMenu === i || payMenu === i ? ' menu' : ''}${usable ? '' : ' dead'}${glows ? ' helps' : ''}`, attrs: `data-card="${i}" data-cardid="${id}" data-key="card-${i}"${glows ? ` data-helps="${help!.basic && help!.strong ? 'both' : help!.basic ? 'basic' : 'strong'}"` : ''}${areas ? '' : ` ${tip(wholeTip(id, note))}`}` });
   }).join('') : '';
   // Half a card was clicked: only that half's choices are offered, not every way to play the card.
   const selected = human && selectedCard !== null && selectedCard < p.hand.length ? cardActs(selectedCard).filter((a) => !selectedPart || a.mode === selectedPart) : [];
@@ -2453,6 +2461,8 @@ function draw(): void {
     .filter((a) => !(blockRows && (a.type === 'block' || (a.type === 'endPhase' && unsettled > 0))));
   const tabLink = (kind: 'units' | 'skills') => `<button class="tablink" data-handtab="${kind}">${buttonIcon(kind === 'units' ? 'unit' : 'special')}${kind === 'units' ? 'Units' : 'Skills'}</button>`;
   const tabKinds = [tabUses.some((a) => a.type === 'useUnit') ? tabLink('units') : '', tabUses.some((a) => a.type === 'useSkill') ? tabLink('skills') : ''].filter(Boolean);
+  // G135: what the glow in the hand means, said once in the fight's panel.
+  const glowHint = s.combat && human && !replay && glowing ? `<small class="glowhint dim" data-glowhint><i class="glowdot"></i>${glowing === 1 ? 'The glowing card' : 'Glowing cards'} can help in ${({ ranged: 'the Ranged & Siege phase', block: 'the Block phase', damage: 'this phase', attack: 'the Attack phase' } as Record<string, string>)[s.combat.phase] ?? 'this phase'}.</small>` : '';
   const tabHint = tabKinds.length ? `<small class="tabhint dim" data-tabhint>Use ${tabKinds.join(' and ')} from ${tabKinds.length > 1 ? 'their tabs' : 'the tab'} below.</small>` : '';
   const rests = human ? legal.filter((a) => a.type === 'rest') : [];
   // A long list of choices is offered a decision at a time; a list of combinations as things to tick.
@@ -2581,7 +2591,7 @@ function draw(): void {
         ${choosing ? `<div class="rewardnote"><span>${popHidden ? 'The choice is put away. Bring it back to choose; the turn cannot go on until you do.' : 'Make your choice in the window over the game.'}</span>${popHidden ? `<button class="primary" data-rewardshow>${iconSvg('level', 16)} Choose ${esc(choiceName)}</button>` : ''}</div>` : tacticCards.length ? `<div class="tacticshead">${deckMark(`tactic-${s.time}`)}${s.time === 'day' ? 'Day' : 'Night'} tactics: the lowest number plays first</div><div class="tactics">${tacticCards.join('')}</div>${plain.length > tacticCards.length ? `<div class="actions">${tree(plain.filter((a) => a.type !== 'chooseTactic'), 'side')}</div>` : ''}` : plain.length ? `<div class="actions">${prepActs.length ? `<button class="branch" data-prepview title="Every card in your draw pile, to take one">${buttonIcon('drawpile')}Preparation: take a card from your draw pile${prepActs.every(fixedOf) ? LOCK : ''} <span class="more">▸</span></button>` : ''}${plain.length > prepActs.length ? tree(plain.filter((a) => a.type !== 'prepare'), 'side') : ''}</div>` : ''}
         ${atSite ? siteBox(s, p, legal, tree) : ''}
         ${rests.length ? `<div class="actions rest">${restRow()}</div>` : ''}
-        ${tabHint}
+        ${glowHint}${tabHint}
         ${human && !tutorial ? `<div class="bar" style="margin-top:8px"><button id="undo" ${game.canUndo() ? '' : 'disabled'}>${buttonIcon('undo')}Undo</button><small class="dim">Click a card's upper half for its basic effect, its lower half for its strong one, or its Sideways tab for 1 point. Click a glowing space to move; the dashed ones are further off and are walked to step by step. Click a bright dashed outline at the edge of the land to explore. Point at anything to see what it is. ${LOCK} marks what cannot be undone.</small></div>` : ''}
         ${replay ? '<small class="dim">The turn plays back step by step. The game itself has not changed.</small>' : ''}
       </div>`;
