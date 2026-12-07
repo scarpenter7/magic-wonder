@@ -1194,6 +1194,12 @@ export function frontier(s: GameState): { open: [number, number][]; outlines: st
   const placed = Object.keys(s.placedTiles).map((k) => k.split(',').map(Number) as [number, number]);
   // The places the next tile may legally go (the rulebook's placement rules: exploreSlots in the engine).
   const open = new Map<string, [number, number]>(exploreSlots(s).map((slot) => [`${slot[0]},${slot[1]}`, slot]));
+  // Once the tile deck is empty there is no more land to discover (Sam, 2026-12-06): the sea closes round what has
+  // been explored, and everything beside it is coast. (A hole in the land that a tile from the box may still fill
+  // stays open: exploreSlots lists those.)
+  const closed = s.tileStack.length === 0;
+  const laid = new Set(Object.keys(s.placedTiles));
+  const inland = (i: number, j: number): boolean => slotInWedge(i, j) && (!closed || laid.has(`${i},${j}`) || open.has(`${i},${j}`));
   // Which tile place each space belongs to, a little way beyond anything laid or open.
   const land = [...placed, ...open.values()];
   const top = Math.max(...land.map(([i, j]) => Math.max(i, j))) + 2;
@@ -1213,7 +1219,7 @@ export function frontier(s: GameState): { open: [number, number][]; outlines: st
       for (const [nq, nr] of neighbors(q, r)) {
         const other = slotOf.get(`${nq},${nr}`);
         if (!other || (other[0] === i && other[1] === j)) continue;
-        if (!slotInWedge(other[0], other[1])) {
+        if (!inland(other[0], other[1])) {
           coast += sharedSide(px(q, r), px(nq, nr)); sea.set(`${nq},${nr}`, [nq, nr]);
           // Sand only where land meets the sea: a lake on the coast is water meeting water (G25). Land still to be
           // explored has its shore too, under the fog (G30).
@@ -1244,7 +1250,7 @@ export function frontier(s: GameState): { open: [number, number][]; outlines: st
     for (const [q, r] of ring) for (const [nq, nr] of neighbors(q, r)) {
       const k = `${nq},${nr}`;
       const slot = slotOf.get(k);
-      if (ocean.has(k) || (slot && slotInWedge(slot[0], slot[1]))) continue;
+      if (ocean.has(k) || (slot && inland(slot[0], slot[1]))) continue;
       ocean.set(k, [nq, nr]); next.push([nq, nr]);
     }
     ring = next;
@@ -1297,7 +1303,7 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
     for (const [q, r] of slotHexes(i, j)) { const [x, y] = px(q, r); out += `<polygon class="maybe${foggy}" ${maybe} points="${corners(x, y)}"/>`; }
   }
   if (edge.outlines) out += `<path class="tileline" d="${edge.outlines}"/>`;
-  const coastTip = tip(`<b class="ttitle">The coast</b>${line('The land is a wedge that widens from the portal. No map tile can ever be laid beyond this line.')}`);
+  const coastTip = tip(`<b class="ttitle">The coast</b>${line(s.tileStack.length ? 'The land is a wedge that widens from the portal. No map tile can ever be laid beyond this line.' : 'The tile deck is empty: there is no more land to discover, and the sea lies all round what has been explored.')}`);
   // Where the set paints a beach, the beach is the coast: no line is drawn, and pointing at the shore explains it (G30).
   if (edge.coast && extraOf('tile-beach')) out += `<path class="coasthit" d="${edge.coast}" fill="none" stroke="transparent" stroke-width="12" pointer-events="stroke" ${coastTip}/>`;
   else if (edge.coast) out += `<path class="coast under" d="${edge.coast}"/><path class="coast" d="${edge.coast}" ${coastTip}/>`;
