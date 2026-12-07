@@ -957,3 +957,13 @@ button.selfwound::before { content: ''; display: inline-block; width: .62em; hei
    content and its padding. resize.ts measures the chips, picks how many even columns hold them, and lets a wide chip
    take two; nothing is cut off. */
 .player .pchips .chip, .player .pchips button.chip { padding: 0 8px; overflow: visible; }
+
+/* The lobby: whether each online seat is taken, and the count before the start. */
+.lobby .chip.seatstate { font-size: 12px; padding: 1px 9px; margin-top: 3px; }
+.lobby .chip.seatstate.open { border-color: #e3ad4e; color: #ffd98a; border-style: dashed; }
+.lobby .chip.seatstate.joined { border-color: #5fae6e; color: #b9f0c2; background: rgba(60, 120, 70, .18); }
+.lobby .chip.seatstate.away { border-color: #8a7f70; color: #cfc3b0; }
+.lobby .row.seattaken { box-shadow: inset 3px 0 0 #5fae6e; }
+.lobby .row.seatopen { box-shadow: inset 3px 0 0 #e3ad4e; }
+.lobby .seattally { margin: 10px 0 4px; color: #ffd98a; }
+.lobby .seattally.ready { color: #b9f0c2; }

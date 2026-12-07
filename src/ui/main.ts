@@ -3451,16 +3451,30 @@ function renderLobby(): void {
   const host = s.role === 'host' && s.isCreator();
   const here = s.present();
   const mySeat = s.mySeat();
+  // Each online seat says plainly whether someone has taken it, and whether they are here now.
+  const state = (seat: Seat): string => {
+    if (seat.kind !== 'remote') return '';
+    if (seat.who === null) return '<span class="chip seatstate open" title="Nobody has taken this seat yet">Open — waiting for a player</span>';
+    if (seat.who === net!.key) return '<span class="chip seatstate joined">Taken by you</span>';
+    return here.has(seat.who) ? '<span class="chip seatstate joined" title="This player is in the lobby now">✓ Taken · here</span>' : '<span class="chip seatstate away" title="This player took the seat but has left the lobby for now">Taken · away</span>';
+  };
   const rows = s.info.seats.map((seat, i) => {
     const who = seat.kind === 'ai' ? '<span class="dim">AI</span>' : seat.kind === 'local' ? `<b>${esc(seat.name)}</b> <span class="dim">· host</span>`
-      : seat.who === null ? '<span class="dim">open seat</span>' : `<b>${esc(seat.name)}</b>${seat.who === net!.key ? ' <span class="dim">· you</span>' : here.has(seat.who) ? '' : ' <span class="dim">· away</span>'}`;
-    const act = host ? `<select data-seat="${i}"><option value="remote"${seat.kind === 'remote' ? ' selected' : ''}>Online player</option><option value="ai"${seat.kind === 'ai' ? ' selected' : ''}>AI</option><option value="local"${seat.kind === 'local' ? ' selected' : ''}>This screen</option></select>`
+      : seat.who === null ? '' : `<b>${esc(seat.name)}</b>`;
+    const label = seat.kind === 'remote' && seat.who !== null ? `Online: ${esc(seat.name)}` : 'Online player';
+    const act = host ? `<select data-seat="${i}"><option value="remote"${seat.kind === 'remote' ? ' selected' : ''}>${label}</option><option value="ai"${seat.kind === 'ai' ? ' selected' : ''}>AI</option><option value="local"${seat.kind === 'local' ? ' selected' : ''}>This screen</option></select>`
       : seat.kind === 'remote' && seat.who === null && net!.live ? `<button class="primary" data-take="${i}">Take this seat</button>` : i === mySeat ? '<button data-take="-1">Give it up</button>' : '';
-    return `<div class="row"><span class="fig">${heroStanding(seat.hero, heroColor(seat.hero, i), 78)}</span><span class="seatname"><b>${esc(seat.hero)}</b><br>${who}</span>${act}</div>`;
+    return `<div class="row${seat.kind === 'remote' ? (seat.who === null ? ' seatopen' : ' seattaken') : ''}"><span class="fig">${heroStanding(seat.hero, heroColor(seat.hero, i), 78)}</span><span class="seatname"><b>${esc(seat.hero)}</b><br>${who}${who && state(seat) ? ' ' : ''}${state(seat)}</span>${act}</div>`;
   }).join('');
+  // Before the start: how many online seats are filled, and what becomes of the rest.
+  const remote = s.info.seats.filter((x) => x.kind === 'remote');
+  const open = remote.filter((x) => x.who === null).length;
+  const tally = !remote.length ? '' : open === 0
+    ? `<p class="seattally ready">✓ ${remote.length === 1 ? 'The online seat is taken' : `All ${remote.length} online seats are taken`}.${remote.some((x) => x.who !== null && x.who !== net!.key && !here.has(x.who)) ? ' Someone is away from the lobby right now.' : ''}</p>`
+    : `<p class="seattally">${remote.length - open} of ${remote.length} online seat${remote.length === 1 ? '' : 's'} taken. ${host ? `${open === 1 ? 'The open seat goes' : `The ${open} open seats go`} to the AI if you start now.` : `${open === 1 ? 'The open seat goes' : `The ${open} open seats go`} to the AI if the game starts before someone takes ${open === 1 ? 'it' : 'them'}.`}</p>`;
   const trouble = host && s.saveTrouble ? '<p class="warn">This game cannot be saved to the shared page, so nobody else can see it. Only the page\'s owner, or someone they have let edit it, can start an online game. Ask them to start one, and join it.</p>' : '';
   app().innerHTML = `<div class="setup lobby"><h1>Online game</h1><p class="dim">${host ? 'Anyone else who can open this page will find this game under <b>Play online</b> and can take an open seat. Seats nobody has taken when you start are played by the AI.' : s.gone ? 'The game\'s creator has deleted this game.' : mySeat >= 0 ? 'You have a seat. The game begins when its creator starts it.' : 'Take an open seat to play, or stay to watch.'}</p>
-    ${trouble}${s.note ? `<p class="warn">${esc(s.note)}</p>` : ''}<div id="rows">${rows}</div>
+    ${trouble}${s.note ? `<p class="warn">${esc(s.note)}</p>` : ''}<div id="rows">${rows}</div>${tally}
     <p>${host ? `<button class="primary" id="go"${trouble ? ' disabled' : ''}>Start the game</button> <button id="quit" title="Come back to the lobby later from Play online">Leave for now</button> <button id="cancel">Cancel the game</button>` : '<button id="quit">Leave</button>'} <span class="dim">${esc(s.status())} · ${here.size} here</span></p></div>`;
   app().querySelectorAll<HTMLSelectElement>('select[data-seat]').forEach((el) => (el.onchange = () => s.setSeat(Number(el.dataset.seat), el.value as Seat['kind'])));
   app().querySelectorAll<HTMLElement>('[data-take]').forEach((el) => (el.onclick = () => s.take(Number(el.dataset.take), nick)));
