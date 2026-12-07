@@ -434,6 +434,14 @@ body:not(.still) .yourturn:not(.still):not(.out) > svg, body:not(.still) .yourtu
 body.still #map [data-key^="tok-"] > .in, body.still .dice [data-key^="die-"] > svg, body.still .yourturn, body.still .yourturn::after, body.still .yourturn > svg { animation: none !important; }
 
 
+/* ---- A Source die rolled (Sam, 2026-12-07): a cube with a mana colour on each face, thrown and tumbling ---- */
+.fxi.droll { width: 44px; height: 44px; perspective: 420px; z-index: 3; }
+/* No filter on the cube itself: a filter flattens its faces into one plane. */
+.droll .dcube { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
+.droll .dside { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 18%; background: #6b5638; box-shadow: inset 0 0 0 1px #0006; }
+.droll .dside svg { display: block; width: 100%; height: 100%; opacity: 1 !important; }
+.fxi.dshadow { width: var(--s, 44px); height: calc(var(--s, 44px) * .3); border-radius: 50%; background: radial-gradient(ellipse, #000a, transparent 70%); z-index: 2; }
+
 /* ---- The end of the game: a Victory or Defeat scene for two seconds before the scores (Sam, 2026-12-06) ---- */
 .fxi.endscene { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; pointer-events: none; z-index: 2; overflow: hidden; }
 .endscene .esback { position: absolute; inset: 0; }
