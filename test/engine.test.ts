@@ -1065,16 +1065,20 @@ describe('skills and gained cards', () => {
     let s = intoTurns(twoPlayers());
     const id = currentPlayerId(s)!;
     s.players[id].skills = [
-      { id: 'tovak-double-time', flipped: false, usedThisTurn: false },
+      { id: 'tovak-cold-swordsmanship', flipped: false, usedThisTurn: false },
+      { id: 'tovak-i-feel-no-pain', flipped: false, usedThisTurn: false },
       { id: 'goldyx-white-crystal-craft', flipped: false, usedThisTurn: false },
     ];
-    s = applyAction(s, find(s, (a) => a.type === 'useSkill' && a.skill === 'tovak-double-time')).state;
-    expect(s.players[id].movePoints).toBe(2);
+    s.players[id].hand.push('wound');
+    // (Double Time and its like are used by themselves as the turn begins: test/rules6.test.ts.)
+    s = applyAction(s, find(s, (a) => a.type === 'useSkill' && a.skill === 'tovak-i-feel-no-pain')).state;
+    expect(s.players[id].hand).not.toContain('wound');
     s = applyAction(s, find(s, (a) => a.type === 'useSkill' && a.skill === 'goldyx-white-crystal-craft')).state;
     expect([s.players[id].crystals.blue, s.players[id].tokens.white]).toEqual([1, 1]);
     expect(legalActions(s).some((a) => a.type === 'useSkill')).toBe(false);
     s = toTurnOf(endTurn(applyAction(s, find(s, (a) => a.type === 'rest')).state), id);
-    expect(legalActions(s).filter((a) => a.type === 'useSkill').map((a: any) => a.skill)).toEqual(['tovak-double-time']);
+    s.players[id].hand.push('wound');
+    expect(legalActions(s).filter((a) => a.type === 'useSkill').map((a: any) => a.skill)).toEqual(['tovak-i-feel-no-pain']);
   });
 
   it('a Spell costs mana for its basic effect and black mana at night for its strong one', () => {

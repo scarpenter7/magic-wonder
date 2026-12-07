@@ -1013,9 +1013,25 @@ function finishCombat(state: GameState, p: Player, c: Combat, rng: Rng): void {
 
 // ---------------------------------------------------------------- turn and round flow
 
+/**
+ * Skills that are used by themselves as their owner's turn begins (from rules 6). Each gives a fixed amount of Move or
+ * Influence once a turn, asks nothing and costs nothing, and gives the same whenever in the turn it is used; Move and
+ * Influence not spent go into a fight with the hero. So using it at once is never worse than waiting.
+ */
+export const AUTO_SKILLS = new Set(['tovak-double-time', 'arythea-dark-paths', 'wolfhawk-hawk-eyes', 'arythea-dark-negotiation', 'norowas-bright-negotiation']);
+
 /** Start-of-turn effects for the player about to act: a magical glade grants gold mana by day, black at night. */
 function beginTurn(state: GameState): void {
   const p = state.players[state.turnOrder[state.turnIndex]];
+  if (state.rules >= 6) {
+    for (const s of p.skills) {
+      if (!AUTO_SKILLS.has(s.id) || s.flipped || s.usedThisTurn) continue;
+      const ops = resolutions(state, p, skillEffectOf(state, s.id))[0];
+      if (!ops?.length) continue;
+      applyOps(state, p, ops);
+      s.usedThisTurn = true;
+    }
+  }
   // Interactive Skills last until their owner's next turn, and two of them pay a crystal as they come back.
   const center = state.center;
   const owed = (colors: BasicColor[]): void => {
@@ -1188,6 +1204,8 @@ function continueEndOfTurn(state: GameState, rng: Rng, chosen = false): void {
  * last city is not one of them: its hero plays once more).
  */
 export function lastTurn(state: GameState): boolean {
+  const p = state.players[currentPlayerId(state) ?? -1];
+  if (!p || state.rules < 6 || p.extraTurn) return false;
   return state.endAnnouncedBy !== null || (state.finalTurns !== null && state.finalTurns <= state.players.length);
 }
 

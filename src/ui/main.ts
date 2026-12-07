@@ -35,7 +35,7 @@ import { canon, type Entry, type GameInfo, type Net, type Seat } from '../net/pr
 import { Session, freshGame, resolve, type Hooks } from '../net/session';
 import {
   BASIC_DECK, CARDS, CHAOS_WHEEL, ENEMY, Game, HEROES, bondsFree, commandFree, LEVEL_FAME, RUIN, SKILL, SKILL_EFFECTS, TACTICS, UNIT, commandTokens, createGame, currentPlayerId, deckFor, isNight, enemyAbilities, upgrade,
-  applyAction, damagePreview, moveCost, diceAllowed, exploreSlots, nextTileKind, legalActions, reputationModifier, levelStats, type EnemyGroup, enemyArmor, enemyAttack, enemyResists, neighbors, scoreGame, slotHexes, slotInWedge, terrainCost,
+  AUTO_SKILLS, applyAction, damagePreview, moveCost, diceAllowed, exploreSlots, nextTileKind, legalActions, reputationModifier, levelStats, type EnemyGroup, enemyArmor, enemyAttack, enemyResists, neighbors, scoreGame, slotHexes, slotInWedge, terrainCost,
   type Action, type Combat, type CombatEnemy, type GameState, type Hex, type Payment, type Player, type PlayerSetup,
 } from '../engine';
 
@@ -1669,7 +1669,8 @@ function skillWhyNot(s: GameState, who: Player, k: Player['skills'][number]): st
   if (!def) return '';
   if (def.frequency === 'passive') return 'Always in effect';
   if (k.flipped) return def.frequency === 'round' ? 'Used this round' : 'Used this turn';
-  if (k.usedThisTurn) return 'Used this turn';
+  // (Rules 6: the Skills that only give Move or Influence are used as the turn begins, without a click.)
+  if (k.usedThisTurn) return s.rules >= 6 && AUTO_SKILLS.has(k.id) && currentPlayerId(s) === who.id ? 'Used by itself as your turn began' : 'Used this turn';
   if (currentPlayerId(s) !== who.id && !def.interactive) return 'Only on your turn';
   if (s.combat && /outside combat/i.test(def.effect)) return 'Not during combat';
   if (!s.combat && /^(?:in the )?(?:block|attack|ranged)/i.test(def.effect)) return 'Only in a fight';

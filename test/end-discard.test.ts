@@ -25,6 +25,17 @@ describe('discarding before drawing at the end of a turn', () => {
     expect(t.round).toBe(s.round + 1);
   });
 
+  it('is still offered on a last turn in a game begun under earlier rules (its record is replayed line by line)', () => {
+    let s = createGame({ seed: 7, rules: 5, players: ['Tovak', 'Arythea'].map((hero) => ({ name: hero, hero, controller: 'human' as const })) });
+    while (s.phase === 'tactics') s = applyAction(s, legalActions(s)[0]).state;
+    const id = currentPlayerId(s)!;
+    Object.assign(s.players[id], { hand: ['rage', 'march'], cardsUsed: 1 });
+    s.endAnnouncedBy = s.players.find((p) => p.id !== id)!.id;
+    s.finalTurnsLeft = 1;
+    const t = applyAction(s, { type: 'endTurn' }).state;
+    expect(legalActions(t)).toEqual([{ type: 'tidy', card: 'rage' }, { type: 'tidy', card: 'march' }, { type: 'finishTurn' }]);
+  });
+
   it('is not offered on the last turns of the game, but still is on the turn that took the last city', () => {
     const { s } = turn(['rage', 'march']);
     s.finalTurns = s.players.length + 1;

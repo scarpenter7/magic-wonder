@@ -2,9 +2,11 @@ import type { Element, EnemyAbility, EnemyGroup } from './enemies';
 
 /**
  * The newest content set. 1: before every Skill and card was in. 2: all of them in, some with their main effect
- * only. 3: every card and Skill whole.
+ * only. 3: every card and Skill whole. 6: nothing is discarded before the draw on a hero's last turn of the Round or
+ * the game, and the Skills that only ever give Move or Influence are used by themselves as each turn begins. (A game
+ * keeps the set it began with: an online game is replayed from its record, line by line.)
  */
-export const RULES = 5;
+export const RULES = 6;
 
 export type BasicColor = 'red' | 'blue' | 'green' | 'white';
 export type ManaColor = BasicColor | 'gold' | 'black';

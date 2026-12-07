@@ -61,7 +61,7 @@ function pass(s: GameState): GameState {
 
 describe('rules 2: what is in the game', () => {
   it('every Skill of every hero and every card in the library can be played', () => {
-    expect(RULES).toBe(5);
+    expect(RULES).toBe(6);
     expect(SKILLS.filter((k) => !SKILL_EFFECTS[k.id]).map((k) => k.id)).toEqual([]);
     for (const hero of HEROES) expect(SKILLS.filter((k) => k.hero === hero && SKILL_EFFECTS[k.id]).length).toBe(10);
     expect([...ADVANCED_ACTIONS, ...SPELLS, ...ARTIFACTS].filter((c) => !CARDS[c.id]).map((c) => c.id)).toEqual([]);
