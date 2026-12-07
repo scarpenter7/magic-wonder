@@ -1116,3 +1116,8 @@ button.back .bico, button.closex .bico { margin-right: 0; }
    the box must be what they are measured from. Only the painted card's box was; in the hand-drawn set the lines were
    measured from the card's top, every card seemed too full, and each effect was cut to one line with room to spare. */
 .face .cfx { position: relative; }
+/* The hand-drawn Unit card: what the Unit resists, beside its Armor at the foot of the picture. */
+.face.ucard .cart > .resrow { position: absolute; right: 27px; bottom: 10px; margin: 0; z-index: 2; }
+.face.ucard .cart > .resrow .resmark { width: 19px; height: 19px; }
+.face.mini .cart > .resrow { display: none; }
+.big .face.ucard .cart > .resrow, .face.ucard.big .cart > .resrow { transform: scale(1.45); transform-origin: bottom right; right: 40px; bottom: 16px; }
