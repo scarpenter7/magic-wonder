@@ -39,7 +39,9 @@ describe('online play on screen', () => {
     click(document.getElementById('start'));
     await vi.advanceTimersByTimeAsync(100);
     expect(text()).toContain('Online game');
-    expect(text()).toContain('open seat');
+    // The online seat says plainly that nobody has taken it yet.
+    expect(text()).toContain('Open — waiting for a player');
+    expect(text()).toContain('0 of 1 online seat taken. The open seat goes to the AI if you start now.');
 
     const { page, hooks } = await elsewhere(hub, 'u_friend');
     await vi.advanceTimersByTimeAsync(100);
@@ -49,6 +51,11 @@ describe('online play on screen', () => {
     await vi.advanceTimersByTimeAsync(200);
     expect(text()).toContain('Robin');
     expect(text()).toContain('2 here');
+    // Taken, and by someone who is here: on the seat itself, in the seat's menu, and in the count above the Start button.
+    expect(text()).toContain('✓ Taken · here');
+    expect(text()).not.toContain('Open — waiting for a player');
+    expect(document.querySelector('select[data-seat="1"] option[value="remote"]')!.textContent).toBe('Online: Robin');
+    expect(text()).toContain('✓ The online seat is taken.');
 
     click(document.getElementById('go'));
     await vi.advanceTimersByTimeAsync(300);

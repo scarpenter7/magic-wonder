@@ -184,6 +184,16 @@ function flyTargets(state: GameState, p: Player): Map<string, number> {
   return out;
 }
 
+/**
+ * The Move a `move` action spends: the terrain's cost on foot; for a flight, what the flight charges for that landing
+ * (Wings of Wind: 1 for each space of the way; Underground Travel: nothing; the Flight skill: 0 or 2).
+ */
+export function moveCost(state: GameState, action: Extract<Action, { type: 'move' }>): number {
+  const p = state.players[currentPlayerId(state)!];
+  if (action.fly) return flyTargets(state, p).get(key(action.q, action.r)) ?? 0;
+  return terrainCost(state, p, state.hexes[key(action.q, action.r)].terrain) ?? 0;
+}
+
 // ---------------------------------------------------------------- interaction with locals
 
 /** Which Unit recruitment icon the site under the hero offers, if any. 'any' is the White city. */

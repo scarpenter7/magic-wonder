@@ -692,21 +692,49 @@ export function announce(html: string, hold = 800): number {
   return canAnimate() ? banner(html, 'calm', hold) : 0;
 }
 
+/** How the game ended for this screen, for the scene before the scores. */
+export interface Ending {
+  /** One of this screen's heroes won (or the screen has none of its own and only watched). */
+  won: boolean;
+  /** The figure to show: the winner on a Victory, this screen's best-placed hero on a Defeat. */
+  figure: string;
+  /** The hero's colour, for the light around them. */
+  colour: string;
+  /** A line under the word: who won, with how many points. */
+  line: string;
+}
+
+/** How long the Victory or Defeat scene holds the screen before the scores come in (Sam, 2026-12-06). */
+export const ENDSCENE_MS = 2000;
+
 /**
- * The end of the game: the winner's figure drops in and bounces, the rows of the score table come in one by one,
- * and sparks fly.
+ * The end of the game. First a Victory or Defeat scene for the player fills the screen for two seconds; then the
+ * scores come in: the winner's figure drops in and bounces, the rows of the score table come in one by one, and on a
+ * Victory confetti falls and fireworks go off. A click skips straight to the scores.
  */
-export function celebrate(): void {
+export function celebrate(end?: Ending): void {
   if (!canAnimate()) return;
   setTempo(1);
+  const wait = end ? endScene(end) : 0;
+  const box = document.querySelector('.setup.wide');
+  if (box && wait) run(box, [{ opacity: 0, transform: 'translateY(28px) scale(.97)' }, { opacity: 1, transform: 'none' }], 520, wait - 120, BACK);
   const hero = document.querySelector('.setup.wide > svg, .setup.wide > .standing, .setup.wide > :first-child');
-  if (hero) run(hero, [{ transform: 'translateY(-120px) scale(.6)', opacity: 0 }, { transform: 'translateY(8px) scale(1.05, .95)', opacity: 1, offset: 0.55 }, { transform: 'translateY(-10px) scale(.98, 1.02)', offset: 0.75 }, { transform: 'translateY(0) scale(1)', opacity: 1 }], 900, 100, 'ease-out');
+  if (hero) run(hero, [{ transform: 'translateY(-120px) scale(.6)', opacity: 0 }, { transform: 'translateY(8px) scale(1.05, .95)', opacity: 1, offset: 0.55 }, { transform: 'translateY(-10px) scale(.98, 1.02)', offset: 0.75 }, { transform: 'translateY(0) scale(1)', opacity: 1 }], 900, wait + 100, 'ease-out');
   const title = document.querySelector('.setup.wide h1');
-  if (title) run(title, [{ transform: 'scale(.4)', opacity: 0, letterSpacing: '.4em' }, { transform: 'scale(1.08)', opacity: 1, offset: 0.7 }, { transform: 'scale(1)', opacity: 1, letterSpacing: 'normal' }], 700, 500);
-  document.querySelectorAll('.setup.wide tr').forEach((row, i) => run(row, [{ transform: 'translateX(-40px)', opacity: 0 }, { transform: 'translateX(0)', opacity: 1 }], 420, 900 + i * 140));
+  if (title) run(title, [{ transform: 'scale(.4)', opacity: 0, letterSpacing: '.4em' }, { transform: 'scale(1.08)', opacity: 1, offset: 0.7 }, { transform: 'scale(1)', opacity: 1, letterSpacing: 'normal' }], 700, wait + 500);
+  document.querySelectorAll('.setup.wide tr').forEach((row, i) => run(row, [{ transform: 'translateX(-40px)', opacity: 0 }, { transform: 'translateX(0)', opacity: 1 }], 420, wait + 900 + i * 140));
   const first = document.querySelectorAll('.setup.wide tr')[1];
-  if (first) run(first, [{ backgroundColor: 'transparent' }, { backgroundColor: '#ffd76a44', offset: 0.5 }, { backgroundColor: 'transparent' }], 1400, 900 + 140 + 400);
-  // Confetti falls across the whole screen, and fireworks go off around the title.
+  if (first) run(first, [{ backgroundColor: 'transparent' }, { backgroundColor: '#ffd76a44', offset: 0.5 }, { backgroundColor: 'transparent' }], 1400, wait + 900 + 140 + 400);
+  // On a Victory, confetti falls across the whole screen, and fireworks go off around the title, made only as the
+  // scores come in, so nothing waits on screen during the scene.
+  if (end && !end.won) return;
+  if (wait) later(confetti, wait - 400);
+  else confetti();
+}
+
+function confetti(): void {
+  const title = document.querySelector('.setup.wide h1');
+  const hero = document.querySelector('.setup.wide > svg, .setup.wide > .standing, .setup.wide > :first-child');
   const colours = ['#ffd76a', '#ff8a7a', '#9bdcff', '#8ff09a', '#dba6ff', '#fff3c4'];
   for (let i = 0; i < 70; i++) {
     const x = ((i * 137) % 100) / 100 * window.innerWidth;
@@ -724,10 +752,66 @@ export function celebrate(): void {
     for (let k = 0; k < 6; k++) {
       const x = cx + Math.cos(k * 1.3) * (r.width * 0.6 + 60);
       const y = cy - 40 + Math.sin(k * 1.9) * 70;
-      spawn('', 'boom firework', x, y, [{ transform: 'translate(-50%, -50%) scale(.2)', opacity: 1 }, { transform: 'translate(-50%, -50%) scale(3)', opacity: 0 }], 700, 1400 + k * 380, 'ease-out').style.setProperty('--c', colours[k % colours.length]);
+      spawn('', 'boom firework', x, y, [{ transform: 'translate(-50%, -50%) scale(.2)', opacity: 0 }, { transform: 'translate(-50%, -50%) scale(.3)', opacity: 1, offset: 0.05 }, { transform: 'translate(-50%, -50%) scale(3)', opacity: 0 }], 700, 1400 + k * 380, 'ease-out').style.setProperty('--c', colours[k % colours.length]);
       sparks(x, y, colours[k % colours.length], 1400 + k * 380, 14, 70);
     }
     const [x, y] = centre(r);
     for (let k = 0; k < 5; k++) sparks(x + (k - 2) * r.width * 0.2, y - 10 * (k % 2), ['#ffd76a', '#ff8a7a', '#9bdcff', '#8ff09a', '#dba6ff'][k], 700 + k * 180, 12, 70 + k * 6);
   }
+}
+
+/**
+ * The scene before the scores: the word "Victory" or "Defeat" over the hero, filling the screen. Victory: the hero
+ * rises in a turning crown of golden light, the word stamps in with a gleam and fireworks go off. Defeat: the hero
+ * sinks and greys, a heavy red word drops in, and ash drifts down. Returns how long it holds the screen.
+ */
+function endScene(end: Ending): number {
+  const T = ENDSCENE_MS;
+  // What the last move left on screen (Fame floating off the map and the like) gives way to the scene.
+  layer().replaceChildren();
+  const el = document.createElement('div');
+  el.className = `fxi endscene ${end.won ? 'won' : 'lost'}`;
+  el.style.setProperty('--c', end.colour);
+  el.innerHTML = `<div class="esback"></div><div class="esrays"></div><div class="esfig">${end.figure}</div><div class="esword">${end.won ? 'Victory' : 'Defeat'}</div><div class="esline">${end.line}</div>`;
+  el.setAttribute('role', 'status');
+  layer().appendChild(el);
+  const whole = run(el, [{ opacity: 0 }, { opacity: 1, offset: 0.1 }, { opacity: 1, offset: 0.82 }, { opacity: 0 }], T, 0, 'linear');
+  if (whole) whole.onfinish = () => el.remove();
+  else { el.remove(); return 0; }
+  const part = (sel: string) => el.querySelector(sel)!;
+  if (end.won) {
+    run(part('.esrays'), [{ transform: 'translate(-50%, -50%) scale(.3) rotate(0deg)', opacity: 0 }, { transform: 'translate(-50%, -50%) scale(1) rotate(25deg)', opacity: 1, offset: 0.35 }, { transform: 'translate(-50%, -50%) scale(1.15) rotate(70deg)', opacity: 0.85 }], T, 0, 'ease-out');
+    run(part('.esfig'), [{ transform: 'translateY(90px) scale(.8)', opacity: 0 }, { transform: 'translateY(-6px) scale(1.03)', opacity: 1, offset: 0.7 }, { transform: 'translateY(0) scale(1)', opacity: 1 }], 700, 120, BACK);
+    run(part('.esword'), [{ transform: 'scale(2.4)', opacity: 0, letterSpacing: '.5em', filter: 'blur(6px)' }, { transform: 'scale(.94)', opacity: 1, letterSpacing: '.08em', filter: 'blur(0)', offset: 0.7 }, { transform: 'scale(1)', opacity: 1, letterSpacing: '.08em', filter: 'blur(0)' }], 620, 320, 'ease-out');
+    run(part('.esword'), [{ backgroundPosition: '-160% 0' }, { backgroundPosition: '260% 0' }], 900, 900, 'ease-in-out');
+    const w = part('.esword').getBoundingClientRect();
+    if (onScreen(w)) {
+      const [cx, cy] = centre(w);
+      const gold = ['#ffd76a', '#fff3c4', '#ffb347', end.colour];
+      sparks(cx, cy, '#ffd76a', 560, 22, 150);
+      for (let k = 0; k < 4; k++) {
+        const x = cx + (k % 2 ? 1 : -1) * (w.width / 2 + 50 + k * 24), y = cy - 70 + k * 30;
+        spawn('', 'boom firework', x, y, [{ transform: 'translate(-50%, -50%) scale(.2)', opacity: 0 }, { transform: 'translate(-50%, -50%) scale(.3)', opacity: 1, offset: 0.05 }, { transform: 'translate(-50%, -50%) scale(3)', opacity: 0 }], 650, 700 + k * 220, 'ease-out').style.setProperty('--c', gold[k]);
+        sparks(x, y, gold[k], 700 + k * 220, 12, 60);
+      }
+    }
+  } else {
+    run(part('.esback'), [{ opacity: 0.6 }, { opacity: 1 }], T * 0.6, 0, 'ease-in');
+    run(part('.esfig'), [{ transform: 'translateY(-10px)', filter: 'grayscale(0) brightness(1)', opacity: 0 }, { transform: 'translateY(0)', filter: 'grayscale(.2) brightness(.95)', opacity: 1, offset: 0.25 }, { transform: 'translateY(26px)', filter: 'grayscale(.85) brightness(.6)', opacity: 0.9 }], 1700, 0, 'ease-in');
+    run(part('.esword'), [{ transform: 'translateY(-120px)', opacity: 0 }, { transform: 'translateY(8px)', opacity: 1, offset: 0.62 }, { transform: 'translateY(-3px)', offset: 0.8 }, { transform: 'translateY(0)', opacity: 1 }], 640, 380, 'cubic-bezier(.55,0,.8,.4)');
+    const w = part('.esword').getBoundingClientRect();
+    if (onScreen(w)) {
+      const [cx, cy] = centre(w);
+      // The word lands with a thud: a ring of dust and a short shake.
+      spawn('', 'dustring', cx, cy + w.height / 2, [{ transform: 'translate(-50%, -50%) scale(.3)', opacity: 0.8 }, { transform: 'translate(-50%, -50%) scale(1.6)', opacity: 0 }], 650, 780, 'ease-out').style.setProperty('--w', `${Math.round(w.width)}px`);
+      run(el, [{ transform: 'translate(0, 0)' }, { transform: 'translate(-5px, 3px)' }, { transform: 'translate(4px, -2px)' }, { transform: 'translate(-2px, 1px)' }, { transform: 'translate(0, 0)' }], 280, 780, 'linear');
+    }
+    for (let i = 0; i < 26; i++) {
+      const x = ((i * 89) % 100) / 100 * window.innerWidth;
+      const drift = ((i * 37) % 60) - 30;
+      const ash = spawn('', 'ash', x, -10, [{ transform: 'translate(0, 0)', opacity: 0 }, { transform: `translate(${drift / 2}px, ${window.innerHeight * 0.3}px)`, opacity: 0.8, offset: 0.3 }, { transform: `translate(${drift}px, ${window.innerHeight * 0.95}px)`, opacity: 0 }], 1900 - (i % 5) * 120, (i % 9) * 40, 'linear');
+      ash.style.setProperty('--s', `${3 + (i % 4)}px`);
+    }
+  }
+  return T;
 }

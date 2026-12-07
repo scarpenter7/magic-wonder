@@ -354,8 +354,10 @@ body.still .tray .hand .card { transition: none; }
 /* G49: each card is laid out at half size (zoom), not drawn large and shrunk, so its edges and text stay sharp. The
    face is trimmed to an even size so a sideways card turns about a whole-pixel centre, once, inside a holder sized
    for it lying down. Sizes: Midjourney cards are 140 wide, hand-drawn ones 138. */
-.tablecards { --tw: 70px; --th: 122px; --tfh: 244px; }
-body[data-theme="drawn"] .tablecards { --tw: 69px; --th: 97px; --tfh: 194px; }
+/* Half the set's card: width from the set's card face, height from --fh-card (G49, reopened: hard-coded heights went
+   stale when the faces got a set height, and the turned card was cut off and set apart). */
+.tablecards { --tw: 70px; --th: calc(var(--fh-card, 233px) / 2); }
+body[data-css="classic"] .tablecards { --tw: 69px; }
 .tcard { position: relative; flex: none; width: var(--tw); height: var(--th); pointer-events: auto; transition: transform .15s; }
 .tcard + .tcard { margin-left: -24px; }
 .tcard.side { width: var(--th); height: var(--tw); margin-inline: 10px; }
@@ -365,7 +367,7 @@ body[data-theme="drawn"] .tablecards { --tw: 69px; --th: 97px; --tfh: 194px; }
 /* (Sam, 2026-12-06: a sideways card looked cut off at any text size but 100%. The text-size rule for the side panel,
    `.side > *`, also caught the holder inside `.tcard.side` and enlarged the card a second time, past its place.) */
 .tcard.side > .tpos { zoom: 1; }
-.tcard .face { zoom: .5; height: var(--tfh); overflow: hidden; margin: 0; box-shadow: 0 6px 14px #000c; cursor: help; }
+.tcard .face { zoom: .5; height: var(--fh-card); overflow: hidden; margin: 0; box-shadow: 0 6px 14px #000c; cursor: help; }
 .tcard:hover { z-index: 2; }
 body:not(.still) .tcard:hover { transform: translateY(-8px); }
 .flycard.played .face { box-shadow: 0 0 0 2px var(--kc), 0 0 30px 4px color-mix(in srgb, var(--kc) 55%, transparent), 0 14px 30px #000c; }
@@ -431,6 +433,25 @@ body:not(.still) .yourturn:not(.still):not(.out) > svg, body:not(.still) .yourtu
 body.still #map [data-key^="tok-"] > .in, body.still .dice [data-key^="die-"] > svg, body.still .yourturn, body.still .yourturn::after, body.still .yourturn > svg { animation: none !important; }
 body.still .tcard, body.still .tcard:hover { transition: none; }
 
+
+/* ---- The end of the game: a Victory or Defeat scene for two seconds before the scores (Sam, 2026-12-06) ---- */
+.fxi.endscene { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; pointer-events: none; z-index: 2; overflow: hidden; }
+.endscene .esback { position: absolute; inset: 0; }
+.endscene.won .esback { background: radial-gradient(ellipse at 50% 46%, #6a4a1a99, #1a1006d8 66%), var(--screen-victory, none) center 22% / cover; }
+.endscene.lost .esback { background: radial-gradient(ellipse at 50% 46%, #2a1a1aa8, #070505e8 64%), var(--screen-defeat, none) center 40% / cover; filter: saturate(.55); }
+.endscene .esrays { position: absolute; left: 50%; top: 44%; width: 150vmax; height: 150vmax; transform: translate(-50%, -50%); background: repeating-conic-gradient(from 0deg, #ffd76a30 0deg 7deg, transparent 7deg 20deg); -webkit-mask: radial-gradient(circle, #000 8%, transparent 46%); mask: radial-gradient(circle, #000 8%, transparent 46%); }
+.endscene.lost .esrays { display: none; }
+.endscene .esfig { position: relative; filter: drop-shadow(0 0 26px var(--c)) drop-shadow(0 10px 18px #000c); }
+.endscene.lost .esfig { filter: drop-shadow(0 10px 18px #000e); }
+.endscene .esfig svg { display: block; width: min(260px, 34vh); height: auto; }
+/* The Midjourney set's figure is a painted square: framed in gold (Victory) or iron (Defeat). */
+body[data-theme="midjourney"] .endscene .esfig svg { border-radius: 14px; box-shadow: 0 0 0 3px #d9a547, 0 0 0 5px #1b1206; }
+body[data-theme="midjourney"] .endscene.lost .esfig svg { box-shadow: 0 0 0 3px #6d655c, 0 0 0 5px #120d0a; }
+.endscene .esword { position: relative; font: 700 clamp(56px, 11vw, 132px)/1 var(--serif, Georgia, serif); letter-spacing: .08em; text-transform: uppercase; }
+.endscene.won .esword { color: transparent; background: linear-gradient(100deg, #f6c453 0%, #fff2c0 18%, #f6c453 30%, #b8862a 100%) 0 0 / 220% 100%; -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 0 18px #ffcf5a99) drop-shadow(0 4px 6px #000c); }
+.endscene.lost .esword { color: #a8382c; text-shadow: 0 2px 0 #3a0e0a, 0 0 28px #00000099, 0 6px 14px #000; }
+.endscene .esline { position: relative; font: 600 clamp(15px, 1.8vw, 21px) var(--serif, Georgia, serif); color: #f2e6c8; text-shadow: 0 1px 4px #000; opacity: .92; }
+.ash { width: var(--s, 4px); height: var(--s, 4px); border-radius: 50%; background: #b9b0a6; box-shadow: 0 0 4px #0008; }
 
 /* ---- G23: the text size setting (textsize.ts). Everything outside the map is zoomed by it, boxes, buttons, pictures
    and gaps with their text, so nothing is clipped; percentages and the space each panel is given stay as they are,
@@ -1072,3 +1093,17 @@ button.back .bico, button.closex .bico { margin-right: 0; }
 .cityguards .cgwho { opacity: .85; }
 .cityguards .cgall { opacity: .8; } .cityguards .cgall b { color: inherit; font-weight: 600; }
 .enc-city .cityguards { margin: 4px 0; }
+/* Indicators keep room round their words (Sam, 2026-12-06): a chip in the Heroes panel is never narrower than its
+   content and its padding. resize.ts measures the chips, picks how many even columns hold them, and lets a wide chip
+   take two; nothing is cut off. */
+.player .pchips .chip, .player .pchips button.chip { padding: 0 8px; overflow: visible; }
+
+/* The lobby: whether each online seat is taken, and the count before the start. */
+.lobby .chip.seatstate { font-size: 12px; padding: 1px 9px; margin-top: 3px; }
+.lobby .chip.seatstate.open { border-color: #e3ad4e; color: #ffd98a; border-style: dashed; }
+.lobby .chip.seatstate.joined { border-color: #5fae6e; color: #b9f0c2; background: rgba(60, 120, 70, .18); }
+.lobby .chip.seatstate.away { border-color: #8a7f70; color: #cfc3b0; }
+.lobby .row.seattaken { box-shadow: inset 3px 0 0 #5fae6e; }
+.lobby .row.seatopen { box-shadow: inset 3px 0 0 #e3ad4e; }
+.lobby .seattally { margin: 10px 0 4px; color: #ffd98a; }
+.lobby .seattally.ready { color: #b9f0c2; }

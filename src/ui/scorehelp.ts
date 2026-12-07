@@ -63,7 +63,7 @@ export function scoreLines(s: GameState): Record<number, ScoreLines> {
       if (worst ? top >= 0 : top <= 0) continue;
       if (me[t.key] !== top) continue;
       const others = scores.filter((x) => x[t.key] === top && x.playerId !== p.id).map((x) => s.players[x.playerId].name);
-      titles.push({ text: others.length ? `${t.name}, tied with ${others.join(' and ')}` : t.name, points: others.length ? t.tied : t.alone });
+      titles.push({ text: others.length ? `${t.name}, tied with ${others.length > 1 ? `${others.slice(0, -1).join(', ')} and ${others[others.length - 1]}` : others[0]}` : t.name, points: others.length ? t.tied : t.alone });
     }
     const lines: ScoreLines = {
       fame: [{ text: 'Fame earned in the game', points: p.fame }],

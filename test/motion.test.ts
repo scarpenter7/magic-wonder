@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createGame, ENEMY, type Action, type GameState } from '../src/engine';
-import { capture, play } from '../src/ui/animate';
+import { capture, celebrate, ENDSCENE_MS, play } from '../src/ui/animate';
 import { playToTable, tableCards } from '../src/ui/cardmotion';
 import { fameFlight, flames, isBig, plantShield, shatter, unitAbility } from '../src/ui/defeat';
 import { countTo, later, setTempo, skipAll, spawn } from '../src/ui/fx';
@@ -266,5 +266,56 @@ describe('G44: the big moments', () => {
     next.hexes[k].burned = true;
     step(prev, next, base.replace('</svg>', `<g data-key="hex-${k}"><g class="in"></g></g></svg>`));
     expect(fx('flame').length).toBeGreaterThan(0);
+  });
+});
+
+describe('The end of the game: Victory or Defeat, then the scores (Sam, 2026-12-06)', () => {
+  const endScreen = (): void => {
+    document.body.innerHTML = '<div id="app"><div class="setup wide victory"><svg></svg><h1>Sam wins</h1><table><tr><th>Hero</th></tr><tr><td>Sam</td></tr><tr><td>Bot</td></tr></table></div></div>';
+  };
+  const later = (el: Element | null) => asked.filter((a) => a.el === el);
+
+  it('shows Victory for two seconds before the scores come in, with fireworks and then confetti', () => {
+    endScreen();
+    celebrate({ won: true, figure: '<svg class="fig"></svg>', colour: '#3b86d4', line: 'Sam wins with 40 points' });
+    const scene = document.querySelector<HTMLElement>('#fx .endscene.won')!;
+    expect(scene).not.toBeNull();
+    expect(scene.querySelector('.esword')!.textContent).toBe('Victory');
+    expect(scene.querySelector('.esline')!.textContent).toBe('Sam wins with 40 points');
+    expect(scene.querySelector('.esfig svg.fig')).not.toBeNull();
+    // The scene lasts two seconds and fades at its end.
+    const whole = later(scene)[0];
+    expect(whole.duration).toBe(ENDSCENE_MS);
+    expect(whole.frames[whole.frames.length - 1].opacity).toBe(0);
+    // The scores wait for it: the box, the title and every row start after it.
+    expect(Math.min(...later(document.querySelector('.setup.wide')).map((a) => a.delay))).toBeGreaterThanOrEqual(ENDSCENE_MS - 200);
+    expect(later(document.querySelector('.setup.wide h1'))[0].delay).toBeGreaterThanOrEqual(ENDSCENE_MS);
+    for (const row of document.querySelectorAll('.setup.wide tr')) expect(later(row)[0].delay).toBeGreaterThanOrEqual(ENDSCENE_MS);
+    // Fireworks in the scene; confetti only as the scores come in.
+    expect(fx('firework').length).toBeGreaterThan(0);
+    expect(fx('confetti').length).toBe(0);
+    vi.advanceTimersByTime(ENDSCENE_MS);
+    expect(fx('confetti').length).toBeGreaterThan(20);
+  });
+
+  it('shows Defeat with the hero greying and ash falling, and no confetti afterwards', () => {
+    endScreen();
+    celebrate({ won: false, figure: '<svg class="fig"></svg>', colour: '#d9432f', line: 'Bot wins with 44 points' });
+    const scene = document.querySelector<HTMLElement>('#fx .endscene.lost')!;
+    expect(scene.querySelector('.esword')!.textContent).toBe('Defeat');
+    const fig = later(scene.querySelector('.esfig'))[0];
+    expect(String(fig.frames[fig.frames.length - 1].filter)).toContain('grayscale');
+    expect(fx('ash').length).toBeGreaterThan(10);
+    expect(fx('firework').length).toBe(0);
+    vi.advanceTimersByTime(ENDSCENE_MS + 3000);
+    expect(fx('confetti').length).toBe(0);
+  });
+
+  it('goes straight to the scores on a click', () => {
+    endScreen();
+    celebrate({ won: true, figure: '<svg></svg>', colour: '#3b86d4', line: '' });
+    skipAll();
+    expect(document.querySelector('#fx .endscene')).toBeNull();
+    expect(asked.filter((a) => a.el.closest('.setup.wide')).every((a) => a.finished)).toBe(true);
   });
 });
