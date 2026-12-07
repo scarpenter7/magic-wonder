@@ -303,8 +303,12 @@ function howToGet(type: 'advanced' | 'spell' | 'artifact'): string {
   return `${para(g.text)}<p class="enc-links">${g.sites.map((s) => link(`sites:${s}`, `${placeIcon(s, 18)}${esc(SITE_NAME(s))}`)).join('')}</p>`;
 }
 
-function cardDetail(id: string, type: 'advanced' | 'spell' | 'artifact', color: string | null, name: string, basic: string, strong: string, extra = ''): string {
+function cardDetail(id: string, type: 'advanced' | 'spell' | 'artifact', color: string | null, name: string, writtenBasic: string, writtenStrong: string, extra = ''): string {
   const status = cardStatus(id);
+  // The card text under the card is the card's own words (Sam, 2026-12-06): the two never say different things. A
+  // card that is not in the game yet has only its written text.
+  const basic = CARDS[id] ? effectText(CARDS[id].basic) : writtenBasic;
+  const strong = CARDS[id] ? effectText(CARDS[id].strong) : writtenStrong;
   const face = CARDS[id] ? cardFace(id, { cls: 'big', terms: true }) : referenceFace(id, name, type, color, basic, strong);
   const costs = type === 'spell' ? [`Basic: pay one ${color} mana.`, `Strong: pay ${color} and black mana, so only at night or underground.`]
     : type === 'artifact' ? ['Basic: free, every time it is played.', 'Strong: free, but the Artifact is then thrown away.']

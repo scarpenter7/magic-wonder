@@ -22,13 +22,32 @@ describe('card wording', () => {
     expect(bad).toEqual([]);
   });
 
-  it('a card in hand says it in short, still naming the terrains and costs; the card pointed at says it in full', () => {
-    expect(effectText(CARDS['path-finding'].basic, true)).toBe('Move 2, pay 1 less Move for all terrain (min 2)');
-    expect(effectText(CARDS['frost-bridge'].strong, true)).toBe('Move 4; pay 1 Move for swamps, lakes (lakes crossable)');
+  it('every card says its effects in full, whatever its size: the card in hand as the card pointed at (Sam, 2026-12-06)', () => {
     const small = plain(cardFace('path-finding', { cls: 'card' }));
     const big = plain(cardFace('path-finding', { cls: 'big' }));
-    expect(small).toContain('pay 1 less Move for all terrain (min 2)');
+    expect(small).toContain('pay 1 less for all terrain (not below 2) this turn');
     expect(big).toContain('pay 1 less for all terrain (not below 2) this turn');
+    for (const c of Object.values(CARDS)) {
+      if (c.id === 'wound') continue;
+      for (const size of ['card', 'big']) {
+        const face = plain(cardFace(c.id, { cls: size }));
+        expect([c.id, size, face.includes(plain(effectText(c.basic)).trim())]).toEqual([c.id, size, true]);
+        expect([c.id, size, face.includes(plain(effectText(c.strong)).trim())]).toEqual([c.id, size, true]);
+      }
+    }
+  });
+
+  it('the card says what its short form left out: the least Armor, a fortified enemy, the Attack phase, Wounds on Units', () => {
+    expect(effectText(CARDS['tremor'].basic)).toBe('Target one enemy: Armor -3 (not below 1) or target all enemies: Armor -2 (not below 1)');
+    expect(effectText(CARDS['tremor'].strong)).toBe('Target one enemy: Armor -3 (-6 if fortified; not below 1) or target all enemies: Armor -2 (-4 if fortified; not below 1)');
+    expect(effectText(CARDS['whirlwind'].strong)).toBe('Target one enemy: destroyed (Attack phase only)');
+    expect(effectText(CARDS['whirlwind'].basic)).toBe('Target one enemy: no attack this combat');
+    expect(effectText(CARDS['chill'].strong)).toMatch(/no attack this combat, Armor -4 \(not below 1\)/);
+    expect(effectText(CARDS['ice-shield'].strong)).toBe('Ice Block 3, blocked enemy Armor -3 (not below 1)');
+    expect(effectText(CARDS['in-need'].basic)).toBe('Influence 2, +1 per Wound in your hand or on your Units');
+    expect(effectText(CARDS['demolish'].basic)).toMatch(/Armor -1 \(not below 1\), ignore the walls of the site this turn/);
+    expect(effectText(CARDS['song-of-wind'].basic)).toBe('Move 2; pay 1 less for plains, deserts and wastelands (not below 0) this turn');
+    expect(effectText(CARDS['underground-travel'].strong)).toMatch(/an assault that ignores its walls, after which you withdraw to where you started$/);
   });
 
   it('every effect starts with what you do (G58), and no text says "an Action" where it means a card', () => {
@@ -51,9 +70,9 @@ describe('card wording', () => {
   it('every terrain effect names its terrains and what they cost', () => {
     expect(effectText(CARDS['path-finding'].basic)).toBe('Move 2, pay 1 less for all terrain (not below 2) this turn');
     expect(effectText(CARDS['path-finding'].strong)).toBe('Move 4, pay 2 Move for all terrain this turn');
-    expect(effectText(CARDS['song-of-wind'].basic)).toBe('Move 2; pay 1 less for plains, deserts and wastelands this turn');
+    expect(effectText(CARDS['song-of-wind'].basic)).toBe('Move 2; pay 1 less for plains, deserts and wastelands (not below 0) this turn');
     expect(effectText(CARDS['frost-bridge'].strong)).toBe('Move 4; cross lakes, and pay 1 Move for swamps and lakes this turn');
-    expect(terrainText({ reduce: { terrains: ['forest', 'hills', 'swamp'], by: 1, min: 0 } })).toBe('pay 1 less for forests, hills and swamps this turn');
+    expect(terrainText({ reduce: { terrains: ['forest', 'hills', 'swamp'], by: 1, min: 0 } })).toBe('pay 1 less for forests, hills and swamps (not below 0) this turn');
     expect(terrainText({ set: { lake: 0 } })).toBe('cross lakes for 0 Move this turn');
   });
 });
