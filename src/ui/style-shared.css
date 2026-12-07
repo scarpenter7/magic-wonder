@@ -1112,3 +1112,7 @@ button.back .bico, button.closex .bico { margin-right: 0; }
    lay over the choices too: Battle Versatility's strong effect asked nothing that could be seen (Sam, 2026-12-06).
    The choices now stand above the combat screen in every set, under the pop-ups and the help panels. */
 .tray .choices { z-index: 35; }
+/* Parity sweep (Sam, 2026-12-06): a card's text is fitted by measuring its lines inside its text box (cardcut.ts), so
+   the box must be what they are measured from. Only the painted card's box was; in the hand-drawn set the lines were
+   measured from the card's top, every card seemed too full, and each effect was cut to one line with room to spare. */
+.face .cfx { position: relative; }

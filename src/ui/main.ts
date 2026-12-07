@@ -2004,6 +2004,10 @@ function recruitView(s: GameState, p: Player, legal: Action[]): string {
 
 const PHASES = [['ranged', 'Ranged & Siege'], ['block', 'Block'], ['damage', 'Damage'], ['attack', 'Attack']] as const;
 
+/**
+ * The fight's table. The combat screen shows every enemy in full beside it, figures and traits spelled out, so
+ * pointing at an enemy here opens no panel about it (Sam, 2026-12-06): only the words (the traits) explain themselves.
+ */
 function combatBox(s: GameState, legal: Action[] = []): string {
   const c = s.combat!;
   const p = s.players[c.playerId];
@@ -2017,7 +2021,7 @@ function combatBox(s: GameState, legal: Action[] = []): string {
     const live = { armor: enemyArmor(e), attack, abilities, resists: enemyResists(e) as string[] };
     const i = c.enemies.indexOf(e);
     const settle = settling.includes(i) ? `<tr class="defendrow" data-key="defend-${i}"><td colspan="5">${defendCell(s, p, c, i, legal)}</td></tr>` : '';
-    return `<tr class="${e.defeated ? 'gone' : ''}" data-key="cmb-${c.enemies.indexOf(e)}" data-state="${state}" ${tip(enemyCard(e.enemyId, live))}><td>${tokenPic(e.enemyId, 34)} <b>${esc(def.name)}</b>${e.summonedId ? `<br><span class="dim">calls ${esc(ENEMY[e.summonedId].name)}</span>` : ''}${state ? `<br><span class="state">${state}</span>` : ''}</td><td>${attack ? `${ELEMENT[attack.element]}${attack.value}` : '—'}</td><td>${live.armor}</td><td>${artSet() ? traitRow({ abilities, resists: live.resists }, 16) || '—' : [...abilities, ...live.resists.map((r) => `resists ${r}`)].map((a) => kw(a)).join(', ') || '—'}</td><td>${def.fame}</td></tr>` + settle;
+    return `<tr class="${e.defeated ? 'gone' : ''}" data-key="cmb-${c.enemies.indexOf(e)}" data-state="${state}"><td>${tokenPic(e.enemyId, 34)} <b>${esc(def.name)}</b>${e.summonedId ? `<br><span class="dim">calls ${esc(ENEMY[e.summonedId].name)}</span>` : ''}${state ? `<br><span class="state">${state}</span>` : ''}</td><td>${attack ? `${ELEMENT[attack.element]}${attack.value}` : '—'}</td><td>${live.armor}</td><td>${artSet() ? traitRow({ abilities, resists: live.resists }, 16) || '—' : [...abilities, ...live.resists.map((r) => `resists ${r}`)].map((a) => kw(a)).join(', ') || '—'}</td><td>${def.fame}</td></tr>` + settle;
   }).join('');
   // The hero's points for the fight. Each element has its own icon (Sam, 2026-12-06): the fist stands for a physical
   // Attack only; Fire, Ice and Cold Fire show their own, beside the bow of a Ranged Attack, the catapult of a Siege

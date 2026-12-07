@@ -44,6 +44,13 @@ describe('a card\'s choices show over the combat screen (Sam, 2026-12-06: Battle
       await import('../src/ui/main');
       document.getElementById('ready')?.click();
       expect(document.querySelector('.combatscreen')).not.toBeNull();
+      // The combat screen shows each enemy in full, so pointing at one opens no panel about it (Sam, 2026-12-06);
+      // the words on it still explain themselves.
+      const row = document.querySelector('.combatscreen tr[data-key^="cmb-"]')!;
+      expect(row.hasAttribute('data-tip')).toBe(false);
+      expect(document.querySelector('.combatscreen .cenemy')!.closest('[data-tip]')).toBeNull();
+      expect(document.querySelector('.combatscreen .cenemy [data-tip]')).toBeNull();
+      expect(document.querySelectorAll('.combatscreen .cenemy [data-kw]').length).toBeGreaterThan(2);
       click(document.querySelector('.hand .card[data-cardid="battle-versatility"] .zone.strong'));
       // How to pay first, where there is more than one way; then which attack.
       const pay = document.querySelector('.hand .card .paymenu button');
