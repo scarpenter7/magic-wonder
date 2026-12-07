@@ -176,13 +176,21 @@ export function enemyCard(id: string, live?: { armor: number; attack: { value: n
   const own = live ? live.abilities : def.abilities;
   const abilities = site && SITE_WORD[site] && !own.includes('walls') ? [...own, 'walls'] : own;
   const resists = live ? live.resists : def.resistances;
-  const stat = (icon: string, label: string, value: string, pic = iconSvg(icon, 15)) => `<span class="stat">${pic}<b>${value}</b> ${label}</span>`;
+  // Where the set paints no trait icons (the hand-drawn set) there is no row of traits under the figures, so the
+  // figures' own words are the help words (G128): Ice, Attack, Armor, Fame and each thing resisted open their help
+  // when pointed at, like every other highlighted word. A painted set keeps its figures plain and its trait row.
+  const drawn = !artSet();
+  const word = (term: string, text: string): string => (drawn ? `<span class="kw" data-kw="${term}">${text}</span>` : text);
+  const stat = (icon: string, label: string, value: string, pic = iconSvg(icon, 15)) => `<span class="stat">${pic}<b>${value}</b> ${word(icon, label)}</span>`;
+  const element = attack && attack.element !== 'physical' ? word(attack.element, ELEMENT_NAME[attack.element].trim()) : '';
+  const attackValue = attack ? `${element ? `${element} ` : ''}${attack.value}` : word('summon', 'Summons');
+  const resisted = (r: string): string => (r === 'physical' ? word('resistance', 'Physical') : word(r, ELEMENT_NAME[r as keyof typeof ELEMENT_NAME]?.trim() || cap(r)));
   // A set with the enemy's whole picture shows it across the head of the panel, and the token is not needed.
   const whole = wholeOf(id);
   return `<div class="ecard">${whole ? wholeSvg(whole, 'enemyscene') : ''}<div class="ehead">${whole ? '' : `<svg class="art tokpic" width="54" height="54" viewBox="-11 -11 22 22">${enemyToken(id, 10, true, true)}</svg>`}<div><b class="ttitle">${esc(def.name)}</b><div class="tsub">${kw(GROUP_INFO[def.group])}</div></div></div>
-    <div class="stats">${stat('attack', 'Attack', attack ? `${ELEMENT_NAME[attack.element]}${attack.value}` : 'Summons', attackIcon(attack?.element ?? null, 15))}${stat('armor', 'Armor', String(live ? live.armor : def.armor))}${stat('fame', 'Fame', String(def.fame))}</div>
+    <div class="stats">${stat('attack', 'Attack', attackValue, attackIcon(attack?.element ?? null, 15))}${stat('armor', 'Armor', String(live ? live.armor : def.armor))}${stat('fame', 'Fame', String(def.fame))}</div>
     ${artSet() ? traitRow({ attack: attack?.element ?? null, abilities, resists, site }) : `${abilities.length ? `<div class="tline">Abilities: ${abilities.map((a) => (a === 'walls' ? kw(`Fortified by the ${SITE_WORD[site ?? ''] ?? 'site'}`) : kw(cap(a)))).join(', ')}</div>` : ''}
-    ${resists.length ? `<div class="tline">${kw('Resists')}: ${resists.map((r) => esc(cap(r === 'physical' ? 'physical' : r))).join(', ')}</div>` : ''}`}</div>`;
+    ${resists.length ? `<div class="tline">${kw('Resists')}: ${resists.map(resisted).join(', ')}</div>` : ''}`}</div>`;
 }
 
 export function skillTip(id: string, flipped = false, note = '', band = 1.8, focus = 0.42): string {
