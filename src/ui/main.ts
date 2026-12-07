@@ -17,6 +17,7 @@ import './encyclopedia';
 import { applySizes, fitVictory, grips, onResize } from './resize';
 import { actionIcon, buttonIcon, setIconState } from './acticons';
 import { cityGuards, cityTrade } from './cityinfo';
+import { payRank, preferTokens } from './payorder';
 import { TITLES, cellHelp, columnHelp, scoreLines, type ScoreKey } from './scorehelp';
 import { APP_ICON } from './appicon';
 import { readyKey, readySkills, type ReadySkill } from './readyskills';
@@ -1678,7 +1679,7 @@ let tabOpen: string | null = null;
 /** What a Skill or Unit in the tab can do now: `skill-<id>` or `unit-<index>`. */
 function tabActs(key: string): Action[] {
   if (!game) return [];
-  const legal = game.legal();
+  const legal = preferTokens(game.legal());
   return legal.filter((a) => (a.type === 'useSkill' && `skill-${a.skill}` === key) || (a.type === 'useUnit' && `unit-${a.unit}` === key));
 }
 
@@ -2323,7 +2324,8 @@ function draw(): void {
   if (!replay && human && !tutorial) yourTurn(s, p, humans > 1);
   // In the tutorial a step that asks for an action offers only that action; a step that explains offers none.
   const step = tutorial && !replay ? TUTORIAL[tutorial.i] : null;
-  const legal = human ? game.legal().filter((a) => !step || (step.want ? step.want(a, s) : false)) : [];
+  // What is offered: the legal actions, with mana tokens paying before crystals (G129).
+  const legal = human ? preferTokens(game.legal()).filter((a) => !step || (step.want ? step.want(a, s) : false)) : [];
   // Whose hand is on screen: the acting human, or the last human to look while an AI moves. Nobody's during a replay.
   // (G130: where only one hero is played at this screen, it is theirs from the start, before their first turn too.)
   const locals = s.players.filter((x) => control(x.id) === 'local');
@@ -2372,11 +2374,11 @@ function draw(): void {
   const payLabel = (pay: Payment): string => {
     switch (pay.from) {
       case 'crystal': return `${cap(pay.color)} crystal (you have ${p.crystals[pay.color]})`;
-      case 'token': return `${cap(pay.color)} mana token (you have ${p.tokens[pay.color]})`;
+      case 'token': return `${cap(pay.color)} mana token (lost at end of turn)`;
       case 'die': { const shown = s.source[pay.index]?.color ?? pay.as; return shown === pay.as ? `${cap(shown)} die from the Source` : `${cap(shown)} die (as ${pay.as}${shown === 'gold' ? ', by day' : ''})`; }
       case 'stolen': return `Stolen die (as ${pay.as})`;
-      case 'goldToken': return `Gold mana token (as ${pay.as})`;
-      case 'blackToken': return 'Black mana token';
+      case 'goldToken': return `Gold mana token (as ${pay.as}; lost at end of turn)`;
+      case 'blackToken': return 'Black mana token (lost at end of turn)';
       default: return 'Black die from the Source';
     }
   };
@@ -2386,13 +2388,15 @@ function draw(): void {
     // Each way of paying, when the effect is paid for.
     const ways = new Map<string, Action[]>();
     for (const a of acts) { const key = paid(a).map((pay) => payText(pay, s)).join(' + '); if (!ways.has(key)) ways.set(key, [] as Action[]); ways.get(key)!.push(a); }
-    // The shared Source first, then loose tokens, and your own crystals last: the order one would rather spend them in.
-    const rank = (list: Action[]): number => Math.max(-1, ...paid(list[0]).map((pay) => ['die', 'stolen', 'blackDie', 'token', 'goldToken', 'blackToken', 'crystal'].indexOf(pay.from)));
+    // Mana tokens first (they are lost when the turn ends, G129), then the Source, and your own crystals last.
+    const rank = (list: Action[]): number => payRank(paid(list[0]));
     const effect = CARDS[id][mode];
     // Where the mana paid decides the effect (Pure Magic, Crystallize), the effect's own steps ask; otherwise a half
     // that is paid for asks how to pay when clicked (G61), with one button for each way, and nothing crowds the card
     // while it is only pointed at.
-    const asks = acts.length > 0 && !(ways.size === 1 && ways.has('')) && effect.kind !== 'payFor' && !(effect.kind === 'crystallize' && !effect.free);
+    // A mana token that is the only way left to pay (G129) is spent without asking: it would be lost with the turn.
+    const tokenOnly = ways.size === 1 && paid([...ways.values()][0][0]).length > 0 && paid([...ways.values()][0][0]).every((pay) => pay.from === 'token' || pay.from === 'goldToken' || pay.from === 'blackToken');
+    const asks = acts.length > 0 && !(ways.size === 1 && ways.has('')) && !tokenOnly && effect.kind !== 'payFor' && !(effect.kind === 'crystallize' && !effect.free);
     const colour = CARDS[id].color;
     // One short line when the half cannot be played (G61): missing mana when that is what stands in the way.
     const day = s.time === 'day';
@@ -2402,10 +2406,12 @@ function draw(): void {
     const lock = acts.length && acts.every(fixedOf) ? LOCK : '';
     let menu = '';
     if (asks && payMenu === i && mode === 'strong') {
-      const buttons = [...ways].sort((x, y) => rank(x[1]) - rank(y[1])).map(([, list]) => {
+      const buttons = [...ways].sort((x, y) => rank(x[1]) - rank(y[1])).map(([, list], n) => {
         const k = zones.push({ card: i, acts: list, mode }) - 1;
         const pays = paid(list[0]);
-        return `<button data-zone="${k}">${pays.map((pay) => payIcon(pay).replace(/<i>.*?<\/i>/g, '')).join('')}<span>${esc(pays.map(payLabel).join(' + '))}</span>${list.every(fixedOf) ? LOCK : ''}</button>`;
+        // The first way, where it is a mana token, is the one to take unless there is a reason not to.
+        const first = n === 0 && pays.every((pay) => pay.from === 'token' || pay.from === 'goldToken' || pay.from === 'blackToken');
+        return `<button data-zone="${k}"${first ? ' class="paydefault" data-paydefault' : ''}>${pays.map((pay) => payIcon(pay).replace(/<i>.*?<\/i>/g, '')).join('')}<span>${esc(pays.map(payLabel).join(' + '))}</span>${list.every(fixedOf) ? LOCK : ''}</button>`;
       }).join('');
       menu = `<div class="sidemenu paymenu" data-paymenu-open><span class="ask">Pay for ${esc(CARDS[id].name)}'s strong effect with</span>${buttons}</div>`;
     }

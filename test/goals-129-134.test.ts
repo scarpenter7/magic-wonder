@@ -135,4 +135,76 @@ describe('G129 to G134', () => {
     expect(document.querySelector('#map [data-challenge]')).toBeNull();
     expect(document.querySelector('#map .mdare')).toBeNull();
   });
+
+  it('G129: what is offered pays with a mana token before a crystal, and asks only where a choice is left', async () => {
+    const { preferTokens, payRank } = await import('../src/ui/payorder');
+    const play = (...pays: object[]) => ({ type: 'playCard', handIndex: 0, mode: 'strong', ops: [...pays.map((payment) => ({ op: 'pay', payment })), { op: 'move', n: 4 }] }) as never;
+    const token = { from: 'token', color: 'green' }, crystal = { from: 'crystal', color: 'green' }, die = { from: 'die', index: 2, as: 'green' }, gold = { from: 'goldToken', as: 'green' };
+    // A token and a crystal: only the token, so nothing is asked.
+    expect(preferTokens([play(crystal), play(token)])).toEqual([play(token)]);
+    // Only a crystal: offered as before.
+    expect(preferTokens([play(crystal)])).toEqual([play(crystal)]);
+    // A die could pay too: a choice is left, and all three are offered, token first, then the die, then the crystal.
+    expect(preferTokens([play(die), play(crystal), play(token)])).toEqual([play(token), play(die), play(crystal)]);
+    // A gold token saves the crystal as well.
+    expect(preferTokens([play(crystal), play(gold)])).toEqual([play(gold)]);
+    // Two mana: tokens for as many as they cover.
+    const red = { from: 'token', color: 'red' }, redC = { from: 'crystal', color: 'red' };
+    expect(preferTokens([play(crystal, redC), play(token, redC), play(crystal, red), play(token, red)])).toEqual([play(token, red)]);
+    expect(preferTokens([play(crystal, redC), play(token, redC)])).toEqual([play(token, redC)]);
+    // Different things are never merged, and what is not paid for is left where it was.
+    const other = { type: 'playCard', handIndex: 1, mode: 'strong', ops: [{ op: 'pay', payment: crystal }, { op: 'move', n: 4 }] } as never;
+    const end = { type: 'endTurn' } as never;
+    expect(preferTokens([end, play(crystal), other, play(token)])).toEqual([end, other, play(token)]);
+    expect(payRank([token as never])).toBeLessThan(payRank([die as never]));
+    expect(payRank([die as never])).toBeLessThan(payRank([crystal as never]));
+    expect(payRank([token as never, crystal as never])).toBe(payRank([crystal as never]));
+  });
+
+  it('G129: with a green token and a green crystal, March\'s strong effect is paid with the token at once and the crystal stays', async () => {
+    const pid = await open((s, p) => {
+      const me = s.players[p];
+      me.hand = ['march', ...me.hand.filter((c) => c !== 'march').slice(0, 3)];
+      me.crystals = { red: 0, blue: 0, green: 1, white: 0 };
+      me.tokens.green = 1;
+      // No die of the colour (nor gold) in the Source: the token and the crystal are the only ways.
+      for (const d of s.source) d.color = 'red';
+    });
+    const zone = () => document.querySelector('.hand .card[data-cardid="march"] .zone.strong')!;
+    expect(zone().hasAttribute('data-asks')).toBe(false);
+    click(zone());
+    await vi.advanceTimersByTimeAsync(2000);
+    const kept = JSON.parse(localStorage.getItem('mw-save')!).state as GameState;
+    expect(kept.players[pid].movePoints).toBe(4);
+    expect(kept.players[pid].tokens.green).toBe(0);
+    expect(kept.players[pid].crystals.green).toBe(1);
+  });
+
+  it('G129: only a crystal is offered as before; with a die as well the token comes first, marked, and the crystal last', async () => {
+    await open((s, p) => {
+      const me = s.players[p];
+      me.hand = ['march', 'march'];
+      me.crystals = { red: 0, blue: 0, green: 1, white: 0 };
+      for (const d of s.source) d.color = 'red';
+    });
+    const zone = () => document.querySelector('.hand .card[data-cardid="march"] .zone.strong')!;
+    expect(zone().hasAttribute('data-asks')).toBe(true);
+    click(zone());
+    expect([...document.querySelectorAll('.hand .paymenu button')].map((b) => b.textContent)).toEqual(['Green crystal (you have 1)']);
+    // The same hand with a token and a green die in the Source.
+    document.body.innerHTML = '<div id="app"></div>';
+    vi.resetModules();
+    localStorage.clear();
+    await open((s, p) => {
+      const me = s.players[p];
+      me.hand = ['march', 'march'];
+      me.crystals = { red: 0, blue: 0, green: 1, white: 0 };
+      me.tokens.green = 1;
+      s.source.forEach((d, i) => { d.color = i === 0 ? 'green' : 'red'; d.takenBy = null; });
+    });
+    click(document.querySelector('.hand .card[data-cardid="march"] .zone.strong'));
+    const ways = [...document.querySelectorAll('.hand .paymenu button')];
+    expect(ways.map((b) => b.textContent)).toEqual(['Green mana token (lost at end of turn)', 'Green die from the Source', 'Green crystal (you have 1)']);
+    expect(ways.map((b) => b.hasAttribute('data-paydefault'))).toEqual([true, false, false]);
+  });
 });

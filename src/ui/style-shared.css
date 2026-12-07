@@ -1137,3 +1137,5 @@ polygon.hex.dare:hover { fill: #ff3b2f5c; }
   background: #1b1410f6; border: 1px solid #ff8a70; border-radius: 10px; box-shadow: 0 8px 26px #000c; zoom: var(--ts); cursor: default; }
 .dareask .daretok { line-height: 0; flex: none; } .dareask .daretext { display: flex; flex-direction: column; min-width: 0; } .dareask .daretext b { font-size: 15px; } .dareask .daretext small { opacity: .8; }
 .dareask button { white-space: nowrap; flex: none; }
+/* G129: the way of paying to take unless there is a reason not to (a mana token, lost when the turn ends). */
+.sidemenu.paymenu button.paydefault { border-color: var(--accent, #e9c25a); box-shadow: inset 0 0 0 1px var(--accent, #e9c25a); font-weight: 600; }
