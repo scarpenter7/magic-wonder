@@ -135,7 +135,7 @@ describe('the Heroes panel', () => {
     await show(s);
     expect(document.querySelector('.player .chip.skill, .player .ucard, .player .minis')).toBeNull();
     // The hand panel has three tabs; the hand is on.
-    expect([...document.querySelectorAll('.handtabs .htab')].map((b) => b.textContent!.replace(/\d+/g, '').trim())).toEqual(['Hand', 'Skills', 'Units']);
+    expect([...document.querySelectorAll('.handtabs .htab')].map((b) => b.textContent!.replace(/[\d/]+/g, '').trim())).toEqual(['Hand', 'Skills', 'Units']);
     expect(document.querySelector('.handtabs .htab.on')!.getAttribute('data-handtab')).toBe('hand');
     click(document.querySelector('.handtabs [data-handtab="units"]'));
     expect(document.querySelector('.hand[data-handof]')).toBeNull();
