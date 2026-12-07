@@ -431,6 +431,25 @@ body.still #map [data-key^="tok-"] > .in, body.still .dice [data-key^="die-"] > 
 body.still .tcard, body.still .tcard:hover { transition: none; }
 
 
+/* ---- The end of the game: a Victory or Defeat scene for two seconds before the scores (Sam, 2026-12-06) ---- */
+.fxi.endscene { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; pointer-events: none; z-index: 2; overflow: hidden; }
+.endscene .esback { position: absolute; inset: 0; }
+.endscene.won .esback { background: radial-gradient(ellipse at 50% 46%, #6a4a1a99, #1a1006d8 66%), var(--screen-victory, none) center 22% / cover; }
+.endscene.lost .esback { background: radial-gradient(ellipse at 50% 46%, #2a1a1aa8, #070505e8 64%), var(--screen-defeat, none) center 40% / cover; filter: saturate(.55); }
+.endscene .esrays { position: absolute; left: 50%; top: 44%; width: 150vmax; height: 150vmax; transform: translate(-50%, -50%); background: repeating-conic-gradient(from 0deg, #ffd76a30 0deg 7deg, transparent 7deg 20deg); -webkit-mask: radial-gradient(circle, #000 8%, transparent 46%); mask: radial-gradient(circle, #000 8%, transparent 46%); }
+.endscene.lost .esrays { display: none; }
+.endscene .esfig { position: relative; filter: drop-shadow(0 0 26px var(--c)) drop-shadow(0 10px 18px #000c); }
+.endscene.lost .esfig { filter: drop-shadow(0 10px 18px #000e); }
+.endscene .esfig svg { display: block; width: min(260px, 34vh); height: auto; }
+/* The Midjourney set's figure is a painted square: framed in gold (Victory) or iron (Defeat). */
+body[data-theme="midjourney"] .endscene .esfig svg { border-radius: 14px; box-shadow: 0 0 0 3px #d9a547, 0 0 0 5px #1b1206; }
+body[data-theme="midjourney"] .endscene.lost .esfig svg { box-shadow: 0 0 0 3px #6d655c, 0 0 0 5px #120d0a; }
+.endscene .esword { position: relative; font: 700 clamp(56px, 11vw, 132px)/1 var(--serif, Georgia, serif); letter-spacing: .08em; text-transform: uppercase; }
+.endscene.won .esword { color: transparent; background: linear-gradient(100deg, #f6c453 0%, #fff2c0 18%, #f6c453 30%, #b8862a 100%) 0 0 / 220% 100%; -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 0 18px #ffcf5a99) drop-shadow(0 4px 6px #000c); }
+.endscene.lost .esword { color: #a8382c; text-shadow: 0 2px 0 #3a0e0a, 0 0 28px #00000099, 0 6px 14px #000; }
+.endscene .esline { position: relative; font: 600 clamp(15px, 1.8vw, 21px) var(--serif, Georgia, serif); color: #f2e6c8; text-shadow: 0 1px 4px #000; opacity: .92; }
+.ash { width: var(--s, 4px); height: var(--s, 4px); border-radius: 50%; background: #b9b0a6; box-shadow: 0 0 4px #0008; }
+
 /* ---- G23: the text size setting (textsize.ts). Everything outside the map is zoomed by it, boxes, buttons, pictures
    and gaps with their text, so nothing is clipped; percentages and the space each panel is given stay as they are,
    and things placed by script are zoomed inside, so they stay where they are put. The map's own pictures are not. */

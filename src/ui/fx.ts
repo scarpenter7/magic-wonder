@@ -139,7 +139,9 @@ export function sparks(x: number, y: number, colour: string, delay = 0, n = 8, s
     const angle = (i / n) * Math.PI * 2 + (i % 2 ? 0.3 : 0);
     const d = spread * (0.7 + (i % 3) * 0.2);
     const el = spawn('', 'spark', x, y, [
-      { transform: 'translate(-50%, -50%) scale(.4)', opacity: 1 },
+      // Unseen until it starts, so a spark that waits its turn is not a dot on screen meanwhile.
+      { transform: 'translate(-50%, -50%) scale(.4)', opacity: 0 },
+      { transform: 'translate(-50%, -50%) scale(.45)', opacity: 1, offset: 0.05 },
       { transform: `translate(calc(-50% + ${(Math.cos(angle) * d).toFixed(1)}px), calc(-50% + ${(Math.sin(angle) * d).toFixed(1)}px)) scale(1)`, opacity: 1, offset: 0.6 },
       { transform: `translate(calc(-50% + ${(Math.cos(angle) * d * 1.25).toFixed(1)}px), calc(-50% + ${(Math.sin(angle) * d * 1.25 + 8).toFixed(1)}px)) scale(.3)`, opacity: 0 },
     ], 560, delay + (i % 3) * 25);

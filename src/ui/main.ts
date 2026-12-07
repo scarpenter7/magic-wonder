@@ -2957,7 +2957,13 @@ function renderGameOver(s: GameState): void {
   const lost = mine.length > 0 && !mine.some((p) => p.id === winner.id);
   app().innerHTML = `<div class="setup wide victory${lost ? ' defeat' : ''}">${heroStanding(winner.hero, heroColor(winner.hero, winner.id), 150)}<h1>${esc(winner.name)} wins</h1><table><tr><th>Hero</th><th>Fame</th><th>Knowledge</th><th>Loot</th><th>Leader</th><th>Conqueror</th><th>Adventurer</th><th>Beating</th><th>${placeIcon("city", 16)}Cities</th><th>Titles</th><th>Total</th></tr>${rows}</table><p><button class="primary" id="again">New game</button> <button class="scorebtn" data-guide-open title="What every column counts">${scoreMark()}What the score counts</button></p></div>`;
   if (!online) forget(SAVE);
-  if (celebrated !== s) { celebrated = s; celebrate(); }
+  // Victory or Defeat first, for this screen's own heroes (Sam, 2026-12-06): on a Defeat, the best placed of them.
+  const shown = lost ? s.players[scores.find((x) => control(x.playerId) === 'local')!.playerId] : winner;
+  const points = scores[0].total;
+  if (celebrated !== s) {
+    celebrated = s;
+    celebrate({ won: !lost, figure: heroStanding(shown.hero, heroColor(shown.hero, shown.id), 260), colour: heroColor(shown.hero, shown.id), line: `${esc(winner.name)} wins with ${points} point${points === 1 ? '' : 's'}` });
+  }
   document.getElementById('again')!.onclick = () => { if (online) return leaveOnline(online.isCreator()); game = null; render(); };
 }
 
