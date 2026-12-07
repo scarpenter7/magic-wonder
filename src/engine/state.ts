@@ -17,15 +17,40 @@ import {
   type BasicColor, type CardDef, type Center, type Combat, type Die, type Effect, type GameState, type Hex, type Player, type Pool, type SetupOptions, type Terrain, type TileDef,
 } from './types';
 
-export const clone = <T>(x: T): T => structuredClone(x);
+/**
+ * A deep copy of game data. The game state is plain data (objects, arrays, strings, numbers, booleans, null), so it
+ * is copied by hand: several times faster than structuredClone, which is most of what trying an action out costs,
+ * for the screen and above all for the AI heroes, who try thousands of them a turn.
+ */
+function copy(x: unknown): unknown {
+  if (x === null || typeof x !== 'object') return x;
+  if (Array.isArray(x)) {
+    const n = x.length;
+    const out = new Array(n);
+    for (let i = 0; i < n; i++) {
+      const v = x[i];
+      out[i] = v !== null && typeof v === 'object' ? copy(v) : v;
+    }
+    return out;
+  }
+  const out: Record<string, unknown> = {};
+  for (const k in x) {
+    const v = (x as Record<string, unknown>)[k];
+    out[k] = v !== null && typeof v === 'object' ? copy(v) : v;
+  }
+  return out;
+}
+
+export const clone = <T>(x: T): T => copy(x) as T;
 
 /**
  * A copy of the game for trying an effect out on. The map is shared, not copied: nothing that is tried out this
  * way touches it, and it is most of the weight.
  */
 export function fork(state: GameState): GameState {
-  const { hexes, tileStack, placedTiles, ...rest } = state;
-  return { ...structuredClone(rest), hexes, tileStack, placedTiles };
+  // (Nor the tiles left in the box: only exploring takes one.)
+  const { hexes, tileStack, placedTiles, spareTiles, ...rest } = state;
+  return { ...clone(rest), hexes, tileStack, placedTiles, spareTiles };
 }
 export const isBasic = (c: string): c is BasicColor => (BASIC_COLORS as string[]).includes(c);
 export const zeroColors = (): Record<BasicColor, number> => ({ red: 0, blue: 0, green: 0, white: 0 });
