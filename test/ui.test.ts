@@ -668,7 +668,7 @@ describe('UI', () => {
         document.getElementById('fx')?.replaceChildren();
         click(act);
         if (label.startsWith('Block ') || label.startsWith('Defend')) seen.shield = !!document.querySelector('#fx .shieldfx');
-        if (label.startsWith('Attack ')) {
+        if (label.startsWith('Defeat ')) {
           seen.hit = !!document.querySelector('#fx .hitfx');
           // Five frames turning one way and then far the other: whatever the hero holds, swung.
           seen.swing = asked.some((f) => f.length === 5 && /^rotate\(-?38deg\)$/.test(String(f[1].transform)));

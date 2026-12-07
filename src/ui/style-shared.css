@@ -1107,3 +1107,48 @@ button.back .bico, button.closex .bico { margin-right: 0; }
 .lobby .row.seatopen { box-shadow: inset 3px 0 0 #e3ad4e; }
 .lobby .seattally { margin: 10px 0 4px; color: #ffd98a; }
 .lobby .seattally.ready { color: #b9f0c2; }
+/* A card's, Unit's or Skill's choices rise from the hand panel over the foot of the map. During a fight the combat
+   screen lies over the map (z-index 30), and in the hand-drawn set, where the map panel makes no layer of its own, it
+   lay over the choices too: Battle Versatility's strong effect asked nothing that could be seen (Sam, 2026-12-06).
+   The choices now stand above the combat screen in every set, under the pop-ups and the help panels. */
+.tray .choices { z-index: 35; }
+/* Parity sweep (Sam, 2026-12-06): a card's text is fitted by measuring its lines inside its text box (cardcut.ts), so
+   the box must be what they are measured from. Only the painted card's box was; in the hand-drawn set the lines were
+   measured from the card's top, every card seemed too full, and each effect was cut to one line with room to spare. */
+.face .cfx { position: relative; }
+/* The hand-drawn Unit card: what the Unit resists, beside its Armor at the foot of the picture. */
+.face.ucard .cart > .resrow { position: absolute; right: 27px; bottom: 10px; margin: 0; z-index: 2; }
+.face.ucard .cart > .resrow .resmark { width: 19px; height: 19px; }
+.face.mini .cart > .resrow { display: none; }
+.big .face.ucard .cart > .resrow, .face.ucard.big .cart > .resrow { transform: scale(1.45); transform-origin: bottom right; right: 40px; bottom: 16px; }
+/* G134: a replay is not the live game. The hero replayed has a dashed outline with no glow and a dark "Replaying" tag;
+   the hero whose turn it really is keeps a quiet outlined tag. */
+.player.cur.replaying { border-style: dashed !important; box-shadow: none; background: color-mix(in srgb, var(--hero) 7%, transparent); animation: none; }
+.nowtag.replay { color: var(--hero); background: #14100c; border: 1px dashed var(--hero); padding: 0 8px; cursor: help; }
+.nowtag.quiet { color: var(--hero); background: #14100c; border: 1px solid color-mix(in srgb, var(--hero) 55%, transparent); padding: 0 8px; opacity: .9; cursor: help; }
+/* G133: a rampaging enemy that can be challenged from where the hero stands. Its space glows red like a fight to walk
+   into, steadily, with crossed swords beside the token; a click asks once, over the foot of the map. */
+polygon.hex.dare { fill: #ff3b2f2e; stroke: #ff5a4a; stroke-width: 3; stroke-opacity: 1; cursor: pointer; }
+polygon.hex.dare:hover { fill: #ff3b2f5c; }
+#map [data-challenge] { cursor: pointer; }
+.mdare circle { fill: #7a1d14; stroke: #ffd9c9; stroke-width: 1.2; } .mdare { color: #fff; }
+.twarn.dare { border-color: #ff8a70; }
+.mapwrap > .dareask { position: absolute; left: 14px; bottom: 14px; z-index: 25; display: flex; align-items: center; gap: 10px; padding: 9px 12px; max-width: calc(100% - 24px);
+  background: #1b1410f6; border: 1px solid #ff8a70; border-radius: 10px; box-shadow: 0 8px 26px #000c; zoom: var(--ts); cursor: default; }
+.dareask .daretok { line-height: 0; flex: none; } .dareask .daretext { display: flex; flex-direction: column; min-width: 0; } .dareask .daretext b { font-size: 15px; } .dareask .daretext small { opacity: .8; }
+.dareask button { white-space: nowrap; flex: none; }
+/* G129: the way of paying to take unless there is a reason not to (a mana token, lost when the turn ends). */
+.sidemenu.paymenu button.paydefault { border-color: var(--accent, #e9c25a); box-shadow: inset 0 0 0 1px var(--accent, #e9c25a); font-weight: 600; }
+/* G135: in a fight, what can help in the phase being played glows round its edge: a card in hand, a Unit and a Skill
+   in their tabs. The glow is the set's accent, breathing slowly; with animations off it is a still outline. A card
+   that could only be turned sideways for the phase shows it on its Sideways tab instead. */
+.hand .card.helps, .tabcards .unitslot.helps > .face, .tabcards .skilltile.helps { outline: 2px solid var(--helpglow, #ffd76a); outline-offset: 2px; filter: drop-shadow(0 0 7px var(--helpglow, #ffd76a)); }
+body:not(.still) .hand .card.helps, body:not(.still) .tabcards .unitslot.helps > .face, body:not(.still) .tabcards .skilltile.helps { animation: helpglow 1.8s ease-in-out infinite; }
+@keyframes helpglow { 0%, 100% { outline-color: color-mix(in srgb, var(--helpglow, #ffd76a) 55%, transparent); filter: drop-shadow(0 0 4px color-mix(in srgb, var(--helpglow, #ffd76a) 60%, transparent)); } 50% { outline-color: var(--helpglow, #ffd76a); filter: drop-shadow(0 0 10px var(--helpglow, #ffd76a)); } }
+@media (prefers-reduced-motion: reduce) { .hand .card.helps, .tabcards .unitslot.helps > .face, .tabcards .skilltile.helps { animation: none !important; } }
+.hand .card .sidetab.helps { box-shadow: 0 0 0 1.5px var(--helpglow, #ffd76a), 0 0 8px var(--helpglow, #ffd76a); }
+.turnbox .glowhint { display: block; margin-top: 7px; line-height: 1.5; }
+.glowhint .glowdot { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; border: 2px solid var(--helpglow, #ffd76a); box-shadow: 0 0 6px var(--helpglow, #ffd76a); vertical-align: -1px; }
+body[data-theme="drawn"] { --helpglow: #7fd0ff; }
+/* Game setup: a hero to be drawn at random stands as a question mark where the hero's figure would. */
+.setup .row .fig .figrandom { display: inline-grid; place-items: center; width: 58px; height: 58px; border-radius: 8px; border: 1px dashed #ffffff55; background: #00000040; font: 700 30px var(--serif, Georgia, serif); color: var(--accent, #e9c25a); }
