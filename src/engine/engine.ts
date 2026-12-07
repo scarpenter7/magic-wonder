@@ -62,28 +62,39 @@ function isAssault(hex: Hex, p: Player): boolean {
   return hex.site === 'mageTower' && hex.owner === undefined;
 }
 
-/** A hero next to a fortified site sees its garrison: by day for keeps and towers, always for cities. */
-function revealNearby(state: GameState, p: Player): void {
+/**
+ * A hero next to a fortified site sees its garrison: by day for keeps and towers, always for cities. Returns whether
+ * anything was turned face up.
+ */
+function revealNearby(state: GameState, p: Player): boolean {
+  let turned = false;
+  const show = (hex: Hex): void => {
+    for (const g of hex.garrison!) {
+      if (!g.revealed) turned = true;
+      g.revealed = true;
+    }
+  };
+  const showRuin = (hex: Hex): void => {
+    if (!hex.ruin!.revealed) turned = true;
+    hex.ruin!.revealed = true;
+  };
   // An Amulet of the Sun shows at night what the day would.
   const light = state.time === 'day' || p.daySight;
   for (const [q, r] of neighbors(p.q, p.r)) {
     const hex = state.hexes[key(q, r)];
-    if (hex?.ruin && !hex.ruin.revealed && p.daySight) hex.ruin.revealed = true;
+    if (hex?.ruin && !hex.ruin.revealed && p.daySight) showRuin(hex);
     if (!hex?.garrison) continue;
-    if (hex.site === 'city' || (light && (hex.site === 'keep' || hex.site === 'mageTower'))) {
-      hex.garrison.forEach((g) => (g.revealed = true));
-    }
+    if (hex.site === 'city' || (light && (hex.site === 'keep' || hex.site === 'mageTower'))) show(hex);
   }
   const here = state.hexes[key(p.q, p.r)];
-  if (here?.ruin && !here.ruin.revealed && p.daySight) here.ruin.revealed = true;
+  if (here?.ruin && !here.ruin.revealed && p.daySight) showRuin(here);
   // Hawk Eyes: by day, the garrisons of fortified sites two spaces away are seen as well.
   if (state.rules >= 3 && state.time === 'day' && hasSkill(p, HAWK_EYES)) {
     for (const hex of Object.values(state.hexes)) {
-      if (hex.garrison && distance(p.q, p.r, hex.q, hex.r) === 2 && (hex.site === 'keep' || hex.site === 'mageTower' || hex.site === 'city')) {
-        hex.garrison.forEach((g) => (g.revealed = true));
-      }
+      if (hex.garrison && distance(p.q, p.r, hex.q, hex.r) === 2 && (hex.site === 'keep' || hex.site === 'mageTower' || hex.site === 'city')) show(hex);
     }
   }
+  return turned;
 }
 
 const HAWK_EYES = 'wolfhawk-hawk-eyes';
@@ -1834,12 +1845,7 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
     if (state.rngState !== rolled || piles() !== drawn) irreversible = true;
   }
   // Garrisons next to the hero who just acted are turned face up.
-  if (state.phase === 'turns') {
-    const hidden = () => JSON.stringify(Object.values(state.hexes).map((h) => [h.garrison, h.ruin?.revealed]));
-    const beforeReveal = hidden();
-    revealNearby(state, state.players[p.id]);
-    if (hidden() !== beforeReveal) irreversible = true;
-  }
+  if (state.phase === 'turns' && revealNearby(state, state.players[p.id])) irreversible = true;
   // Golden Grail draws a card for each Wound healed from hand: cards drawn cannot be put back.
   if (state.players[p.id].healDraw && state.players[p.id].deck.length < prev.players[p.id].deck.length) irreversible = true;
   return { state, irreversible };

@@ -3188,7 +3188,7 @@ function renderSetup(): void {
   app().innerHTML = `<div class="setup title${strip ? ' withstrip' : ''}">${strip}<div class="setupmain"><h1>Mage Knight</h1><p class="dim">A personal-use digital version of the board game: competitive conquest against AI heroes, or pass-and-play on one screen.</p>
     <div id="savelist" class="savelist"></div><input type="file" id="importfile" accept=".json,application/json" hidden>
     <div class="row">Heroes <select id="count"><option>2</option><option>3</option><option>4</option></select> Rounds <select id="rounds"><option>6</option><option>4</option><option>2</option></select> Seed <input id="seed" size="8" value="${Math.floor(Math.random() * 1e6)}"></div>
-    <div class="row">AI <select id="strength"><option value="120">Quick (weaker)</option><option value="320" selected>Thoughtful (a few seconds a turn)</option></select></div>
+    <div class="row">AI <select id="strength"><option value="120">Easy</option><option value="320" selected>Medium</option><option value="1000">Hard</option></select></div>
     <div id="rows">${row(0)}${row(1)}</div><p class="setupbtns"><button class="primary" id="start">Start game</button> <button id="tutorial">Play the tutorial</button> <button id="importsave" title="Open a game saved to a file with Export">Import a save file</button> <button class="scorebtn" data-guide-open title="What the score is made of, when the game ends, and what wins games">${scoreMark()}How to win</button> <button class="encbtn" data-enc-open="" title="Every monster, site, Unit, Advanced Action, Spell and more, to search and read (E)">${bookMark()} Encyclopedia</button>${installApp ? ' <button id="installapp" title="Install Mage Knight as an app on this computer, with its own window and icon">Install as app</button>' : ''}</p><p class="setupmenus"><span class="dim">Look</span>${visualsMenu()}${textMenu()}</p>
     <details class="onlinebox"${rejoin || onlineWanted() ? ' open' : ''}><summary><h2>Play online</h2></summary>${!netChecked ? `<p class="dim">${rejoin ? 'Going back into your online game…' : 'Looking for the other players…'}</p>` : !net ? '<p class="dim">Online play needs the shared page this game is hosted on. Opened on its own like this, the game is for one screen.</p>'
       : `<p class="dim" id="hosthint">${hostHint()}</p>
@@ -3320,7 +3320,7 @@ export function splitAt(card: HTMLElement): number | null {
 }
 
 export function startGame(players: PlayerSetup[], seed: number, totalRounds = 6, playouts = 120): void {
-  // More playouts make a stronger rival; the time cap keeps a single plan from freezing the page for long.
+  // Easy and Medium rivals try turns out at random (120 tries, 320 tries); Hard (1000) plans. The time cap keeps a single plan from freezing the page for long.
   aiOptions = { playouts, maxMs: playouts > 200 ? 3000 : 800 };
   if (online) leaveOnline(false, false);
   show(new Game(createGame({ seed, players, totalRounds })));
