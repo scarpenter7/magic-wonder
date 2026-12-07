@@ -1163,3 +1163,9 @@ body[data-theme="drawn"] { --helpglow: #7fd0ff; }
 .lvlup .rewardpick.shown:hover { transform: none; }
 .lvlup .rewardpick.shown:hover > .card, .lvlup .rewardpick.shown:hover > .ucard { transform: none; box-shadow: none; }
 .lvlup .rewardpick.shown:hover .face { box-shadow: none; }
+
+/* The visitor's invite code and the owner's list of players, on the game's own site. */
+#account .code { font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: 1px; user-select: all; white-space: nowrap; }
+#account details.players { margin: 6px 0; }
+#account details.players > summary { cursor: pointer; }
+#account .made { margin: 6px 0; }

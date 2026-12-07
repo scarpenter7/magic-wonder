@@ -121,6 +121,35 @@ How it works:
   does not show them. A guest the platform does not vouch for is known by a key their own browser made up,
   which a determined guest could copy.
 
+### On the game's own site (Firebase)
+
+On the Claude artifact, a game needs someone in it who may write the artifact's shared data; an invited guest from
+outside cannot, so a guest alone waits. The same game can also be served from a site of its own, where it has a
+store of its own (Firebase's Realtime Database, on the free plan) that every player may write to. There a game needs
+nobody in particular: whoever opens it keeps it, so each player takes their turn whenever they like, with nobody
+else there, and the AI heroes that follow play on their page. Nothing else about online play differs: the same
+sessions (`session.ts`) run over a second connection (`net/tree.ts`) in place of `platform.ts`.
+
+- **Who may play** (`net/account.ts`). There are no accounts. The first visitor sets the site up and is its owner; the
+  owner makes an invite code for each friend (Play online > Players and invite codes) and can take one away, which
+  locks that player out at once. A friend enters their code once on each device; the same code on two devices is the
+  same player, so a seat follows them. A code is as good as a password. Underneath, each browser signs in to Firebase
+  namelessly (no sign-up), which is what the store's rules see.
+- **What is kept** (`database.rules.json` says who may read and write each part). `mw/games` the games, `mw/log` their
+  records, `mw/ref` the lease on keeping each game, `mw/room` and `mw/slice` what the open pages tell each other
+  (removed by the store when a page goes); `codes` and `members` the invite codes and which browser entered which.
+- **The desktop app.** The app installed from the Claude desktop app is the artifact, which cannot reach other
+  servers. The site itself installs as an app from Chrome or Edge (it has a web app manifest), and that one plays
+  online. Saved games played at one screen are kept in the browser there, not yet across devices.
+- **Building and deploying.** Put the project's web config in `firebase.config.json` (see
+  `firebase.config.example.json`; none of it is secret); `npm run build` then also writes `dist/site`. In the Firebase
+  console the project needs a Realtime Database and, under Authentication, the Anonymous sign-in method turned on.
+  `firebase deploy --only database,hosting` publishes the rules and the site (`firebase.json`).
+- **Tests.** `test/faketree.ts` stands in for the store; `test/tree-net.test.ts` plays games over it (a player alone
+  taking their turn, the page keeping a game vanishing, a lost connection), `test/account.test.ts` and
+  `test/site-ui.test.ts` cover the invite codes. The rules file and the thin layer over Firebase's own library
+  (`site/rtdb.ts`, `site/setup.ts`) are not covered by these: they need Firebase's emulator or a real project.
+
 `test/fakeclaude.ts` is a stand-in for the platform's store and room, as strict about sizes and permissions
 as the real ones; `test/net.test.ts` plays whole games across it, including late arrivals, a lossy room, a
 host who leaves and returns, and guests who send what they should not.
