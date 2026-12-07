@@ -508,6 +508,13 @@ describe('UI', () => {
         expect(offered.length, title).toBe(1);
         expect(lit.some((el) => el === offered[0] || el.contains(offered[0])), title).toBe(true);
         offered[0].click();
+      } else if (step.tab) {
+        // A step in the Units or Skills tab (G118): the tab is open, the one usable Unit is lit, and the turn panel
+        // does not list it.
+        const use = [...document.querySelectorAll<HTMLElement>('.tabcards [data-tabuse]')];
+        expect(use.length, title).toBe(1);
+        expect(use[0].classList.contains('spot'), title).toBe(true);
+        use[0].click();
       } else {
         // A lit card is played by the half the step names: the one half of it that can be clicked.
         const target = lit.find((el) => el.matches('.card, polygon[data-move]'));
@@ -654,7 +661,7 @@ describe('UI', () => {
       for (let i = 0; i < 80; i++) {
         const next = document.querySelector('[data-tut="next"]');
         if (next) { if (next.textContent === 'Finish') break; click(next); continue; }
-        const act = document.querySelector('[data-act]') ?? document.querySelector('.hand .paymenu button') ?? document.querySelector('polygon.hex[data-move]') ?? document.querySelector('.hand .card.spot .zone:not(.none)') ?? document.querySelector('.hand .card:not(.dead) .zone:not(.none)');
+        const act = document.querySelector('[data-act]') ?? document.querySelector('.tabcards [data-tabuse].spot') ?? document.querySelector('.hand .paymenu button') ?? document.querySelector('polygon.hex[data-move]') ?? document.querySelector('.hand .card.spot .zone:not(.none)') ?? document.querySelector('.hand .card:not(.dead) .zone:not(.none)');
         if (!act) break;
         const label = act.textContent ?? '';
         asked.length = 0;

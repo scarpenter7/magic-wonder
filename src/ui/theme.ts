@@ -76,11 +76,12 @@ const BACKDROPS = ['screen-title', 'screen-map-day', 'screen-map-night', 'screen
 export const SEAT_COLOR = ['#d9432f', '#3b86d4', '#2f9f4a', '#1fb5a6'];
 /**
  * Each hero owns a colour, the same in every game and in every set: the board game's for the four base heroes,
- * and three more that are easy to tell from those and from each other. Krang is teal, not purple, so that no hero is
- * mistaken for the purple glow of mage tower defenders' tokens (Sam, 2026-12-04).
+ * and three more that are easy to tell from those and from each other. No hero is purple, so that none is mistaken
+ * for the purple glow of mage tower defenders' tokens (Sam, 2026-12-04). Krang is orange and Braevalar teal: the two
+ * were the other way round until Sam had them switched (2026-12-06).
  */
 export const HERO_HUE: Record<string, string> = {
-  Arythea: '#d9432f', Tovak: '#3b86d4', Goldyx: '#2f9f4a', Norowas: '#e9e4d4', Wolfhawk: '#e8b923', Krang: '#1fb5a6', Braevalar: '#ec7a1c',
+  Arythea: '#d9432f', Tovak: '#3b86d4', Goldyx: '#2f9f4a', Norowas: '#e9e4d4', Wolfhawk: '#e8b923', Krang: '#ec7a1c', Braevalar: '#1fb5a6',
 };
 /**
  * The colour a hero is shown in: their own, the same in every game and every set (G5, G18). A hero the table

@@ -87,7 +87,7 @@ describe('choosing among many actions', () => {
     // No button there plays the card: what the discard is for is a decision of its own.
     expect(basic.acts).toEqual([]);
     const last = treeView(leaves, ['Basic', 'discard Stamina'], '');
-    expect(buttons(last.html)).toEqual(['◂', 'Move 3', 'Influence 3']);
+    expect(buttons(last.html)).toEqual(['', 'Move 3', 'Influence 3']);
     const chosen = all[Number(last.html.match(/data-act="(\d+)"[^>]*>(?:<[^>]+>)*Move(?:<\/span>)? 3/)![1])];
     expect(actionText(chosen, s)).toBe('Basic: discard Stamina, Move 3');
     // The back button undoes one decision; a decision that no longer exists is forgotten.
@@ -100,7 +100,7 @@ describe('choosing among many actions', () => {
     const fewLeaves = leavesOf(fewAll.filter((a) => a.type === 'playCard' && a.handIndex === 0 && a.mode === 'basic'), fewAll, few);
     expect(fewLeaves.length).toBe(4);
     expect(buttons(treeView(fewLeaves, [], '').html)).toEqual(['Swiftness ▸', 'Threaten ▸']);
-    expect(buttons(treeView(fewLeaves, ['Basic', 'discard Threaten'], '').html)).toEqual(['◂', 'Move 3', 'Influence 3']);
+    expect(buttons(treeView(fewLeaves, ['Basic', 'discard Threaten'], '').html)).toEqual(['', 'Move 3', 'Influence 3']);
     // Every action is still there, and nothing on the way reads oddly.
     for (const list of [leaves, fewLeaves]) {
       const walked = explore(list);
@@ -117,7 +117,9 @@ describe('choosing among many actions', () => {
     const rest = leavesOf(all.filter((a) => a.type === 'rest'), all, s);
     expect(rest.map((l) => l.path)).toContainEqual(['Rest', 'discard Stamina']);
     expect(buttons(treeView(rest, ['Rest'], '').html)).toEqual(['Determination', 'Improvisation', 'Crystallize', 'Stamina', 'Promise']);
-    expect(buttons(treeView(rest, ['Rest'], '', 0, true).html)[0]).toBe('◂');
+    // The Back button comes first: a mark alone since G123.
+    expect(treeView(rest, ['Rest'], '', 0, true).html).toMatch(/^\s*<span class="crumbs"><button class="back"[^>]*aria-label="Back one step"/);
+    expect(buttons(treeView(rest, ['Rest'], '', 0, true).html)[0]).toBe('');
   });
 
   it('names a Source die by the colour it shows, so that a gold die and the die of the colour are two choices', () => {

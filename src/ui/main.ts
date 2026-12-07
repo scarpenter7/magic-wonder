@@ -4,16 +4,20 @@ import { tableCards } from './cardmotion';
 import { artDefs, attackIcon, crystalSvg, dieSvg, effectIcon, enemyToken, hexArt, iconSvg, inlineSvg, manaColor, placeIcon, ruinToken, shieldMark, siteArt } from './art';
 import { cardFace, enemyCard, skillTip, traitList, traitRow, unitFace, unitNotes } from './cards';
 import { heroPiece, heroPortrait, heroStanding } from './figures';
-import { CITY_INFO, GROUP_INFO, GROUP_NAME, REPUTATION_WORDS, SITE_INFO, TERRAIN_INFO, kw } from './glossary';
+import { GROUP_INFO, GROUP_NAME, REPUTATION_WORDS, SITE_INFO, TERRAIN_INFO, kw } from './glossary';
+import { resetTiles, wholeTile, wireSkillTiles } from './skilltiles';
 import { GuardWords, guardWords, rewardWords, ruinWords } from './ruins';
 import { bandSvg, bookMark, coverSvg, wholeOf, wholeSvg, extraOf, fitted, fogPatch, groundRank, growthArt, pictureSvg, seamless, siteFillsSpace, skillPicture, softGround, tacticPicture } from './painted';
 import { DEFAULT_THEME, THEMES, applyTheme, artSet, heroColor, heroColors, setTheme, theme } from './theme';
 import { TUTORIAL, tutorialGame } from './tutorial';
-import { guideSource } from './guide';
+import { SCORE_PARTS, guideSource } from './guide';
 import { ELEMENT, actionText, cap, effectText, esc, opText, payText } from './text';
 import { installTips, refreshTip, reputationTrack, resetTips, setHeroHelp, tip } from './tooltip';
 import './encyclopedia';
-import { applySizes, grips, onResize } from './resize';
+import { applySizes, fitVictory, grips, onResize } from './resize';
+import { actionIcon, buttonIcon, setIconState } from './acticons';
+import { cityGuards, cityTrade } from './cityinfo';
+import { TITLES, cellHelp, columnHelp, scoreLines, type ScoreKey } from './scorehelp';
 import { APP_ICON } from './appicon';
 import { readyKey, readySkills, type ReadySkill } from './readyskills';
 import { applyTextScale, setTextScale, textMenu, textScale } from './textsize';
@@ -61,6 +65,8 @@ let handTab: 'hand' | 'skills' | 'units' = 'hand';
 let tabHero: number | null = null;
 /** When this changes (a turn begins, a choice of cards comes up), the panel goes back to the hand by itself. */
 let tabNeed = '';
+/** The tutorial step whose tab was last opened for it, so that it is opened once and the learner may leave it. */
+let tutTab = -1;
 /**
  * What each player has already seen in their own Skills and Units tabs (G82): Skills by id, Units as how many of each
  * kind (a hero may have two of one kind). While anything is not in here, its tab carries a New badge (Sam, 2026-12-04).
@@ -490,6 +496,30 @@ export function ruinBox(h: Hex, fight: boolean): string {
   return `<div class="ruinsafe">${safe}</div><div class="ruinbox" data-ruin="${!token ? 'down' : token.kind}"><b class="rbhead">Ruins rewards</b>${body}</div>`;
 }
 
+/**
+ * A city's Shields as a table (Sam, 2026-12-06): each hero with a Shield there, by picture and name, the Shields
+ * themselves, and the Fame the city will bring that hero when the game is scored: 7 to its leader (the most Shields;
+ * on a tie, whoever laid one first) and 4 to every other hero with a Shield there.
+ */
+export function cityShields(s: GameState, h: Hex): string {
+  const held = Object.entries(h.shields ?? {}).map(([id, n]) => ({ p: s.players[Number(id)], n })).filter((x) => x.p && x.n > 0);
+  if (!held.length) return '';
+  const order = h.shieldOrder ?? [];
+  const first = (id: number) => (order.includes(id) ? order.indexOf(id) : 99);
+  held.sort((a, b) => b.n - a.n || first(a.p.id) - first(b.p.id));
+  const conquered = h.owner !== undefined;
+  const leader = h.owner ?? held[0].p.id;
+  held.sort((a, b) => Number(b.p.id === leader) - Number(a.p.id === leader));
+  const rows = held.map(({ p, n }) => {
+    const color = heroColor(p.hero, p.id);
+    const mark = inlineSvg(shieldMark(color, 10, p.hero), 15, 24);
+    const fame = p.id === leader ? 7 : 4;
+    return `<tr class="${p.id === leader ? 'lead' : ''}" data-hero="${p.id}"><td class="who">${heroPortrait(p.hero, color, 22)}<span><b style="color:${color}">${esc(p.name)}</b>${p.id === leader ? `<small>${conquered ? 'Leader' : 'Leading'}</small>` : p.name !== p.hero ? `<small>${esc(p.hero)}</small>` : ''}</span></td><td class="marks" title="${n} Shield${n > 1 ? 's' : ''}">${Array.from({ length: Math.min(n, 6) }, () => mark).join('')}<b>${n}</b></td><td class="fame">${iconSvg('fame', 14)}<b>+${fame}</b></td></tr>`;
+  }).join('');
+  const about = `<b class="ttitle">Shields on the city</b>${line(kw('A hero lays a Shield for each defender they defeat. When the last defender falls the city is conquered, and the hero with the most Shields is its leader; on a tie, whoever laid a Shield first.'))}${line(kw('When the game is scored, the leader gains 7 Fame for the city and every other hero with a Shield there gains 4. The hero with the most Fame from cities gains 5 more (2 each on a tie).'))}${line(kw('In a conquered city each of your Shields there also counts as 1 Influence.'))}`;
+  return `<table class="citytable" data-city="${conquered ? 'conquered' : 'assault'}" ${tip(about)}><tr><th>Hero</th><th>Shields</th><th>Fame at the end</th></tr>${rows}</table>${conquered ? '' : '<small class="citynote dim">Not conquered yet: the Fame is scored only if every defender has fallen by the end of the game.</small>'}`;
+}
+
 /** G113: the help of the token(s) lying on a ruins space: what the token is, then the same Ruins rewards box. */
 function ruinTokenTip(h: Hex, fight: boolean): string {
   const token = h.ruin!.revealed ? RUIN[h.ruin!.token] : null;
@@ -540,7 +570,8 @@ function hexTip(s: GameState, h: Hex): string {
   if (h.site) {
     title = h.site === 'mine' && h.color ? `${cap(h.color)} crystal mine` : h.site === 'city' && h.color ? `${cap(h.color)} city` : SITE_INFO[h.site].name;
     out += `<div class="tsub">On ${land.name.toLowerCase()}</div>${line(kw(SITE_INFO[h.site].text))}`;
-    if (h.site === 'city' && h.color) out += line(kw(`${CITY_INFO[h.color]} Its level is ${s.cityLevel}.`));
+    // A city's bonus to its defenders is a section of its own, while there are defenders (cityinfo.ts).
+    if (h.site === 'city' && h.color) out += `${h.owner === undefined ? cityGuards(h.color) : ''}${line(kw(`${cityTrade(h.color)} Its level is ${s.cityLevel}.`))}`;
     if (h.burned) out += line('<i>Burned to the ground. Nothing more can be done here.</i>');
   } else out += line(kw(land.text));
   if (h.ruin) out += `${line(kw(ruinText(h)))}${line(kw('Moving here starts no fight; entering the ruins is a choice made once here.'), 'dim')}`;
@@ -568,19 +599,21 @@ function hexPanel(s: GameState, legal: Action[]): string {
   const cost = pid === null ? null : terrainCost(s, s.players[pid], h.terrain);
   const pic = (inner: string): string => `<svg class="art" width="40" height="40" viewBox="-38 -38 76 76">${inner}</svg>`;
   // Under a row, its rules in full. Each highlighted word there can be pointed at for its own meaning.
-  const row = (picture: string, name: string, detail: string, about: string, text = '', look = ''): string =>
-    `<div class="irow" ${tip(about)}>${picture}<span><b>${name}</b>${detail ? `<br><small>${detail}</small>` : ''}</span>${look ? `<button class="enclook" data-enc-open="${look}" title="Look it up in the encyclopedia">${bookMark(16)}</button>` : ''}</div>${text ? `<div class="itext">${kw(text)}</div>` : ''}`;
+  const row = (picture: string, name: string, detail: string, about: string, text = '', look = '', under = ''): string =>
+    `<div class="irow" ${tip(about)}>${picture}<span><b>${name}</b>${detail ? `<br><small>${detail}</small>` : ''}</span>${look ? `<button class="enclook" data-enc-open="${look}" title="Look it up in the encyclopedia">${bookMark(16)}</button>` : ''}</div>${under}${text ? `<div class="itext">${kw(text)}</div>` : ''}`;
   const rows: string[] = [];
   let siteRow = -1;
   let title = land.name;
   if (h.site) {
     title = h.site === 'mine' && h.color ? `${cap(h.color)} crystal mine` : h.site === 'city' && h.color ? `${cap(h.color)} city` : SITE_INFO[h.site].name;
-    const notes = [h.burned ? 'Burned down' : '', h.owner !== undefined ? `Held by ${esc(s.players[h.owner].name)}` : '',
-      ...Object.entries(h.shields ?? {}).filter(([, n]) => n > 0).map(([id, n]) => `${esc(s.players[Number(id)].name)}: ${n} shield${n > 1 ? 's' : ''}`)].filter(Boolean).join(' · ');
-    const more = `${line(kw(SITE_INFO[h.site].text))}${h.site === 'city' && h.color ? line(kw(`${CITY_INFO[h.color]} Its level is ${s.cityLevel}.`)) : ''}${h.burned ? line('<i>Burned to the ground. Nothing more can be done here.</i>') : ''}`;
+    // A city's Shields are set out in a table under its row (cityShields), not strung into this line.
+    const notes = [h.burned ? 'Burned down' : '', h.owner !== undefined ? `${h.site === 'city' ? 'Conquered · led' : 'Held'} by ${esc(s.players[h.owner].name)}` : '',
+      ...(h.site === 'city' ? [] : Object.entries(h.shields ?? {}).filter(([, n]) => n > 0).map(([id, n]) => `${esc(s.players[Number(id)].name)}: ${n} shield${n > 1 ? 's' : ''}`))].filter(Boolean).join(' · ');
+    const guards = h.site === 'city' && h.owner === undefined ? cityGuards(h.color) : '';
+    const more = `${line(kw(SITE_INFO[h.site].text))}${h.site === 'city' && h.color ? `${guards}${line(kw(`${cityTrade(h.color)} Its level is ${s.cityLevel}.`))}` : ''}${h.burned ? line('<i>Burned to the ground. Nothing more can be done here.</i>') : ''}`;
     siteRow = rows.length;
     rows.push(row(pic(`${siteFillsSpace(h.site) ? '' : hexArt(h.terrain, h.q, h.r)}${siteArt(h.site, h.color, !!h.burned, h.q, h.r)}`), `${placeIcon(h.site, 16)}${esc(title)}`, notes || 'Site', `<b class="ttitle">${placeIcon(h.site, 20)}${esc(title)}</b>${more}`,
-      `${SITE_INFO[h.site].text}${h.site === 'city' && h.color ? ` ${CITY_INFO[h.color]} Its level is ${s.cityLevel}.` : ''}`, `sites:${h.site}`));
+      `${SITE_INFO[h.site].text}${h.site === 'city' && h.color ? ` ${cityTrade(h.color)} Its level is ${s.cityLevel}.` : ''}`, `sites:${h.site}`, h.site === 'city' ? `${guards}${cityShields(s, h)}` : ''));
   }
   rows.push(row(pic(hexArt(h.terrain, h.q, h.r) + growthArt(h.terrain, h.q, h.r)), esc(land.name), cost === null ? 'Cannot be entered' : `Terrain · ${cost} Move to enter`,
     `<b class="ttitle">${esc(land.name)}</b>${line(kw(land.text))}${line(cost === null ? 'Cannot be entered.' : kw(`Entering costs ${cost} Move right now.`), 'dim')}`, h.site ? '' : land.text, `terrain:${h.terrain}`));
@@ -857,8 +890,8 @@ function defendCell(s: GameState, p: Player, c: Combat, i: number, legal: Action
   const ko = knocksOut(s, i, taken);
   const warn = dangers(p, c, i, ko, damage);
   const defend = block
-    ? `<button class="defend primary" data-act="${legal.indexOf(block)}" data-defend="${i}" title="Spend the Block gathered on this enemy">Defend ✓</button>`
-    : `<button class="defend" disabled title="Gather more Block, then defend">Defend: ${blockShort(c, i)} more Block</button>`;
+    ? `<button class="defend primary" data-act="${legal.indexOf(block)}" data-defend="${i}" title="Spend the Block gathered on this enemy">${buttonIcon('block')}Defend ✓</button>`
+    : `<button class="defend" disabled title="Gather more Block, then defend">${buttonIcon('block')}Defend: ${blockShort(c, i)} more Block</button>`;
   const name = (kind: string) => UNIT[kind.split(' ')[0]]?.name ?? kind;
   const planned = taken.get(i);
   const result = planned ? shareOut(s, taken, i, planned, true) : null;
@@ -867,10 +900,10 @@ function defendCell(s: GameState, p: Player, c: Combat, i: number, legal: Action
     : takeLabel(damage, wounds, enemyAbilities(c.enemies[i]), units, ko);
   if (sharing?.enemy === i) return `<div class="defendbar">${defend}</div>${takeChooser(s, c, i, name)}${warn.lines.length ? `<div class="dangers${warn.loud ? ' loud' : ''}">${warn.lines.map((l) => `<div>${l}</div>`).join('')}</div>` : ''}`;
   const take = taken.has(i)
-    ? `<button class="take on" data-accept="${i}" title="Taken back until the last enemy is settled">✓ ${label} <i>✕</i></button>`
+    ? `<button class="take on" data-accept="${i}" title="Taken back until the last enemy is settled">${buttonIcon('wound')}✓ ${label} <i>✕</i></button>`
     : confirming === i
-      ? `<button class="take danger confirm" data-accept="${i}">Take ${damage} damage and lose your hand? Click again</button>`
-      : `<button class="take${warn.loud ? ' danger' : ''}" data-accept="${i}" ${tutorial ? 'disabled title="Not in this lesson: here the attack is blocked"' : 'title="Accept this attack and spend nothing on it"'}>${label}</button>`;
+      ? `<button class="take danger confirm" data-accept="${i}">${buttonIcon('wound')}Take ${damage} damage and lose your hand? Click again</button>`
+      : `<button class="take${warn.loud ? ' danger' : ''}" data-accept="${i}" ${tutorial ? 'disabled title="Not in this lesson: here the attack is blocked"' : 'title="Accept this attack and spend nothing on it"'}>${buttonIcon('wound')}${label}</button>`;
   const lines = [...warn.lines, ...(warn.loud && units && !planned ? ['A Unit can take this attack instead of you: Take asks who takes the damage.'] : [])];
   return `<div class="defendbar">${defend}${take}</div>${lines.length ? `<div class="dangers${warn.loud ? ' loud' : ''}">${lines.map((l) => `<div>${l}</div>`).join('')}</div>` : ''}`;
 }
@@ -896,14 +929,14 @@ function takeChooser(s: GameState, c: Combat, i: number, name: (kind: string) =>
     const rest = r.left > 0 ? `; ${r.left} left to place` : '';
     const paralyze = enemyAbilities(c.enemies[i]).includes('paralyze');
     const costly = mine.some((sh) => sh.knockout || sh.fate === 'destroyed' || (!sh.kind && sh.wounds > 0 && paralyze));
-    return `<button class="tk${costly ? ' danger' : ''}" data-take-to="${kind === null ? '' : esc(kind)}"><b>${title}</b><span>${kw(`${said}${rest}.`)}</span></button>`;
+    return `<button class="tk${costly ? ' danger' : ''}" data-take-to="${kind === null ? '' : esc(kind)}"><b>${buttonIcon(kind === null ? 'wound' : 'unit')}${title}</b><span>${kw(`${said}${rest}.`)}</span></button>`;
   };
   const units = freeUnits(s, taken, i, steps);
   const heroLine = option(null, 'Your hero');
   const unitLines = units.map((u) => option(u.kind, `${esc(u.name)}${u.spare > 1 ? ` (one of ${u.spare})` : ''} · Armor ${u.armor}`)).join('');
   const head = steps.length ? `${left} damage from ${enemyName} left: who takes it?` : `${left || hurtOf(s, i).damage} damage from ${enemyName}: who takes it?`;
   return `<div class="takechoice"><b class="tkhead">${head}</b>${done}${heroLine}${unitLines}
-    <div class="tkfoot"><small class="dim">A Unit takes a Wound and its Armor's worth of the damage; a Unit that resists the attack takes its Armor off first and is only wounded if damage is left. Each Unit takes damage once in a fight.</small><button class="tkcancel" data-take-cancel>Cancel</button></div></div>`;
+    <div class="tkfoot"><small class="dim">A Unit takes a Wound and its Armor's worth of the damage; a Unit that resists the attack takes its Armor off first and is only wounded if damage is left. Each Unit takes damage once in a fight.</small><button class="tkcancel" data-take-cancel>${buttonIcon('cancel')}Cancel</button></div></div>`;
 }
 /** In the damage phase, the same warnings beside the choice of who takes the attack: the hero or a Unit. */
 function damageWarning(p: Player, c: Combat): string {
@@ -1592,7 +1625,10 @@ function tabView(s: GameState, who: Player, own: boolean, legal: Action[], tree:
       const acts = own ? legal.filter((a) => a.type === 'useSkill' && a.skill === k.id) : [];
       // Why a Skill of one's own cannot be used now, in one line (G106, with G93).
       const why = own && !acts.length ? skillWhyNot(s, who, k) : '';
-      return `<div class="skilltile${k.flipped ? ' used' : ''}${acts.length ? ' usable' : ''}${tabOpen === `skill-${k.id}` ? ' sel' : ''}" data-key="skill-${who.id}-${k.id}" data-state="${k.flipped}"${acts.length ? ` data-tabuse="skill-${k.id}" role="button" tabindex="0"` : ''} ${tip(skillTip(k.id, k.flipped, chaosNote(k)))}>${skillTip(k.id, k.flipped, chaosNote(k), 3)}${acts.length ? `<span class="usetag">Use${acts.every(fixedOf) ? LOCK : ''}</span>` : k.flipped ? `<span class="usetag used">${extraOf('icon-spent') ? pictureSvg(extraOf('icon-spent')!, 14, 14, 'picon spentmark') : ''}Used</span>` : ''}${why && !k.flipped ? `<span class="whynot">${esc(why)}</span>` : ''}</div>`;
+      const marks = `${acts.length ? `<span class="usetag">Use${acts.every(fixedOf) ? LOCK : ''}</span>` : k.flipped ? `<span class="usetag used">${extraOf('icon-spent') ? pictureSvg(extraOf('icon-spent')!, 14, 14, 'picon spentmark') : ''}Used</span>` : ''}${why && !k.flipped ? `<span class="whynot">${esc(why)}</span>` : ''}`;
+      // The tile shows the picture from its top edge and as much text as fits; pointing at it opens the whole of it:
+      // the whole picture and all the words (skilltiles.ts).
+      return `<div class="skilltile${k.flipped ? ' used' : ''}${acts.length ? ' usable' : ''}${tabOpen === `skill-${k.id}` ? ' sel' : ''}" data-key="skill-${who.id}-${k.id}" data-state="${k.flipped}"${acts.length ? ` data-tabuse="skill-${k.id}" role="button" tabindex="0"` : ''} ${wholeTile(`${who.id}-${k.id}`, `${skillTip(k.id, k.flipped, chaosNote(k), 1, 0.5)}${marks}`)}>${skillTip(k.id, k.flipped, chaosNote(k), 1.5, 0)}${marks}</div>`;
     }).join('');
     const open = own && tabOpen?.startsWith('skill-') ? legal.filter((a) => a.type === 'useSkill' && `skill-${a.skill}` === tabOpen) : [];
     return `<div class="tabcards skills">${tiles || `<span class="dim">${esc(who.name)} has no Skills yet: the first comes at Level 2.</span>`}</div>${open.length ? `<div class="choices">${tree(open, tabOpen!, `<b>${esc(SKILL[tabOpen!.slice(6)].name)}</b>`)}<button class="closex" data-tabclose title="Close without using it">✕</button></div>` : ''}`;
@@ -1643,14 +1679,20 @@ function tabActs(key: string): Action[] {
 
 /** Whose Skills or Units the hand panel's tab shows now, for marking the button that opened it. */
 let tabFor: number | null = null;
-const commandChip = (p: Player, attrs: string): string => {
+/** A hero's command tokens: how many, how many hold a Unit, and their marks (the hero's Shields where they are painted), one lit for each Unit. */
+export function commandMarks(p: Player): { tokens: number; used: number; free: number; marks: string } {
   const tokens = commandTokens(p) + (p.skills.some((k) => k.id === 'norowas-bonds-of-loyalty') ? 1 : 0);
-  const open = ` data-herotab="units" data-hero="${p.id}" title="${esc(p.name)}'s Units: ${p.units.length} of ${tokens} command token${tokens === 1 ? '' : 's'} used. Click to see them."`;
-  if (!extraOf(`shield-${p.hero}`)) return `<button class="chip more herotab${handTab === 'units' && tabFor === p.id ? ' on' : ''}" data-kw="command"${attrs}${open}>${iconSvg('unit', 13)}Units ${p.units.length}/${tokens}</button>`;
-  const mark = inlineSvg(shieldMark(heroColor(p.hero, p.id), 10, p.hero), 17, 28);
-  const free = Math.max(0, tokens - p.units.length);
-  const shields = Array.from({ length: Math.max(tokens, p.units.length) }, (_, i) => `<span class="cmd${i < p.units.length ? ' held' : ''}">${mark}</span>`).join('');
-  return `<button class="chip more cmdchip herotab${handTab === 'units' && tabFor === p.id ? ' on' : ''}" data-kw="command"${attrs}${open} aria-label="${p.units.length} Units, ${free} free command token${free === 1 ? '' : 's'}">${shields}<b>${p.units.length}/${tokens}</b></button>`;
+  const used = p.units.length;
+  const marks = extraOf(`shield-${p.hero}`)
+    ? Array.from({ length: Math.max(tokens, used) }, (_, i) => `<span class="cmd${i < used ? ' held' : ''}">${inlineSvg(shieldMark(heroColor(p.hero, p.id), 10, p.hero), 17, 28)}</span>`).join('')
+    : iconSvg('unit', 13);
+  return { tokens, used, free: Math.max(0, tokens - used), marks };
+}
+const commandChip = (p: Player, attrs: string): string => {
+  const { tokens, used, free, marks } = commandMarks(p);
+  const open = ` data-herotab="units" data-hero="${p.id}" title="${esc(p.name)}'s Units: ${used} of ${tokens} command token${tokens === 1 ? '' : 's'} used. Click to see them."`;
+  if (!extraOf(`shield-${p.hero}`)) return `<button class="chip more herotab${handTab === 'units' && tabFor === p.id ? ' on' : ''}" data-kw="command"${attrs}${open}>${marks}Units ${used}/${tokens}</button>`;
+  return `<button class="chip more cmdchip herotab${handTab === 'units' && tabFor === p.id ? ' on' : ''}" data-kw="command"${attrs}${open} aria-label="${used} Units, ${free} free command token${free === 1 ? '' : 's'}">${marks}<b>${used}/${tokens}</b></button>`;
 };
 const unitMini = (id: string, key: string, unit?: Player['units'][number], owner?: Player): string => {
   const who = owner ? { hero: owner.hero, color: heroColor(owner.hero, owner.id) } : undefined;
@@ -1785,10 +1827,14 @@ function playerBox(s: GameState, p: Player, current: boolean, own = false, place
       : `<span class="lasttag done">Last turn done</span>`;
   // Each hero folds on its own to one line (G39), remembered per seat; the tutorial keeps them open.
   const shut = folded.has(`hero-${p.id}`) && !tutorial;
-  return `<div class="player${current ? ' cur' : ''}${shut ? ' pclosed' : ''}" data-key="player-${p.id}" style="--hero:${heroColor(p.hero, p.id)}">${now ? `<span class="nowtag">${now}</span>` : ''}${lastTag}<div class="phead"><span data-key="portrait-${p.id}" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, heroColor(p.hero, p.id), 46)}</span>
-    <div class="pname"><button class="pfold" data-pfold="${p.id}" aria-expanded="${!shut}" title="${shut ? 'Open' : 'Fold'} ${esc(p.name)}">${shut ? '▸' : '▾'}</button>${place ? `<span class="chip order" data-key="order-${p.id}" data-state="${esc(place.place)}" ${tip(`<b class="ttitle">${esc(cap(place.place))}</b>${line(kw(place.about))}`)}>${esc(place.place)}</span> ` : ''}<b class="hname" style="--hero:${heroColor(p.hero, p.id)}">${esc(p.name)}</b> <span class="dim">${whoPlays(p)}</span>${tactic ? `<span class="chip tac" data-key="tac-${p.id}" data-state="${tactic.number}" ${tip(`${tacticPicture(tactic.name) ? bandSvg(tacticPicture(tactic.name)!, 480 / 272, 0.5) : ''}<b class="ttitle">Tactic ${tactic.number}: ${esc(tactic.name)}</b>${line(kw(tactic.effect))}`)}>${tactic.number} ${esc(tactic.name)}</span>` : ''}
+  // G110 (reopened 2026-12-06): the box uses its whole width. The portrait stands at the left with the header line
+  // beside it, Replay at that line's right end (its word gives way to the mark alone where the line is tight), and
+  // the chips flow in lines under the header: beside the portrait at first, then under it, to the right edge.
+  const rp = `<button class="rp" data-replay="${p.id}" ${record && !replay ? '' : 'disabled'} aria-label="Replay ${esc(p.name)}'s last turn" title="${record ? `Watch ${esc(p.name)}'s last turn again` : turnsLost.has(p.id) ? `${esc(p.name)}'s last turn was too large to keep with the saved game, so it cannot be replayed. Their next turn can.` : 'No finished turn to replay yet'}">▶<span class="rpword"> Replay</span>${!record && turnsLost.has(p.id) ? '<span class="rplost"> · not kept</span>' : ''}</button>`;
+  return `<div class="player${current ? ' cur' : ''}${shut ? ' pclosed' : ''}" data-key="player-${p.id}" style="--hero:${heroColor(p.hero, p.id)}">${now ? `<span class="nowtag">${now}</span>` : ''}${lastTag}<div class="phead"><span class="pport" data-key="portrait-${p.id}" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, heroColor(p.hero, p.id), 46)}</span>
+    ${rp}
+    <div class="pname"><button class="pfold" data-pfold="${p.id}" aria-expanded="${!shut}" title="${shut ? 'Open' : 'Fold'} ${esc(p.name)}">${shut ? '▸' : '▾'}</button>${place ? `<span class="chip order" data-key="order-${p.id}" data-state="${esc(place.place)}" ${tip(`<b class="ttitle">${esc(cap(place.place))}</b>${line(kw(place.about))}`)}>${esc(place.place)}</span> ` : ''}<b class="hname" style="--hero:${heroColor(p.hero, p.id)}">${esc(p.name)}</b> <span class="dim">${whoPlays(p)}</span>${tactic ? `<span class="chip tac" data-key="tac-${p.id}" data-state="${tactic.number}" ${tip(`${tacticPicture(tactic.name) ? bandSvg(tacticPicture(tactic.name)!, 480 / 272, 0.5) : ''}<b class="ttitle">Tactic ${tactic.number}: ${esc(tactic.name)}</b>${line(kw(tactic.effect))}`)}>${tactic.number} ${esc(tactic.name)}</span>` : ''}</div>
     <div class="pchips"><div class="bar">${chip('fame', `${p.fame}${nextLevelAt(p) === null ? '' : `/${nextLevelAt(p)}`}`, '', '', `${w('fame', p.fame)} ${tip(levelTip(p))}`)}${chip('level', `Lv ${p.level}`, '', '', `${w('level', p.level)} ${tip(levelTip(p))}`)}${chip('reputation', `${p.reputation > 0 ? '+' : ''}${p.reputation}`, '', 'more repchip', `${w('rep', p.reputation)} ${tip(reputationTip(p))}`)}${chip('armor', `${p.armor}`, 'armor', 'more', w('armor', p.armor))}${wounds ? chip('wound', `${wounds}`, 'wound', 'bad more', w('wounds', wounds, 'bad')) : ''}</div><div class="bar heroicons">${skillsButton(p)}${commandChip(p, w('units', p.units.length))}${pileChips(p, own, w)}</div>${Object.values(p.crystals).some((n) => n > 0) ? `<div class="bar pcrystals"><span class="chip" data-kw="crystal">${mana(p.crystals, 'crystal', `c${p.id}`)}</span></div>` : ''}</div></div>
-    <button class="rp" data-replay="${p.id}" ${record && !replay ? '' : 'disabled'} title="${record ? `Watch ${esc(p.name)}'s last turn again` : turnsLost.has(p.id) ? `${esc(p.name)}'s last turn was too large to keep with the saved game, so it cannot be replayed. Their next turn can.` : 'No finished turn to replay yet'}">▶ Replay${!record && turnsLost.has(p.id) ? '<span class="rplost"> · not kept</span>' : ''}</button></div>
     ${lasting ? `<div class="bar">${lasting}</div>` : ''}</div>`;
 }
 
@@ -1881,6 +1927,19 @@ export function plunderDraw(p: Player): string {
   const n = Math.min(2, p.deck.length);
   return n === 2 ? 'draw 2 cards' : n === 1 ? 'draw 1 card (only 1 left in your draw pile)' : 'draws nothing (your draw pile is empty)';
 }
+/** The mark of one of the locals' options (G123). */
+const siteOptIcon = (key: string): string => {
+  switch (key) {
+    case 'recruit': return actionIcon('', { type: 'recruit', index: 0 } as Action);
+    case 'heal': return buttonIcon('heal');
+    case 'spell': return actionIcon('', { type: 'buy', item: 'spell' } as Action);
+    case 'advanced': return actionIcon('', { type: 'buy', item: 'advancedAction' } as Action);
+    case 'artifact': return actionIcon('', { type: 'buy', item: 'artifact' } as Action);
+    case 'plunder': return buttonIcon('plunder');
+    case 'burn': return buttonIcon('burn');
+    default: return buttonIcon('special');
+  }
+};
 /** The box listing the locals' options where the hero stands (G72). */
 function siteBox(s: GameState, p: Player, legal: Action[], tree: (acts: Action[], scope: string, heading?: string) => string): string {
   const site = siteOptions(s, p, legal);
@@ -1892,7 +1951,7 @@ function siteBox(s: GameState, p: Player, legal: Action[], tree: (acts: Action[]
     const attrs = one ? `data-act="${legal.indexOf(o.acts[0])}"` : o.acts.length ? `data-siteopt="${o.key}"` : 'disabled';
     const lock = o.acts.length && o.acts.every(fixedOf) ? LOCK : '';
     const help = tip(`<b class="ttitle">${esc(o.label)}</b>${line(kw(o.about))}${o.why ? line(esc(o.why), 'bad') : ''}`);
-    return `<div class="siteopt${o.acts.length ? '' : ' off'}${siteOpen === o.key ? ' open' : ''}"><button ${attrs} ${help}>${esc(o.label)}${lock}${o.acts.length > 1 && o.key !== 'recruit' ? ' <span class="more">\u25b8</span>' : ''}</button><span class="sitecost">${esc(o.cost)}</span>${o.why ? `<span class="sitewhy">${esc(o.why)}</span>` : ''}</div>`
+    return `<div class="siteopt${o.acts.length ? '' : ' off'}${siteOpen === o.key ? ' open' : ''}"><button ${attrs} ${help}>${siteOptIcon(o.key)}${esc(o.label)}${lock}${o.acts.length > 1 && o.key !== 'recruit' ? ' <span class="more">\u25b8</span>' : ''}</button><span class="sitecost">${esc(o.cost)}</span>${o.why ? `<span class="sitewhy">${esc(o.why)}</span>` : ''}</div>`
       + (siteOpen === o.key && o.key !== 'recruit' && o.acts.length > 1 ? `<div class="choices">${tree(o.acts, `site-${o.key}`, `<b>${esc(o.label)}</b>`)}<button class="closex" data-siteclose title="Close">\u2715</button></div>` : '');
   }).join('');
   return `<div class="sitebox" data-key="sitebox"><h3>${placeIcon(h.site!, 20)}At ${esc(site.place)}<span class="siteinf">${inf === null ? 'They will not deal with you' : `Influence to spend: ${inf}`}</span></h3>${rows}</div>`;
@@ -1916,7 +1975,7 @@ function recruitView(s: GameState, p: Player, legal: Action[]): string {
     const name = UNIT[s.offers.units[index]].name;
     const choices = p.units.map((u, i) => {
       const a = legal.find((x) => x.type === 'recruit' && x.index === index && x.disband === i);
-      return `<div class="recruitcard${a ? ' ok' : ' off'}">${unitFace(u.id, { cls: 'card', unit: u, owner: { hero: p.hero, color }, terms: true })}${a ? `<button class="primary" data-act="${legal.indexOf(a)}">Disband ${esc(UNIT[u.id].name)}${fixedOf(a) ? LOCK : ''}</button>` : `<span class="sitewhy">${u.bonded ? 'Bound by Bonds of Loyalty' : 'Cannot be disbanded'}</span>`}</div>`;
+      return `<div class="recruitcard${a ? ' ok' : ' off'}">${unitFace(u.id, { cls: 'card', unit: u, owner: { hero: p.hero, color }, terms: true })}${a ? `<button class="primary" data-act="${legal.indexOf(a)}">${buttonIcon('unit')}Disband ${esc(UNIT[u.id].name)}${fixedOf(a) ? LOCK : ''}</button>` : `<span class="sitewhy">${u.bonded ? 'Bound by Bonds of Loyalty' : 'Cannot be disbanded'}</span>`}</div>`;
     }).join('');
     return `<div class="pileview recruitview" data-recruitview><div class="pilehead"><b>Disband which Unit to make room for ${esc(name)}?</b><button data-recruitback>\u25c2 Back</button><button data-recruit-close title="Close (Esc)">\u2715</button></div><div class="pilebody"><p class="pilenote">${kw('Every command token holds a Unit. The one you disband leaves for good.')}</p><div class="pilecards">${choices}</div></div></div>`;
   }
@@ -1933,9 +1992,9 @@ function recruitView(s: GameState, p: Player, legal: Action[]): string {
     const disband = acts.some((a) => a.type === 'recruit' && a.disband !== undefined);
     const why = acts.length ? '' : p.rested || p.actionDone ? 'Your action this turn is taken' : influenceAt(p, h) === null ? `The locals refuse (Reputation ${p.reputation})` : twice ? 'The same Unit is offered twice: recruit the first' : cost > inf ? `Needs ${cost} Influence (you have ${Math.max(0, inf)})` : 'No free command token';
     const buttons = [
-      plain ? `<button class="primary" data-act="${legal.indexOf(plain)}">Recruit for ${cost} Influence${fixedOf(plain) ? LOCK : ''}</button>` : '',
-      disband ? `<button class="primary" data-recruitpick="${index}">Recruit for ${cost}, disbanding one of yours</button>` : '',
-      bonds ? `<button data-act="${legal.indexOf(bonds)}">Recruit under Bonds of Loyalty (${Math.max(0, cost - 5)})${fixedOf(bonds) ? LOCK : ''}</button>` : '',
+      plain ? `<button class="primary" data-act="${legal.indexOf(plain)}">${buttonIcon('unit')}Recruit for ${cost} Influence${fixedOf(plain) ? LOCK : ''}</button>` : '',
+      disband ? `<button class="primary" data-recruitpick="${index}">${buttonIcon('unit')}Recruit for ${cost}, disbanding one of yours</button>` : '',
+      bonds ? `<button data-act="${legal.indexOf(bonds)}">${buttonIcon('unit')}Recruit under Bonds of Loyalty (${Math.max(0, cost - 5)})${fixedOf(bonds) ? LOCK : ''}</button>` : '',
     ].join('');
     return `<div class="recruitcard${acts.length ? ' ok' : ' off'}">${unitFace(id, { cls: 'card', terms: true, attrs: tip(unitFace(id, { cls: 'big', terms: true }) + unitNotes(id)) })}${buttons || `<span class="sitewhy">${esc(why)}</span>`}</div>`;
   }).join('');
@@ -1960,7 +2019,18 @@ function combatBox(s: GameState, legal: Action[] = []): string {
     const settle = settling.includes(i) ? `<tr class="defendrow" data-key="defend-${i}"><td colspan="5">${defendCell(s, p, c, i, legal)}</td></tr>` : '';
     return `<tr class="${e.defeated ? 'gone' : ''}" data-key="cmb-${c.enemies.indexOf(e)}" data-state="${state}" ${tip(enemyCard(e.enemyId, live))}><td>${tokenPic(e.enemyId, 34)} <b>${esc(def.name)}</b>${e.summonedId ? `<br><span class="dim">calls ${esc(ENEMY[e.summonedId].name)}</span>` : ''}${state ? `<br><span class="state">${state}</span>` : ''}</td><td>${attack ? `${ELEMENT[attack.element]}${attack.value}` : '—'}</td><td>${live.armor}</td><td>${artSet() ? traitRow({ abilities, resists: live.resists }, 16) || '—' : [...abilities, ...live.resists.map((r) => `resists ${r}`)].map((a) => kw(a)).join(', ') || '—'}</td><td>${def.fame}</td></tr>` + settle;
   }).join('');
-  const pool = (name: string, term: string, rec: Record<string, number>) => { const t = Object.entries(rec).filter(([, n]) => n).map(([el, n]) => `${n}${el === 'physical' ? '' : ' ' + el}`).join(' + '); return t ? chip(term === 'block' ? 'block' : term === 'attack' ? 'attack' : term, `${name} ${t}`, term, 'pool', watch(`pool-${term}`, Object.values(rec).reduce((a, b) => a + b, 0), 'pop')) : ''; };
+  // The hero's points for the fight. Each element has its own icon (Sam, 2026-12-06): the fist stands for a physical
+  // Attack only; Fire, Ice and Cold Fire show their own, beside the bow of a Ranged Attack, the catapult of a Siege
+  // Attack or the shield of a Block.
+  const pool = (name: string, term: 'ranged' | 'siege' | 'attack' | 'block', rec: Record<string, number>) => {
+    const parts = Object.entries(rec).filter(([, n]) => n).map(([el, n]) => {
+      const kind = term === 'attack' ? (el === 'physical' ? attackIcon('physical', 14) : '') : iconSvg(term, 13);
+      const element = el === 'physical' ? '' : attackIcon(el, 14);
+      const words = term === 'attack' || term === 'block' ? `${ELEMENT[el as keyof typeof ELEMENT]}${name} ${n}` : `${name} ${ELEMENT[el as keyof typeof ELEMENT]}${n}`;
+      return `<span class="poolpart" data-element="${el}">${kind}${element}${words}</span>`;
+    });
+    return parts.length ? `<span class="chip pool" data-kw="${term}"${watch(`pool-${term}`, Object.values(rec).reduce((a, b) => a + b, 0), 'pop')}>${parts.join('<i class="plus">+</i>')}</span>` : '';
+  };
   const phases = PHASES.map(([k, name]) => `<span class="phase${c.phase === k ? ' on' : ''}"${c.phase === k ? ` data-key="phase-${k}"` : ''}>${name}</span>`).join('<i>›</i>');
   return `<div class="box combat" data-key="combat-box"><h2>Combat${c.nightRules ? ' · night rules' : ''}</h2><div class="phases">${phases}</div><table><tr><th>Enemy</th><th data-kw="attack">Attack</th><th data-kw="armor">Armor</th><th>Traits</th><th data-kw="fame">Fame</th></tr>${rows}</table>
     <div class="bar" style="margin-top:6px">${pool('Ranged', 'ranged', c.points.ranged)}${pool('Siege', 'siege', c.points.siege)}${pool('Attack', 'attack', c.points.melee)}${pool('Block', 'block', c.points.block)}${c.damage ? chip('wound', `Damage to assign ${c.damage.remaining}`, 'wound', 'bad') : ''}</div>${damageWarning(p, c)}</div>`;
@@ -1997,7 +2067,7 @@ function combatScreen(s: GameState, legal: Action[], turnbox: string): string {
   if (combatHidden && combatHidden === fightId(s)) return `<button class="combatshowbar" data-combatshow title="Bring the combat screen back: nothing in the fight has changed">${iconSvg('swords', 18)} Combat: show</button>`;
   const phases = PHASES.map(([k, name]) => `<span class="phase${c.phase === k ? ' on' : ''}">${name}</span>`).join('<i>›</i>');
   return `<div class="combatscreen" data-key="combat-screen" role="dialog" aria-label="Combat">
-    <div class="cshead"><h2>${iconSvg('swords', 22)} Combat${c.nightRules ? ' · night rules' : ''}</h2><div class="phases">${phases}</div><button class="cshide" data-combathide title="Hide the combat screen to see the map; it comes back from the Combat: show button, with nothing changed">Hide ▾</button></div>
+    <div class="cshead"><h2>${iconSvg('swords', 22)} Combat${c.nightRules ? ' · night rules' : ''}</h2><div class="phases">${phases}</div><button class="cshide" data-combathide title="Hide the combat screen to see the map; it comes back from the Combat: show button, with nothing changed">${buttonIcon('hide')}Hide ▾</button></div>
     <div class="csbody"><div class="csenemies">${c.enemies.map((e) => combatEnemy(c, e)).join('')}</div>
       <div class="cscontrols">${combatBox(s, legal)}${turnbox}</div></div>
   </div>`;
@@ -2015,6 +2085,42 @@ function describeFor(a: Action, s: GameState): string {
 // ---------------------------------------------------------------- rendering
 
 /** Rebuild the screen. Afterwards an AI hero, if it is its turn, acts once `aiDelay` has passed (null: the caller arranges that). */
+/**
+ * G119: a redraw puts the whole screen in anew, so every scrolled part would jump back to its start: a hand wider
+ * than the screen lost its place when a card's menu opened. What was scrolled is noted before the redraw, by where it
+ * stands in the page, and put back after it. A part that has become shorter stops at its new end by itself.
+ */
+const SCROLLERS = 'div, aside, section, nav, ul, ol';
+function scrollKey(el: HTMLElement): string {
+  const path: string[] = [];
+  for (let e: HTMLElement | null = el; e && e !== app(); e = e.parentElement) path.push(e.classList[0] ?? e.tagName);
+  return path.join('<');
+}
+function keptScroll(): Map<string, [number, number]> {
+  const kept = new Map<string, [number, number]>();
+  for (const el of app().querySelectorAll<HTMLElement>(SCROLLERS)) if (el.scrollLeft || el.scrollTop) kept.set(scrollKey(el), [el.scrollLeft, el.scrollTop]);
+  return kept;
+}
+function restoreScroll(kept: Map<string, [number, number]>): void {
+  if (kept.size) for (const el of app().querySelectorAll<HTMLElement>(SCROLLERS)) {
+    const at = kept.get(scrollKey(el));
+    if (at) { el.scrollLeft = at[0]; el.scrollTop = at[1]; }
+  }
+  // A card with a menu open on it (how to pay, what to play it sideways for) is brought wholly into the hand's view,
+  // by as little as it takes.
+  const hand = app().querySelector<HTMLElement>('.tray .hand');
+  const open = hand?.querySelector<HTMLElement>('.card.menu');
+  if (!hand || !open) return;
+  const view = hand.getBoundingClientRect();
+  if (!view.width) return;
+  const scale = hand.offsetWidth ? view.width / hand.offsetWidth : 1;
+  let left = open.getBoundingClientRect().left, right = open.getBoundingClientRect().right;
+  for (const m of open.querySelectorAll<HTMLElement>('.sidemenu')) { const r = m.getBoundingClientRect(); if (r.width) { left = Math.min(left, r.left); right = Math.max(right, r.right); } }
+  const room = 8;
+  if (right > view.right - room) hand.scrollLeft += (right - view.right + room) / (scale || 1);
+  else if (left < view.left + room) hand.scrollLeft -= (view.left + room - left) / (scale || 1);
+}
+
 function render(aiDelay: number | null = 350): void {
   if (aiTimer) clearTimeout(aiTimer);
   if (!document.getElementById('artdefs')) {
@@ -2025,6 +2131,7 @@ function render(aiDelay: number | null = 350): void {
   }
   installTips();
   resetTips();
+  resetTiles();
   applyTheme();
   applyTextScale();
   draw();
@@ -2170,6 +2277,7 @@ function draw(): void {
   if (!replay) keepGame();
   // A replay shows the turn as it was; otherwise the screen shows the game as it stands.
   const s = replay ? (replay.k === 0 ? replay.rec.start : replay.rec.steps[replay.k - 1].state) : game.state;
+  setIconState(s);
   if (!replay && s.phase === 'gameOver') return renderGameOver(s);
   const pid = replay ? replay.rec.pid : currentPlayerId(s)!;
   const p = s.players[pid];
@@ -2196,6 +2304,9 @@ function draw(): void {
     tabNeed = need;
     if (human && handTab !== 'hand') { handTab = 'hand'; tabHero = null; tabOpen = null; }
   }
+  // A tutorial step that works in the Units or Skills tab opens it as the step begins (G118).
+  if (tutorial && step?.tab && tutTab !== tutorial.i) { tutTab = tutorial.i; handTab = step.tab; tabHero = null; tabOpen = null; }
+  if (!tutorial) tutTab = -1;
   handOf = shown?.id ?? null;
   ready = human && !replay && mine ? readySkills(s, p, legal) : [];
   const readyOn = ready.length > 0 && readyQuiet !== readyKey(s, p);
@@ -2297,8 +2408,15 @@ function draw(): void {
   const atSite = human && !replay && !tutorial && !!siteOptions(s, p, legal);
   if (!atSite) { siteOpen = null; recruiting = null; }
   const siteKinds = (a: Action) => atSite && (a.type === 'recruit' || a.type === 'buyHealing' || (a.type === 'buy' && !a.learn) || a.type === 'plunder' || a.type === 'burnMonastery');
-  const others = legal.filter((a) => !['playCard', 'rest', 'move', 'explore'].includes(a.type) && !siteKinds(a))
+  // G118 (Sam, 2026-12-06): Unit abilities and Skills are used from the Units and Skills tabs, where each usable one
+  // is marked and opens its choices; the turn panel does not list them a second time. It keeps the steps that live
+  // nowhere else, and one line pointing at the tabs when something there can be used.
+  const tabUses: Action[] = human && !replay ? legal.filter((a) => a.type === 'useUnit' || a.type === 'useSkill') : [];
+  const others = legal.filter((a) => !['playCard', 'rest', 'move', 'explore'].includes(a.type) && !siteKinds(a) && !tabUses.includes(a))
     .filter((a) => !(blockRows && (a.type === 'block' || (a.type === 'endPhase' && unsettled > 0))));
+  const tabLink = (kind: 'units' | 'skills') => `<button class="tablink" data-handtab="${kind}">${buttonIcon(kind === 'units' ? 'unit' : 'special')}${kind === 'units' ? 'Units' : 'Skills'}</button>`;
+  const tabKinds = [tabUses.some((a) => a.type === 'useUnit') ? tabLink('units') : '', tabUses.some((a) => a.type === 'useSkill') ? tabLink('skills') : ''].filter(Boolean);
+  const tabHint = tabKinds.length ? `<small class="tabhint dim" data-tabhint>Use ${tabKinds.join(' and ')} from ${tabKinds.length > 1 ? 'their tabs' : 'the tab'} below.</small>` : '';
   const rests = human ? legal.filter((a) => a.type === 'rest') : [];
   // A long list of choices is offered a decision at a time; a list of combinations as things to tick.
   const leaf = (a: Action): Leaf => ({ a, index: legal.indexOf(a), text: describeFor(a, s), path: decisionPath(a, s), fixed: fixedOf(a) });
@@ -2313,7 +2431,7 @@ function draw(): void {
     if (!rests.length) return '';
     if (picks?.scope === 'rest') return tree(rests, 'rest', '', true);
     pickTargets.push({ scope: 'rest', path: ['Rest'] });
-    return `<button class="branch" data-pick="${pickTargets.length - 1}" data-kw="rest" title="${rests.length} card${rests.length === 1 ? '' : 's'} to choose from">Rest${rests.every(fixedOf) ? LOCK : ''} <span class="more">▸</span></button>`;
+    return `<button class="branch" data-pick="${pickTargets.length - 1}" data-kw="rest" title="${rests.length} card${rests.length === 1 ? '' : 's'} to choose from">${buttonIcon('rest')}Rest${rests.every(fixedOf) ? LOCK : ''} <span class="more">▸</span></button>`;
   };
   const combos = FAMILIES.map((family) => ({ family, acts: others.filter((a) => a.type === family) })).filter((c) => c.acts.length > 3);
   const plain = others.filter((a) => !combos.some((c) => c.family === a.type));
@@ -2390,10 +2508,18 @@ function draw(): void {
       return lit ? `<span class="usedot ready" title="${esc(ready.map((r) => r.name).join(', '))} can help right now" aria-label="a Skill can help now"></span>`
         : usable ? `<span class="usedot" title="Something here can be used now" aria-label="can be used now"></span>` : '';
     };
-    const tabBtn = (kind: typeof handTab, label: string, n?: number) => `<button role="tab" class="htab${handTab === kind ? ' on' : ''}" aria-selected="${handTab === kind}" data-handtab="${kind}"${away && kind !== 'hand' ? ` data-hero="${tabWho!.id}"` : ''}>${label}${n === undefined ? '' : ` <b>${n}</b>`}${kind === 'hand' ? '' : badge(kind)}</button>`;
+    // The Units tab carries the hero's command tokens as the Heroes panel shows them (G126): the marks, one lit for
+    // each Unit, and "used/available", with the same help.
+    const cmd = tabWho ? commandMarks(tabWho) : null;
+    const tabCount = (kind: typeof handTab, n?: number): string => (kind === 'units' && cmd
+      ? ` <span class="tabcmd" data-kw="command" data-tabcmd aria-label="${cmd.used} of ${cmd.tokens} command token${cmd.tokens === 1 ? '' : 's'} used"><span class="cmdmarks">${cmd.marks}</span><b>${cmd.used}/${cmd.tokens}</b></span>`
+      : n === undefined ? '' : ` <b>${n}</b>`);
+    const tabBtn = (kind: typeof handTab, label: string, n?: number) => `<button role="tab" class="htab${handTab === kind ? ' on' : ''}" aria-selected="${handTab === kind}" data-handtab="${kind}"${away && kind !== 'hand' ? ` data-hero="${tabWho!.id}"` : ''}>${label}${tabCount(kind, n)}${kind === 'hand' ? '' : badge(kind)}</button>`;
+    const cmdNote = handTab === 'units' && cmd
+      ? `<span class="cmdnote dim" data-kw="command" data-cmdnote>${cmd.used} of ${cmd.tokens} command token${cmd.tokens === 1 ? '' : 's'} used${cmd.used > cmd.tokens ? `, ${cmd.used - cmd.tokens} over` : cmd.free ? `, ${cmd.free} free for a new Unit` : ': a new Unit takes the place of one of these'}</span>` : '';
     const tabs = tabWho ? `<div class="handtabs" role="tablist">${away
-      ? `<span class="tabwho" style="--hero:${heroColor(tabWho.hero, tabWho.id)}">${heroPortrait(tabWho.hero, heroColor(tabWho.hero, tabWho.id), 20)}<b>${esc(tabWho.name)}'s ${handTab === 'skills' ? 'Skills' : 'Units'}</b><small class="dim">to look at</small></span>${tabBtn('skills', 'Skills', tabWho.skills.length)}${tabBtn('units', 'Units', tabWho.units.length)}${shown ? '<button class="htab home" data-tabhome>◂ My hand</button>' : ''}`
-      : `${shown ? tabBtn('hand', 'Hand', shown.hand.length) : ''}${tabBtn('skills', 'Skills', tabWho.skills.length)}${tabBtn('units', 'Units', tabWho.units.length)}`}</div>` : '';
+      ? `<span class="tabwho" style="--hero:${heroColor(tabWho.hero, tabWho.id)}">${heroPortrait(tabWho.hero, heroColor(tabWho.hero, tabWho.id), 20)}<b>${esc(tabWho.name)}'s ${handTab === 'skills' ? 'Skills' : 'Units'}</b><small class="dim">to look at</small></span>${tabBtn('skills', 'Skills', tabWho.skills.length)}${tabBtn('units', 'Units', tabWho.units.length)}${cmdNote}${shown ? '<button class="htab home" data-tabhome>◂ My hand</button>' : ''}`
+      : `${shown ? tabBtn('hand', 'Hand', shown.hand.length) : ''}${tabBtn('skills', 'Skills', tabWho.skills.length)}${tabBtn('units', 'Units', tabWho.units.length)}${cmdNote}`}</div>` : '';
     const body = handTab !== 'hand' && tabWho
       ? tabView(s, tabWho, !away && human, legal, tree)
       : `${selected.length ? `<div class="choices">${tree(selected, `card-${selectedCard}`, `<b>${esc(CARDS[p.hand[selectedCard!]].name)}</b>`)}<button class="closex" data-closechoices title="Close without playing the card">✕</button></div>` : ''}
@@ -2405,15 +2531,17 @@ function draw(): void {
 
   // The turn panel. During a fight it stands in the combat screen, over the map (G101).
   const turnbox = `<div class="box turnbox"><h2>${prompt}</h2>
-        ${readyOn ? `<div class="readyskills" aria-label="Skills that can help now">${ready.map((r) => `<button class="skillready" data-readyskill="${esc(r.id)}" title="Use ${esc(r.name)} now">${extraOf(`skill-${r.id}`) ? pictureSvg(extraOf(`skill-${r.id}`)!, 22, 22, 'skillready-pic') : ''}<span><b>${esc(r.name)}</b>: ${kw(esc(r.effect))}</span><span class="now">Use now</span></button>`).join('')}<button class="readyquiet" data-readyquiet title="Hide these until the next phase or turn">Not now</button></div>` : ''}
+        ${readyOn ? `<div class="readyskills" aria-label="Skills that can help now">${ready.map((r) => `<button class="skillready" data-readyskill="${esc(r.id)}" title="Use ${esc(r.name)} now">${extraOf(`skill-${r.id}`) ? pictureSvg(extraOf(`skill-${r.id}`)!, 22, 22, 'skillready-pic') : buttonIcon('special')}<span><b>${esc(r.name)}</b>: ${kw(esc(r.effect))}</span><span class="now">Use now</span></button>`).join('')}<button class="readyquiet" data-readyquiet title="Hide these until the next phase or turn">${buttonIcon('cancel')}Not now</button></div>` : ''}
         ${!replay && s.phase === 'tactics' && s.players.length > 1 ? `<div class="order" ${tip(`<b class="ttitle">Who chooses a tactic first</b>${line(kw('In the first Round the order is drawn by lot when the game is set up. In every later Round the hero with the least Fame chooses first; on a tie, whoever played later in the Round before.'))}${line(kw('The tactic chosen then sets the order of turns: lowest number first.'), 'dim')}`)}>${s.round === 1 ? 'Order drawn by lot' : 'Least Fame chooses first'}: ${[...s.players.filter((x) => x.tactic !== null && !s.tacticsQueue.includes(x.id)).map((x) => `<s>${esc(x.name)}</s>`), ...s.tacticsQueue.map((id, i) => (i === 0 ? `<b>${esc(s.players[id].name)}</b>` : esc(s.players[id].name)))].join(' → ')}</div>` : ''}
         ${combos.map((c) => setView(c.family, c.acts.map(leaf), ticks?.family === c.family ? ticks.chosen : [], s)).join('')}
-        ${choosing ? `<div class="rewardnote"><span>${popHidden ? 'The choice is put away. Bring it back to choose; the turn cannot go on until you do.' : 'Make your choice in the window over the game.'}</span>${popHidden ? `<button class="primary" data-rewardshow>${iconSvg('level', 16)} Choose ${esc(choiceName)}</button>` : ''}</div>` : tacticCards.length ? `<div class="tacticshead">${deckMark(`tactic-${s.time}`)}${s.time === 'day' ? 'Day' : 'Night'} tactics: the lowest number plays first</div><div class="tactics">${tacticCards.join('')}</div>${plain.length > tacticCards.length ? `<div class="actions">${tree(plain.filter((a) => a.type !== 'chooseTactic'), 'side')}</div>` : ''}` : plain.length ? `<div class="actions">${prepActs.length ? `<button class="branch" data-prepview title="Every card in your draw pile, to take one">Preparation: take a card from your draw pile${prepActs.every(fixedOf) ? LOCK : ''} <span class="more">▸</span></button>` : ''}${plain.length > prepActs.length ? tree(plain.filter((a) => a.type !== 'prepare'), 'side') : ''}</div>` : ''}
+        ${choosing ? `<div class="rewardnote"><span>${popHidden ? 'The choice is put away. Bring it back to choose; the turn cannot go on until you do.' : 'Make your choice in the window over the game.'}</span>${popHidden ? `<button class="primary" data-rewardshow>${iconSvg('level', 16)} Choose ${esc(choiceName)}</button>` : ''}</div>` : tacticCards.length ? `<div class="tacticshead">${deckMark(`tactic-${s.time}`)}${s.time === 'day' ? 'Day' : 'Night'} tactics: the lowest number plays first</div><div class="tactics">${tacticCards.join('')}</div>${plain.length > tacticCards.length ? `<div class="actions">${tree(plain.filter((a) => a.type !== 'chooseTactic'), 'side')}</div>` : ''}` : plain.length ? `<div class="actions">${prepActs.length ? `<button class="branch" data-prepview title="Every card in your draw pile, to take one">${buttonIcon('drawpile')}Preparation: take a card from your draw pile${prepActs.every(fixedOf) ? LOCK : ''} <span class="more">▸</span></button>` : ''}${plain.length > prepActs.length ? tree(plain.filter((a) => a.type !== 'prepare'), 'side') : ''}</div>` : ''}
         ${atSite ? siteBox(s, p, legal, tree) : ''}
         ${rests.length ? `<div class="actions rest">${restRow()}</div>` : ''}
-        ${human && !tutorial ? `<div class="bar" style="margin-top:8px"><button id="undo" ${game.canUndo() ? '' : 'disabled'}>Undo</button><small class="dim">Click a card's upper half for its basic effect, its lower half for its strong one, or its Sideways tab for 1 point. Click a glowing space to move; the dashed ones are further off and are walked to step by step. Click a bright dashed outline at the edge of the land to explore. Point at anything to see what it is. ${LOCK} marks what cannot be undone.</small></div>` : ''}
+        ${tabHint}
+        ${human && !tutorial ? `<div class="bar" style="margin-top:8px"><button id="undo" ${game.canUndo() ? '' : 'disabled'}>${buttonIcon('undo')}Undo</button><small class="dim">Click a card's upper half for its basic effect, its lower half for its strong one, or its Sideways tab for 1 point. Click a glowing space to move; the dashed ones are further off and are walked to step by step. Click a bright dashed outline at the edge of the land to explore. Point at anything to see what it is. ${LOCK} marks what cannot be undone.</small></div>` : ''}
         ${replay ? '<small class="dim">The turn plays back step by step. The game itself has not changed.</small>' : ''}
       </div>`;
+  const scrolledTo = keptScroll();
   app().innerHTML = `<div class="layout${replay ? ' replaying' : ''}">
     <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${extraOf(`time-${s.time}`) ? `<span class="chip ${s.time} painted" data-kw="${s.time}">${pictureSvg(extraOf(`time-${s.time}`)!, 20)}${s.time === 'day' ? 'Day' : 'Night'}</span>` : chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}${chip('map', `${s.tileStack.length} tiles left`, 'explore', '', watch('tiles', s.tileStack.length))}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn"><span class="turnpic" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, heroColor(p.hero, p.id), 26)}</span> ${prompt}</span><button class="scorebtn" data-guide-open title="How to win: the score so far, what every point comes from, and what wins games">${scoreMark()}Score</button><button class="encbtn" data-enc-open="" title="Encyclopedia: every monster, site, Unit, card and Skill, to search and read (E)">${bookMark()} Encyclopedia</button>${visualsMenu()}${textMenu()}${animButton()}<button id="reload" title="Reload the page, for instance to get a newer version. The game carries on from where it is.">⟳ Reload</button>${online || tutorial ? '' : saveButton()}${online ? '' : `<button id="menu" title="${tutorial ? 'Leave the tutorial for the first screen.' : 'Back to the first screen. This game is kept, and can be continued from there.'}">Menu</button>`}</div>
     <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}${roundBand(s)}${s.combat ? combatScreen(s, human && !replay ? legal : [], turnbox) : ''}${replay || s.phase !== 'turns' ? '' : inPlay(p)}<div class="mapctl"><button data-turn="-1" title="Turn the map left by one side (double-click: back to the usual view)" aria-label="Turn the map left">⟲</button><button data-turn="1" title="Turn the map right by one side (double-click: back to the usual view)" aria-label="Turn the map right">⟳</button>${mapTurn ? `<button data-turn="0" class="turnback" title="Turn the map back to the usual view">${mapTurn <= 3 ? mapTurn * 60 : (mapTurn - 6) * 60}° ✕</button>` : ''}<button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, legal)}${step ? coach() : ''}${atSite && recruiting ? recruitView(s, p, legal) : ''}${!replay && pileHero !== null && s.players[pileHero] && pileHero !== shown?.id ? pileView(s.players[pileHero], false) : shown && !replay ? pileView(shown) : (pileOpen = null, '')}${preparing && prepActs.length ? prepView(p, prepActs, legal) : ''}</div>
@@ -2579,6 +2707,9 @@ function draw(): void {
     const at = splitAt(card);
     if (at !== null) card.style.setProperty('--split', `${at}px`);
   });
+  wireSkillTiles(app());
+  // G119: every scrolled part goes back to where it was before this redraw.
+  restoreScroll(scrolledTo);
   app().querySelectorAll<HTMLElement>('[data-pick]').forEach((el) => (el.onclick = () => {
     const to = pickTargets[Number(el.dataset.pick)];
     picks = to && to.path.length ? to : null;
@@ -2948,14 +3079,55 @@ function replayControl(what: string): void {
   if (!replay.paused) replayTimer = setTimeout(replayStep, what === 'again' ? 600 : 300);
 }
 
+/** A site's small mark: the painted one, or the drawn landmark where the set has none. */
+const siteMark = (site: string, size: number): string =>
+  placeIcon(site, size) || `<svg class="art picon" width="${size}" height="${size}" viewBox="-19 -21 38 38"><use href="#s-${site}" x="-24" y="-24" width="48" height="48" style="--c:#bbb"/></svg>`;
+
+/** The mark of a score column (G121). */
+export function scoreIcon(key: ScoreKey, size = 20): string {
+  switch (key) {
+    case 'fame': return iconSvg('fame', size);
+    case 'knowledge': return extraOf('icon-book') ? pictureSvg(extraOf('icon-book')!, size, size, 'picon') : iconSvg('deck', size);
+    case 'loot': return crystalSvg('gold', size);
+    case 'leader': return iconSvg('unit', size);
+    case 'conqueror': return siteMark('keep', size);
+    case 'adventurer': return siteMark('dungeon', size);
+    case 'beating': return iconSvg('wound', size);
+    case 'cities': return siteMark('city', size);
+    case 'titles': return extraOf('icon-rank') ? pictureSvg(extraOf('icon-rank')!, size, size, 'picon') : iconSvg('reputation', size);
+    default: return iconSvg('level', size);
+  }
+}
+
+/**
+ * The end of the game (G121): the winner in the hero frame beside the title, and the score, every column with its mark.
+ * Pointing at a heading says what the column counts; pointing at a number lists what that hero's number is made of.
+ * The box is sized to the window (`fitVictory`), so the page never needs a scroll bar.
+ */
 function renderGameOver(s: GameState): void {
   const scores = scoreGame(s).sort((a, b) => b.total - a.total);
-  const rows = scores.map((x) => { const p = s.players[x.playerId]; return `<tr><td>${heroPortrait(p.hero, heroColor(p.hero, p.id), 30)} ${esc(p.name)}</td><td>${x.fame}</td><td>${x.knowledge}</td><td>${x.loot}</td><td>${x.leader}</td><td>${x.conqueror}</td><td>${x.adventurer}</td><td>${x.beating}</td><td>${x.cities}</td><td>${x.titles}</td><td><b>${x.total}</b></td></tr>`; }).join('');
+  const lines = scoreLines(s);
+  const cols: { key: ScoreKey; name: string }[] = [...SCORE_PARTS.map((c) => ({ key: c.key as ScoreKey, name: c.name })), { key: 'total', name: 'Total' }];
+  const best = (key: ScoreKey): number => (key === 'beating' ? Math.min : Math.max)(...scores.map((x) => x[key]));
+  const head = cols.map((c) => `<th scope="col" data-col="${c.key}" ${tip(columnHelp(c.key, c.name, scoreIcon(c.key, 18)))}><span class="sico">${scoreIcon(c.key, 22)}</span><span class="sname">${c.name}</span></th>`).join('');
+  const rows = scores.map((x, i) => {
+    const p = s.players[x.playerId];
+    const cells = cols.map((c) => {
+      const v = x[c.key];
+      const titled = TITLES.some((t) => t.key === c.key) && scores.length > 1 && v === best(c.key) && (c.key === 'beating' ? v < 0 : v > 0);
+      return `<td data-col="${c.key}" class="${c.key === 'total' ? 'total' : ''}${titled ? (c.key === 'beating' ? ' worst' : ' lead') : ''}${v < 0 ? ' neg' : ''}" ${tip(cellHelp(c.key, c.name, scoreIcon(c.key, 18), p.name, v, lines[p.id][c.key]))}>${v < 0 ? `−${-v}` : v}</td>`;
+    }).join('');
+    return `<tr data-score-row="${p.id}"${i === 0 ? ' class="won"' : ''}><th scope="row"><span class="swho">${heroPortrait(p.hero, heroColor(p.hero, p.id), 30)}<span class="sname">${esc(p.name)}</span></span></th>${cells}</tr>`;
+  }).join('');
   const winner = s.players[scores[0].playerId];
+  const ahead = scores.length > 1 ? scores[0].total - scores[1].total : 0;
+  const sub = `${scores[0].total} points${ahead > 0 ? `, ${ahead} ahead of ${esc(s.players[scores[1].playerId].name)}` : ''}`;
   // Seen from a screen whose own heroes all lost, the end shows the defeat backdrop instead of the victory one (Sam, 2026-12-04).
   const mine = s.players.filter((p) => control(p.id) === 'local');
   const lost = mine.length > 0 && !mine.some((p) => p.id === winner.id);
-  app().innerHTML = `<div class="setup wide victory${lost ? ' defeat' : ''}">${heroStanding(winner.hero, heroColor(winner.hero, winner.id), 150)}<h1>${esc(winner.name)} wins</h1><table><tr><th>Hero</th><th>Fame</th><th>Knowledge</th><th>Loot</th><th>Leader</th><th>Conqueror</th><th>Adventurer</th><th>Beating</th><th>${placeIcon("city", 16)}Cities</th><th>Titles</th><th>Total</th></tr>${rows}</table><p><button class="primary" id="again">New game</button> <button class="scorebtn" data-guide-open title="What every column counts">${scoreMark()}What the score counts</button></p></div>`;
+  // The winner stands in the regular hero frame until the victory frame (G122) is painted.
+  app().innerHTML = `<div class="setup wide victory${lost ? ' defeat' : ''}" data-victory><span class="standing vport">${heroPortrait(winner.hero, heroColor(winner.hero, winner.id), 104)}</span><h1>${esc(winner.name)} wins</h1><p class="vsub">${sub}</p><table class="scoretable"><thead><tr><th class="shero">Hero</th>${head}</tr></thead><tbody>${rows}</tbody></table><p class="vbtns"><button class="primary" id="again">New game</button> <button class="scorebtn" data-guide-open>${scoreMark()}What the score counts</button></p></div>`;
+  fitVictory();
   if (!online) forget(SAVE);
   // Victory or Defeat first, for this screen's own heroes (Sam, 2026-12-06): on a Defeat, the best placed of them.
   const shown = lost ? s.players[scores.find((x) => control(x.playerId) === 'local')!.playerId] : winner;

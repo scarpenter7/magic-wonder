@@ -127,7 +127,7 @@ describe('the cards in hand', () => {
       s.source.forEach((d, i) => { d.color = (['blue', 'gold', 'red'] as const)[i % 3]; });
     });
     const buttons = () => [...document.querySelectorAll('.choices button:not(.back):not(.closex)')].map((b) => b.textContent!.replace('▸', '').trim());
-    const crumbs = () => [...document.querySelectorAll('.choices .crumbs span')].map((x) => x.textContent);
+    const crumbs = () => [...document.querySelectorAll('.choices .crumbs > span')].map((x) => x.textContent);
     // Two dice, two buttons, each saying which die it is.
     click(card('stamina').querySelector('.zone.strong'));
     expect([...card('stamina').querySelectorAll('.paymenu button')].map((b) => b.textContent)).toEqual(['Blue die from the Source', 'Gold die (as blue, by day)']);

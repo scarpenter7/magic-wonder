@@ -14,6 +14,8 @@ export interface TutorialStep {
   spot?: string;
   /** A button to light up, found by the words on it. */
   button?: string;
+  /** The tab of the hand panel this step works in: it is opened as the step begins (G118). */
+  tab?: 'units' | 'skills';
   /** The card in hand this step is about. */
   card?: string;
   /** The one action this step asks for. A step without it is read and passed with Next. */
@@ -139,8 +141,8 @@ export const TUTORIAL: TutorialStep[] = [
     text: 'Now you strike. Your Attack must reach the enemy\'s Armor, which is 3. Click the upper half of Rage: in this phase its basic effect is Attack 2.',
   },
   {
-    title: 'Units fight too', button: 'Peasants: Attack 2', want: (a) => a.type === 'useUnit' && a.ops.some((o) => o.op === 'attack'),
-    text: 'One more point is needed. Your Peasants can add Attack 2. (Any card can also be played sideways, ignoring its text, for 1 point.) Click "Peasants: Attack 2".',
+    title: 'Units fight too', tab: 'units', spot: '.tabcards.units .unitslot.usable', want: (a) => a.type === 'useUnit' && a.ops.some((o) => o.op === 'attack'),
+    text: 'One more point is needed. Your Peasants can add Attack 2. (Any card can also be played sideways, ignoring its text, for 1 point.) Units are used from the Units tab beside your hand, which is open now: click the Peasants.',
   },
   {
     title: 'Strike', button: 'Attack Prowlers', want: (a) => a.type === 'attack',

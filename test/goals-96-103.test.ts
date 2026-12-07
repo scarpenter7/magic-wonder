@@ -68,7 +68,11 @@ describe('G101: combat opens as a large screen over the map', () => {
     expect(enemy.querySelector('.traitlist .traititem small')!.textContent!.length).toBeGreaterThan(20);
     expect(screen.querySelector('.cshead .phase.on')!.textContent).toBe('Block');
     // Every control of the fight is on the screen; the side column only says the fight is on.
-    expect(screen.querySelector('.turnbox [data-act]')).not.toBeNull();
+    // (G118: the Peasants' Block is not listed there a second time; one line points at the Units tab, and opens it.)
+    expect(screen.querySelector('.turnbox')).not.toBeNull();
+    expect(screen.querySelector('.turnbox [data-act]')).toBeNull();
+    expect(screen.querySelector('.turnbox .tabhint')!.textContent).toBe('Use Units from the tab below.');
+    expect(screen.querySelector('.turnbox .tabhint [data-handtab="units"]')).not.toBeNull();
     expect(screen.querySelector('#undo')).not.toBeNull();
     expect(document.querySelector('.sidefoot [data-act], .sidefoot .combat, .sidefoot .turnbox')).toBeNull();
     expect(document.querySelector('.sidefoot .combataside')!.textContent).toContain('Combat is on');

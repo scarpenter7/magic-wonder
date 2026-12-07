@@ -243,13 +243,20 @@ const versioned = (pics: Record<string, string>, site: string, q: number, r: num
   return all.length > 1 ? pics[all[pick(q, r, all.length, 3)]] : pics[site];
 };
 
+/** How large a city's picture is drawn on the map, against its painted size (G120). */
+export const CITY_SCALE = 0.84;
+
 /** The building or landmark of a site. */
 export function sitePicture(site: string, color: string | undefined, burned: boolean, q: number, r: number): string {
   const pics = artSet()!.sites;
   const key = site === 'city' ? pics[`city-${color}`] ?? pics['city-red']
     : site === 'monastery' && burned ? pics['monastery-burned']
     : versioned(pics, site, q, r);
-  return key ? standing(key, burned && site !== 'monastery' ? 'opacity=".45"' : '', site === 'glade' ? 0.55 : 1) : '';
+  const extra = burned && site !== 'monastery' ? 'opacity=".45"' : '';
+  // G120 (Sam, 2026-12-06): a city is drawn a little smaller than painted, the whole picture scaled evenly and still
+  // standing on its foot, so that it lies over the spaces around it only slightly. Nothing more is cut from it.
+  if (key && site === 'city' && stands(key)) return onFoot(key, 0, 0, CITY_SCALE, extra);
+  return key ? standing(key, extra, site === 'glade' ? 0.55 : site === 'city' ? CITY_SCALE : 1) : '';
 }
 
 /** Whether a site's picture fills the whole space, hiding the ground. A cut-out never does: it stands on the ground. */

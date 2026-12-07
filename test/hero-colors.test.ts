@@ -25,4 +25,10 @@ describe('hero colours', () => {
     expect(heroPiece('Norowas', HERO_HUE.Norowas)).toContain('stroke="#2b2418"');
     expect(heroPiece('Tovak', HERO_HUE.Tovak)).toContain('stroke="#fff"');
   });
+
+  it('Krang is orange and Braevalar teal (switched, Sam 2026-12-06), and no two heroes share a colour', () => {
+    expect(HERO_HUE.Krang).toBe('#ec7a1c');
+    expect(HERO_HUE.Braevalar).toBe('#1fb5a6');
+    expect(new Set(Object.values(HERO_HUE)).size).toBe(Object.keys(HERO_HUE).length);
+  });
 });

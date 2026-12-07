@@ -47,9 +47,10 @@ describe('G107-G111', () => {
     const { readFileSync } = await import('node:fs');
     const css = readFileSync('src/ui/style-shared.css', 'utf8');
     expect(css).toContain('.tabcards.skills .skilltile { width: 178px; height: var(--fh-card);');
-    // Sam, 2026-12-06: a Skill's whole text shows, made smaller until it fits; no line is cut off.
-    expect(css).not.toContain('.tabcards.skills .skilltile .tline { display: -webkit-box;');
-    expect(readFileSync('src/ui/resize.ts', 'utf8')).toContain("tile.style.setProperty('--tfs', `${size}px`)");
+    // Sam, 2026-12-06: a text too long for the tile ends in "…" (cut to the lines that fit), and the whole tile opens
+    // over it on pointing; the words keep one size.
+    expect(css).toContain('.tabcards.skills .skilltile .tline.cut { display: -webkit-box;');
+    expect(css).not.toContain('--tfs');
     // Units in the panel stand as tall as the cards in hand.
     expect(css).toContain('.tray .tabcards.units .unitslot { zoom: var(--unit-fill, 1); }');
     for (const [card, unit, fill] of [...css.matchAll(/--unit-fill: ([\d.]+); --fh-card: (\d+)px; --fh-unit: (\d+)px/g)].map((m) => [Number(m[2]), Number(m[3]), Number(m[1])])) expect(Math.abs(unit * fill - card)).toBeLessThan(1);
@@ -57,6 +58,9 @@ describe('G107-G111', () => {
     // The Armor shield stands above the Unit's name and the resistances line up beside it, just above the name.
     expect(css).toContain('.face.ucard .ustats { position: absolute; right: 4px; bottom: 18px; display: flex; flex-direction: row;');
     expect(css).toContain('.face.ucard .resrow { display: flex; flex-direction: row;');
+    // The shield laid on a spent Unit lies over those marks (Sam, 2026-12-06).
+    const z = (rule: string) => Number(new RegExp(`${rule.replace(/[.]/g, '\\.')} \\{[^}]*z-index: (\\d+)`).exec(css)![1]);
+    expect(z('.face.ucard .unitmarks')).toBeGreaterThan(z('.face.ucard .ustatline'));
     expect(css).toMatch(/\.tabcards \{ overflow: hidden; \}/);
     expect(css).toContain('* var(--tab-fit, 1)); }');
     expect(readFileSync('src/ui/resize.ts', 'utf8')).toContain("row.style.setProperty('--tab-fit', (1 / over).toFixed(3));");
@@ -151,13 +155,27 @@ describe('G107-G111', () => {
     expect(heal).toContain('Heal 2 (pay green mana)');
   });
 
-  it('A Skill tile in the hand panel carries the Skill\'s whole text under a low picture', async () => {
+  it('A Skill tile shows its picture from the top edge, and opens whole on pointing: the whole picture and all the words', async () => {
     const pid = await open((s, id) => { s.players[id].skills = [{ id: 'krang-puppet-master', flipped: false } as never]; });
     expect(pid).toBeGreaterThanOrEqual(0);
     click(document.querySelector('[data-handtab="skills"]'));
-    const tile = document.querySelector('.tabcards.skills .skilltile')!;
+    const tile = document.querySelector<HTMLElement>('.tabcards.skills .skilltile')!;
     const { SKILL } = await import('../src/engine');
     expect(tile.querySelector('.tline')!.textContent).toBe(SKILL['krang-puppet-master'].effect);
+    // The whole tile is kept for it, and no tooltip doubles it.
+    expect(tile.dataset.wholetile).toBe(`${pid}-krang-puppet-master`);
+    expect(tile.hasAttribute('data-tip')).toBe(false);
+    // Pointing opens it over the tile (where there is a screen to measure); leaving closes it.
+    const real = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = () => ({ left: 10, top: 500, right: 190, bottom: 730, width: 180, height: 230, x: 10, y: 500, toJSON: () => ({}) });
+    try {
+      tile.dispatchEvent(new MouseEvent('mouseenter'));
+      const whole = document.querySelector('body > .tilewhole .skilltile.whole')!;
+      expect(whole.querySelector('.tline')!.textContent).toBe(SKILL['krang-puppet-master'].effect);
+      expect(whole.querySelector('.tline.cut')).toBeNull();
+      tile.dispatchEvent(new MouseEvent('mouseleave'));
+      expect(document.querySelector('.tilewhole')).toBeNull();
+    } finally { Element.prototype.getBoundingClientRect = real; }
   });
 
   it('The Source says how many dice the hero may still use this turn', async () => {

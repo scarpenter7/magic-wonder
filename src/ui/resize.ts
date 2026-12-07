@@ -11,6 +11,7 @@
  * screens, where the panels stack, have no borders to drag.
  */
 
+import { fitSkillTiles } from './skilltiles';
 import { textScale } from './textsize';
 
 const KEEP = 'mw-layout';
@@ -42,6 +43,24 @@ export const grips = (): string =>
   '<div class="grip grip-v" data-grip="side" role="separator" aria-orientation="vertical" aria-label="Resize the side column" title="Drag to resize the side column; double-click to reset" tabindex="0"></div>'
   + '<div class="grip grip-h" data-grip="hand" role="separator" aria-orientation="horizontal" aria-label="Resize the hand" title="Drag to make the hand and its cards larger or smaller; double-click to reset" tabindex="0"></div>';
 
+/**
+ * The end-of-game box at a size the window holds whole (G121): it is laid out at the text size, measured, and scaled
+ * down by as much as it is too wide or too tall, so that the page never needs a scroll bar, whatever the text size and
+ * however many heroes are in the table.
+ */
+export function fitVictory(): void {
+  if (typeof document === 'undefined') return;
+  const box = document.querySelector<HTMLElement>('.setup.victory');
+  if (!box) return;
+  box.style.setProperty('--vfit', '1');
+  const r = box.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  const fit = Math.min(1, (window.innerWidth - 2 * VICTORY_EDGE) / r.width, (window.innerHeight - 2 * VICTORY_EDGE) / r.height);
+  box.style.setProperty('--vfit', String(Math.max(0.3, Math.floor(fit * 1000) / 1000)));
+}
+/** The room left between the end-of-game box and the window's edge, in pixels. */
+export const VICTORY_EDGE = 14;
+
 /** Put the sizes on the page, keeping them within their limits for the window as it is now. */
 export function applySizes(): void {
   if (typeof document === 'undefined') return;
@@ -50,6 +69,7 @@ export function applySizes(): void {
   sizes.hand = Math.min(HAND_MAX, Math.max(1, sizes.hand));
   document.body.style.setProperty('--hand-scale', String(sizes.hand));
   fitHand();
+  fitVictory();
 }
 
 /**
@@ -70,60 +90,41 @@ function fitTabs(): void {
   if (over > 1.001) row.style.setProperty('--tab-fit', (1 / over).toFixed(3));
 }
 
-/** A Skill tile's words are made smaller, step by step, until the whole text fits the tile (Sam, 2026-12-06). */
-function fitSkills(): void {
-  for (const tile of document.querySelectorAll<HTMLElement>('.tabcards.skills .skilltile')) {
-    tile.style.removeProperty('--tfs');
-    for (let size = 12; size >= 9 && tile.scrollHeight > tile.clientHeight + 1; size -= 0.5) tile.style.setProperty('--tfs', `${size}px`);
-  }
-}
-
 /**
- * G110: each hero's chips sit in even columns, the same for every hero. No chip is narrower than its words and the
- * room round them (Sam, 2026-12-06): the chips are measured, and the most columns are used in which at most one
- * ordinary chip of a hero needs two columns (the crystals may take more). A chip that does not fit the rest of its
- * row starts the next, and the chip before it stretches to the row's end; so does the last chip. No chip stands
- * alone with an empty strip beside it, and nothing is cut off.
+ * G110 (reopened 2026-12-06): each hero's chips flow in lines at their own width, so none is ever narrower than its
+ * words (Sam). A line's spare room is then shared among its chips, so that every line ends at the panel's right edge
+ * and no strip is left empty; a line with so few chips that they would grow by more than half keeps their own width.
+ * The header's Replay button keeps its word only where the line has room for it.
  */
 function fitChips(): void {
-  const grids = [...document.querySelectorAll<HTMLElement>('.player:not(.pclosed) .pchips')];
-  const chipsOf = (grid: HTMLElement) => [...grid.querySelectorAll<HTMLElement>(':scope > .bar > *')];
-  const natural = new Map<HTMLElement, number>();
-  for (const grid of grids) {
-    grid.style.gridTemplateColumns = '';
-    for (const c of chipsOf(grid)) {
-      c.style.gridColumn = '';
-      c.style.width = 'max-content';
-      natural.set(c, c.offsetWidth);
-      c.style.width = '';
+  for (const head of document.querySelectorAll<HTMLElement>('.player:not(.pclosed) .phead')) {
+    const name = head.querySelector<HTMLElement>(':scope > .pname');
+    head.classList.remove('tight');
+    if (name && [name, ...name.querySelectorAll<HTMLElement>('.dim, .chip.tac')].some((el) => el.scrollWidth > el.clientWidth + 1)) head.classList.add('tight');
+    const box = head.querySelector<HTMLElement>(':scope > .pchips');
+    if (!box) continue;
+    const chips = [...box.querySelectorAll<HTMLElement>(':scope > .bar > *')];
+    for (const c of chips) c.style.width = '';
+    const edge = box.getBoundingClientRect();
+    if (!chips.length || !edge.width || !box.offsetWidth) continue;
+    const scale = edge.width / box.offsetWidth;
+    const at = chips.map((c) => c.getBoundingClientRect());
+    const gap = parseFloat(getComputedStyle(chips[0]).marginRight) || 0;
+    // The chips of one line stand at one height.
+    const lines: number[][] = [];
+    chips.forEach((_, i) => { const line = lines.find((l) => Math.abs(at[l[0]].top - at[i].top) < 2); if (line) line.push(i); else lines.push([i]); });
+    for (const line of lines) {
+      const used = line.reduce((sum, i) => sum + at[i].width, 0) / scale + gap * line.length;
+      const room = (edge.right - at[line[0]].left) / scale;
+      const spare = room - used - 0.5;
+      if (spare <= 0 || spare > used * 0.5) continue;
+      for (const i of line) chips[i].style.width = `${(at[i].width / scale + spare / line.length).toFixed(2)}px`;
     }
-  }
-  const width = Math.min(...grids.map((g) => g.clientWidth));
-  if (!grids.length || !width) return;
-  const gap = parseFloat(getComputedStyle(grids[0]).columnGap) || 4;
-  const colWidth = (cols: number) => (width - gap * (cols - 1)) / cols;
-  const need = (c: HTMLElement, cols: number) => Math.min(cols, Math.max(1, Math.ceil((natural.get(c)! + gap) / (colWidth(cols) + gap) - 0.001)));
-  let cols = Math.max(1, Math.floor((width + gap) / (62 + gap)));
-  while (cols > 1 && !grids.every((g) => chipsOf(g).filter((c) => !c.closest('.pcrystals') && need(c, cols) > 1).length <= 1)) cols--;
-  for (const grid of grids) {
-    grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
-    let used = 0;
-    let last: { el: HTMLElement; span: number } | null = null;
-    const fill = () => { if (last && used > 0 && used < cols) last.el.style.gridColumn = `span ${last.span + cols - used}`; };
-    for (const c of chipsOf(grid)) {
-      const span = need(c, cols);
-      if (used + span > cols) { fill(); used = 0; }
-      if (span > 1) c.style.gridColumn = `span ${span}`;
-      used += span;
-      last = { el: c, span };
-      if (used === cols) { used = 0; last = null; }
-    }
-    fill();
   }
 }
 
 function fitHand(): void {
-  fitSkills();
+  fitSkillTiles();
   fitTabs();
   fitChips();
   // The panel keeps one height whichever it shows (G87): the Skills and Units take the height the hand has.

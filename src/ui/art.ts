@@ -80,6 +80,24 @@ const ENEMY_ART: Record<EnemyGroup, string> = {
 };
 
 const ICONS: Record<string, string> = {
+  // The marks of buttons that have no painted icon yet (G123): each is replaced by the set's `icon-<name>` when it
+  // is painted (G124), since `iconSvg` looks for that first.
+  drawpile: '<rect x="5" y="3" width="13" height="17" rx="2" opacity=".5"/><rect x="7" y="5" width="13" height="17" rx="2"/>',
+  discardpile: '<rect x="4" y="6" width="12" height="15" rx="2" opacity=".5" transform="rotate(-12 10 14)"/><rect x="9" y="4" width="12" height="15" rx="2" transform="rotate(9 15 11)"/>',
+  die: '<path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm3 3.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Zm8 8a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Zm-4-4a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Z" fill-rule="evenodd"/>',
+  endturn: '<path d="M6 2h12v2.6L13.6 12 18 19.4V22H6v-2.6L10.4 12 6 4.6ZM8.5 4l3.5 5.4L15.5 4Zm3.5 10.6L8.5 20h7Z" fill-rule="evenodd"/>',
+  endphase: '<path d="M3 5l8 7-8 7ZM12 5l8 7-8 7Z"/>',
+  undo: '<path d="M9 4 2.5 10.5 9 17v-4.2h5a3.4 3.4 0 0 1 0 6.8h-3V22h3a5.8 5.8 0 0 0 0-11.6H9Z"/>',
+  rest: '<path d="M12 2 1.5 21h21ZM12 9.5 15.6 19H8.4Z" fill-rule="evenodd"/>',
+  announce: '<path d="M12 1.8a1.9 1.9 0 0 0-1.9 1.9v.8A6.2 6.2 0 0 0 5.8 10.4v4.8L3.6 18.4v1.2h16.8v-1.2l-2.2-3.2v-4.8a6.2 6.2 0 0 0-4.3-5.9v-.8A1.9 1.9 0 0 0 12 1.8ZM9.6 20.6a2.4 2.4 0 0 0 4.8 0Z"/>',
+  cancel: '<path d="M5.6 4 12 10.4 18.4 4 20 5.6 13.6 12 20 18.4 18.4 20 12 13.6 5.6 20 4 18.4 10.4 12 4 5.6Z"/>',
+  show: '<path d="M12 5C5.5 5 2 12 2 12s3.5 7 10 7 10-7 10-7-3.5-7-10-7Zm0 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8Zm0 2.2a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6Z" fill-rule="evenodd"/>',
+  hide: '<path d="M12 5C5.5 5 2 12 2 12s3.5 7 10 7 10-7 10-7-3.5-7-10-7Zm0 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8Z" fill-rule="evenodd"/><path d="M4.4 2.6 21.4 19.6 19.9 21.1 2.9 4.1Z"/>',
+  back: '<path d="M15.2 3.5 6.7 12l8.5 8.5 1.9-1.9L10.5 12l6.6-6.6Z"/>',
+  plunder: '<path d="M8.6 2h6.8l-1.6 3.6h-3.6ZM8 6.8h8c3.2 3 5.2 6.8 5.2 9.8 0 3.2-2.2 5.4-5.4 5.4H8.2C5 22 2.8 19.8 2.8 16.6c0-3 2-6.8 5.2-9.8Z"/>',
+  burn: '<path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-4-1-6 1-9Zm0 11c1 2 3 3 3 5a3 3 0 0 1-6 0c0-1.5 1-2 1.5-3 .5 1 1 1.3 1.5 1.3Z" fill-rule="evenodd"/>',
+  choose: '<path d="M9.5 16.2 5 11.7 3.3 13.400l6.200 6.200L21 8.100 19.300 6.400Z"/>',
+  swords: '<path d="M4 3h2.6l7.900 7.900-1.900 1.900L4.700 4.900ZM20 3h-2.6l-3.300 3.300 1.900 1.900L19.300 4.900ZM3.2 16.6l3-3 4.200 4.200-3 3ZM20.8 16.6l-3-3-4.200 4.200 3 3Z"/>',
   move: '<path d="M8 3v11q0 3-3 3H4q-1 3 2 3h12q3 0 3-2.5T16 14l-2-1V3Z"/>',
   attack: '<path d="M19 3 9.5 12.5 11.5 14.5 21 5 21 3ZM7.5 11l5.5 5.5-1.5 1.5-2-2-4 4-2-2 4-4-2-2Z"/>',
   ranged: '<path d="M5 3q12 2 14 16l-2 .4Q15 7 4.6 5ZM4 20 15 9l-1-3 5 1 1 5-3-1L6 22Z"/>',

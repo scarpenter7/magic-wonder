@@ -364,6 +364,9 @@ body[data-css="classic"] .tablecards { --tw: 69px; }
 .tcard.side + .tcard, .tcard + .tcard.side { margin-left: 10px; }
 .tcard .tpos { width: var(--tw); height: var(--th); }
 .tcard.side .tpos { position: absolute; left: calc((var(--th) - var(--tw)) / 2); top: calc((var(--tw) - var(--th)) / 2); transform: rotate(90deg); }
+/* (Sam, 2026-12-06: a sideways card looked cut off at any text size but 100%. The text-size rule for the side panel,
+   `.side > *`, also caught the holder inside `.tcard.side` and enlarged the card a second time, past its place.) */
+.tcard.side > .tpos { zoom: 1; }
 .tcard .face { zoom: .5; height: var(--fh-card); overflow: hidden; margin: 0; box-shadow: 0 6px 14px #000c; cursor: help; }
 .tcard:hover { z-index: 2; }
 body:not(.still) .tcard:hover { transform: translateY(-8px); }
@@ -630,7 +633,8 @@ body .face .sidemenu .kw, body.cardtex .face .sidemenu .kw, .sidemenu .kw { colo
 /* ---------------------------------------------------------------- G66: spent Units and command tokens as Shields */
 .face.ucard.shielded .pic { filter: grayscale(.6) brightness(.8); }
 .face.ucard.shielded.hurt .pic { filter: grayscale(.8) brightness(.65); }
-.face.ucard .unitmarks { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); width: 86%; display: flex; justify-content: center; align-items: center; gap: 4%; pointer-events: none; z-index: 4; }
+/* (Sam, 2026-12-06: the shield laid on a spent Unit lies over the card's resistance marks and Armor, not under them.) */
+.face.ucard .unitmarks { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); width: 86%; display: flex; justify-content: center; align-items: center; gap: 4%; pointer-events: none; z-index: 7; }
 .face.ucard .spentshield { width: 54%; aspect-ratio: 1; display: grid; place-items: center; }
 .face.ucard .unitmarks:has(.woundmark) .spentshield { width: 46%; }
 .face.ucard .woundmark { display: flex; gap: 2px; filter: drop-shadow(0 2px 4px #000d) drop-shadow(0 0 6px #b0101099); }
@@ -905,26 +909,46 @@ body.screens .combatscreen .cscontrols > .box { background: #140e09cc; }
 .tabcards { overflow: hidden; }
 .tray .hand, .tray .tabcards { --tab-fit: 1; }
 .tray .tabcards { zoom: calc(var(--hand-scale, 1) * var(--ts) * var(--hand-fit, 1) * var(--tab-fit, 1)); }
-/* A Skill tile holds its whole text (Sam, 2026-12-06): the picture is a low band, and the words are made smaller by
-   resize.ts (--tfs) until they fit; nothing is cut off. */
-.tabcards.skills .skilltile { width: 178px; height: var(--fh-card); box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; padding: 7px 9px 8px; font-size: var(--tfs, 12.5px); line-height: 1.3; }
+/* A Skill tile (Sam, 2026-12-06): as tall as a card; its picture is shown from the top edge, not cut there; a text
+   too long for it ends in "…" (skilltiles.ts cuts it to the lines that fit), and pointing at the tile opens the whole
+   of it over the tile: the whole picture and all the words. */
+.tabcards.skills .skilltile { width: 178px; height: var(--fh-card); box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; padding: 7px 9px 8px; font-size: 12.5px; line-height: 1.3; }
 .tabcards.skills .skilltile > * { flex: none; }
 .tabcards.skills .skilltile .skillscene { margin-bottom: 4px; }
 .tabcards.skills .skilltile .ttitle { font-size: 1.12em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tabcards.skills .skilltile .tsub { font-size: .9em; margin: 0 0 3px; }
 .tabcards.skills .skilltile .tline + .tline { margin-top: 3px; }
+.tabcards.skills .skilltile .tline.cut { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
+.tabcards.skills .skilltile .tline.off { display: none; }
 .tabcards.skills .skilltile .whynot { margin-top: auto; padding-top: 3px; font-size: .88em; }
+/* The whole tile, opened over its tile: it stands on the tile's foot and grows upwards. It takes no clicks, so the
+   tile under it is still the thing pointed at and clicked. */
+.tabcards.skills.tilewhole { position: fixed; z-index: 70; display: block; padding: 0; margin: 0; min-height: 0; height: auto; overflow: visible; pointer-events: none; }
+.tabcards.skills.tilewhole .skilltile.whole { width: 100%; height: auto; min-height: var(--fh-card); max-height: inherit; overflow: hidden; transform: none; box-shadow: 0 0 0 1px #e9c25a66, 0 14px 30px #000c; background: #1b1410; }
+.tabcards.skills.tilewhole .skilltile.whole .ttitle { white-space: normal; }
+.tabcards.skills.tilewhole .skilltile.whole .whynot { margin-top: 6px; }
 
-/* G110: each hero in the Heroes panel fills the panel's width: the header line (fold, order, name, who plays, tactic,
-   Replay), then the portrait beside one even grid of chips of one height, crystals among them, no chip alone on a
-   line and no wide empty strip. The grid reflows as the panel is resized. */
-.player .phead { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 8px; align-items: start; }
-.player .phead > .pname { min-width: 0; }
-.player .pchips { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 4px; margin-top: 5px; }
+/* G110 (reopened 2026-12-06): each hero's box uses the panel's whole width. The portrait stands at the left; beside
+   it runs the header line (fold, order, name, who plays, tactic), which never wraps: the tactic's name is cut with
+   "…" where the line is short, and Replay, at the line's right end, drops its word and keeps its mark. Under the
+   header the chips flow in lines at their own width: beside the portrait at first, then under it, each line to the
+   panel's right edge (resize.ts shares a line's spare room among its chips). */
+.player .phead { display: flow-root; margin-bottom: 0; }
+.player .phead > .pport { float: left; margin: 0 8px 2px 0; line-height: 0; }
+.player .phead > .rp { float: right; margin: 0 0 0 8px; height: 24px; padding: 0 9px; box-sizing: border-box; }
+.player .phead.tight > .rp .rpword { display: none; }
+.player .phead > .pname { display: flex; align-items: center; gap: 5px; min-width: 0; height: 24px; overflow: hidden; white-space: nowrap; }
+.player .phead > .pname > * { flex: none; }
+.player .phead > .pname > .dim { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.player .phead > .pname > .chip.tac { flex: 0 1 auto; min-width: 34px; overflow: hidden; text-overflow: ellipsis; display: block; margin: 0; }
+.player .pchips { display: block; margin: 4px -4px 0 0; line-height: 0; }
 .player .pchips > .bar { display: contents; }
-.player .pchips .chip, .player .pchips button.chip { display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 24px; margin: 0; box-sizing: border-box; min-width: 0; white-space: nowrap; overflow: hidden; }
-.player.pclosed .pchips { display: flex; flex-wrap: wrap; }
-.player.pclosed .pchips > .bar { display: flex; }
+.player .pchips .chip, .player .pchips button.chip { display: inline-flex; vertical-align: top; align-items: center; justify-content: center; gap: 4px; height: 24px; margin: 0 4px 4px 0; padding: 0 8px; box-sizing: border-box; white-space: nowrap; line-height: 1; }
+/* Folded: one line. The small portrait, the name, Fame and Level; the rest waits for the box to be opened. */
+.player.pclosed .phead > .pname { display: inline-flex; vertical-align: top; max-width: 100%; }
+.player.pclosed .phead > .pname > .chip.tac, .player.pclosed .pchips > .heroicons, .player.pclosed .pchips > .pcrystals { display: none; }
+.player.pclosed .pchips { display: inline; margin: 0; }
+.player.pclosed .pchips .chip { margin: 0 0 0 4px; }
 
 /* Mana that cannot be used now by day/night rules (gold at night or underground, black by day) is crossed out in red,
    on the Source dice and on the hero's own mana; the reason shows on hover. */
@@ -974,6 +998,101 @@ button.selfwound::before { content: ''; display: inline-block; width: .62em; hei
 .res .srcleft.none { color: #e8dcc6; background: #5a4f43; border-color: #ffffff2a; }
 .res .dice [data-noleft] > svg, .res .dice [data-noleft] > .manaoff > svg { opacity: .45; filter: saturate(.45); animation: none !important; }
 
+
+/* G118: the turn panel's one line pointing at the Units and Skills tabs; the names open the tabs. */
+.turnbox .tabhint { display: block; margin-top: 7px; line-height: 1.5; }
+.turnbox .tabhint .tablink { all: unset; cursor: pointer; font-weight: 700; color: var(--accent, #e9c25a); text-decoration: underline; text-underline-offset: 2px; }
+.turnbox .tabhint .tablink:hover, .turnbox .tabhint .tablink:focus-visible { filter: brightness(1.2); }
+
+/* The hero's points in a fight: each element of a kind with its own icon, joined by a plus. */
+.chip.pool { display: inline-flex; align-items: center; gap: 5px; }
+.chip.pool .poolpart { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.chip.pool .plus { font-style: normal; opacity: .7; }
+
+/* A city's Shields in the info panel: who has laid them, how many, and the Fame the city brings each at the end. */
+.citytable { width: 100%; border-collapse: collapse; margin: 2px 0 4px; font-size: 12.5px; line-height: 1.2; }
+.citytable th { text-align: left; font: 600 10.5px system-ui; letter-spacing: .04em; text-transform: uppercase; color: var(--muted, #b9a98a); padding: 2px 6px 3px; border-bottom: 1px solid #ffffff22; vertical-align: bottom; line-height: 1.15; }
+.citytable td { padding: 4px 6px; border-bottom: 1px solid #ffffff12; vertical-align: middle; }
+.citytable tr.lead td { background: #e9c25a14; }
+.citytable .who { display: flex; align-items: center; gap: 7px; }
+.citytable .who > span { display: flex; flex-direction: column; min-width: 0; }
+.citytable .who small { color: var(--muted, #b9a98a); font-size: 10.5px; }
+.citytable tr.lead .who small { color: #e9c25a; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.citytable .marks { white-space: nowrap; }
+.citytable .marks svg { vertical-align: middle; margin-right: -3px; }
+.citytable .marks b { margin-left: 8px; }
+.citytable .fame { white-space: nowrap; }
+.citytable .fame svg { vertical-align: -2px; margin-right: 3px; }
+.citytable .fame b { font-size: 14px; }
+.citynote { display: block; margin: 0 2px 4px; line-height: 1.35; }
+
+/* The end of the game (G121). The box is fixed in the window and sized to it (--vfit, resize.ts), so the page never
+   scrolls: in the middle of the window, or at its foot under the victory painting. Its three parts are a grid: the
+   winner in the hero frame beside the title, the score, the buttons. */
+.setup.victory { position: fixed; inset: 0; margin: auto; width: max-content; height: max-content; max-width: none; zoom: calc(var(--ts) * var(--vfit, 1)); padding: 16px 22px 14px;
+  display: grid; grid-template-columns: 1fr auto auto 1fr; align-items: center; column-gap: 18px; text-align: left; }
+.setup.victory > .vport { grid-column: 2; grid-row: 1 / span 2; display: block; line-height: 0; filter: drop-shadow(0 6px 14px #000a); }
+.setup.victory > h1 { grid-column: 3; align-self: end; margin: 0; white-space: nowrap; }
+.setup.victory > .vsub { grid-column: 3; align-self: start; margin: 4px 0 0; color: var(--muted, #cdbb96); font-size: 15px; white-space: nowrap; }
+.setup.victory > .scoretable, .setup.victory > .vbtns { grid-column: 1 / -1; }
+.setup.victory > .vbtns { margin: 12px 0 0; text-align: center; }
+.scoretable { width: auto; margin: 12px auto 0; border-collapse: collapse; }
+.scoretable th, .scoretable td { padding: 6px 9px; white-space: nowrap; text-align: center; font-variant-numeric: tabular-nums; cursor: help; }
+.scoretable td { font-size: 15px; }
+.scoretable thead th { vertical-align: bottom; padding-bottom: 5px; }
+.scoretable thead th .sico { display: block; height: 22px; line-height: 0; margin-bottom: 3px; } .scoretable thead th .sico svg { vertical-align: top; }
+.scoretable thead th.shero { text-align: left; cursor: default; }
+.scoretable tbody th { text-align: left; cursor: default; font-weight: 600; font-size: 14px; letter-spacing: 0; text-transform: none; color: inherit; padding: 3px 12px 3px 6px; }
+.scoretable .swho { display: flex; align-items: center; gap: 8px; } .scoretable .swho .sname { max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
+.scoretable tr.won > * { background: #e9c25a1c; } .scoretable tr.won .swho .sname { color: #ffe9a8; }
+.scoretable td.lead { color: #ffd76a; font-weight: 700; } .scoretable td.neg, .scoretable td.worst { color: #ff9a8f; } .scoretable td.worst { font-weight: 700; }
+.scoretable td.total { font-size: 17px; font-weight: 700; color: #fff; border-left: 1px solid #ffffff22; } .scoretable thead th[data-col="total"] { border-left: 1px solid #ffffff22; }
+.scoretable td:hover, .scoretable thead th[data-col]:hover { background: #ffffff14; }
+.scorehelp { min-width: 230px; } .scorehelp h4 { margin: 0 0 5px; font-size: 15px; display: flex; align-items: center; gap: 6px; } .scorehelp h4 small { margin-left: auto; font-weight: 400; opacity: .75; }
+.scorehelp p { margin: 5px 0 0; font-size: 13px; line-height: 1.35; }
+.scorelines { width: 100%; margin: 7px 0 2px; border-collapse: collapse; } .scorelines td { padding: 3px 0; font-size: 13px; text-align: left; border-bottom: 1px solid #ffffff1c; white-space: normal; }
+.scorelines td:last-child { text-align: right; padding-left: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 700; vertical-align: bottom; }
+.scorelines tr.sum td { border-bottom: 0; border-top: 1px solid #ffffff55; font-weight: 700; }
+/* Under the victory painting the end screen is set like the title screen: Cinzel for the title and the headings,
+   Alegreya Sans for names and numbers. */
+body.screens .setup.victory { font-family: 'MW Alegreya Sans', system-ui, sans-serif; font-variant-numeric: lining-nums; font-feature-settings: 'lnum' 1; }
+body.screens .setup.victory > h1 { font: 700 38px/1.05 'MW Cinzel', Georgia, serif; color: #fbf1dc; text-shadow: 0 2px 10px #000a; }
+body.screens .setup.victory > .vsub { font-size: 17px; }
+body.screens .scoretable thead th { font-family: 'MW Cinzel', Georgia, serif; }
+body.screens .scoretable td { font-size: 17px; } body.screens .scoretable td.total { font-size: 19px; } body.screens .scoretable tbody th { font-size: 16px; }
+body.screens .setup.victory button { font-family: inherit; }
+/* G125: the title menu sits in the middle of the window, both ways. The page is as tall as the window and lays the
+   menu in its middle; a menu taller than the window starts at the top instead (safe), where it scrolls inside itself
+   as before (G76). The page keeps a margin of its own on every side, so the menu never touches the window's edge and
+   the page never scrolls sideways. */
+#app:has(> .setup.title) { min-height: 100vh; box-sizing: border-box; padding: 18px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: safe center; }
+/* As wide as the page lets it be, up to its own limit: an item laid out by its side margins alone would shrink to its words. */
+#app > .setup.title, #app > .setup.title.withstrip { margin-top: 0; margin-bottom: 0; width: 100%; justify-self: center; }
+
+/* G126: the Units tab carries the hero's command tokens as the Heroes panel shows them. */
+.handtabs .htab .tabcmd { display: inline-flex; align-items: center; gap: 1px; margin-left: 5px; vertical-align: middle; }
+.handtabs .htab .tabcmd .cmdmarks { display: inline-flex; align-items: center; gap: 1px; height: 17px; }
+.handtabs .htab .tabcmd .cmd { display: inline-grid; place-items: center; } .handtabs .htab .tabcmd .cmd svg { overflow: visible; }
+.handtabs .htab .tabcmd .cmd:not(.held) { opacity: .4; filter: grayscale(1); }
+.handtabs .htab .tabcmd b { margin-left: 4px; font-weight: 600; font-size: .92em; opacity: 1; }
+.handtabs .cmdnote { align-self: center; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; cursor: help; }
+
+/* G123: the mark a button carries before its words, sized to the text. */
+.bico { display: inline-flex; align-items: center; justify-content: center; width: 1.2em; height: 1.2em; margin-right: .38em; vertical-align: -.24em; flex: none; line-height: 0; }
+.bico svg { width: 100%; height: 100%; } .bico svg.deckmark { width: auto; height: 100%; border-radius: 2px; }
+button:disabled .bico { opacity: .55; }
+button.back .bico, button.closex .bico { margin-right: 0; }
+.tk b .bico { vertical-align: -.2em; }
+
+/* A city's bonus to its defenders: a section of its own, one line for each bonus with its icon (Sam, 2026-12-06). */
+.cityguards { margin: 6px 0 5px; padding: 5px 8px 6px; border: 1px solid #c9453a66; border-left: 3px solid #c9453a; border-radius: 6px; background: #c9453a14; text-align: left; }
+.cityguards .cghead { font: 700 10.5px system-ui; letter-spacing: .06em; text-transform: uppercase; color: #ff9a8f; margin-bottom: 3px; }
+.cityguards .cgrow { display: flex; align-items: center; gap: 7px; font-size: 12.5px; line-height: 1.25; padding: 2px 0; }
+.cityguards .cgico { display: inline-flex; gap: 2px; flex: none; min-width: 18px; justify-content: center; }
+.cityguards .cgrow b { flex: none; white-space: nowrap; color: #ffe2a8; }
+.cityguards .cgwho { opacity: .85; }
+.cityguards .cgall { opacity: .8; } .cityguards .cgall b { color: inherit; font-weight: 600; }
+.enc-city .cityguards { margin: 4px 0; }
 /* Indicators keep room round their words (Sam, 2026-12-06): a chip in the Heroes panel is never narrower than its
    content and its padding. resize.ts measures the chips, picks how many even columns hold them, and lets a wide chip
    take two; nothing is cut off. */

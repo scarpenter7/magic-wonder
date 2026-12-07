@@ -69,7 +69,8 @@ describe('rules 2 on screen', () => {
       for (let step = 0; step < 260 && !document.querySelector('#again'); step++) {
         const ready = document.getElementById('ready');
         if (ready) { ready.click(); continue; }
-        const buttons = [...document.querySelectorAll<HTMLElement>('[data-act], [data-move], [data-explore], button.branch[data-pick]')];
+        // (Units and Skills are used from their tabs, G118: the walk opens the tabs and uses what is there.)
+        const buttons = [...document.querySelectorAll<HTMLElement>('[data-act], [data-move], [data-explore], button.branch[data-pick], .handtabs [data-handtab], .tabcards [data-tabuse]')];
         const cards = [...document.querySelectorAll<HTMLElement>('.hand .zone:not(.none), .hand [data-side], [data-tick]')];
         const targets = [...buttons, ...cards];
         if (targets.length) {
