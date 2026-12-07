@@ -358,7 +358,7 @@ body.still .tray .hand .card { transition: none; }
    stale when the faces got a set height, and the turned card was cut off and set apart). */
 .tablecards { --tw: 70px; --th: calc(var(--fh-card, 233px) / 2); }
 body[data-css="classic"] .tablecards { --tw: 69px; }
-.tcard { position: relative; flex: none; width: var(--tw); height: var(--th); pointer-events: auto; transition: transform .15s; }
+.tcard { position: relative; flex: none; width: var(--tw); height: var(--th); pointer-events: auto; }
 .tcard + .tcard { margin-left: -24px; }
 .tcard.side { width: var(--th); height: var(--tw); margin-inline: 10px; }
 .tcard.side + .tcard, .tcard + .tcard.side { margin-left: 10px; }
@@ -368,8 +368,9 @@ body[data-css="classic"] .tablecards { --tw: 69px; }
    `.side > *`, also caught the holder inside `.tcard.side` and enlarged the card a second time, past its place.) */
 .tcard.side > .tpos { zoom: 1; }
 .tcard .face { zoom: .5; height: var(--fh-card); overflow: hidden; margin: 0; box-shadow: 0 6px 14px #000c; cursor: help; }
+/* A card in play stays put when pointed at (G132, Sam), the hand's lift for every card included; its help still opens. */
 .tcard:hover { z-index: 2; }
-body:not(.still) .tcard:hover { transform: translateY(-8px); }
+.tcard .card:not(.dead):hover, .tcard .card.sel:hover { transform: none; }
 .flycard.played .face { box-shadow: 0 0 0 2px var(--kc), 0 0 30px 4px color-mix(in srgb, var(--kc) 55%, transparent), 0 14px 30px #000c; }
 .flycard.played .fx.lit { position: relative; border-radius: 6px; background: color-mix(in srgb, var(--kc) 22%, transparent); box-shadow: 0 0 0 2px var(--kc), 0 0 16px 3px var(--kc); }
 .flycard.played.burnt .face { box-shadow: 0 0 0 2px #ff9a3a, 0 0 30px 8px #ff7a2a; }
@@ -431,7 +432,6 @@ body:not(.still) .yourturn:not(.still):not(.out) > svg, body:not(.still) .yourtu
 @keyframes yt-portrait { from { transform: scale(.2) rotate(-40deg); opacity: 0; } }
 
 body.still #map [data-key^="tok-"] > .in, body.still .dice [data-key^="die-"] > svg, body.still .yourturn, body.still .yourturn::after, body.still .yourturn > svg { animation: none !important; }
-body.still .tcard, body.still .tcard:hover { transition: none; }
 
 
 /* ---- The end of the game: a Victory or Defeat scene for two seconds before the scores (Sam, 2026-12-06) ---- */
