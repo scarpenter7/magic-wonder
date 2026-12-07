@@ -20,6 +20,7 @@ import { cityGuards, cityTrade } from './cityinfo';
 import { payRank, preferTokens } from './payorder';
 import { cardHelp, helpsPhase } from './phasehelp';
 import { TITLES, cellHelp, columnHelp, scoreLines, type ScoreKey } from './scorehelp';
+import { noRoom, noRoomHelp, noRoomNote } from './noroom';
 import { APP_ICON } from './appicon';
 import { readyKey, readySkills, type ReadySkill } from './readyskills';
 import { applyTextScale, setTextScale, textMenu, textScale } from './textsize';
@@ -1194,6 +1195,12 @@ export function frontier(s: GameState): { open: [number, number][]; outlines: st
   const placed = Object.keys(s.placedTiles).map((k) => k.split(',').map(Number) as [number, number]);
   // The places the next tile may legally go (the rulebook's placement rules: exploreSlots in the engine).
   const open = new Map<string, [number, number]>(exploreSlots(s).map((slot) => [`${slot[0]},${slot[1]}`, slot]));
+  // Once the tile deck is empty there is no more land to discover (Sam, 2026-12-06): the sea closes round what has
+  // been explored, and everything beside it is coast. (A hole in the land that a tile from the box may still fill
+  // stays open: exploreSlots lists those.)
+  const closed = s.tileStack.length === 0;
+  const laid = new Set(Object.keys(s.placedTiles));
+  const inland = (i: number, j: number): boolean => slotInWedge(i, j) && (!closed || laid.has(`${i},${j}`) || open.has(`${i},${j}`));
   // Which tile place each space belongs to, a little way beyond anything laid or open.
   const land = [...placed, ...open.values()];
   const top = Math.max(...land.map(([i, j]) => Math.max(i, j))) + 2;
@@ -1213,7 +1220,7 @@ export function frontier(s: GameState): { open: [number, number][]; outlines: st
       for (const [nq, nr] of neighbors(q, r)) {
         const other = slotOf.get(`${nq},${nr}`);
         if (!other || (other[0] === i && other[1] === j)) continue;
-        if (!slotInWedge(other[0], other[1])) {
+        if (!inland(other[0], other[1])) {
           coast += sharedSide(px(q, r), px(nq, nr)); sea.set(`${nq},${nr}`, [nq, nr]);
           // Sand only where land meets the sea: a lake on the coast is water meeting water (G25). Land still to be
           // explored has its shore too, under the fog (G30).
@@ -1244,7 +1251,7 @@ export function frontier(s: GameState): { open: [number, number][]; outlines: st
     for (const [q, r] of ring) for (const [nq, nr] of neighbors(q, r)) {
       const k = `${nq},${nr}`;
       const slot = slotOf.get(k);
-      if (ocean.has(k) || (slot && slotInWedge(slot[0], slot[1]))) continue;
+      if (ocean.has(k) || (slot && inland(slot[0], slot[1]))) continue;
       ocean.set(k, [nq, nr]); next.push([nq, nr]);
     }
     ring = next;
@@ -1267,7 +1274,9 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
   const dares = new Set(interactive ? legal.flatMap((a) => (a.type === 'challenge' && a.targets.length === 1 ? a.targets : [])) : []);
   const dareTip = (k: string): string => (dares.has(k) ? `<div class="twarn dare"><b>${swords(13)} Click to challenge</b>${kw(`Fight the ${ENEMY[s.hexes[k].enemy!].name} from where you stand. It is your action for the turn.`)}</div>` : '');
   const edge = frontier(s);
-  const pts = [...hexes.map((h) => px(h.q, h.r)), ...edge.open.flatMap(([i, j]) => slotHexes(i, j).map(([q, r]) => px(q, r)))];
+  // The tile places beside the land where the next tile may not go: each carries a note saying why, so they are in view.
+  const shut = noRoom(s);
+  const pts = [...hexes.map((h) => px(h.q, h.r)), ...[...edge.open, ...shut.map((n) => n.slot)].flatMap(([i, j]) => slotHexes(i, j).map(([q, r]) => px(q, r)))];
   const xs = pts.map((p) => p[0]);
   const ys = pts.map((p) => p[1]);
   const g = geo();
@@ -1296,8 +1305,17 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
     if (canExplore.has(`${i},${j}`)) continue;
     for (const [q, r] of slotHexes(i, j)) { const [x, y] = px(q, r); out += `<polygon class="maybe${foggy}" ${maybe} points="${corners(x, y)}"/>`; }
   }
+  for (const n of shut) {
+    const help = noRoomHelp(n);
+    const why = tip(`<b class="ttitle">${esc(help.title)}</b>${help.lines.map((l) => line(kw(l))).join('')}`);
+    const cells = slotHexes(n.slot[0], n.slot[1]);
+    for (const [q, r] of cells) { const [x, y] = px(q, r); out += `<polygon class="noroom" data-noroom="${n.slot[0]},${n.slot[1]}" ${why} points="${corners(x, y)}"/>`; }
+    const [cx, cy] = px(cells[0][0], cells[0][1]);
+    const note = noRoomNote(n);
+    out += `<text class="noroomnote" data-noroom-note="${n.slot[0]},${n.slot[1]}" x="${cx.toFixed(1)}" y="${(cy - (note.length - 1) * 8.5 + 4.5).toFixed(1)}">${note.map((l, k) => `<tspan x="${cx.toFixed(1)}"${k ? ' dy="17"' : ''}>${esc(l)}</tspan>`).join('')}</text>`;
+  }
   if (edge.outlines) out += `<path class="tileline" d="${edge.outlines}"/>`;
-  const coastTip = tip(`<b class="ttitle">The coast</b>${line('The land is a wedge that widens from the portal. No map tile can ever be laid beyond this line.')}`);
+  const coastTip = tip(`<b class="ttitle">The coast</b>${line(s.tileStack.length ? 'The land is a wedge that widens from the portal. No map tile can ever be laid beyond this line.' : 'The tile deck is empty: there is no more land to discover, and the sea lies all round what has been explored.')}`);
   // Where the set paints a beach, the beach is the coast: no line is drawn, and pointing at the shore explains it (G30).
   if (edge.coast && extraOf('tile-beach')) out += `<path class="coasthit" d="${edge.coast}" fill="none" stroke="transparent" stroke-width="12" pointer-events="stroke" ${coastTip}/>`;
   else if (edge.coast) out += `<path class="coast under" d="${edge.coast}"/><path class="coast" d="${edge.coast}" ${coastTip}/>`;
@@ -1353,9 +1371,10 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
       .filter((g, i, all) => all.slice(i).filter((o) => o.enemyId === g.enemyId).length > (fallen.get(g.enemyId) ?? 0));
     tokens.forEach((g, i) => {
       // A site's guards are tokens as large as a roaming monster's, standing side by side at the top of the space,
-      // above the building (G38); up to four fit, overlapping a little.
+      // above the building (G38); up to four fit, overlapping a little. Three overlap a little as well (Sam,
+      // 2026-12-06): spread to the width four take, they stood apart with a gap between them.
       const r = 13;
-      const step = tokens.length <= 2 ? 2 * r - 2 : Math.max(17, 62 / (tokens.length - 1));
+      const step = tokens.length <= 2 ? 2 * r - 2 : Math.max(17, Math.min(2 * r - 4, 62 / (tokens.length - 1)));
       const tx = -((tokens.length - 1) * step) / 2 + i * step;
       // Keyed by which copy of the enemy it is, so a token keeps its identity when a neighbour falls.
       const nth = tokens.slice(0, i).filter((o) => o.enemyId === g.enemyId).length;

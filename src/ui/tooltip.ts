@@ -327,6 +327,42 @@ const inside = (el: Element, x: number, y: number): boolean => {
   return r.width > 0 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
 };
 
+/**
+ * On the final score (Sam, 2026-12-06) a tip lies over the table it explains, with no map corner to stand in, so it
+ * goes when the pointer moves away from both the thing explained and the tip. A moment's grace lets the pointer
+ * cross to the tip, and lasts for as long as it keeps coming nearer.
+ */
+const AWAY_MS = 180;
+const fleeting = (anchor: Element): boolean => !!anchor.closest('.setup.victory');
+let away: { timer: ReturnType<typeof setTimeout>; dist: number } | null = null;
+
+function cancelAway(): void {
+  if (away) clearTimeout(away.timer);
+  away = null;
+}
+
+function leaving(x: number, y: number): void {
+  if (away || !stack.length) return;
+  const reach = (px: number, py: number): number => Math.min(...stack.map((l) => distance(l.box, px, py)));
+  const arm = (dist: number): void => {
+    away = {
+      dist,
+      timer: setTimeout(() => {
+        away = null;
+        if (!stack.length || !fleeting(stack[0].anchor)) return;
+        const p = last;
+        const here = p ? anchorAt(pointAt(p.x, p.y)) : null;
+        // Back on the thing explained, or on a tip: it stays.
+        if (p && here && (here.k >= 0 || here.anchor || stack.some((l) => inside(l.box, p.x, p.y)))) return;
+        const d = p ? reach(p.x, p.y) : Infinity;
+        if (d < dist - 2) return arm(d);
+        hide();
+      }, AWAY_MS),
+    };
+  };
+  arm(reach(x, y));
+}
+
 /** The pointer has moved: show what it points at, without ever taking away a tip it has rested on. */
 function update(target: Element | null, x: number, y: number): void {
   // A card is magnified only while it is pointed at; that leaves the other tips as they are.
@@ -337,6 +373,8 @@ function update(target: Element | null, x: number, y: number): void {
   }
   hidePeek();
   const { k, anchor } = anchorAt(target);
+  if (k >= 0 || anchor || stack.some((l) => inside(l.box, x, y))) cancelAway();
+  else if (stack[0] && fleeting(stack[0].anchor)) leaving(x, y);
   for (let i = 0; i <= k; i++) if (!stack[i].held) hold(stack[i]);
   // Over a tip that has not been rested on yet: it stays while the pointer is on it, and is held if it stays a moment.
   for (let i = stack.length - 1; i > k; i--) {
@@ -409,6 +447,7 @@ const pointAt = (x: number, y: number): Element | null => (typeof document.eleme
 /** Put every tip away. */
 export function hideTips(): void {
   cancelPending();
+  cancelAway();
   closeFrom(0);
   hidePeek();
 }
