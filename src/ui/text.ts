@@ -1,7 +1,7 @@
 import { enterWords } from './ruins';
 import {
   WOUND,
-  CARDS, ENEMY, RUIN, SKILL, SPELLS, TACTICS, UNIT, currentPlayerId, enemyAttack, levelFor, unitAbilitiesOf,
+  CARDS, ENEMY, RUIN, SKILL, SPELLS, TACTICS, UNIT, currentPlayerId, enemyAttack, lastTurn, levelFor, unitAbilitiesOf,
   type Action, type Effect, type GameState, type Op, type Payment, type Player,
 } from '../engine';
 
@@ -429,7 +429,8 @@ export function endTurnWords(s: GameState): string {
   if (rewards && levels) return `${claim} and level up`;
   if (rewards) return claim;
   if (levels) return 'Level up';
-  if (!p.timeBending && p.hand.some((id) => id !== WOUND)) return 'Finish actions';
+  // (No discarding before the draw on a last turn of the Round or the game: nothing drawn then could be played.)
+  if (!p.timeBending && !lastTurn(s) && p.hand.some((id) => id !== WOUND)) return 'Finish actions';
   return 'End turn';
 }
 

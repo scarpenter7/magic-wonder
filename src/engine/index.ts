@@ -11,5 +11,5 @@ export { Rng } from './rng';
 export { commandTokens, unitAbilitiesOf, terrainCost, isNight, upgrade, exploreSlots, nextTileKind, bondsFree, commandFree, UNIT, ENEMY, SKILL, RUIN } from './state';
 export { enemyArmor, enemyAttack, enemyAbilities, enemyResists, fortLayers, CHAOS_WHEEL, diceAllowed } from './effects';
 export {
-  Game, applyAction, createGame, currentPlayerId, damagePreview, legalActions, moveCost, scoreGame, viewFor, type ApplyResult, type DamagePreview, type Score,
+  Game, applyAction, createGame, currentPlayerId, damagePreview, lastTurn, legalActions, moveCost, scoreGame, viewFor, type ApplyResult, type DamagePreview, type Score,
 } from './engine';

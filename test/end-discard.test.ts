@@ -13,6 +13,32 @@ function turn(hand: string[], seed = 7): { s: GameState; id: number } {
 }
 
 describe('discarding before drawing at the end of a turn', () => {
+  it('is not offered on a last turn of the Round: the decks are shuffled before the cards could be played', () => {
+    const { s, id } = turn(['rage', 'rage', 'march', 'wound']);
+    // The other hero has announced the end of the Round: this turn is this hero's last.
+    s.endAnnouncedBy = s.players.find((p) => p.id !== id)!.id;
+    s.finalTurnsLeft = 1;
+    expect(legalActions(s).filter((a) => a.type === 'tidy')).toEqual([]);
+    const t = applyAction(s, { type: 'endTurn' }).state;
+    // Nothing to choose, so the turn ends at once, and the Round with it.
+    expect(t.endOfTurn).toBeNull();
+    expect(t.round).toBe(s.round + 1);
+  });
+
+  it('is not offered on the last turns of the game, but still is on the turn that took the last city', () => {
+    const { s } = turn(['rage', 'march']);
+    s.finalTurns = s.players.length + 1;
+    let t = applyAction(s, { type: 'endTurn' }).state;
+    expect(legalActions(t)).toEqual([{ type: 'tidy', card: 'rage' }, { type: 'tidy', card: 'march' }, { type: 'finishTurn' }]);
+    t = applyAction(t, { type: 'finishTurn' }).state;
+    expect(t.finalTurns).toBe(s.players.length);
+    const next = currentPlayerId(t)!;
+    Object.assign(t.players[next], { hand: ['rage', 'march'], cardsUsed: 1 });
+    const u = applyAction(t, { type: 'endTurn' }).state;
+    expect(u.endOfTurn).toBeNull();
+    expect(currentPlayerId(u)).not.toBe(next);
+  });
+
   it('offers each kind of non-Wound card in hand, and End turn to keep them all', () => {
     const { s, id } = turn(['rage', 'rage', 'march', 'wound']);
     const t = applyAction(s, { type: 'endTurn' }).state;

@@ -1183,11 +1183,22 @@ function continueEndOfTurn(state: GameState, rng: Rng, chosen = false): void {
 }
 
 /**
+ * Whether the turn being played is the hero's last before every deck is shuffled again or the game ends: the end of
+ * the Round has been announced, or every city has fallen and the last turns are being played (the turn that took the
+ * last city is not one of them: its hero plays once more).
+ */
+export function lastTurn(state: GameState): boolean {
+  return state.endAnnouncedBy !== null || (state.finalTurns !== null && state.finalTurns <= state.players.length);
+}
+
+/**
  * Before drawing at the end of a turn, any number of non-Wound cards may be discarded from the hand (rulebook, End of
  * the Turn, step 7a): one action per kind of card held. Not when nothing will be drawn (Time Bending).
  */
 function tidyActions(state: GameState, p: Player): Action[] {
-  if (state.endOfTurn?.noDraw) return [];
+  // Nor on a hero's last turn of the Round or of the game: the decks are shuffled again (or the game is over) before
+  // the cards drawn could be played, so there is nothing to choose.
+  if (state.endOfTurn?.noDraw || lastTurn(state)) return [];
   return [...new Set(p.hand.filter((id) => id !== WOUND))].map((card): Action => ({ type: 'tidy', card }));
 }
 
