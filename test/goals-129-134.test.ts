@@ -87,4 +87,52 @@ describe('G129 to G134', () => {
     click(document.querySelector('[data-rp="stop"]'));
     expect(document.querySelector('[data-key="player-0"] .nowtag')!.textContent).toBe('Playing now');
   }, 120000);
+
+  it('G133: a rampaging enemy beside the hero is challenged by clicking it on the map, after one confirm', async () => {
+    const beside = (s: GameState, pid: number) => {
+      const p = s.players[pid];
+      for (const h of Object.values(s.hexes)) { delete h.rampaging; if (h.enemy && !h.site) delete h.enemy; }
+      const at = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, -1], [-1, 1]].map(([dq, dr]) => s.hexes[`${p.q + dq},${p.r + dr}`]).find((h) => h && !h.site && !h.enemy && ['plains', 'hills', 'forest'].includes(h.terrain))!;
+      Object.assign(at, { enemy: 'prowlers', rampaging: 'orc' });
+    };
+    await open(beside);
+    const hex = document.querySelector('#map polygon.hex.dare[data-challenge]')!;
+    expect(hex).not.toBeNull();
+    const token = document.querySelector('#map [data-key^="tok-"][data-challenge]')!;
+    expect(token.getAttribute('data-enemy')).toBe('prowlers');
+    expect(document.querySelector('#map .mdare')).not.toBeNull();
+    // Pointing at it says so.
+    token.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 10, clientY: 10 }));
+    expect(document.getElementById('tip')!.textContent).toMatch(/Click to challenge.*your action for the turn.*Prowlers/s);
+    // One confirm, naming the enemy; Cancel and Esc put it away with nothing done.
+    click(token);
+    const ask = () => document.querySelector('.mapwrap > .dareask');
+    expect(ask()!.textContent).toMatch(/Challenge the Prowlers\?This is your action for the turn\./);
+    expect(document.querySelector('.combatscreen')).toBeNull();
+    click(ask()!.querySelector('[data-dare-no]'));
+    expect(ask()).toBeNull();
+    click(document.querySelector('#map polygon.hex.dare'));
+    expect(ask()).not.toBeNull();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(ask()).toBeNull();
+    click(document.querySelector('#map [data-key^="tok-"][data-challenge]'));
+    click(ask()!.querySelector('[data-dare-go]'));
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(document.querySelector('.combatscreen .cename')!.textContent).toBe('Prowlers');
+    expect(ask()).toBeNull();
+    // In the fight nothing on the map is offered for a challenge.
+    expect(document.querySelector('#map [data-challenge]')).toBeNull();
+  });
+
+  it('G133: not beside one, a rampaging enemy only shows its help', async () => {
+    await open((s, pid) => {
+      const p = s.players[pid];
+      for (const h of Object.values(s.hexes)) { delete h.rampaging; if (h.enemy && !h.site) delete h.enemy; }
+      const far = Object.values(s.hexes).find((h) => !h.site && ['plains', 'hills', 'forest'].includes(h.terrain) && Math.max(Math.abs(h.q - p.q), Math.abs(h.r - p.r), Math.abs(h.q + h.r - p.q - p.r)) >= 2)!;
+      Object.assign(far, { enemy: 'prowlers', rampaging: 'orc' });
+    });
+    expect(document.querySelector('#map [data-enemy="prowlers"]')).not.toBeNull();
+    expect(document.querySelector('#map [data-challenge]')).toBeNull();
+    expect(document.querySelector('#map .mdare')).toBeNull();
+  });
 });

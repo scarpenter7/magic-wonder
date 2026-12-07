@@ -1126,3 +1126,14 @@ button.back .bico, button.closex .bico { margin-right: 0; }
 .player.cur.replaying { border-style: dashed !important; box-shadow: none; background: color-mix(in srgb, var(--hero) 7%, transparent); animation: none; }
 .nowtag.replay { color: var(--hero); background: #14100c; border: 1px dashed var(--hero); padding: 0 8px; cursor: help; }
 .nowtag.quiet { color: var(--hero); background: #14100c; border: 1px solid color-mix(in srgb, var(--hero) 55%, transparent); padding: 0 8px; opacity: .9; cursor: help; }
+/* G133: a rampaging enemy that can be challenged from where the hero stands. Its space glows red like a fight to walk
+   into, steadily, with crossed swords beside the token; a click asks once, over the foot of the map. */
+polygon.hex.dare { fill: #ff3b2f2e; stroke: #ff5a4a; stroke-width: 3; stroke-opacity: 1; cursor: pointer; }
+polygon.hex.dare:hover { fill: #ff3b2f5c; }
+#map [data-challenge] { cursor: pointer; }
+.mdare circle { fill: #7a1d14; stroke: #ffd9c9; stroke-width: 1.2; } .mdare { color: #fff; }
+.twarn.dare { border-color: #ff8a70; }
+.mapwrap > .dareask { position: absolute; left: 14px; bottom: 14px; z-index: 25; display: flex; align-items: center; gap: 10px; padding: 9px 12px; max-width: calc(100% - 24px);
+  background: #1b1410f6; border: 1px solid #ff8a70; border-radius: 10px; box-shadow: 0 8px 26px #000c; zoom: var(--ts); cursor: default; }
+.dareask .daretok { line-height: 0; flex: none; } .dareask .daretext { display: flex; flex-direction: column; min-width: 0; } .dareask .daretext b { font-size: 15px; } .dareask .daretext small { opacity: .8; }
+.dareask button { white-space: nowrap; flex: none; }

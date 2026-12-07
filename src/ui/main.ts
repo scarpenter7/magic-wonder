@@ -12,7 +12,7 @@ import { DEFAULT_THEME, THEMES, applyTheme, artSet, heroColor, heroColors, setTh
 import { TUTORIAL, tutorialGame } from './tutorial';
 import { SCORE_PARTS, guideSource } from './guide';
 import { ELEMENT, actionText, cap, effectText, esc, opText, payText } from './text';
-import { installTips, refreshTip, reputationTrack, resetTips, setHeroHelp, tip } from './tooltip';
+import { hideTips, installTips, refreshTip, reputationTrack, resetTips, setHeroHelp, tip } from './tooltip';
 import './encyclopedia';
 import { applySizes, fitVictory, grips, onResize } from './resize';
 import { actionIcon, buttonIcon, setIconState } from './acticons';
@@ -1259,6 +1259,9 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
   const fight = (k: string): Reach | undefined => { const at = moves.has(k) || walk(k) ? fights.get(k) : undefined; return at?.fight ? at : undefined; };
   const alarm = (k: string): string => { const at = fight(k); if (!at) return ''; const w = fightWarning(s, k, at); return `<div class="twarn"><b>${swords(13)} ${esc(w.head)}</b>${kw(w.text)}</div>`; };
   const explores = legal.filter((a) => a.type === 'explore') as Extract<Action, { type: 'explore' }>[];
+  // Rampaging enemies beside the hero that may be challenged now (G133): each can be clicked on the map.
+  const dares = new Set(interactive ? legal.flatMap((a) => (a.type === 'challenge' && a.targets.length === 1 ? a.targets : [])) : []);
+  const dareTip = (k: string): string => (dares.has(k) ? `<div class="twarn dare"><b>${swords(13)} Click to challenge</b>${kw(`Fight the ${ENEMY[s.hexes[k].enemy!].name} from where you stand. It is your action for the turn.`)}</div>` : '');
   const edge = frontier(s);
   const pts = [...hexes.map((h) => px(h.q, h.r)), ...edge.open.flatMap(([i, j]) => slotHexes(i, j).map(([q, r]) => px(q, r)))];
   const xs = pts.map((p) => p[0]);
@@ -1320,9 +1323,10 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
     const [x, y] = px(h.q, h.r);
     const k = `${h.q},${h.r}`;
     const go = interactive && moves.has(k);
-    about.set(k, `${tip(alarm(k) + hexTip(s, h))} data-hex="${k}"${go ? ` data-move="${k}"` : walk(k) ? ` data-walk="${k}"` : ''}${fight(k) ? ` data-fight="${fight(k)!.provokes.join(' ')}"` : ''}`);
-    const poly = `<polygon class="hex${lakeCoast.has(k) ? ' coastlake' : ''}${go ? ' go' : walk(k) ? ' go far' : ''}${fight(k) ? ' fight' : ''}${inspect === k ? ' sel' : ''}" ${about.get(k)} points="${corners(x, y)}"/>`;
-    const rank = inspect === k ? 3 : fight(k) ? 2 : go || walk(k) ? 1 : 0;
+    const dare = dares.has(k);
+    about.set(k, `${tip(alarm(k) + dareTip(k) + hexTip(s, h))} data-hex="${k}"${go ? ` data-move="${k}"` : walk(k) ? ` data-walk="${k}"` : ''}${dare ? ` data-challenge="${k}"` : ''}${fight(k) ? ` data-fight="${fight(k)!.provokes.join(' ')}"` : ''}`);
+    const poly = `<polygon class="hex${lakeCoast.has(k) ? ' coastlake' : ''}${go ? ' go' : walk(k) ? ' go far' : ''}${fight(k) ? ' fight' : ''}${dare ? ' dare' : ''}${inspect === k ? ' sel' : ''}" ${about.get(k)} points="${corners(x, y)}"/>`;
+    const rank = inspect === k ? 3 : fight(k) || dare ? 2 : go || walk(k) ? 1 : 0;
     if (rank) lit.push([rank, poly]);
     else out += poly;
   }
@@ -1331,7 +1335,7 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
   for (const h of [...hexes].sort((a, b) => px(a.q, a.r)[1] - px(b.q, b.r)[1])) {
     const [x, y] = px(h.q, h.r);
     const k = `${h.q},${h.r}`;
-    const move = ` data-hex="${k}"${interactive && moves.has(k) ? ` data-move="${k}"` : walk(k) ? ` data-walk="${k}"` : ''}`;
+    const move = ` data-hex="${k}"${interactive && moves.has(k) ? ` data-move="${k}"` : walk(k) ? ` data-walk="${k}"` : ''}${dares.has(k) ? ` data-challenge="${k}"` : ''}`;
     const go = interactive && moves.has(k);
     out += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">`;
     if (h.site) out += `<g ${about.get(k)}>${siteArt(h.site, h.color, !!h.burned, h.q, h.r)}</g>`;
@@ -1351,7 +1355,7 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
       const tx = -((tokens.length - 1) * step) / 2 + i * step;
       // Keyed by which copy of the enemy it is, so a token keeps its identity when a neighbour falls.
       const nth = tokens.slice(0, i).filter((o) => o.enemyId === g.enemyId).length;
-      out += `<g transform="translate(${tx.toFixed(1)} ${h.site ? (theme().layout === 'flat' ? -17 : -22) : 3})" data-key="tok-${k}-${g.enemyId}-${nth}" data-tokhex="${k}" data-enemy="${g.enemyId}" data-state="${g.revealed ? 'up' : 'down'}" ${tip(g.revealed ? enemyCard(g.enemyId, undefined, h.garrison?.includes(g as never) ? h.site : undefined) : hiddenTip(g.enemyId, h.garrison?.includes(g as never) ? h.site : undefined))}${move}><g class="in">${enemyToken(g.enemyId, r, g.revealed)}</g></g>`;
+      out += `<g transform="translate(${tx.toFixed(1)} ${h.site ? (theme().layout === 'flat' ? -17 : -22) : 3})" data-key="tok-${k}-${g.enemyId}-${nth}" data-tokhex="${k}" data-enemy="${g.enemyId}" data-state="${g.revealed ? 'up' : 'down'}" ${tip(g.revealed ? (h.enemy === g.enemyId ? dareTip(k) : '') + enemyCard(g.enemyId, undefined, h.garrison?.includes(g as never) ? h.site : undefined) : hiddenTip(g.enemyId, h.garrison?.includes(g as never) ? h.site : undefined))}${move}><g class="in">${enemyToken(g.enemyId, r, g.revealed)}</g></g>`;
     });
     // G113 (Sam, 2026-12-05; this brings back what G40 took off the map): a ruins space shows what its token is,
     // at the top of the space where a site's guards stand, clear of the hero and the ruins themselves. Unknown: the
@@ -1396,6 +1400,7 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
       out += `<g class="mcost far${fight(k) ? ' fight' : ''}" transform="translate(0 ${g.costY}) scale(${textScale()})"><circle r="6"/><text y="2.9">${walk(k)!.cost}</text>${walk(k)!.fixed ? padlock : ''}</g>`;
     }
     // Arriving here starts a fight: said on the space itself, in red, with crossed swords.
+    if (dares.has(k)) out += `<g class="mdare" pointer-events="none" transform="translate(${theme().layout === 'flat' ? 17 : 15} -15) scale(${textScale()})"><circle r="9.5"/><g transform="translate(-7 -7)">${swords(14)}</g></g>`;
     if (fight(k)) out += `<g class="mfight" transform="translate(0 ${g.costY + 13 * textScale()}) scale(${textScale()})"><rect x="-20" y="-5.8" width="40" height="11.6" rx="5.8"/>${extraOf('icon-swords') ? `<g transform="translate(-13 0)">${fitted(extraOf('icon-swords')!, 0, 0, 10)}</g>` : '<g transform="translate(-13 0)"><path d="M-2.8 2.8 2.8-2.8M2.8 2.8-2.8-2.8"/><path class="hilt" d="M-3.4 1.3-1.3 3.4M3.4 1.3 1.3 3.4"/></g>'}<text x="4.5" y="2.5">FIGHT</text></g>`;
     out += '</g>';
   }
@@ -2235,6 +2240,17 @@ export function lastTurns(s: GameState): { by: number; left: number[]; done: num
 }
 
 /** The band at the top of the map while the Round is ending (G79): it stays until the Round is over. */
+/** The hex of the rampaging enemy the player clicked to challenge, while the confirm is up (G133). */
+let daring: string | null = null;
+/** The one confirm before a challenge started from the map: it names the enemy and says what it costs. */
+function dareAsk(s: GameState, legal: Action[]): string {
+  if (daring === null) return '';
+  const a = legal.find((x) => x.type === 'challenge' && x.targets.length === 1 && x.targets[0] === daring);
+  const id = s.hexes[daring]?.enemy;
+  // No longer possible (the action is taken, the hero moved away): the question goes.
+  if (!a || !id) { daring = null; return ''; }
+  return `<div class="dareask" role="dialog" aria-label="Challenge" data-key="dareask"><span class="daretok">${tokenPic(id, 40)}</span><span class="daretext"><b>Challenge the ${esc(ENEMY[id].name)}?</b><small>${kw('This is your action for the turn.')}</small></span><button class="primary" data-dare-go>${buttonIcon('swords')}Challenge${fixedOf(a) ? LOCK : ''}</button><button data-dare-no>${buttonIcon('cancel')}Cancel</button></div>`;
+}
 function roundBand(s: GameState): string {
   const ending = lastTurns(s);
   if (!ending) return '';
@@ -2566,7 +2582,7 @@ function draw(): void {
   const scrolledTo = keptScroll();
   app().innerHTML = `<div class="layout${replay ? ' replaying' : ''}">
     <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${extraOf(`time-${s.time}`) ? `<span class="chip ${s.time} painted" data-kw="${s.time}">${pictureSvg(extraOf(`time-${s.time}`)!, 20)}${s.time === 'day' ? 'Day' : 'Night'}</span>` : chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}${chip('map', `${s.tileStack.length} tiles left`, 'explore', '', watch('tiles', s.tileStack.length))}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn"><span class="turnpic" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, heroColor(p.hero, p.id), 26)}</span> ${prompt}</span><button class="scorebtn" data-guide-open title="How to win: the score so far, what every point comes from, and what wins games">${scoreMark()}Score</button><button class="encbtn" data-enc-open="" title="Encyclopedia: every monster, site, Unit, card and Skill, to search and read (E)">${bookMark()} Encyclopedia</button>${visualsMenu()}${textMenu()}${animButton()}<button id="reload" title="Reload the page, for instance to get a newer version. The game carries on from where it is.">⟳ Reload</button>${online || tutorial ? '' : saveButton()}${online ? '' : `<button id="menu" title="${tutorial ? 'Leave the tutorial for the first screen.' : 'Back to the first screen. This game is kept, and can be continued from there.'}">Menu</button>`}</div>
-    <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}${roundBand(s)}${s.combat ? combatScreen(s, human && !replay ? legal : [], turnbox) : ''}${replay || s.phase !== 'turns' ? '' : inPlay(p)}<div class="mapctl"><button data-turn="-1" title="Turn the map left by one side (double-click: back to the usual view)" aria-label="Turn the map left">⟲</button><button data-turn="1" title="Turn the map right by one side (double-click: back to the usual view)" aria-label="Turn the map right">⟳</button>${mapTurn ? `<button data-turn="0" class="turnback" title="Turn the map back to the usual view">${mapTurn <= 3 ? mapTurn * 60 : (mapTurn - 6) * 60}° ✕</button>` : ''}<button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, legal)}${step ? coach() : ''}${atSite && recruiting ? recruitView(s, p, legal) : ''}${!replay && pileHero !== null && s.players[pileHero] && pileHero !== shown?.id ? pileView(s.players[pileHero], false) : shown && !replay ? pileView(shown) : (pileOpen = null, '')}${preparing && prepActs.length ? prepView(p, prepActs, legal) : ''}</div>
+    <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}${roundBand(s)}${dareAsk(s, legal)}${s.combat ? combatScreen(s, human && !replay ? legal : [], turnbox) : ''}${replay || s.phase !== 'turns' ? '' : inPlay(p)}<div class="mapctl"><button data-turn="-1" title="Turn the map left by one side (double-click: back to the usual view)" aria-label="Turn the map left">⟲</button><button data-turn="1" title="Turn the map right by one side (double-click: back to the usual view)" aria-label="Turn the map right">⟳</button>${mapTurn ? `<button data-turn="0" class="turnback" title="Turn the map back to the usual view">${mapTurn <= 3 ? mapTurn * 60 : (mapTurn - 6) * 60}° ✕</button>` : ''}<button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, legal)}${step ? coach() : ''}${atSite && recruiting ? recruitView(s, p, legal) : ''}${!replay && pileHero !== null && s.players[pileHero] && pileHero !== shown?.id ? pileView(s.players[pileHero], false) : shown && !replay ? pileView(shown) : (pileOpen = null, '')}${preparing && prepActs.length ? prepView(p, prepActs, legal) : ''}</div>
     <div class="tray${s.time === 'night' ? ' night' : ''}">${tray}</div>${grips()}
     <div class="side">
       <div class="sidescroll">
@@ -2842,6 +2858,10 @@ function draw(): void {
   if (mover) mover.onclick = () => { const near = legal.find((a) => a.type === 'move' && `${a.q},${a.r}` === inspect); if (near) act(near); else if (inspect) walkTo(inspect); };
   app().querySelectorAll<SVGElement>('[data-move]').forEach((el) => (el.onclick = () => { if (!dragged) act(legal.find((a) => a.type === 'move' && `${a.q},${a.r}` === el.dataset.move)!); }));
   app().querySelectorAll<SVGElement>('[data-walk]').forEach((el) => (el.onclick = () => { if (!dragged) walkTo(el.dataset.walk!); }));
+  // G133: a rampaging enemy beside the hero is challenged by clicking it; one confirm, as the choice cannot be a slip.
+  app().querySelectorAll<SVGElement>('#map [data-challenge]').forEach((el) => (el.onclick = () => { if (dragged) return; daring = el.dataset.challenge!; hideTips(); render(null); }));
+  app().querySelectorAll<HTMLElement>('[data-dare-go]').forEach((el) => (el.onclick = () => { const a = legal.find((x) => x.type === 'challenge' && x.targets.length === 1 && x.targets[0] === daring); daring = null; if (a) act(a); else render(null); }));
+  app().querySelectorAll<HTMLElement>('[data-dare-no]').forEach((el) => (el.onclick = () => { daring = null; render(null); }));
   // Pointing at a space where a fight would start picks out the enemies that would be provoked.
   app().querySelectorAll<SVGElement>('#map [data-fight]').forEach((el) => {
     // ...and the arrows from this space to them stand out from the rest.
@@ -3753,6 +3773,7 @@ if (typeof document !== 'undefined') {
     else if (e.key === 'ArrowRight') { e.preventDefault(); replayControl('next'); }
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && game && preparing) { preparing = false; render(null); return; } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && game && daring !== null) { daring = null; render(null); } });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && game && (inspect || sideMenu !== null || payMenu !== null || saveMenu || pile || recruiting)) { if (recruiting) recruiting = null; else if (pile) pile = null; else { inspect = null; sideMenu = null; payMenu = null; saveMenu = false; } render(replay ? null : 350); } });
   // A click anywhere else puts the Sideways menu away. Whatever was clicked acts first; the menu is redrawn away
   // only if that did not already redraw the screen.
