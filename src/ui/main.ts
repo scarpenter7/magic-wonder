@@ -2300,7 +2300,9 @@ function draw(): void {
   const step = tutorial && !replay ? TUTORIAL[tutorial.i] : null;
   const legal = human ? game.legal().filter((a) => !step || (step.want ? step.want(a, s) : false)) : [];
   // Whose hand is on screen: the acting human, or the last human to look while an AI moves. Nobody's during a replay.
-  const shown = replay ? null : mine ? p : viewer !== null ? s.players[viewer] : null;
+  // (G130: where only one hero is played at this screen, it is theirs from the start, before their first turn too.)
+  const locals = s.players.filter((x) => control(x.id) === 'local');
+  const shown = replay ? null : mine ? p : viewer !== null ? s.players[viewer] : locals.length === 1 ? locals[0] : null;
   // The panel goes back to the hand by itself when the player must act from it (G67): a turn of theirs begins, a tactic
   // or a reward is to be chosen, cards are to be given up. Damage in a fight is the exception: it may be given to Units.
   const need = `${pid}|${s.round}|${s.phase}|${!!s.endOfTurn}|${!!s.mindRead}|${s.endOfTurn ? p.pending.length : ''}`;
@@ -2486,7 +2488,14 @@ function draw(): void {
       <button data-rp="pause"${done ? ' disabled' : ''}>${replay.paused ? '▶ Resume' : '❚❚ Pause'}</button><button data-rp="prev"${k <= 1 ? ' disabled' : ''} title="Back one step (←)">◂ Previous step</button><button data-rp="next"${done ? ' disabled' : ''} title="On one step (→)">Next step ▸</button><button data-rp="speed">Speed ${replay.speed}×</button><button data-rp="again">↺ From the start</button><button data-rp="stop" class="primary">Back to the game</button></div>
       <div class="hand played">${played || '<span class="dim">Cards played this turn will gather here.</span>'}</div>`;
   } else {
-    const counters = human ? `${chip('move', `Move ${p.movePoints}`, 'move', 'big', res('move', p.movePoints))}${influenceChip(s, p, res('influence', p.influencePoints))}${p.healPoints ? chip('heal', `Healing ${p.healPoints}`, 'heal', 'big', res('heal', p.healPoints, 'pop')) : ''}<span class="poolbox"><span class="lbl" data-kw="token">Mana</span>${mana(tokens, 'token', `t${p.id}`, 30, (c) => manaOff(s, p, c))}</span><span class="poolbox"><span class="lbl" data-kw="crystal">Crystals</span>${mana(p.crystals, 'crystal', `tc${p.id}`, 30)}</span>` : '';
+    // The bar always shows Move, Influence, Mana and Crystals (G130): the acting hero's on their turn, and otherwise
+    // those of the hero whose hand is on screen, who waits for a rival, an AI or the other side of an online game.
+    // Before, the four went away whenever this screen could not act, and the crystals could be read only in the
+    // Heroes panel.
+    const own = human ? p : shown;
+    const ownTokens = own ? { ...own.tokens, gold: own.goldTokens, black: own.blackTokens } : tokens;
+    const ownRes = (name: string, value: number, flag = '') => watch(`res-${own!.id}-${name}`, value, flag);
+    const counters = own ? `${chip('move', `Move ${own.movePoints}`, 'move', 'big', ownRes('move', own.movePoints))}${influenceChip(s, own, ownRes('influence', own.influencePoints))}${own.healPoints ? chip('heal', `Healing ${own.healPoints}`, 'heal', 'big', ownRes('heal', own.healPoints, 'pop')) : ''}<span class="poolbox" data-pool="mana"><span class="lbl" data-kw="token">Mana</span>${mana(ownTokens, 'token', `t${own.id}`, 30, (c) => manaOff(s, own, c))}</span><span class="poolbox" data-pool="crystals"><span class="lbl" data-kw="crystal">Crystals</span>${mana(own.crystals, 'crystal', `tc${own.id}`, 30)}</span>` : '';
     // The Source is shared, so its dice show above the hand whoever's turn it is, beside the Mana and Crystals (G29).
     const source = `<span class="srcbox poolbox"><span class="lbl" data-kw="source">${extraOf('icon-die') ? iconSvg('die', 16) : ''}Source</span>${sourceCount(s)}<span class="dice">${dice(s)}</span></span>`;
     // The hand panel's tabs (G67): the hand, and the Skills and Units of the hero shown, or of the hero picked.
