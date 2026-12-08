@@ -21,6 +21,7 @@ import { payRank, preferTokens } from './payorder';
 import { cardHelp, helpsPhase } from './phasehelp';
 import { TITLES, cellHelp, columnHelp, scoreLines, type ScoreKey } from './scorehelp';
 import { noRoom, noRoomHelp, noRoomNote } from './noroom';
+import { barShares, enemyBar, settleBars, type EnemyBar } from './combatbars';
 import { APP_ICON } from './appicon';
 import { readyKey, readySkills, type ReadySkill } from './readyskills';
 import { applyTextScale, setTextScale, textMenu, textScale } from './textsize';
@@ -894,31 +895,32 @@ function takeLabel(damage: number, wounds: number, traits: string[], units: bool
   const more = [ko ? 'knockout' : '', units ? 'less if a Unit takes it' : ''].filter(Boolean).join('; ');
   return `Take ${damage} damage${traits.includes('brutal') ? ' (doubled: Brutal)' : ''} → ${cost}${more ? ` (${more})` : ''}`;
 }
-/** The buttons and warnings under one attacking enemy in the block phase. */
-function defendCell(s: GameState, p: Player, c: Combat, i: number, legal: Action[]): string {
+/**
+ * How one attacking enemy stands in the block phase: the Block action if there is Block enough, what taking its attack
+ * costs, and the warnings that go with it. The enemy's bar is the control (Sam, 2026-12-07); the fight's table keeps
+ * the warnings and, after Take, the choice of who takes the damage.
+ */
+function defendState(s: GameState, p: Player, c: Combat, i: number, legal: Action[]) {
   const taken = acceptedIn(s);
   const block = legal.find((a) => a.type === 'block' && a.target === i);
   const { damage, wounds } = hurtOf(s, i);
   const units = unitsCanTake(s);
   const ko = knocksOut(s, i, taken);
   const warn = dangers(p, c, i, ko, damage);
-  const defend = block
-    ? `<button class="defend primary" data-act="${legal.indexOf(block)}" data-defend="${i}" title="Spend the Block gathered on this enemy">${buttonIcon('block')}Defend ✓</button>`
-    : `<button class="defend" disabled title="Gather more Block, then defend">${buttonIcon('block')}Defend: ${blockShort(c, i)} more Block</button>`;
   const name = (kind: string) => UNIT[kind.split(' ')[0]]?.name ?? kind;
   const planned = taken.get(i);
   const result = planned ? shareOut(s, taken, i, planned, true) : null;
+  // With no Unit to share it, the hero takes it all and there are no shares to list: the Wounds are named all the same.
   const label = planned && result
-    ? `Taken: ${result.shares.map((sh) => (sh.kind ? `${name(sh.kind)} ${sh.fate === 'destroyed' ? 'destroyed' : sh.fate === 'unhurt' ? 'unhurt' : 'wounded'}` : `${sh.wounds} Wound${sh.wounds === 1 ? '' : 's'}`)).join(', ')}`
+    ? `Taken: ${result.shares.length ? result.shares.map((sh) => (sh.kind ? `${name(sh.kind)} ${sh.fate === 'destroyed' ? 'destroyed' : sh.fate === 'unhurt' ? 'unhurt' : 'wounded'}` : `${sh.wounds} Wound${sh.wounds === 1 ? '' : 's'}`)).join(', ') : `${wounds} Wound${wounds === 1 ? '' : 's'}`}`
     : takeLabel(damage, wounds, enemyAbilities(c.enemies[i]), units, ko);
-  if (sharing?.enemy === i) return `<div class="defendbar">${defend}</div>${takeChooser(s, c, i, name)}${warn.lines.length ? `<div class="dangers${warn.loud ? ' loud' : ''}">${warn.lines.map((l) => `<div>${l}</div>`).join('')}</div>` : ''}`;
-  const take = taken.has(i)
-    ? `<button class="take on" data-accept="${i}" title="Taken back until the last enemy is settled">${buttonIcon('wound')}✓ ${label} <i>✕</i></button>`
-    : confirming === i
-      ? `<button class="take danger confirm" data-accept="${i}">${buttonIcon('wound')}Take ${damage} damage and lose your hand? Click again</button>`
-      : `<button class="take${warn.loud ? ' danger' : ''}" data-accept="${i}" ${tutorial ? 'disabled title="Not in this lesson: here the attack is blocked"' : 'title="Accept this attack and spend nothing on it"'}>${buttonIcon('wound')}${label}</button>`;
-  const lines = [...warn.lines, ...(warn.loud && units && !planned ? ['A Unit can take this attack instead of you: Take asks who takes the damage.'] : [])];
-  return `<div class="defendbar">${defend}${take}</div>${lines.length ? `<div class="dangers${warn.loud ? ' loud' : ''}">${lines.map((l) => `<div>${l}</div>`).join('')}</div>` : ''}`;
+  return { block, damage, units, warn, name, planned, label, isTaken: taken.has(i), asking: sharing?.enemy === i };
+}
+/** Under one attacking enemy in the fight's table, in the block phase: who takes an accepted attack, and the warnings. */
+function defendCell(s: GameState, p: Player, c: Combat, i: number, legal: Action[]): string {
+  const d = defendState(s, p, c, i, legal);
+  const lines = d.asking ? d.warn.lines : [...d.warn.lines, ...(d.warn.loud && d.units && !d.planned ? ['A Unit can take this attack instead of you: taking it asks who takes the damage.'] : [])];
+  return `${d.asking ? takeChooser(s, c, i, d.name) : ''}${lines.length ? `<div class="dangers${d.warn.loud ? ' loud' : ''}">${lines.map((l) => `<div>${l}</div>`).join('')}</div>` : ''}`;
 }
 /**
  * After Take, where Units could share the damage: who takes it, one share at a time, each choice saying what it will
@@ -2066,7 +2068,8 @@ function combatBox(s: GameState, legal: Action[] = []): string {
     const state = e.defeated ? 'defeated' : e.blocked ? 'blocked' : e.noAttack ? 'not attacking' : e.dealt ? 'damage dealt' : '';
     const live = { armor: enemyArmor(e), attack, abilities, resists: enemyResists(e) as string[] };
     const i = c.enemies.indexOf(e);
-    const settle = settling.includes(i) ? `<tr class="defendrow" data-key="defend-${i}"><td colspan="5">${defendCell(s, p, c, i, legal)}</td></tr>` : '';
+    const under = settling.includes(i) ? defendCell(s, p, c, i, legal) : '';
+    const settle = under ? `<tr class="defendrow" data-key="defend-${i}"><td colspan="5">${under}</td></tr>` : '';
     return `<tr class="${e.defeated ? 'gone' : ''}" data-key="cmb-${c.enemies.indexOf(e)}" data-state="${state}"><td>${tokenPic(e.enemyId, 34)} <b>${esc(def.name)}</b>${e.summonedId ? `<br><span class="dim">calls ${esc(ENEMY[e.summonedId].name)}</span>` : ''}${state ? `<br><span class="state">${state}</span>` : ''}</td><td>${attack ? `${ELEMENT[attack.element]}${attack.value}` : '—'}</td><td>${live.armor}</td><td>${artSet() ? traitRow({ abilities, resists: live.resists }, 16) || '—' : [...abilities, ...live.resists.map((r) => `resists ${r}`)].map((a) => kw(a)).join(', ') || '—'}</td><td>${def.fame}</td></tr>` + settle;
   }).join('');
   // The hero's points for the fight. Each element has its own icon (Sam, 2026-12-06): the fist stands for a physical
@@ -2090,8 +2093,70 @@ function combatBox(s: GameState, legal: Action[] = []): string {
 let combatHidden = '';
 const fightId = (s: GameState): string => (s.combat ? `${s.round}.${s.turnIndex}.${s.combat.playerId}.${s.combat.enemies.map((e) => e.enemyId).join(',')}` : '');
 
+/**
+ * An enemy's bar for the phase being played (Sam, 2026-12-07): the points gathered against it, each element in its
+ * own colour and what counts for half hatched, up to a threshold that stands where the need is. It opens no panel
+ * when pointed at (the combat screen shows everything; Sam, 2026-12-06): what changes the count or the threshold is
+ * written under it, and the whole sum is its description for a screen reader.
+ */
+function enemyBarHtml(s: GameState, c: Combat, i: number, legal: Action[]): string {
+  const b = enemyBar(c, i);
+  if (!b) return '';
+  const pct = (share: number): string => `${(share * 100).toFixed(2)}%`;
+  const at = barShares(b);
+  const full = b.parts.filter((p) => !p.half);
+  const half = b.parts.filter((p) => p.half);
+  const seg = (p: { el: string; n: number }): string => `<i class="cbseg" data-element="${p.el}" style="flex-grow:${p.n}"></i>`;
+  const fill = `${full.map(seg).join('')}${b.halfWorth ? `<i class="cbhalf" style="flex-grow:${b.halfWorth}">${half.map(seg).join('')}</i>` : ''}`;
+  const icon = b.kind === 'attack' ? attackIcon('physical', 15) : iconSvg(b.kind === 'siege' ? 'siege' : b.kind === 'ranged' ? 'ranged' : 'block', 15);
+  const go = barChoice(s, c, i, b, legal);
+  return `<div class="cbwrap"><div class="cbar ${b.kind}${b.enough ? ' enough' : ''}${b.barred ? ' barred' : ''}${go.cls ? ` ${go.cls}` : ''}" data-bar="${i}-${c.phase}" data-have="${b.have}" data-need="${b.need}" ${go.attrs || `role="meter" aria-valuemin="0" aria-valuenow="${b.have}" aria-valuemax="${b.need}"`} aria-label="${esc(go.say ? `${go.say}. ` : '')}${esc(b.title)}: ${b.have} of ${b.need}" aria-description="${esc(b.help.join(' '))}">
+    <span class="cblabel">${icon}${esc(b.label)}</span>
+    <span class="cbtrack" style="--n:${b.scale}"><span class="cbfill" style="width:${pct(at.fill)}">${fill}</span>${at.ghost !== null ? `<i class="cbghost" style="left:${pct(at.ghost)}"></i>` : ''}<i class="cbmark" style="left:${pct(at.mark)}"></i></span>
+    <b class="cbnum">${b.barred ? '—' : `${b.have}<i>/</i>${b.need}`}${b.enough ? '<span class="cbok" aria-hidden="true">✓</span>' : ''}</b>
+    ${go.caption ? `<span class="cbdo">${go.caption}</span>` : ''}
+    ${b.notes.length ? `<small class="cbnote">${b.notes.map((n) => `<span>${kw(esc(n))}</span>`).join('')}</small>` : ''}
+  </div>${go.alt}</div>`;
+}
+
+/**
+ * What clicking an enemy's bar does (Sam, 2026-12-07): the bar is the choice, in place of a button elsewhere. A full
+ * Attack bar defeats the enemy. A full Block bar blocks it; one that is not full offers to take the attack, saying
+ * what that costs, and takes it back if clicked again before the last enemy is settled. Where there is Block enough
+ * and the damage could still be taken instead, a quiet line under the bar offers that.
+ */
+function barChoice(s: GameState, c: Combat, i: number, b: EnemyBar, legal: Action[]): { cls: string; attrs: string; caption: string; alt: string; say: string } {
+  const none = { cls: '', attrs: '', caption: '', alt: '', say: '' };
+  if (!legal.length) return none;
+  const name = ENEMY[c.enemies[i].enemyId].name;
+  const button = 'role="button" tabindex="0"';
+  if (b.kind !== 'block') {
+    const a = legal.find((x) => x.type === 'attack' && x.targets.length === 1 && x.targets[0] === i);
+    if (a) return { cls: 'go defeat', attrs: `${button} data-act="${legal.indexOf(a)}"`, caption: `${buttonIcon('swords')}Defeat ${esc(name)}${fixedOf(a) ? LOCK : ''}`, alt: '', say: `Defeat ${name}` };
+    return { ...none, cls: 'wait', caption: b.barred ? '' : `${b.need - b.have} more to defeat` };
+  }
+  if (!attackers(c).includes(i)) return none;
+  const p = s.players[c.playerId];
+  const d = defendState(s, p, c, i, legal);
+  const blockIt = d.block ? { cls: 'go blockit', attrs: `${button} data-act="${legal.indexOf(d.block)}" data-defend="${i}"`, caption: `${buttonIcon('block')}Block ${esc(name)}${fixedOf(d.block) ? LOCK : ''}`, say: `Block ${name}` } : null;
+  const ask = `Take ${d.damage} damage and lose your hand? Click again`;
+  if (d.asking) return blockIt ? { ...blockIt, alt: '' } : { ...none, cls: 'wait', caption: 'Choose who takes the damage' };
+  if (d.isTaken) return { cls: 'taken', attrs: `${button} data-accept="${i}" title="Taken back until the last enemy is settled"`, caption: `${buttonIcon('wound')}✓ ${esc(d.label)} <i class="cbundo">✕</i>`, alt: '', say: `Take back: ${d.label}` };
+  const danger = d.warn.loud ? ' danger' : '';
+  if (blockIt) {
+    const lower = d.label.charAt(0).toLowerCase() + d.label.slice(1);
+    const alt = tutorial
+      ? ''
+      : `<button class="cbalt take${danger}${confirming === i ? ' confirm' : ''}" data-accept="${i}" title="Accept this attack and spend nothing on it">${buttonIcon('wound')}${confirming === i ? esc(ask) : `or ${esc(lower)}`}</button>`;
+    return { ...blockIt, alt };
+  }
+  // In the tutorial's lesson the attack is blocked: the bar waits for the Block.
+  if (tutorial) return { ...none, cls: 'wait', caption: `${b.need - b.have} more Block to block it` };
+  return { cls: `take${danger}${confirming === i ? ' confirm' : ''}`, attrs: `${button} data-accept="${i}" title="Accept this attack and spend nothing on it"`, caption: `${buttonIcon('wound')}${confirming === i ? esc(ask) : esc(d.label)}`, alt: '', say: confirming === i ? ask : d.label };
+}
+
 /** One enemy of the fight at full size (G101): its token, figures, every trait with its rule, its Fame and how it stands. */
-function combatEnemy(c: Combat, e: CombatEnemy): string {
+function combatEnemy(s: GameState, c: Combat, e: CombatEnemy, legal: Action[]): string {
   const def = ENEMY[e.enemyId];
   const attack = enemyAttack(e);
   const abilities = [...enemyAbilities(e), ...(e.siteFortified ? ['walls'] : [])];
@@ -2102,6 +2167,7 @@ function combatEnemy(c: Combat, e: CombatEnemy): string {
   return `<div class="cenemy ${state[0]}" data-key="ce-${c.enemies.indexOf(e)}" data-state="${state[0]}">
     <div class="cehead">${tokenPic(e.enemyId, 64)}<div><b class="cename">${esc(def.name)}</b><div class="dim">${kw(cap(GROUP_NAME[def.group]))}${e.summonedId ? ` · calls ${esc(ENEMY[e.summonedId].name)}` : ''}</div><span class="cestate">${state[1]}</span></div></div>
     <div class="cestats">${num('attack', atk, 'Attack', 'attack', attackIcon(attack?.element ?? null, 20))}${num('armor', String(enemyArmor(e)), 'Armor', 'armor')}${num('fame', String(def.fame), 'Fame', 'fame')}</div>
+    ${enemyBarHtml(s, c, c.enemies.indexOf(e), legal)}
     ${traitList({ attack: attack?.element ?? null, abilities, resists, site: c.site?.kind })}
   </div>`;
 }
@@ -2118,7 +2184,7 @@ function combatScreen(s: GameState, legal: Action[], turnbox: string): string {
   const phases = PHASES.map(([k, name]) => `<span class="phase${c.phase === k ? ' on' : ''}">${name}</span>`).join('<i>›</i>');
   return `<div class="combatscreen" data-key="combat-screen" role="dialog" aria-label="Combat">
     <div class="cshead"><h2>${iconSvg('swords', 22)} Combat${c.nightRules ? ' · night rules' : ''}</h2><div class="phases">${phases}</div><button class="cshide" data-combathide title="Hide the combat screen to see the map; it comes back from the Combat: show button, with nothing changed">${buttonIcon('hide')}Hide ▾</button></div>
-    <div class="csbody"><div class="csenemies">${c.enemies.map((e) => combatEnemy(c, e)).join('')}</div>
+    <div class="csbody"><div class="csenemies">${c.enemies.map((e) => combatEnemy(s, c, e, legal)).join('')}</div>
       <div class="cscontrols">${combatBox(s, legal)}${turnbox}</div></div>
   </div>`;
 }
@@ -2504,6 +2570,7 @@ function draw(): void {
   // only when no enemy attacks, or in the tutorial once all are settled.
   const blockRows = human && !replay && s.combat?.phase === 'block' && attackers(s.combat).length > 0;
   const unsettled = blockRows ? attackers(s.combat!).filter((i) => !acceptedIn(s).has(i)).length : 0;
+  const onBars = human && !replay && !!s.combat && !(combatHidden && combatHidden === fightId(s)) && legal.filter((a) => a.type === 'attack').length <= 3;
   // Where the hero can deal with the locals, their options are listed together, with why one cannot be taken (G72).
   const atSite = human && !replay && !tutorial && !!siteOptions(s, p, legal);
   if (!atSite) { siteOpen = null; recruiting = null; }
@@ -2513,7 +2580,10 @@ function draw(): void {
   // nowhere else, and one line pointing at the tabs when something there can be used.
   const tabUses: Action[] = human && !replay ? legal.filter((a) => a.type === 'useUnit' || a.type === 'useSkill') : [];
   const others = legal.filter((a) => !['playCard', 'rest', 'move', 'explore'].includes(a.type) && !siteKinds(a) && !tabUses.includes(a))
-    .filter((a) => !(blockRows && (a.type === 'block' || (a.type === 'endPhase' && unsettled > 0))));
+    .filter((a) => !(blockRows && (a.type === 'block' || (a.type === 'endPhase' && unsettled > 0))))
+    // Defeating one enemy is its bar on the combat screen (Sam, 2026-12-07); what stays here is striking several
+    // together. (Where that is a set to tick, more than three ways, the set stays whole.)
+    .filter((a) => !(onBars && a.type === 'attack' && a.targets.length === 1));
   const tabLink = (kind: 'units' | 'skills') => `<button class="tablink" data-handtab="${kind}">${buttonIcon(kind === 'units' ? 'unit' : 'special')}${kind === 'units' ? 'Units' : 'Skills'}</button>`;
   const tabKinds = [tabUses.some((a) => a.type === 'useUnit') ? tabLink('units') : '', tabUses.some((a) => a.type === 'useSkill') ? tabLink('skills') : ''].filter(Boolean);
   // G135: what the glow in the hand means, said once in the fight's panel.
@@ -2702,6 +2772,8 @@ function draw(): void {
   if (undoBtn) helpOn(undoBtn, actionHelp({ type: 'undo' }, s, p));
   // G33: defending an enemy, or accepting its attack, may settle the last one, which ends the block phase.
   app().querySelectorAll<HTMLElement>('[data-defend]').forEach((el) => (el.onclick = () => { act(legal[Number(el.dataset.act)]); settleBlock(); }));
+  // A bar that is a choice answers to Enter and Space, as a button does.
+  app().querySelectorAll<HTMLElement>('.cbar[role="button"]').forEach((el) => (el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); } }));
   app().querySelectorAll<HTMLElement>('[data-accept]').forEach((el) => (el.onclick = () => {
     const i = Number(el.dataset.accept);
     const taken = acceptedIn(game!.state);
@@ -2813,6 +2885,7 @@ function draw(): void {
   });
   // Cards keep one size; effects that do not fit end in "…", and the whole text opens over the card on pointing (G80).
   cutCards(app());
+  settleBars(app());
   wireCutCards(app());
   app().querySelectorAll<HTMLElement>('.hand .card.halves.textcut').forEach((card) => {
     const at = splitAt(card);

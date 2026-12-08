@@ -28,15 +28,17 @@ describe('a button that defeats an enemy glows (Sam, 2026-12-07)', () => {
     expect(ways.find((b) => b.textContent === 'End combat')!.classList.contains('defeat')).toBe(false);
   });
 
-  it('in a fight on screen, the button is there once the Attack is enough, and only then', async () => {
+  // Since the same evening the choice is the enemy's bar on the combat screen (its own tests: combat-bars); it glows
+  // as the button did.
+  it('in a fight on screen, the glow is there once the Attack is enough, and only then', async () => {
     const ui = await import('../src/ui/main');
     ui.startTutorial();
     const click = (el: Element) => el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     let seen = 0;
     for (let i = 0; i < 80; i++) {
-      const glowing = [...document.querySelectorAll('button.defeat')];
-      for (const b of glowing) { expect(b.textContent!.trim()).toMatch(/^Defeat /); seen++; }
-      for (const b of document.querySelectorAll('button[data-act]')) if (/^Defeat /.test(b.textContent!.trim())) expect(b.classList.contains('defeat')).toBe(true);
+      const glowing = [...document.querySelectorAll('button.defeat, .cbar.go.defeat')];
+      for (const b of glowing) { expect(b.textContent).toContain('Defeat '); expect(Number((b as HTMLElement).dataset.have ?? 1) >= Number((b as HTMLElement).dataset.need ?? 1)).toBe(true); seen++; }
+      for (const b of document.querySelectorAll('[data-act]')) if (b.textContent!.includes('Defeat ')) expect(b.classList.contains('defeat')).toBe(true);
       const next = document.querySelector('[data-tut="next"]');
       if (next) { if (next.textContent === 'Finish') break; click(next); continue; }
       const act = document.querySelector('[data-act]') ?? document.querySelector('.tabcards [data-tabuse].spot') ?? document.querySelector('.hand .paymenu button') ?? document.querySelector('polygon.hex[data-move]') ?? document.querySelector('.hand .card.spot .zone:not(.none)') ?? document.querySelector('.hand .card:not(.dead) .zone:not(.none)');
@@ -51,6 +53,8 @@ describe('a button that defeats an enemy glows (Sam, 2026-12-07)', () => {
     const css = readFileSync('src/ui/style-shared.css', 'utf8');
     expect(css).toMatch(/body:not\(\.still\) button\.defeat \{ animation: defeatglow [\d.]+s ease-in-out infinite; \}/);
     expect(css).toMatch(/@keyframes defeatglow/);
+    expect(css).toMatch(/body:not\(\.still\) \.cbar\.go \{ animation: cbgo [\d.]+s ease-in-out infinite; \}/);
+    expect(css).toMatch(/prefers-reduced-motion: reduce\) \{ \.cbar\.go \{ animation: none !important; \} \}/);
     expect(css).toMatch(/button\.defeat \{[^}]*box-shadow:/);
     expect(css).toMatch(/prefers-reduced-motion: reduce\) \{ button\.defeat \{ animation: none !important; \} \}/);
   });
