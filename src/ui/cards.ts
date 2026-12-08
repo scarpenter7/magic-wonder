@@ -57,19 +57,29 @@ export function cardFace(id: string, o: FaceOptions = {}): string {
 
 const SITE_NAME: Record<string, string> = { village: 'Village', monastery: 'Monastery', keep: 'Keep', mageTower: 'Mage tower', city: 'City' };
 
+/** What is added to a Unit's Attacks and Blocks as things stand, and where it comes from. */
+export interface UnitBoost { n: number; why: string }
+/** Where the added value goes in an ability's line, until the line's terms have been marked. */
+const BOOST_HERE = '\u27E6+\u27E7';
 /** A Unit card: picture with cost, level and Armor, then one line per ability. */
 /**
  * A Unit's card. A spent Unit of a hero whose set paints that hero's Shield carries the Shield over the middle of its
  * card, standing for the command token (G66), in place of the "Spent" flag.
  */
-export function unitFace(id: string, o: FaceOptions & { unit?: PlayerUnit; owner?: { hero: string; color: string } } = {}): string {
+export function unitFace(id: string, o: FaceOptions & { unit?: PlayerUnit; owner?: { hero: string; color: string }; boost?: UnitBoost } = {}): string {
   const def = UNIT[id];
   const text = UNITS.find((u) => u.id === id)!.abilities;
   const say = o.terms ? kw : esc;
+  // What is added to its Attacks and Blocks now (Into the Heat; Sam, 2026-12-07) is written after their value:
+  // "Attack 2 +2". The first value of the line carries it; a line with no Attack or Block is left as it is.
+  const boost = o.boost?.n ? o.boost : null;
+  const plus = boost ? `<b class="boost${boost.n < 0 ? ' less' : ''}" ${tip(`<b class="ttitle">${boost.n > 0 ? '+' : '−'}${Math.abs(boost.n)} to its Attacks and Blocks</b><div class="tline">${kw(boost.why)}</div>`)}>${boost.n > 0 ? '+' : '−'}${Math.abs(boost.n)}</b>` : '';
   const abilities = text.map((line, i) => {
     const ability = UNIT_ABILITIES[id]?.length === text.length ? UNIT_ABILITIES[id][i] : undefined;
     const mana = ability?.mana ?? (ability?.black ? 'black' as const : undefined);
-    return `<div class="fx${mana ? ` paid w-${mana}` : ''}">${mana ? `<span class="pay">${crystalSvg(mana, 12)}</span>` : ''}${say(line)}</div>`;
+    const marked = boost ? line.replace(/((?:Attack|Block) \d+)/, `$1 ${BOOST_HERE}`) : line;
+    const html = say(marked);
+    return `<div class="fx${mana ? ` paid w-${mana}` : ''}${html.includes(BOOST_HERE) ? ' boosted' : ''}">${mana ? `<span class="pay">${crystalSvg(mana, 12)}</span>` : ''}${html.replace(BOOST_HERE, plus)}</div>`;
   }).join('');
   // Where it is recruited: the set's painted place icons (G71), else the drawn site marks.
   const sites = def.recruitAt.map((s) => extraOf(`icon-site-${s}`) ? pictureSvg(extraOf(`icon-site-${s}`)!, 18, 18, 'picon siteicon')

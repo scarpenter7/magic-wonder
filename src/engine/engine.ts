@@ -17,6 +17,7 @@ import {
   type Action, type BasicColor, type Combat, type CombatEnemy, type Effect, type GameState, type Hex, type Op, type Payment,
   type PendingChoice, type Player, type PlayerUnit,
 } from './types';
+import type { Element } from './enemies';
 
 export { createGame, currentPlayerId, upgrade };
 
@@ -418,11 +419,19 @@ const PROTECTION = 'banner-of-protection';
 const COURAGE = 'banner-of-courage';
 const glorious = (p: Player, u: PlayerUnit): boolean => p.gloryAll || u.banner === GLORY;
 
-/** What a Unit's Attacks and Blocks gain from Into the Heat, a Banner of Glory, and (once) Leadership. */
-function unitBoosted(state: GameState, p: Player, u: PlayerUnit, ops: Op[]): Op[] {
+/**
+ * What is added to every Attack and Block of a Unit as things stand: Into the Heat (this combat), a Banner of Glory,
+ * and 1 less under a rival's Wolf's Howl. (Leadership, which goes to one of them once, is not in it.)
+ */
+export function unitBonus(state: GameState, p: Player, u: PlayerUnit): number {
   // Wolf's Howl, used by a rival, takes 1 off them all.
   const howl = state.center.howl !== null && state.center.howl !== p.id ? -1 : 0;
-  const flat = (state.combat?.unitBonus ?? 0) + (glorious(p, u) ? 1 : 0) + howl;
+  return (state.combat?.unitBonus ?? 0) + (glorious(p, u) ? 1 : 0) + howl;
+}
+
+/** What a Unit's Attacks and Blocks gain from Into the Heat, a Banner of Glory, and (once) Leadership. */
+function unitBoosted(state: GameState, p: Player, u: PlayerUnit, ops: Op[]): Op[] {
+  const flat = unitBonus(state, p, u);
   const lead = p.unitBoost;
   if (!flat && !lead) return ops;
   let led = false;
@@ -848,6 +857,17 @@ function heroTakes(p: Player, c: Combat, e: CombatEnemy, damage: number): void {
   }
 }
 
+/**
+ * Whether a Unit resists an attack of this element: by its own resistances, by a Banner of Protection (Fire and Ice),
+ * or because all the hero's Units resist everything this turn. Cold Fire takes both Fire and Ice Resistance.
+ */
+export function unitResists(p: Player, u: Player['units'][number], el: Element): boolean {
+  const def = UNIT[u.id];
+  const shielded = u.banner === PROTECTION;
+  const has = (r: 'physical' | 'fire' | 'ice') => p.unitsResistAll || def.resistances.includes(r) || (shielded && r !== 'physical');
+  return el === 'coldFire' ? has('fire') && has('ice') : has(el);
+}
+
 /** A Unit soaks up its Armor's worth; a Unit resistant to the attack does so once before it is Wounded. */
 function unitTakes(p: Player, c: Combat, e: CombatEnemy, unitIndex: number, damage: number): number {
   const u = p.units[unitIndex];
@@ -855,8 +875,7 @@ function unitTakes(p: Player, c: Combat, e: CombatEnemy, unitIndex: number, dama
   const el = enemyAttack(e)!.element;
   // A Banner of Protection lends Fire and Ice Resistance; it and a Banner of Glory each add 1 Armor.
   const shielded = u.banner === PROTECTION;
-  const has = (r: 'physical' | 'fire' | 'ice') => p.unitsResistAll || def.resistances.includes(r) || (shielded && r !== 'physical');
-  const resists = el === 'coldFire' ? has('fire') && has('ice') : has(el);
+  const resists = unitResists(p, u, el);
   const armor = def.armor + (shielded ? 1 : 0) + (glorious(p, u) ? 1 : 0);
   u.damaged = true;
   c.unitsInvolved = true;
