@@ -187,6 +187,67 @@ describe('the block phase, enemy by enemy', () => {
     expect(saved.state.combat.woundsTaken).toBe(1);
   });
 
+  // Sam, 2026-12-07: a Unit that resists the enemy's attack comes up on the combat screen by itself.
+  const offers = (i: number) => [...enemy(i).querySelectorAll<HTMLButtonElement>('.cbunits .cbunit')];
+  const golems = { id: 'guardian-golems', spent: false, wounds: 0, damaged: false };
+
+  it('offers a Unit that resists the attack on the enemy itself, saying what comes of it', async () => {
+    // Guardian Golems: Armor 3, Physical Resistance. The Hags strike for 3 (physical), the Ice Golems for Ice 2.
+    const s = blockPhase(['cursed-hags', 'ice-golems'], (st) => {
+      st.players[st.combat!.playerId].units.push({ ...golems }, { id: 'peasants', spent: false, wounds: 0, damaged: false });
+    });
+    await show(s);
+    // On the Hags, at once and without accepting the attack first: the Golems, and not the Peasants, who resist nothing.
+    expect(offers(0).map((b) => b.dataset.kind)).toEqual(['guardian-golems']);
+    expect(enemy(0).querySelector('.cbunitshead')!.textContent).toBe('A Unit that resists this attack can take it:');
+    expect(offers(0)[0].querySelector('b')!.textContent).toBe('Guardian Golems · Armor 3');
+    expect(offers(0)[0].querySelector(':scope > span')!.textContent).toBe('Guardian Golems takes 3 and is unhurt (it resists).');
+    expect(row(0).querySelector('.takechoice')).toBeNull();
+    // The Ice Golems' attack is Ice, which the Guardian Golems do not resist: nothing is offered there.
+    expect(offers(1)).toEqual([]);
+    // One click gives them the attack: no question, the enemy is settled, and the Golems are spoken for.
+    click(offers(0)[0]);
+    expect(document.querySelector('.takechoice')).toBeNull();
+    expect(bar(0).classList.contains('taken')).toBe(true);
+    expect(bar(0).querySelector('.cbdo')!.textContent).toContain('Taken: Guardian Golems unhurt');
+    expect(offers(0)).toEqual([]);
+    expect(phase()).toBe('Block');
+  });
+
+  it('one click on the offer settles the attack: the Unit takes it, unhurt, and the hero nothing', async () => {
+    const s = blockPhase(['cursed-hags'], (st) => { st.players[st.combat!.playerId].units.push({ ...golems }); });
+    await show(s);
+    click(offers(0)[0]);
+    expect(phase()).not.toBe('Block');
+    expect(phase()).not.toBe('Damage');
+    const saved = JSON.parse(localStorage.getItem('mw-save')!);
+    expect(saved.log.some((l: string) => /Sam: Guardian Golems takes damage/.test(l))).toBe(true);
+    const sam = saved.state.players[saved.state.combat.playerId];
+    expect(sam.units[0].wounds).toBe(0);
+    expect(saved.state.combat.woundsTaken).toBe(0);
+  });
+
+  it('says so when the attack is more than the Unit shrugs off, and offers it with a full Block bar too', async () => {
+    // Ironclads: Brutal 4 is 8 damage. The Golems take 3 unhurt, 3 more with a Wound, and 2 are left for the hero.
+    const s = blockPhase(['ironclads'], (st) => {
+      st.players[st.combat!.playerId].units.push({ ...golems });
+      st.combat!.points.block.physical = 4;
+    });
+    await show(s);
+    expect(bar(0).classList.contains('go')).toBe(true);
+    expect(offers(0)[0].querySelector(':scope > span')!.textContent).toMatch(/^Guardian Golems takes 6 and is wounded; then your hero takes 2: 1 Wound into your hand\.$/);
+    // Under the bar: the Units first, then the quiet line for taking it oneself.
+    expect([...enemy(0).querySelector('.cbwrap')!.children].map((x) => x.className.split(' ')[0])).toEqual(['cbar', 'cbunits', 'cbalt']);
+  });
+
+  it('offers no Unit that is wounded, has taken damage already, or does not resist', async () => {
+    const s = blockPhase(['cursed-hags'], (st) => {
+      st.players[st.combat!.playerId].units.push({ ...golems, wounds: 1 }, { ...golems, damaged: true }, { id: 'peasants', spent: false, wounds: 0, damaged: false });
+    });
+    await show(s);
+    expect(enemy(0).querySelector('.cbunits')).toBeNull();
+  });
+
   it('shows nothing to settle when every enemy is blocked or defeated', async () => {
     const s = blockPhase(['prowlers'], (st) => { st.combat!.enemies[0].blocked = true; });
     await show(s);

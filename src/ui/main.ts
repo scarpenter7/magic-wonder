@@ -38,7 +38,7 @@ import { canon, type Entry, type GameInfo, type Net, type Seat } from '../net/pr
 import { Session, freshGame, resolve, type Hooks } from '../net/session';
 import {
   BASIC_DECK, CARDS, CHAOS_WHEEL, ENEMY, Game, HEROES, bondsFree, commandFree, LEVEL_FAME, RUIN, SKILL, SKILL_EFFECTS, TACTICS, UNIT, commandTokens, createGame, currentPlayerId, deckFor, isNight, enemyAbilities, upgrade,
-  AUTO_SKILLS, applyAction, damagePreview, moveCost, diceAllowed, exploreSlots, nextTileKind, legalActions, reputationModifier, levelStats, type EnemyGroup, enemyArmor, enemyAttack, enemyResists, neighbors, scoreGame, slotHexes, slotInWedge, terrainCost,
+  AUTO_SKILLS, applyAction, damagePreview, moveCost, diceAllowed, exploreSlots, nextTileKind, legalActions, reputationModifier, levelStats, type EnemyGroup, enemyArmor, enemyAttack, enemyResists, unitResists, neighbors, scoreGame, slotHexes, slotInWedge, terrainCost,
   type Action, type Combat, type CombatEnemy, type GameState, type Hex, type Payment, type Player, type PlayerSetup,
 } from '../engine';
 
@@ -915,6 +915,32 @@ function defendState(s: GameState, p: Player, c: Combat, i: number, legal: Actio
     ? `Taken: ${result.shares.length ? result.shares.map((sh) => (sh.kind ? `${name(sh.kind)} ${sh.fate === 'destroyed' ? 'destroyed' : sh.fate === 'unhurt' ? 'unhurt' : 'wounded'}` : `${sh.wounds} Wound${sh.wounds === 1 ? '' : 's'}`)).join(', ') : `${wounds} Wound${wounds === 1 ? '' : 's'}`}`
     : takeLabel(damage, wounds, enemyAbilities(c.enemies[i]), units, ko);
   return { block, damage, units, warn, name, planned, label, isTaken: taken.has(i), asking: sharing?.enemy === i };
+}
+/**
+ * The hero's Units that resist an enemy's attack and are free to take it (Sam, 2026-12-07): offered on the enemy
+ * itself as soon as the block phase shows it, each saying what comes of it, so that nobody has to accept the attack
+ * first to find out a Unit could shrug it off. One click gives the attack to that Unit.
+ */
+function resistOffers(s: GameState, c: Combat, i: number): string {
+  const p = s.players[c.playerId];
+  const attack = enemyAttack(c.enemies[i]);
+  if (!attack) return '';
+  const taken = acceptedIn(s);
+  const name = (kind: string) => UNIT[kind.split(' ')[0]]?.name ?? kind;
+  const offers = freeUnits(s, taken, i, []).map((u) => {
+    const unit = p.units.find((x) => unitKind(x) === u.kind && x.wounds === 0 && !x.damaged);
+    if (!unit || !unitResists(p, unit, attack.element)) return '';
+    const plan = [u.kind];
+    // When no other Unit could take what this one leaves, the hero takes it at once: the button says so.
+    const last = !freeUnits(s, taken, i, plan).length;
+    const r = shareOut(s, taken, i, plan, last);
+    if (!r || !r.shares.length) return '';
+    const said = r.shares.map((sh, n) => (n === 0 ? cap(shareWords(c, i, sh, name)) : `then ${shareWords(c, i, sh, name)}`)).join('; ');
+    const rest = r.left > 0 ? `; ${r.left} left to place` : '';
+    const costly = r.shares.some((sh) => sh.knockout || sh.fate === 'destroyed');
+    return `<button class="cbunit${costly ? ' danger' : ''}" data-take-unit="${i}" data-kind="${esc(u.kind)}"><b>${buttonIcon('unit')}${esc(u.name)}${u.spare > 1 ? ` (one of ${u.spare})` : ''} · Armor ${u.armor}</b><span>${kw(`${said}${rest}.`)}</span></button>`;
+  }).filter(Boolean);
+  return offers.length ? `<div class="cbunits"><small class="cbunitshead">${offers.length > 1 ? 'Units that resist' : 'A Unit that resists'} this attack can take it:</small>${offers.join('')}</div>` : '';
 }
 /** Under one attacking enemy in the fight's table, in the block phase: who takes an accepted attack, and the warnings. */
 function defendCell(s: GameState, p: Player, c: Combat, i: number, legal: Action[]): string {
@@ -2141,6 +2167,8 @@ function barChoice(s: GameState, c: Combat, i: number, b: EnemyBar, legal: Actio
   const blockIt = d.block ? { cls: 'go blockit', attrs: `${button} data-act="${legal.indexOf(d.block)}" data-defend="${i}"`, caption: `${buttonIcon('block')}Block ${esc(name)}${fixedOf(d.block) ? LOCK : ''}`, say: `Block ${name}` } : null;
   const ask = `Take ${d.damage} damage and lose your hand? Click again`;
   if (d.asking) return blockIt ? { ...blockIt, alt: '' } : { ...none, cls: 'wait', caption: 'Choose who takes the damage' };
+  // Units that resist this attack are offered at once, under the bar (not in the tutorial's lesson, where it is blocked).
+  const units = tutorial || d.isTaken ? '' : resistOffers(s, c, i);
   if (d.isTaken) return { cls: 'taken', attrs: `${button} data-accept="${i}" title="Taken back until the last enemy is settled"`, caption: `${buttonIcon('wound')}✓ ${esc(d.label)} <i class="cbundo">✕</i>`, alt: '', say: `Take back: ${d.label}` };
   const danger = d.warn.loud ? ' danger' : '';
   if (blockIt) {
@@ -2148,11 +2176,11 @@ function barChoice(s: GameState, c: Combat, i: number, b: EnemyBar, legal: Actio
     const alt = tutorial
       ? ''
       : `<button class="cbalt take${danger}${confirming === i ? ' confirm' : ''}" data-accept="${i}" title="Accept this attack and spend nothing on it">${buttonIcon('wound')}${confirming === i ? esc(ask) : `or ${esc(lower)}`}</button>`;
-    return { ...blockIt, alt };
+    return { ...blockIt, alt: `${units}${alt}` };
   }
   // In the tutorial's lesson the attack is blocked: the bar waits for the Block.
   if (tutorial) return { ...none, cls: 'wait', caption: `${b.need - b.have} more Block to block it` };
-  return { cls: `take${danger}${confirming === i ? ' confirm' : ''}`, attrs: `${button} data-accept="${i}" title="Accept this attack and spend nothing on it"`, caption: `${buttonIcon('wound')}${confirming === i ? esc(ask) : esc(d.label)}`, alt: '', say: confirming === i ? ask : d.label };
+  return { cls: `take${danger}${confirming === i ? ' confirm' : ''}`, attrs: `${button} data-accept="${i}" title="Accept this attack and spend nothing on it"`, caption: `${buttonIcon('wound')}${confirming === i ? esc(ask) : esc(d.label)}`, alt: units, say: confirming === i ? ask : d.label };
 }
 
 /** One enemy of the fight at full size (G101): its token, figures, every trait with its rule, its Fame and how it stands. */
@@ -2798,11 +2826,10 @@ function draw(): void {
     settleBlock();
   }));
   // Who takes an accepted attack: a Unit (then perhaps more), or the hero for whatever is left.
-  app().querySelectorAll<HTMLElement>('[data-take-to]').forEach((el) => (el.onclick = () => {
+  const takeTo = (kind: string | null): void => {
     if (!sharing || !game) return;
     const s = game.state;
     const taken = acceptedIn(s);
-    const kind = el.dataset.takeTo || null;
     const steps = kind ? [...sharing.steps, kind] : sharing.steps;
     const r = kind ? shareOut(s, taken, sharing.enemy, steps, false) : null;
     if (kind && r && r.left > 0 && freeUnits(s, taken, sharing.enemy, steps).length) { sharing = { enemy: sharing.enemy, steps }; render(); return; }
@@ -2810,6 +2837,14 @@ function draw(): void {
     sharing = null;
     render();
     settleBlock();
+  };
+  app().querySelectorAll<HTMLElement>('[data-take-to]').forEach((el) => (el.onclick = () => takeTo(el.dataset.takeTo || null)));
+  // A Unit that resists the attack, offered on the enemy itself (Sam, 2026-12-07): the same as taking the attack and
+  // naming that Unit, in one click. If damage is left and another Unit could take it, the choice goes on from there.
+  app().querySelectorAll<HTMLElement>('[data-take-unit]').forEach((el) => (el.onclick = () => {
+    sharing = { enemy: Number(el.dataset.takeUnit), steps: [] };
+    confirming = null;
+    takeTo(el.dataset.kind!);
   }));
   app().querySelectorAll<HTMLElement>('[data-take-cancel]').forEach((el) => (el.onclick = () => { sharing = null; render(); }));
   // Buttons that sit on a card act for themselves; the click is not also a click on the card.

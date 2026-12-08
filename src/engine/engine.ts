@@ -17,6 +17,7 @@ import {
   type Action, type BasicColor, type Combat, type CombatEnemy, type Effect, type GameState, type Hex, type Op, type Payment,
   type PendingChoice, type Player, type PlayerUnit,
 } from './types';
+import type { Element } from './enemies';
 
 export { createGame, currentPlayerId, upgrade };
 
@@ -848,6 +849,17 @@ function heroTakes(p: Player, c: Combat, e: CombatEnemy, damage: number): void {
   }
 }
 
+/**
+ * Whether a Unit resists an attack of this element: by its own resistances, by a Banner of Protection (Fire and Ice),
+ * or because all the hero's Units resist everything this turn. Cold Fire takes both Fire and Ice Resistance.
+ */
+export function unitResists(p: Player, u: Player['units'][number], el: Element): boolean {
+  const def = UNIT[u.id];
+  const shielded = u.banner === PROTECTION;
+  const has = (r: 'physical' | 'fire' | 'ice') => p.unitsResistAll || def.resistances.includes(r) || (shielded && r !== 'physical');
+  return el === 'coldFire' ? has('fire') && has('ice') : has(el);
+}
+
 /** A Unit soaks up its Armor's worth; a Unit resistant to the attack does so once before it is Wounded. */
 function unitTakes(p: Player, c: Combat, e: CombatEnemy, unitIndex: number, damage: number): number {
   const u = p.units[unitIndex];
@@ -855,8 +867,7 @@ function unitTakes(p: Player, c: Combat, e: CombatEnemy, unitIndex: number, dama
   const el = enemyAttack(e)!.element;
   // A Banner of Protection lends Fire and Ice Resistance; it and a Banner of Glory each add 1 Armor.
   const shielded = u.banner === PROTECTION;
-  const has = (r: 'physical' | 'fire' | 'ice') => p.unitsResistAll || def.resistances.includes(r) || (shielded && r !== 'physical');
-  const resists = el === 'coldFire' ? has('fire') && has('ice') : has(el);
+  const resists = unitResists(p, u, el);
   const armor = def.armor + (shielded ? 1 : 0) + (glorious(p, u) ? 1 : 0);
   u.damaged = true;
   c.unitsInvolved = true;
