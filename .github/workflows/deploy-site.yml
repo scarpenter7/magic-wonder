@@ -1,0 +1,62 @@
+# Publishes the game's own site (Firebase Hosting, https://mage-knight-bbf5e.web.app) whenever the game changes:
+# builds it as `npm run build` does and puts `dist/site` live. The Claude artifact is not touched by this.
+#
+# It needs one repository secret, FIREBASE_SERVICE_ACCOUNT_MAGE_KNIGHT_BBF5E: the key of a Google service account
+# that may deploy to the project's Hosting. `npx firebase-tools init hosting:github`, run once in a clone of this
+# repository, makes the account and stores the secret (the workflow files it offers to write are not needed).
+#
+# The database's rules (`database.rules.json`) are not published from here: that account may not change them.
+# After changing them, run `npx firebase-tools deploy --only database`.
+name: Deploy the site
+
+on:
+  push:
+    branches: [main, firebase-online]
+    # Only what the site is built from: notes and tests alone do not change it.
+    paths:
+      - 'src/**'
+      - 'site/**'
+      - 'art/**'
+      - 'scripts/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'firebase.json'
+      - 'firebase.config.json'
+      - '.github/workflows/deploy-site.yml'
+  workflow_dispatch:
+
+# One deploy at a time; a newer push replaces one still waiting.
+concurrency:
+  group: deploy-site
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DEPLOY_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_MAGE_KNIGHT_BBF5E }}
+    steps:
+      - name: Check that the deploy key is there
+        run: |
+          if [ -z "$DEPLOY_KEY" ]; then
+            echo "::error::The secret FIREBASE_SERVICE_ACCOUNT_MAGE_KNIGHT_BBF5E is not set. Run 'npx firebase-tools init hosting:github' once in a clone of this repository."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Check that the site was built
+        run: test -f dist/site/index.html
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_MAGE_KNIGHT_BBF5E }}
+          projectId: mage-knight-bbf5e
+          channelId: live

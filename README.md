@@ -145,6 +145,10 @@ sessions (`session.ts`) run over a second connection (`net/tree.ts`) in place of
   `firebase.config.example.json`; none of it is secret); `npm run build` then also writes `dist/site`. In the Firebase
   console the project needs a Realtime Database and, under Authentication, the Anonymous sign-in method turned on.
   `firebase deploy --only database,hosting` publishes the rules and the site (`firebase.json`).
+- **Deploys by themselves.** `.github/workflows/deploy-site.yml` builds the site and puts it live on every push to
+  `main` or `firebase-online` that changes what it is built from, using the repository secret
+  `FIREBASE_SERVICE_ACCOUNT_MAGE_KNIGHT_BBF5E` (made once with `npx firebase-tools init hosting:github`). It does not
+  publish the database rules: after changing `database.rules.json`, run `npx firebase-tools deploy --only database`.
 - **Tests.** `test/faketree.ts` stands in for the store; `test/tree-net.test.ts` plays games over it (a player alone
   taking their turn, the page keeping a game vanishing, a lost connection), `test/account.test.ts` and
   `test/site-ui.test.ts` cover the invite codes. The rules file and the thin layer over Firebase's own library
