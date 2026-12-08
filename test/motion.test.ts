@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createGame, ENEMY, type Action, type GameState } from '../src/engine';
-import { capture, celebrate, ENDSCENE_MS, play } from '../src/ui/animate';
+import { capture, celebrate, ENDSCENE_MS, play, rolled } from '../src/ui/animate';
+import { ROLL_MS } from '../src/ui/dice';
 import { playToTable, tableCards } from '../src/ui/cardmotion';
 import { fameFlight, flames, isBig, plantShield, shatter, unitAbility } from '../src/ui/defeat';
 import { countTo, later, setTempo, skipAll, spawn } from '../src/ui/fx';
@@ -317,5 +318,72 @@ describe('The end of the game: Victory or Defeat, then the scores (Sam, 2026-12-
     skipAll();
     expect(document.querySelector('#fx .endscene')).toBeNull();
     expect(asked.filter((a) => a.el.closest('.setup.wide')).every((a) => a.finished)).toBe(true);
+  });
+});
+
+describe('A Source die rolled (Sam, 2026-12-07)', () => {
+  const source = (states: string[]) => `<div class="source">${states.map((st, i) => `<span data-key="die-${i}" data-state="${st}"><svg></svg></span>`).join('')}</div>`;
+  function roll(before: string[], after: string[], round = false, undo = false): number {
+    const prev = game();
+    const next = structuredClone(prev);
+    if (round) next.round = prev.round + 1;
+    document.body.innerHTML = source(before);
+    const snap = capture();
+    document.body.innerHTML = source(after);
+    return play(snap, { prev, next, action: { type: 'endTurn' } as Action, actor: 0, colors: ['#c33', '#33c'], undo });
+  }
+
+  it('knows a roll from a die taken', () => {
+    expect(rolled('red-true', 'blue-false', false)).toBe(true); // used, back in the Source at the turn's end
+    expect(rolled('red-true', 'red-false', false)).toBe(true); // rolled the same colour again
+    expect(rolled('red-false', 'gold-false', false)).toBe(true); // re-rolled by an effect
+    expect(rolled('red-false', 'red-true', false)).toBe(false); // taken
+    expect(rolled('red-false', 'red-false', false)).toBe(false);
+    expect(rolled('red-false', 'red-false', true)).toBe(true); // a new Round rolls them all
+  });
+
+  it('throws a used die as a cube for three seconds, landing on its new colour, back in the Source', () => {
+    // The step lasts the whole roll, so the next hero waits for the die to land.
+    const ms = roll(['red-true', 'green-false'], ['blue-false', 'green-false']);
+    expect(ms).toBe(ROLL_MS);
+    expect(ROLL_MS).toBe(3000);
+    const cubes = fx('droll');
+    expect(cubes.length).toBe(1);
+    // Six faces, the new colour in front, so it settles facing the player.
+    const sides = cubes[0].querySelectorAll('.dside');
+    expect(sides.length).toBe(6);
+    expect(new Set([...sides].map((d) => d.querySelector('[data-die]')?.getAttribute('data-die') ?? d.innerHTML)).size).toBe(6);
+    const tumble = asked.find((a) => a.el.classList.contains('dcube'))!;
+    expect(String(tumble.frames[tumble.frames.length - 1].transform)).toBe('rotateX(1440deg) rotateY(1080deg) rotateZ(360deg)');
+    // The cube's path and spin take the whole three seconds; the die in the Source stays hidden until it lands back.
+    expect(asked.find((a) => a.el === cubes[0])!.duration).toBe(3000);
+    const onDie = asked.filter((a) => a.el === document.querySelector('[data-key="die-0"]'));
+    const hidden = onDie.find((a) => a.frames[0].opacity === 0)!;
+    expect(hidden.duration).toBe(3000);
+    expect(hidden.frames[0].opacity).toBe(0);
+    expect(fx('dshadow').length).toBe(1);
+    // The die not rolled does not move.
+    expect(asked.some((a) => a.el === document.querySelector('[data-key="die-1"]'))).toBe(false);
+  });
+
+  it('rolls every die at a new Round, all done within three seconds', () => {
+    roll(['red-false', 'green-false', 'gold-true', 'white-false'], ['blue-false', 'green-false', 'black-false', 'red-false'], true);
+    const cubes = fx('droll');
+    expect(cubes.length).toBe(4);
+    for (const c of cubes) { const a = asked.find((x) => x.el === c)!; expect(a.delay + a.duration).toBeLessThanOrEqual(ROLL_MS); }
+    expect(new Set(cubes.map((c) => asked.find((x) => x.el === c)!.delay)).size).toBe(4);
+  });
+
+  it('only spins a die taken, and rolls nothing on an undo', () => {
+    roll(['red-false'], ['red-true']);
+    expect(fx('droll').length).toBe(0);
+    roll(['red-true'], ['blue-false'], false, true);
+    expect(fx('droll').length).toBe(0);
+  });
+
+  it('is finished at once by a click', () => {
+    roll(['red-true'], ['blue-false']);
+    skipAll();
+    expect(fx('droll').length).toBe(0);
   });
 });

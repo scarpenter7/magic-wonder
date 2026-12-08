@@ -304,3 +304,5 @@ button.pilebtn.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var
 body.still .pileview.opening, body.still .pileview.opening .pilecards .card, body.still .inspect.opening { animation: none; }
 
 .cicon { display: none; }
+.noroom { fill: transparent; stroke: none; }
+svg text.noroomnote { font: italic 500 13.5px system-ui, sans-serif; fill: #c3cee0; opacity: .85; }

@@ -195,3 +195,15 @@ describe('In play strip sizes (G49)', () => {
     for (const set of ['storybook', 'classic']) expect(css).toMatch(new RegExp(`body\\[data-css="${set}"\\] \\{[^}]*--fh-card: \\d+px`));
   });
 });
+
+describe('In play strip on pointing (G132)', () => {
+  it('moves no card in play when pointed at, while the hand keeps its lift', async () => {
+    const { readFileSync } = await import('node:fs');
+    const shared = readFileSync('src/ui/style-shared.css', 'utf8');
+    expect(shared).not.toMatch(/\.tcard:hover \{[^}]*transform: translate/);
+    // Every set lifts a card on pointing (.card:not(.dead):hover); the strip's cards are exempt, with more weight.
+    expect(shared).toMatch(/\.tcard \.card:not\(\.dead\):hover, \.tcard \.card\.sel:hover \{ transform: none; \}/);
+    for (const f of ['style-classic.css', 'style-storybook.css']) expect(readFileSync(`src/ui/${f}`, 'utf8')).toMatch(/\.card:not\(\.dead\):hover \{ transform: translateY/);
+    expect(shared).toMatch(/\.tray \.hand \.card:hover \{ transform: translateY/);
+  });
+});
