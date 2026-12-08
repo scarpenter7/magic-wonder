@@ -129,8 +129,8 @@ export const TUTORIAL: TutorialStep[] = [
     text: 'The Prowlers attack for 4. A block must cover the whole attack at once; a partial block does nothing. Determination\'s strong effect is Block 5 and costs blue mana. You hold a blue crystal: stored mana that stays with you between turns. Click the lower half of Determination for its strong effect, and pay with the blue crystal when it asks.',
   },
   {
-    title: 'Block', button: 'Defend', want: (a) => a.type === 'block',
-    text: 'You have Block 5 against an attack of 4. In the Prowlers\' row of the combat screen\'s table, click Defend. (Beside it, "Take 4 damage" would accept the attack instead; in a game of your own it then asks who takes the damage, your hero or a Unit.)',
+    title: 'Block', button: 'Block Prowlers', want: (a) => a.type === 'block',
+    text: 'You have Block 5 against an attack of 4: on the Prowlers, the Block bar has passed its mark. Click the bar to block. (A bar short of its mark offers to take the attack instead and says what that costs; in a game of your own it then asks who takes the damage, your hero or a Unit.)',
   },
   {
     title: 'No Wounds', button: 'End block phase', want: (a) => a.type === 'endPhase',
@@ -146,7 +146,7 @@ export const TUTORIAL: TutorialStep[] = [
   },
   {
     title: 'Strike', button: 'Defeat Prowlers', want: (a) => a.type === 'attack',
-    text: 'Attack 4 against Armor 3: enough. Defeat the Prowlers.',
+    text: 'Attack 4 against Armor 3: enough, and the Prowlers\' Attack bar glows. Click the bar to defeat them.',
   },
   {
     title: 'Victory', spot: '.player .phead',

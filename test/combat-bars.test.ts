@@ -186,16 +186,17 @@ describe('the combat bars on the screen', () => {
       const icy = bars[0];
       expect(icy.querySelector('.cblabel')!.textContent).toBe('Block');
       expect(icy.querySelector('.cbnum')!.textContent!.replace(/\s/g, '')).toMatch(/^3\/\d+✓?$/);
-      expect(icy.getAttribute('role')).toBe('meter');
-      expect(icy.getAttribute('aria-label')).toMatch(/^Block against .*: 3 of \d+$/);
+      expect(icy.getAttribute('aria-label')).toMatch(/Block against .*: 3 of \d+$/);
+      expect(icy.getAttribute('aria-description')).toMatch(/^It takes \d+: its Ice Attack/);
       // Fire Block in full, then the physical Block that counts for half, hatched.
       expect([...icy.querySelectorAll('.cbfill > .cbseg')].map((x) => x.getAttribute('data-element'))).toEqual(['fire']);
       expect([...icy.querySelectorAll('.cbfill > .cbhalf > .cbseg')].map((x) => x.getAttribute('data-element'))).toEqual(['physical']);
       expect(icy.querySelector('.cbnote')!.textContent).toBe('Physical Block 3 counts as 1: its attack is Ice');
       expect(icy.querySelector<HTMLElement>('.cbmark')!.style.left).toMatch(/%$/);
-      expect(icy.getAttribute('data-tip')).toBeTruthy();
+      // Pointing at it opens no panel: the combat screen shows everything.
+      expect(icy.hasAttribute('data-tip')).toBe(false);
       // The bar stands in the enemy's own panel, between its figures and its traits.
-      expect(icy.previousElementSibling!.classList.contains('cestats')).toBe(true);
+      expect(icy.closest('.cbwrap')!.previousElementSibling!.classList.contains('cestats')).toBe(true);
     });
   }
 
@@ -204,9 +205,52 @@ describe('the combat bars on the screen', () => {
     const bars = [...document.querySelectorAll<HTMLElement>('.cenemy .cbar')];
     expect(bars.map((b) => b.dataset.bar)).toEqual(['0-attack', '1-attack']);
     for (const b of bars) expect(b.classList.contains('enough')).toBe(Number(b.dataset.have) >= Number(b.dataset.need));
-    const defeat = [...document.querySelectorAll('button.defeat')].map((x) => x.textContent!.trim()).join(' | ');
-    expect(bars[0].classList.contains('enough')).toBe(defeat.includes(ENEMY[ICY].name));
     expect(bars[0].querySelector('.cbok')).not.toBeNull();
+  });
+
+  it('the bar is the choice: a full Attack bar defeats the enemy, and no button elsewhere does', async () => {
+    await show('attack', 'midjourney', (c) => { c.enemies[0].blocked = true; c.enemies[1].blocked = true; Object.assign(c.points.melee, { physical: ENEMY[ICY].armor }); });
+    const bars = () => [...document.querySelectorAll<HTMLElement>('.cenemy .cbar')];
+    const [icy, other] = bars();
+    expect(icy.getAttribute('role')).toBe('button');
+    expect(icy.classList.contains('go') && icy.classList.contains('defeat')).toBe(true);
+    expect(icy.querySelector('.cbdo')!.textContent).toBe(`Defeat ${ENEMY[ICY].name}`);
+    expect(icy.hasAttribute('data-act')).toBe(true);
+    // The other enemy's bar is short of its mark: it says how far, and is no button.
+    if (!other.classList.contains('enough')) {
+      expect(other.getAttribute('role')).toBe('meter');
+      expect(other.hasAttribute('data-act')).toBe(false);
+      expect(other.querySelector('.cbdo')!.textContent).toMatch(/^\d+ more to defeat$/);
+    }
+    // No Defeat button for one enemy in the turn panel.
+    expect([...document.querySelectorAll('.turnbox button, .cscontrols button')].map((b) => b.textContent!.trim()).filter((x) => new RegExp(`^Defeat ${ENEMY[ICY].name}$`).test(x))).toEqual([]);
+    // Enter on the bar is a click on it.
+    icy.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    vi.advanceTimersByTime(2500);
+    const after = JSON.parse(localStorage.getItem('mw-save')!).state as GameState;
+    expect(after.combat ? after.combat.enemies[0].defeated : true).toBe(true);
+  });
+
+  it('striking several enemies together stays a button of the turn panel', async () => {
+    await show('attack', 'midjourney', (c) => { c.enemies[0].blocked = true; c.enemies[1].blocked = true; Object.assign(c.points.melee, { coldFire: 40 }); });
+    const both = [...document.querySelectorAll('.cscontrols button[data-act]')].map((b) => b.textContent!.trim()).filter((x) => /^Defeat /.test(x));
+    expect(both).toEqual([`Defeat ${ENEMY[ICY].name} and ${ENEMY[FIRE_PROOF].name}`]);
+    expect(document.querySelectorAll('.cenemy .cbar.go.defeat').length).toBe(2);
+  });
+
+  it('with no one to choose (another hero\'s fight), the bars only show', async () => {
+    localStorage.setItem('mw-visuals', 'midjourney');
+    const { s, c } = await fight('attack', ICY);
+    Object.assign(c.points.melee, { physical: 30 });
+    s.players[c.playerId].controller = 'ai';
+    localStorage.setItem('mw-save', JSON.stringify({ v: 1, state: s, log: [], ai: { playouts: 20, maxMs: 100 } }));
+    await import('../src/ui/main');
+    document.getElementById('ready')?.click();
+    const bar = document.querySelector<HTMLElement>('.cenemy .cbar');
+    if (bar) {
+      expect(bar.getAttribute('role')).toBe('meter');
+      expect(bar.hasAttribute('data-act')).toBe(false);
+    }
   });
 
   it('Damage phase: no bars', async () => {

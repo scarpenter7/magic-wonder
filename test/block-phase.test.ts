@@ -2,9 +2,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyAction, createGame, currentPlayerId, legalActions, type GameState } from '../src/engine';
 
-// G33: in the block phase each attacking enemy is settled in its own row: "Defend ✓" spends the Block gathered,
-// "Take X damage → Y Wounds in hand" accepts the attack. Its dangers are named; losing the hand asks once more; the phase
-// ends when the last enemy is settled.
+// G33: in the block phase each attacking enemy is settled on its own: blocked with the Block gathered, or its attack
+// accepted ("Take X damage → Y Wounds in hand"). Its dangers are named; losing the hand asks once more; the phase ends
+// when the last enemy is settled. Since 2026-12-07 (Sam) the enemy's Block bar on the combat screen is the control: a
+// bar past its mark blocks, one short of it takes the attack; the fight's table keeps the warnings and who takes it.
 function blockPhase(enemies: string[], tweak: (s: GameState) => void = () => undefined): GameState {
   let s = createGame({ seed: 7, players: [{ name: 'Sam', hero: 'Tovak', controller: 'human' }, { name: 'Bot', hero: 'Goldyx', controller: 'ai' }] });
   while (s.phase === 'tactics') s = applyAction(s, legalActions(s)[0]).state;
@@ -24,8 +25,11 @@ async function show(s: GameState): Promise<void> {
 }
 const click = (el: Element | null | undefined) => el!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 const row = (i: number) => document.querySelector(`[data-key="defend-${i}"]`)!;
-const take = (i: number) => row(i).querySelector<HTMLButtonElement>('button.take')!;
-const defend = (i: number) => row(i).querySelector<HTMLButtonElement>('button.defend')!;
+const enemy = (i: number) => document.querySelector(`.cenemy[data-key="ce-${i}"]`)!;
+const bar = (i: number) => enemy(i).querySelector<HTMLElement>('.cbar')!;
+/** What takes the attack: the bar itself when it is short of its mark, the quiet line under it when it could block. */
+const take = (i: number) => enemy(i).querySelector<HTMLElement>('[data-accept]')!;
+const takeText = (i: number) => (take(i).querySelector('.cbdo') ?? take(i)).textContent!.trim();
 const phase = () => document.querySelector('.combat .phase.on')!.textContent;
 
 describe('the block phase, enemy by enemy', () => {
@@ -44,36 +48,42 @@ describe('the block phase, enemy by enemy', () => {
     expect([...document.querySelectorAll('.turnbox [data-act]')].map((b) => b.textContent).filter((t) => /End block phase|^Block /.test(t!))).toEqual([]);
     // Armor 2: Brutal 4 is 8 damage, 4 Wounds; Ice 2 is 1 Wound; Poison 3 is 2 Wounds.
     // G98: the whole cost, Brutal's doubling, Paralyze's lost hand and Poison's Wounds in the discard pile included.
-    expect(take(0).textContent).toBe('Take 8 damage (doubled: Brutal) → 4 Wounds in hand');
-    expect(take(1).textContent).toBe('Take 2 damage → 1 Wound in hand, and the rest of your hand is discarded (Paralyze)');
-    expect(take(2).textContent).toBe('Take 3 damage → 2 Wounds in hand + 2 in discard (Poison)');
-    expect(defend(0).disabled).toBe(true);
-    expect(defend(0).textContent).toBe('Defend: 4 more Block');
+    expect(takeText(0)).toBe('Take 8 damage (doubled: Brutal) → 4 Wounds in hand');
+    expect(takeText(1)).toBe('Take 2 damage → 1 Wound in hand, and the rest of your hand is discarded (Paralyze)');
+    expect(takeText(2)).toBe('Take 3 damage → 2 Wounds in hand + 2 in discard (Poison)');
+    // Short of its mark, the bar does not block: clicking it takes the attack, and it says so.
+    expect(bar(0).hasAttribute('data-defend')).toBe(false);
+    expect(bar(0).querySelector('.cbnum')!.textContent).toBe('0/4');
+    expect(take(0)).toBe(bar(0));
+    expect(bar(0).classList.contains('take')).toBe(true);
+    expect(document.querySelector('.combatscreen button.defend, .combatscreen button.take:not(.cbalt)')).toBeNull();
     expect(row(0).textContent).toContain('Brutal: its damage is doubled, to 8.');
     expect(row(1).querySelector('.dangers.loud')!.textContent).toContain('Paralyze: one Wound and your whole hand is discarded');
     expect(row(2).textContent).toContain('Poison: each Wound also puts a Wound in your discard pile');
     // Accepting the Ironclads brings the Hags to a knockout (4 + 2 Wounds against a hand limit of 5).
     click(take(0));
-    expect(take(0).classList.contains('on')).toBe(true);
-    expect(take(2).textContent).toBe('Take 3 damage → 2 Wounds in hand + 2 in discard (Poison) (knockout)');
+    expect(take(0).classList.contains('taken')).toBe(true);
+    expect(takeText(0)).toMatch(/^✓ Taken: 4 Wounds/);
+    expect(takeText(2)).toBe('Take 3 damage → 2 Wounds in hand + 2 in discard (Poison) (knockout)');
     expect(row(2).textContent).toContain('Knockout');
     // Taken back freely.
     click(take(0));
-    expect(take(2).textContent).toBe('Take 3 damage → 2 Wounds in hand + 2 in discard (Poison)');
+    expect(takeText(2)).toBe('Take 3 damage → 2 Wounds in hand + 2 in discard (Poison)');
     // Paralyze asks once more.
     click(take(1));
-    expect(take(1).textContent).toContain('lose your hand? Click again');
+    expect(takeText(1)).toContain('lose your hand? Click again');
     click(take(1));
-    expect(take(1).classList.contains('on')).toBe(true);
+    expect(take(1).classList.contains('taken')).toBe(true);
     expect(phase()).toBe('Block');
     // Settling the last two ends the phase: the attacks reach the hero.
     // The Ironclads now bring a knockout (1 + 4 Wounds), so they ask too; then the Hags, last, end the phase.
     click(take(0));
-    expect(take(0).textContent).toContain('lose your hand? Click again');
+    expect(takeText(0)).toContain('lose your hand? Click again');
     click(take(0));
     click(take(2));
     click(take(2));
     expect(document.querySelector('[data-key^="defend-"]')).toBeNull();
+    expect(document.querySelector('.cbar.block')).toBeNull();
     expect(phase()).not.toBe('Block');
   });
 
@@ -83,11 +93,18 @@ describe('the block phase, enemy by enemy', () => {
       st.players[st.combat!.playerId].units.push({ id: 'peasants', spent: false, wounds: 0, damaged: false });
     });
     await show(s);
-    expect(defend(0).disabled).toBe(false);
-    expect(defend(0).textContent).toBe('Defend ✓');
-    expect(take(1).textContent).toBe('Take 3 damage → up to 2 Wounds in hand + up to 2 in discard (Poison) (less if a Unit takes it)');
-    click(defend(0));
+    // Past its mark, the bar blocks; taking the attack all the same is the quiet line under it.
+    expect(bar(0).getAttribute('data-defend')).toBe('0');
+    expect(bar(0).classList.contains('go')).toBe(true);
+    expect(bar(0).querySelector('.cbdo')!.textContent).toBe('Block Prowlers');
+    expect(take(0).classList.contains('cbalt')).toBe(true);
+    expect(takeText(0)).toMatch(/^or take 4 damage → up to 2 Wounds in hand/);
+    // (Block 4 is enough for the Hags' attack of 3 as well, so theirs is the quiet line too.)
+    expect(takeText(1)).toBe('or take 3 damage → up to 2 Wounds in hand + up to 2 in discard (Poison) (less if a Unit takes it)');
+    click(bar(0));
     expect(document.querySelector('[data-key="defend-0"]')).toBeNull();
+    expect(enemy(0).querySelector('.cbar')).toBeNull();
+    expect(enemy(0).getAttribute('data-state')).toBe('blocked');
     expect(phase()).toBe('Block');
     // A Unit could take it, so Take asks who takes the damage.
     click(take(1));
@@ -108,7 +125,7 @@ describe('the block phase, enemy by enemy', () => {
     expect(box.querySelector('.tkhead')!.textContent).toBe('3 damage from Cursed Hags: who takes it?');
     expect(choice(0, /^Your hero$/).textContent).toContain('Your hero takes 3: 2 Wounds into your hand');
     expect(choice(0, /^Peasants/).textContent).toContain('Peasants takes 3 and takes two Wounds (Poison)');
-    // Cancel goes back to the two buttons.
+    // Cancel goes back to the bar.
     click(box.querySelector('[data-take-cancel]'));
     expect(row(0).querySelector('.takechoice')).toBeNull();
     click(take(0));

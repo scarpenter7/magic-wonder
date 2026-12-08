@@ -495,12 +495,6 @@ body { --ts: 1; }
 
 /* ---- G33: under each attacking enemy, Defend and Take side by side, and what its attack would do. */
 .combat tr.defendrow td { padding: 2px 4px 8px; border-top: none; }
-.combat .defendbar { display: flex; flex-wrap: wrap; gap: 6px; }
-.combat .defendbar button { padding: 3px 10px; font-size: 12.5px; }
-.combat .defendbar button.take.danger { border-color: #d0503a; color: #ffd0c4; background: #5a1d14; }
-.combat .defendbar button.take.confirm { background: #8a2414; color: #fff; }
-.combat .defendbar button.take.on { border-color: #c9a45a; background: #00000055; }
-.combat .defendbar button.take.on i { font-style: normal; opacity: .7; margin-left: 4px; }
 .combat .dangers { margin-top: 5px; font-size: 12px; line-height: 1.35; color: var(--muted); }
 .combat .dangers.loud { color: #ffb9a8; }
 .combat .dangers > div + div { margin-top: 2px; }
@@ -1215,8 +1209,41 @@ body.still .cbar .cbfill, body.still .cbar .cbmark { transition: none; }
 .cbar .cbnum { font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cbar .cbnum i { font-style: normal; opacity: .55; margin: 0 2px; }
 .cbar .cbok { margin-left: 5px; color: #8fdc7c; }
-.cbar.enough .cbtrack { border-color: #8fdc7c; box-shadow: inset 0 1px 3px #000000a0, 0 0 8px #8fdc7c80; }
-.cbar.enough .cbmark { background: #b8f0a8; }
+.cbar.enough .cbtrack { border-color: var(--goglow, #8fdc7c); box-shadow: inset 0 1px 3px #000000a0, 0 0 8px color-mix(in srgb, var(--goglow, #8fdc7c) 50%, transparent); }
+.cbar.enough .cbmark { background: color-mix(in srgb, var(--goglow, #8fdc7c) 55%, #ffffff); }
+.cbar.enough .cbok { color: var(--goglow, #8fdc7c); }
 .cbar.barred .cbtrack { background-image: repeating-linear-gradient(135deg, #ffffff14 0 5px, transparent 5px 10px); opacity: .7; }
 .cbar.barred .cbmark { display: none; }
 .cbar .cbnote { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 1px; font-size: 11.5px; line-height: 1.3; opacity: .85; }
+/* The bar is the choice (Sam, 2026-12-07): a full Attack bar defeats, a full Block bar blocks, one short of its mark
+   offers to take the attack. What the click does is written under the track. A bar ready to defeat or block breathes
+   (ember for a defeat, as its button did; green for a block); with animations off it is a still glow. */
+.cbwrap { display: flex; flex-direction: column; gap: 4px; }
+.cbar .cbdo { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 700; line-height: 1.25; }
+.cbar .cbdo svg, .cbar .cbdo img { flex: none; }
+.cbar.wait .cbdo { font-weight: 400; font-size: 12px; opacity: .78; }
+.cbar[role="button"] { cursor: pointer; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--cbline); background: #ffffff10; user-select: none; }
+.cbar[role="button"]:hover { background: #ffffff20; }
+.cbar[role="button"]:focus-visible { outline: 2px solid #ffffffcc; outline-offset: 2px; }
+.cbar[role="button"]:active { transform: translateY(1px); }
+.cbar.go.defeat { --goglow: #ff9a3d; }
+.cbar.go.blockit { --goglow: #8fdc7c; }
+.cbar.go { border-color: var(--goglow); box-shadow: 0 0 0 1px var(--goglow), 0 0 12px 1px color-mix(in srgb, var(--goglow) 70%, transparent); }
+body:not(.still) .cbar.go { animation: cbgo 1.5s ease-in-out infinite; }
+@keyframes cbgo {
+  0%, 100% { box-shadow: 0 0 0 1px color-mix(in srgb, var(--goglow) 60%, transparent), 0 0 5px 0 color-mix(in srgb, var(--goglow) 45%, transparent); }
+  50% { box-shadow: 0 0 0 2px var(--goglow), 0 0 20px 4px color-mix(in srgb, var(--goglow) 85%, transparent), inset 0 0 9px color-mix(in srgb, var(--goglow) 30%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) { .cbar.go { animation: none !important; } }
+.cbar.take { border-color: #c06a55; background: #7a2a1a3d; }
+.cbar.take:hover { background: #7a2a1a66; }
+.cbar.take .cbdo { font-weight: 600; }
+.cbar.take.danger { border-color: #ff7a5c; background: #8a241466; }
+.cbar.take.danger .cbdo { color: #ffd6cb; }
+.cbar.take.confirm { background: #8a2414; border-color: #ffb09c; }
+.cbar.take.confirm .cbdo { color: #fff; }
+.cbar.taken { border-color: #c9a45a; background: #00000055; }
+.cbar.taken .cbundo { margin-left: auto; font-style: normal; opacity: .7; }
+.cbwrap .cbalt { align-self: flex-start; text-align: left; padding: 3px 10px; font-size: 12px; line-height: 1.25; opacity: .9; }
+.cbwrap .cbalt.danger { border-color: #d0503a; color: #ffd0c4; background: #5a1d14; }
+.cbwrap .cbalt.confirm { background: #8a2414; color: #fff; opacity: 1; }

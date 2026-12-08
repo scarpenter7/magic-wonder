@@ -667,8 +667,9 @@ describe('UI', () => {
         asked.length = 0;
         document.getElementById('fx')?.replaceChildren();
         click(act);
-        if (label.startsWith('Block ') || label.startsWith('Defend')) seen.shield = !!document.querySelector('#fx .shieldfx');
-        if (label.startsWith('Defeat ')) {
+        // The enemy's bar on the combat screen is the control (Sam, 2026-12-07): "Block Prowlers", "Defeat Prowlers".
+        if (label.includes('Block Prowlers') || label.startsWith('Defend')) seen.shield = !!document.querySelector('#fx .shieldfx');
+        if (label.includes('Defeat ')) {
           seen.hit = !!document.querySelector('#fx .hitfx');
           // Five frames turning one way and then far the other: whatever the hero holds, swung.
           seen.swing = asked.some((f) => f.length === 5 && /^rotate\(-?38deg\)$/.test(String(f[1].transform)));
