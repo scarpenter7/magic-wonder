@@ -10,7 +10,7 @@ export function cutCards(root: ParentNode): void {
   root.querySelectorAll<HTMLElement>('.face:not(.mini) .cfx').forEach((box) => {
     const face = box.closest<HTMLElement>('.face')!;
     const fx = [...box.querySelectorAll<HTMLElement>(':scope > .fx')];
-    fx.forEach((el) => { el.classList.remove('cut'); el.style.removeProperty('-webkit-line-clamp'); });
+    fx.forEach((el) => { el.classList.remove('cut', 'pin'); el.style.removeProperty('-webkit-line-clamp'); });
     face.classList.remove('textcut');
     // A card in a tip or shown large that has grown to hold its text (G89) is measured as it now stands.
     if (!fx.length || !box.clientHeight) return;
@@ -35,8 +35,24 @@ export function cutCards(root: ParentNode): void {
     spare = 0;
     fx.forEach((el, i) => { if (keep[i] < lines[i]) { el.classList.add('cut'); el.style.setProperty('-webkit-line-clamp', String(keep[i])); } });
     face.classList.add('textcut');
+    pinBoosts(fx);
     washes(box, fx);
   });
+}
+
+/**
+ * On a Unit's card, what is added to an Attack or Block now ("+2", Into the Heat) follows its value in the line. Where
+ * the line has been cut and the mark went with what was cut, it is pinned to the end of the line's first row: the
+ * words give way to it, and the whole line is there on pointing at the card.
+ */
+function pinBoosts(fx: HTMLElement[]): void {
+  for (const el of fx) {
+    const mark = el.querySelector<HTMLElement>(':scope > .boost');
+    if (!mark || !el.classList.contains('cut')) continue;
+    const line = el.getBoundingClientRect();
+    const at = mark.getBoundingClientRect();
+    if (at.height && (at.bottom > line.bottom + 1 || at.top >= line.bottom - 1 || at.right > line.right + 1)) el.classList.add('pin');
+  }
 }
 
 /**

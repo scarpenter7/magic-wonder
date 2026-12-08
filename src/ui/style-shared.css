@@ -1255,3 +1255,10 @@ body:not(.still) .cbar.go { animation: cbgo 1.5s ease-in-out infinite; }
 .cbwrap .cbunit b { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; }
 .cbwrap .cbunit span { font-size: 12px; font-weight: 400; white-space: normal; }
 .cbwrap .cbunit.danger { border-color: #d0503a; background: #5a1d1480; }
+/* What is added to a Unit's Attacks and Blocks now (Into the Heat), written after their value on its card:
+   "Attack 2 +2". Where a small card has to cut the line short and the mark would go with what is cut, it stands at
+   the end of the line's first row instead (cardcut.ts pins it there), so it is never the part cut away. */
+.face .fx .boost { display: inline-block; margin-left: 1px; padding: 0 3px; border-radius: 6px; font-weight: 800; font-style: normal; font-size: .9em; color: #1d3a12; background: #a9e58f; box-shadow: 0 0 0 1px #2c5a1c88; line-height: 1.2; cursor: help; white-space: nowrap; }
+.face .fx.boosted.pin { position: relative; padding-right: 1.9em; }
+.face .fx.boosted.pin .boost { position: absolute; right: 0; top: .1em; margin: 0; }
+.face .fx .boost.less { color: #4a120b; background: #f0a595; box-shadow: 0 0 0 1px #7a221888; }

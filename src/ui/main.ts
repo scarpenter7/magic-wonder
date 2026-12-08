@@ -2,7 +2,7 @@ import { AiHero } from '../ai/ai';
 import { animationsOffBySystem, animationsOn, announce, canAnimate, capture, celebrate, play, setAnimations } from './animate';
 import { tableCards } from './cardmotion';
 import { artDefs, attackIcon, crystalSvg, dieSvg, effectIcon, enemyToken, hexArt, iconSvg, inlineSvg, manaColor, placeIcon, ruinToken, shieldMark, siteArt } from './art';
-import { cardFace, enemyCard, skillTip, traitList, traitRow, unitFace, unitNotes } from './cards';
+import { cardFace, enemyCard, skillTip, traitList, traitRow, unitFace, unitNotes, type UnitBoost } from './cards';
 import { heroPiece, heroPortrait, heroStanding } from './figures';
 import { GROUP_INFO, GROUP_NAME, REPUTATION_WORDS, SITE_INFO, TERRAIN_INFO, kw } from './glossary';
 import { resetTiles, wholeTile, wireSkillTiles } from './skilltiles';
@@ -38,7 +38,7 @@ import { canon, type Entry, type GameInfo, type Net, type Seat } from '../net/pr
 import { Session, freshGame, resolve, type Hooks } from '../net/session';
 import {
   BASIC_DECK, CARDS, CHAOS_WHEEL, ENEMY, Game, HEROES, bondsFree, commandFree, LEVEL_FAME, RUIN, SKILL, SKILL_EFFECTS, TACTICS, UNIT, commandTokens, createGame, currentPlayerId, deckFor, isNight, enemyAbilities, upgrade,
-  AUTO_SKILLS, applyAction, damagePreview, moveCost, diceAllowed, exploreSlots, nextTileKind, legalActions, reputationModifier, levelStats, type EnemyGroup, enemyArmor, enemyAttack, enemyResists, unitResists, neighbors, scoreGame, slotHexes, slotInWedge, terrainCost,
+  AUTO_SKILLS, applyAction, damagePreview, moveCost, diceAllowed, exploreSlots, nextTileKind, legalActions, reputationModifier, levelStats, type EnemyGroup, enemyArmor, enemyAttack, enemyResists, unitResists, unitBonus, neighbors, scoreGame, slotHexes, slotInWedge, terrainCost,
   type Action, type Combat, type CombatEnemy, type GameState, type Hex, type Payment, type Player, type PlayerSetup,
 } from '../engine';
 
@@ -896,6 +896,19 @@ function takeLabel(damage: number, wounds: number, traits: string[], units: bool
   return `Take ${damage} damage${traits.includes('brutal') ? ' (doubled: Brutal)' : ''} → ${cost}${more ? ` (${more})` : ''}`;
 }
 /**
+ * What a Unit's Attacks and Blocks gain as things stand, for its card (Sam, 2026-12-07): the rules' own figure, and
+ * in words where it comes from. Into the Heat is this combat's; the rest is a Banner of Glory or a rival's Wolf's Howl.
+ */
+function boostOf(s: GameState, p: Player, u: Player['units'][number]): UnitBoost {
+  // Into the Heat is the fighting hero's: another hero's Units, looked at during that fight, gain nothing from it.
+  const mine = s.combat?.playerId === p.id;
+  const heat = mine ? s.combat!.unitBonus : 0;
+  const n = unitBonus(s, p, u) - (mine ? 0 : s.combat?.unitBonus ?? 0);
+  const other = n - heat;
+  const parts = [heat ? `Into the Heat: +${heat} this combat` : '', other > 0 ? `a Banner of Glory: +${other}` : other < 0 ? `a rival's Wolf's Howl: −${-other}` : ''].filter(Boolean);
+  return { n, why: `${parts.join('; ')}. Every Attack and Block this Unit gives counts that much ${n < 0 ? 'less' : 'more'}.` };
+}
+/**
  * How one attacking enemy stands in the block phase: the Block action if there is Block enough, what taking its attack
  * costs, and the warnings that go with it. The enemy's bar is the control (Sam, 2026-12-07); the fight's table keeps
  * the warnings and, after Take, the choice of who takes the damage.
@@ -1712,7 +1725,7 @@ function tabView(s: GameState, who: Player, own: boolean, legal: Action[], tree:
       : `<span class="healtag" ${tip(`<b class="ttitle">Wounded</b>${line(kw(healWhy))}`)}>Needs ${lvl} Healing${own && who.healPoints > 0 && !s.combat ? ` · you have ${who.healPoints}` : ''}</span>`;
     const bar = barred && !u.bonded ? `<span class="unitbar" ${tip(`<b class="ttitle">Cannot be used here</b>${line(kw(barWhy))}`)}>${placeIcon(barred, 44) || iconSvg('dungeon', 44)}</span>` : '';
     const key = `unit-${who.id}-${i}-${u.id}`;
-    return `<div class="unitslot${acts.length ? ' usable' : ''}${s.combat && acts.some((a) => helpsPhase(a, s)) ? ' helps' : ''}${bar ? ' barred' : ''}${tabOpen === `unit-${i}` ? ' sel' : ''}"${acts.length ? ` data-tabuse="unit-${i}" role="button" tabindex="0"` : ''}>${unitFace(u.id, { cls: 'card', unit: u, owner: { hero: who.hero, color }, terms: true, attrs: `data-key="${key}" data-state="${u.spent}-${u.wounds}" ${tip(unitFace(u.id, { cls: 'big', terms: true, unit: u, owner: { hero: who.hero, color } }) + unitNotes(u.id, u))}` })}${acts.length ? `<span class="usetag">Use${acts.every(fixedOf) ? LOCK : ''}</span>` : ''}${bar}${heal}</div>`;
+    return `<div class="unitslot${acts.length ? ' usable' : ''}${s.combat && acts.some((a) => helpsPhase(a, s)) ? ' helps' : ''}${bar ? ' barred' : ''}${tabOpen === `unit-${i}` ? ' sel' : ''}"${acts.length ? ` data-tabuse="unit-${i}" role="button" tabindex="0"` : ''}>${unitFace(u.id, { cls: 'card', unit: u, owner: { hero: who.hero, color }, terms: true, boost: boostOf(s, who, u), attrs: `data-key="${key}" data-state="${u.spent}-${u.wounds}-${boostOf(s, who, u).n}" ${tip(unitFace(u.id, { cls: 'big', terms: true, unit: u, owner: { hero: who.hero, color }, boost: boostOf(s, who, u) }) + unitNotes(u.id, u))}` })}${acts.length ? `<span class="usetag">Use${acts.every(fixedOf) ? LOCK : ''}</span>` : ''}${bar}${heal}</div>`;
   }).join('');
   const open = own && tabOpen?.startsWith('unit-') ? legal.filter((a) => a.type === 'useUnit' && `unit-${a.unit}` === tabOpen) : [];
   const unitName = open.length ? UNIT[who.units[Number(tabOpen!.slice(5))]?.id]?.name ?? '' : '';

@@ -419,11 +419,19 @@ const PROTECTION = 'banner-of-protection';
 const COURAGE = 'banner-of-courage';
 const glorious = (p: Player, u: PlayerUnit): boolean => p.gloryAll || u.banner === GLORY;
 
-/** What a Unit's Attacks and Blocks gain from Into the Heat, a Banner of Glory, and (once) Leadership. */
-function unitBoosted(state: GameState, p: Player, u: PlayerUnit, ops: Op[]): Op[] {
+/**
+ * What is added to every Attack and Block of a Unit as things stand: Into the Heat (this combat), a Banner of Glory,
+ * and 1 less under a rival's Wolf's Howl. (Leadership, which goes to one of them once, is not in it.)
+ */
+export function unitBonus(state: GameState, p: Player, u: PlayerUnit): number {
   // Wolf's Howl, used by a rival, takes 1 off them all.
   const howl = state.center.howl !== null && state.center.howl !== p.id ? -1 : 0;
-  const flat = (state.combat?.unitBonus ?? 0) + (glorious(p, u) ? 1 : 0) + howl;
+  return (state.combat?.unitBonus ?? 0) + (glorious(p, u) ? 1 : 0) + howl;
+}
+
+/** What a Unit's Attacks and Blocks gain from Into the Heat, a Banner of Glory, and (once) Leadership. */
+function unitBoosted(state: GameState, p: Player, u: PlayerUnit, ops: Op[]): Op[] {
+  const flat = unitBonus(state, p, u);
   const lead = p.unitBoost;
   if (!flat && !lead) return ops;
   let led = false;
