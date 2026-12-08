@@ -48,23 +48,47 @@ export function fortLayers(c: Combat, e: CombatEnemy): number {
 }
 export const standing = (c: Combat): number[] => c.enemies.map((e, i) => (e.defeated ? -1 : i)).filter((i) => i >= 0);
 
+/**
+ * How the points gathered stand against what they must beat: the points that count in full and those that count for
+ * half, each by element, what they come to, and what is needed. The same sums decide whether an enemy can be defeated
+ * or blocked (canDefeat, canBlock) and are what the combat screen draws its bars from.
+ */
+export interface Measure {
+  /** Points that count in full, by element. */
+  full: Pool;
+  /** Points that count for half (pooled, halved, rounded down), by element. */
+  halved: Pool;
+  /** What the points come to. */
+  have: number;
+  /** What it takes. */
+  need: number;
+}
+const noPoints = (): Pool => ({ physical: 0, fire: 0, ice: 0, coldFire: 0 });
+
 /** Efficient points count in full; inefficient ones are pooled, halved and rounded down. */
-function effective(pools: Pool[], inefficient: (el: Element) => boolean): number {
-  let full = 0;
-  let halved = 0;
-  for (const pool of pools) for (const el of ELEMENTS) if (inefficient(el)) halved += pool[el]; else full += pool[el];
-  return full + Math.floor(halved / 2);
+function measure(pools: Pool[], inefficient: (el: Element) => boolean, need: number): Measure {
+  const full = noPoints();
+  const halved = noPoints();
+  for (const pool of pools) for (const el of ELEMENTS) (inefficient(el) ? halved : full)[el] += pool[el];
+  const sum = (pool: Pool) => ELEMENTS.reduce((n, el) => n + pool[el], 0);
+  return { full, halved, have: sum(full) + Math.floor(sum(halved) / 2), need };
 }
 
-export function canDefeat(c: Combat, targets: number[]): boolean {
+/**
+ * The Attack gathered against these enemies together, in the phase being played. `barred`: they cannot be attacked in
+ * this phase at all (two layers of fortification before the Attack phase). `siegeOnly`: only Siege Attack counts
+ * (one layer of fortification before the Attack phase).
+ */
+export function defeatMeasure(c: Combat, targets: number[]): Measure & { barred: boolean; siegeOnly: boolean } {
   const es = targets.map((i) => c.enemies[i]);
   // One layer of fortification needs siege before the attack phase; two cannot be hit until then.
   const layers = es.map((e) => fortLayers(c, e));
-  if (c.phase !== 'attack' && layers.some((n) => n >= 2)) return false;
+  const barred = c.phase !== 'attack' && layers.some((n) => n >= 2);
+  const siegeOnly = c.phase !== 'attack' && layers.some((n) => n >= 1) && !c.allSiege;
   // (Altem Mages may make every attack count as Siege too.)
   let pools =
     c.phase === 'attack' ? [c.points.melee, c.points.ranged, c.points.siege]
-    : layers.some((n) => n >= 1) && !c.allSiege ? [c.points.siege]
+    : siegeOnly ? [c.points.siege]
     : [c.points.ranged, c.points.siege];
   // Sword of Justice: physical attacks count double in the Attack phase.
   if (c.doublePhysical && c.phase === 'attack') pools = pools.map((pool) => ({ ...pool, physical: pool.physical * 2 }));
@@ -74,13 +98,22 @@ export function canDefeat(c: Combat, targets: number[]): boolean {
     el === 'coldFire'
       ? es.some((e) => enemyResists(e).includes('fire') && enemyResists(e).includes('ice'))
       : es.some((e) => enemyResists(e).includes(el));
-  return effective(pools, resisted) >= es.reduce((s, e) => s + enemyArmor(e), 0);
+  return { ...measure(pools, resisted, es.reduce((s, e) => s + enemyArmor(e), 0)), barred, siegeOnly };
 }
 
-export function canBlock(c: Combat, target: number): boolean {
+export function canDefeat(c: Combat, targets: number[]): boolean {
+  const m = defeatMeasure(c, targets);
+  return !m.barred && m.have >= m.need;
+}
+
+/**
+ * The Block gathered against one enemy's attack, or null if there is nothing to block (no attack, not attacking,
+ * blocked already). `swift`: the need is doubled. `penalty`: what a rival's Nature's Vengeance adds to it.
+ */
+export function blockMeasure(c: Combat, target: number): (Measure & { swift: boolean; penalty: number }) | null {
   const e = c.enemies[target];
   const attack = enemyAttack(e);
-  if (!attack || e.noAttack || e.blocked) return false;
+  if (!attack || e.noAttack || e.blocked) return null;
   const el = attack.element;
   const inefficient = (b: Element) =>
     el === 'physical' ? false
@@ -90,12 +123,18 @@ export function canBlock(c: Combat, target: number): boolean {
   // Swift enemies need twice the block.
   const swift = enemyAbilities(e).includes('swift') && !c.blockIgnoresSwift;
   // Nature's Vengeance, used by a rival, makes every attack 1 harder to block.
-  const needed = (attack.value + (attack.value > 0 ? c.blockPenalty ?? 0 : 0)) * (swift ? 2 : 1);
+  const penalty = attack.value > 0 ? c.blockPenalty ?? 0 : 0;
+  const needed = (attack.value + penalty) * (swift ? 2 : 1);
   // Cold Toughness: one extra Ice Block per ability, resistance and attack element of this enemy.
   const def = attackerDef(e);
   const features = def.abilities.length + def.resistances.length + (el === 'coldFire' ? 2 : el === 'physical' ? 0 : 1);
   const pool = c.featureBlock ? { ...c.points.block, ice: c.points.block.ice + features } : c.points.block;
-  return effective([pool], inefficient) >= needed;
+  return { ...measure([pool], inefficient, needed), swift, penalty };
+}
+
+export function canBlock(c: Combat, target: number): boolean {
+  const m = blockMeasure(c, target);
+  return !!m && m.have >= m.need;
 }
 
 // ---------------------------------------------------------------- mana

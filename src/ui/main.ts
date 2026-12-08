@@ -21,6 +21,7 @@ import { payRank, preferTokens } from './payorder';
 import { cardHelp, helpsPhase } from './phasehelp';
 import { TITLES, cellHelp, columnHelp, scoreLines, type ScoreKey } from './scorehelp';
 import { noRoom, noRoomHelp, noRoomNote } from './noroom';
+import { barShares, enemyBar, settleBars } from './combatbars';
 import { APP_ICON } from './appicon';
 import { readyKey, readySkills, type ReadySkill } from './readyskills';
 import { applyTextScale, setTextScale, textMenu, textScale } from './textsize';
@@ -2090,6 +2091,29 @@ function combatBox(s: GameState, legal: Action[] = []): string {
 let combatHidden = '';
 const fightId = (s: GameState): string => (s.combat ? `${s.round}.${s.turnIndex}.${s.combat.playerId}.${s.combat.enemies.map((e) => e.enemyId).join(',')}` : '');
 
+/**
+ * An enemy's bar for the phase being played (Sam, 2026-12-07): the points gathered against it, each element in its
+ * own colour and what counts for half hatched, up to a threshold that stands where the need is.
+ */
+function enemyBarHtml(c: Combat, i: number): string {
+  const b = enemyBar(c, i);
+  if (!b) return '';
+  const pct = (share: number): string => `${(share * 100).toFixed(2)}%`;
+  const at = barShares(b);
+  const full = b.parts.filter((p) => !p.half);
+  const half = b.parts.filter((p) => p.half);
+  const seg = (p: { el: string; n: number }): string => `<i class="cbseg" data-element="${p.el}" style="flex-grow:${p.n}"></i>`;
+  const fill = `${full.map(seg).join('')}${b.halfWorth ? `<i class="cbhalf" style="flex-grow:${b.halfWorth}">${half.map(seg).join('')}</i>` : ''}`;
+  const why = tip(`<b class="ttitle">${esc(b.title)}</b>${b.help.map((l) => line(kw(l))).join('')}`);
+  const icon = b.kind === 'attack' ? attackIcon('physical', 15) : iconSvg(b.kind === 'siege' ? 'siege' : b.kind === 'ranged' ? 'ranged' : 'block', 15);
+  return `<div class="cbar ${b.kind}${b.enough ? ' enough' : ''}${b.barred ? ' barred' : ''}" data-bar="${i}-${c.phase}" data-have="${b.have}" data-need="${b.need}" role="meter" aria-valuemin="0" aria-valuenow="${b.have}" aria-valuemax="${b.need}" aria-label="${esc(b.title)}: ${b.have} of ${b.need}" ${why}>
+    <span class="cblabel">${icon}${esc(b.label)}</span>
+    <span class="cbtrack" style="--n:${b.scale}"><span class="cbfill" style="width:${pct(at.fill)}">${fill}</span>${at.ghost !== null ? `<i class="cbghost" style="left:${pct(at.ghost)}"></i>` : ''}<i class="cbmark" style="left:${pct(at.mark)}"></i></span>
+    <b class="cbnum">${b.barred ? '—' : `${b.have}<i>/</i>${b.need}`}${b.enough ? '<span class="cbok" aria-hidden="true">✓</span>' : ''}</b>
+    ${b.notes.length ? `<small class="cbnote">${b.notes.map((n) => `<span>${kw(esc(n))}</span>`).join('')}</small>` : ''}
+  </div>`;
+}
+
 /** One enemy of the fight at full size (G101): its token, figures, every trait with its rule, its Fame and how it stands. */
 function combatEnemy(c: Combat, e: CombatEnemy): string {
   const def = ENEMY[e.enemyId];
@@ -2102,6 +2126,7 @@ function combatEnemy(c: Combat, e: CombatEnemy): string {
   return `<div class="cenemy ${state[0]}" data-key="ce-${c.enemies.indexOf(e)}" data-state="${state[0]}">
     <div class="cehead">${tokenPic(e.enemyId, 64)}<div><b class="cename">${esc(def.name)}</b><div class="dim">${kw(cap(GROUP_NAME[def.group]))}${e.summonedId ? ` · calls ${esc(ENEMY[e.summonedId].name)}` : ''}</div><span class="cestate">${state[1]}</span></div></div>
     <div class="cestats">${num('attack', atk, 'Attack', 'attack', attackIcon(attack?.element ?? null, 20))}${num('armor', String(enemyArmor(e)), 'Armor', 'armor')}${num('fame', String(def.fame), 'Fame', 'fame')}</div>
+    ${enemyBarHtml(c, c.enemies.indexOf(e))}
     ${traitList({ attack: attack?.element ?? null, abilities, resists, site: c.site?.kind })}
   </div>`;
 }
@@ -2813,6 +2838,7 @@ function draw(): void {
   });
   // Cards keep one size; effects that do not fit end in "…", and the whole text opens over the card on pointing (G80).
   cutCards(app());
+  settleBars(app());
   wireCutCards(app());
   app().querySelectorAll<HTMLElement>('.hand .card.halves.textcut').forEach((card) => {
     const at = splitAt(card);

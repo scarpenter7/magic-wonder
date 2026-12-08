@@ -1186,3 +1186,37 @@ body:not(.still) button.defeat { animation: defeatglow 1.5s ease-in-out infinite
 #account details.players { margin: 6px 0; }
 #account details.players > summary { cursor: pointer; }
 #account .made { margin: 6px 0; }
+/* The combat screen's bars (Sam, 2026-12-07): on each enemy, the points gathered against it up to a threshold. The
+   label, the track and the count on one line; under them, only what changes the count or the threshold. */
+.cbar { --el-physical: #d9c9a3; --el-fire: #e2603a; --el-ice: #62b8ea; --el-coldFire: #a987ea; --cbline: #ffffff40; --cbmark: #f1e2b6;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 8px; row-gap: 3px; }
+.cbar .cblabel { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.cbar .cbtrack { position: relative; height: 12px; border-radius: 6px; border: 1px solid var(--cbline); background-color: #0000005c;
+  /* A faint line at every point. */
+  background-image: repeating-linear-gradient(to right, transparent 0 calc(100% / var(--n) - 1px), #ffffff1f calc(100% / var(--n) - 1px) calc(100% / var(--n)));
+  box-shadow: inset 0 1px 3px #000000a0; }
+.cbar .cbfill { position: absolute; left: 0; top: 0; bottom: 0; display: flex; border-radius: 5px; overflow: hidden; transition: width .45s cubic-bezier(.2, .8, .2, 1); box-shadow: inset 0 1px 0 #ffffff55, inset 0 -2px 3px #00000059; }
+.cbar .cbseg { flex: 1 1 0; min-width: 0; background: var(--el-physical); }
+.cbar .cbseg[data-element="fire"] { background: var(--el-fire); }
+.cbar .cbseg[data-element="ice"] { background: var(--el-ice); }
+.cbar .cbseg[data-element="coldFire"] { background: var(--el-coldFire); }
+.cbar .cbseg + .cbseg, .cbar .cbseg + .cbhalf { border-left: 1px solid #00000066; }
+/* Points that count for half: their colours, hatched and dimmer. */
+.cbar .cbhalf { flex: 1 1 0; min-width: 0; display: flex; position: relative; filter: saturate(.7) brightness(.82); }
+.cbar .cbhalf::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(135deg, #0000 0 3px, #00000070 3px 5px); }
+/* The threshold: a notch through the track, and a faint one where it stood before something moved it. */
+.cbar .cbmark, .cbar .cbghost { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1.5px; border-radius: 2px; }
+.cbar .cbmark { background: var(--cbmark); box-shadow: 0 0 0 1px #000000a8, 0 0 6px #000000; transition: left .55s cubic-bezier(.2, .8, .2, 1); }
+.cbar .cbghost { background: none; border-left: 2px dotted color-mix(in srgb, var(--cbmark) 60%, transparent); margin-left: -1px; }
+body:not(.still) .cbar .cbmark.moved { animation: cbmoved 1.1s ease-out; }
+@keyframes cbmoved { 0%, 55% { box-shadow: 0 0 0 1px #000000a8, 0 0 10px 3px var(--cbmark); } }
+body.still .cbar .cbfill, body.still .cbar .cbmark { transition: none; }
+@media (prefers-reduced-motion: reduce) { .cbar .cbfill, .cbar .cbmark { transition: none; animation: none !important; } }
+.cbar .cbnum { font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cbar .cbnum i { font-style: normal; opacity: .55; margin: 0 2px; }
+.cbar .cbok { margin-left: 5px; color: #8fdc7c; }
+.cbar.enough .cbtrack { border-color: #8fdc7c; box-shadow: inset 0 1px 3px #000000a0, 0 0 8px #8fdc7c80; }
+.cbar.enough .cbmark { background: #b8f0a8; }
+.cbar.barred .cbtrack { background-image: repeating-linear-gradient(135deg, #ffffff14 0 5px, transparent 5px 10px); opacity: .7; }
+.cbar.barred .cbmark { display: none; }
+.cbar .cbnote { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 1px; font-size: 11.5px; line-height: 1.3; opacity: .85; }
