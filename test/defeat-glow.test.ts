@@ -1,0 +1,57 @@
+// @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Action } from '../src/engine';
+import { treeView, type Leaf } from '../src/ui/choices';
+
+const leaf = (a: Action, index: number, text: string, path: string[] = [text]): Leaf => ({ a, index, text, path });
+const buttons = (html: string): HTMLButtonElement[] => { const d = document.createElement('div'); d.innerHTML = html; return [...d.querySelectorAll('button')]; };
+
+describe('a button that defeats an enemy glows (Sam, 2026-12-07)', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '<div id="app"></div>';
+    vi.useFakeTimers();
+    vi.resetModules();
+    localStorage.clear();
+  });
+
+  it('marks the Defeat button, and no other button of the fight', () => {
+    const attack = { type: 'attack', targets: [0] } as Action;
+    const end = { type: 'endPhase' } as Action;
+    const view = buttons(treeView([leaf(attack, 0, 'Defeat Prowlers'), leaf(end, 1, 'End combat')], [], '').html);
+    expect(view.map((b) => [b.textContent, b.classList.contains('defeat')])).toEqual([['Defeat Prowlers', true], ['End combat', false]]);
+    // Several ways to defeat the same enemy open from one button, which glows as well.
+    const ways = buttons(treeView([leaf(attack, 0, 'Defeat Prowlers, with Fire', ['Defeat Prowlers', 'with Fire']), leaf(attack, 1, 'Defeat Prowlers, with Ice', ['Defeat Prowlers', 'with Ice']), leaf(end, 2, 'End combat')], [], '').html);
+    const branch = ways.find((b) => b.classList.contains('branch'))!;
+    expect(branch.textContent).toContain('Defeat Prowlers');
+    expect(branch.classList.contains('defeat')).toBe(true);
+    expect(ways.find((b) => b.textContent === 'End combat')!.classList.contains('defeat')).toBe(false);
+  });
+
+  it('in a fight on screen, the button is there once the Attack is enough, and only then', async () => {
+    const ui = await import('../src/ui/main');
+    ui.startTutorial();
+    const click = (el: Element) => el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    let seen = 0;
+    for (let i = 0; i < 80; i++) {
+      const glowing = [...document.querySelectorAll('button.defeat')];
+      for (const b of glowing) { expect(b.textContent!.trim()).toMatch(/^Defeat /); seen++; }
+      for (const b of document.querySelectorAll('button[data-act]')) if (/^Defeat /.test(b.textContent!.trim())) expect(b.classList.contains('defeat')).toBe(true);
+      const next = document.querySelector('[data-tut="next"]');
+      if (next) { if (next.textContent === 'Finish') break; click(next); continue; }
+      const act = document.querySelector('[data-act]') ?? document.querySelector('.tabcards [data-tabuse].spot') ?? document.querySelector('.hand .paymenu button') ?? document.querySelector('polygon.hex[data-move]') ?? document.querySelector('.hand .card.spot .zone:not(.none)') ?? document.querySelector('.hand .card:not(.dead) .zone:not(.none)');
+      if (!act) break;
+      click(act);
+      vi.advanceTimersByTime(1800);
+    }
+    expect(seen).toBeGreaterThan(0);
+  });
+
+  it('the glow breathes, is still with animations off, and holds for those who ask for less motion', () => {
+    const css = readFileSync('src/ui/style-shared.css', 'utf8');
+    expect(css).toMatch(/body:not\(\.still\) button\.defeat \{ animation: defeatglow [\d.]+s ease-in-out infinite; \}/);
+    expect(css).toMatch(/@keyframes defeatglow/);
+    expect(css).toMatch(/button\.defeat \{[^}]*box-shadow:/);
+    expect(css).toMatch(/prefers-reduced-motion: reduce\) \{ button\.defeat \{ animation: none !important; \} \}/);
+  });
+});
