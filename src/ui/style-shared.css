@@ -1180,3 +1180,9 @@ body:not(.still) button.defeat { animation: defeatglow 1.5s ease-in-out infinite
   50% { box-shadow: 0 0 0 2px var(--defeatglow), 0 0 20px 4px color-mix(in srgb, var(--defeatglow) 85%, transparent), inset 0 0 9px color-mix(in srgb, var(--defeatglow) 35%, transparent); }
 }
 @media (prefers-reduced-motion: reduce) { button.defeat { animation: none !important; } }
+
+/* The visitor's invite code and the owner's list of players, on the game's own site. */
+#account .code { font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: 1px; user-select: all; white-space: nowrap; }
+#account details.players { margin: 6px 0; }
+#account details.players > summary { cursor: pointer; }
+#account .made { margin: 6px 0; }

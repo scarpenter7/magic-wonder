@@ -28,6 +28,7 @@ import { HERO_TINT } from './entries';
 import { reachable, type Reach } from './reach';
 import { FAMILIES, LOCK, decisionPath, distinct, setView, treeView, type Family, type Leaf } from './choices';
 import { connect } from '../net/platform';
+import { showCode, type Account } from '../net/account';
 import { Saves, newSaveId, type SaveMeta } from './saves';
 import { actionHelp, type Help } from './actionhelp';
 import { cutCards, wireCutCards } from './cardcut';
@@ -191,6 +192,13 @@ let rejoin: { id: string; role: 'host' | 'guest' } | null = (() => {
 let aiOptions = { playouts: 120, maxMs: 800 };
 const kept = (key: string): string => { try { return localStorage.getItem(key) ?? ''; } catch { return ''; } };
 let nick = kept('mw-nick');
+/**
+ * On the game's own site (not the Claude artifact) online play is by invite code: `site/setup.ts` puts the visitor's
+ * account here before this file runs. On the artifact, and when the game is opened as a file, there is none.
+ */
+const account: Account | null = (globalThis as { mwOnline?: Account }).mwOnline ?? null;
+/** Who else can come into an online game from here, in a few words. */
+const others = (): string => (account ? 'Anyone else with an invite code' : 'Anyone else who can open this page');
 
 // ---------------------------------------------------------------- carrying a game across a reload
 
@@ -3297,8 +3305,8 @@ function renderSetup(): void {
     <div class="row">Heroes <select id="count"><option>2</option><option>3</option><option>4</option></select> Rounds <select id="rounds"><option>6</option><option>4</option><option>2</option></select> Seed <input id="seed" size="8" value="${Math.floor(Math.random() * 1e6)}"></div>
     <div class="row">AI <select id="strength"><option value="120">Easy</option><option value="320" selected>Medium</option><option value="1000">Hard</option></select></div>
     <div id="rows">${row(0)}${row(1)}</div><p class="setupbtns"><button class="primary" id="start">Start game</button> <button id="tutorial">Play the tutorial</button> <button id="importsave" title="Open a game saved to a file with Export">Import a save file</button> <button class="scorebtn" data-guide-open title="What the score is made of, when the game ends, and what wins games">${scoreMark()}How to win</button> <button class="encbtn" data-enc-open="" title="Every monster, site, Unit, Advanced Action, Spell and more, to search and read (E)">${bookMark()} Encyclopedia</button>${installApp ? ' <button id="installapp" title="Install Mage Knight as an app on this computer, with its own window and icon">Install as app</button>' : ''}</p><p class="setupmenus"><span class="dim">Look</span>${visualsMenu()}${textMenu()}</p>
-    <details class="onlinebox"${rejoin || onlineWanted() ? ' open' : ''}><summary><h2>Play online</h2></summary>${!netChecked ? `<p class="dim">${rejoin ? 'Going back into your online game…' : 'Looking for the other players…'}</p>` : !net ? '<p class="dim">Online play needs the shared page this game is hosted on. Opened on its own like this, the game is for one screen.</p>'
-      : `<p class="dim" id="hosthint">${hostHint()}</p>
+    <details class="onlinebox"${rejoin || onlineWanted() ? ' open' : ''}><summary><h2>Play online</h2></summary>${!netChecked ? `<p class="dim">${rejoin ? 'Going back into your online game…' : 'Looking for the other players…'}</p>` : !net ? (account ? '<div id="account"></div>' : '<p class="dim">Online play needs the shared page this game is hosted on. Opened on its own like this, the game is for one screen.</p>')
+      : `${account ? '<div id="account"></div>' : ''}<p class="dim" id="hosthint">${hostHint()}</p>
         <div class="row">Your name <input id="nick" size="14" maxlength="20" placeholder="shown to the others" value="${esc(nick)}"></div><p class="warn" id="onlinefull"></p><div id="gamelist"></div>`}</details>
     ${credit()}</div></div>`;
   wireVisuals();
@@ -3313,6 +3321,8 @@ function renderSetup(): void {
   pick.onchange = () => { const f = pick.files?.[0]; pick.value = ''; if (f) void importSave(f); };
   listShown = '';
   drawGameList();
+  accountShown = '';
+  drawAccount();
   const name = document.getElementById('nick') as HTMLInputElement | null;
   if (name) name.oninput = () => { nick = name.value; try { localStorage.setItem('mw-nick', nick); } catch { /* not kept */ } };
   document.getElementById('tutorial')!.onclick = startTutorial;
@@ -3600,7 +3610,7 @@ const hostName = (g: GameInfo): string => g.seats.find((s) => s.kind === 'local'
 const MAX_ONLINE = 6;
 const openGames = (): number => games.filter((g) => g.status !== 'over').length;
 
-const hostHint = (): string => `${net!.mayHost() ? `To start an online game, set one or more heroes above to <b>Online player</b> and start. Anyone else who can open this page can then take those seats. A game goes on whoever comes and goes: anyone with a seat can come back to it at any time, and only you can delete it.${openGames() >= MAX_ONLINE ? ` There is room for ${MAX_ONLINE} unfinished online games, and there are that many now.` : ''}` : 'When someone starts an online game on this page, it appears here for you to join.'}${net!.live ? '' : ' This page cannot reach the other players right now, so games can only be watched.'}`;
+const hostHint = (): string => `${net!.mayHost() ? `To start an online game, set one or more heroes above to <b>Online player</b> and start. ${others()} can then take those seats. A game goes on whoever comes and goes: anyone with a seat can come back to it at any time, and only you can delete it.${openGames() >= MAX_ONLINE ? ` There is room for ${MAX_ONLINE} unfinished online games, and there are that many now.` : ''}` : 'When someone starts an online game on this page, it appears here for you to join.'}${net!.live ? '' : ' This page cannot reach the other players right now, so games can only be watched.'}`;
 
 /** The games that can be joined, on the setup screen. Redrawn only when the list itself changes. */
 function drawGameList(): void {
@@ -3648,6 +3658,73 @@ function drawGameList(): void {
     if (b.dataset.do === 'remove') twice(b, go);
     else b.onclick = go;
   });
+}
+
+// ---------------------------------------------------------------- the visitor's invite code (the game's own site)
+
+let accountShown = '';
+/** Whether the visitor's own code is on screen: it is as good as a password, so it is shown only when asked for. */
+let codeShown = false;
+/** The code just made for someone, to be handed to them. */
+let madeCode: { name: string; code: string } | null = null;
+
+/** Who the visitor is on the game's own site: where to enter an invite code, and for the owner, who has one. */
+function drawAccount(): void {
+  const el = document.getElementById('account');
+  const a = account;
+  if (!el || !a) return;
+  const note = a.note ? `<p class="warn">${esc(a.note)}</p>` : '';
+  let html = '';
+  if (a.state === 'offline') {
+    html = '<p class="dim">Online play cannot be reached right now. Check your connection, then reload the page.</p>';
+  } else if (a.state === 'setup') {
+    html = `<p class="dim">Nobody has set this site up for online play yet. Whoever does becomes its owner, the one who hands out invite codes.</p>
+      <div class="row">Your name <input id="ownername" size="14" maxlength="30" value="${esc(nick)}"> <button class="primary" id="claimsite">Set up online play</button></div>${note}`;
+  } else if (a.state === 'out') {
+    html = `<p class="dim">Online play here is by invitation. Enter the invite code you were given: once on each device you play on.</p>
+      <div class="row">Invite code <input id="invitecode" size="14" maxlength="16" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE-FGH23"> <button class="primary" id="entercode">Enter</button></div>${note}`;
+  } else if (a.state === 'in' && a.me) {
+    const mine = codeShown ? `Your invite code is <b class="code">${esc(showCode(a.me.code))}</b>. Enter it on another device to play there as the same player. Anyone who has it can play as you. <button id="hidecode">Hide</button>`
+      : '<button id="showcode" title="Your code lets you play on another device as the same player">Show my invite code</button>';
+    const made = madeCode ? `<p class="made">The code for <b>${esc(madeCode.name)}</b> is <b class="code">${esc(showCode(madeCode.code))}</b> <button data-copycode="${esc(showCode(madeCode.code))}">Copy</button><br><span class="dim">Send it to them with the address of this page. They enter it under Play online.</span></p>` : '';
+    const list = a.me.admin ? `<details class="players"${document.querySelector('details.players')?.hasAttribute('open') || madeCode ? ' open' : ''}><summary>Players and invite codes (${a.players.length})</summary>
+        ${a.players.map((p) => `<div class="gamerow"><div><b>${esc(p.name)}</b>${p.admin ? ' <span class="dim">· owner</span>' : ''}<br><span class="code dim">${esc(showCode(p.code))}</span></div><div class="bar"><button data-copycode="${esc(showCode(p.code))}">Copy code</button>${p.code === a.me!.code ? '' : `<button data-dropcode="${esc(p.code)}" title="This code stops working at once">Remove</button>`}</div></div>`).join('')}
+        <div class="row">Invite someone <input id="newplayer" size="14" maxlength="30" placeholder="their name"> <button id="addplayer">Make a code</button></div>${made}</details>` : '';
+    html = `<p class="dim">You are here as <b>${esc(a.me.name)}</b>. ${mine} <button id="forgetcode" title="Stop being this player in this browser. Your code still works, here and elsewhere">Sign out on this device</button></p>${list}${note}`;
+  }
+  if (html === accountShown) return;
+  accountShown = html;
+  // What the visitor is in the middle of typing stays as it is.
+  const at = document.activeElement instanceof HTMLInputElement && el.contains(document.activeElement) ? document.activeElement : null;
+  const typed = at ? { id: at.id, value: at.value } : null;
+  el.innerHTML = html;
+  if (typed) { const back = document.getElementById(typed.id) as HTMLInputElement | null; if (back) { back.value = typed.value; back.focus(); } }
+  const on = (id: string, fn: () => void): void => { const b = document.getElementById(id); if (b) b.onclick = fn; };
+  const field = (id: string): string => (document.getElementById(id) as HTMLInputElement | null)?.value ?? '';
+  const enterOn = (id: string, button: string): void => { const f = document.getElementById(id); if (f) f.onkeydown = (e) => { if (e.key === 'Enter') document.getElementById(button)?.click(); }; };
+  on('claimsite', () => { const name = field('ownername'); if (name && !nick) { nick = name.slice(0, 20); try { localStorage.setItem('mw-nick', nick); } catch { /* not kept */ } } void a.claimOwner(name); });
+  on('entercode', () => { void a.enter(field('invitecode')); });
+  on('showcode', () => { codeShown = true; drawAccount(); });
+  on('hidecode', () => { codeShown = false; drawAccount(); });
+  on('forgetcode', () => { codeShown = false; madeCode = null; void a.forget(); });
+  on('addplayer', () => {
+    const name = field('newplayer').trim();
+    if (!name) return;
+    void a.addPlayer(name).then((code) => {
+      madeCode = code ? { name, code } : null;
+      if (!code) a.note = 'The code could not be made just now. Try again in a moment.';
+      const f = document.getElementById('newplayer') as HTMLInputElement | null;
+      if (f) { f.value = ''; f.blur(); }
+      drawAccount();
+    });
+  });
+  enterOn('invitecode', 'entercode');
+  enterOn('ownername', 'claimsite');
+  enterOn('newplayer', 'addplayer');
+  el.querySelectorAll<HTMLButtonElement>('[data-copycode]').forEach((b) => {
+    b.onclick = () => { void Promise.resolve().then(() => navigator.clipboard.writeText(b.dataset.copycode!)).then(() => { b.textContent = 'Copied'; }, () => { b.textContent = 'Select the code and copy it'; }); };
+  });
+  el.querySelectorAll<HTMLButtonElement>('[data-dropcode]').forEach((b) => twice(b, () => { if (madeCode?.code === b.dataset.dropcode) madeCode = null; void a.removePlayer(b.dataset.dropcode!); }));
 }
 
 // ---------------------------------------------------------------- the list of saved games
@@ -3782,7 +3859,7 @@ function renderLobby(): void {
     ? `<p class="seattally ready">✓ ${remote.length === 1 ? 'The online seat is taken' : `All ${remote.length} online seats are taken`}.${remote.some((x) => x.who !== null && x.who !== net!.key && !here.has(x.who)) ? ' Someone is away from the lobby right now.' : ''}</p>`
     : `<p class="seattally">${remote.length - open} of ${remote.length} online seat${remote.length === 1 ? '' : 's'} taken. ${host ? `${open === 1 ? 'The open seat goes' : `The ${open} open seats go`} to the AI if you start now.` : `${open === 1 ? 'The open seat goes' : `The ${open} open seats go`} to the AI if the game starts before someone takes ${open === 1 ? 'it' : 'them'}.`}</p>`;
   const trouble = host && s.saveTrouble ? '<p class="warn">This game cannot be saved to the shared page, so nobody else can see it. Only the page\'s owner, or someone they have let edit it, can start an online game. Ask them to start one, and join it.</p>' : '';
-  app().innerHTML = `<div class="setup lobby"><h1>Online game</h1><p class="dim">${host ? 'Anyone else who can open this page will find this game under <b>Play online</b> and can take an open seat. Seats nobody has taken when you start are played by the AI.' : s.gone ? 'The game\'s creator has deleted this game.' : mySeat >= 0 ? 'You have a seat. The game begins when its creator starts it.' : 'Take an open seat to play, or stay to watch.'}</p>
+  app().innerHTML = `<div class="setup lobby"><h1>Online game</h1><p class="dim">${host ? `${others()} will find this game under <b>Play online</b> and can take an open seat. Seats nobody has taken when you start are played by the AI.` : s.gone ? 'The game\'s creator has deleted this game.' : mySeat >= 0 ? 'You have a seat. The game begins when its creator starts it.' : 'Take an open seat to play, or stay to watch.'}</p>
     ${trouble}${s.note ? `<p class="warn">${esc(s.note)}</p>` : ''}<div id="rows">${rows}</div>${tally}
     <p>${host ? `<button class="primary" id="go"${trouble ? ' disabled' : ''}>Start the game</button> <button id="quit" title="Come back to the lobby later from Play online">Leave for now</button> <button id="cancel">Cancel the game</button>` : '<button id="quit">Leave</button>'} <span class="dim">${esc(s.status())} · ${here.size} here</span></p></div>`;
   app().querySelectorAll<HTMLSelectElement>('select[data-seat]').forEach((el) => (el.onchange = () => s.setSeat(Number(el.dataset.seat), el.value as Seat['kind'])));
@@ -3914,12 +3991,21 @@ void (async () => {
 })();
 
 // Find out whether there is anyone to play with. Until the answer comes, and if it is no, the game is as it always was.
-void connect((globalThis as { claude?: unknown }).claude).then((found) => {
+let netStops: Array<() => void> = [];
+/** Take up the connection to the other players, or its absence. On the game's own site it comes and goes with the visitor's invite code. */
+function useNet(found: Net | null): void {
+  if (netChecked && found === net) return;
+  netStops.forEach((stop) => stop());
+  netStops = [];
+  // Whoever this page was playing as is no longer here.
+  if (online && netChecked) leaveOnline(false, false);
   net = found;
   netChecked = true;
+  games = [];
+  listShown = '';
   if (net) {
-    net.watchGames((list) => { games = list; if (!online) { rejoinOnline(); drawGameList(); } });
-    net.onPeers(() => { if (!online) { rejoinOnline(); drawGameList(); } });
+    netStops.push(net.watchGames((list) => { games = list; if (!online) { rejoinOnline(); drawGameList(); } }));
+    netStops.push(net.onPeers(() => { if (!online) { rejoinOnline(); drawGameList(); } }));
     // An online game that cannot be found again within a little while is given up on.
     if (rejoin) setTimeout(() => { if (rejoin) { rejoin = null; forget(ONLINE); if (!game && !online) render(); } }, 15000);
   } else if (rejoin) {
@@ -3927,7 +4013,18 @@ void connect((globalThis as { claude?: unknown }).claude).then((found) => {
     forget(ONLINE);
   }
   if (!game && !online) render();
-});
+}
+if (account) {
+  const heard = (): void => {
+    if (account.state === 'loading') return;
+    if (!netChecked || account.net !== net) useNet(account.net);
+    else if (!game && !online) drawAccount();
+  };
+  account.onChange(heard);
+  heard();
+} else {
+  void connect((globalThis as { claude?: unknown }).claude).then(useNet);
+}
 
 /** After a reload in the middle of an online game: go back into it as soon as it is seen again. */
 function rejoinOnline(): void {
