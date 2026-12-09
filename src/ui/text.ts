@@ -410,7 +410,22 @@ function effectWords(e: Effect, brief = false): string {
   }
 }
 
-export const opsText = (ops: Op[], s: GameState, p: Player): string => ops.map((o) => opText(o, s, p)).filter(Boolean).join(', ') || 'no effect';
+/**
+ * The hero as the next step of a play finds them: a card played along (Concentration), discarded (Improvisation) or
+ * thrown away leaves the hand, and the steps after it count their cards in the hand without it, as the game does.
+ */
+export function afterOp(o: Op, p: Player): Player {
+  return o.op === 'playExtra' || o.op === 'discard' || o.op === 'throwAway' ? { ...p, hand: p.hand.filter((_, i) => i !== o.handIndex) } : p;
+}
+
+export const opsText = (ops: Op[], s: GameState, p: Player): string => {
+  const out: string[] = [];
+  for (const o of ops) {
+    out.push(opText(o, s, p));
+    p = afterOp(o, p);
+  }
+  return out.filter(Boolean).join(', ') || 'no effect';
+};
 
 export const MODE = { basic: 'Basic', strong: 'Strong', sidewaysMove: 'Sideways', sidewaysInfluence: 'Sideways', sidewaysAttack: 'Sideways', sidewaysBlock: 'Sideways' } as const;
 

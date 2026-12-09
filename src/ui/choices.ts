@@ -3,7 +3,7 @@
 // through a tree: every button is the answer to one question, never to two at once.
 
 import { CARDS, ENEMY, SKILL, UNIT, applyAction, currentPlayerId, unitAbilitiesOf, type Action, type GameState, type Op, type Player } from '../engine';
-import { MODE, actionText, cap, esc, opText, payText } from './text';
+import { MODE, actionText, afterOp, cap, esc, opText, payText } from './text';
 import { kw } from './glossary';
 import { actionIcon, buttonIcon } from './acticons';
 
@@ -32,6 +32,7 @@ function steps(ops: Op[], s: GameState, p: Player): string[] {
     if (o.op === 'setDie' && s.source[o.index]) { out.push(`set the ${s.source[o.index].color} Source die`, `to ${o.color}, for 2 ${o.color} mana tokens`); continue; }
     const text = opText(o, s, p);
     if (text) out.push(text);
+    p = afterOp(o, p);
   }
   return out;
 }
