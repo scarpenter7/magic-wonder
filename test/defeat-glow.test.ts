@@ -36,9 +36,13 @@ describe('a button that defeats an enemy glows (Sam, 2026-12-07)', () => {
     const click = (el: Element) => el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     let seen = 0;
     for (let i = 0; i < 80; i++) {
-      const glowing = [...document.querySelectorAll('button.defeat, .cbar.go.defeat')];
-      for (const b of glowing) { expect(b.textContent).toContain('Defeat '); expect(Number((b as HTMLElement).dataset.have ?? 1) >= Number((b as HTMLElement).dataset.need ?? 1)).toBe(true); seen++; }
-      for (const b of document.querySelectorAll('[data-act]')) if (b.textContent!.includes('Defeat ')) expect(b.classList.contains('defeat')).toBe(true);
+      // Since 2026-12-08 the bar glows, and the row's one button under it says Defeat.
+      for (const bar of document.querySelectorAll<HTMLElement>('.cbar.go.defeat')) {
+        expect(Number(bar.dataset.have)).toBeGreaterThanOrEqual(Number(bar.dataset.need));
+        expect(bar.closest('.cerow')!.querySelector('.ceacts > button')!.textContent).toMatch(/^Defeat /);
+        seen++;
+      }
+      for (const b of document.querySelectorAll('.cerow [data-act]')) if (b.textContent!.includes('Defeat ')) expect(b.closest('.cerow')!.querySelector('.cbar.go.defeat')).not.toBeNull();
       const next = document.querySelector('[data-tut="next"]');
       if (next) { if (next.textContent === 'Finish') break; click(next); continue; }
       const act = document.querySelector('[data-act]') ?? document.querySelector('.tabcards [data-tabuse].spot') ?? document.querySelector('.hand .paymenu button') ?? document.querySelector('polygon.hex[data-move]') ?? document.querySelector('.hand .card.spot .zone:not(.none)') ?? document.querySelector('.hand .card:not(.dead) .zone:not(.none)');

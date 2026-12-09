@@ -869,26 +869,72 @@ body[data-theme="midjourney"] polygon.hex.sel { stroke: #fff2c4; stroke-width: 1
 .combatscreen .cshead .phase { padding: 2px 10px; border-radius: 999px; opacity: .6; }
 .combatscreen .cshead .phase.on { opacity: 1; background: var(--accent, #e9c25a); color: #1b1410; font-weight: 700; }
 .combatscreen .cshide { margin-left: auto; }
-.combatscreen .csbody { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(330px, 1fr); gap: 12px; }
-.combatscreen .csenemies { overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; align-content: start; padding-right: 4px; }
-.combatscreen .cscontrols { overflow: auto; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.combatscreen .cscontrols > .combat > h2, .combatscreen .cscontrols > .combat > .phases { display: none; }
-.cenemy { border: 1px solid #ffffff26; border-radius: 9px; padding: 10px; background: #00000033; display: flex; flex-direction: column; gap: 8px; }
-.cenemy.defeated { opacity: .55; filter: grayscale(.5); }
-.cenemy.blocked { border-color: #6fc06f99; }
-.cenemy .cehead { display: flex; gap: 10px; align-items: center; }
-.cenemy .cename { font-size: 17px; }
-.cenemy .cestate { display: inline-block; margin-top: 3px; padding: 1px 8px; border-radius: 9px; font: 700 11px system-ui; letter-spacing: .04em; text-transform: uppercase; background: #ffffff1a; }
-.cenemy.defeated .cestate { background: #6b6253; } .cenemy.blocked .cestate { background: #2f6b2f; color: #eaffea; } .cenemy.open .cestate { background: #7a2a1a; color: #ffe9e0; }
-.cenemy .cestats { display: flex; gap: 8px; flex-wrap: wrap; }
-.cenemy .cestat { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 8px; background: #ffffff12; }
-.cenemy .cestat b { font-size: 18px; } .cenemy .cestat small { opacity: .7; }
+.combatscreen .cshide { margin-left: auto; }
+/* One row per enemy (Sam, 2026-12-08). Above the first, the strip: Skills and other choices left, Undo right. */
+.combatscreen .cstop { display: flex; align-items: flex-start; gap: 12px; }
+.combatscreen .cstopleft { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.combatscreen .cstopleft:empty { display: none; }
+.combatscreen .cstopright { margin-left: auto; flex: none; }
+.combatscreen .cstopleft .actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.combatscreen .cstopleft .readyskills { margin: 0; }
+.combatscreen .cshints { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.combatscreen .cspoints { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.combatscreen .csrows { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 4px; }
+.cerow { display: grid; grid-template-columns: 150px minmax(190px, .8fr) minmax(300px, 1.7fr); gap: 16px; align-items: start;
+  border: 1px solid #ffffff26; border-radius: 10px; padding: 12px 14px; background: #00000033; }
+.cerow.defeated { opacity: .55; filter: grayscale(.5); }
+.cerow.blocked { border-color: #6fc06f99; }
+.cerow .ceprofile { display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; min-width: 0; }
+.cerow .cepic { display: block; width: 100%; height: auto; border-radius: 8px; box-shadow: 0 2px 10px #000a; }
+.cerow .cepic.drawn { aspect-ratio: 1; background: radial-gradient(#ffffff18, #0000 70%); box-shadow: none; }
+.cerow .cename { margin-top: 5px; font-size: 17px; line-height: 1.15; }
+.cerow .cetype { opacity: .8; line-height: 1.2; }
+.cerow .cestate { display: inline-block; margin-top: 4px; padding: 1px 8px; border-radius: 9px; font: 700 10.5px system-ui; letter-spacing: .04em; text-transform: uppercase; background: #ffffff1a; }
+.cerow.defeated .cestate { background: #6b6253; } .cerow.blocked .cestate { background: #2f6b2f; color: #eaffea; } .cerow.open .cestate { background: #7a2a1a; color: #ffe9e0; }
+.cerow .ceinfo { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.cerow .ceinfo .traitlist { gap: 4px; }
+.cerow .ceinfo .traititem small { font-size: 12px; line-height: 1.3; }
+.cerow .cestats { display: flex; gap: 8px; flex-wrap: wrap; }
+.cerow .cestat { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 8px; background: #ffffff12; }
+.cerow .cestat b { font-size: 18px; } .cerow .cestat small { opacity: .7; }
+.cerow .cegauge { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding-top: 2px; }
+.cerow .cbnone { font: 700 15px system-ui; letter-spacing: .05em; text-transform: uppercase; opacity: .7; padding: 8px 0; }
+/* The row's choice, under its bar: one button where there is one thing to do. */
+.cerow .ceacts { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+.cerow .cerowbtn { display: flex; align-items: center; justify-content: flex-start; gap: 9px; text-align: left; padding: 8px 14px; font-size: 15px; font-weight: 700; line-height: 1.25; }
+.cerow .cerowbtn > .rbt { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; }
+.cerow .cerowbtn small { font-size: 12.5px; font-weight: 400; white-space: normal; opacity: .9; }
+.cerow .cerowbtn svg { flex: none; }
+.cerow .cerowbtn.rowgo.defeat { --rowgo: #ff9a3d; } .cerow .cerowbtn.rowgo.defend { --rowgo: #8fdc7c; }
+.cerow .cerowbtn.rowgo { justify-content: center; font-size: 17px; border-color: var(--rowgo); background: color-mix(in srgb, var(--rowgo) 26%, #1a120a); color: #fff; }
+.cerow .cerowbtn.rowgo > .rbt { flex: none; flex-direction: row; align-items: center; }
+.cerow .cerowbtn.rowgo:hover { background: color-mix(in srgb, var(--rowgo) 40%, #1a120a); }
+.cerow .cerowbtn .check { margin-left: 6px; }
+.cerow .cerowbtn.unit { border-color: #7fc4d8; background: #1d3f4a80; }
+.cerow .cerowbtn.unit:hover { background: #1d3f4ab8; }
+.cerow .cerowbtn.unit.unhurt { border-color: #a6e3f2; box-shadow: 0 0 0 1px #a6e3f266; }
+.cerow .cerowbtn.take { border-color: #c06a55; background: #7a2a1a3d; }
+.cerow .cerowbtn.take:hover { background: #7a2a1a66; }
+.cerow .cerowbtn.danger { border-color: #ff7a5c; background: #8a241466; color: #ffd6cb; }
+.cerow .cerowbtn.confirm { background: #8a2414; border-color: #ffb09c; color: #fff; }
+.cerow .cerowbtn.share, .cerow .cerowbtn.pass { font-weight: 600; font-size: 14px; }
+.cerow .cerowbtn.passed, .cerow .cerowbtn.taken { border-color: #c9a45a; background: #00000055; font-weight: 600; font-size: 14px; }
+.cerow .cerowbtn .undoit { margin-left: auto; font-style: normal; opacity: .7; }
+.cerow .cerowbtn.passed > .rbt, .cerow .cerowbtn.taken > .rbt { flex-direction: row; align-items: center; }
+.cerow .cewait, .cerow .cedamage { font-size: 13px; opacity: .85; }
+.cerow .dangers { font-size: 12.5px; }
+.cerow .takechoice { margin: 0; }
+/* Where the screen is narrow (a small window, or large text), the bar goes under the picture and the traits; narrower
+   still, the picture shrinks beside the name. Measured on the rows themselves, as the screen is scaled with the text. */
+.combatscreen .csrows { container-type: inline-size; }
+@container (max-width: 780px) { .cerow { grid-template-columns: 120px minmax(0, 1fr); } .cerow .cegauge { grid-column: 1 / -1; } }
+@container (max-width: 480px) { .cerow { grid-template-columns: minmax(0, 1fr); } .cerow .ceprofile { flex-direction: row; flex-wrap: wrap; align-items: center; text-align: left; gap: 4px 10px; } .cerow .cepic { width: 72px; } }
 .traitlist { display: flex; flex-direction: column; gap: 6px; }
 .traititem .traitname { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
 .traititem small { display: block; margin: 1px 0 0 28px; line-height: 1.35; opacity: .85; }
 .combatshowbar { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 30; display: inline-flex; align-items: center; gap: 7px; padding: 7px 16px; font-weight: 700; border: 1px solid var(--accent, #e9c25a); box-shadow: 0 0 14px #e9c25a66; zoom: var(--ts); }
 .combataside h2 { display: flex; align-items: center; gap: 7px; }
-@media (max-width: 900px) { .combatscreen .csbody { grid-template-columns: 1fr; } .mapwrap > .combatscreen { overflow: auto; } }
+@media (max-width: 900px) { .mapwrap > .combatscreen { overflow: auto; } .combatscreen .csrows { overflow: visible; } }
 /* The tutorial's coach stays above the combat screen (G101). */
 .mapwrap > .coach { z-index: 40; }
 /* G106: why a Skill cannot be used now, in one line on its tile. */
@@ -896,8 +942,7 @@ body[data-theme="midjourney"] polygon.hex.sel { stroke: #fff2c4; stroke-width: 1
 /* G101 (Sam, 2026-12-04): in the painted set the combat screen lies on the set's combat backdrop, faded low under a dark
    veil so the words and enemies stay clear on it. */
 body.screens .mapwrap > .combatscreen { background: linear-gradient(#150f0add, #110c08e6), var(--screen-combat) center / cover no-repeat, #150f0a; }
-body.screens .combatscreen .cenemy { background: #0f0a07b3; }
-body.screens .combatscreen .cscontrols > .box { background: #140e09cc; }
+body.screens .combatscreen .cerow { background: #0f0a07b3; }
 /* G108: the level-up's Skills in two sections: drawn for the hero, and the common offer. */
 .rewardpop .lvlup.skillsections { display: flex; flex-direction: column; }
 .skillsec { border-top: 1px solid #ffffff22; padding-top: 8px; }
@@ -1183,13 +1228,14 @@ body:not(.still) button.defeat { animation: defeatglow 1.5s ease-in-out infinite
 /* The combat screen's bars (Sam, 2026-12-07): on each enemy, the points gathered against it up to a threshold. The
    label, the track and the count on one line; under them, only what changes the count or the threshold. */
 .cbar { --el-physical: #d9c9a3; --el-fire: #e2603a; --el-ice: #62b8ea; --el-coldFire: #a987ea; --cbline: #ffffff40; --cbmark: #f1e2b6;
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 8px; row-gap: 3px; }
-.cbar .cblabel { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
-.cbar .cbtrack { position: relative; height: 12px; border-radius: 6px; border: 1px solid var(--cbline); background-color: #0000005c;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'label num' 'track track' 'note note'; align-items: end; column-gap: 10px; row-gap: 6px;
+  padding: 10px 12px; border: 1px solid transparent; border-radius: 10px; }
+.cbar .cblabel { grid-area: label; display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 700; white-space: nowrap; }
+.cbar .cbtrack { grid-area: track; position: relative; height: 24px; border-radius: 8px; border: 1px solid var(--cbline); background-color: #0000005c;
   /* A faint line at every point. */
   background-image: repeating-linear-gradient(to right, transparent 0 calc(100% / var(--n) - 1px), #ffffff1f calc(100% / var(--n) - 1px) calc(100% / var(--n)));
   box-shadow: inset 0 1px 3px #000000a0; }
-.cbar .cbfill { position: absolute; left: 0; top: 0; bottom: 0; display: flex; border-radius: 5px; overflow: hidden; transition: width .45s cubic-bezier(.2, .8, .2, 1); box-shadow: inset 0 1px 0 #ffffff55, inset 0 -2px 3px #00000059; }
+.cbar .cbfill { position: absolute; left: 0; top: 0; bottom: 0; display: flex; border-radius: 7px; overflow: hidden; transition: width .45s cubic-bezier(.2, .8, .2, 1); box-shadow: inset 0 1px 0 #ffffff55, inset 0 -2px 3px #00000059; }
 .cbar .cbseg { flex: 1 1 0; min-width: 0; background: var(--el-physical); }
 .cbar .cbseg[data-element="fire"] { background: var(--el-fire); }
 .cbar .cbseg[data-element="ice"] { background: var(--el-ice); }
@@ -1197,16 +1243,16 @@ body:not(.still) button.defeat { animation: defeatglow 1.5s ease-in-out infinite
 .cbar .cbseg + .cbseg, .cbar .cbseg + .cbhalf { border-left: 1px solid #00000066; }
 /* Points that count for half: their colours, hatched and dimmer. */
 .cbar .cbhalf { flex: 1 1 0; min-width: 0; display: flex; position: relative; filter: saturate(.7) brightness(.82); }
-.cbar .cbhalf::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(135deg, #0000 0 3px, #00000070 3px 5px); }
+.cbar .cbhalf::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(135deg, #0000 0 4px, #00000070 4px 7px); }
 /* The threshold: a notch through the track, and a faint one where it stood before something moved it. */
-.cbar .cbmark, .cbar .cbghost { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1.5px; border-radius: 2px; }
+.cbar .cbmark, .cbar .cbghost { position: absolute; top: -6px; bottom: -6px; width: 4px; margin-left: -2px; border-radius: 2px; }
 .cbar .cbmark { background: var(--cbmark); box-shadow: 0 0 0 1px #000000a8, 0 0 6px #000000; transition: left .55s cubic-bezier(.2, .8, .2, 1); }
 .cbar .cbghost { background: none; border-left: 2px dotted color-mix(in srgb, var(--cbmark) 60%, transparent); margin-left: -1px; }
 body:not(.still) .cbar .cbmark.moved { animation: cbmoved 1.1s ease-out; }
 @keyframes cbmoved { 0%, 55% { box-shadow: 0 0 0 1px #000000a8, 0 0 10px 3px var(--cbmark); } }
 body.still .cbar .cbfill, body.still .cbar .cbmark { transition: none; }
 @media (prefers-reduced-motion: reduce) { .cbar .cbfill, .cbar .cbmark { transition: none; animation: none !important; } }
-.cbar .cbnum { font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cbar .cbnum { grid-area: num; font-size: 22px; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cbar .cbnum i { font-style: normal; opacity: .55; margin: 0 2px; }
 .cbar .cbok { margin-left: 5px; color: #8fdc7c; }
 .cbar.enough .cbtrack { border-color: var(--goglow, #8fdc7c); box-shadow: inset 0 1px 3px #000000a0, 0 0 8px color-mix(in srgb, var(--goglow, #8fdc7c) 50%, transparent); }
@@ -1214,18 +1260,9 @@ body.still .cbar .cbfill, body.still .cbar .cbmark { transition: none; }
 .cbar.enough .cbok { color: var(--goglow, #8fdc7c); }
 .cbar.barred .cbtrack { background-image: repeating-linear-gradient(135deg, #ffffff14 0 5px, transparent 5px 10px); opacity: .7; }
 .cbar.barred .cbmark { display: none; }
-.cbar .cbnote { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 1px; font-size: 11.5px; line-height: 1.3; opacity: .85; }
-/* The bar is the choice (Sam, 2026-12-07): a full Attack bar defeats, a full Block bar blocks, one short of its mark
-   offers to take the attack. What the click does is written under the track. A bar ready to defeat or block breathes
-   (ember for a defeat, as its button did; green for a block); with animations off it is a still glow. */
-.cbwrap { display: flex; flex-direction: column; gap: 4px; }
-.cbar .cbdo { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 700; line-height: 1.25; }
-.cbar .cbdo svg, .cbar .cbdo img { flex: none; }
-.cbar.wait .cbdo { font-weight: 400; font-size: 12px; opacity: .78; }
-.cbar[role="button"] { cursor: pointer; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--cbline); background: #ffffff10; user-select: none; }
-.cbar[role="button"]:hover { background: #ffffff20; }
-.cbar[role="button"]:focus-visible { outline: 2px solid #ffffffcc; outline-offset: 2px; }
-.cbar[role="button"]:active { transform: translateY(1px); }
+.cbar .cbnote { grid-area: note; display: flex; flex-direction: column; gap: 1px; font-size: 12.5px; line-height: 1.3; opacity: .85; }
+/* A bar whose threshold is met glows, breathing (Sam, 2026-12-07/08): ember when the enemy can be defeated, green when
+   it can be blocked. With animations off it is a still glow. */
 .cbar.go.defeat { --goglow: #ff9a3d; }
 .cbar.go.blockit { --goglow: #8fdc7c; }
 .cbar.go { border-color: var(--goglow); box-shadow: 0 0 0 1px var(--goglow), 0 0 12px 1px color-mix(in srgb, var(--goglow) 70%, transparent); }
@@ -1235,26 +1272,6 @@ body:not(.still) .cbar.go { animation: cbgo 1.5s ease-in-out infinite; }
   50% { box-shadow: 0 0 0 2px var(--goglow), 0 0 20px 4px color-mix(in srgb, var(--goglow) 85%, transparent), inset 0 0 9px color-mix(in srgb, var(--goglow) 30%, transparent); }
 }
 @media (prefers-reduced-motion: reduce) { .cbar.go { animation: none !important; } }
-.cbar.take { border-color: #c06a55; background: #7a2a1a3d; }
-.cbar.take:hover { background: #7a2a1a66; }
-.cbar.take .cbdo { font-weight: 600; }
-.cbar.take.danger { border-color: #ff7a5c; background: #8a241466; }
-.cbar.take.danger .cbdo { color: #ffd6cb; }
-.cbar.take.confirm { background: #8a2414; border-color: #ffb09c; }
-.cbar.take.confirm .cbdo { color: #fff; }
-.cbar.taken { border-color: #c9a45a; background: #00000055; }
-.cbar.taken .cbundo { margin-left: auto; font-style: normal; opacity: .7; }
-.cbwrap .cbalt { align-self: flex-start; text-align: left; padding: 3px 10px; font-size: 12px; line-height: 1.25; opacity: .9; }
-.cbwrap .cbalt.danger { border-color: #d0503a; color: #ffd0c4; background: #5a1d14; }
-.cbwrap .cbalt.confirm { background: #8a2414; color: #fff; opacity: 1; }
-/* Units that resist the enemy's attack, offered under its bar (Sam, 2026-12-07): each a button saying what comes of it. */
-.cbwrap .cbunits { display: flex; flex-direction: column; gap: 4px; }
-.cbwrap .cbunitshead { font-size: 11.5px; opacity: .85; }
-.cbwrap .cbunit { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 5px 10px; border-color: #7fc4d8; background: #1d3f4a66; line-height: 1.25; }
-.cbwrap .cbunit:hover { background: #1d3f4aa6; }
-.cbwrap .cbunit b { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; }
-.cbwrap .cbunit span { font-size: 12px; font-weight: 400; white-space: normal; }
-.cbwrap .cbunit.danger { border-color: #d0503a; background: #5a1d1480; }
 /* What is added to a Unit's Attacks and Blocks now (Into the Heat), written after their value on its card:
    "Attack 2 +2". Where a small card has to cut the line short and the mark would go with what is cut, it stands at
    the end of the line's first row instead (cardcut.ts pins it there), so it is never the part cut away. */

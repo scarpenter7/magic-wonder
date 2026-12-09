@@ -195,8 +195,8 @@ describe('the combat bars on the screen', () => {
       expect(icy.querySelector<HTMLElement>('.cbmark')!.style.left).toMatch(/%$/);
       // Pointing at it opens no panel: the combat screen shows everything.
       expect(icy.hasAttribute('data-tip')).toBe(false);
-      // The bar stands in the enemy's own panel, between its figures and its traits.
-      expect(icy.closest('.cbwrap')!.previousElementSibling!.classList.contains('cestats')).toBe(true);
+      // The bar stands in the enemy's own row, to the right of its figures and traits (Sam, 2026-12-08).
+      expect(icy.closest('.cegauge')!.previousElementSibling!.querySelector('.cestats')).not.toBeNull();
     });
   }
 
@@ -208,34 +208,34 @@ describe('the combat bars on the screen', () => {
     expect(bars[0].querySelector('.cbok')).not.toBeNull();
   });
 
-  it('the bar is the choice: a full Attack bar defeats the enemy, and no button elsewhere does', async () => {
+  it('the choice is one button under the bar: Defeat X where the bar is full, and it glows; none elsewhere', async () => {
     await show('attack', 'midjourney', (c) => { c.enemies[0].blocked = true; c.enemies[1].blocked = true; Object.assign(c.points.melee, { physical: ENEMY[ICY].armor }); });
-    const bars = () => [...document.querySelectorAll<HTMLElement>('.cenemy .cbar')];
-    const [icy, other] = bars();
-    expect(icy.getAttribute('role')).toBe('button');
+    const row = (i: number) => document.querySelector(`.cerow[data-key="ce-${i}"]`)!;
+    const acts = (i: number) => [...row(i).querySelectorAll<HTMLButtonElement>('.ceacts > button')];
+    const icy = row(0).querySelector<HTMLElement>('.cbar')!;
+    expect(icy.getAttribute('role')).toBe('meter');
     expect(icy.classList.contains('go') && icy.classList.contains('defeat')).toBe(true);
-    expect(icy.querySelector('.cbdo')!.textContent).toBe(`Defeat ${ENEMY[ICY].name}`);
-    expect(icy.hasAttribute('data-act')).toBe(true);
-    // The other enemy's bar is short of its mark: it says how far, and is no button.
+    expect(acts(0).map((b) => b.textContent!.trim())).toEqual([`Defeat ${ENEMY[ICY].name}`]);
+    expect(acts(0)[0].hasAttribute('data-act')).toBe(true);
+    // The other enemy's bar is short of its mark: no glow, and its one choice is to let it live.
+    const other = row(1).querySelector<HTMLElement>('.cbar')!;
     if (!other.classList.contains('enough')) {
-      expect(other.getAttribute('role')).toBe('meter');
-      expect(other.hasAttribute('data-act')).toBe(false);
-      expect(other.querySelector('.cbdo')!.textContent).toMatch(/^\d+ more to defeat$/);
+      expect(other.classList.contains('go')).toBe(false);
+      expect(acts(1).map((b) => b.textContent!.trim())).toEqual([`Let ${ENEMY[FIRE_PROOF].name} live`]);
     }
-    // No Defeat button for one enemy in the turn panel.
-    expect([...document.querySelectorAll('.turnbox button, .cscontrols button')].map((b) => b.textContent!.trim()).filter((x) => new RegExp(`^Defeat ${ENEMY[ICY].name}$`).test(x))).toEqual([]);
-    // Enter on the bar is a click on it.
-    icy.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    // No Defeat for one enemy above the enemies.
+    expect([...document.querySelectorAll('.cstop button')].map((b) => b.textContent!.trim()).filter((x) => /^Defeat /.test(x))).toEqual([]);
+    acts(0)[0].click();
     vi.advanceTimersByTime(2500);
     const after = JSON.parse(localStorage.getItem('mw-save')!).state as GameState;
     expect(after.combat ? after.combat.enemies[0].defeated : true).toBe(true);
   });
 
-  it('striking several enemies together stays a button of the turn panel', async () => {
+  it('striking several enemies together is a button above the enemies', async () => {
     await show('attack', 'midjourney', (c) => { c.enemies[0].blocked = true; c.enemies[1].blocked = true; Object.assign(c.points.melee, { coldFire: 40 }); });
-    const both = [...document.querySelectorAll('.cscontrols button[data-act]')].map((b) => b.textContent!.trim()).filter((x) => /^Defeat /.test(x));
+    const both = [...document.querySelectorAll('.cstopleft button[data-act]')].map((b) => b.textContent!.trim()).filter((x) => /^Defeat /.test(x));
     expect(both).toEqual([`Defeat ${ENEMY[ICY].name} and ${ENEMY[FIRE_PROOF].name}`]);
-    expect(document.querySelectorAll('.cenemy .cbar.go.defeat').length).toBe(2);
+    expect(document.querySelectorAll('.cerow .cbar.go.defeat').length).toBe(2);
   });
 
   it('with no one to choose (another hero\'s fight), the bars only show', async () => {
@@ -246,10 +246,10 @@ describe('the combat bars on the screen', () => {
     localStorage.setItem('mw-save', JSON.stringify({ v: 1, state: s, log: [], ai: { playouts: 20, maxMs: 100 } }));
     await import('../src/ui/main');
     document.getElementById('ready')?.click();
-    const bar = document.querySelector<HTMLElement>('.cenemy .cbar');
+    const bar = document.querySelector<HTMLElement>('.cerow .cbar');
     if (bar) {
       expect(bar.getAttribute('role')).toBe('meter');
-      expect(bar.hasAttribute('data-act')).toBe(false);
+      expect(document.querySelector('.cerow .ceacts')).toBeNull();
     }
   });
 
