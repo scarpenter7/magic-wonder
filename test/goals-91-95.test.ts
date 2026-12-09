@@ -114,7 +114,8 @@ describe('G93: Skills say when they can help right now', () => {
     localStorage.setItem('mw-save', JSON.stringify({ v: 1, state: s, log: [], ai: { playouts: 120, maxMs: 800 } }));
     await import('../src/ui/main');
     document.getElementById('ready')?.click();
-    const chip = document.querySelector<HTMLElement>('.turnbox .skillready')!;
+    // On the combat screen the Skills that can help stand above the first enemy (Sam, 2026-12-08).
+    const chip = document.querySelector<HTMLElement>('.combatscreen .cstopleft .skillready')!;
     expect(chip.textContent).toMatch(/Hot Swordsmanship: Attack 2 or Fire Attack 2.*Use now/);
     expect(document.querySelector('.handtabs [data-handtab="skills"] .usedot.ready')).not.toBeNull();
     expect([...document.querySelectorAll('[data-act] .skillnote')].map((n) => n.textContent)).toContain('Hot Swordsmanship not used this phase');

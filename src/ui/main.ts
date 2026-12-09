@@ -3,7 +3,7 @@ import { animationsOffBySystem, animationsOn, announce, canAnimate, capture, cel
 import { tableCards } from './cardmotion';
 import { artDefs, attackIcon, crystalSvg, dieSvg, effectIcon, enemyToken, hexArt, iconSvg, inlineSvg, manaColor, placeIcon, ruinToken, shieldMark, siteArt } from './art';
 import { cardFace, enemyCard, skillTip, traitList, traitRow, unitFace, unitNotes, type UnitBoost } from './cards';
-import { heroPiece, heroPortrait, heroStanding } from './figures';
+import { enemyBust, heroPiece, heroPortrait, heroStanding } from './figures';
 import { GROUP_INFO, GROUP_NAME, REPUTATION_WORDS, SITE_INFO, TERRAIN_INFO, kw } from './glossary';
 import { resetTiles, wholeTile, wireSkillTiles } from './skilltiles';
 import { GuardWords, guardWords, rewardWords, ruinWords } from './ruins';
@@ -927,39 +927,34 @@ function defendState(s: GameState, p: Player, c: Combat, i: number, legal: Actio
   const label = planned && result
     ? `Taken: ${result.shares.length ? result.shares.map((sh) => (sh.kind ? `${name(sh.kind)} ${sh.fate === 'destroyed' ? 'destroyed' : sh.fate === 'unhurt' ? 'unhurt' : 'wounded'}` : `${sh.wounds} Wound${sh.wounds === 1 ? '' : 's'}`)).join(', ') : `${wounds} Wound${wounds === 1 ? '' : 's'}`}`
     : takeLabel(damage, wounds, enemyAbilities(c.enemies[i]), units, ko);
-  return { block, damage, units, warn, name, planned, label, isTaken: taken.has(i), asking: sharing?.enemy === i };
+  return { block, damage, wounds, ko, units, warn, name, planned, label, isTaken: taken.has(i), asking: sharing?.enemy === i };
 }
 /**
- * The hero's Units that resist an enemy's attack and are free to take it (Sam, 2026-12-07): offered on the enemy
- * itself as soon as the block phase shows it, each saying what comes of it, so that nobody has to accept the attack
- * first to find out a Unit could shrug it off. One click gives the attack to that Unit.
+ * The hero's Units that resist an enemy's attack and are free to take it (Sam, 2026-12-07): offered under the enemy's
+ * bar as soon as the block phase shows it, each saying what comes of it, so that nobody has to accept the attack first
+ * to find out a Unit could shrug it off. One click gives the attack to that Unit. `unhurt`: it takes the whole attack
+ * and comes out of it unhurt, its resistance soaking it up; such a Unit is the first choice offered (Sam, 2026-12-08).
  */
-function resistOffers(s: GameState, c: Combat, i: number): string {
+function resistUnits(s: GameState, c: Combat, i: number): { kind: string; unhurt: boolean; html: string }[] {
   const p = s.players[c.playerId];
   const attack = enemyAttack(c.enemies[i]);
-  if (!attack) return '';
+  if (!attack) return [];
   const taken = acceptedIn(s);
   const name = (kind: string) => UNIT[kind.split(' ')[0]]?.name ?? kind;
-  const offers = freeUnits(s, taken, i, []).map((u) => {
+  return freeUnits(s, taken, i, []).flatMap((u) => {
     const unit = p.units.find((x) => unitKind(x) === u.kind && x.wounds === 0 && !x.damaged);
-    if (!unit || !unitResists(p, unit, attack.element)) return '';
+    if (!unit || !unitResists(p, unit, attack.element)) return [];
     const plan = [u.kind];
     // When no other Unit could take what this one leaves, the hero takes it at once: the button says so.
     const last = !freeUnits(s, taken, i, plan).length;
     const r = shareOut(s, taken, i, plan, last);
-    if (!r || !r.shares.length) return '';
+    if (!r || !r.shares.length) return [];
     const said = r.shares.map((sh, n) => (n === 0 ? cap(shareWords(c, i, sh, name)) : `then ${shareWords(c, i, sh, name)}`)).join('; ');
     const rest = r.left > 0 ? `; ${r.left} left to place` : '';
     const costly = r.shares.some((sh) => sh.knockout || sh.fate === 'destroyed');
-    return `<button class="cbunit${costly ? ' danger' : ''}" data-take-unit="${i}" data-kind="${esc(u.kind)}"><b>${buttonIcon('unit')}${esc(u.name)}${u.spare > 1 ? ` (one of ${u.spare})` : ''} · Armor ${u.armor}</b><span>${kw(`${said}${rest}.`)}</span></button>`;
-  }).filter(Boolean);
-  return offers.length ? `<div class="cbunits"><small class="cbunitshead">${offers.length > 1 ? 'Units that resist' : 'A Unit that resists'} this attack can take it:</small>${offers.join('')}</div>` : '';
-}
-/** Under one attacking enemy in the fight's table, in the block phase: who takes an accepted attack, and the warnings. */
-function defendCell(s: GameState, p: Player, c: Combat, i: number, legal: Action[]): string {
-  const d = defendState(s, p, c, i, legal);
-  const lines = d.asking ? d.warn.lines : [...d.warn.lines, ...(d.warn.loud && d.units && !d.planned ? ['A Unit can take this attack instead of you: taking it asks who takes the damage.'] : [])];
-  return `${d.asking ? takeChooser(s, c, i, d.name) : ''}${lines.length ? `<div class="dangers${d.warn.loud ? ' loud' : ''}">${lines.map((l) => `<div>${l}</div>`).join('')}</div>` : ''}`;
+    const unhurt = r.left === 0 && r.shares.every((sh) => (sh.kind ? sh.fate === 'unhurt' : sh.wounds === 0));
+    return [{ kind: u.kind, unhurt, html: `<button class="cerowbtn unit${unhurt ? ' unhurt' : ''}${costly ? ' danger' : ''}" data-take-unit="${i}" data-kind="${esc(u.kind)}">${buttonIcon('unit')}<span class="rbt"><b>${esc(u.name)}${u.spare > 1 ? ` (one of ${u.spare})` : ''} takes it</b><small>${kw(`${said}${rest}.`)}</small></span></button>` }];
+  });
 }
 /**
  * After Take, where Units could share the damage: who takes it, one share at a time, each choice saying what it will
@@ -1018,6 +1013,46 @@ function settleBlock(): void {
     const n = used.get(d.enemy) ?? 0;
     used.set(d.enemy, n + 1);
     perform(assignTo(t, plans.get(d.enemy)![n]));
+  }
+}
+
+/**
+ * The enemies passed over in this Ranged & Siege or Attack phase (Sam, 2026-12-08): "Skip X", "Let X live". A choice on
+ * screen only, as the attacks taken in the block phase are; it is undone by clicking it again.
+ */
+let skipped: { key: string; set: Set<number> } = { key: '', set: new Set() };
+function skippedIn(s: GameState): Set<number> {
+  const key = fightKey(s);
+  if (skipped.key !== key) skipped = { key, set: new Set() };
+  return skipped.set;
+}
+/** The enemies still to be dealt with in the phase being played: each has its own choice on the combat screen. */
+function unsettledIn(s: GameState): number[] {
+  const c = s.combat;
+  if (!c) return [];
+  if (c.phase === 'block') { const taken = acceptedIn(s); return attackers(c).filter((i) => !taken.has(i)); }
+  if (c.phase === 'ranged' || c.phase === 'attack') { const passed = skippedIn(s); return c.enemies.map((_, i) => i).filter((i) => !c.enemies[i].defeated && !passed.has(i)); }
+  return [];
+}
+/**
+ * Once every enemy of the phase is dealt with (defeated or passed over; blocked or its attack taken), the phase ends by
+ * itself, and a block phase left with no attack in it ends as well (Sam, 2026-12-08). Not in the tutorial, whose steps
+ * end each phase.
+ */
+function settleFight(): void {
+  for (let guard = 0; guard < 4; guard++) {
+    const s = game?.state;
+    const c = s?.combat;
+    if (!s || !c || tutorial) return;
+    const phase = c.phase;
+    if (phase === 'block') settleBlock();
+    else if (phase === 'ranged' || phase === 'attack') {
+      if (unsettledIn(s).length) return;
+      const end = legalActions(s).find((a) => a.type === 'endPhase');
+      if (!end) return;
+      perform(end);
+    } else return;
+    if (game?.state.combat?.phase === phase) return;
   }
 }
 
@@ -2091,29 +2126,90 @@ function recruitView(s: GameState, p: Player, legal: Action[]): string {
 
 const PHASES = [['ranged', 'Ranged & Siege'], ['block', 'Block'], ['damage', 'Damage'], ['attack', 'Attack']] as const;
 
+/** The fight whose screen the player has hidden (G101): the screen stays hidden until they show it, or the fight ends. */
+let combatHidden = '';
+const fightId = (s: GameState): string => (s.combat ? `${s.round}.${s.turnIndex}.${s.combat.playerId}.${s.combat.enemies.map((e) => e.enemyId).join(',')}` : '');
+
 /**
- * The fight's table. The combat screen shows every enemy in full beside it, figures and traits spelled out, so
- * pointing at an enemy here opens no panel about it (Sam, 2026-12-06): only the words (the traits) explain themselves.
+ * An enemy's bar for the phase being played (Sam, 2026-12-07): the points gathered against it, each element in its
+ * own colour and what counts for half hatched, up to a threshold that stands where the need is. It opens no panel
+ * when pointed at (the combat screen shows everything; Sam, 2026-12-06): what changes the count or the threshold is
+ * written under it, and the whole sum is its description for a screen reader. `go`: the enemy can be defeated or
+ * blocked now, and the bar glows (Sam, 2026-12-08).
  */
-function combatBox(s: GameState, legal: Action[] = []): string {
-  const c = s.combat!;
+function enemyBarHtml(c: Combat, i: number, b: EnemyBar, go: boolean): string {
+  const pct = (share: number): string => `${(share * 100).toFixed(2)}%`;
+  const at = barShares(b);
+  const full = b.parts.filter((p) => !p.half);
+  const half = b.parts.filter((p) => p.half);
+  const seg = (p: { el: string; n: number }): string => `<i class="cbseg" data-element="${p.el}" style="flex-grow:${p.n}"></i>`;
+  const fill = `${full.map(seg).join('')}${b.halfWorth ? `<i class="cbhalf" style="flex-grow:${b.halfWorth}">${half.map(seg).join('')}</i>` : ''}`;
+  const icon = b.kind === 'attack' ? attackIcon('physical', 18) : iconSvg(b.kind === 'siege' ? 'siege' : b.kind === 'ranged' ? 'ranged' : 'block', 18);
+  return `<div class="cbar ${b.kind}${b.enough ? ' enough' : ''}${b.barred ? ' barred' : ''}${go ? ` go ${b.kind === 'block' ? 'blockit' : 'defeat'}` : ''}" data-bar="${i}-${c.phase}" data-have="${b.have}" data-need="${b.need}" role="meter" aria-valuemin="0" aria-valuenow="${b.have}" aria-valuemax="${b.need}" aria-label="${esc(b.title)}: ${b.have} of ${b.need}" aria-description="${esc(b.help.join(' '))}">
+    <span class="cblabel">${icon}${esc(b.label)}</span>
+    <b class="cbnum">${b.barred ? '—' : `${b.have}<i>/</i>${b.need}`}${b.enough ? '<span class="cbok" aria-hidden="true">✓</span>' : ''}</b>
+    <span class="cbtrack" style="--n:${b.scale}"><span class="cbfill" style="width:${pct(at.fill)}">${fill}</span>${at.ghost !== null ? `<i class="cbghost" style="left:${pct(at.ghost)}"></i>` : ''}<i class="cbmark" style="left:${pct(at.mark)}"></i></span>
+    ${b.notes.length ? `<small class="cbnote">${b.notes.map((n) => `<span>${kw(esc(n))}</span>`).join('')}</small>` : ''}
+  </div>`;
+}
+
+const CHECK = '<svg class="bicon check" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2.8 8.6l3.4 3.4L13.4 4.6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+/**
+ * The choice under an enemy's bar (Sam, 2026-12-08), one button where there is one thing to do. Its threshold met:
+ * "Defeat X", or "Defend ✓" in the block phase, and the bar glows. Not met: in the Ranged & Siege phase "Skip X", or
+ * "End ranged phase" for the last enemy left; in the Attack phase "Let X live"; in the block phase the attack is taken,
+ * into the hand, or by a Unit (a Unit that resists it and comes out unhurt offered first, others that resist it after
+ * the hand; any other Unit from the question that follows). A choice already made can be taken back by clicking it.
+ */
+function rowChoice(s: GameState, c: Combat, i: number, b: EnemyBar | null, legal: Action[]): { go: boolean; html: string } {
+  const none = { go: false, html: '' };
+  if (!legal.length) return none;
+  const e = c.enemies[i];
+  const name = esc(ENEMY[e.enemyId].name);
+  const btn = (cls: string, attrs: string, icon: string, text: string, fixed = false): string => `<button class="cerowbtn ${cls}" ${attrs}>${icon}<span class="rbt">${text}</span>${fixed ? LOCK : ''}</button>`;
+  if (c.phase === 'ranged' || c.phase === 'attack') {
+    if (e.defeated) return none;
+    const ranged = c.phase === 'ranged';
+    const a = legal.find((x) => x.type === 'attack' && x.targets.length === 1 && x.targets[0] === i);
+    if (a) return { go: true, html: btn('rowgo defeat', `data-act="${legal.indexOf(a)}" data-rowact`, buttonIcon('swords'), `Defeat ${name}`, fixedOf(a)) };
+    if (skippedIn(s).has(i)) return { go: false, html: btn('passed', `data-skip="${i}" title="Take it back: deal with it in this phase after all"`, '', `✓ ${ranged ? 'Skipped in this phase' : 'Left alive'} <i class="undoit">✕</i>`) };
+    const end = legal.find((x) => x.type === 'endPhase');
+    if (!unsettledIn(s).some((j) => j !== i)) {
+      // The last enemy left: passing it over ends the phase (in the Attack phase, the fight).
+      return end ? { go: false, html: btn('pass', `data-act="${legal.indexOf(end)}" data-rowact`, buttonIcon(ranged ? 'endphase' : 'endturn'), ranged ? 'End ranged phase' : `Let ${name} live`, fixedOf(end)) } : none;
+    }
+    return { go: false, html: btn('pass', `data-skip="${i}"`, buttonIcon('endphase'), ranged ? `Skip ${name}` : `Let ${name} live`) };
+  }
   const p = s.players[c.playerId];
-  // G33: in the block phase, each attacking enemy is settled in its own row: defended, or its damage accepted.
-  const settling = c.phase === 'block' && legal.length > 0 ? attackers(c) : [];
-  const rows = c.enemies.map((e: CombatEnemy) => {
-    const def = ENEMY[e.enemyId];
-    const attack = enemyAttack(e);
-    const abilities = [...enemyAbilities(e), ...(e.siteFortified ? ['walls'] : [])];
-    const state = e.defeated ? 'defeated' : e.blocked ? 'blocked' : e.noAttack ? 'not attacking' : e.dealt ? 'damage dealt' : '';
-    const live = { armor: enemyArmor(e), attack, abilities, resists: enemyResists(e) as string[] };
-    const i = c.enemies.indexOf(e);
-    const under = settling.includes(i) ? defendCell(s, p, c, i, legal) : '';
-    const settle = under ? `<tr class="defendrow" data-key="defend-${i}"><td colspan="5">${under}</td></tr>` : '';
-    return `<tr class="${e.defeated ? 'gone' : ''}" data-key="cmb-${c.enemies.indexOf(e)}" data-state="${state}"><td>${tokenPic(e.enemyId, 34)} <b>${esc(def.name)}</b>${e.summonedId ? `<br><span class="dim">calls ${esc(ENEMY[e.summonedId].name)}</span>` : ''}${state ? `<br><span class="state">${state}</span>` : ''}</td><td>${attack ? `${ELEMENT[attack.element]}${attack.value}` : '—'}</td><td>${live.armor}</td><td>${artSet() ? traitRow({ abilities, resists: live.resists }, 16) || '—' : [...abilities, ...live.resists.map((r) => `resists ${r}`)].map((a) => kw(a)).join(', ') || '—'}</td><td>${def.fame}</td></tr>` + settle;
-  }).join('');
-  // The hero's points for the fight. Each element has its own icon (Sam, 2026-12-06): the fist stands for a physical
-  // Attack only; Fire, Ice and Cold Fire show their own, beside the bow of a Ranged Attack, the catapult of a Siege
-  // Attack or the shield of a Block.
+  if (c.phase === 'damage') {
+    if (c.damage?.enemy !== i) return none;
+    const acts = legal.filter((x): x is Extract<Action, { type: 'assignDamage' }> => x.type === 'assignDamage');
+    const buttons = acts.map((a) => btn(a.to < 0 ? 'take' : 'unit', `data-act="${legal.indexOf(a)}"`, buttonIcon(a.to < 0 ? 'wound' : 'unit'), esc(describeFor(a, s)), fixedOf(a))).join('');
+    return { go: false, html: `<small class="cedamage">${c.damage.remaining} damage to assign</small>${buttons}${damageWarning(p, c)}` };
+  }
+  if (c.phase !== 'block' || !attackers(c).includes(i)) return none;
+  const d = defendState(s, p, c, i, legal);
+  const warn = (lines: string[]): string => (lines.length ? `<div class="dangers${d.warn.loud ? ' loud' : ''}">${lines.map((l) => `<div>${l}</div>`).join('')}</div>` : '');
+  if (d.asking) return { go: false, html: takeChooser(s, c, i, d.name) + warn(d.warn.lines) };
+  if (d.isTaken) return { go: false, html: btn('taken', `data-accept="${i}" title="Take it back, until the last enemy is settled"`, buttonIcon('wound'), `✓ ${esc(d.label)} <i class="undoit">✕</i>`) };
+  if (d.block) return { go: true, html: btn('rowgo defend', `data-act="${legal.indexOf(d.block)}" data-defend="${i}"`, '', `Defend${CHECK}`, fixedOf(d.block)) };
+  // In the tutorial's lesson the attack is blocked: the bar waits for the Block.
+  if (tutorial) return { go: false, html: b ? `<small class="cewait">${b.need - b.have} more Block to defend</small>` : '' };
+  const units = resistUnits(s, c, i);
+  const ask = `Take ${d.damage} damage and lose your hand? Click again`;
+  const hand = btn(`take${d.warn.loud ? ' danger' : ''}${confirming === i ? ' confirm' : ''}`, `data-accept="${i}" data-tohand`, buttonIcon('wound'), esc(confirming === i ? ask : takeLabel(d.damage, d.wounds, enemyAbilities(e), false, d.ko).replace(/ in hand/, ' into your hand')));
+  const more = freeUnits(s, acceptedIn(s), i, []).filter((u) => !units.some((x) => x.kind === u.kind));
+  const share = more.length ? btn('share', `data-accept="${i}"`, buttonIcon('unit'), `Give it to ${units.length ? 'another' : 'a'} Unit…`) : '';
+  return { go: false, html: [...units.filter((u) => u.unhurt).map((u) => u.html), hand, ...units.filter((u) => !u.unhurt).map((u) => u.html), share].join('') + warn(d.warn.lines) };
+}
+
+/**
+ * The hero's points gathered for the fight, each kind and element with its own icon (Sam, 2026-12-06): the fist stands
+ * for a physical Attack only; Fire, Ice and Cold Fire show their own, beside the bow of a Ranged Attack, the catapult of
+ * a Siege Attack or the shield of a Block. On the combat screen, a line above the first enemy.
+ */
+function fightPoints(c: Combat): string {
   const pool = (name: string, term: 'ranged' | 'siege' | 'attack' | 'block', rec: Record<string, number>) => {
     const parts = Object.entries(rec).filter(([, n]) => n).map(([el, n]) => {
       const kind = term === 'attack' ? (el === 'physical' ? attackIcon('physical', 14) : '') : iconSvg(term, 13);
@@ -2123,81 +2219,24 @@ function combatBox(s: GameState, legal: Action[] = []): string {
     });
     return parts.length ? `<span class="chip pool" data-kw="${term}"${watch(`pool-${term}`, Object.values(rec).reduce((a, b) => a + b, 0), 'pop')}>${parts.join('<i class="plus">+</i>')}</span>` : '';
   };
-  const phases = PHASES.map(([k, name]) => `<span class="phase${c.phase === k ? ' on' : ''}"${c.phase === k ? ` data-key="phase-${k}"` : ''}>${name}</span>`).join('<i>›</i>');
-  return `<div class="box combat" data-key="combat-box"><h2>Combat${c.nightRules ? ' · night rules' : ''}</h2><div class="phases">${phases}</div><table><tr><th>Enemy</th><th data-kw="attack">Attack</th><th data-kw="armor">Armor</th><th>Traits</th><th data-kw="fame">Fame</th></tr>${rows}</table>
-    <div class="bar" style="margin-top:6px">${pool('Ranged', 'ranged', c.points.ranged)}${pool('Siege', 'siege', c.points.siege)}${pool('Attack', 'attack', c.points.melee)}${pool('Block', 'block', c.points.block)}${c.damage ? chip('wound', `Damage to assign ${c.damage.remaining}`, 'wound', 'bad') : ''}</div>${damageWarning(p, c)}</div>`;
+  const chips = `${pool('Ranged', 'ranged', c.points.ranged)}${pool('Siege', 'siege', c.points.siege)}${pool('Attack', 'attack', c.points.melee)}${pool('Block', 'block', c.points.block)}`;
+  return chips ? `<div class="cspoints"><span class="dim">Gathered</span>${chips}</div>` : '';
 }
 
-/** The fight whose screen the player has hidden (G101): the screen stays hidden until they show it, or the fight ends. */
-let combatHidden = '';
-const fightId = (s: GameState): string => (s.combat ? `${s.round}.${s.turnIndex}.${s.combat.playerId}.${s.combat.enemies.map((e) => e.enemyId).join(',')}` : '');
-
-/**
- * An enemy's bar for the phase being played (Sam, 2026-12-07): the points gathered against it, each element in its
- * own colour and what counts for half hatched, up to a threshold that stands where the need is. It opens no panel
- * when pointed at (the combat screen shows everything; Sam, 2026-12-06): what changes the count or the threshold is
- * written under it, and the whole sum is its description for a screen reader.
- */
-function enemyBarHtml(s: GameState, c: Combat, i: number, legal: Action[]): string {
-  const b = enemyBar(c, i);
-  if (!b) return '';
-  const pct = (share: number): string => `${(share * 100).toFixed(2)}%`;
-  const at = barShares(b);
-  const full = b.parts.filter((p) => !p.half);
-  const half = b.parts.filter((p) => p.half);
-  const seg = (p: { el: string; n: number }): string => `<i class="cbseg" data-element="${p.el}" style="flex-grow:${p.n}"></i>`;
-  const fill = `${full.map(seg).join('')}${b.halfWorth ? `<i class="cbhalf" style="flex-grow:${b.halfWorth}">${half.map(seg).join('')}</i>` : ''}`;
-  const icon = b.kind === 'attack' ? attackIcon('physical', 15) : iconSvg(b.kind === 'siege' ? 'siege' : b.kind === 'ranged' ? 'ranged' : 'block', 15);
-  const go = barChoice(s, c, i, b, legal);
-  return `<div class="cbwrap"><div class="cbar ${b.kind}${b.enough ? ' enough' : ''}${b.barred ? ' barred' : ''}${go.cls ? ` ${go.cls}` : ''}" data-bar="${i}-${c.phase}" data-have="${b.have}" data-need="${b.need}" ${go.attrs || `role="meter" aria-valuemin="0" aria-valuenow="${b.have}" aria-valuemax="${b.need}"`} aria-label="${esc(go.say ? `${go.say}. ` : '')}${esc(b.title)}: ${b.have} of ${b.need}" aria-description="${esc(b.help.join(' '))}">
-    <span class="cblabel">${icon}${esc(b.label)}</span>
-    <span class="cbtrack" style="--n:${b.scale}"><span class="cbfill" style="width:${pct(at.fill)}">${fill}</span>${at.ghost !== null ? `<i class="cbghost" style="left:${pct(at.ghost)}"></i>` : ''}<i class="cbmark" style="left:${pct(at.mark)}"></i></span>
-    <b class="cbnum">${b.barred ? '—' : `${b.have}<i>/</i>${b.need}`}${b.enough ? '<span class="cbok" aria-hidden="true">✓</span>' : ''}</b>
-    ${go.caption ? `<span class="cbdo">${go.caption}</span>` : ''}
-    ${b.notes.length ? `<small class="cbnote">${b.notes.map((n) => `<span>${kw(esc(n))}</span>`).join('')}</small>` : ''}
-  </div>${go.alt}</div>`;
+/** An enemy's whole picture: the set's painting where it has one, else the drawn figure, with no token round it. */
+function enemyPicture(id: string): string {
+  const whole = wholeOf(id);
+  if (whole) return wholeSvg(whole, 'cepic');
+  return `<svg class="art cepic drawn" viewBox="-11 -12 22 22" aria-hidden="true"><g transform="translate(0 36.6) scale(.96)">${enemyBust(id)}</g></svg>`;
 }
 
 /**
- * What clicking an enemy's bar does (Sam, 2026-12-07): the bar is the choice, in place of a button elsewhere. A full
- * Attack bar defeats the enemy. A full Block bar blocks it; one that is not full offers to take the attack, saying
- * what that costs, and takes it back if clicked again before the last enemy is settled. Where there is Block enough
- * and the damage could still be taken instead, a quiet line under the bar offers that.
+ * One enemy of the fight, in a row of its own (Sam, 2026-12-08): on the left its whole picture, its name and its kind;
+ * in the middle its figures and every trait with its rule; on the right a bar as wide as the row allows, and under it
+ * the choice to make.
  */
-function barChoice(s: GameState, c: Combat, i: number, b: EnemyBar, legal: Action[]): { cls: string; attrs: string; caption: string; alt: string; say: string } {
-  const none = { cls: '', attrs: '', caption: '', alt: '', say: '' };
-  if (!legal.length) return none;
-  const name = ENEMY[c.enemies[i].enemyId].name;
-  const button = 'role="button" tabindex="0"';
-  if (b.kind !== 'block') {
-    const a = legal.find((x) => x.type === 'attack' && x.targets.length === 1 && x.targets[0] === i);
-    if (a) return { cls: 'go defeat', attrs: `${button} data-act="${legal.indexOf(a)}"`, caption: `${buttonIcon('swords')}Defeat ${esc(name)}${fixedOf(a) ? LOCK : ''}`, alt: '', say: `Defeat ${name}` };
-    return { ...none, cls: 'wait', caption: b.barred ? '' : `${b.need - b.have} more to defeat` };
-  }
-  if (!attackers(c).includes(i)) return none;
-  const p = s.players[c.playerId];
-  const d = defendState(s, p, c, i, legal);
-  const blockIt = d.block ? { cls: 'go blockit', attrs: `${button} data-act="${legal.indexOf(d.block)}" data-defend="${i}"`, caption: `${buttonIcon('block')}Block ${esc(name)}${fixedOf(d.block) ? LOCK : ''}`, say: `Block ${name}` } : null;
-  const ask = `Take ${d.damage} damage and lose your hand? Click again`;
-  if (d.asking) return blockIt ? { ...blockIt, alt: '' } : { ...none, cls: 'wait', caption: 'Choose who takes the damage' };
-  // Units that resist this attack are offered at once, under the bar (not in the tutorial's lesson, where it is blocked).
-  const units = tutorial || d.isTaken ? '' : resistOffers(s, c, i);
-  if (d.isTaken) return { cls: 'taken', attrs: `${button} data-accept="${i}" title="Taken back until the last enemy is settled"`, caption: `${buttonIcon('wound')}✓ ${esc(d.label)} <i class="cbundo">✕</i>`, alt: '', say: `Take back: ${d.label}` };
-  const danger = d.warn.loud ? ' danger' : '';
-  if (blockIt) {
-    const lower = d.label.charAt(0).toLowerCase() + d.label.slice(1);
-    const alt = tutorial
-      ? ''
-      : `<button class="cbalt take${danger}${confirming === i ? ' confirm' : ''}" data-accept="${i}" title="Accept this attack and spend nothing on it">${buttonIcon('wound')}${confirming === i ? esc(ask) : `or ${esc(lower)}`}</button>`;
-    return { ...blockIt, alt: `${units}${alt}` };
-  }
-  // In the tutorial's lesson the attack is blocked: the bar waits for the Block.
-  if (tutorial) return { ...none, cls: 'wait', caption: `${b.need - b.have} more Block to block it` };
-  return { cls: `take${danger}${confirming === i ? ' confirm' : ''}`, attrs: `${button} data-accept="${i}" title="Accept this attack and spend nothing on it"`, caption: `${buttonIcon('wound')}${confirming === i ? esc(ask) : esc(d.label)}`, alt: units, say: confirming === i ? ask : d.label };
-}
-
-/** One enemy of the fight at full size (G101): its token, figures, every trait with its rule, its Fame and how it stands. */
-function combatEnemy(s: GameState, c: Combat, e: CombatEnemy, legal: Action[]): string {
+function combatRow(s: GameState, c: Combat, i: number, legal: Action[]): string {
+  const e = c.enemies[i];
   const def = ENEMY[e.enemyId];
   const attack = enemyAttack(e);
   const abilities = [...enemyAbilities(e), ...(e.siteFortified ? ['walls'] : [])];
@@ -2205,28 +2244,30 @@ function combatEnemy(s: GameState, c: Combat, e: CombatEnemy, legal: Action[]): 
   const state = e.defeated ? ['defeated', 'Defeated'] : e.blocked ? ['blocked', 'Blocked'] : e.noAttack ? ['quiet', 'Not attacking'] : e.dealt ? ['dealt', 'Damage dealt'] : ['open', c.phase === 'attack' || c.phase === 'ranged' ? 'Still standing' : 'Still to deal with'];
   const num = (icon: string, value: string, label: string, term: string, pic = iconSvg(icon, 20)) => `<span class="cestat" data-kw="${term}">${pic}<b>${value}</b><small>${label}</small></span>`;
   const atk = attack ? `${ELEMENT[attack.element]}${attack.value}` : 'Summons';
-  return `<div class="cenemy ${state[0]}" data-key="ce-${c.enemies.indexOf(e)}" data-state="${state[0]}">
-    <div class="cehead">${tokenPic(e.enemyId, 64)}<div><b class="cename">${esc(def.name)}</b><div class="dim">${kw(cap(GROUP_NAME[def.group]))}${e.summonedId ? ` · calls ${esc(ENEMY[e.summonedId].name)}` : ''}</div><span class="cestate">${state[1]}</span></div></div>
-    <div class="cestats">${num('attack', atk, 'Attack', 'attack', attackIcon(attack?.element ?? null, 20))}${num('armor', String(enemyArmor(e)), 'Armor', 'armor')}${num('fame', String(def.fame), 'Fame', 'fame')}</div>
-    ${enemyBarHtml(s, c, c.enemies.indexOf(e), legal)}
-    ${traitList({ attack: attack?.element ?? null, abilities, resists, site: c.site?.kind })}
+  const b = enemyBar(c, i);
+  const choice = rowChoice(s, c, i, b, legal);
+  const gauge = b ? enemyBarHtml(c, i, b, choice.go) : `<div class="cbnone">${state[1]}</div>`;
+  return `<div class="cenemy cerow ${state[0]}" data-key="ce-${i}" data-state="${state[0]}">
+    <div class="ceprofile">${enemyPicture(e.enemyId)}<b class="cename">${esc(def.name)}</b><small class="cetype">${kw(cap(GROUP_NAME[def.group]))}${e.summonedId ? ` · calls ${esc(ENEMY[e.summonedId].name)}` : ''}</small><span class="cestate">${state[1]}</span></div>
+    <div class="ceinfo"><div class="cestats">${num('attack', atk, 'Attack', 'attack', attackIcon(attack?.element ?? null, 20))}${num('armor', String(enemyArmor(e)), 'Armor', 'armor')}${num('fame', String(def.fame), 'Fame', 'fame')}</div>${traitList({ attack: attack?.element ?? null, abilities, resists, site: c.site?.kind })}</div>
+    <div class="cegauge">${gauge}${choice.html ? `<div class="ceacts">${choice.html}</div>` : ''}</div>
   </div>`;
 }
 
 /**
- * The combat screen (G101): a large screen over the map from the first phase of a fight to its end. Across the top,
- * the phases with the current one lit, and a button to hide it; then every enemy at full size, its figures and every
- * trait spelled out; then the fight's table and every control the fight needs (the turn panel, moved here). The hand
- * stays below, to play cards into the fight.
+ * The combat screen (G101), one row per enemy (Sam, 2026-12-08). Across the top, the phases with the current one lit,
+ * and a button to hide it. Above the first enemy, on the left the Skills that can help in this phase and any choice that
+ * is not one enemy's (striking several at once, Agility, Diplomacy), on the right Undo. Then the enemies, each with its
+ * choice under its bar. The hand stays below, to play cards into the fight.
  */
-function combatScreen(s: GameState, legal: Action[], turnbox: string): string {
+function combatScreen(s: GameState, legal: Action[], top: { left: string; right: string }): string {
   const c = s.combat!;
   if (combatHidden && combatHidden === fightId(s)) return `<button class="combatshowbar" data-combatshow title="Bring the combat screen back: nothing in the fight has changed">${iconSvg('swords', 18)} Combat: show</button>`;
   const phases = PHASES.map(([k, name]) => `<span class="phase${c.phase === k ? ' on' : ''}">${name}</span>`).join('<i>›</i>');
   return `<div class="combatscreen" data-key="combat-screen" role="dialog" aria-label="Combat">
     <div class="cshead"><h2>${iconSvg('swords', 22)} Combat${c.nightRules ? ' · night rules' : ''}</h2><div class="phases">${phases}</div><button class="cshide" data-combathide title="Hide the combat screen to see the map; it comes back from the Combat: show button, with nothing changed">${buttonIcon('hide')}Hide ▾</button></div>
-    <div class="csbody"><div class="csenemies">${c.enemies.map((e) => combatEnemy(s, c, e, legal)).join('')}</div>
-      <div class="cscontrols">${combatBox(s, legal)}${turnbox}</div></div>
+    <div class="cstop"><div class="cstopleft">${top.left}</div><div class="cstopright">${top.right}</div></div>
+    <div class="csrows">${c.enemies.map((_, i) => combatRow(s, c, i, legal)).join('')}</div>
   </div>`;
 }
 
@@ -2611,7 +2652,10 @@ function draw(): void {
   // only when no enemy attacks, or in the tutorial once all are settled.
   const blockRows = human && !replay && s.combat?.phase === 'block' && attackers(s.combat).length > 0;
   const unsettled = blockRows ? attackers(s.combat!).filter((i) => !acceptedIn(s).has(i)).length : 0;
-  const onBars = human && !replay && !!s.combat && !(combatHidden && combatHidden === fightId(s)) && legal.filter((a) => a.type === 'attack').length <= 3;
+  // On the combat screen each enemy has its own choice (Sam, 2026-12-07/08): defeating one, defending against it,
+  // taking its attack, passing it over, giving damage out. What is not one enemy's stands above the first enemy.
+  const onBars = human && !replay && !!s.combat;
+  const unsettledNow = onBars ? unsettledIn(s) : [];
   // Where the hero can deal with the locals, their options are listed together, with why one cannot be taken (G72).
   const atSite = human && !replay && !tutorial && !!siteOptions(s, p, legal);
   if (!atSite) { siteOpen = null; recruiting = null; }
@@ -2624,7 +2668,7 @@ function draw(): void {
     .filter((a) => !(blockRows && (a.type === 'block' || (a.type === 'endPhase' && unsettled > 0))))
     // Defeating one enemy is its bar on the combat screen (Sam, 2026-12-07); what stays here is striking several
     // together. (Where that is a set to tick, more than three ways, the set stays whole.)
-    .filter((a) => !(onBars && a.type === 'attack' && a.targets.length === 1));
+    .filter((a) => !(onBars && ((a.type === 'attack' && a.targets.length === 1) || a.type === 'block' || a.type === 'assignDamage' || (a.type === 'endPhase' && unsettledNow.length > 0))));
   const tabLink = (kind: 'units' | 'skills') => `<button class="tablink" data-handtab="${kind}">${buttonIcon(kind === 'units' ? 'unit' : 'special')}${kind === 'units' ? 'Units' : 'Skills'}</button>`;
   const tabKinds = [tabUses.some((a) => a.type === 'useUnit') ? tabLink('units') : '', tabUses.some((a) => a.type === 'useSkill') ? tabLink('skills') : ''].filter(Boolean);
   // G135: what the glow in the hand means, said once in the fight's panel.
@@ -2750,8 +2794,16 @@ function draw(): void {
   const steps = replay ? replay.rec.steps.slice(0, replay.k).map((x) => x.text).reverse() : log.slice(-40).reverse();
 
   // The turn panel. During a fight it stands in the combat screen, over the map (G101).
+  // The Skills that can help now: in the turn panel, or above the first enemy on the combat screen.
+  const readyHtml = readyOn ? `<div class="readyskills" aria-label="Skills that can help now">${ready.map((r) => `<button class="skillready" data-readyskill="${esc(r.id)}" title="Use ${esc(r.name)} now">${extraOf(`skill-${r.id}`) ? pictureSvg(extraOf(`skill-${r.id}`)!, 22, 22, 'skillready-pic') : buttonIcon('special')}<span><b>${esc(r.name)}</b>: ${kw(esc(r.effect))}</span><span class="now">Use now</span></button>`).join('')}<button class="readyquiet" data-readyquiet title="Hide these until the next phase or turn">${buttonIcon('cancel')}Not now</button></div>` : '';
+  // The combat screen's strip above the first enemy (Sam, 2026-12-08): the Skills that can help in this phase, and any
+  // choice that is not one enemy's, on the left; Undo on the right.
+  const fightTop = s.combat ? {
+    left: `${fightPoints(s.combat)}${readyHtml}${combos.map((c) => setView(c.family, c.acts.map(leaf), ticks?.family === c.family ? ticks.chosen : [], s)).join('')}${plain.length ? `<div class="actions">${tree(plain, 'side')}</div>` : ''}${glowHint || tabHint ? `<div class="cshints">${glowHint}${tabHint}</div>` : ''}`,
+    right: human && !tutorial && !replay ? `<button id="undo" ${game.canUndo() ? '' : 'disabled'}>${buttonIcon('undo')}Undo</button>` : '',
+  } : { left: '', right: '' };
   const turnbox = `<div class="box turnbox"><h2>${prompt}</h2>
-        ${readyOn ? `<div class="readyskills" aria-label="Skills that can help now">${ready.map((r) => `<button class="skillready" data-readyskill="${esc(r.id)}" title="Use ${esc(r.name)} now">${extraOf(`skill-${r.id}`) ? pictureSvg(extraOf(`skill-${r.id}`)!, 22, 22, 'skillready-pic') : buttonIcon('special')}<span><b>${esc(r.name)}</b>: ${kw(esc(r.effect))}</span><span class="now">Use now</span></button>`).join('')}<button class="readyquiet" data-readyquiet title="Hide these until the next phase or turn">${buttonIcon('cancel')}Not now</button></div>` : ''}
+        ${readyHtml}
         ${!replay && s.phase === 'tactics' && s.players.length > 1 ? `<div class="order" ${tip(`<b class="ttitle">Who chooses a tactic first</b>${line(kw('In the first Round the order is drawn by lot when the game is set up. In every later Round the hero with the least Fame chooses first; on a tie, whoever played later in the Round before.'))}${line(kw('The tactic chosen then sets the order of turns: lowest number first.'), 'dim')}`)}>${s.round === 1 ? 'Order drawn by lot' : 'Least Fame chooses first'}: ${[...s.players.filter((x) => x.tactic !== null && !s.tacticsQueue.includes(x.id)).map((x) => `<s>${esc(x.name)}</s>`), ...s.tacticsQueue.map((id, i) => (i === 0 ? `<b>${esc(s.players[id].name)}</b>` : esc(s.players[id].name)))].join(' → ')}</div>` : ''}
         ${combos.map((c) => setView(c.family, c.acts.map(leaf), ticks?.family === c.family ? ticks.chosen : [], s)).join('')}
         ${choosing ? `<div class="rewardnote"><span>${popHidden ? 'The choice is put away. Bring it back to choose; the turn cannot go on until you do.' : 'Make your choice in the window over the game.'}</span>${popHidden ? `<button class="primary" data-rewardshow>${iconSvg('level', 16)} Choose ${esc(choiceName)}</button>` : ''}</div>` : tacticCards.length ? `<div class="tacticshead">${deckMark(`tactic-${s.time}`)}${s.time === 'day' ? 'Day' : 'Night'} tactics: the lowest number plays first</div><div class="tactics">${tacticCards.join('')}</div>${plain.length > tacticCards.length ? `<div class="actions">${tree(plain.filter((a) => a.type !== 'chooseTactic'), 'side')}</div>` : ''}` : plain.length ? `<div class="actions">${prepActs.length ? `<button class="branch" data-prepview title="Every card in your draw pile, to take one">${buttonIcon('drawpile')}Preparation: take a card from your draw pile${prepActs.every(fixedOf) ? LOCK : ''} <span class="more">▸</span></button>` : ''}${plain.length > prepActs.length ? tree(plain.filter((a) => a.type !== 'prepare'), 'side') : ''}</div>` : ''}
@@ -2764,7 +2816,7 @@ function draw(): void {
   const scrolledTo = keptScroll();
   app().innerHTML = `<div class="layout${replay ? ' replaying' : ''}">
     <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${extraOf(`time-${s.time}`) ? `<span class="chip ${s.time} painted" data-kw="${s.time}">${pictureSvg(extraOf(`time-${s.time}`)!, 20)}${s.time === 'day' ? 'Day' : 'Night'}</span>` : chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}${chip('map', `${s.tileStack.length} tiles left`, 'explore', '', watch('tiles', s.tileStack.length))}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn"><span class="turnpic" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, heroColor(p.hero, p.id), 26)}</span> ${prompt}</span><button class="scorebtn" data-guide-open title="How to win: the score so far, what every point comes from, and what wins games">${scoreMark()}Score</button><button class="encbtn" data-enc-open="" title="Encyclopedia: every monster, site, Unit, card and Skill, to search and read (E)">${bookMark()} Encyclopedia</button>${visualsMenu()}${textMenu()}${animButton()}<button id="reload" title="Reload the page, for instance to get a newer version. The game carries on from where it is.">⟳ Reload</button>${online || tutorial ? '' : saveButton()}${online ? '' : `<button id="menu" title="${tutorial ? 'Leave the tutorial for the first screen.' : 'Back to the first screen. This game is kept, and can be continued from there.'}">Menu</button>`}</div>
-    <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}${roundBand(s)}${dareAsk(s, legal)}${s.combat ? combatScreen(s, human && !replay ? legal : [], turnbox) : ''}${replay || s.phase !== 'turns' ? '' : inPlay(p)}<div class="mapctl"><button data-turn="-1" title="Turn the map left by one side (double-click: back to the usual view)" aria-label="Turn the map left">⟲</button><button data-turn="1" title="Turn the map right by one side (double-click: back to the usual view)" aria-label="Turn the map right">⟳</button>${mapTurn ? `<button data-turn="0" class="turnback" title="Turn the map back to the usual view">${mapTurn <= 3 ? mapTurn * 60 : (mapTurn - 6) * 60}° ✕</button>` : ''}<button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, legal)}${step ? coach() : ''}${atSite && recruiting ? recruitView(s, p, legal) : ''}${!replay && pileHero !== null && s.players[pileHero] && pileHero !== shown?.id ? pileView(s.players[pileHero], false) : shown && !replay ? pileView(shown) : (pileOpen = null, '')}${preparing && prepActs.length ? prepView(p, prepActs, legal) : ''}</div>
+    <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}${roundBand(s)}${dareAsk(s, legal)}${s.combat ? combatScreen(s, human && !replay ? legal : [], fightTop) : ''}${replay || s.phase !== 'turns' ? '' : inPlay(p)}<div class="mapctl"><button data-turn="-1" title="Turn the map left by one side (double-click: back to the usual view)" aria-label="Turn the map left">⟲</button><button data-turn="1" title="Turn the map right by one side (double-click: back to the usual view)" aria-label="Turn the map right">⟳</button>${mapTurn ? `<button data-turn="0" class="turnback" title="Turn the map back to the usual view">${mapTurn <= 3 ? mapTurn * 60 : (mapTurn - 6) * 60}° ✕</button>` : ''}<button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, legal)}${step ? coach() : ''}${atSite && recruiting ? recruitView(s, p, legal) : ''}${!replay && pileHero !== null && s.players[pileHero] && pileHero !== shown?.id ? pileView(s.players[pileHero], false) : shown && !replay ? pileView(shown) : (pileOpen = null, '')}${preparing && prepActs.length ? prepView(p, prepActs, legal) : ''}</div>
     <div class="tray${s.time === 'night' ? ' night' : ''}">${tray}</div>${grips()}
     <div class="side">
       <div class="sidescroll">
@@ -2812,16 +2864,27 @@ function draw(): void {
   const undoBtn = document.getElementById('undo');
   if (undoBtn) helpOn(undoBtn, actionHelp({ type: 'undo' }, s, p));
   // G33: defending an enemy, or accepting its attack, may settle the last one, which ends the block phase.
-  app().querySelectorAll<HTMLElement>('[data-defend]').forEach((el) => (el.onclick = () => { act(legal[Number(el.dataset.act)]); settleBlock(); }));
-  // A bar that is a choice answers to Enter and Space, as a button does.
-  app().querySelectorAll<HTMLElement>('.cbar[role="button"]').forEach((el) => (el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); } }));
+  app().querySelectorAll<HTMLElement>('[data-defend]').forEach((el) => (el.onclick = () => { act(legal[Number(el.dataset.act)]); settleFight(); }));
+  // An enemy's choice on the combat screen (Sam, 2026-12-08): a defeat, or passing the last one over; then the phase
+  // ends by itself if nothing is left to deal with.
+  app().querySelectorAll<HTMLElement>('[data-rowact]').forEach((el) => (el.onclick = () => { act(legal[Number(el.dataset.act)]); settleFight(); }));
+  // Passing an enemy over in this phase, or taking that back.
+  app().querySelectorAll<HTMLElement>('[data-skip]').forEach((el) => (el.onclick = () => {
+    if (!game) return;
+    const passed = skippedIn(game.state);
+    const i = Number(el.dataset.skip);
+    if (passed.has(i)) passed.delete(i); else passed.add(i);
+    render();
+    settleFight();
+  }));
   app().querySelectorAll<HTMLElement>('[data-accept]').forEach((el) => (el.onclick = () => {
     const i = Number(el.dataset.accept);
     const taken = acceptedIn(game!.state);
     const c = game!.state.combat!;
     const p = game!.state.players[c.playerId];
     if (taken.has(i)) taken.delete(i);
-    else if (!tutorial && freeUnits(game!.state, taken, i, []).length) {
+    // "Into your hand" gives it all to the hero; otherwise, where Units could take some of it, who takes it is asked.
+    else if (!tutorial && el.dataset.tohand === undefined && freeUnits(game!.state, taken, i, []).length) {
       // Units could take some of it: ask who takes the damage (the hero, or Units first).
       sharing = { enemy: i, steps: [] };
       confirming = null;
@@ -2836,7 +2899,7 @@ function draw(): void {
     }
     confirming = null;
     render();
-    settleBlock();
+    settleFight();
   }));
   // Who takes an accepted attack: a Unit (then perhaps more), or the hero for whatever is left.
   const takeTo = (kind: string | null): void => {
@@ -2849,7 +2912,7 @@ function draw(): void {
     taken.set(sharing.enemy, steps);
     sharing = null;
     render();
-    settleBlock();
+    settleFight();
   };
   app().querySelectorAll<HTMLElement>('[data-take-to]').forEach((el) => (el.onclick = () => takeTo(el.dataset.takeTo || null)));
   // A Unit that resists the attack, offered on the enemy itself (Sam, 2026-12-07): the same as taking the attack and

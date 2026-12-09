@@ -110,7 +110,7 @@ describe('a move that starts a fight', () => {
     expect(kept.combat).not.toBeNull();
     expect(kept.combat!.enemies.map((e) => e.hexKey)).toContain(at.provokes[0]);
     expect(`${kept.players[pid].q},${kept.players[pid].r}`).toBe(step.dataset.move);
-    expect(document.querySelector('.box.combat')).not.toBeNull();
+    expect(document.querySelector('.combatscreen .cerow')).not.toBeNull();
   });
 
   it('is marked as an assault where the step walks into a defended place', async () => {

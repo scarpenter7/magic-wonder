@@ -67,13 +67,15 @@ describe('G101: combat opens as a large screen over the map', () => {
     expect(enemy.querySelectorAll('.cestat').length).toBe(3);
     expect(enemy.querySelector('.traitlist .traititem small')!.textContent!.length).toBeGreaterThan(20);
     expect(screen.querySelector('.cshead .phase.on')!.textContent).toBe('Block');
-    // Every control of the fight is on the screen; the side column only says the fight is on.
+    // Every control of the fight is on the screen; the side column only says the fight is on. Since 2026-12-08 (Sam)
+    // there is no panel beside the enemies: each enemy's choice is under its bar, and above the first enemy stand the
+    // hints and the other choices on the left, Undo on the right.
     // (G118: the Peasants' Block is not listed there a second time; one line points at the Units tab, and opens it.)
-    expect(screen.querySelector('.turnbox')).not.toBeNull();
-    expect(screen.querySelector('.turnbox [data-act]')).toBeNull();
-    expect(screen.querySelector('.turnbox .tabhint')!.textContent).toBe('Use Units from the tab below.');
-    expect(screen.querySelector('.turnbox .tabhint [data-handtab="units"]')).not.toBeNull();
-    expect(screen.querySelector('#undo')).not.toBeNull();
+    expect(screen.querySelector('.turnbox, .cscontrols, .box.combat')).toBeNull();
+    expect(screen.querySelector('.cstop [data-act]')).toBeNull();
+    expect(screen.querySelector('.cstopleft .tabhint')!.textContent).toBe('Use Units from the tab below.');
+    expect(screen.querySelector('.cstopleft .tabhint [data-handtab="units"]')).not.toBeNull();
+    expect(screen.querySelector('.cstopright #undo')).not.toBeNull();
     expect(document.querySelector('.sidefoot [data-act], .sidefoot .combat, .sidefoot .turnbox')).toBeNull();
     expect(document.querySelector('.sidefoot .combataside')!.textContent).toContain('Combat is on');
     // Hidden, then shown again: the same fight, in the same phase.

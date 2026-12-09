@@ -117,24 +117,24 @@ export const TUTORIAL: TutorialStep[] = [
     text: 'New turn, new hand. Challenge the Prowlers.',
   },
   {
-    title: 'Combat', spot: '.combat',
-    text: 'A fight opens on the combat screen, over the map. It has four phases, listed across its top. First you may shoot with Ranged or Siege Attacks. Then the enemy strikes, and you Block it or take the damage as Wounds. Last, you strike back with Attack.',
+    title: 'Combat', spot: '.combatscreen .cerow',
+    text: 'A fight opens on the combat screen, over the map. It has four phases, listed across its top. First you may shoot with Ranged or Siege Attacks. Then the enemy strikes, and you Block it or take the damage as Wounds. Last, you strike back with Attack. Each enemy has a row: its picture, what it does, and a bar of what you have gathered against it, with a mark where it is enough.',
   },
   {
     title: 'Ranged phase', button: 'End ranged phase', want: (a) => a.type === 'endPhase',
-    text: 'A Ranged Attack of 3 would finish the Prowlers before they could strike. This time we hold our cards to see the rest of a fight. End the ranged phase.',
+    text: 'A Ranged Attack of 3 would finish the Prowlers before they could strike. This time we hold our cards to see the rest of a fight. Under the Prowlers\' bar, click End ranged phase.',
   },
   {
     title: 'Block', card: 'determination', want: plays('determination', 'strong'),
     text: 'The Prowlers attack for 4. A block must cover the whole attack at once; a partial block does nothing. Determination\'s strong effect is Block 5 and costs blue mana. You hold a blue crystal: stored mana that stays with you between turns. Click the lower half of Determination for its strong effect, and pay with the blue crystal when it asks.',
   },
   {
-    title: 'Block', button: 'Block Prowlers', want: (a) => a.type === 'block',
-    text: 'You have Block 5 against an attack of 4: on the Prowlers, the Block bar has passed its mark. Click the bar to block. (A bar short of its mark offers to take the attack instead and says what that costs; in a game of your own it then asks who takes the damage, your hero or a Unit.)',
+    title: 'Block', button: 'Defend', want: (a) => a.type === 'block',
+    text: 'You have Block 5 against an attack of 4: the Prowlers\' Block bar has passed its mark and glows. Click Defend under it. (Short of its mark, the bar offers to take the attack instead and says what that costs: the Wounds into your hand, or a Unit that takes it for you.)',
   },
   {
     title: 'No Wounds', button: 'End block phase', want: (a) => a.type === 'endPhase',
-    text: 'Blocked. Had you not, an attack of 4 against your Armor of 2 would have put two Wounds in your hand: dead cards that take up room until they are healed. In a game of your own the block phase ends by itself once every attacking enemy is defended or taken; here, end it yourself.',
+    text: 'Blocked. Had you not, an attack of 4 against your Armor of 2 would have put two Wounds in your hand: dead cards that take up room until they are healed. In a game of your own a phase ends by itself once every enemy in it is dealt with; here, end it yourself, above the Prowlers.',
   },
   {
     title: 'Attack', card: 'rage', want: plays('rage', 'basic'),
@@ -146,7 +146,7 @@ export const TUTORIAL: TutorialStep[] = [
   },
   {
     title: 'Strike', button: 'Defeat Prowlers', want: (a) => a.type === 'attack',
-    text: 'Attack 4 against Armor 3: enough, and the Prowlers\' Attack bar glows. Click the bar to defeat them.',
+    text: 'Attack 4 against Armor 3: enough, and the Prowlers\' Attack bar glows. Click Defeat Prowlers under it.',
   },
   {
     title: 'Victory', spot: '.player .phead',

@@ -46,7 +46,7 @@ describe('a card\'s choices show over the combat screen (Sam, 2026-12-06: Battle
       expect(document.querySelector('.combatscreen')).not.toBeNull();
       // The combat screen shows each enemy in full, so pointing at one opens no panel about it (Sam, 2026-12-06);
       // the words on it still explain themselves.
-      const row = document.querySelector('.combatscreen tr[data-key^="cmb-"]')!;
+      const row = document.querySelector('.combatscreen .cerow')!;
       expect(row.hasAttribute('data-tip')).toBe(false);
       expect(document.querySelector('.combatscreen .cenemy')!.closest('[data-tip]')).toBeNull();
       expect(document.querySelector('.combatscreen .cenemy [data-tip]')).toBeNull();
