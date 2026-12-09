@@ -196,7 +196,7 @@ export function opText(o: Op, s: GameState, p: Player): string {
     case 'shedWounds': return 'throw away every Wound received this turn, at its end';
     case 'famePerEnemy': return 'Fame +1 for each enemy defeated this turn';
     case 'justice': return 'physical attacks count double in the Attack phase; enemies lose Physical Resistance';
-    case 'enemies': return `target all enemies: ${[o.armor && `Armor ${o.armor}`, o.loseFort && 'lose fortification', o.loseRes && 'lose resistances'].filter(Boolean).join(', ')}${UNLESS(o.armor || o.loseFort || o.loseRes ? o.resisted : undefined)}${o.ignoreSiteFort ? '; walls ignored' : ''}`.replace('all enemies: ;', 'all enemies:');
+    case 'enemies': return `target all enemies: ${[o.armor && `Armor ${o.armor}${o.fortifiedArmor ? ` (${o.fortifiedArmor} if fortified)` : ''}`, o.loseFort && 'lose fortification', o.loseRes && 'lose resistances'].filter(Boolean).join(', ')}${UNLESS(o.armor || o.loseFort || o.loseRes ? o.resisted : undefined)}${o.ignoreSiteFort ? '; walls ignored' : ''}`.replace('all enemies: ;', 'all enemies:');
     case 'unitsResistAll': return 'Units gain all resistances';
     case 'recruitBonus': return 'bonus for each Unit recruited';
     case 'courtesy': return 'Fame if you deal with locals';

@@ -66,7 +66,7 @@ export const ADVANCED_CARDS: CardDef[] = [
   A('Regeneration', 'green',
     all({ kind: 'heal', amount: 1, optional: true }, { kind: 'readyUnit', maxLevel: 2 }),
     all({ kind: 'heal', amount: 2, optional: true }, { kind: 'readyUnit', maxLevel: 3 })),
-  A('In Need', 'green', { kind: 'influencePerWound', base: 2, per: 1 }, { kind: 'influencePerWound', base: 4, per: 2 }),
+  A('In Need', 'green', { kind: 'influencePerWound', base: 3, per: 1 }, { kind: 'influencePerWound', base: 5, per: 2 }),
   A('Ambush', 'green', all(move(2), { kind: 'ambush', attack: 1, block: 2 }), all(move(4), { kind: 'ambush', attack: 2, block: 4 })),
   // Rules 2.
   A('Into the Heat', 'red', { kind: 'unitsBoost', amount: 2 }, { kind: 'unitsBoost', amount: 3 }),

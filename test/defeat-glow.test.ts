@@ -45,7 +45,7 @@ describe('a button that defeats an enemy glows (Sam, 2026-12-07)', () => {
       for (const b of document.querySelectorAll('.cerow [data-act]')) if (b.textContent!.includes('Defeat ')) expect(b.closest('.cerow')!.querySelector('.cbar.go.defeat')).not.toBeNull();
       const next = document.querySelector('[data-tut="next"]');
       if (next) { if (next.textContent === 'Finish') break; click(next); continue; }
-      const act = document.querySelector('[data-act]') ?? document.querySelector('.tabcards [data-tabuse].spot') ?? document.querySelector('.hand .paymenu button') ?? document.querySelector('polygon.hex[data-move]') ?? document.querySelector('.hand .card.spot .zone:not(.none)') ?? document.querySelector('.hand .card:not(.dead) .zone:not(.none)');
+      const act = document.querySelector('[data-act]') ?? document.querySelector('.tabcards [data-tabuse].spot') ?? document.querySelector('.paypop button') ?? document.querySelector('polygon.hex[data-move]') ?? document.querySelector('.hand .card.spot .zone:not(.none)') ?? document.querySelector('.hand .card:not(.dead) .zone:not(.none)');
       if (!act) break;
       click(act);
       vi.advanceTimersByTime(1800);

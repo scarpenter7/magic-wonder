@@ -35,11 +35,11 @@ describe('G117-G119 and G110 reopened', () => {
     // Open a card's payment choice: the screen is drawn anew.
     click(document.querySelector('.hand .card .zone.strong[data-asks]'));
     expect(hand()).not.toBe(before);
-    expect(document.querySelector('.hand .card.menu .paymenu')).not.toBeNull();
+    expect(document.querySelector('.paypop')).not.toBeNull();
     expect(hand().scrollLeft).toBe(420);
     expect(side().scrollTop).toBe(130);
     // Paying, and taking it back, keep it too.
-    click(document.querySelector('.hand .card.menu .paymenu button'));
+    click(document.querySelector('.paypop button'));
     expect(hand().scrollLeft).toBe(420);
     const undo = document.getElementById('undo') as HTMLButtonElement;
     if (!undo.disabled) { click(undo); expect(hand().scrollLeft).toBe(420); }

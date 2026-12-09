@@ -53,7 +53,7 @@ describe('a card\'s choices show over the combat screen (Sam, 2026-12-06: Battle
       expect(document.querySelectorAll('.combatscreen .cenemy [data-kw]').length).toBeGreaterThan(2);
       click(document.querySelector('.hand .card[data-cardid="battle-versatility"] .zone.strong'));
       // How to pay first, where there is more than one way; then which attack.
-      const pay = document.querySelector('.hand .card .paymenu button');
+      const pay = document.querySelector('.paypop button');
       if (pay) click(pay);
       const bar = document.querySelector('.tray > .choices')!;
       expect(bar).not.toBeNull();

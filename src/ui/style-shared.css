@@ -620,12 +620,17 @@ body .face .sidemenu .kw, body.cardtex .face .sidemenu .kw, .sidemenu .kw { colo
 .hand .card .zone .zlabel, .hand .card .zone .zinfo { position: relative; z-index: 5; box-shadow: 0 1px 4px #000c; }
 .hand .card .zone.strong { padding-bottom: 6px; }
 .hand .card .zone .zinfo { white-space: normal; text-align: center; max-width: calc(100% - 12px); }
-/* The prompt that asks how to pay, opened from the Strong half, like the Sideways menu. */
-.sidemenu.paymenu { top: auto; bottom: 8px; left: 4px; right: 4px; min-width: 0; z-index: 7; background: #1b1410; }
-.sidemenu.paymenu .ask { white-space: normal; line-height: 1.25; }
-.sidemenu.paymenu button { display: flex; align-items: center; gap: 6px; white-space: normal; line-height: 1.2; }
-.sidemenu.paymenu button svg, .sidemenu.paymenu button .tok { flex: none; }
-.sidemenu.paymenu .tok { display: inline-block; width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 1px #0008; }
+/* The pay pop-up (G61, Sam 2026-12-08): just above the card clicked, wider than a card, outside the hand so the hand's
+   scrolling never cuts it. Placed by script; its arrow points at the card. */
+.tray .paypop { position: absolute; z-index: 40; display: flex; flex-direction: column; align-items: stretch; gap: 4px; width: max-content; min-width: 220px; max-width: min(380px, calc(100% - 12px)); padding: 8px; background: #1b1410; border: 1.5px solid var(--accent, #e9c25a); border-radius: 9px; box-shadow: 0 10px 26px #000c; }
+.tray .paypop::after { content: ''; position: absolute; left: var(--arrow, 50%); bottom: -7px; width: 12px; height: 12px; margin-left: -6px; background: #1b1410; border-right: 1.5px solid var(--accent, #e9c25a); border-bottom: 1.5px solid var(--accent, #e9c25a); transform: rotate(45deg); }
+.tray .paypop .ask { font: 700 10.5px system-ui; letter-spacing: .04em; text-transform: uppercase; color: var(--accent, #e9c25a); margin: 0 2px 2px; line-height: 1.25; }
+.tray .paypop button { display: flex; align-items: center; gap: 7px; padding: 6px 10px; font: 600 13px system-ui; line-height: 1.25; text-align: left; white-space: normal; color: #fff8ea; background: #3a2f1c; border: 1px solid #fff3; border-radius: 6px; cursor: pointer; text-shadow: none; }
+.tray .paypop button:hover { background: #4b3c22; border-color: var(--accent, #e9c25a); }
+.tray .paypop button svg, .tray .paypop button .tok { flex: none; }
+.tray .paypop .tok { display: inline-block; width: 13px; height: 13px; border-radius: 50%; box-shadow: inset 0 0 0 1px #0008; }
+.tray .paypop button.paydefault { border-color: var(--accent, #e9c25a); box-shadow: inset 0 0 0 1px var(--accent, #e9c25a); }
+.hand .card .zone.paying { box-shadow: inset 0 0 0 2px var(--accent, #e9c25a); border-radius: 6px; }
 /* Save in the top bar, and the note it opens. */
 .savewrap { position: relative; display: inline-block; }
 .savepanel { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; display: flex; flex-direction: column; gap: 6px; width: 15em; padding: 9px 11px; font: 400 12.5px system-ui; line-height: 1.35; text-align: left; white-space: normal; color: #f3ead6; background: #1b1410f7; border: 1.5px solid #e9c25a; border-radius: 8px; box-shadow: 0 6px 18px #000a; }
@@ -910,6 +915,14 @@ body[data-theme="midjourney"] polygon.hex.sel { stroke: #fff2c4; stroke-width: 1
 .cerow .cerowbtn.rowgo > .rbt { flex: none; flex-direction: row; align-items: center; }
 .cerow .cerowbtn.rowgo:hover { background: color-mix(in srgb, var(--rowgo) 40%, #1a120a); }
 .cerow .cerowbtn .check { margin-left: 6px; }
+/* A card asking which enemy (Sam, 2026-12-08): the rows that can be picked glow, their button picks; the others wait. */
+.cerow.picking { box-shadow: 0 0 0 2px #e9c25a, 0 0 18px #e9c25a88; animation: rowpick 1.6s ease-in-out infinite; }
+@keyframes rowpick { 50% { box-shadow: 0 0 0 2px #ffe08a, 0 0 26px #ffe08acc; } }
+.cerow.unpicked { opacity: .55; }
+.cerow .cerowbtn.rowgo.target { --rowgo: #e9c25a; }
+.cerow .cerowbtn.rowgo.target > .rbt { flex-direction: column; align-items: center; text-align: center; }
+.cerow .cerowbtn.rowgo.target .more { opacity: .8; }
+@media (prefers-reduced-motion: reduce) { .cerow.picking { animation: none; } }
 .cerow .cerowbtn.unit { border-color: #7fc4d8; background: #1d3f4a80; }
 .cerow .cerowbtn.unit:hover { background: #1d3f4ab8; }
 .cerow .cerowbtn.unit.unhurt { border-color: #a6e3f2; box-shadow: 0 0 0 1px #a6e3f266; }
@@ -1185,7 +1198,6 @@ polygon.hex.dare:hover { fill: #ff3b2f5c; }
 .dareask .daretok { line-height: 0; flex: none; } .dareask .daretext { display: flex; flex-direction: column; min-width: 0; } .dareask .daretext b { font-size: 15px; } .dareask .daretext small { opacity: .8; }
 .dareask button { white-space: nowrap; flex: none; }
 /* G129: the way of paying to take unless there is a reason not to (a mana token, lost when the turn ends). */
-.sidemenu.paymenu button.paydefault { border-color: var(--accent, #e9c25a); box-shadow: inset 0 0 0 1px var(--accent, #e9c25a); font-weight: 600; }
 /* G135: in a fight, what can help in the phase being played glows round its edge: a card in hand, a Unit and a Skill
    in their tabs. The glow is the set's accent, breathing slowly; with animations off it is a still outline. A card
    that could only be turned sideways for the phase shows it on its Sideways tab instead. */

@@ -523,7 +523,7 @@ describe('UI', () => {
         expect(halves.length, title).toBe(1);
         expect(target!.querySelector('.sidetab'), title).toBeNull();
         // A strong half asks how to pay (G61): the lesson allows one way, and it is taken.
-        const pay = [...target!.querySelectorAll('.paymenu button')];
+        const pay = [...document.querySelectorAll('.paypop button')];
         if (pay.length) expect(pay.length, title).toBe(1);
         (pay[0] ?? halves[0]).dispatchEvent(new MouseEvent('click', { bubbles: true }));
       }
@@ -661,7 +661,7 @@ describe('UI', () => {
       for (let i = 0; i < 80; i++) {
         const next = document.querySelector('[data-tut="next"]');
         if (next) { if (next.textContent === 'Finish') break; click(next); continue; }
-        const act = document.querySelector('[data-act]') ?? document.querySelector('.tabcards [data-tabuse].spot') ?? document.querySelector('.hand .paymenu button') ?? document.querySelector('polygon.hex[data-move]') ?? document.querySelector('.hand .card.spot .zone:not(.none)') ?? document.querySelector('.hand .card:not(.dead) .zone:not(.none)');
+        const act = document.querySelector('[data-act]') ?? document.querySelector('.tabcards [data-tabuse].spot') ?? document.querySelector('.paypop button') ?? document.querySelector('polygon.hex[data-move]') ?? document.querySelector('.hand .card.spot .zone:not(.none)') ?? document.querySelector('.hand .card:not(.dead) .zone:not(.none)');
         if (!act) break;
         const label = act.textContent ?? '';
         asked.length = 0;

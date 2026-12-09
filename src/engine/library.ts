@@ -93,7 +93,7 @@ export const ADVANCED_ACTIONS: ActionCardDef[] = [
   A('Refreshing Walk', 'green', 'Move 2 and Heal 1.', 'Move 4 and Heal 2.'),
   A('Path Finding', 'green', 'Move 2. All terrain costs 1 less (minimum 2).', 'Move 4. All terrain costs 2.'),
   A('Regeneration', 'green', 'Heal 1. Ready a level I or II Unit.', 'Heal 2. Ready a level I, II or III Unit.'),
-  A('In Need', 'green', 'Influence 2, +1 per Wound in hand or on your Units.', 'Influence 4, +2 per Wound in hand or on your Units.'),
+  A('In Need', 'green', 'Influence 3, +1 per Wound in hand or on your Units.', 'Influence 5, +2 per Wound in hand or on your Units.'),
   A('Ambush', 'green', 'Move 2. +1 to your first Attack card of any kind or +2 to your first Block card of any kind this turn, whichever you play first. The bonus is of that card\'s own kind (Ranged, Siege, Fire, Ice or Cold Fire). Cards played sideways, Units and Skills do not count.', 'Move 4. +2 or +4 likewise.'),
   A('Training', 'green', 'Throw away an Action card from hand; take an Advanced Action of its colour from the offer to the discard pile.', 'The same, to hand.'),
 ];
