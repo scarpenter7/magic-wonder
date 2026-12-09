@@ -1279,3 +1279,7 @@ body:not(.still) .cbar.go { animation: cbgo 1.5s ease-in-out infinite; }
 .face .fx.boosted.pin { position: relative; padding-right: 1.9em; }
 .face .fx.boosted.pin .boost { position: absolute; right: 0; top: .1em; margin: 0; }
 .face .fx .boost.less { color: #4a120b; background: #f0a595; box-shadow: 0 0 0 1px #7a221888; }
+/* A site's option with several choices (Buy an Advanced Action, a Spell at a mage tower…) opens them under it, in the
+   panel (Sam, 2026-12-08): the hand's floating choice bar, placed above whatever holds it, was being drawn above the
+   window, so the option seemed not to respond. */
+.sitebox > .choices { position: static; left: auto; right: auto; bottom: auto; margin: 4px 0 6px; }
