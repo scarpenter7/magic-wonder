@@ -682,12 +682,11 @@ export function legalActions(state: GameState): Action[] {
   if (night && p.tactic === 3 && !p.manaSearchUsed && p.diceUsed === 0) {
     const free = state.source.map((d, i) => (d.takenBy === null ? i : -1)).filter((i) => i >= 0);
     const gold = free.filter((i) => state.source[i].color === 'gold').length;
-    const seen = new Set<string>();
+    // Every allowed choice of dice, even two of the same colour: the player ticks the very dice they mean.
     for (const dice of subsets(free)) {
       if (dice.length > 2) continue;
       if (dice.filter((i) => state.source[i].color === 'gold').length !== Math.min(dice.length, gold)) continue;
-      const sig = dice.map((i) => state.source[i].color).sort().join();
-      if (!seen.has(sig)) seen.add(sig), actions.push({ type: 'manaSearch', dice });
+      actions.push({ type: 'manaSearch', dice });
     }
   }
 
