@@ -131,6 +131,7 @@ describe('rules 3: Advanced Actions', () => {
   });
 
   it('Agility turns Move into Attack in a fight: one for one, or two for one Ranged Attack', () => {
+    // Move kept from before the fight becomes Attack, one for one, as the Attack phase begins (Sam, 2026-12-08).
     let { s, id } = turn(['agility', 'march']);
     s = act(s, card(s, 'agility', 'basic'));
     s = act(s, card(s, 'march', 'basic'));
@@ -139,21 +140,39 @@ describe('rules 3: Advanced Actions', () => {
     expect(s.combat!.moveLeft).toBe(4);
     expect(has(s, (a) => a.type === 'agility')).toBe(false);
     s = skipTo(s, 'attack');
-    s = applyAction(s, { type: 'agility', to: 'melee' }).state;
     expect([s.combat!.points.melee.physical, s.combat!.moveLeft]).toEqual([4, 0]);
+    expect(has(s, (a) => a.type === 'agility')).toBe(false);
 
-    let t = turn(['agility', 'march']);
+    // Move gathered in the fight becomes the phase's Attack at once (Sam, 2026-12-08).
+    let t = turn(['agility', 'march', 'stamina']);
     crystals(t.s.players[t.id]);
-    t.s.players[t.id].movePoints = 1;
+    t.s.players[t.id].movePoints = 3;
     t.s = fight(t.s, 'prowlers');
-    // Played in the fight itself: Move 4 kept for it, with the 1 left from before.
+    // The strong Agility, played in the Ranged & Siege phase: its Move 4 is Ranged Attack 2.
     t.s = act(t.s, card(t.s, 'agility', 'strong'));
-    expect(t.s.combat!.moveLeft).toBe(5);
-    // Other Move gathered in the fight is kept the same way.
+    expect([t.s.combat!.points.ranged.physical, t.s.combat!.moveLeft]).toEqual([2, 3]);
+    // March's Move 2 is Ranged Attack 1.
     t.s = act(t.s, card(t.s, 'march', 'basic'));
-    expect(t.s.combat!.moveLeft).toBe(7);
+    expect([t.s.combat!.points.ranged.physical, t.s.combat!.moveLeft]).toEqual([3, 3]);
+    // The 3 Move kept from before the fight may still be spent, two for one, leaving 1.
     t.s = applyAction(t.s, { type: 'agility', to: 'ranged' }).state;
-    expect([t.s.combat!.points.ranged.physical, t.s.combat!.moveLeft]).toEqual([3, 1]);
+    expect([t.s.combat!.points.ranged.physical, t.s.combat!.moveLeft]).toEqual([4, 1]);
+    // In the Attack phase the point left is Attack, and Stamina's Move 2 is Attack 2.
+    t.s = skipTo(t.s, 'attack');
+    expect([t.s.combat!.points.melee.physical, t.s.combat!.moveLeft]).toEqual([1, 0]);
+    t.s = act(t.s, card(t.s, 'stamina', 'basic'));
+    expect([t.s.combat!.points.melee.physical, t.s.combat!.moveLeft]).toEqual([3, 0]);
+  });
+
+  it('under the basic Agility, Move gathered in the Ranged & Siege phase waits for the Attack phase', () => {
+    const t = turn(['agility', 'march']);
+    t.s = act(t.s, card(t.s, 'agility', 'basic'));
+    t.s.players[t.id].movePoints = 0;
+    t.s = fight(t.s, 'prowlers');
+    t.s = act(t.s, card(t.s, 'march', 'basic'));
+    expect([t.s.combat!.points.ranged.physical, t.s.combat!.moveLeft]).toEqual([0, 2]);
+    t.s = skipTo(t.s, 'attack');
+    expect([t.s.combat!.points.melee.physical, t.s.combat!.moveLeft]).toEqual([2, 0]);
   });
 
   it('Song of Wind crosses lakes for a blue mana', () => {

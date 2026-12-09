@@ -916,6 +916,11 @@ function nextDamage(state: GameState, p: Player, c: Combat): void {
   c.damage = null;
   c.phase = 'attack';
   p.movePoints = 0;
+  // Under Agility, Move kept for the fight becomes Attack, one for one, as the Attack phase begins (Sam, 2026-12-08).
+  if (p.agility && c.moveLeft > 0) {
+    c.points.melee.physical += c.moveLeft;
+    c.moveLeft = 0;
+  }
   // Dueling: Attack 1 against the enemy duelled, if it still stands.
   if (c.duel !== null && !c.enemies[c.duel].defeated) c.points.melee.physical += 1;
 }
