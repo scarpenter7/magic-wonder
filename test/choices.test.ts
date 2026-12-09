@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CARDS, UNIT, Game, createGame, currentPlayerId, legalActions, type Action, type GameState } from '../src/engine';
+import { CARDS, UNIT, Game, applyAction, createGame, currentPlayerId, legalActions, type Action, type GameState } from '../src/engine';
 import { decisionPath, distinct, itemsOf, setView, treeView, type Leaf } from '../src/ui/choices';
 import { actionText } from '../src/ui/text';
 
@@ -245,6 +245,21 @@ describe('choosing among many actions', () => {
     }
     expect([...odd]).toEqual([]);
   }, 180000);
+
+  it('asks where Meditation puts the cards first, then each card, a second copy named as such', () => {
+    let s = createGame({ seed: 2, players: [{ name: 'A', hero: 'Goldyx', controller: 'human' }, { name: 'B', hero: 'Tovak', controller: 'human' }] });
+    while (s.phase === 'tactics') s = applyAction(s, legalActions(s)[0]).state;
+    const p = s.players[currentPlayerId(s)!];
+    s.time = 'night';
+    Object.assign(p, { hand: ['meditation'], discard: ['march', 'march', 'rage'], blackTokens: 1 });
+    p.crystals.green = 1;
+    const paths = legalActions(s).filter((a) => a.type === 'playCard' && a.mode === 'strong').map((a) => decisionPath(a, s));
+    expect(paths.length).toBeGreaterThan(0);
+    const tails = paths.map((path) => path.slice(-3).join(' | '));
+    expect(tails).toContain('put on top of the deck | March | a second March');
+    expect(tails).toContain('put under the deck | March | Rage');
+    expect(paths.every((path) => new Set(path).size === path.length)).toBe(true);
+  });
 
   it('offers combinations as things to tick', () => {
     const g = new Game(createGame({ seed: 5, players: [{ name: 'A', hero: 'Goldyx', controller: 'human' }, { name: 'B', hero: 'Tovak', controller: 'human' }], totalRounds: 2 }));

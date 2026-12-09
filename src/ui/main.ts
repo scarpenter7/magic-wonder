@@ -3185,6 +3185,12 @@ export function rollWords(rolls: string[]): string {
   return rolls.map((r) => (r === 'gold' ? 'Gold (choose a crystal colour)' : r === 'black' ? 'Black (+1 Fame instead of a crystal)' : `${cap(r)} (a ${r} crystal)`)).join(', ');
 }
 
+/** Mana Search: what each die re-rolled showed before and shows now, for the log and the screen. */
+function searchWords(a: Action, before: GameState, after: GameState): string | null {
+  if (a.type !== 'manaSearch') return null;
+  return a.dice.map((i) => `${before.source[i].color} → ${after.source[i].color}`).join(', ');
+}
+
 /** Take an action in the game and show it. `heard` marks one that came from another player's page. Returns how long its motion lasts. */
 function perform(a: Action, heard = false): number {
   if (!game || replay) return 0;
@@ -3212,6 +3218,12 @@ function perform(a: Action, heard = false): number {
     const said = rollWords(rolled.rolls);
     log.push(`${after.players[pid].name}: crystal rolls: ${said}`);
     announce(`Crystal rolls: ${said}`, 5200);
+  }
+  // Mana Search says what each re-rolled die became, so a die that lands on its old colour is not taken for untouched.
+  const searched = searchWords(a, before, after);
+  if (searched) {
+    log.push(`${after.players[pid].name}: Mana Search rolled ${searched}`);
+    announce(`Mana Search rolled ${searched}`, 5200);
   }
   // Undo history is empty exactly when the action just taken was irreversible.
   ais[pid]?.observe(!game.canUndo());
@@ -3745,6 +3757,8 @@ const hooks: Hooks = {
     const text = describeFor(entry, before);
     log.push(`${before.players[pid].name}: ${text}`);
     game!.act(entry);
+    const searched = searchWords(entry, before, game!.state);
+    if (searched) log.push(`${before.players[pid].name}: Mana Search rolled ${searched}`);
     remember(before, entry, game!.state, pid, text, 'handIndex' in entry ? before.players[pid].hand[entry.handIndex] : undefined);
     return 0;
   },

@@ -105,6 +105,12 @@ export function decisionPath(a: Action, s: GameState): string[] {
           const others = s.players.filter((x) => x.id !== p.id && x.units.some((u) => !u.spent && UNIT[u.id].level <= maxLevel));
           return [MODE[a.mode], ...steps(a.ops.filter((o) => o.op !== 'spendUnit'), s, rest), ...others.map((x) => { const o = drained(x.id); return o ? opText(o, s, rest) : `spend none of ${x.name}'s Units`; })];
         }
+        // Meditation, strong: where the cards go is asked first, then each card; a second copy of a card says so.
+        const placed = a.ops.filter((o): o is Extract<Op, { op: 'undiscard' }> => o.op === 'undiscard');
+        if (effect?.kind === 'meditation' && placed.length) {
+          const names = placed.map((o, i) => `${placed.slice(0, i).some((x) => x.card === o.card) ? 'a second ' : ''}${CARDS[o.card].name}`);
+          return [MODE[a.mode], ...steps(a.ops.filter((o) => o.op !== 'undiscard'), s, rest), `put ${placed[0].where === 'top' ? 'on top of' : 'under'} the deck`, ...names];
+        }
         const ops = steps(a.ops, s, rest);
         return [MODE[a.mode], ...(ops.length ? ops : ['no effect'])];
       }
@@ -146,6 +152,9 @@ export function distinct(leaves: Leaf[], s: GameState): Leaf[] {
   const state = (l: Leaf): string => { if (!after.has(l)) { let out = `? ${l.index}`; try { out = JSON.stringify(applyAction(s, l.a, true).state); } catch { /* not an action for now */ } after.set(l, out); } return after.get(l)!; };
   const seen = new Map<string, Leaf[]>();
   return leaves.filter((l) => {
+    // Choices made by ticking things (cards to swap, dice to re-roll, enemies) are told apart by what is ticked, never
+    // by how they turn out: a re-roll tried with the coming roll can look like another, and one die would vanish.
+    if (itemsOf(l.a)) return true;
     const key = [...l.path].sort().join('\u0001');
     const alike = seen.get(key) ?? [];
     if (alike.some((other) => state(other) === state(l))) return false;
