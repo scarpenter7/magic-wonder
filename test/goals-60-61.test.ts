@@ -37,17 +37,17 @@ describe('G60, G61: the halves of a card in hand', () => {
     for (const z of document.querySelectorAll('.hand .zone:not(.none)')) expect(z.textContent).toMatch(/^(Basic|Strong)$/);
     // March: a green crystal, or the gold die standing in for green by day.
     click(card('march').querySelector('.zone.strong'));
-    const menu = card('march').querySelector('.paymenu')!;
+    const menu = document.querySelector('.paypop')!;
     expect(card('march').classList.contains('menu')).toBe(true);
     expect([...menu.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Gold die (as green, by day)', 'Green crystal (you have 1)']);
     // One prompt at a time: the Sideways tab puts it away.
     click(card('rage').querySelector('.sidetab'));
-    expect(document.querySelector('.paymenu')).toBeNull();
+    expect(document.querySelector('.paypop')).toBeNull();
     expect(document.querySelector('.sidemenu')).not.toBeNull();
     // Escape too.
     click(card('march').querySelector('.zone.strong'));
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    expect(document.querySelector('.paymenu')).toBeNull();
+    expect(document.querySelector('.paypop')).toBeNull();
   });
 
   it('say in one short line why a half cannot be played', async () => {
@@ -57,7 +57,7 @@ describe('G60, G61: the halves of a card in hand', () => {
     expect(strong.classList.contains('none')).toBe(true);
     expect(strong.querySelector('.zinfo')!.textContent).toBe('No white mana');
     click(strong);
-    expect(document.querySelector('.paymenu')).toBeNull();
+    expect(document.querySelector('.paypop')).toBeNull();
   });
 
   it('keep the hints above the type label printed on the card', () => {

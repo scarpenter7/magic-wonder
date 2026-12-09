@@ -44,7 +44,7 @@ describe('card wording', () => {
     expect(effectText(CARDS['whirlwind'].basic)).toBe('Target one enemy: no attack this combat');
     expect(effectText(CARDS['chill'].strong)).toMatch(/no attack this combat, Armor -4 \(not below 1\)/);
     expect(effectText(CARDS['ice-shield'].strong)).toBe('Ice Block 3, blocked enemy Armor -3 (not below 1)');
-    expect(effectText(CARDS['in-need'].basic)).toBe('Influence 2, +1 per Wound in your hand or on your Units');
+    expect(effectText(CARDS['in-need'].basic)).toBe('Influence 3, +1 per Wound in your hand or on your Units');
     expect(effectText(CARDS['demolish'].basic)).toMatch(/Armor -1 \(not below 1\), ignore the walls of the site this turn/);
     expect(effectText(CARDS['song-of-wind'].basic)).toBe('Move 2; pay 1 less for plains, deserts and wastelands (not below 0) this turn');
     expect(effectText(CARDS['underground-travel'].strong)).toMatch(/an assault that ignores its walls, after which you withdraw to where you started$/);

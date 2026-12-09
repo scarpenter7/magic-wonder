@@ -42,14 +42,14 @@ describe('the cards in hand', () => {
     expect(card('march').querySelector('.zone.basic .zlabel')!.textContent).toBe('Basic');
     // Clicking the lower half asks how to pay, one button for each way, in plain words; nothing is played yet.
     click(strong);
-    const pays = () => [...card('march').querySelectorAll('.paymenu button')];
-    expect(card('march').querySelector('.paymenu .ask')!.textContent).toBe("Pay for March's strong effect with");
+    const pays = () => [...document.querySelectorAll('.paypop button')];
+    expect(document.querySelector('.paypop .ask')!.textContent).toBe("Pay for March's strong effect with");
     expect(pays().map((b) => b.textContent)).toEqual(['Green die from the Source', 'Green crystal (you have 2)']);
     expect(pays().every((b) => b.querySelector('svg'))).toBe(true);
     expect(kept().players[pid].crystals.green).toBe(2);
     // Clicking elsewhere puts it away; the half opens it again.
     click(document.querySelector('.topbar'));
-    expect(document.querySelector('.paymenu')).toBeNull();
+    expect(document.querySelector('.paypop')).toBeNull();
     click(card('march').querySelector('.zone.strong'));
     // Paying with the crystal plays the strong effect at once.
     click(pays()[1]);
@@ -63,11 +63,11 @@ describe('the cards in hand', () => {
     expect(document.querySelector('.choices')).toBeNull();
     // Promise is white; its lower half asks too, even with one way to pay.
     click(card('promise').querySelector('.zone.strong'));
-    expect([...card('promise').querySelectorAll('.paymenu button')].map((b) => b.textContent)).toEqual(['White die from the Source']);
+    expect([...document.querySelectorAll('.paypop button')].map((b) => b.textContent)).toEqual(['White die from the Source']);
     click(document.querySelector('.topbar'));
     // A half that leaves something to decide carries on with the steps once paid for, already past what was settled.
     click(card('improvisation').querySelector('.zone.strong'));
-    click(card('improvisation').querySelector('.paymenu button'));
+    click(document.querySelector('.paypop button'));
     expect(document.querySelector('.choices .crumbs')!.textContent).toContain('Strong');
     expect(document.querySelector('.choices .ask')!.textContent).toBe('Discard');
     // One decision to a button: first the card to discard, then what to gain for it.
@@ -111,7 +111,7 @@ describe('the cards in hand', () => {
     expect(document.querySelector('.choices')).toBeNull();
     // Taking the die for Promise's strong effect: Influence 4, and the white die is gone from the Source.
     click(card('promise').querySelector('.zone.strong'));
-    click(card('promise').querySelector('.paymenu button'));
+    click(document.querySelector('.paypop button'));
     expect(kept().players[pid].influencePoints).toBe(5);
     expect(kept().source.filter((d) => d.takenBy !== null).map((d) => d.color)).toEqual(['white']);
     // With the turn's die used, a strong effect that cannot be paid for says so.
@@ -130,12 +130,12 @@ describe('the cards in hand', () => {
     const crumbs = () => [...document.querySelectorAll('.choices .crumbs > span')].map((x) => x.textContent);
     // Two dice, two buttons, each saying which die it is.
     click(card('stamina').querySelector('.zone.strong'));
-    expect([...card('stamina').querySelectorAll('.paymenu button')].map((b) => b.textContent)).toEqual(['Blue die from the Source', 'Gold die (as blue, by day)']);
+    expect([...document.querySelectorAll('.paypop button')].map((b) => b.textContent)).toEqual(['Blue die from the Source', 'Gold die (as blue, by day)']);
     click(document.querySelector('.topbar'));
     // Crystallize, strong: a crystal of any colour. The lower half asks first what to pay with.
     click(card('crystallize').querySelector('.zone.strong'));
-    expect([...card('crystallize').querySelectorAll('.paymenu button')].map((b) => b.textContent)).toEqual(['Blue die from the Source', 'Gold die (as blue, by day)']);
-    click(card('crystallize').querySelector('.paymenu button'));
+    expect([...document.querySelectorAll('.paypop button')].map((b) => b.textContent)).toEqual(['Blue die from the Source', 'Gold die (as blue, by day)']);
+    click(document.querySelector('.paypop button'));
     // Then the colour of the crystal: each colour once, and none of them already among the steps taken.
     expect(crumbs()).toEqual(['Strong', 'pay blue Source die']);
     expect(buttons()).toEqual(['Red crystal', 'Blue crystal', 'Green crystal', 'White crystal']);

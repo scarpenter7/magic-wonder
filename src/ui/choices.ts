@@ -30,6 +30,14 @@ function steps(ops: Op[], s: GameState, p: Player): string[] {
     // Setting a die is two decisions: which die, and what to.
     const o = ops[i];
     if (o.op === 'setDie' && s.source[o.index]) { out.push(`set the ${s.source[o.index].color} Source die`, `to ${o.color}, for 2 ${o.color} mana tokens`); continue; }
+    // Mana Claim is two decisions too: which die, and how its mana comes (Sam, 2026-12-08: no long sentence repeated).
+    if (o.op === 'manaClaim' && s.source[o.index]) {
+      const colour = s.source[o.index].color;
+      out.push(`claim the ${colour} die${o.curse ? ` (the others take a Wound, once a turn, for using ${colour} mana)` : ''}`, o.burst ? `3 ${colour} mana tokens now` : `1 ${colour} mana token at the start of each of your later turns`);
+      continue;
+    }
+    // Mind Read: the colour is the answer, what naming it does is said once above the answers.
+    if (o.op === 'mindRead') { out.push(`${o.color}: gain a crystal of the colour named; each other hero discards a Spell or Action card of it from hand, or shows a hand with none${o.steal ? '; you may keep one Action card discarded' : ''}`); continue; }
     const text = opText(o, s, p);
     if (text) out.push(text);
     p = afterOp(o, p);
@@ -98,7 +106,11 @@ export function decisionPath(a: Action, s: GameState): string[] {
         }
         // A Spell taken from the offer for mana of its colour (Magic Talent): which Spell first, then what it is paid with.
         const taken = effect?.kind === 'gainFromOffer' && effect.cost === 'mana' ? a.ops.findIndex((o) => o.op === 'takeOffer') : -1;
-        if (taken >= 0) return [MODE[a.mode], ...steps([a.ops[taken]], s, rest), ...steps(a.ops.filter((_, i) => i !== taken), s, rest)];
+        // The mana for Magic Talent's own strong side comes first: it is asked on the card, before the Spell (Sam, 2026-12-08).
+        if (taken >= 0) {
+          const own = a.mode === 'strong' && a.ops[0]?.op === 'pay' && taken !== 0 ? 1 : 0;
+          return [MODE[a.mode], ...steps(a.ops.slice(0, own), s, rest), ...steps([a.ops[taken]], s, rest), ...steps(a.ops.filter((_, i) => i !== taken && i >= own), s, rest)];
+        }
         // Energy Flow: each other hero in turn is an answer of its own, "none of theirs" among them.
         if (effect?.kind === 'energyFlow') {
           const { maxLevel } = effect;
@@ -164,8 +176,8 @@ export function distinct(leaves: Leaf[], s: GameState): Leaf[] {
   });
 }
 
-const WORDS = ['pay', 'discard', 'throw away', 'with', 'disbanding', 'set the', 'to'];
-const ASK: Record<string, string> = { pay: 'Pay with', discard: 'Discard', 'throw away': 'Throw away', with: 'With', disbanding: 'Disband', 'set the': 'Set', to: 'Set it to' };
+const WORDS = ['pay', 'discard', 'throw away', 'with', 'disbanding', 'set the', 'to', 'claim the'];
+const ASK: Record<string, string> = { pay: 'Pay with', discard: 'Discard', 'throw away': 'Throw away', with: 'With', disbanding: 'Disband', 'set the': 'Set', to: 'Set it to', 'claim the': 'Keep a Source die until the Round ends' };
 
 /**
  * What a set of answers has in common, to be asked once above them: "discard Stamina" and "discard Promise" become
@@ -180,6 +192,9 @@ function question(labels: string[]): { ask: string; short: (label: string) => st
     const cut = labels[0].indexOf(': ');
     const head = cut > 0 && cut <= 24 ? labels[0].slice(0, cut + 2) : '';
     if (head && labels.every((label) => label.startsWith(head) && label.length > head.length)) return { ask: up(head.slice(0, -2)), short: (label) => up(label.slice(head.length)) };
+    // The same words after each short answer ("red: …", "blue: …"): they are said once, above the answers.
+    const tail = cut > 0 && cut <= 24 ? labels[0].slice(cut) : '';
+    if (tail.length > 2 && labels.every((label) => { const k = label.indexOf(': '); return k > 0 && k <= 24 && label.slice(k) === tail; })) return { ask: up(tail.slice(2)), short: (label) => up(label.slice(0, label.indexOf(': '))) };
   }
   return { ask: '', short: up };
 }

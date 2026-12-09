@@ -190,7 +190,7 @@ describe('G129 to G134', () => {
     const zone = () => document.querySelector('.hand .card[data-cardid="march"] .zone.strong')!;
     expect(zone().hasAttribute('data-asks')).toBe(true);
     click(zone());
-    expect([...document.querySelectorAll('.hand .paymenu button')].map((b) => b.textContent)).toEqual(['Green crystal (you have 1)']);
+    expect([...document.querySelectorAll('.paypop button')].map((b) => b.textContent)).toEqual(['Green crystal (you have 1)']);
     // The same hand with a token and a green die in the Source.
     document.body.innerHTML = '<div id="app"></div>';
     vi.resetModules();
@@ -203,7 +203,7 @@ describe('G129 to G134', () => {
       s.source.forEach((d, i) => { d.color = i === 0 ? 'green' : 'red'; d.takenBy = null; });
     });
     click(document.querySelector('.hand .card[data-cardid="march"] .zone.strong'));
-    const ways = [...document.querySelectorAll('.hand .paymenu button')];
+    const ways = [...document.querySelectorAll('.paypop button')];
     expect(ways.map((b) => b.textContent)).toEqual(['Green mana token (lost at end of turn)', 'Green die from the Source', 'Green crystal (you have 1)']);
     expect(ways.map((b) => b.hasAttribute('data-paydefault'))).toEqual([true, false, false]);
   });
