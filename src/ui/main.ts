@@ -3103,6 +3103,8 @@ function draw(): void {
     if (key === 'recruit') { recruiting = recruiting ? null : { step: 'pick' }; siteOpen = null; }
     else siteOpen = siteOpen === key ? null : key;
     render(replay ? null : 350);
+    // The choices open under the option, in a panel that may scroll: bring them into view.
+    document.querySelector<HTMLElement>('.sitebox > .choices')?.scrollIntoView?.({ block: 'nearest' });
   }));
   app().querySelectorAll<HTMLElement>('[data-siteclose]').forEach((el) => (el.onclick = () => { siteOpen = null; picks = null; render(); }));
   app().querySelectorAll<HTMLElement>('[data-recruitpick]').forEach((el) => (el.onclick = () => { recruiting = { step: 'disband', index: Number(el.dataset.recruitpick) }; render(replay ? null : 350); }));
