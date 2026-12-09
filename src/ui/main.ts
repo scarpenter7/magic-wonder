@@ -1910,7 +1910,7 @@ function playerBox(s: GameState, p: Player, current: boolean, own = false, place
     ...(p.endless ?? []).map((color) => note(`Endless ${color} and black mana`, `A Ring thrown away: ${color} and black mana without end this turn, and Fame +1 for each ${color} Spell cast.`)),
     p.learning ? note('Learning ready', `Once this turn, ${p.learning.cost} Influence buys an Advanced Action from the offer.`) : '',
     p.ambush ? note('Ambush ready', `Your first Attack card this turn gets +${p.ambush.attack}, or your first Block card +${p.ambush.block}, whichever you play first. The bonus is of that card's own kind: a Siege Attack stays Siege, a Fire Block stays Fire. Cards played sideways, Units and Skills neither get it nor use it up.`) : '',
-    p.agility ? note('Agility', 'In a fight this turn, Move can be spent as Attack.') : '',
+    p.agility ? note('Agility', p.agility.ranged ? 'In a fight this turn, Move played becomes Attack one for one in the Attack phase, or Ranged Attack two for one in the Ranged & Siege phase.' : 'In a fight this turn, Move played becomes Attack one for one (kept until the Attack phase).') : '',
     p.diplomacy ? note('Diplomacy', 'In a fight this turn, Influence can be used as Block.') : '',
     p.crystalsReturn ? note('Crystal Mastery', 'Crystals spent this turn come back at its end.') : '',
     p.ignoreReputation ? note('Arcane Disguise', 'Reputation is ignored this turn.') : '',

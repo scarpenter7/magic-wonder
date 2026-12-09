@@ -275,15 +275,28 @@ function repeated(state: GameState, p: Player, effect: Effect, times: number): O
 }
 
 /** Every concrete way to resolve an effect right now. An empty list means it cannot be played. */
+/**
+ * Move gathered in a fight under Agility, as the phase's Attack (Sam, 2026-12-08): Attack one for one in the Attack
+ * phase; Ranged Attack two for one in the Ranged & Siege phase under the strong Agility, an odd point kept as Move for
+ * later; otherwise kept, for the Attack phase to turn into Attack.
+ */
+function agilityOps(phase: 'attack' | 'ranged', ranged: boolean, n: number): Op[] {
+  if (phase === 'attack') return [{ op: 'attack', n, kind: 'melee', element: 'physical' }];
+  if (!ranged) return [{ op: 'moveInCombat', n }];
+  return [...(n >= 2 ? [{ op: 'attack', n: Math.floor(n / 2), kind: 'ranged', element: 'physical' } as Op] : []), ...(n % 2 ? [{ op: 'moveInCombat', n: 1 } as Op] : [])];
+}
+
 export function resolutions(state: GameState, p: Player, effect: Effect): Op[][] {
   const c = state.combat;
   const phase = c?.phase ?? null;
   switch (effect.kind) {
     // Move and Influence do nothing once a fight has started.
     // (In the Block phase Move slows a Cumbersome enemy.)
-    // Under Agility, Move gathered in a fight is kept to be spent as Attack.
+    // Under Agility, Move gathered in a fight becomes the phase's Attack at once (Sam, 2026-12-08): in the Attack phase
+    // Attack one for one; in the Ranged & Siege phase, under the strong Agility, Ranged Attack two for one, an odd point
+    // kept for later. Under the basic Agility it is kept until the Attack phase, which turns it into Attack.
     case 'move':
-      if (phase && p.agility && (phase === 'attack' || phase === 'ranged')) return [[{ op: 'moveInCombat', n: effect.amount }]];
+      if (phase && p.agility && (phase === 'attack' || phase === 'ranged')) return [agilityOps(phase, !!p.agility.ranged, effect.amount)];
       // Once Wings of Night is in play, Move gathered in the fight pays for the further enemies it stops.
       if (c && c.wings > 0 && (phase === 'ranged' || phase === 'block')) return [[{ op: 'moveInCombat', n: effect.amount }]];
       return phase && !(phase === 'block' && cumbersomeHere(c!)) ? [] : [[{ op: 'move', n: effect.amount }]];
@@ -916,8 +929,9 @@ export function resolutions(state: GameState, p: Player, effect: Effect): Op[][]
     case 'agility': {
       const mark: Op = { op: 'agility', ranged: effect.ranged };
       if (!phase) return [[{ op: 'move', n: effect.amount }, mark]];
-      // Played in a fight, its Move is kept for the fight: Attack one for one, Ranged Attack (strong) two for one.
-      return phase === 'attack' || (phase === 'ranged' && effect.ranged) ? [[{ op: 'moveInCombat', n: effect.amount }, mark]] : [];
+      // Played in a fight, its own Move becomes the phase's Attack at once: Attack one for one, Ranged Attack (strong)
+      // two for one.
+      return phase === 'attack' || (phase === 'ranged' && effect.ranged) ? [[...agilityOps(phase, effect.ranged || !!p.agility?.ranged, effect.amount), mark]] : [];
     }
     case 'lakes':
       return phase ? [] : paymentSets(state, p, effect.color).map((pays) => [{ op: 'terrain', set: { lake: effect.cost } } as Op, ...pays.map((payment) => ({ op: 'pay', payment }) as Op)]);
