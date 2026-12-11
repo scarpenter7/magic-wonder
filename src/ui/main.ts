@@ -39,7 +39,7 @@ import { Session, freshGame, resolve, type Hooks } from '../net/session';
 import {
   BASIC_DECK, CARDS, SPELLS, CHAOS_WHEEL, ENEMY, Game, HEROES, bondsFree, commandFree, LEVEL_FAME, RUIN, SKILL, SKILL_EFFECTS, TACTICS, UNIT, commandTokens, createGame, currentPlayerId, deckFor, isNight, enemyAbilities, upgrade,
   AUTO_SKILLS, applyAction, damagePreview, moveCost, diceAllowed, exploreSlots, nextTileKind, legalActions, reputationModifier, levelStats, type EnemyGroup, enemyArmor, enemyAttack, enemyResists, unitResists, unitBonus, neighbors, scoreGame, slotHexes, slotInWedge, terrainCost,
-  type Action, type Combat, type CombatEnemy, type GameState, type Hex, type Op, type Payment, type Player, type PlayerSetup,
+  type Action, type Combat, type CombatEnemy, type GameState, type Hex, type Op, type TurnEntry, type Payment, type Player, type PlayerSetup,
 } from '../engine';
 
 // ---------------------------------------------------------------- session state
@@ -2347,6 +2347,49 @@ function describeFor(a: Action, s: GameState): string {
   try { return actionText(a, s); } catch { return a.type; }
 }
 
+/** A move of the turn in a few words, the card first when a card was played. */
+function moveName(e: TurnEntry): string {
+  const a = e.action;
+  const pid = currentPlayerId(e.before);
+  const card = a.type === 'playCard' && pid !== null && pid !== undefined ? CARDS[e.before.players[pid].hand[a.handIndex]]?.name : undefined;
+  const text = describeFor(a, e.before);
+  return card ? `${card} (${text})` : text;
+}
+
+/**
+ * What Undo would take back, or why it cannot (Sam, 2026-12-10: a move that revealed something stays, the moves
+ * before it can still go; when none can, say why). `why` is null when nothing has been done this turn.
+ */
+function undoWords(g: Game): { what: string | null; why: string | null } {
+  const plan = g.undoPlan();
+  const m = g.moves;
+  if (plan.ok) return { what: moveName(m[plan.index]), why: null };
+  if (plan.why === 'empty') return { what: null, why: null };
+  if (plan.why === 'fixed') return { what: null, why: `Nothing to take back: ${moveName(m[plan.blocker!])} revealed something, and what was done before it this turn cannot go either.` };
+  const x = moveName(m[plan.index!]);
+  const y = moveName(m[plan.blocker!]);
+  return { what: null, why: plan.why === 'needs' ? `Cannot take back ${x}: ${y} needs it.` : `Cannot take back ${x}: without it, ${y} would turn up something different.` };
+}
+
+/** The Undo button, with the reason beside it when it cannot be used. */
+function undoButton(g: Game): string {
+  const { what, why } = undoWords(g);
+  return `<button id="undo" ${what ? '' : 'disabled'}>${buttonIcon('undo')}Undo</button>${why ? `<small class="undowhy">${esc(why)}</small>` : ''}`;
+}
+
+/**
+ * After Undo: the turn's record for Replay loses the move taken back, and the moves played again after it are
+ * written anew (their places in hand may have changed).
+ */
+function retrace(g: Game, undone: { index: number; replaced: number }): void {
+  if (!recording || recording.steps.length < undone.replaced) { if (recording?.steps.length) recording.steps.pop(); return; }
+  const again = g.moves.slice(undone.index).map((e) => {
+    const pid = currentPlayerId(e.before)!;
+    return { action: e.action, state: e.after, text: describeFor(e.action, e.before), cardId: 'handIndex' in e.action ? e.before.players[pid].hand[e.action.handIndex] : undefined };
+  });
+  recording.steps.splice(recording.steps.length - undone.replaced, undone.replaced, ...again);
+}
+
 // ---------------------------------------------------------------- rendering
 
 /** Rebuild the screen. Afterwards an AI hero, if it is its turn, acts once `aiDelay` has passed (null: the caller arranges that). */
@@ -2919,7 +2962,7 @@ function draw(): void {
   }
   const fightTop = s.combat ? {
     left: `${fightPoints(s.combat)}${readyHtml}${combos.map((c) => setView(c.family, c.acts.map(leaf), ticks?.family === c.family ? ticks.chosen : [], s)).join('')}${plain.length ? `<div class="actions">${tree(plain, 'side')}</div>` : ''}${glowHint || tabHint ? `<div class="cshints">${glowHint}${tabHint}</div>` : ''}`,
-    right: human && !tutorial && !replay ? `<button id="undo" ${game.canUndo() ? '' : 'disabled'}>${buttonIcon('undo')}Undo</button>` : '',
+    right: human && !tutorial && !replay ? undoButton(game) : '',
   } : { left: '', right: '' };
   const turnbox = `<div class="box turnbox"><h2>${prompt}</h2>
         ${readyHtml}
@@ -2930,7 +2973,7 @@ function draw(): void {
         ${atSite ? siteBox(s, p, legal, tree) : ''}
         ${rests.length ? `<div class="actions rest">${restRow()}</div>` : ''}
         ${glowHint}${tabHint}
-        ${human && !tutorial ? `<div class="bar" style="margin-top:8px"><button id="undo" ${game.canUndo() ? '' : 'disabled'}>${buttonIcon('undo')}Undo</button><small class="dim">Click a card's upper half for its basic effect, its lower half for its strong one, or its Sideways tab for 1 point. Click a glowing space to move; the dashed ones are further off and are walked to step by step. Click a bright dashed outline at the edge of the land to explore. Point at anything to see what it is. ${LOCK} marks what cannot be undone.</small></div>` : ''}
+        ${human && !tutorial ? `<div class="bar" style="margin-top:8px">${undoButton(game)}<small class="dim">Click a card's upper half for its basic effect, its lower half for its strong one, or its Sideways tab for 1 point. Click a glowing space to move; the dashed ones are further off and are walked to step by step. Click a bright dashed outline at the edge of the land to explore. Point at anything to see what it is. ${LOCK} marks what cannot be undone.</small></div>` : ''}
         ${replay ? '<small class="dim">The turn plays back step by step. The game itself has not changed.</small>' : ''}
       </div>`;
   const scrolledTo = keptScroll();
@@ -2982,7 +3025,11 @@ function draw(): void {
     if (a) helpOn(el, actionHelp(a, s, p));
   });
   const undoBtn = document.getElementById('undo');
-  if (undoBtn) helpOn(undoBtn, actionHelp({ type: 'undo' }, s, p));
+  if (undoBtn) {
+    const help = actionHelp({ type: 'undo' }, s, p)!;
+    const { what } = undoWords(game);
+    helpOn(undoBtn, what ? { ...help, lines: [`Takes back: ${what}.`, ...help.lines] } : help);
+  }
   // G33: defending an enemy, or accepting its attack, may settle the last one, which ends the block phase.
   app().querySelectorAll<HTMLElement>('[data-defend]').forEach((el) => (el.onclick = () => { act(legal[Number(el.dataset.act)]); settleFight(); }));
   // An enemy's choice on the combat screen (Sam, 2026-12-08): a defeat, or passing the last one over; then the phase
@@ -3289,10 +3336,11 @@ function draw(): void {
     const before = game!.state;
     const actor = currentPlayerId(before);
     const snap = capture();
-    game!.undo();
+    const taken = game!.undo();
     online?.local({ type: 'undo' });
     // The step that was taken back is no longer part of the turn; it is played backwards.
-    const undone = recording?.steps.length ? recording.steps.pop()!.action : null;
+    retrace(game!, taken);
+    const undone = taken.action;
     selectedCard = null;
     render();
     // Things go back where they came from: a card to the hand, the hero to the space they left.
@@ -3364,8 +3412,8 @@ function perform(a: Action, heard = false): number {
     log.push(`${after.players[pid].name}: Mana Search rolled ${searched}`);
     announce(`Mana Search rolled ${searched}`, 5200);
   }
-  // Undo history is empty exactly when the action just taken was irreversible.
-  ais[pid]?.observe(!game.canUndo());
+  // Whether the move just made revealed something (or passed play).
+  ais[pid]?.observe(game.lastFixed);
   remember(before, a, after, pid, text, cardId);
   if (tutorial) {
     // The step is done. Some steps then arrange the game for the next one.
@@ -3861,7 +3909,7 @@ function rebuildTurns(session: Session, g: Game): void {
     for (const lineText of session.log) {
       const entry = resolve(again, lineText);
       if (!entry) return;
-      if (entry.type === 'undo') { again.undo(); if (recording?.steps.length) recording.steps.pop(); continue; }
+      if (entry.type === 'undo') { retrace(again, again.undo()); continue; }
       const before = again.state;
       const pid = currentPlayerId(before);
       again.act(entry);
@@ -3883,8 +3931,7 @@ const hooks: Hooks = {
   },
   apply(entry: Entry): number {
     if (entry.type === 'undo') {
-      game!.undo();
-      if (recording?.steps.length) recording.steps.pop();
+      retrace(game!, game!.undo());
       selectedCard = null;
       if (!replay) render();
       return 0;

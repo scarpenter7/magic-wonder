@@ -1295,3 +1295,6 @@ body:not(.still) .cbar.go { animation: cbgo 1.5s ease-in-out infinite; }
    panel (Sam, 2026-12-08): the hand's floating choice bar, placed above whatever holds it, was being drawn above the
    window, so the option seemed not to respond. */
 .sitebox > .choices { position: static; left: auto; right: auto; bottom: auto; margin: 4px 0 6px; }
+
+/* Why Undo cannot be used now, beside the button (a step that revealed something stays; see undoWords). */
+.undowhy { display: block; flex-basis: 100%; margin: 4px 0 2px; font-size: 12px; line-height: 1.35; color: var(--warn, #e0b070); }

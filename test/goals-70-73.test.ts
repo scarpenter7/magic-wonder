@@ -39,7 +39,7 @@ describe('G73: every action button explains itself', () => {
       hover(document.querySelector('.turnbox .actions.rest [data-act]'));
       expect(tipText()).toContain('Resting is your action');
       hover(document.getElementById('undo'));
-      expect(tipText()).toMatch(/Takes back your last step/);
+      expect(tipText()).toMatch(/Takes back your latest step it can/);
       // After a card is played, End turn explains itself too.
       click(document.querySelector('.turnbox .actions.rest .back'));
       click(document.querySelector('.hand .card .sidetab'));

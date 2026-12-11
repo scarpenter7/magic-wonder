@@ -130,7 +130,7 @@ export function actionHelp(a: Action | { type: 'undo' }, s: GameState, p: Player
     case 'harvest':
       return { title: 'Harvest', lines: ['Discard this card for a crystal of the mine\'s colour.'] };
     case 'undo':
-      return { title: 'Undo', lines: ['Takes back your last step. Steps that revealed something, a card drawn, a die rolled, a tile turned over, a token turned face up, cannot be taken back: they are marked with a padlock.'] };
+      return { title: 'Undo', lines: ['Takes back your latest step it can. A step that revealed something (a card drawn, a die rolled, a tile or a token turned over) stays: it is marked with a padlock. The steps before it can still be taken back, as if it had come first, unless it needed them or would then turn up something different; then the reason shows beside the button.'] };
     default:
       return null;
   }

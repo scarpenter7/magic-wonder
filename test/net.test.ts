@@ -374,6 +374,46 @@ describe('online play', () => {
     expect(hub.errors).toEqual([]);
   });
 
+  it('takes back a move from before a card draw on every page alike (Sam, 2026-12-10)', async () => {
+    const { host, info } = await lobby(['local', 'remote']);
+    const guest = await join(info(), { id: 'u_friend', guest: true }, 1);
+    host.session.start();
+    await tickFor(100);
+    let done = false;
+    for (let i = 0; i < 3000 && !done; i++) {
+      const g = guest.game;
+      const mine = guest.session.control(currentPlayerId(g.state)!) === 'local' && guest.session.mayAct();
+      if (mine && g.state.phase === 'turns' && !g.state.combat) {
+        // A card played that reveals nothing, then a card that draws.
+        const draw = g.legal().find((x) => x.type === 'playCard' && x.ops.some((o) => o.op === 'draw'));
+        const plain = g.legal().find((x) => x.type === 'playCard' && x !== draw && !x.ops.some((o) => o.op === 'draw') && x.mode.startsWith('sideways'));
+        if (draw && plain && g.moves.length === 0) {
+          g.act(plain); guest.session.local(plain);
+          await tickFor(60);
+          const again = g.legal().find((x) => x.type === 'playCard' && x.ops.some((o) => o.op === 'draw'))!;
+          g.act(again); guest.session.local(again);
+          await tickFor(60);
+          const plan = g.undoPlan();
+          if (g.lastFixed && plan.ok && plan.index < g.moves.length - 1) done = true;
+          else { await tickFor(30); }
+        }
+      }
+      if (!done) { if (!mine) host.step(rng(i + 5)); else guest.step(rng(i)); await tickFor(30); }
+    }
+    expect(done).toBe(true);
+    await tickFor(300);
+    same(host, guest);
+    const drawn = guest.game.state.players[1].hand.slice();
+    guest.game.undo();
+    guest.session.local({ type: 'undo' });
+    await tickFor(300);
+    same(host, guest);
+    // The draw stays, the card played before it is back in hand.
+    expect(guest.game.state.players[1].hand.length).toBe(drawn.length + 1);
+    expect(host.session.log.at(-1)).toBe('{"type":"undo"}');
+    expect(hub.errors).toEqual([]);
+  });
+
   it('lets a guest take a move back, and lets the host give a seat to the AI or reopen it', async () => {
     const { host, info } = await lobby(['local', 'remote']);
     const guest = await join(info(), { id: 'u_friend', guest: true }, 1);

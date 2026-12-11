@@ -1997,29 +1997,179 @@ export function viewFor(state: GameState, playerId: number) {
 
 // ---------------------------------------------------------------- session with undo
 
-/** Wraps the pure engine with take-backs: a turn can be unwound until something hidden is revealed. */
+/** One move of the turn as the Game keeps it, for taking it back. */
+export interface TurnEntry {
+  action: Action;
+  /** The game just before and just after the move. */
+  before: GameState;
+  after: GameState;
+  /** The move revealed something (a card drawn, a die rolled, a tile or a token turned over): it stays, always. */
+  fixed: boolean;
+  /** What the move is, told by the cards, Units and offers it names rather than their places (see `actionKey`). */
+  key: string;
+  /** For a fixed move: what it brought to light (see `revealOf`), which must come out the same if moves are taken back. */
+  reveal: string;
+}
+
+/**
+ * What Undo would do now. `ok`: it takes back the move at `index` of the turn's moves, and the moves after it are
+ * played again (`entries`, `state`). Otherwise why not: `empty`, nothing done yet this turn; `fixed`, every move
+ * since the turn began revealed something; `needs`, the move at `blocker` cannot be made without the one at
+ * `index`; `reveal`, without it the move at `blocker` would bring something else to light.
+ */
+export type UndoPlan =
+  | { ok: true; index: number; entries: TurnEntry[]; state: GameState }
+  | { ok: false; why: 'empty' | 'fixed' | 'needs' | 'reveal'; index: number | null; blocker: number | null };
+
+/** How many of the latest moves Undo tries before it gives up (each try plays the moves after it again). */
+const UNDO_TRIES = 8;
+
+/**
+ * A move told by what it names, not where those things sit: cards in hand by their card (a card played along, or
+ * discarded, by the hand as the moves before it in the same play left it), Units by their kind and which of that
+ * kind, offers by the card on offer. Taking back an earlier move can shift every place, never what a move is.
+ */
+export function actionKey(state: GameState, action: Action): string {
+  const id = currentPlayerId(state);
+  const p = id === null || id === undefined ? null : state.players[id];
+  if (!p) return JSON.stringify(action);
+  const unitOf = (who: Player, i: number | undefined) => {
+    const u = i === undefined ? undefined : who.units[i];
+    return u ? `${u.id}#${who.units.slice(0, i).filter((x) => x.id === u.id).length}` : i;
+  };
+  const a = JSON.parse(JSON.stringify(action)) as Record<string, unknown> & { ops?: Record<string, unknown>[] };
+  let hand = [...p.hand];
+  const take = (i: number) => { const card = hand[i]; hand = hand.filter((_, k) => k !== i); return card; };
+  if (typeof a.handIndex === 'number') a.handIndex = action.type === 'playCard' ? take(a.handIndex) : hand[a.handIndex];
+  if (Array.isArray(a.handIndices)) a.handIndices = (a.handIndices as number[]).map((i) => hand[i]).sort();
+  if ((action.type === 'useUnit' || action.type === 'healUnit') && typeof a.unit === 'number') a.unit = unitOf(p, a.unit);
+  if (typeof a.disband === 'number') a.disband = unitOf(p, a.disband);
+  if (action.type === 'recruit' && typeof a.index === 'number') a.index = state.offers.units[a.index];
+  for (const o of a.ops ?? []) {
+    if ((o.op === 'discard' || o.op === 'throwAway' || o.op === 'playExtra') && typeof o.handIndex === 'number') o.handIndex = take(o.handIndex);
+    if ((o.op === 'readyUnit' || o.op === 'healUnit' || o.op === 'banner' || o.op === 'bannerFlip') && typeof o.unit === 'number') o.unit = unitOf(p, o.unit);
+    if (o.op === 'spendUnit' && typeof o.unit === 'number' && typeof o.player === 'number') o.unit = unitOf(state.players[o.player], o.unit);
+    if (o.op === 'recruitFree') { if (typeof o.index === 'number') o.index = state.offers.units[o.index]; if (typeof o.disband === 'number') o.disband = unitOf(p, o.disband); }
+    if (o.op === 'takeOffer' && typeof o.index === 'number') o.index = state.offers[o.which as 'spells' | 'advanced'][o.index];
+  }
+  return JSON.stringify(a);
+}
+
+/** Everything in the game a hero cannot see or foretell, piece by piece (the acting hero's own hand aside). */
+function hiddenParts(state: GameState, actor: number): Record<string, string> {
+  const out: Record<string, string> = { rng: String(state.rngState), tiles: JSON.stringify([state.tileStack.map((t) => t.id), state.spareTiles]), ruins: JSON.stringify(state.ruinPile) };
+  state.players.forEach((q, i) => {
+    out[`deck${i}`] = JSON.stringify(q.deck);
+    out[`skills${i}`] = JSON.stringify(q.skillDeck);
+    if (i !== actor) out[`hand${i}`] = JSON.stringify(q.hand);
+  });
+  for (const [g, pile] of Object.entries(state.enemyPiles)) out[`pile:${g}`] = JSON.stringify(pile);
+  for (const [k, d] of Object.entries(state.decks)) out[`decks:${k}`] = JSON.stringify(d);
+  for (const [k, o] of Object.entries(state.offers)) out[`offers:${k}`] = JSON.stringify(o);
+  state.source.forEach((d, i) => (out[`die${i}`] = d.color));
+  for (const [k, h] of Object.entries(state.hexes)) out[`hex:${k}`] = JSON.stringify(h);
+  out.combat = JSON.stringify(state.combat?.enemies.map((e) => e.enemyId) ?? null);
+  return out;
+}
+
+/** What a move brought to light: each hidden piece it changed, as it was and as it became. */
+export function revealOf(before: GameState, after: GameState, actor: number): string {
+  const a = hiddenParts(before, actor);
+  const b = hiddenParts(after, actor);
+  const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])].sort();
+  return JSON.stringify(keys.filter((k) => a[k] !== b[k]).map((k) => [k, a[k] ?? null, b[k] ?? null]));
+}
+
+/**
+ * Wraps the pure engine with take-backs. A turn's moves are kept until play passes to another hero (or the round or
+ * the phase of the game moves on). Undo takes back the latest move it can: a move that revealed something stays, and
+ * a move before it can still be taken back as long as every move after it can be made again and each reveal comes
+ * out exactly as it did (Sam, 2026-12-10: see the cards drawn, then still change what was done before).
+ */
 export class Game {
-  private history: GameState[] = [];
+  private turn: TurnEntry[] = [];
+  private plan: UndoPlan | undefined;
+  /** Whether the latest move revealed something or passed play. */
+  lastFixed = false;
   constructor(public state: GameState) {}
+
+  /** The moves of the turn so far, oldest first. */
+  get moves(): readonly TurnEntry[] {
+    return this.turn;
+  }
 
   legal(): Action[] {
     return legalActions(this.state);
   }
 
   act(action: Action): void {
-    const result = applyAction(this.state, action);
-    if (result.irreversible) this.history = [];
-    else this.history.push(this.state);
-    this.state = result.state;
+    const before = this.state;
+    const actor = currentPlayerId(before);
+    const result = applyAction(before, action);
+    const after = result.state;
+    const passes = actor === null || actor === undefined || currentPlayerId(after) !== actor || after.round !== before.round || after.phase !== before.phase;
+    if (result.irreversible && passes) this.turn = [];
+    else this.turn.push({ action, before, after, fixed: result.irreversible, key: actionKey(before, action), reveal: result.irreversible ? revealOf(before, after, actor!) : '' });
+    this.state = after;
+    this.lastFixed = result.irreversible;
+    this.plan = undefined;
+  }
+
+  /** What Undo would do now (worked out once per move). */
+  undoPlan(): UndoPlan {
+    if (this.plan) return this.plan;
+    const t = this.turn;
+    if (!t.length) return (this.plan = { ok: false, why: 'empty', index: null, blocker: null });
+    let refused: UndoPlan | null = null;
+    let tries = 0;
+    for (let i = t.length - 1; i >= 0 && tries < UNDO_TRIES; i--) {
+      if (t[i].fixed) continue;
+      tries++;
+      // The latest move: simply go back to before it.
+      if (i === t.length - 1) return (this.plan = { ok: true, index: i, entries: t.slice(0, i), state: t[i].before });
+      const tried = this.without(i);
+      if (tried.ok) return (this.plan = tried);
+      refused ??= tried;
+    }
+    return (this.plan = refused ?? { ok: false, why: 'fixed', index: null, blocker: t.length - 1 });
   }
 
   canUndo(): boolean {
-    return this.history.length > 0;
+    return this.undoPlan().ok;
   }
 
-  undo(): void {
-    const prev = this.history.pop();
-    if (!prev) throw new Error('Nothing to undo');
-    this.state = prev;
+  /** Take back a move. Returns which of the turn's moves it was, and how many moves it replaced from there on. */
+  undo(): { index: number; action: Action; replaced: number } {
+    const plan = this.undoPlan();
+    if (!plan.ok) throw new Error('Nothing to undo');
+    const replaced = this.turn.length - plan.index;
+    const action = this.turn[plan.index].action;
+    this.turn = plan.entries;
+    this.state = plan.state;
+    this.lastFixed = false;
+    this.plan = undefined;
+    return { index: plan.index, action, replaced };
+  }
+
+  /** The turn played again without its move at `index`. */
+  private without(index: number): UndoPlan {
+    const t = this.turn;
+    const out = t.slice(0, index);
+    let s = t[index].before;
+    for (let k = index + 1; k < t.length; k++) {
+      const e = t[k];
+      const actor = currentPlayerId(s);
+      const legal = legalActions(s);
+      const same = JSON.stringify(e.action);
+      const a = legal.find((x) => JSON.stringify(x) === same && actionKey(s, x) === e.key) ?? legal.find((x) => x.type === e.action.type && actionKey(s, x) === e.key);
+      if (!a || actor === null || actor === undefined) return { ok: false, why: 'needs', index, blocker: k };
+      const r = applyAction(s, a, true);
+      if (r.irreversible !== e.fixed) return { ok: false, why: 'reveal', index, blocker: k };
+      const reveal = e.fixed ? revealOf(s, r.state, actor) : '';
+      if (reveal !== e.reveal) return { ok: false, why: 'reveal', index, blocker: k };
+      out.push({ action: a, before: s, after: r.state, fixed: e.fixed, key: e.key, reveal });
+      s = r.state;
+    }
+    return { ok: true, index, entries: out, state: s };
   }
 }
