@@ -251,7 +251,8 @@ describe('rules 3: Advanced Actions', () => {
   });
 
   it('Ambush adds to the first card that attacks or blocks, whichever comes first', () => {
-    let { s, id } = turn(['ambush', 'rage', 'rage', 'determination']);
+    // (By rules 6: from rules 7 a card played sideways counts too, in test/rules7.test.ts.)
+    let { s, id } = turn(['ambush', 'rage', 'rage', 'determination'], { rules: 6 });
     s = act(s, card(s, 'ambush', 'basic'));
     s = skipTo(fight(s, 'prowlers'), 'block');
     const block = act(s, card(s, 'determination', 'basic', hasOp('block')));

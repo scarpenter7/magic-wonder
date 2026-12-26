@@ -3,7 +3,7 @@ import type { Element, EnemyAbility, EnemyDef } from './enemies';
 import { distance, key } from './hex';
 import { Rng } from './rng';
 import {
-  ELEMENTS, ENEMY, UNIT, bondsFree, cardOf, changeReputation, commandFree, commandTokens, unitAbilitiesOf, drawCards, fork, isBasic, isNight, removeUnit, rollDie, takeFromOffer,
+  ELEMENTS, ENEMY, UNIT, bondsFree, cardOf, changeReputation, commandFree, commandTokens, unitAbilitiesOf, fork, isBasic, isNight, drawFor, removeUnit, rollDie, takeFromOffer,
 } from './state';
 import {
   BASIC_COLORS, DIE_FACES,
@@ -32,6 +32,8 @@ export const enemyResists = (e: CombatEnemy): EnemyDef['resistances'] =>
   (e.loseRes ? [] : e.lostResists ? baseDef(e).resistances.filter((r) => !e.lostResists!.includes(r)) : baseDef(e).resistances);
 export const enemyAbilities = (e: CombatEnemy): EnemyAbility[] => {
   const all = [...attackerDef(e).abilities, ...e.extraAbilities];
+  // A monster summoned in the Red city is Brutal, as its defenders are (rules 7).
+  if (e.summonedId && e.summonGains && attackerDef(e).attack?.element === 'physical' && !all.includes(e.summonGains)) all.push(e.summonGains);
   return e.lostAbilities ? all.filter((a) => !e.lostAbilities!.includes(a)) : all;
 };
 export function enemyAttack(e: CombatEnemy): { value: number; element: Element } | null {
@@ -130,6 +132,17 @@ export function blockMeasure(c: Combat, target: number): (Measure & { swift: boo
   const features = def.abilities.length + def.resistances.length + (el === 'coldFire' ? 2 : el === 'physical' ? 0 : 1);
   const pool = c.featureBlock ? { ...c.points.block, ice: c.points.block.ice + features } : c.points.block;
   return { ...measure([pool], inefficient, needed), swift, penalty };
+}
+
+/**
+ * Whether Ice Shield's Armor loss can be put on this enemy though the Block gathered does not stop its attack (rules 7:
+ * what a Block card does besides blocking holds whether or not the block succeeds).
+ */
+export function canBlockShort(state: GameState, c: Combat, target: number): boolean {
+  const e = c.enemies[target];
+  if (state.rules < 7 || c.phase !== 'block' || e.defeated || e.summonedId) return false;
+  const m = blockMeasure(c, target);
+  return !!m && m.have < m.need && c.blockExtras.some((x) => x.armor && !enemyResists(e).includes(x.resisted));
 }
 
 export function canBlock(c: Combat, target: number): boolean {
@@ -1111,7 +1124,7 @@ export function applyOps(state: GameState, p: Player, ops: Op[], preview = false
       }
       case 'move': p.movePoints += o.n; break;
       case 'influence': p.influencePoints += o.n; break;
-      case 'draw': if (!preview) drawCards(p, o.n); break;
+      case 'draw': if (!preview) drawFor(state, p, o.n); break;
       case 'reputation': changeReputation(p, o.n); break;
       case 'fame': p.fame += o.n; break;
       case 'token': p.tokens[o.color]++; break;
@@ -1154,7 +1167,7 @@ export function applyOps(state: GameState, p: Player, ops: Op[], preview = false
           p.fame += healed;
           p.healFame += points;
         }
-        if (p.healDraw && !preview) drawCards(p, healed);
+        if (p.healDraw && !preview) drawFor(state, p, healed);
         break;
       }
       case 'healDraw': p.healDraw = true; break;
@@ -1204,7 +1217,7 @@ export function applyOps(state: GameState, p: Player, ops: Op[], preview = false
       case 'woundDraw':
         p.hand.splice(p.hand.indexOf(WOUND), 1);
         p.discard.push(WOUND);
-        if (!preview) drawCards(p, 1);
+        if (!preview) drawFor(state, p, 1);
         break;
       case 'discard': p.discard.push(...p.hand.splice(o.handIndex, 1)); break;
       case 'throwAway': p.hand.splice(o.handIndex, 1); break;
@@ -1326,8 +1339,9 @@ export function applyOps(state: GameState, p: Player, ops: Op[], preview = false
       case 'spaceBending': p.spaceBending = true; break;
       case 'timeBending': {
         p.timeBending = true;
-        // The Spell itself is set aside until the Round ends.
-        const at = p.playArea.lastIndexOf('space-bending');
+        // The Spell itself is set aside until the Round ends; cast from the offer, Magic Talent is, in its place (rules 7).
+        const lent = state.rules >= 7 && p.playArea[p.playArea.length - 1] === 'magic-talent';
+        const at = lent ? p.playArea.length - 1 : p.playArea.lastIndexOf('space-bending');
         if (at >= 0) p.setAside.push(...p.playArea.splice(at, 1));
         break;
       }

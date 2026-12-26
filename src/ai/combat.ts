@@ -412,7 +412,7 @@ export class Fight {
         }, 1, this.opts.nodes > 80 ? 2 : 1);
         for (const set of sets) carry(set, { type: 'block', target: i });
       }
-      for (const a of legal) if (a.type === 'cumber' || a.type === 'parley' || a.type === 'wings') consider([a], applyAction(state, a, true).state, tricks, lastTrick);
+      for (const a of legal) if (a.type === 'cumber' || a.type === 'shortBlock' || a.type === 'parley' || a.type === 'wings') consider([a], applyAction(state, a, true).state, tricks, lastTrick);
     } else {
       // Points already there that bring something down.
       const ready = legal.filter((a): a is Extract<Action, { type: 'attack' }> => a.type === 'attack');

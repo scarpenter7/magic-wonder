@@ -1,7 +1,7 @@
 import { CARDS, EXPLORE_COST, HEALING_COST, MAX_CRYSTALS, WOUND, levelFor, levelStats, reputationModifier } from './content';
 import type { EnemyGroup } from './enemies';
 import {
-  CHAOS, applyOps, attackerDef, baseDef, blackPayments, canBlock, canDefeat, cumbersomeHere, dropNonWounds, enemyAbilities, enemyAttack, enemyResists,
+  CHAOS, applyOps, attackerDef, baseDef, blackPayments, canBlock, canBlockShort, canDefeat, cumbersomeHere, dropNonWounds, enemyAbilities, enemyAttack, enemyResists,
   mindReadCards, mindReadSettle, mindReadYield, mindStealPicks, paymentOptions, paymentSets, resolutions, rollCrystals, standing,
 } from './effects';
 import { distance, key, neighbors, slotHexes } from './hex';
@@ -9,7 +9,7 @@ import { Rng } from './rng';
 import { ALTAR_COST, ALTAR_FAME } from './ruins';
 import {
   BONDS, COMBAT_DEFAULTS, ENEMY, GROUPS, RUIN, SKILL, UNIT, bondsFree, cardOf, changeReputation, hasSkill, skillEffectOf, unitAbilitiesOf, clone, commandFree, commandTokens, createGame,
-  currentPlayerId, dealUnitOffer, drawCards, drawEnemy, emptyCenter, exploreSlots, fork, gainCard, isBasic, nextTileKind, placeTile, removeUnit, rollDie, rollSource, takeTile,
+  currentPlayerId, dealUnitOffer, drawCards, drawEnemy, drawFor, enterCost, longNightReady, emptyCenter, exploreSlots, fork, gainCard, isBasic, nextTileKind, placeTile, removeUnit, rollDie, rollSource, takeTile,
   takeFromOffer, terrainCost, upgrade, zeroColors, zeroPool,
 } from './state';
 import {
@@ -121,6 +121,12 @@ function afterAction(a: Action): boolean {
   return false;
 }
 
+/** A card or Unit use that leaves the hero free to rest this turn (rules 7): one that heals, or only does something special. */
+const quietUse = (ops: Op[]): boolean => ops.some((o) => o.op === 'heal') || !ops.some((o) => AFTER_ACTION_BARRED.has(o.op));
+
+/** Whether the hero may still rest: nothing done yet this turn but, from rules 7, healing and special effects. */
+const mayRest = (state: GameState, p: Player): boolean => p.actionsTaken === (state.rules >= 7 ? p.quiet ?? 0 : 0);
+
 function exploreTargets(state: GameState, p: Player): [number, number][] {
   if (p.movePoints < exploreCost(state, p)) return [];
   // Space Bending reaches a tile from two spaces away.
@@ -203,7 +209,7 @@ function flyTargets(state: GameState, p: Player): Map<string, number> {
 export function moveCost(state: GameState, action: Extract<Action, { type: 'move' }>): number {
   const p = state.players[currentPlayerId(state)!];
   if (action.fly) return flyTargets(state, p).get(key(action.q, action.r)) ?? 0;
-  return terrainCost(state, p, state.hexes[key(action.q, action.r)].terrain) ?? 0;
+  return enterCost(state, p, state.hexes[key(action.q, action.r)]) ?? 0;
 }
 
 // ---------------------------------------------------------------- interaction with locals
@@ -367,13 +373,14 @@ function cardActions(state: GameState, p: Player): Action[] {
         }
       }
     }
-    if (phase === null && p.actionsTaken === 0) actions.push({ type: 'rest', handIndex });
+    if (phase === null && mayRest(state, p)) actions.push({ type: 'rest', handIndex });
   });
   // Ambush: the first card that attacks or blocks this turn gives more, whichever comes first.
   const ambush = p.ambush;
   if (ambush && phase) {
     for (const a of actions) {
-      if (a.type !== 'playCard' || a.mode.startsWith('sideways')) continue;
+      // (A card played sideways is played as Attack 1 or Block 1, so from rules 7 it counts too.)
+      if (a.type !== 'playCard' || (state.rules < 7 && a.mode.startsWith('sideways'))) continue;
       const at = a.ops.findIndex((o) => o.op === 'attack' || o.op === 'block');
       if (at >= 0) a.ops = a.ops.map((o, i) => (i !== at ? o : o.op === 'attack' ? { ...o, n: o.n + ambush.attack } : o.op === 'block' ? { ...o, n: o.n + ambush.block } : o));
     }
@@ -574,6 +581,8 @@ export function legalActions(state: GameState): Action[] {
     // Mind Steal: its caster may keep one of the Action cards given up.
     return [...mindStealPicks(state).map((index): Action => ({ type: 'mindSteal', index })), { type: 'mindSteal', index: -1 }];
   }
+  // The deck ran out in the draw: Long Night may bring three cards back and go on with it.
+  if (state.endOfTurn?.owed) return [{ type: 'longNight' }, { type: 'finishTurn' }];
   if (state.endOfTurn) return state.endOfTurn.confirm ? [...tidyActions(state, p), { type: 'finishTurn' }] : claimActions(state, p);
   if (state.pendingTactic) return pendingTacticActions(state, p);
   if (state.phase === 'tactics') return state.availableTactics.map((tactic) => ({ type: 'chooseTactic', tactic }));
@@ -618,6 +627,9 @@ export function legalActions(state: GameState): Action[] {
     } else {
       for (const targets of subsets(standing(c))) if (canDefeat(c, targets)) actions.push({ type: 'attack', targets });
     }
+    // Ice Shield weakens the enemy it is meant for even when the Block falls short.
+    if (c.phase === 'block') for (const i of standing(c)) if (canBlockShort(state, c, i)) actions.push({ type: 'shortBlock', target: i });
+    if (state.rules >= 7 && longNightReady(state, p)) actions.push({ type: 'longNight' });
     actions.push({ type: 'endPhase' });
     return actions;
   }
@@ -633,7 +645,8 @@ export function legalActions(state: GameState): Action[] {
     // action, but cards, Units and Skills still work for what applies then: Heal above all, and special effects
     // such as mana and crystals (G106). Puppet Master may still keep the token of an enemy brought down this turn.
     const after = [...cardActions(state, p), ...unitActions(state, p), ...skillActions(state, p)].filter(afterAction);
-    return [...rightMoment, ...after, ...healUnitActions(p), { type: 'endTurn' }];
+    const refill: Action[] = state.rules >= 7 && longNightReady(state, p) ? [{ type: 'longNight' }] : [];
+    return [...rightMoment, ...refill, ...after, ...healUnitActions(p), { type: 'endTurn' }];
   }
 
   // Sparing Power (night 6): a choice owed before each turn begins.
@@ -643,8 +656,7 @@ export function legalActions(state: GameState): Action[] {
     return options;
   }
   // Long Night (night 2): once a night, an empty deck gets 3 random cards back from the discard pile.
-  const longNight: Action[] =
-    night && p.tactic === 2 && unused && p.deck.length === 0 && p.discard.length > 0 ? [{ type: 'longNight' }] : [];
+  const longNight: Action[] = longNightReady(state, p) ? [{ type: 'longNight' }] : [];
 
   const hasCards = p.hand.length > 0;
   const playable = p.hand.some((cardId) => cardId !== WOUND);
@@ -657,6 +669,8 @@ export function legalActions(state: GameState): Action[] {
   if (hasCards && !playable && freshTurn) return [...actions, { type: 'slowRecovery' }];
 
   actions.push(...cardActions(state, p), ...unitActions(state, p), ...skillActions(state, p), ...healUnitActions(p));
+  // Nothing but Wounds left after a card that healed: the hero may still rest, and recovers slowly.
+  if (hasCards && !playable && mayRest(state, p)) actions.push({ type: 'slowRecovery' });
 
   const here = state.hexes[key(p.q, p.r)];
   actions.push(...interactionActions(state, p, here));
@@ -695,7 +709,7 @@ export function legalActions(state: GameState): Action[] {
   for (const [q, r] of stepsFrom(p)) {
     const hex = state.hexes[key(q, r)];
     if (!hex || hex.enemy) continue;
-    const cost = terrainCost(state, p, hex.terrain);
+    const cost = enterCost(state, p, hex);
     if (cost === null || cost > p.movePoints) continue;
     // Simplification until hero-versus-hero combat exists: an occupied space is closed unless heroes may share it.
     const occupied = state.players.some((o) => o.id !== pid && o.q === q && o.r === r);
@@ -741,13 +755,15 @@ const combatant = (enemyId: string, extra: Partial<CombatEnemy> = {}): CombatEne
 });
 
 /** A city defender, with the bonus its city gives: White armor, Blue elemental attack, Red brutal, Green poison. */
-function cityDefender(enemyId: string, color: BasicColor): CombatEnemy {
+function cityDefender(enemyId: string, color: BasicColor, rules: number): CombatEnemy {
   const e = combatant(enemyId, { fromGarrison: true, siteFortified: true });
   const element = ENEMY[enemyId].attack?.element;
   if (color === 'white') e.armorMod = 1;
   if (color === 'blue' && element && element !== 'physical') e.attackBonus = element === 'coldFire' ? 1 : 2;
   if (color === 'red' && element === 'physical') e.extraAbilities = ['brutal'];
   if (color === 'green' && element === 'physical') e.extraAbilities = ['poison'];
+  // A summoner has no attack of its own: in the Red city what it summons is Brutal (the FAQ rules on that city alone).
+  if (rules >= 7 && !element && color === 'red') e.summonGains = 'brutal';
   return e;
 }
 
@@ -789,6 +805,13 @@ function clearBlock(c: Combat): void {
   c.featureBlock = c.blockIgnoresSwift = c.blockDestroys = false;
   c.blockArmor = c.blockFireAttack = 0;
   c.blockExtras = [];
+}
+
+/** A block that falls short: the attack is not stopped and the Block is spent, but Ice Shield still takes its Armor. */
+function blockShort(c: Combat, target: number): void {
+  const e = c.enemies[target];
+  for (const extra of c.blockExtras) if (extra.armor && !enemyResists(e).includes(extra.resisted)) e.armorMod += extra.armor;
+  clearBlock(c);
 }
 
 /** Damage an unblocked enemy deals: its Attack, doubled if Brutal. */
@@ -1192,6 +1215,7 @@ function beginEndOfTurn(state: GameState, p: Player, rng: Rng): void {
   p.courtesyFame = p.courtesyReputation = 0;
   p.movePoints = p.influencePoints = p.healPoints = 0;
   p.diceUsed = p.extraDice = p.cardsUsed = p.actionsTaken = 0;
+  delete p.quiet;
   p.rested = p.actionDone = p.interacted = p.plundered = false;
   p.terrain = { set: {}, reduce: [] };
   p.moveBonus = p.recruitDiscount = null;
@@ -1301,17 +1325,32 @@ export function siteHandBonus(state: GameState, p: Player): number {
 function finishEndOfTurn(state: GameState, rng: Rng): void {
   const { playerId, again, refill = [], noDraw } = state.endOfTurn!;
   const p = state.players[playerId];
+  // (On a last turn the cards drawn could not be played, so Long Night has nothing to add.)
+  const last = lastTurn(state);
   for (const which of refill) {
     const next = state.decks[which].pop();
     if (next) state.offers[which].push(next);
   }
-  state.endOfTurn = null;
-
   // Planning (day tactic 4): one extra card when the hand still holds two or more.
   const planning = state.time === 'day' && p.tactic === 4 && p.hand.length >= 2 ? 1 : 0;
   // Meditation: two cards over the limit.
-  if (!noDraw) drawCards(p, Math.max(0, p.handLimit + planning + siteHandBonus(state, p) + p.handBonus - p.hand.length));
+  const want = noDraw ? 0 : Math.max(0, p.handLimit + planning + siteHandBonus(state, p) + p.handBonus - p.hand.length);
+  const held = p.hand.length;
+  drawCards(p, want);
   p.handBonus = 0;
+  // Long Night, from rules 7: with the deck run out in the middle of the draw, the hero may refill it and draw on.
+  const short = want - (p.hand.length - held);
+  if (state.rules >= 7 && short > 0 && !last && longNightReady(state, p)) {
+    state.endOfTurn = { playerId, again, owed: short };
+    return;
+  }
+  passTurn(state, rng);
+}
+
+/** The cards are drawn: the turn goes to the next hero, or on to the end of the Round or the game. */
+function passTurn(state: GameState, rng: Rng): void {
+  const { again } = state.endOfTurn!;
+  state.endOfTurn = null;
 
   if (state.finalTurns !== null && --state.finalTurns <= 0) {
     state.phase = 'gameOver';
@@ -1412,6 +1451,9 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
   const p = state.players[currentPlayerId(state)!];
   const c = state.combat;
   let irreversible = false;
+  // Cards owed by a draw the deck was too small for are for a Long Night used straight away.
+  const owed = p.drawOwed ?? 0;
+  delete p.drawOwed;
 
   switch (action.type) {
     case 'chooseTactic': {
@@ -1467,6 +1509,11 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
       rng.shuffle(p.discard);
       p.deck = p.discard.splice(0, 3);
       p.tacticFlipped = true;
+      // Used in the middle of a draw, it goes on with it.
+      if (state.endOfTurn?.owed) {
+        drawCards(p, state.endOfTurn.owed);
+        passTurn(state, rng);
+      } else drawCards(p, owed);
       irreversible = true;
       break;
     case 'manaSearch':
@@ -1509,7 +1556,7 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
         const cast = [cardId, ...action.ops.flatMap((o) => (o.op === 'using' && o.kind === 'spell' ? [o.id] : []))];
         for (const id of cast) if (CARDS[id].type === 'spell' && CARDS[id].color && p.endless.includes(CARDS[id].color!)) p.fame++;
       }
-      if (p.ambush && c && !sideways && action.ops.some((o) => o.op === 'attack' || o.op === 'block')) p.ambush = null;
+      if (p.ambush && c && (!sideways || state.rules >= 7) && action.ops.some((o) => o.op === 'attack' || o.op === 'block')) p.ambush = null;
       // Deadly Aim is spent on the first card that attacks.
       if (p.cardAttackBonus && c && action.ops.some((o) => o.op === 'attack')) p.cardAttackBonus = null;
       // Tirelessness: a later card that gives Move gives 1 more.
@@ -1520,6 +1567,7 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
       applyOps(state, p, action.ops);
       p.cardsUsed++;
       p.actionsTaken++;
+      if (state.rules >= 7 && !sideways && quietUse(action.ops)) p.quiet = (p.quiet ?? 0) + 1;
       irreversible = action.ops.some((o) => RANDOM_OPS.has(o.op));
       break;
     }
@@ -1542,6 +1590,7 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
       applyOps(state, p, action.ops);
       if (unitAbilitiesOf(state, u.id)[action.ability]?.woundsSelf) u.wounds = 1;
       p.actionsTaken++;
+      if (state.rules >= 7 && quietUse(action.ops)) p.quiet = (p.quiet ?? 0) + 1;
       irreversible = action.ops.some((o) => RANDOM_OPS.has(o.op));
       break;
     }
@@ -1575,7 +1624,7 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
       const famed = Math.min(1, p.healFame);
       p.fame += famed;
       p.healFame -= famed;
-      if (p.healDraw) drawCards(p, 1);
+      if (p.healDraw) drawFor(state, p, 1);
       break;
     }
     case 'rest':
@@ -1586,6 +1635,8 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
       p.rested = true;
       p.cardsUsed++;
       p.actionsTaken++;
+      // (A healing card played first may have given Move as well: resting, the hero does not move.)
+      if (state.rules >= 7) p.movePoints = p.influencePoints = 0;
       calm(state, p);
       break;
     case 'slowRecovery':
@@ -1604,14 +1655,14 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
         p.movePoints -= flyTargets(state, p).get(key(action.q, action.r))!;
         p.flight = null;
       } else {
-        const terrain = state.hexes[key(action.q, action.r)].terrain;
-        const cost = terrainCost(state, p, terrain)!;
+        const into = state.hexes[key(action.q, action.r)];
+        const cost = enterCost(state, p, into)!;
         // Druidic Paths: from rules 5 the discount waits for a space it makes cheaper (one costing more than 2). The
         // discount is always 1 Move, so spending it on the first such space is never worse than keeping it.
         const once = p.terrain.once;
         if (once && state.rules >= 5) {
           p.terrain.once = null;
-          if (terrainCost(state, p, terrain) === cost) p.terrain.once = once;
+          if (enterCost(state, p, into) === cost) p.terrain.once = once;
         } else p.terrain.once = null;
         p.movePoints -= cost;
       }
@@ -1627,7 +1678,7 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
         // Every assault costs Reputation. Provoked rampaging enemies join in, outside the walls.
         changeReputation(p, -1);
         let garrison =
-          dest.site === 'city' ? (dest.garrison ?? []).map((g) => cityDefender(g.enemyId, dest.color!))
+          dest.site === 'city' ? (dest.garrison ?? []).map((g) => cityDefender(g.enemyId, dest.color!, state.rules))
           : (dest.garrison ?? []).map((g) => combatant(g.enemyId, { fromGarrison: true, siteFortified: true }));
         if (dest.site === 'keep' && dest.owner !== undefined) {
           // An absent owner's keep is held by a random garrison, worth half Fame.
@@ -1744,7 +1795,7 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
       break;
     }
     case 'plunder':
-      drawCards(p, 2);
+      drawFor(state, p, 2);
       changeReputation(p, -1);
       p.plundered = true;
       irreversible = true;
@@ -1824,6 +1875,9 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
       clearBlock(c!);
       break;
     }
+    case 'shortBlock':
+      blockShort(c!, action.target);
+      break;
     case 'assignDamage': {
       const d = c!.damage!;
       const e = c!.enemies[d.enemy];
@@ -1856,6 +1910,11 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
         c!.phase = 'block';
         irreversible = ended();
         break;
+      }
+      // Ice Shield left unassigned: with one enemy it can be meant for, that is the one.
+      if (c!.phase === 'block') {
+        const meant = standing(c!).filter((i) => canBlockShort(state, c!, i));
+        if (meant.length === 1) blockShort(c!, meant[0]);
       }
       clearBlock(c!);
       nextDamage(state, p, c!);
@@ -1923,7 +1982,9 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
     }
     case 'finishTurn': {
       irreversible = true;
-      finishEndOfTurn(state, rng);
+      // (Long Night offered in the middle of the draw, and left for later: the turn passes as it is.)
+      if (state.endOfTurn!.owed) passTurn(state, rng);
+      else finishEndOfTurn(state, rng);
       break;
     }
     case 'tidy':

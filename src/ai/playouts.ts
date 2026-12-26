@@ -223,12 +223,15 @@ function playout(start: GameState, pid: number, rng: Rng, maxSteps: number, pref
     const free = () => (s.combat && rng.next() < 0.85 ? combatPolicy(s, legal, rng) : pick(legal, s, rng, goal));
     const action = follow ?? (legal.length === 1 ? legal[0] : free());
     line.push(action);
+    const ending = !!s.endOfTurn;
     const wasEnding = action.type === 'endTurn' || action.type === 'announceEndOfRound';
     // The action was taken from `legal` just above: no need to list the legal actions again to check it.
     s = applyAction(s, action, true).state;
     // Stop once the turn has truly passed (an extra turn from The Right Moment starts a new plan).
     if (wasEnding && !s.endOfTurn) break;
     if ((action.type === 'claim' || action.type === 'finishTurn') && !s.endOfTurn) break;
+    // (Long Night used in the middle of the draw ends the turn as well.)
+    if (action.type === 'longNight' && ending) break;
   }
   // A line that ran out of steps mid-fight is judged as if the fight were abandoned there.
   return { line, score: evaluate(s, pid) - (s.combat ? 15 : 0) };

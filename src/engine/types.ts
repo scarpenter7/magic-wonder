@@ -3,10 +3,11 @@ import type { Element, EnemyAbility, EnemyGroup } from './enemies';
 /**
  * The newest content set. 1: before every Skill and card was in. 2: all of them in, some with their main effect
  * only. 3: every card and Skill whole. 6: nothing is discarded before the draw on a hero's last turn of the Round or
- * the game, and the Skills that only ever give Move or Influence are used by themselves as each turn begins. (A game
- * keeps the set it began with: an online game is replayed from its record, line by line.)
+ * the game, and the Skills that only ever give Move or Influence are used by themselves as each turn begins. 7: seven
+ * rulings of the board game's FAQ (listed in the README under "Rules versions"). (A game keeps the set it began with:
+ * an online game is replayed from its record, line by line.)
  */
-export const RULES = 6;
+export const RULES = 7;
 
 export type BasicColor = 'red' | 'blue' | 'green' | 'white';
 export type ManaColor = BasicColor | 'gold' | 'black';
@@ -155,7 +156,7 @@ export type Effect =
   | { kind: 'manaStorm' }
   /** Learning: once this turn, an Advanced Action from the offer for Influence. */
   | { kind: 'learning'; cost: number; to: 'hand' | 'discard' }
-  /** Ambush: more from the first card that attacks or blocks this turn, whichever comes first. */
+  /** Ambush: more from the first card that attacks or blocks this turn, sideways or not (rules 7), whichever comes first. */
   | { kind: 'ambush'; attack: number; block: number }
   /** Ready spent Units worth up to so many levels. */
   | { kind: 'readyLevels'; levels: number; forest?: number }
@@ -355,6 +356,8 @@ export type Action =
   | { type: 'move'; q: number; r: number; fly?: true }
   /** Spend every Move point gathered in the Block phase on a Cumbersome enemy: its attack drops by as much. */
   | { type: 'cumber'; target: number }
+  /** Block phase, Ice Shield: name the enemy whose attack the Block gathered is too low to stop; it still loses Armor (rules 7). */
+  | { type: 'shortBlock'; target: number }
   /** Agility: spend the Move kept for this fight as Attack, one for one, or as Ranged Attack, two for one. */
   | { type: 'agility'; to: 'melee' | 'ranged' }
   /** Diplomacy: spend the Influence kept for this fight as Block. */
@@ -583,6 +586,10 @@ export interface Player {
   stormDice: boolean;
   learning: { cost: number; to: 'hand' | 'discard' } | null;
   ambush: { attack: number; block: number } | null;
+  /** Card and Unit uses this turn that only heal or do something special: they leave the hero free to rest (rules 7). */
+  quiet?: number;
+  /** Cards an effect could not draw because the deck ran out, drawn if Long Night is used straight away (rules 7). */
+  drawOwed?: number;
   /** Colours of endless mana (a Ring thrown away); black comes with any of them. */
   endless: BasicColor[];
   /** Healing points left that pay Fame as they are spent (Golden Grail). */
@@ -652,6 +659,8 @@ export interface CombatEnemy {
   armorMod: number;
   attackBonus: number;
   extraAbilities: EnemyAbility[];
+  /** What its city gives a monster it summons, if that attacks physically (Red: Brutal; rules 7). */
+  summonGains?: EnemyAbility;
   loseFort: boolean;
   loseRes: boolean;
   /** Its unblocked damage has been assigned. */
@@ -812,7 +821,7 @@ export interface GameState {
    * `finishTurn`, so the choices can still be taken back. `refill`: offers a card was taken from, topped up
    * from their decks only when the turn is finished (a new card turned up could not be taken back).
    */
-  endOfTurn: { playerId: number; again: boolean; /** Waiting for the hero to finish the turn: claims are made, and cards may be discarded before drawing. */ confirm?: boolean; refill?: ('advanced' | 'spells')[]; /** Time Bending: no cards are drawn. */ noDraw?: boolean } | null;
+  endOfTurn: { playerId: number; again: boolean; /** Waiting for the hero to finish the turn: claims are made, and cards may be discarded before drawing. */ confirm?: boolean; refill?: ('advanced' | 'spells')[]; /** Time Bending: no cards are drawn. */ noDraw?: boolean; /** The deck ran out in the draw, this many cards short: Long Night may go on with it (rules 7). */ owed?: number } | null;
   coreRevealed: boolean;
   cityLevel: number;
   cityCount: number;

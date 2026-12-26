@@ -22,6 +22,7 @@ export function actionHelp(a: Action | { type: 'undo' }, s: GameState, p: Player
         title: 'Rest',
         lines: [
           'Resting is your action for this turn: you do not move, fight or deal with the locals before it or after it.',
+          'Healing and special effects are fine, before the rest or after it. Heal first: a Wound healed is gone for good.',
           'A standard rest: discard one card that is not a Wound, together with any number of Wounds from your hand.',
           'When your hand holds only Wounds, a slow recovery: discard just one Wound.',
           'The cards go to your discard pile. Wounds discarded are not healed away: they come back into your deck when the Round ends.',
@@ -119,6 +120,8 @@ export function actionHelp(a: Action | { type: 'undo' }, s: GameState, p: Player
       return { title: 'Cumbersome', lines: ['Spend the Move gathered in this Block phase on a Cumbersome enemy: its attack drops by as much.'] };
     case 'agility':
       return { title: 'Agility', lines: [a.to === 'melee' ? 'Spend the Move kept for this fight as Attack, one for one.' : 'Spend the Move kept for this fight as Ranged Attack, two for one.'] };
+    case 'shortBlock':
+      return { title: 'Ice Shield', lines: ['The Block gathered is too low to stop this attack, but the enemy still loses the Armor.', 'Spends the Block gathered so far, and the attack still comes.'] };
     case 'parley':
       return { title: 'Diplomacy', lines: ['Spend the Influence kept for this fight as Block.'] };
     case 'wings':

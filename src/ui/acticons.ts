@@ -77,6 +77,7 @@ export function actionIcon(text: string, a?: Action | null): string {
     case 'burnMonastery': return named('burn');
     case 'plunder': return named('plunder');
     case 'parley': return named('influence');
+    case 'shortBlock': return said || named('block');
     case 'recruit': return named('unit');
     case 'buy': return a.item === 'spell' ? back('spell', 'deck') : a.item === 'artifact' ? back('artifact', 'deck') : back('advanced', 'deck');
     case 'buyHealing': case 'healWound': case 'healUnit': return named('heal');

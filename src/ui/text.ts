@@ -122,7 +122,7 @@ export function opText(o: Op, s: GameState, p: Player): string {
     case 'healUnit': return `heal ${UNIT[p.units[o.unit].id].name}`;
     case 'terrain': return terrainText(o);
     case 'featureBlock': return '+1 per enemy feature';
-    case 'blockFlag': return [o.ignoreSwift && 'ignores Swift', o.armor && `blocked enemy Armor ${o.armor}${UNLESS(o.resisted)}`, o.destroy && `destroys the blocked enemy${UNLESS(o.resisted)}`, o.fireAttack && `then Fire Attack ${o.fireAttack}`].filter(Boolean).join(', ');
+    case 'blockFlag': return [o.ignoreSwift && 'ignores Swift', o.armor && (s.rules >= 7 ? `the enemy you block gets Armor ${o.armor}${UNLESS(o.resisted)}, even if the Block is too low` : `blocked enemy Armor ${o.armor}${UNLESS(o.resisted)}`), o.destroy && `destroys the blocked enemy${UNLESS(o.resisted)}`, o.fireAttack && `then Fire Attack ${o.fireAttack}`].filter(Boolean).join(', ');
     case 'wings': return 'while this fight lasts more enemies can be stopped, for 1 Move, then 2, and so on';
     case 'meltdown': return 'each other hero loses a crystal at random, or takes a Wound for having none; you may keep one crystal lost';
     case 'radiance': {
@@ -299,7 +299,7 @@ function effectWords(e: Effect, brief = false): string {
     case 'rollCrystals': return `roll a mana die ${e.rolls === 2 ? 'twice' : `${e.rolls} times`}: a crystal of each basic colour rolled, one of your choice for gold, Fame +1 for black`;
     case 'decompose': return e.others ? "throw away an Action card from your hand: gain a crystal of each of the three colours other than that card's" : "throw away an Action card from your hand: gain 2 crystals of that card's colour";
     case 'dieCrystal': return 'gain a crystal of the colour of one basic-colour Source die, then re-roll that die';
-    case 'blockFlag': return [e.ignoreSwift && 'ignores Swift', e.armor && `blocked enemy ${lessArmor(e.armor)}`, e.destroy && 'destroys the blocked enemy', e.fireAttack && `then Fire Attack ${e.fireAttack}`].filter(Boolean).join(', ');
+    case 'blockFlag': return [e.ignoreSwift && 'ignores Swift', e.armor && `the enemy you block gets ${lessArmor(e.armor)}, even if the Block is too low`, e.destroy && 'destroys the blocked enemy', e.fireAttack && `then Fire Attack ${e.fireAttack}`].filter(Boolean).join(', ');
     case 'unitsResistAll': return 'give all your Units Physical, Fire and Ice Resistance this turn';
     case 'recruitBonus': return `gain ${e.fame ? 'Fame +1 and ' : ''}Reputation +1 for each Unit recruited this turn`;
     case 'moveByUnits': return `Move 1 per ready Unit (max ${e.max})`;
@@ -369,7 +369,7 @@ function effectWords(e: Effect, brief = false): string {
     case 'diplomacy': return `Influence ${e.amount}; Influence can be used as ${e.elements.map((x) => (x === 'physical' ? 'Block' : `${ELEMENT[x]}Block`)).join(' or ')} this turn`;
     case 'manaStorm': return 're-roll the Source; use three more dice this turn, gold and black as any basic colour';
     case 'learning': return `pay ${e.cost} Influence, once this turn, for an Advanced Action from the offer, to ${e.to === 'hand' ? 'hand' : 'the discard pile'}`;
-    case 'ambush': return `add +${e.attack} to your first Attack card this turn or +${e.block} to your first Block card, whichever you play first; the bonus is of that card's own kind (Ranged, Siege, Fire, Ice or Cold Fire); cards played sideways, Units and Skills do not count`;
+    case 'ambush': return `add +${e.attack} to your first Attack card this turn or +${e.block} to your first Block card, whichever you play first; the bonus is of that card's own kind (Ranged, Siege, Fire, Ice or Cold Fire); a card played sideways as Attack or Block counts, Units and Skills do not`;
     case 'readyLevels': return `ready Units worth up to ${e.levels} levels${e.forest ? ` (${e.forest} in forest)` : ''}`;
     case 'endless': return `use endless ${e.color} and black mana this turn; Fame +1 for each ${e.color} Spell cast`;
     case 'horn': return `Siege Attack ${e.amount}, and up to ${e.extra} more: roll a die for each extra point, a Wound for each black or red`;
@@ -468,6 +468,7 @@ export function actionText(a: Action, s: GameState): string {
     }
     case 'parley': return `Diplomacy: spend ${c!.influenceLeft} Influence as ${ELEMENT[p.diplomacy ?? 'physical']}Block ${c!.influenceLeft}`;
     case 'cumber': return `Slow ${enemyName(a.target)}: its attack drops by ${Math.min(p.movePoints, enemyAttack(c!.enemies[a.target])?.value ?? 0)} for the Move spent`;
+    case 'shortBlock': return `Ice Shield on ${enemyName(a.target)}: Armor ${c!.blockExtras.reduce((n, x) => n + (x.armor ?? 0), 0)}, though the Block is too low to stop its attack`;
     case 'explore': return 'Explore a new tile';
     case 'challenge': return `Challenge ${a.targets.map((k) => ENEMY[s.hexes[k].enemy!].name).join(' and ')}`;
     case 'attack': return `Defeat ${a.targets.map(enemyName).join(' and ')}`; // offered only when the Attack gathered is enough (Sam, 2026-12-06)
@@ -503,13 +504,13 @@ export function actionText(a: Action, s: GameState): string {
     case 'stealDie': return `Steal the ${s.source[a.index].color} die`;
     case 'prepare': return `Preparation: take ${CARDS[a.card].name}`;
     case 'rightMoment': return 'The Right Moment: take another turn after this one';
-    case 'longNight': return 'Long Night: 3 random discards become the deck';
+    case 'longNight': return `Long Night: 3 random discards become the deck${s.endOfTurn?.owed || p.drawOwed ? `, then draw ${Math.min(3, s.endOfTurn?.owed ?? p.drawOwed ?? 0)}` : ''}`;
     case 'manaSearch': return `Mana Search: re-roll ${a.dice.map((i) => s.source[i].color).join(' and ')}`;
     case 'meditate': return `Meditation: swap ${a.handIndices.map((i) => CARDS[p.hand[i]].name).join(', ')}`;
     case 'sparingPower': return a.choice === 'stash' ? 'Sparing Power: store the top card' : 'Sparing Power: take the stored cards';
     case 'announceEndOfRound': return 'Announce the end of the Round';
     case 'endTurn': return endTurnWords(s);
-    case 'finishTurn': return 'End turn';
+    case 'finishTurn': return s.endOfTurn?.owed ? 'End turn without Long Night' : 'End turn';
     case 'tidy': return `Discard ${CARDS[a.card].name}`;
   }
 }

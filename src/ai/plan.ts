@@ -1,6 +1,6 @@
 import {
   ENEMY, EXPLORE_COST, currentPlayerId, HEALING_COST, RUIN, UNIT, WOUND, applyAction, distance, exploreSlots, key, legalActions, moveCost, neighbors,
-  reputationModifier, slotCenter, slotHexes, terrainCost,
+  reputationModifier, slotCenter, slotHexes, enterCost,
   type Action, type EnemyGroup, type GameState, type Hex, type Player,
 } from '../engine';
 import { clone } from '../engine/state';
@@ -107,7 +107,7 @@ function routes(state: GameState, p: Player, budget: number): Routes {
       const nk = key(q, r);
       const hex = state.hexes[nk];
       if (!hex || hex.enemy) continue;
-      const step = terrainCost(state, walker, hex.terrain);
+      const step = enterCost(state, walker, hex);
       if (step === null || d + step > budget) continue;
       if (state.players.some((o) => o.id !== p.id && o.q === q && o.r === r) && !sharedSpace(hex)) continue;
       if (isAssault(hex, p)) {
@@ -339,14 +339,27 @@ export class Planner {
     return { value: judge(s, this.ctx), line: out };
   }
 
-  /** Rest: a card and every Wound in hand go to the discard pile, and nothing else happens this turn. */
+  /**
+   * Rest: a card and every Wound in hand go to the discard pile, and nothing else happens this turn. A card or a Unit
+   * that heals may be used first (rules 7): a Wound healed is gone for good, one rested away comes back.
+   */
   private rest(legal: Action[]): void {
-    const p = this.root.players[this.pid];
-    if (!p.hand.includes(WOUND)) return;
+    if (!this.root.players[this.pid].hand.includes(WOUND)) return;
+    this.restFrom(this.root, [], legal);
+    for (const a of legal) {
+      if (this.late()) return;
+      if (!isPlay(a) || !a.ops.some((o) => o.op === 'heal')) continue;
+      const next = applyAction(this.root, a, true).state;
+      if (next.players[this.pid].hand.includes(WOUND)) this.restFrom(next, [a], legalActions(next));
+    }
+  }
+
+  private restFrom(state: GameState, line: Action[], legal: Action[]): void {
+    const p = state.players[this.pid];
     const rests = legal.filter((a): a is Extract<Action, { type: 'rest' }> => a.type === 'rest');
-    if (!rests.length) return;
-    const least = rests.reduce((x, y) => (keepWorth(p.hand[y.handIndex]) < keepWorth(p.hand[x.handIndex]) ? y : x));
-    const done = this.close(applyAction(this.root, least, true).state, [least]);
+    const least = rests.length ? rests.reduce((x, y) => (keepWorth(p.hand[y.handIndex]) < keepWorth(p.hand[x.handIndex]) ? y : x)) : legal.find((a) => a.type === 'slowRecovery');
+    if (!least) return;
+    const done = this.close(applyAction(state, least, true).state, [...line, least]);
     this.offer('rest', done.value, done.line);
   }
 

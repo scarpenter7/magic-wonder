@@ -166,7 +166,7 @@ export const TACTICS: Record<TimeOfDay, TacticDef[]> = {
   ],
   night: [
     { number: 1, name: 'From the Dusk', effect: 'None.', implemented: true },
-    { number: 2, name: 'Long Night', effect: 'Once this night, with an empty deck: shuffle the discard pile and put 3 random cards from it back as the deck.', implemented: true },
+    { number: 2, name: 'Long Night', effect: 'Once this night, as soon as your deck is empty: shuffle the discard pile and put 3 random cards from it back as the deck. If you were drawing, go on drawing.', implemented: true },
     { number: 3, name: 'Mana Search', effect: 'Once a turn, before using Source mana: re-roll up to 2 Source dice. Gold (depleted) dice must be chosen first.', implemented: true },
     { number: 4, name: 'Midnight Meditation', effect: 'Once this night, before a turn: shuffle up to 5 hand cards (Wounds allowed) into the deck and draw as many.', implemented: true },
     { number: 5, name: 'Preparation', effect: 'When taken: search the deck for any one card and take it; shuffle the deck.', implemented: true },

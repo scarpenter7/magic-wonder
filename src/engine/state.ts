@@ -139,6 +139,10 @@ export function terrainCost(state: GameState, p: Player, terrain: Terrain): numb
   return cost;
 }
 
+/** Move cost of entering a space for this player right now: its terrain's, but a city always costs 2 (rules 7). */
+export const enterCost = (state: GameState, p: Player, hex: Hex): number | null =>
+  state.rules >= 7 && hex.site === 'city' ? 2 : terrainCost(state, p, hex.terrain);
+
 export function currentPlayerId(state: GameState): number | null {
   if (state.phase === 'gameOver') return null;
   // Mind Read: the heroes asked for a card answer first, then its caster picks what to keep.
@@ -151,6 +155,18 @@ export function currentPlayerId(state: GameState): number | null {
 
 export function drawCards(player: Player, n: number): void {
   for (let k = 0; k < n && player.deck.length > 0; k++) player.hand.push(player.deck.pop()!);
+}
+
+/** Long Night (night tactic 2) can be used now: not used yet this night, the deck empty, and something to bring back. */
+export const longNightReady = (state: GameState, p: Player): boolean =>
+  state.time === 'night' && p.tactic === 2 && !p.tacticFlipped && p.deck.length === 0 && p.discard.length > 0;
+
+/** Draw for an effect. Where the deck runs out and Long Night can refill it, the rest is owed (rules 7). */
+export function drawFor(state: GameState, p: Player, n: number): void {
+  const held = p.hand.length;
+  drawCards(p, n);
+  const short = n - (p.hand.length - held);
+  if (state.rules >= 7 && short > 0 && longNightReady(state, p)) p.drawOwed = (p.drawOwed ?? 0) + short;
 }
 
 export function rollDie(die: Die, rng: Rng): void {

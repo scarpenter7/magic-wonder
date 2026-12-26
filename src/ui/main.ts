@@ -39,7 +39,7 @@ import { canon, type Entry, type GameInfo, type Net, type Seat } from '../net/pr
 import { Session, freshGame, resolve, type Hooks } from '../net/session';
 import {
   BASIC_DECK, CARDS, SPELLS, CHAOS_WHEEL, ENEMY, Game, HEROES, bondsFree, commandFree, LEVEL_FAME, RUIN, SKILL, SKILL_EFFECTS, TACTICS, UNIT, commandTokens, createGame, currentPlayerId, deckFor, isNight, enemyAbilities, upgrade,
-  AUTO_SKILLS, applyAction, damagePreview, moveCost, diceAllowed, exploreSlots, nextTileKind, legalActions, reputationModifier, levelStats, type EnemyGroup, enemyArmor, enemyAttack, enemyResists, unitResists, unitBonus, neighbors, scoreGame, slotHexes, slotInWedge, terrainCost,
+  AUTO_SKILLS, applyAction, damagePreview, moveCost, diceAllowed, exploreSlots, nextTileKind, legalActions, reputationModifier, levelStats, type EnemyGroup, enemyArmor, enemyAttack, enemyResists, unitResists, unitBonus, neighbors, scoreGame, slotHexes, slotInWedge, enterCost,
   type Action, type Combat, type CombatEnemy, type GameState, type Hex, type Op, type TurnEntry, type Payment, type Player, type PlayerSetup,
 } from '../engine';
 
@@ -639,7 +639,7 @@ const deckMark = (...names: string[]): string => names.map((n) => extraOf(`back-
 function hexTip(s: GameState, h: Hex): string {
   const land = TERRAIN_INFO[h.terrain];
   const pid = currentPlayerId(s);
-  const cost = pid === null ? null : terrainCost(s, s.players[pid], h.terrain);
+  const cost = pid === null ? null : enterCost(s, s.players[pid], h);
   let title = land.name;
   let out = '';
   if (h.site) {
@@ -671,7 +671,7 @@ function hexPanel(s: GameState, legal: Action[]): string {
   const k = `${h.q},${h.r}`;
   const land = TERRAIN_INFO[h.terrain];
   const pid = currentPlayerId(s);
-  const cost = pid === null ? null : terrainCost(s, s.players[pid], h.terrain);
+  const cost = pid === null ? null : enterCost(s, s.players[pid], h);
   const pic = (inner: string): string => `<svg class="art" width="40" height="40" viewBox="-38 -38 76 76">${inner}</svg>`;
   // Under a row, its rules in full. Each highlighted word there can be pointed at for its own meaning.
   const row = (picture: string, name: string, detail: string, about: string, text = '', look = '', under = ''): string =>
@@ -1979,7 +1979,7 @@ function playerBox(s: GameState, p: Player, current: boolean, own = false, place
     ce.howl === p.id ? note("Wolf's Howl", `Until ${p.name}'s next turn, the others' Units attack and block for 1 less.`) : '',
     ...(p.endless ?? []).map((color) => note(`Endless ${color} and black mana`, `A Ring thrown away: ${color} and black mana without end this turn, and Fame +1 for each ${color} Spell cast.`)),
     p.learning ? note('Learning ready', `Once this turn, ${p.learning.cost} Influence buys an Advanced Action from the offer.`) : '',
-    p.ambush ? note('Ambush ready', `Your first Attack card this turn gets +${p.ambush.attack}, or your first Block card +${p.ambush.block}, whichever you play first. The bonus is of that card's own kind: a Siege Attack stays Siege, a Fire Block stays Fire. Cards played sideways, Units and Skills neither get it nor use it up.`) : '',
+    p.ambush ? note('Ambush ready', `Your first Attack card this turn gets +${p.ambush.attack}, or your first Block card +${p.ambush.block}, whichever you play first. The bonus is of that card's own kind: a Siege Attack stays Siege, a Fire Block stays Fire. ${s.rules >= 7 ? 'A card played sideways as Attack or Block counts; Units and Skills neither get it nor use it up.' : 'Cards played sideways, Units and Skills neither get it nor use it up.'}`) : '',
     p.agility ? note('Agility', p.agility.ranged ? 'In a fight this turn, Move played becomes Attack one for one in the Attack phase, or Ranged Attack two for one in the Ranged & Siege phase.' : 'In a fight this turn, Move played becomes Attack one for one (kept until the Attack phase).') : '',
     p.diplomacy ? note('Diplomacy', 'In a fight this turn, Influence can be used as Block.') : '',
     p.crystalsReturn ? note('Crystal Mastery', 'Crystals spent this turn come back at its end.') : '',
@@ -2919,6 +2919,7 @@ function draw(): void {
     : mine && !human ? esc(online!.status())
     : !human ? (control(pid) === 'ai' || !online ? `${esc(p.name)} is thinking…` : online.info.seats[pid].kind === 'remote' && online.info.seats[pid].who === null ? `${esc(p.name)}'s seat is open — waiting for a player` : `Waiting for ${esc(p.name)}`)
     : s.mindRead ? (s.mindRead.queue.length ? `${esc(s.players[s.mindRead.by].name)} cast ${s.mindRead.steal ? 'Mind Steal' : 'Mind Read'}: give up a ${s.mindRead.color} card` : 'Mind Steal: keep one of the cards given up?')
+    : s.endOfTurn?.owed ? `Your deck ran out with ${s.endOfTurn.owed} more to draw: use Long Night and go on drawing, or end the turn`
     : s.endOfTurn ? (s.endOfTurn.confirm || !p.pending.length ? (plain.some((a) => a.type === 'tidy') ? 'End of turn: before you draw, discard any cards you do not want, or end the turn to keep them' : 'End of turn: all chosen. Undo to change your mind, or end the turn') : `End of turn: choose your ${p.pending[0].kind === 'levelUp' ? 'level-up' : p.pending[0].kind}`)
     : s.phase === 'tactics' ? 'Choose a tactic'
     : p.pendingCrystals > 0 && legal.some((a) => a.type === 'chooseCrystal') ? (p.crystalRolls?.rolls.includes('gold') ? 'Gold rolled: choose the colour of your crystal' : 'Choose the colour of your crystal')

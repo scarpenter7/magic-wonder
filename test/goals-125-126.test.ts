@@ -100,7 +100,7 @@ describe('G125 and G126', () => {
     const rows = (color: string) => { box.innerHTML = cityGuards(color); return [...box.querySelectorAll('.cityguards .cgrow:not(.cgall)')].map((r) => [r.querySelectorAll('.cgico svg').length, r.querySelector('b')!.textContent, r.querySelector('.cgwho')!.textContent]); };
     expect(rows('white')).toEqual([[1, '+1 Armor', 'every defender']]);
     expect(rows('blue')).toEqual([[2, '+2 Attack', 'defenders that attack with Fire or Ice'], [1, '+1 Attack', 'defenders that attack with Cold Fire']]);
-    expect(rows('red')).toEqual([[1, 'Brutal', 'defenders with a physical attack: unblocked, it deals double damage']]);
+    expect(rows('red')).toEqual([[1, 'Brutal', 'defenders with a physical attack, and monsters they summon that have one: unblocked, it deals double damage']]);
     expect(rows('green')).toEqual([[1, 'Poison', 'defenders with a physical attack: each Wound it gives brings a second']]);
     expect(box.querySelector('.cghead')!.textContent).toBe("Its defenders' bonus");
     expect(box.querySelector('.cgall')!.textContent).toContain('Fortified');

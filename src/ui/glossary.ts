@@ -35,7 +35,7 @@ export const SITE_INFO: Record<Site, { name: string; text: string }> = {
   dungeon: { name: 'Dungeon', text: 'Enter as your action to fight one brown monster, drawn at random, in the dark: night rules apply and Units cannot come. The reward is a Spell or an Artifact. It can be entered again and again.' },
   tomb: { name: 'Tomb', text: 'Enter as your action to fight a Draconum, drawn at random, in the dark: night rules apply and Units cannot come. The reward is a Spell and an Artifact.' },
   ruins: { name: 'Ancient ruins', text: 'Holds a yellow token, face down at night. It shows either an altar, where 3 mana of one colour buys 7 Fame, or enemies guarding a reward.' },
-  city: { name: 'City', text: 'A fortress with a large garrison, all Fortified and strengthened by the city itself. Assaulting it costs 1 Reputation. Conquering cities is how the game is won. Afterwards its leader recruits and buys there with bonus Influence.' },
+  city: { name: 'City', text: 'A fortress with a large garrison, all Fortified and strengthened by the city itself. Entering its space always costs 2 Move. Assaulting it costs 1 Reputation. Conquering cities is how the game is won. Afterwards its leader recruits and buys there with bonus Influence.' },
 };
 
 // ---------------------------------------------------------------- enemy tokens

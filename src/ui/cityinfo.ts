@@ -14,7 +14,7 @@ export const CITY_GUARDS: Record<string, { icons: string[]; gain: string; who: s
     { icons: ['fire', 'ice'], gain: '+2 Attack', who: 'defenders that attack with Fire or Ice' },
     { icons: ['coldFire'], gain: '+1 Attack', who: 'defenders that attack with Cold Fire' },
   ],
-  red: [{ icons: ['brutal'], gain: 'Brutal', who: 'defenders with a physical attack: unblocked, it deals double damage' }],
+  red: [{ icons: ['brutal'], gain: 'Brutal', who: 'defenders with a physical attack, and monsters they summon that have one: unblocked, it deals double damage' }],
   green: [{ icons: ['poison'], gain: 'Poison', who: 'defenders with a physical attack: each Wound it gives brings a second' }],
 };
 

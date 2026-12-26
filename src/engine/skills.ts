@@ -53,7 +53,7 @@ export const SKILLS: SkillDef[] = [
   S('Norowas', 'Leadership', 'turn', 'Add +3 to the Block, +2 to the Attack or +1 to the Ranged (not Siege) Attack of a Unit as you activate it, whatever its element.'),
   S('Norowas', 'Bonds of Loyalty', 'passive', 'When gained, two Regular Units join the offer. Acts as an extra Command token: a Unit recruited under it costs 5 less Influence, can be used where Units normally cannot, and cannot be disbanded.'),
   motivation('Norowas', 'white'),
-  S('Norowas', 'Prayer of Weather', 'round', 'Pay 2 less Move for all terrain until your next turn (minimum 1), while every other player pays 1 more (maximum 5).', true),
+  S('Norowas', 'Prayer of Weather', 'round', 'Pay 2 less Move for all terrain until your next turn (minimum 1), while every other player pays 1 more (maximum 5). Entering a city still costs 2.', true),
 
   S('Goldyx', 'Freezing Power', 'turn', 'Siege Attack 1 or Ice Siege Attack 1.'),
   S('Goldyx', 'Potion Making', 'round', 'Outside combat: Heal 2.'),

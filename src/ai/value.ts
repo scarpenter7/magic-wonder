@@ -1,5 +1,5 @@
 import {
-  CARDS, ENEMY, LEVEL_FAME, RUIN, UNIT, WOUND, exploreSlots, key, levelFor, neighbors, slotHexes, terrainCost,
+  CARDS, ENEMY, LEVEL_FAME, RUIN, UNIT, WOUND, exploreSlots, key, levelFor, neighbors, slotHexes, enterCost, terrainCost,
   type Action, type EnemyDef, type EnemyGroup, type GameState, type Hex, type Player,
 } from '../engine';
 
@@ -333,7 +333,7 @@ export function distancesTo(state: GameState, p: Player, goals: [number, number]
   const dist = new Map<string, number>();
   const cost = (hex: Hex): number | null => {
     if (hex.enemy) return null;
-    return terrainCost(state, BARE(p), hex.terrain);
+    return enterCost(state, BARE(p), hex);
   };
   const open: [number, string][] = [];
   for (const [q, r] of goals) {

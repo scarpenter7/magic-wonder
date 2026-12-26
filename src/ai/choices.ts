@@ -52,6 +52,9 @@ export function tacticChoice(state: GameState, p: Player, legal: Action[]): Acti
 
 /** End-of-turn picks: the best card or Unit on offer; at a level-up, the best pair of Skill and card. */
 export function claim(state: GameState, p: Player, legal: Action[], ctx: Ctx): Action {
+  // The deck ran out in the draw: Long Night's three cards are always worth having.
+  const refill = legal.find((a) => a.type === 'longNight');
+  if (refill) return refill;
   const finish = legal.find((a) => a.type === 'finishTurn');
   if (finish) return finish;
   const head = p.pending[0];
@@ -105,7 +108,7 @@ export function opening(state: GameState, p: Player, legal: Action[]): Action | 
     const stash = sparing.find((a) => a.choice === 'stash');
     return stash && p.tacticStore.length < 2 && p.deck.length > 2 ? stash : sparing.find((a) => a.choice === 'take')!;
   }
-  if (legal.some((a) => a.type === 'slowRecovery')) return legal.find((a) => a.type === 'announceEndOfRound') ?? legal.find((a) => a.type === 'slowRecovery')!;
+  if (p.actionsTaken === 0 && legal.some((a) => a.type === 'slowRecovery')) return legal.find((a) => a.type === 'announceEndOfRound') ?? legal.find((a) => a.type === 'slowRecovery')!;
   const longNight = legal.find((a) => a.type === 'longNight');
   if (longNight) return longNight;
   if (state.combat || p.actionDone || p.rested || p.interacted) return null;

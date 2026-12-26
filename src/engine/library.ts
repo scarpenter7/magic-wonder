@@ -76,12 +76,12 @@ export const ADVANCED_ACTIONS: ActionCardDef[] = [
   A('Decompose', 'red', 'Throw away an Action card from hand; gain two crystals of its colour.', 'Throw away an Action card from hand; gain one crystal of each other basic colour.'),
   A('Maximal Effect', 'red', 'Play with another Action card: use its basic effect three times, then throw that card away.', 'Play with another Action card: use its strong effect twice for free, then throw that card away.'),
   A('Ice Bolt', 'blue', 'Gain a blue crystal.', 'Ranged Ice Attack 3.'),
-  A('Ice Shield', 'blue', 'Ice Block 3.', 'Ice Block 3; one enemy blocked this way gets Armor -3 (minimum 1).'),
+  A('Ice Shield', 'blue', 'Ice Block 3.', 'Ice Block 3; the enemy you block with it gets Armor -3 (minimum 1), even if the Block is too low to stop its attack.'),
   A('Frost Bridge', 'blue', 'Move 2. Swamps cost 1 this turn.', 'Move 4. Lakes can be crossed, and lakes and swamps cost 1 this turn.'),
   A('Pure Magic', 'blue', 'Pay a mana: green Move 4, white Influence 4, blue Block 4, red Attack 4.', 'The same with 7.'),
   A('Steady Tempo', 'blue', 'Move 2. At end of turn it may go to the bottom of a non-empty deck instead of the discard pile.', 'Move 4. At end of turn it may go on top of the deck.'),
   A('Crystal Mastery', 'blue', 'Gain a crystal of a colour you already own.', 'Crystals spent this turn return to the Inventory at end of turn.'),
-  A('Magic Talent', 'blue', 'Discard a card: play one Spell of its colour in the offer this turn as if in hand; it stays in the offer.', 'Pay a mana: gain a Spell of that colour from the offer to the discard pile.'),
+  A('Magic Talent', 'blue', 'Discard a card: play one Spell of its colour in the offer this turn as if in hand; it stays in the offer. (If it is Time Bending, Magic Talent is set aside for the Round.)', 'Pay a mana: gain a Spell of that colour from the offer to the discard pile.'),
   A('Swift Bolt', 'white', 'Gain a white crystal.', 'Ranged Attack 4.'),
   A('Agility', 'white', 'Move 2. In combat this turn, leftover Move can be spent as Attack, one for one.', 'Move 4. As basic, and 2 Move can also buy 1 Ranged Attack.'),
   A('Song of Wind', 'white', 'Move 2. Plains, deserts and wastelands cost 1 less (minimum 0).', 'Move 2. Those terrains cost 2 less; pay blue mana to cross lakes for 0.'),
@@ -94,7 +94,7 @@ export const ADVANCED_ACTIONS: ActionCardDef[] = [
   A('Path Finding', 'green', 'Move 2. All terrain costs 1 less (minimum 2).', 'Move 4. All terrain costs 2.'),
   A('Regeneration', 'green', 'Heal 1. Ready a level I or II Unit.', 'Heal 2. Ready a level I, II or III Unit.'),
   A('In Need', 'green', 'Influence 3, +1 per Wound in hand or on your Units.', 'Influence 5, +2 per Wound in hand or on your Units.'),
-  A('Ambush', 'green', 'Move 2. +1 to your first Attack card of any kind or +2 to your first Block card of any kind this turn, whichever you play first. The bonus is of that card\'s own kind (Ranged, Siege, Fire, Ice or Cold Fire). Cards played sideways, Units and Skills do not count.', 'Move 4. +2 or +4 likewise.'),
+  A('Ambush', 'green', 'Move 2. +1 to your first Attack card of any kind or +2 to your first Block card of any kind this turn, whichever you play first. The bonus is of that card\'s own kind (Ranged, Siege, Fire, Ice or Cold Fire). A card played sideways as Attack or Block counts; Units and Skills do not.', 'Move 4. +2 or +4 likewise.'),
   A('Training', 'green', 'Throw away an Action card from hand; take an Advanced Action of its colour from the offer to the discard pile.', 'The same, to hand.'),
 ];
 
