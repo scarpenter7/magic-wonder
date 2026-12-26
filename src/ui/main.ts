@@ -1157,12 +1157,16 @@ function applyView(smooth = false): void {
   const frame = (t: number) => {
     const el = document.getElementById('map');
     if (run !== camRun || !el) return;
-    const k = Math.min(1, (t - began) / 340);
+    // A frame can carry a time from before the glide began (a page that was not being drawn): counted as its start, or
+    // the window would fly off the map.
+    const k = Math.max(0, Math.min(1, (t - began) / 340));
     const e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
     show(el, from.map((v, i) => v + (target[i] - v) * e));
     if (k < 1) requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
+  // Where frames come late or not at all, the glide still ends where it was going.
+  setTimeout(() => { const el = document.getElementById('map'); if (run === camRun && el && shownBox !== target) { camRun++; show(el, target); } }, 420);
 }
 
 function zoom(factor: number, at?: { x: number; y: number }): void {
