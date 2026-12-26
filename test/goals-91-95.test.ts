@@ -115,6 +115,8 @@ describe('G93: Skills say when they can help right now', () => {
     await import('../src/ui/main');
     document.getElementById('ready')?.click();
     // On the combat screen the Skills that can help stand above the first enemy (Sam, 2026-12-08).
+    // (The lesson's fight has two enemies: with one of them passed over, the other's button is the one that ends the phase.)
+    document.querySelector<HTMLElement>('[data-skip]')!.click();
     const chip = document.querySelector<HTMLElement>('.combatscreen .cstopleft .skillready')!;
     expect(chip.textContent).toMatch(/Hot Swordsmanship: Attack 2 or Fire Attack 2.*Use now/);
     expect(document.querySelector('.handtabs [data-handtab="skills"] .usedot.ready')).not.toBeNull();

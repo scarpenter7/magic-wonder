@@ -22,6 +22,7 @@ import { cardHelp, helpsPhase } from './phasehelp';
 import { TITLES, cellHelp, columnHelp, scoreLines, type ScoreKey } from './scorehelp';
 import { noRoom, noRoomHelp, noRoomNote } from './noroom';
 import { barShares, enemyBar, settleBars, type EnemyBar } from './combatbars';
+import { fightEnded, fightLines, fightView } from './fightreport';
 import { APP_ICON } from './appicon';
 import { readyKey, readySkills, type ReadySkill } from './readyskills';
 import { applyTextScale, setTextScale, textMenu, textScale } from './textsize';
@@ -138,7 +139,8 @@ interface TurnStep { action: Action; state: GameState; text: string; cardId?: st
 interface TurnRecord { pid: number; round: number; start: GameState; steps: TurnStep[]; ended: boolean }
 let recording: TurnRecord | null = null;
 let lastTurn: Record<number, TurnRecord> = {};
-let replay: { rec: TurnRecord; k: number; paused: boolean; speed: number; saved: typeof view } | null = null;
+/** `read`: the step whose fight summary has been read, so that it does not stand in the way again. */
+let replay: { rec: TurnRecord; k: number; paused: boolean; speed: number; saved: typeof view; read?: number } | null = null;
 let replayTimer: ReturnType<typeof setTimeout> | null = null;
 /** The latest action by someone other than the person at the screen, shown under the map. */
 let caption: { pid: number; text: string } | null = null;
@@ -202,6 +204,63 @@ let nick = kept('mw-nick');
 const account: Account | null = (globalThis as { mwOnline?: Account }).mwOnline ?? null;
 /** Who else can come into an online game from here, in a few words. */
 const others = (): string => (account ? 'Anyone else with an invite code' : 'Anyone else who can open this page');
+
+// ---------------------------------------------------------------- the summary that closes a fight (Sam, 2026-12-26)
+
+/**
+ * When a fight ends, a pop-up says what each monster beaten brought and the Wounds each dealt, until it is confirmed.
+ * Only the screen of the hero who fought shows it; the others find the same in the log and in that turn's replay. The
+ * game itself holds the figures until the turn ends (`fought`), so a reload brings the pop-up back; which one has been
+ * read is kept in the browser.
+ */
+const READ = 'mw-fight-read';
+let fightRead = ((): string => { try { return localStorage.getItem(READ) ?? ''; } catch { return ''; } })();
+/** The pop-up waits here while the end of the fight is still moving on screen. */
+let fightHold: ReturnType<typeof setTimeout> | null = null;
+const fightMark = (s: GameState): string => `${online ? online.info.id : tutorial ? 'tutorial' : slot?.id ?? ''}|${s.round}|${s.turnIndex}|${s.fought!.playerId}`;
+function readFight(mark: string): void {
+  fightRead = mark;
+  try { if (mark) localStorage.setItem(READ, mark); else localStorage.removeItem(READ); } catch { /* it is asked again after a reload */ }
+}
+/** Whether a fight of this screen's own hero has ended and its summary has not been confirmed yet. */
+const fightDue = (): boolean => !!game?.state.fought && control(game.state.fought.playerId) === 'local' && fightRead !== fightMark(game.state);
+/** Let the end of the fight play out for this long, then open its summary. */
+function fightAfter(ms: number): void {
+  if (fightHold) clearTimeout(fightHold);
+  fightHold = setTimeout(() => { fightHold = null; if (game && !replay && fightDue()) { hideTips(); render(); } }, ms);
+}
+function noHold(): void { if (fightHold) clearTimeout(fightHold); fightHold = null; }
+/** In a replay: the fight that ended with the step shown, until its summary is read. */
+function replayFight() {
+  if (!replay || replay.k === 0 || replay.read === replay.k) return null;
+  const { rec, k } = replay;
+  return fightEnded(k === 1 ? rec.start : rec.steps[k - 2].state, rec.steps[k - 1].state);
+}
+/** The log's lines for a fight, as they stand in it. */
+const fightLog = (s: GameState): string[] => (s.fought ? fightLines(s.fought).map((l) => `${s.players[s.fought!.playerId].name}: ${l}`) : []);
+/** The log after a step: a fight that ended says what it brought; one taken back takes its lines with it. */
+function logFight(before: GameState, after: GameState, undone = false): void {
+  const was = fightLog(before);
+  const now = fightLog(after);
+  if (was.join('\n') === now.join('\n')) return;
+  // (A turn that ends lets go of its fight, and the log keeps what was said.)
+  if (undone) for (const l of was) { const at = log.lastIndexOf(l); if (at >= 0) log.splice(at, 1); }
+  log.push(...now);
+}
+/** The summary has been read: on with the game, the lesson or the replay. */
+function confirmFight(): void {
+  hideTips();
+  if (replay) {
+    replay.read = replay.k;
+    render(null);
+    if (!replay.paused && replay.k < replay.rec.steps.length) replayTimer = setTimeout(replayStep, 300);
+    return;
+  }
+  if (!game?.state.fought) return;
+  readFight(fightMark(game.state));
+  if (tutorial && TUTORIAL[tutorial.i].confirm) tutorial.i++;
+  render();
+}
 
 // ---------------------------------------------------------------- carrying a game across a reload
 
@@ -2239,6 +2298,8 @@ function rowChoice(s: GameState, c: Combat, i: number, b: EnemyBar | null, legal
     const ranged = c.phase === 'ranged';
     const a = legal.find((x) => x.type === 'attack' && x.targets.length === 1 && x.targets[0] === i);
     if (a) return { go: true, html: btn('rowgo defeat', `data-act="${legal.indexOf(a)}" data-rowact`, buttonIcon('swords'), `Defeat ${name}`, fixedOf(a)) };
+    // The lesson does one thing at a time: no enemy is passed over there, and a phase is ended above the enemies.
+    if (tutorial) return none;
     if (skippedIn(s).has(i)) return { go: false, html: btn('passed', `data-skip="${i}" title="Take it back: deal with it in this phase after all"`, '', `✓ ${ranged ? 'Skipped in this phase' : 'Left alive'} <i class="undoit">✕</i>`) };
     const end = legal.find((x) => x.type === 'endPhase');
     if (!unsettledIn(s).some((j) => j !== i)) {
@@ -2260,7 +2321,9 @@ function rowChoice(s: GameState, c: Combat, i: number, b: EnemyBar | null, legal
   if (d.asking) return { go: false, html: takeChooser(s, c, i, d.name) + warn(d.warn.lines) };
   if (d.isTaken) return { go: false, html: btn('taken', `data-accept="${i}" title="Take it back, until the last enemy is settled"`, buttonIcon('wound'), `✓ ${esc(d.label)} <i class="undoit">✕</i>`) };
   if (d.block) return { go: true, html: btn('rowgo defend', `data-act="${legal.indexOf(d.block)}" data-defend="${i}"`, '', `Defend${CHECK}`, fixedOf(d.block)) };
-  // In the tutorial's lesson the attack is blocked: the bar waits for the Block.
+  // In the tutorial's lesson one attack is blocked, and the bar waits for the Block; the other is then taken.
+  const strike = tutorial ? legal.find((a) => a.type === 'endPhase') : undefined;
+  if (strike) return { go: false, html: btn('take', `data-act="${legal.indexOf(strike)}"`, buttonIcon('wound'), esc(takeLabel(d.damage, d.wounds, enemyAbilities(e), false, d.ko).replace(/ in hand/, ' into your hand'))) + warn(d.warn.lines) };
   if (tutorial) return { go: false, html: b ? `<small class="cewait">${b.need - b.have} more Block to defend</small>` : '' };
   const units = resistUnits(s, c, i);
   const ask = `Take ${d.damage} damage and lose your hand? Click again`;
@@ -2623,6 +2686,9 @@ function draw(): void {
   const s = replay ? (replay.k === 0 ? replay.rec.start : replay.rec.steps[replay.k - 1].state) : game.state;
   setIconState(s);
   if (!replay && s.phase === 'gameOver') return renderGameOver(s);
+  // A new fight: the last one's summary is over and done with, and this one's will be asked for afresh.
+  if (!replay && s.combat && fightRead) readFight('');
+  const fight = replay ? replayFight() : !fightHold && fightDue() ? s.fought! : null;
   const pid = replay ? replay.rec.pid : currentPlayerId(s)!;
   const p = s.players[pid];
   // Mine: a hero played at this screen. Human: mine, and free to act right now.
@@ -2795,7 +2861,7 @@ function draw(): void {
     .filter((a) => !(blockRows && (a.type === 'block' || (a.type === 'endPhase' && unsettled > 0))))
     // Defeating one enemy is its bar on the combat screen (Sam, 2026-12-07); what stays here is striking several
     // together. (Where that is a set to tick, more than three ways, the set stays whole.)
-    .filter((a) => !(onBars && ((a.type === 'attack' && a.targets.length === 1) || a.type === 'block' || a.type === 'assignDamage' || (a.type === 'endPhase' && unsettledNow.length > 0))));
+    .filter((a) => !(onBars && ((a.type === 'attack' && a.targets.length === 1) || a.type === 'block' || a.type === 'assignDamage' || (a.type === 'endPhase' && unsettledNow.length > 0 && !tutorial))));
   const tabLink = (kind: 'units' | 'skills') => `<button class="tablink" data-handtab="${kind}">${buttonIcon(kind === 'units' ? 'unit' : 'special')}${kind === 'units' ? 'Units' : 'Skills'}</button>`;
   const tabKinds = [tabUses.some((a) => a.type === 'useUnit') ? tabLink('units') : '', tabUses.some((a) => a.type === 'useSkill') ? tabLink('skills') : ''].filter(Boolean);
   // G135: what the glow in the hand means, said once in the fight's panel.
@@ -2918,7 +2984,7 @@ function draw(): void {
     tray = `<div class="res">${counters}${source}${shown ? pileBar(shown) : ''}</div>${tabs}${body}`;
   }
   const said = caption && (replay || !human) ? `<div class="caption">${heroPortrait(s.players[caption.pid].hero, heroColor(s.players[caption.pid].hero, caption.pid), 24)}<b>${esc(s.players[caption.pid].name)}</b> ${esc(caption.text)}</div>` : '';
-  const steps = replay ? replay.rec.steps.slice(0, replay.k).map((x) => x.text).reverse() : log.slice(-40).reverse();
+  const steps = replay ? replay.rec.steps.slice(0, replay.k).flatMap((x, i, all) => { const over = fightEnded(i ? all[i - 1].state : replay!.rec.start, x.state); return [x.text, ...(over ? fightLines(over) : [])]; }).reverse() : log.slice(-40).reverse();
 
   // The turn panel. During a fight it stands in the combat screen, over the map (G101).
   // The Skills that can help now: in the turn panel, or above the first enemy on the combat screen.
@@ -2995,7 +3061,8 @@ function draw(): void {
     </div></div>${choosing && !popHidden ? `<div class="rewardpop${tutorial ? ' withcoach' : ''}" data-key="reward-pop" role="dialog" aria-modal="true" aria-label="Choose ${esc(choiceName)}">
       <div class="rewardpanel"><div class="rewardhead"><h2>${esc(cap(prompt.replace(/^End of turn: /, '')))}</h2><button data-rewardhide title="Put it away to look at the map or your hand (Esc). It comes back from the button in the bottom right corner.">Hide ▾</button></div>
       ${rewardView(s, p, plain, legal)}
-      <div class="rewardfoot">${game.canUndo() ? '<button data-rewardundo>Undo</button>' : ''}<small class="dim">Point at a card to see it whole. ${LOCK} marks a choice that cannot be undone.</small></div></div></div>` : ''}`;
+      <div class="rewardfoot">${game.canUndo() ? '<button data-rewardundo>Undo</button>' : ''}<small class="dim">Point at a card to see it whole. ${LOCK} marks a choice that cannot be undone.</small></div></div></div>` : ''}${fight ? `<div class="rewardpop fightpop${step ? ' withcoach' : ''}" data-key="fight-pop" role="dialog" aria-modal="true" aria-label="What the fight brought">
+      <div class="rewardpanel">${fightView(fight, s.players[fight.playerId], { picture: enemyPicture, mark: (site) => `<span class="frmark">${siteMark(site, 58)}</span>`, confirm: replay ? (replay.k < replay.rec.steps.length ? 'Go on with the replay' : 'Close') : 'Confirm', whose: replay || humans > 1 ? `<span class="chip big">${heroPortrait(p.hero, heroColor(p.hero, p.id), 22)} ${esc(s.players[fight.playerId].name)}</span>` : '' })}</div></div>` : ''}`;
   // One way back to a choice put away (G103): the button in the turn panel. No second, floating one.
 
   // The sizes the borders were dragged to (resize.ts), kept within their limits for this window.
@@ -3100,7 +3167,9 @@ function draw(): void {
   app().querySelectorAll<HTMLElement>('[data-rewardhide]').forEach((el) => (el.onclick = () => { rewardHidden = choiceKey; render(null); }));
   app().querySelectorAll<HTMLElement>('[data-rewardshow]').forEach((el) => (el.onclick = () => { rewardHidden = null; render(null); }));
   app().querySelectorAll<HTMLElement>('[data-rewardundo]').forEach((el) => (el.onclick = () => document.getElementById('undo')?.click()));
-  document.body.classList.toggle('rewardopen', choosing && !popHidden);
+  const fightOk = app().querySelector<HTMLElement>('[data-fightok]');
+  if (fightOk) { fightOk.onclick = confirmFight; fightOk.focus?.({ preventScroll: true }); }
+  document.body.classList.toggle('rewardopen', (choosing && !popHidden) || !!fight);
   document.body.classList.toggle('still', !animationsOn());
   app().querySelectorAll<HTMLElement>('[data-prepview]').forEach((el) => (el.onclick = () => { preparing = true; render(null); }));
   app().querySelectorAll<HTMLElement>('[data-prep-close]').forEach((el) => (el.onclick = () => { preparing = false; render(null); }));
@@ -3340,6 +3409,8 @@ function draw(): void {
     online?.local({ type: 'undo' });
     // The step that was taken back is no longer part of the turn; it is played backwards.
     retrace(game!, taken);
+    logFight(before, game!.state, true);
+    noHold();
     const undone = taken.action;
     selectedCard = null;
     render();
@@ -3382,6 +3453,8 @@ function perform(a: Action, heard = false): number {
   const before = game.state;
   const pid = currentPlayerId(before)!;
   if (online && !heard && (control(pid) === 'remote' || !online.mayAct())) return 0;
+  // A fight's summary is read before anything else is done.
+  if (!heard && fightDue()) { noHold(); render(); return 0; }
   const text = describeFor(a, before);
   const cardId = 'handIndex' in a ? before.players[pid].hand[a.handIndex] : undefined;
   const fromHand = handOf === pid;
@@ -3404,8 +3477,12 @@ function perform(a: Action, heard = false): number {
   if (rolled && rolled.seq !== before.players[pid].crystalRolls?.seq) {
     const said = rollWords(rolled.rolls);
     log.push(`${after.players[pid].name}: crystal rolls: ${said}`);
-    announce(`Crystal rolls: ${said}`, 5200);
+    if (!fightDue()) announce(`Crystal rolls: ${said}`, 5200);
   }
+  logFight(before, after);
+  // Its pop-up opens once the last blow has been seen to land.
+  const over = !!fightEnded(before, after) && fightDue();
+  if (over && canAnimate()) fightAfter(8000);
   // Mana Search says what each re-rolled die became, so a die that lands on its old colour is not taken for untouched.
   const searched = searchWords(a, before, after);
   if (searched) {
@@ -3429,6 +3506,7 @@ function perform(a: Action, heard = false): number {
   selectedCard = null;
   render(null);
   const ms = play(snap, { prev: before, next: game.state, action: a, actor: pid, cardId, fromHand, colors: heroColors(game!.state.players), ownTurn: (b: number) => control(b) === 'local' && !tutorial, fast: control(pid) === 'ai' });
+  if (over && fightHold) fightAfter(ms);
   // The next hero waits for the motion to finish; planning a turn would otherwise freeze it half way.
   scheduleAi(Math.max(350, ms));
   return ms;
@@ -3464,8 +3542,8 @@ function coach(): string {
   const step = TUTORIAL[i];
   const last = i === TUTORIAL.length - 1;
   // Over the combat screen during the lesson's fight (G101), in the corner its single enemy leaves free.
-  return `<div class="coach${game?.state.combat ? ' bl' : ''}"><span class="n">Tutorial · ${i + 1} of ${TUTORIAL.length}</span><h3>${esc(step.title)}</h3><p>${kw(step.text)}</p>
-    <div class="bar">${step.want ? '<span class="do">Do it to go on.</span>' : `<button class="primary" data-tut="next">${last ? 'Finish' : 'Next'}</button>`}${i > 0 && !step.want ? '<button data-tut="back">Back</button>' : ''}<button data-tut="exit">Leave the tutorial</button></div></div>`;
+  return `<div class="coach${game?.state.combat ? ' bl' : ''}"><span class="n">Tutorial · ${i + 1} of ${TUTORIAL.length}</span><h3>${esc(step.title)}</h3><p>${kw(step.text).replace('[[icon]]', `<span class="coachicon" aria-hidden="true">${iconSvg('fame', 17)}</span>`)}</p>
+    <div class="bar">${step.want || step.confirm ? '<span class="do">Do it to go on.</span>' : `<button class="primary" data-tut="next">${last ? 'Finish' : 'Next'}</button>`}${i > 0 && !step.want && !step.confirm ? '<button data-tut="back">Back</button>' : ''}<button data-tut="exit">Leave the tutorial</button></div></div>`;
 }
 
 /** Light up whatever the step is about, and wire the coach's buttons. */
@@ -3502,7 +3580,7 @@ function wireCoach(): void {
       return render();
     }
     // Back only steps over explanations; an action already taken stays taken.
-    if (what === 'back') { if (!TUTORIAL[tutorial!.i - 1].want) tutorial!.i--; }
+    if (what === 'back') { const back = TUTORIAL[tutorial!.i - 1]; if (!back.want && !back.confirm) tutorial!.i--; }
     else tutorial!.i++;
     selectedCard = null;
     render();
@@ -3551,6 +3629,8 @@ function replayStep(): void {
   caption = { pid: rec.pid, text: step.text };
   render(null);
   const ms = play(snap, { prev, next: step.state, action: step.action, actor: rec.pid, cardId: step.cardId, fromHand: false, colors: heroColors(game!.state.players), replay: true });
+  // A fight that ended here shows its summary, and the replay waits until it has been read.
+  if (replayFight()) return;
   if (!replay.paused && replay.k < rec.steps.length) replayTimer = setTimeout(replayStep, Math.max(800, ms + 200) / replay.speed);
 }
 
@@ -3569,14 +3649,15 @@ function replayControl(what: string): void {
     replay.paused = true;
     if (replay.k <= 1) return render(null);
     replay.k--;
+    replay.read = undefined;
     caption = { pid: replay.rec.pid, text: replay.rec.steps[replay.k - 1].text };
     return render(null);
   }
-  if (what === 'again') { replay.k = 0; replay.paused = false; caption = null; }
+  if (what === 'again') { replay.read = undefined; replay.k = 0; replay.paused = false; caption = null; }
   if (what === 'pause') replay.paused = !replay.paused;
   if (what === 'speed') replay.speed = replay.speed === 1 ? 2 : replay.speed === 2 ? 0.5 : 1;
   render(null);
-  if (!replay.paused) replayTimer = setTimeout(replayStep, what === 'again' ? 600 : 300);
+  if (!replay.paused && !replayFight()) replayTimer = setTimeout(replayStep, what === 'again' ? 600 : 300);
 }
 
 /** A site's small mark: the painted one, or the drawn landmark where the set has none. */
@@ -3861,6 +3942,7 @@ function show(g: Game): void {
   slot = null;
   if (aiTimer) clearTimeout(aiTimer);
   if (replayTimer) clearTimeout(replayTimer);
+  noHold();
   game = g;
   inspect = null;
   picks = null;
@@ -3931,7 +4013,9 @@ const hooks: Hooks = {
   },
   apply(entry: Entry): number {
     if (entry.type === 'undo') {
+      const was = game!.state;
       retrace(game!, game!.undo());
+      logFight(was, game!.state, true);
       selectedCard = null;
       if (!replay) render();
       return 0;
@@ -3945,6 +4029,7 @@ const hooks: Hooks = {
     game!.act(entry);
     const searched = searchWords(entry, before, game!.state);
     if (searched) log.push(`${before.players[pid].name}: Mana Search rolled ${searched}`);
+    logFight(before, game!.state);
     remember(before, entry, game!.state, pid, text, 'handIndex' in entry ? before.players[pid].hand[entry.handIndex] : undefined);
     return 0;
   },
@@ -4315,7 +4400,7 @@ function wireOnline(): void {
 if (typeof document !== 'undefined') {
   // Esc puts the reward pop-up away too; it comes back from its button.
   document.addEventListener('keydown', (e) => {
-    const pop = document.querySelector<HTMLElement>('.rewardpop [data-rewardhide]');
+    const pop = document.querySelector<HTMLElement>('.rewardpop [data-rewardhide], .fightpop [data-fightok]');
     if (e.key === 'Escape' && pop && !document.getElementById('encyclopedia')) { e.stopImmediatePropagation(); pop.click(); }
   }, true);
   // While a replay is open, the arrow keys step back and on (G57).

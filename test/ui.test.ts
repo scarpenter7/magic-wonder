@@ -460,8 +460,10 @@ describe('UI', () => {
       s = structuredClone(applyAction(s, action!).state);
       step.after?.(s);
     }
-    expect([s.players[0].fame, s.players[0].units.map((u) => u.id), s.hexes['2,-1'].enemy]).toEqual([3, ['peasants'], undefined]);
-    expect(s.players[0].reputation).toBe(1);
+    expect([s.players[0].fame, s.players[0].units.map((u) => u.id), s.hexes['2,-1'].enemy, s.hexes['1,-1'].enemy]).toEqual([5, ['peasants'], undefined, undefined]);
+    expect(s.players[0].reputation).toBe(2);
+    // One Wound was healed after the fight; the other is still there.
+    expect([...s.players[0].hand, ...s.players[0].deck, ...s.players[0].discard].filter((id) => id === 'wound').length).toBe(1);
     // The fight brought the second Level: a Skill, and an Advanced Action that is in hand for the next turn.
     const hero = s.players[0];
     expect([hero.level, hero.skills.length]).toEqual([2, 1]);
@@ -487,12 +489,22 @@ describe('UI', () => {
       const step = TUTORIAL[Number(coach()!.querySelector('.n')!.textContent!.match(/(\d+) of/)![1]) - 1];
       expect(step.title, title).toBe(title);
       for (const part of (step.spot ?? '').split(', ').filter(Boolean)) expect(document.querySelector(part)?.classList.contains('spot'), `${title}: ${part}`).toBe(true);
-      // Taking the damage is not part of the lesson: the fight is blocked.
-      for (const take of document.querySelectorAll<HTMLButtonElement>('[data-accept]')) expect(take.disabled, title).toBe(true);
+      // The lesson passes over no enemy, and takes the one blow it is about with the button it lights up.
+      expect(document.querySelectorAll('[data-accept], [data-skip]').length, title).toBe(0);
       // The words match the screen: the Source sits above the hand now, not in the top bar.
       expect(coach()!.textContent, title).not.toMatch(/top bar, has|see it large/);
       const choosing = document.querySelector('.lvlup');
-      if (choosing) {
+      const summary = document.querySelector('.fightpop');
+      expect(!!summary, title).toBe(!!step.confirm);
+      if (summary) {
+        // The fight's summary is confirmed on its own button; the coach offers no other way on.
+        expect(next, title).toBeNull();
+        expect(lit.length, title).toBe(2);
+        expect([...summary.querySelectorAll('[data-foe]')].map((r) => r.textContent!.replace(/\s+/g, ' ').trim())).toEqual([
+          'DiggersDefeated Rewards+2 Fame+1 Reputation Wounds taken2 Wounds in hand', 'ProwlersDefeated Rewards+2 Fame+1 Reputation Wounds takenNone']);
+        expect(document.querySelectorAll('.hand .card[data-cardid="wound"]').length).toBe(2);
+        summary.querySelector<HTMLElement>('[data-fightok]')!.click();
+      } else if (choosing) {
         // Levelling up is the one free choice of the lesson: any Skill, then any card.
         expect(next, title).toBeNull();
         expect(choosing.classList.contains('spot'), title).toBe(true);
@@ -661,7 +673,7 @@ describe('UI', () => {
       for (let i = 0; i < 80; i++) {
         const next = document.querySelector('[data-tut="next"]');
         if (next) { if (next.textContent === 'Finish') break; click(next); continue; }
-        const act = document.querySelector('[data-act]') ?? document.querySelector('.tabcards [data-tabuse].spot') ?? document.querySelector('.paypop button') ?? document.querySelector('polygon.hex[data-move]') ?? document.querySelector('.hand .card.spot .zone:not(.none)') ?? document.querySelector('.hand .card:not(.dead) .zone:not(.none)');
+        const act = document.querySelector('[data-fightok]') ?? document.querySelector('[data-act]') ?? document.querySelector('.tabcards [data-tabuse].spot') ?? document.querySelector('.paypop button') ?? document.querySelector('polygon.hex[data-move]') ?? document.querySelector('.hand .card.spot .zone:not(.none)') ?? document.querySelector('.hand .card:not(.dead) .zone:not(.none)');
         if (!act) break;
         const label = act.textContent ?? '';
         asked.length = 0;

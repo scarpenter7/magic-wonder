@@ -1298,3 +1298,33 @@ body:not(.still) .cbar.go { animation: cbgo 1.5s ease-in-out infinite; }
 
 /* Why Undo cannot be used now, beside the button (a step that revealed something stays; see undoWords). */
 .undowhy { display: block; flex-basis: 100%; margin: 4px 0 2px; font-size: 12px; line-height: 1.35; color: var(--warn, #e0b070); }
+/* The summary that closes a fight (Sam, 2026-12-26): a row for each monster, what beating it brought and the Wounds it
+   dealt, then the place's own row; the sum and the button stay in view under rows that scroll. */
+.fightpop .rewardpanel { width: min(820px, 100%); overflow: hidden; }
+.fightpop .rewardhead h2 { display: flex; align-items: center; gap: 9px; }
+.fightpop .frrows { flex: 0 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; container-type: inline-size; }
+.frrow { display: grid; grid-template-columns: minmax(180px, 1.1fr) minmax(0, 1fr) minmax(0, 1.2fr); gap: 14px; align-items: center; padding: 9px 12px; border: 1px solid #ffffff26; border-radius: 10px; background: #00000033; }
+.frrow.beaten { border-color: #c9a45a88; }
+.frwho { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.frwho > span:last-child { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; }
+.frwho b { font-size: 17px; line-height: 1.15; }
+.frwho .cepic { flex: none; display: block; width: 74px; height: auto; border-radius: 8px; box-shadow: 0 2px 8px #000a; }
+.frwho .cepic.drawn { aspect-ratio: 1; box-shadow: none; }
+.frmark { flex: none; display: grid; place-items: center; width: 74px; }
+.frstate { padding: 1px 8px; border-radius: 9px; font: 700 10.5px system-ui; letter-spacing: .04em; text-transform: uppercase; background: #7a2a1a; color: #ffe9e0; }
+.frrow.beaten .frstate { background: #2f6b2f; color: #eaffea; }
+.frcol { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.frcol.wide { grid-column: span 2; }
+.frlabel { font: 700 10.5px system-ui; letter-spacing: .05em; text-transform: uppercase; opacity: .7; }
+.frgain, .frharm { display: inline-flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 600; line-height: 1.25; }
+.frgain { color: #ffe3a0; } .frharm { color: #ffb8a6; }
+.frgain > svg, .frharm > svg { flex: none; }
+.frnotes { flex: none; display: flex; flex-direction: column; gap: 3px; font-size: 14px; line-height: 1.35; }
+.frfoot { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding-top: 8px; border-top: 1px solid #ffffff1f; }
+.frtotal { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.frconfirm { margin-left: auto; padding: 8px 26px; font-size: 16px; }
+@container (max-width: 560px) { .frrow { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 9px 12px; } .frrow .frwho { grid-column: 1 / -1; } .frwho .cepic, .frmark { width: 52px; } }
+.coach .coachicon svg { vertical-align: -3px; }
+/* In the tutorial the coach stands above the summary, wide and low, so neither covers the other. */
+.fightpop.withcoach { padding-top: 175px; align-items: flex-start; }
+body.rewardopen:has(.fightpop) .coach { width: min(780px, calc(100% - 20px)); }

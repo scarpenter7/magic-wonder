@@ -4,20 +4,24 @@ import { applyAction, createGame, legalActions, type Action, type GameState } fr
  * The guided playthrough. It is the real game on a small prepared position, taken one step at a time:
  * each step either explains something (read it and press Next) or asks for one particular action, and
  * while it does, that action is the only one the screen offers. Two short turns teach moving, mana,
- * dealing with locals, recruiting a Unit, and a whole combat; the end of the second brings a new Level, and
+ * dealing with locals, recruiting a Unit, and a whole combat: two monsters, one blocked and one whose blow is
+ * taken, with the Wounds it leaves and a card that heals one (Sam, 2026-12-26). The end of the second brings a new Level, and
  * the lesson closes on what the score is made of and what wins the game.
  */
 export interface TutorialStep {
   title: string;
+  /** What the coach says. `[[icon]]` stands for the Fame icon, as the set in use draws it. */
   text: string;
   /** What to light up: a CSS selector. */
   spot?: string;
   /** A button to light up, found by the words on it. */
   button?: string;
   /** The tab of the hand panel this step works in: it is opened as the step begins (G118). */
-  tab?: 'units' | 'skills';
+  tab?: 'hand' | 'units' | 'skills';
   /** The card in hand this step is about. */
   card?: string;
+  /** This step is passed by confirming the fight's summary on screen. */
+  confirm?: true;
   /** The one action this step asks for. A step without it is read and passed with Next. */
   want?: (a: Action, s: GameState) => boolean;
   /** Arrange the game after the step, to keep the lesson on its rails. */
@@ -27,6 +31,8 @@ export interface TutorialStep {
 const HERO = 'Goldyx';
 const VILLAGE = '1,0';
 const ORCS = '2,-1';
+/** Where the second band comes up, once the first turn is over: a hero walking to the village would have provoked it. */
+const DIGGERS = '1,-1';
 // Places on the prepared map that the last chapter points at.
 const KEEP = '2,-4';
 const MINE = '1,-2';
@@ -60,8 +66,8 @@ export const TUTORIAL: TutorialStep[] = [
     text: 'You are a Mage Knight, sent to explore this land and bend it to your will. In a full game you race rival heroes over several Rounds, and the highest score at the end wins. This lesson is two short turns, then what wins the game. Nothing can go wrong: while a step asks for something, that is the only thing the game will let you do.',
   },
   {
-    title: 'How you win', spot: '.player .phead',
-    text: 'Your score is mostly Fame, the star beside your portrait. You earn Fame by beating enemies. Fame also raises your Level, which makes you stronger, so that you can beat bigger enemies for more Fame. Everything else in the game serves that loop: moving gets you to a fight, mana and Units win it.',
+    title: 'How you win', spot: '.player [data-watch="p0-fame"]',
+    text: 'Your score is mostly Fame, counted beside the Fame icon [[icon]] next to your portrait. You earn Fame by beating enemies. Fame also raises your Level, which makes you stronger, so that you can beat bigger enemies for more Fame. Everything else in the game serves that loop: moving gets you to a fight, mana and Units win it.',
   },
   {
     title: 'The map', spot: '.mapwrap',
@@ -106,55 +112,73 @@ export const TUTORIAL: TutorialStep[] = [
   {
     title: 'Draw', button: 'End turn', want: (a) => a.type === 'finishTurn',
     text: 'Wounds can never be discarded this way: they stay in your hand until healed. Keep the rest of your cards and end the turn, to draw back up to 5.',
-    after: (s) => { s.players[0].hand = ['determination', 'rage', 'swiftness', 'stamina', 'tranquility']; },
+    after: (s) => {
+      s.players[0].hand = ['determination', 'rage', 'swiftness', 'stamina', 'tranquility'];
+      // Red mana for Rage's strong effect, which the fight needs: the other two dice show what cannot stand in for it.
+      s.source = (['green', 'red', 'white'] as const).map((color) => ({ color, takenBy: null, noReroll: false }));
+      // A second band has come up to the village: two monsters in one fight, one to block and one to take a blow from.
+      Object.assign(s.hexes[DIGGERS], { rampaging: 'orc', enemy: 'diggers' });
+    },
   },
   {
-    title: 'Marauders', spot: '.mapwrap [data-enemy="prowlers"]',
-    text: 'A band of orc Prowlers roams beside the village. Its token shows its attack on the left, 4, and its Armor on the right, 3. Rampaging enemies bar their space, and you can challenge them from the space next door. Beating them earns Fame and the thanks of the locals.',
+    title: 'Marauders', spot: '.mapwrap [data-enemy="prowlers"], .mapwrap [data-enemy="diggers"]',
+    text: 'Two bands of orcs now roam beside the village: Prowlers, and Diggers who came up while you were busy. A token shows its attack on the left and its Armor on the right: 4 and 3 for the Prowlers, 3 and 3 for the Diggers. Rampaging enemies bar their space, and you can challenge them from the space next door. Beating them earns Fame and the thanks of the locals.',
   },
   {
-    title: 'Challenge', button: 'Challenge Prowlers', want: (a) => a.type === 'challenge',
-    text: 'New turn, new hand. Challenge the Prowlers.',
+    title: 'Challenge', button: 'Challenge Diggers', want: (a) => a.type === 'challenge' && a.targets.length === 2,
+    text: 'New turn, new hand. You may challenge one band or both at once. Two are worth more, and strike twice. Challenge both.',
   },
   {
     title: 'Combat', spot: '.combatscreen .cerow',
-    text: 'A fight opens on the combat screen, over the map. It has four phases, listed across its top. First you may shoot with Ranged or Siege Attacks. Then the enemy strikes, and you Block it or take the damage as Wounds. Last, you strike back with Attack. Each enemy has a row: its picture, what it does, and a bar of what you have gathered against it, with a mark where it is enough.',
+    text: 'A fight opens on the combat screen, over the map. It has four phases, listed across its top. First you may shoot with Ranged or Siege Attacks. Then each enemy strikes, and you Block it or take the damage as Wounds. Last, you strike back with Attack. Each enemy has a row: its picture, what it does, and a bar of what you have gathered against it, with a mark where it is enough.',
   },
   {
     title: 'Ranged phase', button: 'End ranged phase', want: (a) => a.type === 'endPhase',
-    text: 'A Ranged Attack of 3 would finish the Prowlers before they could strike. This time we hold our cards to see the rest of a fight. Under the Prowlers\' bar, click End ranged phase.',
+    text: 'An enemy beaten with a Ranged Attack never gets to strike. This time we hold our cards to see the rest of a fight. Click End ranged phase, above the enemies.',
   },
   {
     title: 'Block', card: 'determination', want: plays('determination', 'strong'),
-    text: 'The Prowlers attack for 4. A block must cover the whole attack at once; a partial block does nothing. Determination\'s strong effect is Block 5 and costs blue mana. You hold a blue crystal: stored mana that stays with you between turns. Click the lower half of Determination for its strong effect, and pay with the blue crystal when it asks.',
+    text: 'Both bands now strike, and you can stop only one. The Prowlers hit harder, for 4. A block must cover the whole attack at once; a partial block does nothing. Determination\'s strong effect is Block 5 and costs blue mana. You hold a blue crystal: stored mana that stays with you between turns. Click the lower half of Determination for its strong effect, and pay with the blue crystal when it asks.',
   },
   {
-    title: 'Block', button: 'Defend', want: (a) => a.type === 'block',
-    text: 'You have Block 5 against an attack of 4: the Prowlers\' Block bar has passed its mark and glows. Click Defend under it. (Short of its mark, the bar offers to take the attack instead and says what that costs: the Wounds into your hand, or a Unit that takes it for you.)',
+    title: 'Block', button: 'Defend', want: (a, s) => a.type === 'block' && s.combat!.enemies[a.target].enemyId === 'prowlers',
+    text: 'You have Block 5 against an attack of 4: the Prowlers\' Block bar has passed its mark and glows. Click Defend under it. The one point left over is lost: each block stops one enemy.',
   },
   {
-    title: 'No Wounds', button: 'End block phase', want: (a) => a.type === 'endPhase',
-    text: 'Blocked. Had you not, an attack of 4 against your Armor of 2 would have put two Wounds in your hand: dead cards that take up room until they are healed. In a game of your own a phase ends by itself once every enemy in it is dealt with; here, end it yourself, above the Prowlers.',
+    title: 'An attack you cannot block', button: 'Take 3 damage', want: (a) => a.type === 'endPhase',
+    text: 'The Diggers strike for 3, and you have no Block left. Damage turns into Wounds by your Armor: one Wound for each 2 points here, your Armor being 2, and any part left over counts as a whole one. So 3 damage is two Wounds. The button under the Diggers\' bar says the same. Click it to let them strike.',
   },
   {
-    title: 'Attack', card: 'rage', want: plays('rage', 'basic'),
-    text: 'Now you strike. Your Attack must reach the enemy\'s Armor, which is 3. Click the upper half of Rage: in this phase its basic effect is Attack 2.',
+    title: 'Who takes it?', button: 'Hero takes the damage', want: (a) => a.type === 'assignDamage' && a.to < 0,
+    text: 'You decide who takes the blow. Your Peasants could stand in for you, but a wounded Unit cannot fight until it is healed, and you need their Attack in a moment. Take it yourself: click Hero takes the damage.',
+  },
+  {
+    title: 'Wounds', spot: '.hand .card[data-cardid="wound"]',
+    text: 'Two Wounds are now in your hand. A Wound is a dead card: it cannot be played, not even sideways, and it stays in your hand from turn to turn, so you draw fewer new cards. Take as many Wounds in one fight as your hand limit, 5 for now, and you are knocked out: every other card in your hand is discarded. Two are bearable. Now strike back.',
+  },
+  {
+    title: 'Attack', card: 'rage', want: plays('rage', 'strong'),
+    text: 'To beat both bands with one blow, your Attack must reach their Armor added up: 3 and 3, so 6. Rage\'s strong effect is Attack 4 for one red mana, and the Source has a red die. Click the lower half of Rage and pay with the red die.',
   },
   {
     title: 'Units fight too', tab: 'units', spot: '.tabcards.units .unitslot.usable', want: (a) => a.type === 'useUnit' && a.ops.some((o) => o.op === 'attack'),
-    text: 'One more point is needed. Your Peasants can add Attack 2. (Any card can also be played sideways, ignoring its text, for 1 point.) Units are used from the Units tab beside your hand, which is open now: click the Peasants.',
+    text: 'Two more points are needed. Your Peasants can add Attack 2, since they did not take the blow. (Any card but a Wound can also be played sideways, ignoring its text, for 1 point.) Units are used from the Units tab beside your hand, which is open now: click the Peasants.',
   },
   {
-    title: 'Strike', button: 'Defeat Prowlers', want: (a) => a.type === 'attack',
-    text: 'Attack 4 against Armor 3: enough, and the Prowlers\' Attack bar glows. Click Defeat Prowlers under it.',
+    title: 'Strike', button: 'Defeat Diggers and Prowlers', want: (a) => a.type === 'attack' && a.targets.length === 2,
+    text: 'Attack 6 against Armor 6: enough for both. Click Defeat Diggers and Prowlers, above the enemies.',
   },
   {
-    title: 'Victory', spot: '.player .phead',
-    text: 'The Prowlers are beaten. A fight ends the moment no enemy is left standing, whatever phase it is in, and what you have won comes at once.',
+    title: 'What the fight brought', tab: 'hand', spot: '.fightpop .frrow', confirm: true,
+    text: 'A fight ends the moment no enemy is left standing, and this summary closes it: what each monster earned you, and the Wounds it dealt you. You blocked the Prowlers; the Diggers dealt the two Wounds in your hand. Replays show the summary too, and the log keeps the rewards. Click Confirm.',
   },
   {
-    title: 'Fame', spot: '.player .phead',
-    text: 'The Prowlers were worth 2 Fame. With the 1 you came with, that makes 3: enough for Level 2. Point at the star to see what every Level takes and what it brings. Beating marauders also raised your Reputation, and a good Reputation adds to your Influence whenever you deal with locals.',
+    title: 'Heal', card: 'tranquility', want: (a, s) => plays('tranquility', 'basic')(a, s) && a.type === 'playCard' && a.ops.some((o) => o.op === 'heal'),
+    text: 'Healing removes Wounds. It cannot be used during a fight, but it can afterwards. Click the upper half of Tranquility for its Heal 1: one Wound leaves your hand for good. The other stays for now. Villages and monasteries sell Healing too, on a turn when you deal with the locals and do not fight.',
+  },
+  {
+    title: 'Fame', spot: '.player [data-watch="p0-fame"]',
+    text: 'Each band was worth 2 Fame. With the 1 you came with, that makes 5, and Level 2 takes 3. Point at the Fame icon [[icon]] beside your portrait, lit up now, to see what every Level takes and what it brings. Beating marauders also raised your Reputation, and a good Reputation adds to your Influence whenever you deal with locals.',
   },
   {
     title: 'Claim the Level', button: 'Level up', want: (a) => a.type === 'endTurn',
@@ -190,7 +214,7 @@ export const TUTORIAL: TutorialStep[] = [
   },
   {
     title: 'Units and Wounds', spot: `.handtabs [data-handtab="units"], polygon.hex[data-hex="${GLADE}"], polygon.hex[data-hex="${MONASTERY}"]`,
-    text: 'Units win fights without costing you a card: each acts once a Round and is ready again when the next Round begins, and a Unit can take a blow meant for you. Recruit early. Wounds are the price of a fight gone badly: a dead card in your hand, and 2 off your score if it is still in your deck at the end. Block the whole attack, or kill at range before the enemy strikes. Villages and monasteries sell Healing, and a magical glade removes a Wound when you end your turn there.',
+    text: 'Units win fights without costing you a card: each acts once a Round and is ready again when the next Round begins, and a Unit can take a blow meant for you. Recruit early. Every Wound you keep takes up room in your hand, and takes 2 off your score if it is still in your deck at the end. Block the whole attack, or kill at range before the enemy strikes. Villages and monasteries sell Healing, and a magical glade removes a Wound when you end your turn there.',
   },
   {
     title: 'The wider game',

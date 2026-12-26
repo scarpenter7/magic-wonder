@@ -656,6 +656,10 @@ export interface CombatEnemy {
   loseRes: boolean;
   /** Its unblocked damage has been assigned. */
   dealt: boolean;
+  /** What its attack did, for the summary when the fight ends; none while it has hurt nobody. */
+  hurt?: Hurt;
+  /** Fame earned for the way it was felled, over its own (Dueling). */
+  bonusFame?: number;
   /** Abilities and resistances it is treated as not having, and a changed attack element (rules 2). */
   lostAbilities?: EnemyAbility[];
   lostResists?: ('physical' | 'fire' | 'ice')[];
@@ -663,6 +667,56 @@ export interface CombatEnemy {
 }
 
 export type Pool = Record<Element, number>;
+
+/** What one enemy's attack did. */
+export interface Hurt {
+  /** Wounds into the hero's hand. */
+  wounds: number;
+  /** As many again into the discard pile, by Poison. */
+  poison: number;
+  /** The hero's other cards in hand were discarded, by Paralyze. */
+  paralyzed: boolean;
+  /** Units it hurt: the Wounds each took, and whether it was destroyed. */
+  units: { id: string; wounds: number; destroyed: boolean }[];
+  /** The monster that struck in a Summoner's place. */
+  summoned?: string;
+}
+
+/** One enemy as a fight left it: what beating it brought, and what it did. */
+export interface FoughtEnemy {
+  enemyId: string;
+  defeated: boolean;
+  /** Fame for beating it, as it was paid (half for a rival's keep, more by a Sword of Justice or a Duel). */
+  fame: number;
+  reputation: number;
+  /** A Shield placed on the city it defended. */
+  shield: boolean;
+  hurt: Hurt | null;
+}
+
+/**
+ * What a fight came to (Sam, 2026-12-26): told by enemy, then what the place gave and what belongs to no one enemy.
+ * It stands on the game from the end of the fight until the hero ends the turn, for the screen to show.
+ */
+export interface FightReport {
+  playerId: number;
+  enemies: FoughtEnemy[];
+  /** The place fought over, if any: whether it was taken, and what that gave. */
+  site: {
+    kind: Site; won: boolean;
+    /** Cards and Units to pick at the end of the turn. */
+    rewards: Player['rewards'];
+    /** Crystals that came at once, by colour; how many are still to be given a colour; and Fame from black rolls. */
+    crystals: BasicColor[]; choose: number; fame: number;
+  } | null;
+  /** Fame gained during the fight by cards, Units and Skills, for no one enemy. */
+  otherFame: number;
+  /** Wounds taken during the fight that no enemy dealt. */
+  otherWounds: number;
+  knockedOut: boolean;
+  /** A failed assault put the hero back where it came from. */
+  fellBack: boolean;
+}
 
 export interface Combat {
   playerId: number;
@@ -672,6 +726,8 @@ export interface Combat {
   points: { melee: Pool; ranged: Pool; siege: Pool; block: Pool };
   woundsTaken: number;
   knockedOut: boolean;
+  /** The hero's Fame as the fight began (none in a fight begun before it was kept). */
+  fameBefore?: number;
   site: { hexKey: string; kind: Site } | null;
   /** Space to fall back to after a failed assault. */
   from: { q: number; r: number } | null;
@@ -742,6 +798,8 @@ export interface GameState {
    */
   mindRead: { by: number; color: BasicColor; steal: boolean; queue: number[]; discarded: { player: number; card: string }[] } | null;
   combat: Combat | null;
+  /** The fight fought this turn, once it is over; gone when the turn is ended. */
+  fought?: FightReport;
   /** Face-down pile of ancient ruins tokens. */
   ruinPile: string[];
   decks: { advanced: string[]; spells: string[]; artifacts: string[]; regular: string[]; elite: string[] };

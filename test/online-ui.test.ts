@@ -79,6 +79,9 @@ describe('online play on screen', () => {
         guest.local(a);
         theirs++;
       } else {
+        // A fight of this screen's hero ends in its summary, which is confirmed first.
+        const over = document.querySelector('[data-fightok]');
+        if (over) { click(over); await vi.advanceTimersByTimeAsync(120); continue; }
         const buttons = [...document.querySelectorAll<HTMLElement>('[data-act], [data-move], [data-explore], [data-defend], [data-accept]')];
         const cards = [...document.querySelectorAll<HTMLElement>('.hand .zone:not(.none), .hand [data-side], button.branch[data-pick]')];
         const targets = [...buttons, ...(buttons.length < 3 ? cards : [])];

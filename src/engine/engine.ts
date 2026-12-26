@@ -15,7 +15,7 @@ import {
 import {
   BASIC_COLORS, DIE_FACES,
   type Action, type BasicColor, type Combat, type CombatEnemy, type Effect, type GameState, type Hex, type Op, type Payment,
-  type PendingChoice, type Player, type PlayerUnit,
+  type FightReport, type FoughtEnemy, type Hurt, type PendingChoice, type Player, type PlayerUnit,
 } from './types';
 import type { Element } from './enemies';
 
@@ -762,6 +762,7 @@ function startCombat(
   p.movePoints = p.influencePoints = 0;
   for (const u of p.units) u.damaged = false;
   const vengeance = state.center.vengeance;
+  delete state.fought;
   state.combat = {
     ...COMBAT_DEFAULTS(),
     moveLeft,
@@ -773,6 +774,7 @@ function startCombat(
     points: { melee: zeroPool(), ranged: zeroPool(), siege: zeroPool(), block: zeroPool() },
     woundsTaken: 0,
     knockedOut: false,
+    fameBefore: p.fame,
     featureBlock: false, blockIgnoresSwift: false, blockArmor: 0, blockDestroys: false, blockFireAttack: 0,
     ignoreSiteFort: false, noUnits: false, damage: null,
     site: null, from: null, nightRules: false, ...opts,
@@ -832,6 +834,9 @@ function damageOf(e: CombatEnemy): number {
   return enemyAttack(e)!.value * (enemyAbilities(e).includes('brutal') ? 2 : 1);
 }
 
+/** The enemy's own tally of what its attack did, begun when it first hurts someone. */
+const hurtBy = (e: CombatEnemy): Hurt => (e.hurt ??= { wounds: 0, poison: 0, paralyzed: false, units: [], ...(e.summonedId ? { summoned: e.summonedId } : {}) });
+
 function heroTakes(p: Player, c: Combat, e: CombatEnemy, damage: number): void {
   const abilities = enemyAbilities(e);
   // Elemental Resistance and Battle Hardened: some of the first damage to reach the hero is ignored.
@@ -849,6 +854,12 @@ function heroTakes(p: Player, c: Combat, e: CombatEnemy, damage: number): void {
   }
   p.woundsThisTurn += wounds * (abilities.includes('poison') ? 2 : 1);
   c.woundsTaken += wounds;
+  if (wounds > 0) {
+    const hurt = hurtBy(e);
+    hurt.wounds += wounds;
+    if (abilities.includes('poison')) hurt.poison += wounds;
+    if (abilities.includes('paralyze')) hurt.paralyzed = true;
+  }
   if (wounds > 0 && abilities.includes('paralyze')) dropNonWounds(p);
   if (!c.knockedOut && c.woundsTaken >= p.handLimit) {
     c.knockedOut = true;
@@ -884,6 +895,7 @@ function unitTakes(p: Player, c: Combat, e: CombatEnemy, unitIndex: number, dama
     const abilities = enemyAbilities(e);
     left -= armor;
     u.wounds = abilities.includes('poison') ? 2 : 1;
+    hurtBy(e).units.push({ id: u.id, wounds: u.wounds, destroyed: abilities.includes('paralyze') });
     // A paralyzed Unit is destroyed outright.
     if (abilities.includes('paralyze')) removeUnit(p, unitIndex);
   }
@@ -926,7 +938,15 @@ function nextDamage(state: GameState, p: Player, c: Combat): void {
 }
 
 function finishCombat(state: GameState, p: Player, c: Combat, rng: Rng): void {
-  for (const e of c.enemies) {
+  // What the fight comes to, told by enemy, is put down as it is paid out (Sam, 2026-12-26).
+  const told = c.enemies.map((e): FoughtEnemy => ({ enemyId: e.enemyId, defeated: e.defeated, fame: 0, reputation: 0, shield: false, hurt: e.hurt ?? null }));
+  const report: FightReport = {
+    playerId: p.id, enemies: told, site: null, knockedOut: c.knockedOut, fellBack: false,
+    otherFame: c.fameBefore === undefined ? 0 : p.fame - c.fameBefore - c.enemies.reduce((n, e) => n + (e.bonusFame ?? 0), 0),
+    otherWounds: c.fameBefore === undefined ? 0 : c.woundsTaken - told.reduce((n, t) => n + (t.hurt?.wounds ?? 0), 0),
+  };
+  state.fought = report;
+  for (const [i, e] of c.enemies.entries()) {
     if (e.summonedId) state.enemyPiles.dungeon.discard.push(e.summonedId);
     const def = baseDef(e);
     if (!e.defeated) {
@@ -934,12 +954,16 @@ function finishCombat(state: GameState, p: Player, c: Combat, rng: Rng): void {
       continue;
     }
     // Retaking another player's keep is worth half Fame, rounded up. Sword of Justice adds 1 for each enemy.
-    p.fame += (e.halfFame ? Math.ceil(def.fame / 2) : def.fame) + p.famePerEnemy;
+    const fame = (e.halfFame ? Math.ceil(def.fame / 2) : def.fame) + p.famePerEnemy;
+    p.fame += fame;
+    told[i].fame = fame + (e.bonusFame ?? 0);
     p.defeated.push(e.enemyId);
     state.enemyPiles[def.group].discard.push(e.enemyId);
     if (e.hexKey) {
       // Clearing a rampaging enemy earns Reputation and leaves an ordinary empty space.
+      const before = p.reputation;
       changeReputation(p, def.group === 'draconum' ? 2 : 1);
+      told[i].reputation = p.reputation - before;
       delete state.hexes[e.hexKey].enemy;
       delete state.hexes[e.hexKey].rampaging;
     }
@@ -949,6 +973,9 @@ function finishCombat(state: GameState, p: Player, c: Combat, rng: Rng): void {
     const hex = state.hexes[c.site.hexKey];
     const defenders = c.enemies.filter((e) => e.fromGarrison);
     const won = defenders.every((e) => e.defeated);
+    const place: NonNullable<FightReport['site']> = { kind: c.site.kind, won, rewards: [], crystals: [], choose: 0, fame: 0 };
+    report.site = place;
+    const [owed, rolledBefore] = [p.rewards.length, p.crystalRolls?.seq];
     // Survivors that live at the site stay there, face up.
     const staying = defenders.filter((e) => !e.defeated && !e.temp).map((e) => ({ enemyId: e.enemyId, revealed: true }));
     if (c.site.kind === 'spawningGrounds' && !won) {
@@ -965,6 +992,7 @@ function finishCombat(state: GameState, p: Player, c: Combat, rng: Rng): void {
       if (felled) {
         hex.shields![p.id] = (hex.shields![p.id] ?? 0) + felled;
         if (!hex.shieldOrder!.includes(p.id)) hex.shieldOrder!.push(p.id);
+        for (const [i, e] of c.enemies.entries()) if (e.fromGarrison && e.defeated) told[i].shield = true;
       }
     }
     const first = hex.owner === undefined;
@@ -1009,7 +1037,10 @@ function finishCombat(state: GameState, p: Player, c: Combat, rng: Rng): void {
           delete hex.ruin;
           if (token.kind !== 'enemies') break;
           for (const reward of token.rewards) {
-            if (reward === 'crystals4') applyOps(state, p, BASIC_COLORS.map((color) => ({ op: 'crystal', color })));
+            if (reward === 'crystals4') {
+              applyOps(state, p, BASIC_COLORS.map((color) => ({ op: 'crystal', color })));
+              place.crystals.push(...BASIC_COLORS);
+            }
             else p.rewards.push(reward);
           }
           break;
@@ -1026,8 +1057,17 @@ function finishCombat(state: GameState, p: Player, c: Combat, rng: Rng): void {
       }
     } else if (c.from) {
       // A failed assault falls back to where it came from.
+      report.fellBack = p.q !== c.from.q || p.r !== c.from.r;
       p.q = c.from.q;
       p.r = c.from.r;
+    }
+    place.rewards = p.rewards.slice(owed);
+    if (p.crystalRolls && p.crystalRolls.seq !== rolledBefore) {
+      for (const roll of p.crystalRolls.rolls) {
+        if (roll === 'gold') place.choose++;
+        else if (roll === 'black') place.fame++;
+        else place.crystals.push(roll as BasicColor);
+      }
     }
   }
   p.actionDone = true;
@@ -1186,6 +1226,7 @@ function beginEndOfTurn(state: GameState, p: Player, rng: Rng): void {
   }
   p.level = newLevel;
   ({ armor: p.armor, handLimit: p.handLimit } = levelStats(p.level));
+  delete state.fought;
   state.endOfTurn = { playerId: p.id, again, ...(bent ? { noDraw: true } : {}) };
   continueEndOfTurn(state, rng);
 }
@@ -1757,7 +1798,10 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
     }
     case 'attack':
       // Dueling: 1 Fame for felling the enemy duelled in the Attack phase, if no Unit had a part in the fight.
-      if (c!.phase === 'attack' && c!.duel !== null && action.targets.includes(c!.duel) && !c!.unitsInvolved) p.fame++;
+      if (c!.phase === 'attack' && c!.duel !== null && action.targets.includes(c!.duel) && !c!.unitsInvolved) {
+        p.fame++;
+        c!.enemies[c!.duel].bonusFame = 1;
+      }
       for (const i of action.targets) c!.enemies[i].defeated = true;
       // An attack's leftover points are wasted.
       c!.points.ranged = zeroPool();

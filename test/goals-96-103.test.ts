@@ -63,7 +63,7 @@ describe('G101: combat opens as a large screen over the map', () => {
     expect(screen).not.toBeNull();
     // The enemy at full size: its figures and its traits with their rules, readable without pointing.
     const enemy = screen.querySelector('.cenemy')!;
-    expect(enemy.querySelector('.cename')!.textContent).toBe('Prowlers');
+    expect(enemy.querySelector('.cename')!.textContent).toBe('Diggers');
     expect(enemy.querySelectorAll('.cestat').length).toBe(3);
     expect(enemy.querySelector('.traitlist .traititem small')!.textContent!.length).toBeGreaterThan(20);
     expect(screen.querySelector('.cshead .phase.on')!.textContent).toBe('Block');
