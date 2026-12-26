@@ -162,14 +162,14 @@ export const TUTORIAL: TutorialStep[] = [
   },
   {
     title: 'Units fight too', tab: 'units', spot: '.tabcards.units .unitslot.usable', want: (a) => a.type === 'useUnit' && a.ops.some((o) => o.op === 'attack'),
-    text: 'Two more points are needed. Your Peasants can add Attack 2, since they did not take the blow. (Any card but a Wound can also be played sideways, ignoring its text, for 1 point.) Units are used from the Units tab beside your hand, which is open now: click the Peasants.',
+    text: 'Attack 4 is enough for either band, but not for both: two more points are needed. Your Peasants can add Attack 2, since they did not take the blow. (Any card but a Wound can also be played sideways, ignoring its text, for 1 point.) Units are used from the Units tab beside your hand, which is open now: click the Peasants.',
   },
   {
     title: 'Strike', button: 'Defeat Diggers and Prowlers', want: (a) => a.type === 'attack' && a.targets.length === 2,
     text: 'Attack 6 against Armor 6: enough for both. Click Defeat Diggers and Prowlers, above the enemies.',
   },
   {
-    title: 'What the fight brought', tab: 'hand', spot: '.fightpop .frrow', confirm: true,
+    title: 'What the fight brought', tab: 'hand', spot: '.fightpop [data-fightok]', confirm: true,
     text: 'A fight ends the moment no enemy is left standing, and this summary closes it: what each monster earned you, and the Wounds it dealt you. You blocked the Prowlers; the Diggers dealt the two Wounds in your hand. Replays show the summary too, and the log keeps the rewards. Click Confirm.',
   },
   {

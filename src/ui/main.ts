@@ -2324,7 +2324,7 @@ function rowChoice(s: GameState, c: Combat, i: number, b: EnemyBar | null, legal
   // In the tutorial's lesson one attack is blocked, and the bar waits for the Block; the other is then taken.
   const strike = tutorial ? legal.find((a) => a.type === 'endPhase') : undefined;
   if (strike) return { go: false, html: btn('take', `data-act="${legal.indexOf(strike)}"`, buttonIcon('wound'), esc(takeLabel(d.damage, d.wounds, enemyAbilities(e), false, d.ko).replace(/ in hand/, ' into your hand'))) + warn(d.warn.lines) };
-  if (tutorial) return { go: false, html: b ? `<small class="cewait">${b.need - b.have} more Block to defend</small>` : '' };
+  if (tutorial) return { go: false, html: b && b.need > b.have ? `<small class="cewait">${b.need - b.have} more Block to defend</small>` : '' };
   const units = resistUnits(s, c, i);
   const ask = `Take ${d.damage} damage and lose your hand? Click again`;
   const hand = btn(`take${d.warn.loud ? ' danger' : ''}${confirming === i ? ' confirm' : ''}`, `data-accept="${i}" data-tohand`, buttonIcon('wound'), esc(confirming === i ? ask : takeLabel(d.damage, d.wounds, enemyAbilities(e), false, d.ko).replace(/ in hand/, ' into your hand')));
@@ -3042,10 +3042,13 @@ function draw(): void {
         ${human && !tutorial ? `<div class="bar" style="margin-top:8px">${undoButton(game)}<small class="dim">Click a card's upper half for its basic effect, its lower half for its strong one, or its Sideways tab for 1 point. Click a glowing space to move; the dashed ones are further off and are walked to step by step. Click a bright dashed outline at the edge of the land to explore. Point at anything to see what it is. ${LOCK} marks what cannot be undone.</small></div>` : ''}
         ${replay ? '<small class="dim">The turn plays back step by step. The game itself has not changed.</small>' : ''}
       </div>`;
+  // The lesson's words stand over a pop-up, and beside the combat screen where the window has a side column: out of the
+  // map, whose own layer lies under both.
+  const coachOut = (choosing && !popHidden) || !!fight || (!!s.combat && window.innerWidth > 900);
   const scrolledTo = keptScroll();
   app().innerHTML = `<div class="layout${replay ? ' replaying' : ''}">
     <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${extraOf(`time-${s.time}`) ? `<span class="chip ${s.time} painted" data-kw="${s.time}">${pictureSvg(extraOf(`time-${s.time}`)!, 20)}${s.time === 'day' ? 'Day' : 'Night'}</span>` : chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}${chip('map', `${s.tileStack.length} tiles left`, 'explore', '', watch('tiles', s.tileStack.length))}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn"><span class="turnpic" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, heroColor(p.hero, p.id), 26)}</span> ${prompt}</span><button class="scorebtn" data-guide-open title="How to win: the score so far, what every point comes from, and what wins games">${scoreMark()}Score</button><button class="encbtn" data-enc-open="" title="Encyclopedia: every monster, site, Unit, card and Skill, to search and read (E)">${bookMark()} Encyclopedia</button>${visualsMenu()}${textMenu()}${animButton()}<button id="reload" title="Reload the page, for instance to get a newer version. The game carries on from where it is.">⟳ Reload</button>${online || tutorial ? '' : saveButton()}${online ? '' : `<button id="menu" title="${tutorial ? 'Leave the tutorial for the first screen.' : 'Back to the first screen. This game is kept, and can be continued from there.'}">Menu</button>`}</div>
-    <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}${roundBand(s)}${dareAsk(s, legal)}${s.combat ? combatScreen(s, human && !replay ? legal : [], fightTop) : ''}${replay || s.phase !== 'turns' ? '' : inPlay(p)}<div class="mapctl"><button data-turn="-1" title="Turn the map left by one side (double-click: back to the usual view)" aria-label="Turn the map left">⟲</button><button data-turn="1" title="Turn the map right by one side (double-click: back to the usual view)" aria-label="Turn the map right">⟳</button>${mapTurn ? `<button data-turn="0" class="turnback" title="Turn the map back to the usual view">${mapTurn <= 3 ? mapTurn * 60 : (mapTurn - 6) * 60}° ✕</button>` : ''}<button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, legal)}${step ? coach() : ''}${atSite && recruiting ? recruitView(s, p, legal) : ''}${atSite && buying ? buyView(s, p, legal) : ''}${learnHere && learningOpen ? learningView(s, p, legal) : ''}${!replay && pileHero !== null && s.players[pileHero] && pileHero !== shown?.id ? pileView(s.players[pileHero], false) : shown && !replay ? pileView(shown) : (pileOpen = null, '')}${preparing && prepActs.length ? prepView(p, prepActs, legal) : ''}</div>
+    <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}${roundBand(s)}${dareAsk(s, legal)}${s.combat ? combatScreen(s, human && !replay ? legal : [], fightTop) : ''}${replay || s.phase !== 'turns' ? '' : inPlay(p)}<div class="mapctl"><button data-turn="-1" title="Turn the map left by one side (double-click: back to the usual view)" aria-label="Turn the map left">⟲</button><button data-turn="1" title="Turn the map right by one side (double-click: back to the usual view)" aria-label="Turn the map right">⟳</button>${mapTurn ? `<button data-turn="0" class="turnback" title="Turn the map back to the usual view">${mapTurn <= 3 ? mapTurn * 60 : (mapTurn - 6) * 60}° ✕</button>` : ''}<button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, legal)}${step && !coachOut ? coach() : ''}${atSite && recruiting ? recruitView(s, p, legal) : ''}${atSite && buying ? buyView(s, p, legal) : ''}${learnHere && learningOpen ? learningView(s, p, legal) : ''}${!replay && pileHero !== null && s.players[pileHero] && pileHero !== shown?.id ? pileView(s.players[pileHero], false) : shown && !replay ? pileView(shown) : (pileOpen = null, '')}${preparing && prepActs.length ? prepView(p, prepActs, legal) : ''}</div>
     <div class="tray${s.time === 'night' ? ' night' : ''}">${tray}</div>${grips()}
     <div class="side">
       <div class="sidescroll">
@@ -3062,7 +3065,7 @@ function draw(): void {
       <div class="rewardpanel"><div class="rewardhead"><h2>${esc(cap(prompt.replace(/^End of turn: /, '')))}</h2><button data-rewardhide title="Put it away to look at the map or your hand (Esc). It comes back from the button in the bottom right corner.">Hide ▾</button></div>
       ${rewardView(s, p, plain, legal)}
       <div class="rewardfoot">${game.canUndo() ? '<button data-rewardundo>Undo</button>' : ''}<small class="dim">Point at a card to see it whole. ${LOCK} marks a choice that cannot be undone.</small></div></div></div>` : ''}${fight ? `<div class="rewardpop fightpop${step ? ' withcoach' : ''}" data-key="fight-pop" role="dialog" aria-modal="true" aria-label="What the fight brought">
-      <div class="rewardpanel">${fightView(fight, s.players[fight.playerId], { picture: enemyPicture, mark: (site) => `<span class="frmark">${siteMark(site, 58)}</span>`, confirm: replay ? (replay.k < replay.rec.steps.length ? 'Go on with the replay' : 'Close') : 'Confirm', whose: replay || humans > 1 ? `<span class="chip big">${heroPortrait(p.hero, heroColor(p.hero, p.id), 22)} ${esc(s.players[fight.playerId].name)}</span>` : '' })}</div></div>` : ''}`;
+      <div class="rewardpanel">${fightView(fight, s.players[fight.playerId], { picture: enemyPicture, mark: (site) => `<span class="frmark">${siteMark(site, 58)}</span>`, confirm: replay ? (replay.k < replay.rec.steps.length ? 'Go on with the replay' : 'Close') : 'Confirm', whose: replay || humans > 1 ? `<span class="chip big">${heroPortrait(p.hero, heroColor(p.hero, p.id), 22)} ${esc(s.players[fight.playerId].name)}</span>` : '' })}</div></div>` : ''}${step && coachOut ? coach(true) : ''}`;
   // One way back to a choice put away (G103): the button in the turn panel. No second, floating one.
 
   // The sizes the borders were dragged to (resize.ts), kept within their limits for this window.
@@ -3537,13 +3540,45 @@ function aiStep(): void {
 // ---------------------------------------------------------------- the tutorial
 
 /** The coach's panel: what this step teaches, and either a Next button or the thing to do. */
-function coach(): string {
+function coach(out = false): string {
   const i = tutorial!.i;
   const step = TUTORIAL[i];
   const last = i === TUTORIAL.length - 1;
-  // Over the combat screen during the lesson's fight (G101), in the corner its single enemy leaves free.
-  return `<div class="coach${game?.state.combat ? ' bl' : ''}"><span class="n">Tutorial · ${i + 1} of ${TUTORIAL.length}</span><h3>${esc(step.title)}</h3><p>${kw(step.text).replace('[[icon]]', `<span class="coachicon" aria-hidden="true">${iconSvg('fame', 17)}</span>`)}</p>
+  // During the lesson's fight (G101) it stands over the side column, clear of the enemies' rows; in a narrow window, over
+  // the foot of the combat screen.
+  return `<div class="coach${out ? ' out' : game?.state.combat ? ' bl' : ''}"><span class="n">Tutorial · ${i + 1} of ${TUTORIAL.length}</span><h3>${esc(step.title)}</h3><p>${kw(step.text).replace('[[icon]]', `<span class="coachicon" aria-hidden="true">${iconSvg('fame', 17)}</span>`)}</p>
     <div class="bar">${step.want || step.confirm ? '<span class="do">Do it to go on.</span>' : `<button class="primary" data-tut="next">${last ? 'Finish' : 'Next'}</button>`}${i > 0 && !step.want && !step.confirm ? '<button data-tut="back">Back</button>' : ''}<button data-tut="exit">Leave the tutorial</button></div></div>`;
+}
+
+/** The coach out of the map: over the side column during a fight, or above a pop-up, which makes room for it. */
+function placeCoach(panel: HTMLElement): void {
+  const pop = document.querySelector<HTMLElement>('.rewardpop.withcoach');
+  if (pop) {
+    const foot = panel.getBoundingClientRect().bottom;
+    if (foot > 0) pop.style.paddingTop = `${Math.ceil(foot) + 12}px`;
+    return;
+  }
+  const side = document.querySelector('.side')?.getBoundingClientRect();
+  if (!side?.width) return;
+  // Placed inside its own zoom (the text size), so the window's pixels are counted in it.
+  const zoom = textScale();
+  panel.style.left = `${side.left / zoom}px`;
+  panel.style.top = `${side.top / zoom}px`;
+  panel.style.width = `${side.width / zoom}px`;
+}
+
+/** Scroll the enemies' rows as little as shows `aim` with the row it stands in; the button itself comes first. */
+function showInRows(rows: HTMLElement, aim: Element): void {
+  const view = rows.getBoundingClientRect();
+  if (!view.height) return;
+  const row = (aim.closest('.cerow') ?? aim).getBoundingClientRect();
+  const at = aim.getBoundingClientRect();
+  const room = 6;
+  let by = row.bottom > view.bottom ? row.bottom - view.bottom + room : 0;
+  if (row.top - by < view.top) by = row.top - view.top;
+  if (at.bottom - by > view.bottom - room) by = at.bottom - view.bottom + room;
+  if (at.top - by < view.top) by = at.top - view.top - room;
+  rows.scrollTop += by / (rows.offsetWidth ? view.width / rows.offsetWidth : 1);
 }
 
 /** Light up whatever the step is about, and wire the coach's buttons. */
@@ -3572,6 +3607,11 @@ function wireCoach(): void {
     const free = corners.find((corner) => { panel.classList.remove('bl', 'tr', 'br'); if (corner) panel.classList.add(corner); return !hides(); });
     if (free === undefined) panel.classList.remove('bl', 'tr', 'br');
   }
+  if (panel?.classList.contains('out')) placeCoach(panel);
+  // In a fight, the button the step is about is brought into view with its enemy's row.
+  const rows = document.querySelector<HTMLElement>('.combatscreen .csrows');
+  const aim = rows && lit.find((el) => rows.contains(el));
+  if (rows && aim) showInRows(rows, aim);
   app().querySelectorAll<HTMLElement>('[data-tut]').forEach((el) => (el.onclick = () => {
     const what = el.dataset.tut;
     if (what === 'exit' || (what === 'next' && tutorial!.i === TUTORIAL.length - 1)) {

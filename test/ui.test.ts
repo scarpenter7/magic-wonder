@@ -495,11 +495,15 @@ describe('UI', () => {
       expect(coach()!.textContent, title).not.toMatch(/top bar, has|see it large/);
       const choosing = document.querySelector('.lvlup');
       const summary = document.querySelector('.fightpop');
+      // Its words are never under the fight, a pop-up or the map's edge: there they stand outside the map.
+      expect(!!coach()!.closest('.mapwrap'), title).toBe(!document.querySelector('.combatscreen, .rewardpop'));
+      // An attack the gathered Block stops asks for no more of it.
+      for (const wait of document.querySelectorAll('.cewait')) expect(wait.textContent, title).toMatch(/^[1-9]\d* more Block to defend$/);
       expect(!!summary, title).toBe(!!step.confirm);
       if (summary) {
         // The fight's summary is confirmed on its own button; the coach offers no other way on.
         expect(next, title).toBeNull();
-        expect(lit.length, title).toBe(2);
+        expect(lit, title).toEqual([summary.querySelector('[data-fightok]')]);
         expect([...summary.querySelectorAll('[data-foe]')].map((r) => r.textContent!.replace(/\s+/g, ' ').trim())).toEqual([
           'DiggersDefeated Rewards+2 Fame+1 Reputation Wounds taken2 Wounds in hand', 'ProwlersDefeated Rewards+2 Fame+1 Reputation Wounds takenNone']);
         expect(document.querySelectorAll('.hand .card[data-cardid="wound"]').length).toBe(2);

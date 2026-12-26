@@ -51,6 +51,20 @@ describe('the first screen shows the heroes in tall panels (Midjourney set)', ()
     expect(label(heroes()[2])).toBe('Rival 2');
   });
 
+  it('keeps the heroes still whatever is opened or folded beside them (Sam, 2026-12-26)', () => {
+    const css = readFileSync('src/ui/style-shared.css', 'utf8');
+    const rule = (sel: string) => { const at = css.indexOf(`${sel} {`); expect(at, sel).toBeGreaterThan(-1); return css.slice(at, css.indexOf('}', at)); };
+    // Their height comes from the window and the text size, never from the words beside them.
+    expect(rule('.herostrip')).toMatch(/height: calc\(min\(\(100vh - 36px\) \/ var\(--ts, 1\), var\(--menu\)\) - \d+px\)/);
+    expect(rule('.herostrip')).not.toMatch(/min-height|align-self: stretch/);
+    // The words scroll by themselves, with their scrollbar's room kept free, so the heroes' width stays too.
+    expect(rule('.withstrip .setupmain')).toMatch(/overflow-y: auto/);
+    expect(rule('.withstrip .setupmain')).toMatch(/scrollbar-gutter: stable/);
+    // The panel's top is set by the window alone: a longer menu grows downwards.
+    expect(rule('#app:has(> .setup.title.withstrip)')).toMatch(/align-content: start/);
+    expect(rule('#app:has(> .setup.title.withstrip)')).toMatch(/padding-top: calc\(\(100vh - var\(--tall\)\) \/ 2\)/);
+  });
+
   it('leaves the hand-drawn set as it was', async () => {
     localStorage.setItem('mw-visuals', 'drawn');
     await import('../src/ui/main');
