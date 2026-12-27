@@ -473,7 +473,7 @@ export function actionText(a: Action, s: GameState): string {
     case 'challenge': return `Challenge ${a.targets.map((k) => ENEMY[s.hexes[k].enemy!].name).join(' and ')}`;
     case 'attack': return `Defeat ${a.targets.map(enemyName).join(' and ')}`; // offered only when the Attack gathered is enough (Sam, 2026-12-06)
     case 'block': return `Block ${enemyName(a.target)}`;
-    case 'assignDamage': return a.to < 0 ? `Hero takes the damage (${c!.damage!.remaining})` : `${UNIT[p.units[a.to].id].name} takes damage`;
+    case 'assignDamage': return a.to < 0 ? `Hero takes the damage (${c!.damage!.remaining})` : `${UNIT[p.units[a.to].id].name} take the damage`;
     case 'endPhase': return c!.phase === 'attack' ? 'End combat' : `End ${c!.phase} phase`;
     case 'enterSite': {
       const h = s.hexes[`${p.q},${p.r}`];

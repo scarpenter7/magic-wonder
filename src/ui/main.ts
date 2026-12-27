@@ -1132,7 +1132,9 @@ function applyView(smooth = false): void {
   if (view.auto) {
     // A small map is shown whole; a large one is shown around the hero whose turn it is.
     const near = Math.max(11 * geo().column, geo().closeUp * aspect);
-    if (fitW <= near * 1.25) view = { auto: true, cx: mapBox.x + mapBox.w / 2, cy: mapBox.y + mapBox.h / 2, w: fitW };
+    // The lesson's last chapter points at places all over the land.
+    const all = !!tutorial && !replay && !!TUTORIAL[tutorial.i].wholeMap;
+    if (all || fitW <= near * 1.25) view = { auto: true, cx: mapBox.x + mapBox.w / 2, cy: mapBox.y + mapBox.h / 2, w: fitW };
     else view = { auto: true, cx: focus[0], cy: focus[1], w: near };
   }
   view.w = Math.max(4 * geo().column, Math.min(fitW * 1.1, view.w));
