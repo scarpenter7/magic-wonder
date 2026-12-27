@@ -166,7 +166,11 @@ function footOf(el: Element): number {
   try {
     const ctm = (el as SVGGraphicsElement).getScreenCTM?.();
     const r = el.getBoundingClientRect();
-    if (ctm && r.height) return Math.max(2, (r.bottom - ctm.f) / mapScale() - 2);
+    // The map's picture is slid about behind its panel, and browsers differ on whether an element's own matrix counts
+    // that, so the origin is found from where the whole picture lies.
+    const svg = document.getElementById('map') as unknown as SVGSVGElement;
+    const root = svg.getScreenCTM();
+    if (ctm && root && r.height) return Math.max(2, (r.bottom - (svg.getBoundingClientRect().top - svg.viewBox.baseVal.y * root.a + ctm.f - root.f)) / mapScale() - 2);
   } catch { /* no layout */ }
   return 8;
 }
