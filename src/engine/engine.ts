@@ -1533,6 +1533,7 @@ function continueEndOfTurn(state: GameState, rng: Rng, chosen = false): void {
       if (offer.length) return;
     }
     p.pending.shift();
+    delete state.endOfTurn!.picked;
   }
   // The turn also waits, before drawing, while the hand holds a card the hero may discard.
   if (chosen || tidyActions(state, p).length) {
@@ -2293,6 +2294,8 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
     case 'rewardFirst':
       p.pending.unshift(...p.pending.splice(action.at, 1));
       state.endOfTurn!.picked = true;
+      // (An offer with nothing left in it is passed over, as when its turn comes by itself.)
+      continueEndOfTurn(state, rng, true);
       break;
     case 'takeBanner': {
       const u = p.units[action.unit];

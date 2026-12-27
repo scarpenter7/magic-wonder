@@ -79,8 +79,9 @@ describe('G135: in a fight, what can help in the phase being played glows', () =
     expect(['ranged', 'block', 'damage', 'attack'].map((ph) => helpsPhase(siege, at(ph)))).toEqual([true, false, false, true]);
     expect(['ranged', 'block', 'damage', 'attack'].map((ph) => helpsPhase(block, at(ph)))).toEqual([false, true, false, false]);
     expect(['ranged', 'block', 'damage', 'attack'].some((ph) => helpsPhase(move, at(ph)))).toBe(false);
-    // An enemy made harmless helps before its attack lands; one made softer helps when attacking.
-    expect(['ranged', 'block', 'damage', 'attack'].map((ph) => helpsPhase(play({ op: 'enemy', target: 0, noAttack: true }), at(ph)))).toEqual([true, true, false, false]);
+    // An enemy made harmless helps before its attack lands, while damage is dealt too (possible from rules 8); one made
+    // softer helps when attacking.
+    expect(['ranged', 'block', 'damage', 'attack'].map((ph) => helpsPhase(play({ op: 'enemy', target: 0, noAttack: true }), at(ph)))).toEqual([true, true, true, false]);
     expect(['ranged', 'block', 'damage', 'attack'].map((ph) => helpsPhase(play({ op: 'enemy', target: 0, armor: -2 }), at(ph)))).toEqual([true, false, false, true]);
     expect(helpsPhase(melee, at(null))).toBe(false);
     expect(helpsPhase({ type: 'endTurn' } as Action, at('attack'))).toBe(false);

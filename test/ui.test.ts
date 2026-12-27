@@ -477,9 +477,9 @@ describe('UI', () => {
     const { CARDS } = await import('../src/engine');
     expect(hero.hand.filter((id) => CARDS[id].type === 'advanced').length).toBe(1);
     expect(s.endOfTurn).toBeNull();
-    // The third turn: 5 physical damage left the hero unhurt and Wounded the Golems once; the den gave two crystals.
+    // The third turn: 5 physical damage left the hero unhurt and Wounded the Golems once; the den gives two rolls for crystals as the turn ends (rules 8).
     expect(last.fought!.enemies).toEqual([{ enemyId: 'gargoyle', defeated: true, fame: 4, reputation: 0, shield: false, hurt: { wounds: 0, poison: 0, paralyzed: false, units: [{ id: 'guardian-golems', wounds: 1, destroyed: false }] } }]);
-    expect([last.fought!.site!.won, last.fought!.site!.crystals.length, last.fought!.site!.choose]).toEqual([true, 2, 0]);
+    expect([last.fought!.site!.won, last.fought!.site!.rewards]).toEqual([true, ['crystalRoll', 'crystalRoll']]);
     expect(last.players[0].hand).not.toContain('wound');
     // What the last chapter points at is on the prepared map.
     expect([s.hexes['2,-4'].site, s.hexes['1,-2'].site, s.hexes['2,-2'].site, s.hexes['4,-3'].site, s.hexes['4,-2'].enemy]).toEqual(['keep', 'mine', 'glade', 'monastery', 'orc-summoners']);

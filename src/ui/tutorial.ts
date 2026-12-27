@@ -89,8 +89,6 @@ function skipAhead(s: GameState): void {
   // One way to pay for each of the two cards: the red die for Rage, the blue crystal for Ice Bolt.
   p.crystals = { red: 0, blue: 1, green: 0, white: 0 };
   s.source = (['white', 'red', 'green'] as const).map((color) => ({ color, takenBy: null, noReroll: false }));
-  // The den's two dice then give two crystals, whatever was chosen at the new Level.
-  s.rngState = 1;
 }
 
 export const TUTORIAL: TutorialStep[] = [
@@ -236,7 +234,7 @@ export const TUTORIAL: TutorialStep[] = [
   },
   {
     title: 'The den', button: 'Enter the den', want: (a) => a.type === 'enterSite',
-    text: 'Fighting the monster of a den is your action for the turn, and pays two crystals on top of the Fame. Click Enter the den.',
+    text: 'Fighting the monster of a den is your action for the turn, and pays two crystals at the end of it, on top of the Fame. Click Enter the den.',
   },
   {
     title: 'Resistances', button: 'End ranged phase', spot: '.cerow .traitlist', want: (a) => a.type === 'endPhase',
@@ -264,7 +262,7 @@ export const TUTORIAL: TutorialStep[] = [
   },
   {
     title: 'What it cost', spot: '.fightpop [data-fightok]', confirm: true,
-    text: 'The summary shows the Fame, the crystals of the den, and the one Wound, on your Golems. Remember two things for a fight: look at what an enemy resists before you choose your Attack, and give a blow to a Unit that resists it. The Units tab and the offers show what each Unit resists. Click Confirm.',
+    text: 'The summary shows the Fame, the den\'s crystals, which are rolled for as the turn ends, and the one Wound, on your Golems. Remember two things for a fight: look at what an enemy resists before you choose your Attack, and give a blow to a Unit that resists it. The Units tab and the offers show what each Unit resists. Click Confirm.',
   },
   {
     title: 'The score', spot: '.topbar .scorebtn',
