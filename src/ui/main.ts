@@ -1552,6 +1552,8 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
   const fog = `tile-${next ?? 'countryside'}`;
   const foggy = extraOf(fog) ? ' fog' : '';
   // Beyond everything, a paper map (G14), then the dark ocean (G6) fading into it, then the shallow sea along the coast.
+  // All of the land itself is one group, kept apart from what stands and moves on it (style-shared.css).
+  out += '<g class="land">';
   out += paperArt(box, night);
   out += oceanArt(edge.ocean, new Set(hexes.map((h) => `${h.q},${h.r}`)), dusk);
   if (extraOf('tile-sea')) out += `<g pointer-events="none" opacity="${extraOf('tile-ocean') ? '.72' : '.9'}">${edge.sea.map(([q, r]) => fogPatch('tile-sea', q, r, ...px(q, r), dusk)).join('')}</g>`;
@@ -1593,6 +1595,7 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
   }
   out += beachArt(edge.shore, dusk, 'lake');
   out += coastLakes(hexes, edge.sea, dusk);
+  out += '</g>';
   const about = new Map<string, string>();
   // The spaces' outlines: plain ones first, then the glowing ones (reach, fights, the selected space last), so no
   // neighbour's border line is drawn across a glow (G111).
