@@ -11,7 +11,7 @@ import { bandSvg, bookMark, coverSvg, wholeOf, wholeSvg, extraOf, fitted, fogPat
 import { DEFAULT_THEME, THEMES, applyTheme, artSet, heroColor, heroColors, setTheme, theme } from './theme';
 import { TUTORIAL, tutorialGame, type TutorialStep } from './tutorial';
 import { SCORE_PARTS, guideSource } from './guide';
-import { ELEMENT, actionText, cap, effectText, esc, opText, payText } from './text';
+import { ELEMENT, REWARD_NAME, actionText, cap, effectText, esc, opText, payText } from './text';
 import { hideTips, installTips, refreshTip, reputationTrack, resetTips, setHeroHelp, tip } from './tooltip';
 import './encyclopedia';
 import { applySizes, fitVictory, grips, onResize } from './resize';
@@ -39,7 +39,7 @@ import { canon, type Entry, type GameInfo, type Net, type Seat } from '../net/pr
 import { Session, freshGame, resolve, type Hooks } from '../net/session';
 import {
   BASIC_DECK, CARDS, SPELLS, CHAOS_WHEEL, ENEMY, Game, HEROES, bondsFree, commandFree, LEVEL_FAME, RUIN, SKILL, SKILL_EFFECTS, TACTICS, UNIT, commandTokens, createGame, currentPlayerId, deckFor, isNight, enemyAbilities, upgrade,
-  AUTO_SKILLS, applyAction, damagePreview, moveCost, diceAllowed, exploreSlots, nextTileKind, legalActions, reputationModifier, levelStats, type EnemyGroup, enemyArmor, enemyAttack, enemyResists, unitResists, unitBonus, neighbors, scoreGame, slotHexes, slotInWedge, enterCost,
+  AUTO_SKILLS, BASIC_COLORS, owesCard, summonerOf, withdrawal, applyAction, damagePreview, moveCost, diceAllowed, exploreSlots, nextTileKind, legalActions, reputationModifier, levelStats, type EnemyGroup, enemyArmor, enemyAttack, enemyResists, unitResists, unitBonus, neighbors, scoreGame, slotHexes, slotInWedge, enterCost,
   type Action, type Combat, type CombatEnemy, type GameState, type Hex, type Op, type TurnEntry, type Payment, type Player, type PlayerSetup,
 } from '../engine';
 
@@ -634,6 +634,11 @@ function coastLakes(hexes: Hex[], sea: [number, number][], dusk: string): string
 }
 
 /** A small card back beside a heading, for the deck the cards under it come from. */
+/** A card seen from its back, as large as a card in a row of cards to buy, with a line saying what it is. */
+const cardBack = (deck: string, says: string): string => {
+  const key = extraOf(`back-${deck}`);
+  return `<div class="face card cardback" title="${esc(says)}">${key ? pictureSvg(key, 120, 168, 'backart') : ''}<span class="cname">${esc(says)}</span></div>`;
+};
 const deckMark = (...names: string[]): string => names.map((n) => extraOf(`back-${n}`)).filter(Boolean).map((k) => pictureSvg(k!, 15, 21, 'deckmark')).join('');
 
 function hexTip(s: GameState, h: Hex): string {
@@ -820,12 +825,33 @@ function assignTo(s: GameState, kind: string | undefined): Action {
   return (kind !== undefined && legal.find((a) => a.to >= 0 && unitKind(p.units[a.to]) === kind)) || legal.find((a) => a.to < 0)!;
 }
 
+/**
+ * The attacks dealt up to and including this one, in the order they land: from rules 8 the order in which the player
+ * took them (rulebook, p. 9: the hero picks it), before that the order the enemies stand in.
+ */
+function damageOrder(s: GameState, plans: Map<number, Plan>, enemy: number): number[] {
+  const live = attackers(s.combat!);
+  if (s.rules < 8) return live.filter((j) => j === enemy || (j < enemy && plans.has(j)));
+  const taken = [...plans.keys()].filter((j) => live.includes(j));
+  return plans.has(enemy) ? taken.slice(0, taken.indexOf(enemy) + 1) : [...taken, enemy];
+}
+/** In the damage phase: the step that brings the attack due next to the front, when another is lined up. */
+function nextInOrder(s: GameState, order: Iterable<number>): Action | undefined {
+  const c = s.combat;
+  if (c?.phase !== 'damage' || !c.damage) return undefined;
+  const due = [...order].find((j) => !c.enemies[j].dealt && !c.enemies[j].blocked && !c.enemies[j].noAttack);
+  if (due === undefined || due === c.damage.enemy) return undefined;
+  return legalActions(s).find((a) => a.type === 'nextAttack' && a.target === due);
+}
+/** Whether the order attacks land in can change what they do: a Unit can take a blow, or a Skill waits to soften the first. */
+const orderMatters = (s: GameState): boolean => s.rules >= 8 && attackers(s.combat!).length > 1 && (unitsCanTake(s) || s.combat!.shrugs.length > 0);
+
 /** What one share of an attack does, as the rules engine plays it. */
 interface Share { kind: string | null; before: number; after: number; fate: 'unhurt' | 'wounded' | 'poisoned' | 'destroyed' | null; wounds: number; knockout: boolean }
 /**
  * Plays an attack's damage out on a copy of the game, the way the rules engine will once the block phase ends: the
  * attacks before it as planned, then this one's Units in order and, when `finish`, the hero for the rest. Attacks
- * after it, and attacks not yet decided, are left out. Returns each share, and the damage still to place when the
+ * after it, and attacks not yet decided, are left out. (From rules 8 attacks are dealt in the order they were taken.) Returns each share, and the damage still to place when the
  * Units run out of the plan before the damage does (0 when the attack is fully dealt with).
  */
 function shareOut(s: GameState, plans: Map<number, Plan>, enemy: number, steps: Plan, finish: boolean): { shares: Share[]; left: number } | null {
@@ -833,7 +859,8 @@ function shareOut(s: GameState, plans: Map<number, Plan>, enemy: number, steps: 
   if (!c0 || c0.phase !== 'block') return null;
   let t = structuredClone(s) as GameState;
   const tc = t.combat!;
-  for (const j of attackers(c0)) if (j > enemy || (j < enemy && !plans.has(j))) tc.enemies[j].blocked = true;
+  const order = damageOrder(s, plans, enemy);
+  for (const j of attackers(c0)) if (!order.includes(j)) tc.enemies[j].blocked = true;
   // A stand-in that can always take damage keeps the engine asking, so each share can be seen on its own. It is
   // never chosen.
   const tp = t.players[tc.playerId];
@@ -844,17 +871,19 @@ function shareOut(s: GameState, plans: Map<number, Plan>, enemy: number, steps: 
   const used = new Map<number, number>();
   const shares: Share[] = [];
   for (let guard = 0; guard < 40 && t.combat?.phase === 'damage' && t.combat.damage; guard++) {
-    const d = t.combat.damage;
+    const first = nextInOrder(t, order);
+    if (first) t = applyAction(t, first, true).state;
+    const d = t.combat!.damage!;
     const plan = d.enemy === enemy ? steps : plans.get(d.enemy) ?? [];
     const n = used.get(d.enemy) ?? 0;
     used.set(d.enemy, n + 1);
     const kind = plan[n];
     if (d.enemy === enemy && kind === undefined && !finish) return { shares, left: d.remaining };
     const a = assignTo(t, kind);
-    const p0 = t.players[t.combat.playerId];
+    const p0 = t.players[t.combat!.playerId];
     const hurt = (q: Player, k: string) => q.units.filter((u) => unitKind(u) === k);
     const was = a.type === 'assignDamage' && a.to >= 0 ? hurt(p0, kind!) : [];
-    const before = { remaining: d.remaining, wounds: t.combat.woundsTaken, ko: t.combat.knockedOut };
+    const before = { remaining: d.remaining, wounds: t.combat!.woundsTaken, ko: t.combat!.knockedOut };
     const next = applyAction(t, a, true).state;
     if (d.enemy === enemy) {
       const nc = next.combat;
@@ -990,8 +1019,11 @@ function defendState(s: GameState, p: Player, c: Combat, i: number, legal: Actio
   const planned = taken.get(i);
   const result = planned ? shareOut(s, taken, i, planned, true) : null;
   // With no Unit to share it, the hero takes it all and there are no shares to list: the Wounds are named all the same.
+  // With several attacks taken, each says when it lands, where that can matter (rules 8).
+  const order = orderMatters(s) ? [...taken.keys()].filter((j) => attackers(c).includes(j)) : [];
+  const lands = order.length > 1 && order.includes(i) ? ` · lands ${['first', 'second', 'third', 'fourth', 'fifth', 'sixth'][order.indexOf(i)] ?? 'last'}` : '';
   const label = planned && result
-    ? `Taken: ${result.shares.length ? result.shares.map((sh) => (sh.kind ? `${name(sh.kind)} ${sh.fate === 'destroyed' ? 'destroyed' : sh.fate === 'unhurt' ? 'unhurt' : 'wounded'}` : `${sh.wounds} Wound${sh.wounds === 1 ? '' : 's'}`)).join(', ') : `${wounds} Wound${wounds === 1 ? '' : 's'}`}`
+    ? `Taken: ${result.shares.length ? result.shares.map((sh) => (sh.kind ? `${name(sh.kind)} ${sh.fate === 'destroyed' ? 'destroyed' : sh.fate === 'unhurt' ? 'unhurt' : 'wounded'}` : `${sh.wounds} Wound${sh.wounds === 1 ? '' : 's'}`)).join(', ') : `${wounds} Wound${wounds === 1 ? '' : 's'}`}${lands}`
     : takeLabel(damage, wounds, enemyAbilities(c.enemies[i]), units, ko);
   return { block, damage, wounds, ko, units, warn, name, planned, label, isTaken: taken.has(i), asking: sharing?.enemy === i };
 }
@@ -1051,7 +1083,7 @@ function takeChooser(s: GameState, c: Combat, i: number, name: (kind: string) =>
   const unitLines = units.map((u) => option(u.kind, `${esc(u.name)}${u.spare > 1 ? ` (one of ${u.spare})` : ''} · Armor ${u.armor}`)).join('');
   const head = steps.length ? `${left} damage from ${enemyName} left: who takes it?` : `${left || hurtOf(s, i).damage} damage from ${enemyName}: who takes it?`;
   return `<div class="takechoice"><b class="tkhead">${head}</b>${done}${heroLine}${unitLines}
-    <div class="tkfoot"><small class="dim">A Unit takes a Wound and its Armor's worth of the damage; a Unit that resists the attack takes its Armor off first and is only wounded if damage is left. Each Unit takes damage once in a fight.</small><button class="tkcancel" data-take-cancel>${buttonIcon('cancel')}Cancel</button></div></div>`;
+    <div class="tkfoot"><small class="dim">A Unit takes a Wound and its Armor's worth of the damage; a Unit that resists the attack takes its Armor off first and is only wounded if damage is left. Each Unit takes damage once in a fight.${orderMatters(s) ? ' Attacks land in the order you take them.' : ''}</small><button class="tkcancel" data-take-cancel>${buttonIcon('cancel')}Cancel</button></div></div>`;
 }
 /** In the damage phase, the same warnings beside the choice of who takes the attack: the hero or a Unit. */
 function damageWarning(p: Player, c: Combat): string {
@@ -1073,6 +1105,8 @@ function settleBlock(): void {
   // The damage phase as planned: each attack's Units in order, then the hero for the rest.
   const used = new Map<number, number>();
   for (let guard = 0; guard < 40; guard++) {
+    const first = game && nextInOrder(game.state, plans.keys());
+    if (first) perform(first);
     const t = game?.state;
     const d = t?.combat?.phase === 'damage' ? t.combat.damage : null;
     if (!t || !d || !plans.has(d.enemy)) break;
@@ -2063,7 +2097,7 @@ interface SiteOption { key: string; label: string; cost: string; acts: Action[];
 /** Everything a hero may do with the locals where they stand, each with its cost, and why it cannot be done when it cannot. */
 function siteOptions(s: GameState, p: Player, legal: Action[]): { place: string; options: SiteOption[] } | null {
   const h = s.hexes[`${p.q},${p.r}`];
-  if (!h?.site || s.phase !== 'turns' || s.combat || s.endOfTurn) return null;
+  if (!h?.site || s.phase !== 'turns' || s.combat || s.endOfTurn || s.bannerQueue?.length) return null;
   const site = h.site;
   const dealsHere = ['village', 'monastery', 'keep', 'mageTower', 'city'].includes(site);
   if (!dealsHere) return null;
@@ -2095,18 +2129,23 @@ function siteOptions(s: GameState, p: Player, legal: Action[]): { place: string;
     const toHeal = p.hand.filter((c) => c === 'wound').length + p.units.reduce((n, u) => n + (u.wounds > 0 ? 1 : 0), 0);
     options.push({ key: 'heal', label: 'Buy healing', cost: `${cost} Influence a point${toHeal ? ` · ${toHeal} Wound${toHeal === 1 ? '' : 's'} to heal` : ''}`, acts, why: acts.length ? '' : block || (!hurt ? 'No Wounds to heal' : needs(cost)), term: 'heal', about: `One point of Healing for ${cost} Influence: it heals a Wound in your hand, or a wounded Unit's Wound.` });
   }
+  // Advanced Actions among the Units at a monastery (rules 8).
+  if (site === 'monastery' && !h.burned && s.offers.monastery) {
+    const acts = legal.filter((a) => a.type === 'buy' && !!a.monastery);
+    options.push({ key: 'advanced', label: 'Buy an Advanced Action', cost: '6 Influence', acts, why: acts.length ? '' : block || (s.offers.monastery.length ? needs(6) : 'None on offer until the next Round'), term: 'advanced', about: 'An Advanced Action from among the Units on offer, for 6 Influence. It goes on top of your draw pile.' });
+  }
   // Spells at a conquered mage tower or blue city; Advanced Actions in a green city; an Artifact in a red city.
   if ((site === 'mageTower' && h.owner !== undefined) || (cityTaken(h) && h.color === 'blue')) {
     const acts = legal.filter((a) => a.type === 'buy' && a.item === 'spell');
-    options.push({ key: 'spell', label: 'Buy a Spell', cost: '7 Influence and a mana of its colour', acts, why: acts.length ? '' : block || (have < 7 ? needs(7) : 'No mana of a colour on offer'), term: 'spell', about: 'A Spell from the offer, for 7 Influence and one mana of the Spell\'s colour. It goes to your discard pile.' });
+    options.push({ key: 'spell', label: 'Buy a Spell', cost: '7 Influence and a mana of its colour', acts, why: acts.length ? '' : block || (have < 7 ? needs(7) : 'No mana of a colour on offer'), term: 'spell', about: 'A Spell from the offer, for 7 Influence and one mana of the Spell\'s colour. It goes on top of your draw pile.' });
   }
   if (cityTaken(h) && h.color === 'green') {
     const acts = legal.filter((a) => a.type === 'buy' && a.item === 'advancedAction' && !a.learn);
-    options.push({ key: 'advanced', label: 'Buy an Advanced Action', cost: '6 Influence', acts, why: acts.length ? '' : block || needs(6), term: 'advanced', about: 'An Advanced Action from the offer for 6 Influence. It goes to your discard pile.' });
+    options.push({ key: 'advanced', label: 'Buy an Advanced Action', cost: '6 Influence', acts, why: acts.length ? '' : block || needs(6), term: 'advanced', about: 'An Advanced Action from the offer, or the unseen top card of the deck, for 6 Influence. It goes on top of your draw pile.' });
   }
   if (cityTaken(h) && h.color === 'red') {
     const acts = legal.filter((a) => a.type === 'buy' && a.item === 'artifact');
-    options.push({ key: 'artifact', label: 'Buy an Artifact', cost: '12 Influence', acts, why: acts.length ? '' : block || (s.decks.artifacts.length ? needs(12) : 'No Artifacts left'), term: 'artifact', about: 'The top Artifact of the deck for 12 Influence. It goes to your discard pile.' });
+    options.push({ key: 'artifact', label: 'Buy an Artifact', cost: '12 Influence', acts, why: acts.length ? '' : block || (s.decks.artifacts.length ? needs(12) : 'No Artifacts left'), term: 'artifact', about: 'For 12 Influence. At the end of your turn you draw two Artifacts and keep one, which goes on top of your draw pile.' });
   }
   if (site === 'village') {
     const acts = legal.filter((a) => a.type === 'plunder');
@@ -2182,9 +2221,20 @@ function learningView(s: GameState, p: Player, legal: Action[]): string {
 }
 let recruiting: { step: 'pick' } | { step: 'disband'; index: number } | null = null;
 
+/** What pays, drawn small: the Source die as it lies, the crystal, or the mana token. */
+function manaMark(pay: Payment, s: GameState): string {
+  switch (pay.from) {
+    case 'die': case 'stolen': return dieSvg(s.source[pay.index]?.color ?? pay.as, false, 15);
+    case 'blackDie': return dieSvg('black', false, 15);
+    case 'crystal': return crystalSvg(pay.color, 15);
+    default: return `<span class="tok" style="background:${manaColor(pay.from === 'token' ? pay.color : pay.from === 'goldToken' ? 'gold' : 'black')}"></span>`;
+  }
+}
+
 /**
- * The Advanced Actions (at a green city) or Spells (at a mage tower or blue city) on offer, each card with its price and
- * a button to buy it, or why it cannot be bought now: laid out as the Units to recruit are (Sam, 2026-12-08).
+ * The Advanced Actions (at a monastery or a green city) or Spells (at a mage tower or blue city) on offer, each card
+ * with its price and a button to buy it, or why it cannot be bought now: laid out as the Units to recruit are (Sam,
+ * 2026-12-08 and 2026-12-27). A Spell that several kinds of mana could pay for has a button for each (rules 8).
  */
 function buyView(s: GameState, p: Player, legal: Action[]): string {
   if (!buying) return '';
@@ -2193,23 +2243,30 @@ function buyView(s: GameState, p: Player, legal: Action[]): string {
   if (!site || !opt) return '';
   const h = s.hexes[`${p.q},${p.r}`];
   const spell = buying === 'spell';
-  const ids = spell ? s.offers.spells : s.offers.advanced;
+  const monastery = h.site === 'monastery';
+  const ids = spell ? s.offers.spells : monastery ? s.offers.monastery ?? [] : s.offers.advanced;
   const cost = spell ? 7 : 6;
   const inf = influenceAt(p, h) ?? p.influencePoints;
-  const cards = ids.map((id, index) => {
-    const a = legal.find((x): x is Extract<Action, { type: 'buy' }> => x.type === 'buy' && x.item === (spell ? 'spell' : 'advancedAction') && x.index === index && !x.learn);
-    const pay = a && spell ? ` and a ${payText(a.payment!, s)}${a.tax ? ` and a ${payText(a.tax, s)}` : ''}` : '';
-    const why = a ? '' : opt.why || (inf < cost ? `Needs ${cost} Influence (you have ${Math.max(0, inf)})` : spell ? `No ${CARDS[id].color} mana to pay with` : 'Not possible right now');
-    const button = a
-      ? `<button class="primary" data-act="${legal.indexOf(a)}">${siteOptIcon(buying!)}Buy for ${cost} Influence${esc(pay)}${fixedOf(a) ? LOCK : ''}</button>`
-      : `<span class="sitewhy">${esc(why)}</span>`;
-    return `<div class="recruitcard${a ? ' ok' : ' off'}">${cardFace(id, { cls: 'card', terms: true, attrs: `data-peek ${tip(cardFace(id, { cls: 'big', terms: true }))}` })}${button}</div>`;
-  }).join('');
+  type Buy = Extract<Action, { type: 'buy' }>;
+  const card = (index: number, face: string, color: string | null): string => {
+    const ways = legal.filter((x): x is Buy => x.type === 'buy' && x.item === (spell ? 'spell' : 'advancedAction') && x.index === index && !x.learn && !!x.monastery === monastery);
+    const why = ways.length ? '' : opt.why || (inf < cost ? `Needs ${cost} Influence (you have ${Math.max(0, inf)})` : color ? `No ${color} mana to pay with` : 'Not possible right now');
+    const mana = (a: Buy): string => (a.payment ? ` and a ${payText(a.payment, s)}${a.tax ? ` and a ${payText(a.tax, s)}` : ''}` : '');
+    const marks = (a: Buy): string => [a.payment, a.tax].flatMap((x) => (x ? [manaMark(x, s)] : [])).join('');
+    const buttons = ways.length > 1
+      ? `<small class="buyways">${kw(`Buy for ${cost} Influence and one ${color} mana. Pay the mana with:`)}</small>${ways.map((a) => `<button class="primary" data-act="${legal.indexOf(a)}">${marks(a)}${esc(cap(mana(a).replace(/^ and an? /, '')))}${fixedOf(a) ? LOCK : ''}</button>`).join('')}`
+      : ways.map((a) => `<button class="primary" data-act="${legal.indexOf(a)}">${siteOptIcon(buying!)}Buy for ${cost} Influence${esc(mana(a))}${fixedOf(a) ? LOCK : ''}</button>`).join('');
+    return `<div class="recruitcard${ways.length ? ' ok' : ' off'}">${face}${buttons || `<span class="sitewhy">${esc(why)}</span>`}</div>`;
+  };
+  const cards = ids.map((id, index) => card(index, cardFace(id, { cls: 'card', terms: true, attrs: `data-peek ${tip(cardFace(id, { cls: 'big', terms: true }))}` }), spell ? CARDS[id].color : null));
+  // At a green city the top card of the deck is for sale too, unseen (rules 8).
+  if (!spell && !monastery && s.rules >= 8 && s.decks.advanced.length) cards.push(card(-1, cardBack('advanced', 'Top card of the deck, unseen until you buy it'), null));
   const what = spell ? 'Spells' : 'Advanced Actions';
-  const note = spell
-    ? 'The Spells on offer. Each costs 7 Influence and a mana of its colour, and goes to your discard pile.'
-    : 'The Advanced Actions on offer. Each costs 6 Influence and goes to your discard pile.';
-  return `<div class="pileview recruitview buyview" data-buyview="${buying}"><div class="pilehead"><b>Buy ${spell ? 'a Spell' : 'an Advanced Action'} at ${esc(site.place)}</b><span class="chip">Influence to spend: ${inf}</span><button data-buy-close title="Close (Esc)">\u2715</button></div><div class="pilebody"><p class="pilenote">${kw(note)}</p><div class="pilecards">${cards || `<div class="pilenone">No ${what} on offer.</div>`}</div></div></div>`;
+  const once = p.interacted ? '' : ', with your Reputation counted once';
+  const note = spell ? `The Spells on offer. Each costs 7 Influence${once}, and a mana of its colour. It goes on top of your draw pile.`
+    : monastery ? `The Advanced Actions that monasteries teach, one for each monastery standing when the Units were last dealt or found since. Each costs 6 Influence${once}. It goes on top of your draw pile, and no other takes its place until the next Round.`
+    : `The Advanced Actions on offer. Each costs 6 Influence${once}. It goes on top of your draw pile.`;
+  return `<div class="pileview recruitview buyview" data-buyview="${buying}"><div class="pilehead"><b>Buy ${spell ? 'a Spell' : 'an Advanced Action'} at ${esc(site.place)}</b><span class="chip">Influence to spend: ${inf}</span><button data-buy-close title="Close (Esc)">\u2715</button></div><div class="pilebody"><p class="pilenote">${kw(note)}</p><div class="pilecards">${cards.join('') || `<div class="pilenone">No ${what} on offer${monastery ? ' until the next Round' : ''}.</div>`}</div></div></div>`;
 }
 
 /** The Units this place recruits, each with its cost and whether it can be recruited now, and why not (G72). */
@@ -2316,6 +2373,8 @@ function rowChoice(s: GameState, c: Combat, i: number, b: EnemyBar | null, legal
   }
   const p = s.players[c.playerId];
   if (c.phase === 'damage') {
+    const first = legal.find((x) => x.type === 'nextAttack' && x.target === i);
+    if (first) return { go: false, html: btn('pass', `data-act="${legal.indexOf(first)}"`, buttonIcon('wound'), `Take ${name}'s damage first`) };
     if (c.damage?.enemy !== i) return none;
     const acts = legal.filter((x): x is Extract<Action, { type: 'assignDamage' }> => x.type === 'assignDamage');
     const buttons = acts.map((a) => btn(a.to < 0 ? 'take' : 'unit', `data-act="${legal.indexOf(a)}"`, buttonIcon(a.to < 0 ? 'wound' : 'unit'), esc(describeFor(a, s)), fixedOf(a))).join('');
@@ -2375,7 +2434,8 @@ function combatRow(s: GameState, c: Combat, i: number, legal: Action[]): string 
   const def = ENEMY[e.enemyId];
   const attack = enemyAttack(e);
   const abilities = [...enemyAbilities(e), ...(e.siteFortified ? ['walls'] : [])];
-  const resists = enemyResists(e) as string[];
+  // (While what it summoned stands in its place, the Summoner's own Armor and resistances are what the Attack phase will meet.)
+  const resists = enemyResists(summonerOf(e)) as string[];
   const state = e.defeated ? ['defeated', 'Defeated'] : e.blocked ? ['blocked', 'Blocked'] : e.noAttack ? ['quiet', 'Not attacking'] : e.dealt ? ['dealt', 'Damage dealt'] : ['open', c.phase === 'attack' || c.phase === 'ranged' ? 'Still standing' : 'Still to deal with'];
   const num = (icon: string, value: string, label: string, term: string, pic = iconSvg(icon, 20)) => `<span class="cestat" data-kw="${term}">${pic}<b>${value}</b><small>${label}</small></span>`;
   const atk = attack ? `${ELEMENT[attack.element]}${attack.value}` : 'Summons';
@@ -2385,7 +2445,7 @@ function combatRow(s: GameState, c: Combat, i: number, legal: Action[]): string 
   const lit = rowPicks.size ? (rowPicks.has(i) ? ' picking' : ' unpicked') : '';
   return `<div class="cenemy cerow ${state[0]}${lit}" data-key="ce-${i}" data-state="${state[0]}">
     <div class="ceprofile">${enemyPicture(e.enemyId)}<b class="cename">${esc(def.name)}</b><small class="cetype">${kw(cap(GROUP_NAME[def.group]))}${e.summonedId ? ` · calls ${esc(ENEMY[e.summonedId].name)}` : ''}</small><span class="cestate">${state[1]}</span></div>
-    <div class="ceinfo"><div class="cestats">${num('attack', atk, 'Attack', 'attack', attackIcon(attack?.element ?? null, 20))}${num('armor', String(enemyArmor(e)), 'Armor', 'armor')}${num('fame', String(def.fame), 'Fame', 'fame')}</div>${traitList({ attack: attack?.element ?? null, abilities, resists, site: c.site?.kind })}</div>
+    <div class="ceinfo"><div class="cestats">${num('attack', atk, 'Attack', 'attack', attackIcon(attack?.element ?? null, 20))}${num('armor', String(enemyArmor(summonerOf(e))), 'Armor', 'armor')}${num('fame', String(def.fame), 'Fame', 'fame')}</div>${traitList({ attack: attack?.element ?? null, abilities, resists, site: c.site?.kind })}</div>
     <div class="cegauge">${gauge}${choice.html ? `<div class="ceacts">${choice.html}</div>` : ''}</div>
   </div>`;
 }
@@ -2540,6 +2600,11 @@ function skillCard(id: string, from: string, attrs: string): string {
     <span class="skillfx">${kw(def.effect)}</span>${from || def.interactive ? `<small class="dim">${esc(from)}${def.interactive ? `${from ? ' · ' : ''}also affects the other players` : ''}</small>` : ''}${later}</span></button>`;
 }
 
+/** The small mark of a kind of reward. */
+const rewardMark = (kind: Player['pending'][number]['kind']): string =>
+  kind === 'crystal' ? buttonIcon('mana') : kind === 'unit' ? buttonIcon('unit') : kind === 'levelUp' ? buttonIcon('level')
+    : actionIcon('', { type: 'buy', item: kind === 'advancedAction' ? 'advancedAction' : kind } as Action);
+
 /**
  * The end-of-turn choices drawn as the things being chosen, not as their names: a level-up asks for the Skill
  * first (each with its full text) and then the Advanced Action (as cards); a reward Spell, Advanced Action,
@@ -2569,7 +2634,15 @@ function rewardView(s: GameState, p: Player, claims: Action[], legal: Action[]):
     return `<div class="lvlup"><span class="crumbs"><button class="back" data-levelback title="Pick another Skill">◂</button><span>Skill: ${esc(SKILL[levelSkill].name)}</span></span>
       <span class="ask">Pick the Advanced Action that comes with it</span><div class="rewardcards">${withIt.map((a) => (a.type === 'claim' && a.index >= 0 ? cardOf(s.offers.advanced[a.index], a) : `<button data-act="${legal.indexOf(a)}">No Advanced Action${lock(a)}</button>`)).join('')}</div></div>`;
   }
-  const ask = { spell: 'Pick a Spell', advancedAction: 'Pick an Advanced Action', artifact: 'Pick the Artifact to keep (the other goes back under the deck)', unit: 'Pick a Unit to join you' }[head.kind];
+  // The other rewards due, any of which may be claimed before this one (rules 8).
+  const others = legal.filter((a): a is Extract<Action, { type: 'rewardFirst' }> => a.type === 'rewardFirst');
+  const order = others.length ? `<div class="rewardorder"><small class="dim">You choose the order. Claim first instead:</small>${others.map((a) => `<button data-act="${legal.indexOf(a)}">${rewardMark(p.pending[a.at].kind)}${esc(cap(REWARD_NAME[p.pending[a.at].kind]))}</button>`).join('')}</div>` : '';
+  if (head.kind === 'crystal') {
+    const colors = claims.map((a) => (a.type === 'claim' ? `<button class="crystalpick" data-act="${legal.indexOf(a)}">${crystalSvg(BASIC_COLORS[a.index], 34)}<span>${cap(BASIC_COLORS[a.index])}</span><small class="dim">you have ${p.crystals[BASIC_COLORS[a.index]]}</small></button>` : '')).join('');
+    return `<div class="lvlup"><span class="ask">Gold rolled: pick the colour of your crystal</span><div class="rewardcards">${colors}</div>${order}</div>`;
+  }
+  const keep = head.kind === 'artifact' ? head.keep ?? 1 : 1;
+  const ask = { spell: 'Pick a Spell', advancedAction: 'Pick an Advanced Action', artifact: keep > 1 ? `Pick an Artifact to keep: ${keep} of these ${head.kind === 'artifact' ? head.options!.length : ''} are yours, and the last goes back under the deck` : 'Pick the Artifact to keep (the other goes back under the deck)', unit: 'Pick a Unit to join you' }[head.kind];
   if (head.kind === 'unit') {
     // A Unit as a reward is chosen in two steps where every command token is in use (Sam, 2026-12-06): first the
     // Unit to gain, each shown once, then which of the hero's Units it takes the place of. Before, every pair of the
@@ -2587,7 +2660,7 @@ function rewardView(s: GameState, p: Player, claims: Action[], legal: Action[]):
         const next = ways.some((a) => a.disband !== undefined) ? 'then choose a Unit to disband' : 'then choose where it goes';
         return `<div class="rewardpick step" data-rewardunit="${index}" role="button" tabindex="0">${unitCard(id)}<small class="dim">${next}</small></div>`;
       }).join('');
-      return `<div class="lvlup"><span class="ask">Pick a Unit to join you</span><div class="rewardcards">${cards}</div>${none}</div>`;
+      return `<div class="lvlup"><span class="ask">Pick a Unit to join you</span><div class="rewardcards">${cards}</div>${none}${order}</div>`;
     }
     const gained = s.offers.units[rewardUnit];
     const ways = gains.filter((a) => a.index === rewardUnit);
@@ -2604,7 +2677,7 @@ function rewardView(s: GameState, p: Player, claims: Action[], legal: Action[]):
     if (head.kind === 'advancedAction') return cardOf(s.offers.advanced[a.index], a);
     return head.kind === 'artifact' ? cardOf(head.options![a.index], a) : '';
   }).join('');
-  return `<div class="lvlup"><span class="ask">${ask}</span><div class="rewardcards">${faces}</div>${none}</div>`;
+  return `<div class="lvlup"><span class="ask">${ask}</span><div class="rewardcards">${faces}</div>${none}${order}</div>`;
 }
 
 // ---------------------------------------------------------------- the end of the Round announced (G79)
@@ -2657,7 +2730,7 @@ let announced = '';
  */
 function yourTurn(s: GameState, p: Player, shared: boolean): void {
   const choosing = s.phase === 'tactics';
-  if (!choosing && (s.phase !== 'turns' || s.endOfTurn)) return;
+  if (!choosing && (s.phase !== 'turns' || s.endOfTurn || s.bannerQueue?.length)) return;
   const key = `${s.round}.${s.phase}.${s.turnIndex}.${p.id}`;
   if (key === announced) return;
   announced = key;
@@ -2867,7 +2940,7 @@ function draw(): void {
     .filter((a) => !(blockRows && (a.type === 'block' || (a.type === 'endPhase' && unsettled > 0))))
     // Defeating one enemy is its bar on the combat screen (Sam, 2026-12-07); what stays here is striking several
     // together. (Where that is a set to tick, more than three ways, the set stays whole.)
-    .filter((a) => !(onBars && ((a.type === 'attack' && a.targets.length === 1) || a.type === 'block' || a.type === 'assignDamage' || (a.type === 'endPhase' && unsettledNow.length > 0 && !tutorial))));
+    .filter((a) => !(onBars && ((a.type === 'attack' && a.targets.length === 1) || a.type === 'block' || a.type === 'assignDamage' || a.type === 'nextAttack' || (a.type === 'endPhase' && unsettledNow.length > 0 && !tutorial))));
   const tabLink = (kind: 'units' | 'skills') => `<button class="tablink" data-handtab="${kind}">${buttonIcon(kind === 'units' ? 'unit' : 'special')}${kind === 'units' ? 'Units' : 'Skills'}</button>`;
   const tabKinds = [tabUses.some((a) => a.type === 'useUnit') ? tabLink('units') : '', tabUses.some((a) => a.type === 'useSkill') ? tabLink('skills') : ''].filter(Boolean);
   // G135: what the glow in the hand means, said once in the fight's panel.
@@ -2903,17 +2976,17 @@ function draw(): void {
   // It opens by itself the first time the choice comes up; after that, from its button in the Turn box.
   else if (prepSeen !== `${s.round}.${p.id}`) { prepSeen = `${s.round}.${p.id}`; preparing = true; }
   // End-of-turn choices are made from the things themselves.
-  const choosing = human && !replay && !!s.endOfTurn && !s.endOfTurn.confirm && !!p.pending.length && plain.length > 0 && plain.every((a) => a.type === 'claim');
+  const choosing = human && !replay && !!s.endOfTurn && !s.endOfTurn.confirm && !!p.pending.length && plain.length > 0 && plain.every((a) => a.type === 'claim' || a.type === 'rewardFirst');
   // Which choice is due: the pop-up put away for one choice opens again for the next.
-  const choiceKey = choosing ? `${s.round}.${p.id}.${p.pending.length}.${p.pending[0].kind}.${levelSkill ?? ''}.${rewardUnit ?? ''}` : '';
+  const choiceKey = choosing ? `${s.round}.${p.id}.${p.pending.length}.${p.pending[0].kind}${p.pending[0].kind === 'artifact' ? p.pending[0].options?.length ?? '' : ''}.${levelSkill ?? ''}.${rewardUnit ?? ''}` : '';
   if (rewardHidden !== null && rewardHidden.split('.').slice(0, 4).join('.') !== choiceKey.split('.').slice(0, 4).join('.')) rewardHidden = null;
   const popHidden = choosing && rewardHidden !== null;
-  const choiceName = choosing ? ({ levelUp: 'your level-up', spell: 'your Spell', advancedAction: 'your Advanced Action', artifact: 'your Artifact', unit: 'your Unit' } as Record<string, string>)[p.pending[0].kind] ?? 'your reward' : '';
+  const choiceName = choosing ? ({ levelUp: 'your level-up', spell: 'your Spell', advancedAction: 'your Advanced Action', artifact: 'your Artifact', unit: 'your Unit', crystal: 'your crystal' } as Record<string, string>)[p.pending[0].kind] ?? 'your reward' : '';
   // The Skill picked stays picked through a take-back, so Undo steps back one choice, not two.
   if (!s.endOfTurn || replay) { levelSkill = null; rewardUnit = null; }
 
   const unitKeys = copies(s.offers.units);
-  const offers = fold('units', `${deckMark('unit-regular', 'unit-elite')}Units for hire`, `<div class="minis unitoffer">${s.offers.units.map((id, i) => unitMini(id, `offer-${unitKeys[i]}`)).join('') || '<span class="dim">none</span>'}</div>${s.round < s.totalRounds && s.offers.units.length ? `<div class="offernote">${kw('At the end of the Round all of them go, and new Units are dealt.')}</div>` : ''}`, { term: 'unit', sum: `${s.offers.units.length}` })
+  const offers = fold('units', `${deckMark('unit-regular', 'unit-elite')}Units for hire`, `<div class="minis unitoffer">${s.offers.units.map((id, i) => unitMini(id, `offer-${unitKeys[i]}`)).join('') || '<span class="dim">none</span>'}</div>${s.offers.monastery?.length ? `<div class="offernote">${kw('Sold at monasteries for 6 Influence:')}</div><div class="minis monasteryoffer">${s.offers.monastery.map((id) => cardMini(id, `offer-${id}`, 'On offer at any monastery that still stands, for 6 Influence.')).join('')}</div>` : ''}${s.round < s.totalRounds && s.offers.units.length ? `<div class="offernote">${kw('At the end of the Round all of them go, and new Units are dealt.')}</div>` : ''}`, { term: 'unit', sum: `${s.offers.units.length}` })
     + fold('advanced', `${deckMark('advanced')}Advanced Actions`, cardOffer(s, s.offers.advanced, 'On offer. Taken when you reach an even Level, or bought in a conquered green city for 6 Influence.'), { term: 'advanced', sum: `${s.offers.advanced.length}` })
     + fold('spells', `${deckMark('spell')}Spells`, cardOffer(s, s.offers.spells, 'On offer. Won by conquering a mage tower, or bought at a conquered tower or blue city for 7 Influence and one mana of its colour.'), { term: 'spell', sum: `${s.offers.spells.length}` });
   const tactic = p.tactic ? TACTICS[s.time].find((t) => t.number === p.tactic)!.name : '';
@@ -2922,7 +2995,10 @@ function draw(): void {
     : !human ? (control(pid) === 'ai' || !online ? `${esc(p.name)} is thinking…` : online.info.seats[pid].kind === 'remote' && online.info.seats[pid].who === null ? `${esc(p.name)}'s seat is open — waiting for a player` : `Waiting for ${esc(p.name)}`)
     : s.mindRead ? (s.mindRead.queue.length ? `${esc(s.players[s.mindRead.by].name)} cast ${s.mindRead.steal ? 'Mind Steal' : 'Mind Read'}: give up a ${s.mindRead.color} card` : 'Mind Steal: keep one of the cards given up?')
     : s.endOfTurn?.owed ? `Your deck ran out with ${s.endOfTurn.owed} more to draw: use Long Night and go on drawing, or end the turn`
-    : s.endOfTurn ? (s.endOfTurn.confirm || !p.pending.length ? (plain.some((a) => a.type === 'tidy') ? 'End of turn: before you draw, discard any cards you do not want, or end the turn to keep them' : 'End of turn: all chosen. Undo to change your mind, or end the turn') : `End of turn: choose your ${p.pending[0].kind === 'levelUp' ? 'level-up' : p.pending[0].kind}`)
+    : s.bannerQueue?.length ? 'A new Round begins: take a Banner back into your deck, or leave them with your Units'
+    : legal.some((a) => a.type === 'forfeit') ? 'The Round is ending and you have no cards left: pass'
+    : s.endOfTurn?.owes && plain.some((a) => a.type === 'tidy') ? 'End of turn: you used no card this turn, so discard one'
+    : s.endOfTurn ? (s.endOfTurn.confirm || !p.pending.length ? (plain.some((a) => a.type === 'tidy') ? 'End of turn: before you draw, discard any cards you do not want, or end the turn to keep them' : 'End of turn: all chosen. Undo to change your mind, or end the turn') : `End of turn: choose your ${p.pending[0].kind === 'advancedAction' ? 'Advanced Action' : p.pending[0].kind === 'levelUp' ? 'level-up' : p.pending[0].kind}`)
     : s.phase === 'tactics' ? 'Choose a tactic'
     : p.pendingCrystals > 0 && legal.some((a) => a.type === 'chooseCrystal') ? (p.crystalRolls?.rolls.includes('gold') ? 'Gold rolled: choose the colour of your crystal' : 'Choose the colour of your crystal')
     : `${esc(p.name)}'s turn${tactic ? ` — ${tactic}` : ''}`;
@@ -3070,7 +3146,7 @@ function draw(): void {
       </div>
     </div></div>${choosing && !popHidden ? `<div class="rewardpop${tutorial ? ' withcoach' : ''}" data-key="reward-pop" role="dialog" aria-modal="true" aria-label="Choose ${esc(choiceName)}">
       <div class="rewardpanel"><div class="rewardhead"><h2>${esc(cap(prompt.replace(/^End of turn: /, '')))}</h2><button data-rewardhide title="Put it away to look at the map or your hand (Esc). It comes back from the button in the bottom right corner.">Hide ▾</button></div>
-      ${rewardView(s, p, plain, legal)}
+      ${rewardView(s, p, plain.filter((a) => a.type === 'claim'), legal)}
       <div class="rewardfoot">${game.canUndo() ? '<button data-rewardundo>Undo</button>' : ''}<small class="dim">Point at a card to see it whole. ${LOCK} marks a choice that cannot be undone.</small></div></div></div>` : ''}${fight ? `<div class="rewardpop fightpop${step ? ' withcoach' : ''}" data-key="fight-pop" role="dialog" aria-modal="true" aria-label="What the fight brought">
       <div class="rewardpanel">${fightView(fight, s.players[fight.playerId], { picture: enemyPicture, mark: (site) => `<span class="frmark">${siteMark(site, 58)}</span>`, confirm: replay ? (replay.k < replay.rec.steps.length ? 'Go on with the replay' : 'Close') : 'Confirm', whose: replay || humans > 1 ? `<span class="chip big">${heroPortrait(p.hero, heroColor(p.hero, p.id), 22)} ${esc(s.players[fight.playerId].name)}</span>` : '' })}</div></div>` : ''}${step && coachOut ? coach(true) : ''}`;
   // One way back to a choice put away (G103): the button in the turn panel. No second, floating one.
@@ -3355,6 +3431,16 @@ function draw(): void {
       if (a && (a.type === 'endPhase' || a.type === 'endTurn')) el.insertAdjacentHTML('beforeend', `<small class="skillnote">${esc(names)} not used ${s.combat ? 'this phase' : 'this turn'}</small>`);
     });
   }
+  // Ending the turn says what else it would bring: the way back from a lake, or a card to give up (rules 8).
+  if (human && !replay) {
+    const back = withdrawal(s, p);
+    const owed = owesCard(s, p);
+    if (back || owed) app().querySelectorAll<HTMLElement>('[data-act]').forEach((el) => {
+      if (legal[Number(el.dataset.act)]?.type !== 'endTurn') return;
+      if (back) el.insertAdjacentHTML('beforeend', `<small class="skillnote" data-withdraw>Nobody can stop here: back to safe ground, ${back} Wound${back > 1 ? 's' : ''}</small>`);
+      if (owed) el.insertAdjacentHTML('beforeend', '<small class="skillnote" data-owes>No card used this turn: you will discard one</small>');
+    });
+  }
   // The locals' options (G72): Recruit opens the Units this place recruits; others with several choices open them.
   app().querySelectorAll<HTMLElement>('[data-siteopt]').forEach((el) => (el.onclick = () => {
     const key = el.dataset.siteopt!;
@@ -3489,6 +3575,16 @@ function perform(a: Action, heard = false): number {
     log.push(`${after.players[pid].name}: crystal rolls: ${said}`);
     if (!fightDue()) announce(`Crystal rolls: ${said}`, 5200);
   }
+  // What the end of the turn did besides (rules 8): a Forced Withdrawal, and the crystals of a ruins token.
+  if (a.type === 'endTurn') {
+    const back = withdrawal(before, before.players[pid]);
+    if (back) {
+      const said = `Forced Withdrawal: back to safe ground, ${back} Wound${back > 1 ? 's' : ''} taken`;
+      log.push(`${after.players[pid].name}: ${said}`);
+      if (control(pid) === 'local') announce(said, 5200);
+    }
+    if (before.rules >= 8 && before.players[pid].rewards.includes('crystals4')) log.push(`${after.players[pid].name}: a crystal of each colour from the ruins`);
+  }
   logFight(before, after);
   // Its pop-up opens once the last blow has been seen to land.
   const over = !!fightEnded(before, after) && fightDue();
@@ -3528,13 +3624,14 @@ function arrangeLesson(): void {
 
 /** Keep the step as part of the acting player's turn, and file the turn once it is over. */
 function remember(before: GameState, action: Action, after: GameState, pid: number, text: string, cardId?: string): void {
-  if (before.phase !== 'turns') return;
+  // (Banners taken back between two Rounds are no part of a turn.)
+  if (before.phase !== 'turns' || before.bannerQueue?.length) return;
   // What the others give up to a Mind Read is part of its caster's turn.
   if (before.mindRead) pid = before.mindRead.by;
   if (!recording || recording.pid !== pid) recording = { pid, round: before.round, start: before, steps: [], ended: false };
   recording.steps.push({ action, state: after, text, cardId });
   if (action.type === 'endTurn' || action.type === 'finishTurn') recording.ended = true;
-  const over = !after.endOfTurn && !after.mindRead && (recording.ended || after.phase !== 'turns' || currentPlayerId(after) !== pid);
+  const over = !after.endOfTurn && !after.mindRead && (recording.ended || !!after.bannerQueue?.length || after.phase !== 'turns' || currentPlayerId(after) !== pid);
   if (over) {
     lastTurn[pid] = recording;
     recording = null;

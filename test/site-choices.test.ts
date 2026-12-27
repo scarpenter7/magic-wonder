@@ -53,8 +53,8 @@ describe('a site\'s choices open in the panel, under the option', () => {
     expect(view.classList.contains('recruitview')).toBe(true);
     expect(view.querySelector('.pilehead b')!.textContent).toBe('Buy an Advanced Action at the green city');
     expect(view.querySelector('.pilehead .chip')!.textContent).toBe('Influence to spend: 10');
-    expect(cards().map((c) => c.querySelector('.face .cname, .face .ctitle')!.textContent)).toEqual(offer.map((id) => CARDS[id].name));
-    expect(cards().map((c) => c.querySelector('button')!.textContent!.trim())).toEqual(offer.map(() => 'Buy for 6 Influence'));
+    expect(cards().map((c) => c.querySelector('.face .cname, .face .ctitle')!.textContent)).toEqual([...offer.map((id) => CARDS[id].name), 'Top card of the deck, unseen until you buy it']);
+    expect(cards().map((c) => c.querySelector('button')!.textContent!.trim())).toEqual([...offer, ''].map(() => 'Buy for 6 Influence'));
     // Closed and opened again, as Recruit's.
     document.querySelector<HTMLElement>('[data-buy-close]')!.click();
     expect(document.querySelector('[data-buyview]')).toBeNull();

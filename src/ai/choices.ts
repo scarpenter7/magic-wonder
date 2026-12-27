@@ -1,4 +1,4 @@
-import { CARDS, WOUND, type Action, type BasicColor, type GameState, type Player } from '../engine';
+import { BASIC_COLORS, CARDS, WOUND, type Action, type BasicColor, type GameState, type Player } from '../engine';
 import { cardRating, keepWorth, skillRating, unitRating, unitWorth, type Ctx } from './value';
 
 /**
@@ -57,6 +57,9 @@ export function claim(state: GameState, p: Player, legal: Action[], ctx: Ctx): A
   if (refill) return refill;
   const finish = legal.find((a) => a.type === 'finishTurn');
   if (finish) return finish;
+  // A turn in which no card was used ends with a discard: the card that will be missed least (rules 8).
+  const tidy = legal.filter((a): a is Extract<Action, { type: 'tidy' }> => a.type === 'tidy');
+  if (tidy.length) return tidy.reduce((x, y) => (keepWorth(y.card) < keepWorth(x.card) ? y : x));
   const head = p.pending[0];
   const options = legal.filter((a): a is Extract<Action, { type: 'claim' }> => a.type === 'claim');
   if (!head || !options.length) return legal[0];
@@ -72,6 +75,7 @@ export function claim(state: GameState, p: Player, legal: Action[], ctx: Ctx): A
         // A Unit that has to make way is a loss to set against the newcomer.
         return a.disband === undefined ? worth : worth - unitWorth(p.units[a.disband], ctx) - 1.5;
       }
+      case 'crystal': return colours(p)[BASIC_COLORS[a.index]] - p.crystals[BASIC_COLORS[a.index]];
       case 'levelUp':
         return (a.skill ? skillRating(a.skill) : 0) + (a.index >= 0 ? 0.8 * cardRating(state.offers.advanced[a.index]) : 0);
     }
@@ -108,7 +112,8 @@ export function opening(state: GameState, p: Player, legal: Action[]): Action | 
     const stash = sparing.find((a) => a.choice === 'stash');
     return stash && p.tacticStore.length < 2 && p.deck.length > 2 ? stash : sparing.find((a) => a.choice === 'take')!;
   }
-  if (p.actionsTaken === 0 && legal.some((a) => a.type === 'slowRecovery')) return legal.find((a) => a.type === 'announceEndOfRound') ?? legal.find((a) => a.type === 'slowRecovery')!;
+  // (From rules 8 a hand of nothing but Wounds still has Skills, Units, Healing and the night's tactics to turn to first.)
+  if (state.rules < 8 && p.actionsTaken === 0 && legal.some((a) => a.type === 'slowRecovery')) return legal.find((a) => a.type === 'announceEndOfRound') ?? legal.find((a) => a.type === 'slowRecovery')!;
   const longNight = legal.find((a) => a.type === 'longNight');
   if (longNight) return longNight;
   if (state.combat || p.actionDone || p.rested || p.interacted) return null;
@@ -134,7 +139,7 @@ export function opening(state: GameState, p: Player, legal: Action[]): Action | 
 
 /** When nothing better is known: end what can be ended, in the order that does least harm. */
 export function fallback(legal: Action[]): Action {
-  for (const type of ['finishTurn', 'endTurn', 'endPhase', 'announceEndOfRound', 'slowRecovery'] as const) {
+  for (const type of ['keepBanners', 'finishTurn', 'endTurn', 'endPhase', 'forfeit', 'announceEndOfRound', 'slowRecovery'] as const) {
     const a = legal.find((x) => x.type === type);
     if (a) return a;
   }

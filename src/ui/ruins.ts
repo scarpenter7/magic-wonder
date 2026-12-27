@@ -35,6 +35,7 @@ export function guardWords(groups: EnemyGroup[]): string {
 const REWARD: Record<string, [string, string]> = {
   spell: ['a Spell', 'Spells'], artifact: ['an Artifact', 'Artifacts'], advancedAction: ['an Advanced Action', 'Advanced Actions'],
   unit: ['a Unit', 'Units'], crystals4: ['4 crystals: one red, one blue, one green, one white', ''],
+  crystalRoll: ['a mana die rolled for a crystal', 'mana dice rolled for crystals'],
 };
 /** What beating a ruins token's guards gives, in plain words: "an Artifact and a Spell", "two Artifacts". */
 export function rewardWords(rewards: string[]): string {

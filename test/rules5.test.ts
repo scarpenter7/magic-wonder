@@ -93,7 +93,8 @@ describe('G32: ending a combat phase', () => {
     const left = skip(fight(turn().s, 'prowlers'), 'attack');
     expect(endPhase(left).undoable).toBe(true);
 
-    // A monster den rolls two dice for its crystals: that cannot be taken back.
+    // A monster den rolls two dice for its crystals: before rules 8 at once, and that cannot be taken back. From rules 8
+    // they are rolled at the end of the turn, so the blow itself can be.
     const { s, id } = turn();
     Object.assign(s.hexes['1,0'], { site: 'den', garrison: [{ enemyId: 'minotaur', revealed: false }] });
     Object.assign(s.players[id], { q: 1, r: 0 });
@@ -101,7 +102,8 @@ describe('G32: ending a combat phase', () => {
     d.combat!.points.melee.physical = 10;
     const den = take(d, { type: 'attack', targets: [0] });
     expect(den.after.hexes['1,0'].owner).toBe(id);
-    expect(den.undoable).toBe(false);
+    expect(den.undoable).toBe(true);
+    expect(take({ ...d, rules: 7 }, { type: 'attack', targets: [0] }).undoable).toBe(false);
   });
 
   it('the AI still plays whole games, its plans following what can and cannot be undone', () => {

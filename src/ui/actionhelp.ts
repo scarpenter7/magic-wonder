@@ -1,4 +1,4 @@
-import { TACTICS, UNIT, type Action, type GameState, type Player } from '../engine';
+import { TACTICS, UNIT, owesCard, withdrawal, type Action, type GameState, type Player } from '../engine';
 import { unitAbilityNote } from './choices';
 import { endTurnWords } from './text';
 
@@ -39,12 +39,19 @@ export function actionHelp(a: Action | { type: 'undo' }, s: GameState, p: Player
         ],
       };
     case 'endTurn': {
+      // What this turn would end with that a hero may not expect (rules 8).
+      const back = withdrawal(s, p);
+      const extra = [
+        ...(back ? [`Nobody can stop here. Your turn ends with a Forced Withdrawal: you go back the way you came to the nearest safe space and take ${back} Wound${back > 1 ? 's' : ''}, one for each space.`] : []),
+        ...(owesCard(s, p) ? ['You used no card this turn. A turn needs at least one, so you will discard a card before you draw.'] : []),
+      ];
       // Named by what it begins; "End turn" is only the last click (Sam, 2026-12-06).
       const title = endTurnWords(s);
-      if (title === 'End turn') return { title, lines: ['Ends your turn and passes play to the next hero. Cards played go to your discard pile, Move, Influence and mana tokens left over are lost, and you draw back up to your hand limit.', 'It cannot be taken back.'] };
+      if (title === 'End turn') return { title, lines: [...extra, 'Ends your turn and passes play to the next hero. Cards played go to your discard pile, Move, Influence and mana tokens left over are lost, and you draw back up to your hand limit.', 'It cannot be taken back.'] };
       return {
         title,
         lines: [
+          ...extra,
           'You are done acting this turn. Cards played go to your discard pile; Move, Influence and mana tokens left over are lost.',
           'Then come the things that happen at the end of a turn: a reward to choose, a crystal from a mine you stand on, a Level reached. Before you draw, you may discard any cards you do not want from your hand.',
           'End turn is the last button: it draws your cards and passes play. This step cannot be taken back.',
@@ -59,13 +66,29 @@ export function actionHelp(a: Action | { type: 'undo' }, s: GameState, p: Player
           'It cannot be taken back once the next hero has begun.',
         ],
       };
+    case 'forfeit':
+      return {
+        title: 'Pass',
+        lines: [
+          'The end of the Round has been announced and you have no card left, in hand or in your draw pile. The rules ask you to give up this turn.',
+          'You get nothing from the space you stand on. The new Round deals you a full hand.',
+        ],
+      };
+    case 'nextAttack':
+      return { title: 'Order of damage', lines: ['You choose the order in which unblocked enemies deal their damage. This one goes first.', 'It matters when a Unit can take a blow for you, or when a Skill lessens the next damage you take.'] };
+    case 'rewardFirst':
+      return { title: 'Order of rewards', lines: ['Claim your rewards in the order you like: this one now, the others after it.'] };
+    case 'takeBanner':
+      return { title: 'Take a Banner back', lines: ['A new Round begins, so you may take this Banner off its Unit. It is shuffled into your deck and you can draw it again.'] };
+    case 'keepBanners':
+      return { title: 'Leave the Banners', lines: ['Your Units keep the Banners they carry, ready for use in the new Round.'] };
     case 'announceEndOfRound':
       return {
         title: 'Announce the end of the Round',
         lines: [
           'Your draw pile is empty, so instead of a turn you may announce that the Round ends.',
           'Every other hero then has one last turn, and the Round is over.',
-          'Takes your whole turn.',
+          s.rules >= 8 ? 'Takes your whole turn: points and mana you have now are lost.' : 'Takes your whole turn.',
         ],
       };
     case 'challenge':
@@ -93,7 +116,7 @@ export function actionHelp(a: Action | { type: 'undo' }, s: GameState, p: Player
     case 'buyHealing':
       return { title: 'Buy healing', lines: [`Pay ${s.hexes[`${p.q},${p.r}`]?.site === 'monastery' ? 2 : 3} Influence for one point of Healing: it heals one Wound in your hand, or one wounded Unit's Wound.`, 'Dealing with the locals is your action for this turn.'] };
     case 'buy':
-      return { title: a.item === 'spell' ? 'Buy a Spell' : a.item === 'artifact' ? 'Buy an Artifact' : 'Buy an Advanced Action', lines: [a.item === 'spell' ? 'Pay 7 Influence and one mana of the Spell\'s colour; the Spell goes to your discard pile.' : a.item === 'artifact' ? 'Pay 12 Influence; the Artifact goes to your discard pile.' : 'Pay 6 Influence; the card goes to your discard pile.', 'Dealing with the locals is your action for this turn.'] };
+      return { title: a.item === 'spell' ? 'Buy a Spell' : a.item === 'artifact' ? 'Buy an Artifact' : 'Buy an Advanced Action', lines: [a.item === 'spell' ? 'Pay 7 Influence and one mana of the Spell\'s colour; the Spell goes on top of your draw pile, so you draw it next.' : a.item === 'artifact' ? 'Pay 12 Influence. At the end of your turn you draw two Artifacts and keep one, which goes on top of your draw pile.' : 'Pay 6 Influence; the card goes on top of your draw pile, so you draw it next.', 'Dealing with the locals is your action for this turn.'] };
     case 'plunder':
       return { title: 'Plunder', lines: [`Burn the village's goods and take what you can carry: ${p.deck.length >= 2 ? 'draw 2 cards now' : p.deck.length === 1 ? 'draw 1 card now, the only one left in your draw pile' : 'nothing to draw, as your draw pile is empty'}.`, 'Costs 1 Reputation. Only at the start of a turn, before anything else, and once a turn.'] };
     case 'burnMonastery':

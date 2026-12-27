@@ -7,7 +7,7 @@ import type { Action, GameState, Op } from '../engine';
  *
  * - Ranged & Siege: a Ranged or Siege Attack, or something done to an enemy (its Armor, its walls, its attack).
  * - Block: Block, or something that takes or lowers an enemy's attack.
- * - Damage: whatever still changes what the damage does (Units made resistant).
+ * - Damage: whatever still changes what the damage does (Units made resistant; from rules 8, an attack stopped or lowered).
  * - Attack: any Attack, or something done to an enemy's Armor, walls or resistances.
  *
  * Out of a fight nothing glows for this.
@@ -24,6 +24,7 @@ function opHelps(op: Op, phase: Phase): boolean {
       const tames = !!op.noAttack || op.attack !== undefined;
       if (phase === 'ranged') return softens || tames || (!softens && !tames);
       if (phase === 'block') return tames || !!op.destroy;
+      if (phase === 'damage') return tames;
       if (phase === 'attack') return softens || (!softens && !tames);
       return false;
     }

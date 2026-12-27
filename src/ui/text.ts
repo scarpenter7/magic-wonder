@@ -1,7 +1,7 @@
 import { enterWords } from './ruins';
 import {
-  WOUND,
-  CARDS, ENEMY, RUIN, SKILL, SPELLS, TACTICS, UNIT, currentPlayerId, enemyAttack, lastTurn, levelFor, unitAbilitiesOf,
+  BASIC_COLORS, WOUND,
+  CARDS, ENEMY, RUIN, SKILL, SPELLS, TACTICS, UNIT, altarTribute, currentPlayerId, enemyAttack, lastTurn, levelFor, unitAbilitiesOf,
   type Action, type Effect, type GameState, type Op, type Payment, type Player,
 } from '../engine';
 
@@ -449,6 +449,9 @@ export function endTurnWords(s: GameState): string {
   return 'End turn';
 }
 
+/** The rewards of the end of a turn, one by one. */
+export const REWARD_NAME: Record<Player['pending'][number]['kind'], string> = { spell: 'Spell', artifact: 'Artifact', advancedAction: 'Advanced Action', unit: 'Unit', crystal: 'crystal', levelUp: 'level-up' };
+
 export function actionText(a: Action, s: GameState): string {
   const p = s.players[currentPlayerId(s)!];
   const c = s.combat;
@@ -474,11 +477,17 @@ export function actionText(a: Action, s: GameState): string {
     case 'attack': return `Defeat ${a.targets.map(enemyName).join(' and ')}`; // offered only when the Attack gathered is enough (Sam, 2026-12-06)
     case 'block': return `Block ${enemyName(a.target)}`;
     case 'assignDamage': return a.to < 0 ? `Hero takes the damage (${c!.damage!.remaining})` : `${UNIT[p.units[a.to].id].name} take the damage`;
+    case 'nextAttack': return `${enemyName(a.target)} deals its damage first`;
     case 'endPhase': return c!.phase === 'attack' ? 'End combat' : `End ${c!.phase} phase`;
     case 'enterSite': {
       const h = s.hexes[`${p.q},${p.r}`];
       // At ruins the button names what it starts (G40).
-      return h.site === 'ruins' && h.ruin ? enterWords(h.ruin.revealed ? RUIN[h.ruin.token] : null) : `Enter the ${h.site}`;
+      const words = h.site === 'ruins' && h.ruin ? enterWords(h.ruin.revealed ? RUIN[h.ruin.token] : null) : `Enter the ${h.site}`;
+      // An altar says what mana it takes, since the hero chooses (rules 8).
+      const pays = a.pays ?? (s.rules >= 8 ? altarTribute(s, p) : null);
+      if (!pays) return words;
+      const each = [...new Set(pays.map((x) => payText(x, s)))].map((t) => { const n = pays.filter((x) => payText(x, s) === t).length; return n > 1 ? `${n} ${t.replace(/^(\S+ \S+)/, '$1s')}` : t; });
+      return `${words}: ${each.join(' + ')}`;
     }
     case 'burnMonastery': return 'Burn the monastery (Reputation -3)';
     case 'buyHealing': return 'Buy 1 Healing';
@@ -490,16 +499,21 @@ export function actionText(a: Action, s: GameState): string {
     case 'healWound': return 'Heal a Wound in your hand';
     case 'harvest': return `Savage Harvesting: discard ${CARDS[p.hand[a.handIndex]].name} for a ${CARDS[p.hand[a.handIndex]].color} crystal`;
     case 'recruit': return `Recruit ${UNIT[s.offers.units[a.index]].name} (${a.bonds ? Math.max(0, UNIT[s.offers.units[a.index]].cost - 5) : UNIT[s.offers.units[a.index]].cost})${a.bonds ? ' under Bonds of Loyalty' : ''}${a.disband !== undefined ? `, disbanding ${UNIT[p.units[a.disband].id].name}` : ''}`;
-    case 'buy': return a.item === 'artifact' ? 'Buy an Artifact (12)' : a.item === 'spell' ? `Buy ${CARDS[s.offers.spells[a.index!]].name} (7 + ${payText(a.payment!)}${a.tax ? ` + ${payText(a.tax)}` : ''})` : a.learn ? `Learning: take ${CARDS[s.offers.advanced[a.index!]].name} (${p.learning?.cost ?? 6} Influence)` : `Buy ${CARDS[s.offers.advanced[a.index!]].name} (6)`;
+    case 'buy': return a.item === 'artifact' ? 'Buy an Artifact (12)' : a.item === 'spell' ? `Buy ${CARDS[s.offers.spells[a.index!]].name} (7 + ${payText(a.payment!)}${a.tax ? ` + ${payText(a.tax)}` : ''})` : a.monastery ? `Learn ${CARDS[s.offers.monastery![a.index!]].name} at the monastery (6)` : a.index === -1 ? 'Buy the top card of the Advanced Action deck, unseen (6)' : a.learn ? `Learning: take ${CARDS[s.offers.advanced[a.index!]].name} (${p.learning?.cost ?? 6} Influence)` : `Buy ${CARDS[s.offers.advanced[a.index!]].name} (6)`;
     case 'claim': {
       const head = p.pending[0];
       if (a.index < 0 && !a.skill) return 'Take nothing';
       if (head.kind === 'artifact') return `Keep ${CARDS[head.options![a.index]].name}`;
+      if (head.kind === 'crystal') return `Take a ${BASIC_COLORS[a.index]} crystal`;
       if (head.kind === 'spell') return `Take ${CARDS[s.offers.spells[a.index]].name}`;
       if (head.kind === 'advancedAction') return `Take ${CARDS[s.offers.advanced[a.index]].name}`;
       if (head.kind === 'unit') return `Take ${UNIT[s.offers.units[a.index]].name}${a.bonds ? ' under Bonds of Loyalty' : ''}${a.disband !== undefined ? `, disbanding ${UNIT[p.units[a.disband].id].name}` : ''}`;
       return `Level up: ${a.skill ? SKILL[a.skill].name : 'no Skill'}${a.index >= 0 ? ` + ${CARDS[s.offers.advanced[a.index]].name}` : ''}`;
     }
+    case 'rewardFirst': return `Claim the ${REWARD_NAME[p.pending[a.at].kind]} first`;
+    case 'takeBanner': return `Take ${CARDS[p.units[a.unit].banner!].name} back from ${UNIT[p.units[a.unit].id].name}`;
+    case 'keepBanners': return 'Leave the Banners where they are';
+    case 'forfeit': return 'Pass: no cards left this Round';
     case 'rethink': return a.handIndices.length ? `Rethink: swap ${a.handIndices.map((i) => CARDS[p.hand[i]].name).join(', ')}` : 'Rethink: keep this hand';
     case 'stealDie': return `Steal the ${s.source[a.index].color} die`;
     case 'prepare': return `Preparation: take ${CARDS[a.card].name}`;

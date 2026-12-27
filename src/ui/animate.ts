@@ -319,14 +319,14 @@ function emblemFor(step: Step): string {
     }
     case 'attack': case 'challenge': case 'enterSite': case 'burnMonastery': return 'attack';
     case 'block': return 'block';
-    case 'assignDamage': return 'wound';
+    case 'assignDamage': case 'nextAttack': return 'wound';
     case 'buyHealing': case 'healUnit': case 'healWound': return 'heal';
     case 'recruit': case 'useUnit': return 'unit';
     case 'buy': return 'influence';
     case 'plunder': case 'rest': case 'slowRecovery': case 'prepare': case 'rethink': return 'draw';
     case 'chooseCrystal': case 'harvest': case 'stealDie': case 'manaSearch': case 'meditate': case 'sparingPower': return 'mana';
     case 'useSkill': case 'chooseTactic': case 'rightMoment': case 'longNight': return 'special';
-    case 'claim': return 'fame';
+    case 'claim': case 'rewardFirst': return 'fame';
     case 'explore': return 'map';
     default: return '';
   }
@@ -687,7 +687,7 @@ export function play(before: Snapshot, step: Step): number {
     lasts(banner(`${iconSvg(next.time, 30)} Round ${next.round} · ${next.time === 'day' ? 'Day' : 'Night'}`, `round ${next.time}`, 1200));
     if (next.time !== prev.time) lasts(sweep(next.time));
     else { const map = document.querySelector('.mapwrap'); if (map) run(map, [{ filter: 'brightness(.35)' }, { filter: 'brightness(1)' }], 900); }
-  } else if (!step.replay && next.phase === 'turns' && !next.endOfTurn) {
+  } else if (!step.replay && next.phase === 'turns' && !next.endOfTurn && !next.bannerQueue?.length) {
     const a = prev.phase === 'turns' ? currentPlayerId(prev) : null;
     const b = currentPlayerId(next);
     if (b !== null && (a !== b || action.type === 'endTurn' || action.type === 'finishTurn')) {

@@ -3,6 +3,7 @@ import {
   type Action, type BasicColor, type Combat, type Element, type GameState, type Op, type Payment, type Player, type Pool,
 } from '../engine';
 import { canBlock, canDefeat, standing } from '../engine/effects';
+import { eases } from '../engine/engine';
 import { W, cardCost, cardWorth, unitRating, woundCost, type Ctx } from './value';
 
 /**
@@ -356,7 +357,13 @@ export class Fight {
     };
 
     if (c.phase === 'damage') {
-      for (const a of legal) consider([a], applyAction(state, a, true).state);
+      for (const a of legal) {
+        if (a.type === 'assignDamage') { consider([a], applyAction(state, a, true).state); continue; }
+        // From rules 8 the hero also picks which attack comes first, and may still use what lessens one.
+        if (this.spent()) break;
+        if (a.type === 'nextAttack' || a.type === 'wings') consider([a], applyAction(state, a, true).state);
+        else if ((a.type === 'playCard' || a.type === 'useUnit' || a.type === 'useSkill') && tricks < this.opts.tricks && a.ops.some(eases)) consider([a], applyAction(state, a, true).state, tricks + 1, lastTrick);
+      }
       this.memo.set(sig, best!);
       return best!;
     }

@@ -89,9 +89,11 @@ describe('what a fight came to, as the rules pay it out', () => {
     expect(brief(r)).toEqual([['gargoyle', true, 4, 0, 3]]);
     expect([r.otherFame, r.otherWounds]).toEqual([1, 1]);
     const place = r.site!;
-    expect([place.kind, place.won, place.rewards]).toEqual(['den', true, []]);
-    expect(place.crystals.length + place.choose + place.fame).toBe(2);
-    expect(s.players[0].fame).toBe(5 + place.fame);
+    expect([place.kind, place.won, place.rewards]).toEqual(['den', true, ['crystalRoll', 'crystalRoll']]);
+    // The dice are rolled at the end of the turn (rules 8), so nothing of them is in the summary yet but that they come.
+    expect(place.crystals.length + place.choose + place.fame).toBe(0);
+    expect(s.players[0].fame).toBe(5);
+    expect(fightLines(r)[1]).toMatch(/^Monster den conquered: two mana dice rolled for crystals, at the end of the turn$/);
   });
 
   it('says what a mage tower gives, and that a failed assault fell back', () => {
@@ -128,6 +130,8 @@ function brink(): GameState {
   let s = act(table(orcs('prowlers', 'diggers')), (a) => a.type === 'challenge' && a.targets.length === 2);
   s = structuredClone(act(s, endPhase));
   s.combat!.enemies.find((e) => e.enemyId === 'prowlers')!.blocked = true;
+  // (A card was played for that Attack, so the turn owes none.)
+  s.players[0].cardsUsed = 1;
   return armed(takeAll(s), 6);
 }
 

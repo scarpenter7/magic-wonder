@@ -2,13 +2,13 @@ import { CARDS, EXPLORE_COST, HEALING_COST, MAX_CRYSTALS, WOUND, levelFor, level
 import type { EnemyGroup } from './enemies';
 import {
   CHAOS, applyOps, attackerDef, baseDef, blackPayments, canBlock, canBlockShort, canDefeat, cumbersomeHere, dropNonWounds, enemyAbilities, enemyAttack, enemyResists,
-  mindReadCards, mindReadSettle, mindReadYield, mindStealPicks, paymentOptions, paymentSets, resolutions, rollCrystals, standing,
+  mindReadCards, mindReadSettle, mindReadYield, mindStealPicks, paymentOptions, paymentSets, resolutions, rollCrystals, standBack, standIn, standing,
 } from './effects';
 import { distance, key, neighbors, slotHexes } from './hex';
 import { Rng } from './rng';
 import { ALTAR_COST, ALTAR_FAME } from './ruins';
 import {
-  BONDS, COMBAT_DEFAULTS, ENEMY, GROUPS, RUIN, SKILL, UNIT, bondsFree, cardOf, changeReputation, hasSkill, skillEffectOf, unitAbilitiesOf, clone, commandFree, commandTokens, createGame,
+  BONDS, COMBAT_DEFAULTS, ENEMY, GROUPS, RUIN, SKILL, UNIT, bondsFree, cardOf, closedGround, changeReputation, hasSkill, skillEffectOf, unitAbilitiesOf, clone, commandFree, commandTokens, createGame,
   currentPlayerId, dealUnitOffer, drawCards, drawEnemy, drawFor, enterCost, longNightReady, emptyCenter, exploreSlots, fork, gainCard, isBasic, nextTileKind, placeTile, removeUnit, rollDie, rollSource, takeTile,
   takeFromOffer, terrainCost, upgrade, zeroColors, zeroPool,
 } from './state';
@@ -100,6 +100,7 @@ function revealNearby(state: GameState, p: Player): boolean {
 
 const HAWK_EYES = 'wolfhawk-hawk-eyes';
 const FERAL_ALLIES = 'braevalar-feral-allies';
+const MOTIVATION = '-motivation';
 const FRENZY = 'krang-battle-frenzy';
 const RITUAL = 'krang-shamanic-ritual';
 const DISGUISE = 'krang-arcane-disguise';
@@ -149,6 +150,42 @@ function altarPayment(state: GameState, p: Player, color: BasicColor): Payment[]
   return pays.length === cost ? pays : null;
 }
 
+/**
+ * Every other way to pay an altar's tribute than the one above, which is the first choice (rules 8: the hero says which
+ * mana pays; rulebook, p. 5): so many tokens, so many crystals, and at most one die.
+ */
+function altarWays(state: GameState, p: Player, color: BasicColor): Payment[][] {
+  const usual = altarPayment(state, p, color);
+  if (state.rules < 8 || !usual) return [];
+  const options = paymentOptions(state, p, color);
+  const dice = options.filter((x) => x.from === 'die' || x.from === 'stolen');
+  const gold = state.time === 'day' ? p.goldTokens : 0;
+  const times = (n: number, pay: Payment): Payment[] => Array.from({ length: n }, () => pay);
+  const out: Payment[][] = [];
+  for (const die of [null, ...dice]) {
+    const left = usual.length - (die ? 1 : 0);
+    for (let t = Math.min(left, p.tokens[color]); t >= 0; t--) {
+      for (let g = Math.min(left - t, gold); g >= 0; g--) {
+        const c = left - t - g;
+        if (c <= p.crystals[color]) out.push([...times(t, { from: 'token', color }), ...times(g, { from: 'goldToken', as: color }), ...(die ? [die] : []), ...times(c, { from: 'crystal', color })]);
+      }
+    }
+  }
+  const same = JSON.stringify(usual);
+  return out.filter((w) => JSON.stringify(w) !== same);
+}
+/** What the altar where the hero stands takes when nothing else is said. Null where there is none to pay. */
+export function altarTribute(state: GameState, p: Player): Payment[] | null {
+  const token = altarHere(state, p);
+  return token && altarPayment(state, p, token);
+}
+/** The colour of an altar in view where the hero stands. */
+function altarHere(state: GameState, p: Player): BasicColor | null {
+  const hex = state.hexes[key(p.q, p.r)];
+  const token = hex.site === 'ruins' && hex.ruin?.revealed ? RUIN[hex.ruin.token] : null;
+  return token?.kind === 'altar' ? token.color : null;
+}
+
 function canEnterSite(state: GameState, p: Player, hex: Hex): boolean {
   switch (hex.site) {
     case 'dungeon':
@@ -168,7 +205,8 @@ function canEnterSite(state: GameState, p: Player, hex: Hex): boolean {
 /** A space a hero may come to rest on without a fight: open ground, no enemy, no defended walls, nobody else. */
 function safeSpace(state: GameState, p: Player, hex: Hex): boolean {
   // Lakes and mountains are no place to stop, unless the hero can walk them this turn (Secret Ways, Frost Bridge).
-  const closed = state.rules >= 3 ? terrainCost(state, p, hex.terrain) === null : hex.terrain === 'lake' || hex.terrain === 'mountain';
+  // (From rules 8 a bridge of frost is no place to stop either: a turn that ends there is followed by Forced Withdrawal.)
+  const closed = state.rules >= 8 ? closedGround(p, hex.terrain) : state.rules >= 3 ? terrainCost(state, p, hex.terrain) === null : hex.terrain === 'lake' || hex.terrain === 'mountain';
   if (closed || hex.enemy || isAssault(hex, p)) return false;
   const occupied = state.players.some((o) => o.id !== p.id && o.q === hex.q && o.r === hex.r);
   return !occupied || sharedSpace(hex);
@@ -274,13 +312,20 @@ function interactionActions(state: GameState, p: Player, hex: Hex): Action[] {
   if ((hex.site === 'mageTower' && hex.owner !== undefined) || (conquered && hex.color === 'blue')) {
     if (influence >= SPELL_COST) {
       state.offers.spells.forEach((id, index) => {
-        const pays = paymentSets(state, p, CARDS[id].color!)[0];
-        if (pays) actions.push({ type: 'buy', item: 'spell', index, payment: pays[0], ...(pays[1] ? { tax: pays[1] } : {}) });
+        // From rules 8 the hero says which mana pays; before, the first there was.
+        const ways = paymentSets(state, p, CARDS[id].color!);
+        for (const pays of state.rules >= 8 ? ways : ways.slice(0, 1)) actions.push({ type: 'buy', item: 'spell', index, payment: pays[0], ...(pays[1] ? { tax: pays[1] } : {}) });
       });
     }
   }
   if (conquered && hex.color === 'green' && influence >= ADVANCED_ACTION_COST) {
     state.offers.advanced.forEach((_, index) => actions.push({ type: 'buy', item: 'advancedAction', index }));
+    // Or the top card of the deck, unseen (rules 8).
+    if (state.rules >= 8 && state.decks.advanced.length) actions.push({ type: 'buy', item: 'advancedAction', index: -1 });
+  }
+  // A monastery teaches the Advanced Actions among the Units (rules 8).
+  if (hex.site === 'monastery' && !hex.burned && influence >= ADVANCED_ACTION_COST) {
+    state.offers.monastery?.forEach((_, index) => actions.push({ type: 'buy', item: 'advancedAction', index, monastery: true }));
   }
   if (conquered && hex.color === 'red' && influence >= ARTIFACT_COST && state.decks.artifacts.length > 0) {
     actions.push({ type: 'buy', item: 'artifact' });
@@ -538,6 +583,8 @@ function claimActions(state: GameState, p: Player): Action[] {
     case 'spell': return state.offers.spells.map((_, index) => ({ type: 'claim', index }));
     case 'advancedAction': return state.offers.advanced.map((_, index) => ({ type: 'claim', index }));
     case 'artifact': return head.options!.map((_, index) => ({ type: 'claim', index }));
+    // (A colour with three crystals already has no room for one more.)
+    case 'crystal': return BASIC_COLORS.flatMap((color, index): Action[] => (p.crystals[color] < MAX_CRYSTALS ? [{ type: 'claim', index }] : []));
     case 'unit': {
       const out: Action[] = [{ type: 'claim', index: -1 }];
       state.offers.units.forEach((_, index) => {
@@ -552,11 +599,27 @@ function claimActions(state: GameState, p: Player): Action[] {
       const actions = state.offers.advanced.map((_, index) => index);
       // Take one of your two revealed Skills with any Advanced Action, or a common Skill with the lowest one.
       for (const skill of head.skills!) for (const index of actions.length ? actions : [-1]) out.push({ type: 'claim', index, skill });
-      for (const skill of state.commonSkills) out.push({ type: 'claim', index: actions.length ? 0 : -1, skill });
+      // (From rules 8 the common Skills are other heroes' alone: one of your own turned down is gone for you.)
+      for (const skill of state.commonSkills) if (state.rules < 8 || SKILL[skill].hero !== p.hero) out.push({ type: 'claim', index: actions.length ? 0 : -1, skill });
       if (out.length === 0) for (const index of actions) out.push({ type: 'claim', index });
       return out.length ? out : [{ type: 'claim', index: -1 }];
     }
   }
+}
+
+/**
+ * Rewards still to claim that could come before the one at the head, one of each kind (rules 8: the hero picks the
+ * order). Level-ups wait until every reward is claimed. A reward brought to the front is claimed before another is.
+ */
+function rewardOrder(state: GameState, p: Player): Action[] {
+  if (state.rules < 8 || state.endOfTurn?.picked) return [];
+  const seen = new Set<string>(p.pending[0] ? [p.pending[0].kind] : []);
+  if (seen.has('levelUp')) return [];
+  return p.pending.flatMap((c, at): Action[] => {
+    if (c.kind === 'levelUp' || seen.has(c.kind)) return [];
+    seen.add(c.kind);
+    return [{ type: 'rewardFirst', at }];
+  });
 }
 
 /** The spaces one step can reach: those next to the hero, and under Space Bending those two away as well. */
@@ -583,7 +646,14 @@ export function legalActions(state: GameState): Action[] {
   }
   // The deck ran out in the draw: Long Night may bring three cards back and go on with it.
   if (state.endOfTurn?.owed) return [{ type: 'longNight' }, { type: 'finishTurn' }];
-  if (state.endOfTurn) return state.endOfTurn.confirm ? [...tidyActions(state, p), { type: 'finishTurn' }] : claimActions(state, p);
+  if (state.endOfTurn?.confirm) {
+    const tidy = tidyActions(state, p);
+    // A turn in which no card was used ends with a discard (rules 8).
+    return state.endOfTurn.owes && tidy.length ? tidy : [...tidy, { type: 'finishTurn' }];
+  }
+  if (state.endOfTurn) return [...claimActions(state, p), ...rewardOrder(state, p)];
+  // A new Round is about to begin: Banners may be shuffled back into their owner's deck.
+  if (state.bannerQueue?.length) return [...bannered(p).map((unit): Action => ({ type: 'takeBanner', unit })), { type: 'keepBanners' }];
   if (state.pendingTactic) return pendingTacticActions(state, p);
   if (state.phase === 'tactics') return state.availableTactics.map((tactic) => ({ type: 'chooseTactic', tactic }));
 
@@ -599,20 +669,20 @@ export function legalActions(state: GameState): Action[] {
         seen.add(sig);
         actions.push({ type: 'assignDamage', to });
       });
+      if (state.rules >= 8 && c.unitsNoDamage) actions.length = 0;
       actions.push({ type: 'assignDamage', to: -1 });
-      return actions;
+      if (state.rules < 8) return actions;
+      // Another unblocked enemy may come first, as long as nothing of this one's damage is dealt yet.
+      actions.push(...attackOrder(p, c).map((target): Action => ({ type: 'nextAttack', target })));
+      // Special effects work here as in every phase.
+      return [...actions, ...damagePlays(state, p), ...wingsActions(state, c)];
     }
     const actions = [...cardActions(state, p), ...unitActions(state, p), ...skillActions(state, p)];
     // Agility: Move kept for the fight becomes Attack, one for one, or (strong) Ranged Attack, two for one.
     if (p.agility && c.moveLeft > 0 && c.phase === 'attack') actions.push({ type: 'agility', to: 'melee' });
     if (p.agility?.ranged && c.moveLeft >= 2 && c.phase === 'ranged') actions.push({ type: 'agility', to: 'ranged' });
     // Wings of Night: each further enemy stopped costs 1 Move more than the one before.
-    if (c.wings > 0 && c.moveLeft >= c.wings && (c.phase === 'ranged' || c.phase === 'block')) {
-      for (const i of standing(c)) {
-        const e = c.enemies[i];
-        if (enemyAttack(e) && !e.noAttack && !e.blocked) actions.push({ type: 'wings', target: i });
-      }
-    }
+    if (c.phase === 'ranged' || c.phase === 'block') actions.push(...wingsActions(state, c));
     if (c.phase === 'block') {
       // Diplomacy: Influence kept for the fight becomes Block.
       if (p.diplomacy && c.influenceLeft > 0) actions.push({ type: 'parley' });
@@ -637,6 +707,12 @@ export function legalActions(state: GameState): Action[] {
   if (p.pendingCrystals > 0) return (p.crystalChoices[0] ?? BASIC_COLORS).map((color) => ({ type: 'chooseCrystal', color }));
   const night = state.time === 'night';
   const unused = !p.tacticFlipped;
+  // The end of the Round is announced and no card is left, in hand or deck: the turn is given up (rules 8), unless a
+  // Long Night brings cards back.
+  if (state.rules >= 8 && state.endAnnouncedBy !== null && p.actionsTaken === 0 && !p.rested && !p.actionDone && !p.hand.length && !p.deck.length && !p.ranOut
+    && !(night && p.tactic === 6 && !p.tacticFlipped && p.tacticStore.length)) {
+    return [{ type: 'forfeit' }, ...(longNightReady(state, p) ? [{ type: 'longNight' } as Action] : [])];
+  }
   // The Right Moment (day 6): once a day, book another turn straight after this one.
   const rightMoment: Action[] =
     !night && p.tactic === 6 && unused && state.endAnnouncedBy === null ? [{ type: 'rightMoment' }] : [];
@@ -661,12 +737,13 @@ export function legalActions(state: GameState): Action[] {
   const hasCards = p.hand.length > 0;
   const playable = p.hand.some((cardId) => cardId !== WOUND);
   const freshTurn = p.actionsTaken === 0;
-  const canAnnounce = freshTurn && p.deck.length === 0 && state.endAnnouncedBy === null;
+  const canAnnounce = freshTurn && p.deck.length === 0 && state.endAnnouncedBy === null && !p.ranOut;
   // With nothing left to draw or hold, ending the round is the only option.
   if (canAnnounce && !hasCards) return [{ type: 'announceEndOfRound' }, ...longNight];
   const actions: Action[] = [...(canAnnounce ? [{ type: 'announceEndOfRound' } as Action] : []), ...longNight, ...rightMoment];
-  // A hand of nothing but Wounds can only be slowly recovered.
-  if (hasCards && !playable && freshTurn) return [...actions, { type: 'slowRecovery' }];
+  // A hand of nothing but Wounds can only be slowly recovered. (From rules 8 Skills, Units, Healing and Midnight
+  // Meditation come before that, as in any turn.)
+  if (hasCards && !playable && freshTurn && state.rules < 8) return [...actions, { type: 'slowRecovery' }];
 
   actions.push(...cardActions(state, p), ...unitActions(state, p), ...skillActions(state, p), ...healUnitActions(p));
   // Nothing but Wounds left after a card that healed: the hero may still rest, and recovers slowly.
@@ -679,14 +756,19 @@ export function legalActions(state: GameState): Action[] {
     state.offers.advanced.forEach((_, index) => actions.push({ type: 'buy', item: 'advancedAction', index, learn: true }));
   }
   // A turn must use at least one card while the hero still holds a playable one.
-  const mayEnd = p.cardsUsed > 0 || !playable;
+  // (With nothing but Wounds and nothing done yet, resting is what the turn is for.)
+  const mayEnd = p.cardsUsed > 0 || (!playable && !(state.rules >= 8 && hasCards && mayRest(state, p) && !p.interacted));
   if (p.interacted) {
     if (mayEnd) actions.push({ type: 'endTurn' });
     return actions;
   }
   if (here.site === 'village' && freshTurn && !p.plundered) actions.push({ type: 'plunder' });
   if (here.site === 'monastery' && !here.burned) actions.push({ type: 'burnMonastery' });
-  if (canEnterSite(state, p, here)) actions.push({ type: 'enterSite' });
+  if (canEnterSite(state, p, here)) {
+    actions.push({ type: 'enterSite' });
+    const altar = altarHere(state, p);
+    if (altar) for (const pays of altarWays(state, p, altar)) actions.push({ type: 'enterSite', pays });
+  }
 
   // Midnight Meditation (night 4): once a night, before a turn, swap up to 5 hand cards for fresh ones.
   if (night && p.tactic === 4 && unused && freshTurn) {
@@ -925,28 +1007,107 @@ function unitTakes(p: Player, c: Combat, e: CombatEnemy, unitIndex: number, dama
   return Math.max(0, left);
 }
 
+/** A Unit could take a blow. Units take none under Into the Heat; where Units cannot follow, only the one bound by Bonds of Loyalty can. */
+const canAbsorb = (p: Player, c: Combat): boolean => !c.unitsNoDamage && p.units.some((u) => u.wounds === 0 && !u.damaged && (!c.noUnits || u.bonded));
+
+/** The unblocked attacks whose damage is still to come. */
+const attacksLeft = (c: Combat): number[] =>
+  c.enemies.map((_, i) => i).filter((i) => { const e = c.enemies[i]; return !e.defeated && !e.blocked && !e.noAttack && !e.dealt && !!enemyAttack(e); });
+
+/**
+ * The other attacks that could be dealt before the one lined up (rules 8). The order changes something only where a
+ * Unit can take a blow or a Skill takes the edge off the first one to land. An attack picked to come first is dealt
+ * before another can be picked.
+ */
+function attackOrder(p: Player, c: Combat): number[] {
+  const d = c.damage;
+  if (!d || d.chosen || d.remaining !== damageOf(c.enemies[d.enemy]) || !(canAbsorb(p, c) || c.shrugs.length)) return [];
+  return attacksLeft(c).filter((i) => i !== d.enemy && damageOf(c.enemies[i]) > 0);
+}
+
+/** Wings of Night: each further enemy stopped costs 1 Move more than the one before. */
+function wingsActions(state: GameState, c: Combat): Action[] {
+  if (!(c.wings > 0 && c.moveLeft >= c.wings)) return [];
+  return standing(c).flatMap((i): Action[] => {
+    const e = c.enemies[i];
+    return enemyAttack(e) && !e.noAttack && !e.blocked && !e.dealt ? [{ type: 'wings', target: i }] : [];
+  });
+}
+
+/** Cards, Units and Skills that can be used while damage is dealt (rules 8): special effects, but no Healing, as in every phase of a fight. */
+const damagePlays = (state: GameState, p: Player): Action[] =>
+  [...cardActions(state, p), ...unitActions(state, p), ...skillActions(state, p)].filter((a) => a.type !== 'rest');
+
+/** An effect that lessens what enemies are about to do: it stops or weakens an attack, or softens the blow. */
+export const eases = (o: Op): boolean =>
+  o.op === 'shrug' || (o.op === 'enemy' && (!!o.noAttack || (o.attack ?? 0) < 0 || !!o.element || o.loseAbility === 'brutal' || o.loseAbility === 'poison' || o.loseAbility === 'paralyze'));
+
+/** Kinds of effect that can ease an attack, or lead to one that does: a quick look before working out every play. */
+const EASING = new Set<Effect['kind']>(['shrug', 'enemiesNoAttack', 'wingsOfNight', 'vengeance', 'knowPrey', 'boost', 'multiply', 'offerSpell', 'offerUnitAbility']);
+const easing = new Map<Effect, boolean>();
+function mayEase(e: Effect): boolean {
+  const known = easing.get(e);
+  if (known !== undefined) return known;
+  const parts: Effect[] = e.kind === 'choice' ? e.options : e.kind === 'all' ? e.effects : e.kind === 'byTime' ? [e.day, e.night]
+    : e.kind === 'payFor' ? Object.values(e.options) : e.kind === 'ifLeastFame' || e.kind === 'perEnemy' ? [e.effect] : [];
+  const yes = EASING.has(e.kind) || (e.kind === 'enemy' && (!!e.noAttack || !!e.attack)) || parts.some(mayEase);
+  easing.set(e, yes);
+  return yes;
+}
+
+/** The hero holds a play that would still ease the damage: the damage phase waits for it (rules 8). */
+function canEase(state: GameState, p: Player, c: Combat): boolean {
+  if (c.wings > 0 && c.moveLeft >= c.wings) return true;
+  const held = p.hand.some((id) => { const card = cardOf(state, id); return mayEase(card.basic) || mayEase(card.strong); })
+    || p.units.some((u) => !u.spent && u.wounds === 0 && (!c.noUnits || u.bonded) && unitAbilitiesOf(state, u.id).some((a) => mayEase(a.effect)))
+    || p.skills.some((s) => !s.flipped && !s.usedThisTurn && mayEase(skillEffectOf(state, s.id)));
+  return held && damagePlays(state, p).some((a) => 'ops' in a && a.ops.some(eases));
+}
+
+/**
+ * Something was played while damage is dealt (rules 8): the attack lined up is weighed again, less what a Unit has
+ * already taken of it (`taken`), and the phase goes on.
+ */
+function resumeDamage(state: GameState, p: Player, c: Combat, taken: number): void {
+  const d = c.damage;
+  if (d) {
+    const e = c.enemies[d.enemy];
+    d.remaining = e.noAttack || e.defeated ? 0 : Math.max(0, damageOf(e) - taken);
+    if (d.remaining === 0) {
+      if (!e.noAttack) e.dealt = true;
+      c.damage = null;
+    }
+  }
+  nextDamage(state, p, c);
+}
+
 /** Line up the next unblocked attack for assignment, or move on to the attack phase when none are left. */
 function nextDamage(state: GameState, p: Player, c: Combat): void {
-  // Units take no blows under Into the Heat; where Units cannot follow, only the one bound by Bonds of Loyalty can.
-  const canAbsorb = () => !c.unitsNoDamage && p.units.some((u) => u.wounds === 0 && !u.damaged && (!c.noUnits || u.bonded));
   for (;;) {
-    const i = c.enemies.findIndex((e) => !e.defeated && !e.blocked && !e.noAttack && !e.dealt && enemyAttack(e));
+    const i = c.damage ? c.damage.enemy : attacksLeft(c)[0] ?? -1;
     if (i < 0) break;
     const e = c.enemies[i];
     const remaining = c.damage?.enemy === i ? c.damage.remaining : damageOf(e);
-    if (remaining > 0 && canAbsorb()) {
+    if (remaining > 0) {
+      // (Skills and cards that would still help are looked for once per attack lined up.)
+      const [was, lined] = [c.phase, c.damage];
       c.phase = 'damage';
-      c.damage = { enemy: i, remaining };
-      return;
+      c.damage = lined ?? { enemy: i, remaining };
+      if (canAbsorb(p, c) || (state.rules >= 8 && canEase(state, p, c))) return;
+      c.phase = was;
+      c.damage = lined;
     }
     if (remaining > 0) heroTakes(p, c, e, remaining);
     e.dealt = true;
     c.damage = null;
   }
   // Summoned monsters leave once their attack is dealt with; they give no Fame.
-  for (const e of c.enemies) {
+  for (const [i, e] of c.enemies.entries()) {
+    // (A duel fought with what a Summoner called up ends with it: rules 8.)
+    if (e.own && c.duel === i) c.duel = null;
     if (e.summonedId) state.enemyPiles.dungeon.discard.push(e.summonedId);
     e.summonedId = null;
+    standBack(e);
   }
   c.damage = null;
   c.phase = 'attack';
@@ -1001,7 +1162,8 @@ function finishCombat(state: GameState, p: Player, c: Combat, rng: Rng): void {
     const [owed, rolledBefore] = [p.rewards.length, p.crystalRolls?.seq];
     // Survivors that live at the site stay there, face up.
     const staying = defenders.filter((e) => !e.defeated && !e.temp).map((e) => ({ enemyId: e.enemyId, revealed: true }));
-    if (c.site.kind === 'spawningGrounds' && !won) {
+    // (From rules 8 only the survivor is left for the next visitor: rulebook, p. 10.)
+    if (state.rules < 8 && c.site.kind === 'spawningGrounds' && !won) {
       // Fallen monsters are replaced by fresh face-down ones for the next visitor.
       for (const e of defenders.filter((d) => d.defeated)) {
         const id = drawEnemy(state, 'dungeon', rng);
@@ -1019,6 +1181,11 @@ function finishCombat(state: GameState, p: Player, c: Combat, rng: Rng): void {
       }
     }
     const first = hex.owner === undefined;
+    // Crystals won are rolled and paid at the end of the turn with the other rewards (rules 8); before, at once.
+    const crystals = (rolls: number): void => {
+      if (state.rules >= 8) for (let k = 0; k < rolls; k++) p.rewards.push('crystalRoll');
+      else rollCrystals(state, p, rolls, rng);
+    };
     if (won) {
       switch (c.site.kind) {
         case 'keep': hex.owner = p.id; break;
@@ -1028,12 +1195,12 @@ function finishCombat(state: GameState, p: Player, c: Combat, rng: Rng): void {
           break;
         case 'den':
           hex.owner = p.id;
-          rollCrystals(state, p, 2, rng);
+          crystals(2);
           break;
         case 'spawningGrounds':
           hex.owner = p.id;
           p.rewards.push('artifact');
-          rollCrystals(state, p, 3, rng);
+          crystals(3);
           break;
         case 'dungeon':
           // A conquered dungeon can be fought again for Fame only.
@@ -1060,7 +1227,7 @@ function finishCombat(state: GameState, p: Player, c: Combat, rng: Rng): void {
           delete hex.ruin;
           if (token.kind !== 'enemies') break;
           for (const reward of token.rewards) {
-            if (reward === 'crystals4') {
+            if (reward === 'crystals4' && state.rules < 8) {
               applyOps(state, p, BASIC_COLORS.map((color) => ({ op: 'crystal', color })));
               place.crystals.push(...BASIC_COLORS);
             }
@@ -1083,6 +1250,7 @@ function finishCombat(state: GameState, p: Player, c: Combat, rng: Rng): void {
       report.fellBack = p.q !== c.from.q || p.r !== c.from.r;
       p.q = c.from.q;
       p.r = c.from.r;
+      p.trail?.pop();
     }
     place.rewards = p.rewards.slice(owed);
     if (p.crystalRolls && p.crystalRolls.seq !== rolledBefore) {
@@ -1117,6 +1285,8 @@ function beginTurn(state: GameState): void {
       applyOps(state, p, ops);
       s.usedThisTurn = true;
     }
+    // What came by itself could as well have come later, so it is not lost by walking on.
+    if (state.rules >= 8 && p.influencePoints > 0) p.autoInfluence = p.influencePoints;
   }
   // Interactive Skills last until their owner's next turn, and two of them pay a crystal as they come back.
   const center = state.center;
@@ -1157,12 +1327,56 @@ function beginTurnsIfReady(state: GameState): void {
   beginTurn(state);
 }
 
+/** One crystal at the end of the turn: with three of its colour already, nothing (rules 8). */
+function endCrystal(state: GameState, p: Player, color: BasicColor): void {
+  if (state.rules < 8) applyOps(state, p, [{ op: 'crystal', color }]);
+  else if (p.crystals[color] < MAX_CRYSTALS) p.crystals[color]++;
+}
+
+/**
+ * Forced Withdrawal (rules 8; rulebook, p. 11): a hero whose turn ends where nobody can stand, such as a lake crossed
+ * on a Frost Bridge, goes back the way it came to the nearest safe space, and takes a Wound for each space.
+ */
+function withdraw(state: GameState, p: Player): void {
+  while (p.trail?.length && closedGround(p, state.hexes[key(p.q, p.r)].terrain)) {
+    [p.q, p.r] = p.trail.pop()!.split(',').map(Number);
+    p.hand.push(WOUND);
+    p.woundsThisTurn++;
+  }
+}
+
+/** The spaces of Forced Withdrawal ahead if the turn ended now: a Wound for each. */
+export function withdrawal(state: GameState, p: Player): number {
+  if (state.rules < 8) return 0;
+  const trail = [...(p.trail ?? [])];
+  let at = key(p.q, p.r);
+  let n = 0;
+  while (trail.length && closedGround(p, state.hexes[at].terrain)) { at = trail.pop()!; n++; }
+  return n;
+}
+
+/**
+ * Whether the turn, ended now, asks for a card: none was played or discarded while the hero holds one that is not a
+ * Wound (rules 8; rulebook, p. 6). It is discarded before the draw.
+ */
+export function owesCard(state: GameState, p: Player): boolean {
+  return state.rules >= 8 && p.cardsUsed === 0 && !p.timeBending && !lastTurn(state) && p.hand.some((id) => id !== WOUND);
+}
+
 /** First half of ending a turn: clear the table, take the space's benefit, queue rewards and level-ups. */
 function beginEndOfTurn(state: GameState, p: Player, rng: Rng): void {
   // Time Bending: the cards played come back to hand, nothing is drawn, and another turn follows at once.
   const bent = p.timeBending;
   const again = bent || p.extraTurn;
+  const owes = owesCard(state, p);
   if (!bent) p.extraTurn = false;
+  if (state.rules >= 8) withdraw(state, p);
+  clearTurn(state, p, rng, bent);
+  endTurnHere(state, p, rng, { again, bent, owes });
+}
+
+/** Everything that lasts for the turn alone goes: cards played, points, mana tokens, dice taken, and what effects were still good for. */
+function clearTurn(state: GameState, p: Player, rng: Rng, bent = false): void {
   // Steady Tempo goes back on or under the deck (under only if there is a deck to go under).
   for (const t of p.tempo) {
     const at = p.playArea.indexOf(t.card);
@@ -1224,35 +1438,74 @@ function beginEndOfTurn(state: GameState, p: Player, rng: Rng): void {
   p.unitsResistAll = p.diceLocked = p.goldAnytime = false;
   p.recruitFame = p.recruitReputation = 0;
   p.sidewaysBoost = null;
+  delete p.trail;
+  delete p.autoInfluence;
+  delete p.ranOut;
   for (const s of p.skills) {
     // Master of Chaos, left alone this turn, may be turned a step for nothing before it is next used.
     if (s.id === CHAOS) s.idle = !s.usedThisTurn;
     s.usedThisTurn = false;
   }
+}
+
+/** The rest of it: the space's benefit, the rewards, and the choices they and level-ups bring. */
+function endTurnHere(state: GameState, p: Player, rng: Rng, { again, bent, owes }: { again: boolean; bent: boolean; owes: boolean }): void {
   // End-of-turn benefit of the space: a glade soothes one Wound, a mine yields a crystal.
   const here = state.hexes[key(p.q, p.r)];
   if (here.site === 'glade') {
     const pile = p.hand.includes(WOUND) ? p.hand : p.discard;
     if (pile.includes(WOUND)) pile.splice(pile.indexOf(WOUND), 1);
   }
-  if (here.site === 'mine' && here.color) applyOps(state, p, [{ op: 'crystal', color: here.color }]);
+  if (here.site === 'mine' && here.color) endCrystal(state, p, here.color);
 
   // Rewards won this turn are claimed now, then level-ups: every even level brings a Skill and an Advanced Action.
-  p.pending = p.rewards.map((kind) => ({ kind }) as PendingChoice);
+  p.pending = rewardChoices(state, p, rng);
   p.rewards = [];
   const newLevel = levelFor(p.fame);
   for (let level = p.level + 1; level <= newLevel; level++) if (level % 2 === 0) p.pending.push({ kind: 'levelUp' });
   // Everything the choices will need is drawn now, while ending the turn, so the choices themselves turn nothing
   // up and stay open to take back until the turn is finished.
   for (const c of p.pending) {
-    if (c.kind === 'artifact') c.options ??= [state.decks.artifacts.pop(), state.decks.artifacts.pop()].filter((id): id is string => !!id);
+    if (c.kind === 'artifact') c.options ??= drawArtifacts(state, (c.keep ?? 1) + 1);
     if (c.kind === 'levelUp') c.skills ??= [p.skillDeck.pop(), p.skillDeck.pop()].filter((id): id is string => !!id);
   }
   p.level = newLevel;
   ({ armor: p.armor, handLimit: p.handLimit } = levelStats(p.level));
   delete state.fought;
-  state.endOfTurn = { playerId: p.id, again, ...(bent ? { noDraw: true } : {}) };
+  state.endOfTurn = { playerId: p.id, again, ...(bent ? { noDraw: true } : {}), ...(owes ? { owes: true } : {}) };
   continueEndOfTurn(state, rng);
+}
+
+const drawArtifacts = (state: GameState, n: number): string[] =>
+  Array.from({ length: n }, () => state.decks.artifacts.pop()).filter((id): id is string => !!id);
+
+/**
+ * The choices this turn's rewards bring. From rules 8 crystals are paid here first, dice and all (what a die shows can
+ * help with the choices after it), a gold one bringing a choice of its own; and Artifacts won together are one
+ * reward: one more is drawn than is kept.
+ */
+function rewardChoices(state: GameState, p: Player, rng: Rng): PendingChoice[] {
+  if (state.rules < 8) return p.rewards.map((kind) => ({ kind }) as PendingChoice);
+  const out: PendingChoice[] = [];
+  for (const kind of p.rewards) if (kind === 'crystals4') for (const color of BASIC_COLORS) endCrystal(state, p, color);
+  const rolls = p.rewards.filter((kind) => kind === 'crystalRoll').length;
+  if (rolls) {
+    p.crystalRolls = { seq: (p.crystalRolls?.seq ?? 0) + 1, rolls: [] };
+    for (let k = 0; k < rolls; k++) {
+      const roll = rng.pick(DIE_FACES);
+      p.crystalRolls.rolls.push(roll);
+      if (roll === 'gold') out.push({ kind: 'crystal' });
+      else if (roll === 'black') p.fame++;
+      else endCrystal(state, p, roll);
+    }
+  }
+  const artifacts = p.rewards.filter((kind) => kind === 'artifact').length;
+  for (const kind of p.rewards) {
+    if (kind === 'crystalRoll' || kind === 'crystals4') continue;
+    if (kind !== 'artifact') out.push({ kind });
+    else if (!out.some((c) => c.kind === 'artifact')) out.push(artifacts > 1 ? { kind, keep: artifacts } : { kind });
+  }
+  return out;
 }
 
 /**
@@ -1265,13 +1518,16 @@ function continueEndOfTurn(state: GameState, rng: Rng, chosen = false): void {
   while (p.pending.length) {
     const head = p.pending[0];
     if (head.kind === 'artifact') {
-      // Draw two Artifacts and keep one; the other goes under the deck.
-      head.options ??= [state.decks.artifacts.pop(), state.decks.artifacts.pop()].filter((id): id is string => !!id);
-      if (head.options.length > 1) return;
-      if (head.options.length === 1) gainCard(p, head.options[0]);
+      // Draw one Artifact more than is won, and keep that many; the last goes under the deck.
+      const keep = head.keep ?? 1;
+      head.options ??= drawArtifacts(state, keep + 1);
+      if (head.options.length > keep) return;
+      for (const id of head.options) gainCard(p, id);
     } else if (head.kind === 'levelUp') {
       head.skills ??= [p.skillDeck.pop(), p.skillDeck.pop()].filter((id): id is string => !!id);
       if (head.skills.length || state.commonSkills.length || state.offers.advanced.length) return;
+    } else if (head.kind === 'crystal') {
+      if (claimActions(state, p).length) return;
     } else {
       const offer = head.kind === 'spell' ? state.offers.spells : head.kind === 'advancedAction' ? state.offers.advanced : state.offers.units;
       if (offer.length) return;
@@ -1293,7 +1549,7 @@ function continueEndOfTurn(state: GameState, rng: Rng, chosen = false): void {
  */
 export function lastTurn(state: GameState): boolean {
   const p = state.players[currentPlayerId(state) ?? -1];
-  if (!p || state.rules < 6 || p.extraTurn) return false;
+  if (!p || state.rules < 6 || p.extraTurn || (state.rules >= 8 && state.endOfTurn?.again)) return false;
   return state.endAnnouncedBy !== null || (state.finalTurns !== null && state.finalTurns <= state.players.length);
 }
 
@@ -1337,7 +1593,8 @@ function finishEndOfTurn(state: GameState, rng: Rng): void {
   const want = noDraw ? 0 : Math.max(0, p.handLimit + planning + siteHandBonus(state, p) + p.handBonus - p.hand.length);
   const held = p.hand.length;
   drawCards(p, want);
-  p.handBonus = 0;
+  // (On the last turn of a Round the bonus is for the next cards drawn: the new Round's hand. Rules 8.)
+  if (!(state.rules >= 8 && last && state.endAnnouncedBy !== null)) p.handBonus = 0;
   // Long Night, from rules 7: with the deck run out in the middle of the draw, the hero may refill it and draw on.
   const short = want - (p.hand.length - held);
   if (state.rules >= 7 && short > 0 && !last && longNightReady(state, p)) {
@@ -1352,7 +1609,8 @@ function passTurn(state: GameState, rng: Rng): void {
   const { again } = state.endOfTurn!;
   state.endOfTurn = null;
 
-  if (state.finalTurns !== null && --state.finalTurns <= 0) {
+  // (From rules 8 an extra turn is nobody else's: The Right Moment and Time Bending do not use up a hero's last turn.)
+  if (state.finalTurns !== null && !(state.rules >= 8 && again) && --state.finalTurns <= 0) {
     state.phase = 'gameOver';
     return;
   }
@@ -1365,7 +1623,19 @@ function passTurn(state: GameState, rng: Rng): void {
   beginTurn(state);
 }
 
+/** The Units of a hero that carry a Banner. */
+const bannered = (p: Player): number[] => p.units.map((u, i) => (u.banner ? i : -1)).filter((i) => i >= 0);
+
+/** The Round is over. From rules 8 heroes with Banners on their Units may take them back first, in turn order. */
 function endRound(state: GameState, rng: Rng): void {
+  const over = state.round + 1 > state.totalRounds || state.finalTurns !== null;
+  const queue = state.rules >= 8 && !over ? state.turnOrder.filter((id) => bannered(state.players[id]).length) : [];
+  if (queue.length) state.bannerQueue = queue;
+  else newRound(state, rng);
+}
+
+function newRound(state: GameState, rng: Rng): void {
+  delete state.bannerQueue;
   const previousOrder = state.turnOrder;
   state.round++;
   state.endAnnouncedBy = null;
@@ -1397,7 +1667,9 @@ function endRound(state: GameState, rng: Rng): void {
     }
     for (const s of p.skills) s.flipped = false;
     // The new hand counts keeps and cities too (rulebook, preparing a new Round).
-    drawCards(p, p.handLimit + siteHandBonus(state, p));
+    // (So does a larger hand won on the last turn of the Round, from rules 8.)
+    drawCards(p, p.handLimit + siteHandBonus(state, p) + (state.rules >= 8 ? p.handBonus : 0));
+    if (state.rules >= 8) p.handBonus = 0;
   }
   // Interactive Skills still out come back with the rest.
   state.center = emptyCenter();
@@ -1428,6 +1700,11 @@ function calm(state: GameState, p: Player): void {
 
 // ---------------------------------------------------------------- applying actions
 
+/** Influence is for the action: what was gathered before moving on is lost (rules 8), but not what came by itself. */
+function walkOn(state: GameState, p: Player): void {
+  if (state.rules >= 8) p.influencePoints = Math.min(p.influencePoints, p.autoInfluence ?? 0);
+}
+
 export interface ApplyResult {
   state: GameState;
   /** True when the action revealed hidden information or passed play, so it cannot be undone. */
@@ -1451,6 +1728,8 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
   const p = state.players[currentPlayerId(state)!];
   const c = state.combat;
   let irreversible = false;
+  // In the damage phase: what Units have already taken of the attack lined up.
+  const taken = c?.phase === 'damage' && c.damage ? damageOf(c.enemies[c.damage.enemy]) - c.damage.remaining : 0;
   // Cards owed by a draw the deck was too small for are for a Long Night used straight away.
   const owed = p.drawOwed ?? 0;
   delete p.drawOwed;
@@ -1575,6 +1854,7 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
       const [cardId] = p.hand.splice(action.handIndex, 1);
       p.discard.push(cardId);
       applyOps(state, p, [{ op: 'crystal', color: CARDS[cardId].color! }]);
+      if (state.rules >= 8) p.cardsUsed++;
       p.harvest--;
       p.harvestReady = false;
       break;
@@ -1650,6 +1930,7 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
     case 'move': {
       const before = adjacentEnemies(state, p.q, p.r);
       const [fromQ, fromR] = [p.q, p.r];
+      if (state.rules >= 8) (p.trail ??= []).push(key(fromQ, fromR));
       const flight = action.fly ? p.flight : null;
       if (action.fly) {
         p.movePoints -= flyTargets(state, p).get(key(action.q, action.r))!;
@@ -1693,11 +1974,13 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
         // Underground Attack comes up inside the walls.
         if (flight?.assault) state.combat!.ignoreSiteFort = true;
       } else if (provoked.length) startCombat(state, p, provoked);
+      else walkOn(state, p);
       break;
     }
     case 'explore':
       p.movePoints -= exploreCost(state, p);
       placeTile(state, takeTile(state, rng), action.i, action.j, rng);
+      walkOn(state, p);
       p.actionsTaken++;
       irreversible = true;
       break;
@@ -1725,7 +2008,7 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
         if (token.kind === 'altar') {
           // Turning over a hidden altar uses the action; a visible one takes its tribute for Fame.
           if (!wasHidden) {
-            applyOps(state, p, altarPayment(state, p, token.color)!.map((payment) => ({ op: 'pay', payment })));
+            applyOps(state, p, (action.pays ?? altarPayment(state, p, token.color)!).map((payment) => ({ op: 'pay', payment })));
             p.fame += ALTAR_FAME;
             hex.owner = p.id;
             delete hex.ruin;
@@ -1777,6 +2060,13 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
         interact(p, hex, SPELL_COST);
         applyOps(state, p, [action.payment!, ...(action.tax ? [action.tax] : [])].map((payment) => ({ op: 'pay', payment })));
         gainCard(p, takeFromOffer(state, 'spells', action.index!));
+      } else if (action.monastery) {
+        // From the Unit offer, which is not filled up until the next Round.
+        interact(p, hex, ADVANCED_ACTION_COST);
+        gainCard(p, state.offers.monastery!.splice(action.index!, 1)[0]);
+      } else if (action.item === 'advancedAction' && action.index === -1) {
+        interact(p, hex, ADVANCED_ACTION_COST);
+        gainCard(p, state.decks.advanced.pop()!);
       } else if (action.learn) {
         // Learning: no dealing with locals, so no Reputation and no end to the hero's movement.
         p.influencePoints -= p.learning!.cost;
@@ -1864,12 +2154,13 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
       e.blocked = true;
       // Extras riding on this block: Ice Shield weakens the enemy, Burning Shield strikes back or destroys it.
       e.armorMod += c!.blockArmor;
-      if (c!.blockDestroys) e.defeated = true;
+      if (c!.blockDestroys && !e.own) e.defeated = true;
       for (const extra of c!.blockExtras) {
         // (Exploding Shield does nothing to an enemy that resists fire, Ice Shield nothing to one that resists ice.)
         if (enemyResists(e).includes(extra.resisted)) continue;
         e.armorMod += extra.armor ?? 0;
-        if (extra.destroy) e.defeated = true;
+        // (A summoned monster is gone once blocked, destroyed or not, and pays no Fame; its Summoner stands: rules 8.)
+        if (extra.destroy && !e.own) e.defeated = true;
       }
       c!.points.melee.fire += c!.blockFireAttack;
       clearBlock(c!);
@@ -1877,6 +2168,9 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
     }
     case 'shortBlock':
       blockShort(c!, action.target);
+      break;
+    case 'nextAttack':
+      c!.damage = { enemy: action.target, remaining: damageOf(c!.enemies[action.target]), chosen: true };
       break;
     case 'assignDamage': {
       const d = c!.damage!;
@@ -1906,6 +2200,8 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
         for (const i of standing(c!)) {
           const e = c!.enemies[i];
           if (attackerDef(e).abilities.includes('summon')) e.summonedId = drawEnemy(state, 'dungeon', rng);
+          // From here to the Attack phase effects reach the monster, never its Summoner (rules 8).
+          if (state.rules >= 8 && e.summonedId) standIn(e);
         }
         c!.phase = 'block';
         irreversible = ended();
@@ -1924,11 +2220,20 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
     case 'announceEndOfRound':
       state.endAnnouncedBy = p.id;
       state.finalTurnsLeft = state.players.length - 1;
+      // The turn is over at once: whatever it had gathered is gone (rules 8).
+      if (state.rules >= 8) clearTurn(state, p, rng);
       if (state.finalTurnsLeft === 0) endRound(state, rng);
       else {
         state.turnIndex = (state.turnIndex + 1) % state.turnOrder.length;
         beginTurn(state);
       }
+      irreversible = true;
+      break;
+    case 'forfeit':
+      // No benefit from the space, no rewards and nothing drawn: the turn simply passes.
+      clearTurn(state, p, rng);
+      state.endOfTurn = { playerId: p.id, again: false };
+      passTurn(state, rng);
       irreversible = true;
       break;
     case 'endTurn':
@@ -1940,6 +2245,7 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
       // nothing new face up. So an offer is topped up only when the turn is finished, unless a later choice this
       // turn takes from the same offer; and drawing the next choice's Skills or Artifacts cannot be undone.
       const head = p.pending.shift()!;
+      delete state.endOfTurn!.picked;
       const offerDecks = () => state.decks.advanced.length + state.decks.spells.length;
       const before = offerDecks();
       const take = (which: 'advanced' | 'spells', index: number): string => {
@@ -1953,8 +2259,12 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
       if (head.kind === 'advancedAction' && action.index >= 0) gainCard(p, take('advanced', action.index));
       if (head.kind === 'artifact') {
         gainCard(p, head.options![action.index]);
-        state.decks.artifacts.unshift(...head.options!.filter((_, i) => i !== action.index));
+        const left = head.options!.filter((_, i) => i !== action.index);
+        // (Of several won together, each kept one is picked in turn; the last left goes under the deck.)
+        if ((head.keep ?? 1) > 1) p.pending.unshift({ ...head, options: left, keep: head.keep! - 1 });
+        else state.decks.artifacts.unshift(...left);
       }
+      if (head.kind === 'crystal') endCrystal(state, p, BASIC_COLORS[action.index]);
       if (head.kind === 'unit' && action.index >= 0) {
         const [id] = state.offers.units.splice(action.index, 1);
         if (action.disband !== undefined) removeUnit(p, action.disband);
@@ -1980,6 +2290,26 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
       irreversible = offerDecks() !== before || drawn() !== pile || action.skill === BONDS || action.skill === CHAOS;
       break;
     }
+    case 'rewardFirst':
+      p.pending.unshift(...p.pending.splice(action.at, 1));
+      state.endOfTurn!.picked = true;
+      break;
+    case 'takeBanner': {
+      const u = p.units[action.unit];
+      p.discard.push(u.banner!);
+      delete u.banner;
+      delete u.bannerUsed;
+      if (bannered(p).length) break;
+      irreversible = true;
+      state.bannerQueue!.shift();
+      if (!state.bannerQueue!.length) newRound(state, rng);
+      break;
+    }
+    case 'keepBanners':
+      irreversible = true;
+      state.bannerQueue!.shift();
+      if (!state.bannerQueue!.length) newRound(state, rng);
+      break;
     case 'finishTurn': {
       irreversible = true;
       // (Long Night offered in the middle of the draw, and left for later: the turn passes as it is.)
@@ -1990,7 +2320,14 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
     case 'tidy':
       p.hand.splice(p.hand.indexOf(action.card), 1);
       p.discard.push(action.card);
+      delete state.endOfTurn!.owes;
       break;
+  }
+  if (state.rules >= 8) {
+    // Something played while damage is dealt may change what is left of it.
+    if (c?.phase === 'damage' && (action.type === 'playCard' || action.type === 'useUnit' || action.type === 'useSkill' || action.type === 'wings')) resumeDamage(state, p, c, taken);
+    // The end of the Round is announced only on a deck that was empty as the turn began. (Motivation is used before the turn.)
+    if (action.type === 'useSkill' && !action.skill.endsWith(MOTIVATION) && prev.players[p.id].deck.length > 0 && p.deck.length === 0 && state.phase === 'turns') p.ranOut = true;
   }
   // A fight is over the moment no enemy is left standing, in whatever phase (G100): the phases still to come are
   // skipped and the victory is taken at once. It stays open to Undo unless the victory rolls or draws something.

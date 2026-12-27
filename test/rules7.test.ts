@@ -58,9 +58,9 @@ function city(s: GameState, color: BasicColor, garrison: string[]): void {
 const intoCity = (a: Action): boolean => a.type === 'move' && a.q === 1 && a.r === 0;
 
 describe('rules 7', () => {
-  it('new games are played under them', () => {
-    expect(RULES).toBe(7);
-    expect(turn([]).s.rules).toBe(7);
+  it('new games are played under them, and under those that came after', () => {
+    expect(RULES).toBeGreaterThanOrEqual(7);
+    expect(turn([]).s.rules).toBe(RULES);
   });
 
   describe('healing and special effects before a rest', () => {

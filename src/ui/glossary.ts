@@ -11,6 +11,9 @@ export const REPUTATION_WORDS = 'Once a turn, when you first deal with locals at
 
 // ---------------------------------------------------------------- places
 
+/** Forced Withdrawal, as the rules engine plays it (rules 8). */
+const WITHDRAWAL_WORDS = 'A hero whose turn ends where nobody can stop goes back the way they came to the nearest safe space and takes a Wound for each space.';
+
 export const TERRAIN_INFO: Record<Terrain, { name: string; text: string }> = {
   plains: { name: 'Plains', text: 'Open grassland. Costs 2 Move.' },
   hills: { name: 'Hills', text: 'Rolling high ground. Costs 3 Move.' },
@@ -18,20 +21,20 @@ export const TERRAIN_INFO: Record<Terrain, { name: string; text: string }> = {
   wasteland: { name: 'Wasteland', text: 'Broken, barren ground. Costs 4 Move.' },
   desert: { name: 'Desert', text: 'Costs 5 Move by day and 3 at night.' },
   swamp: { name: 'Swamp', text: 'Costs 5 Move.' },
-  lake: { name: 'Lake', text: 'Cannot be entered.' },
-  mountain: { name: 'Mountain', text: 'Cannot be entered.' },
+  lake: { name: 'Lake', text: `Cannot be entered, except with a card or Skill that crosses lakes. ${WITHDRAWAL_WORDS}` },
+  mountain: { name: 'Mountain', text: `Cannot be entered, except with a Skill that climbs. ${WITHDRAWAL_WORDS}` },
 };
 
 export const SITE_INFO: Record<Site, { name: string; text: string }> = {
   portal: { name: 'Magic portal', text: 'Where every hero enters the land. Several heroes may stand here together.' },
   village: { name: 'Village', text: 'Recruit village Units. Buy Healing for 3 Influence a point. At the start of your turn you may plunder it: draw 2 cards and lose 1 Reputation.' },
-  monastery: { name: 'Monastery', text: 'Recruit monastery Units. Buy Healing for 2 Influence a point. You may burn it instead: lose 3 Reputation and fight a mage tower defender without Units, to win an Artifact.' },
+  monastery: { name: 'Monastery', text: 'Recruit monastery Units. Buy Healing for 2 Influence a point, or an Advanced Action from among the Units on offer for 6 Influence. You may burn it instead: lose 3 Reputation and fight a mage tower defender without Units, to win an Artifact.' },
   glade: { name: 'Magical glade', text: 'Starting your turn here gives a gold mana token by day or a black one at night. Ending your turn here removes one Wound from your hand or discard pile.' },
-  mine: { name: 'Crystal mine', text: 'End your turn here to gain a crystal of the mine\'s colour.' },
+  mine: { name: 'Crystal mine', text: 'End your turn here to gain a crystal of the mine\'s colour, unless you hold three of it already.' },
   keep: { name: 'Keep', text: 'Held by a grey garrison. Assault it to make it yours: Reputation -1, and the defender is Fortified. A keep you own lets you recruit there and raises your hand limit while you are on or next to it.' },
   mageTower: { name: 'Mage tower', text: 'Held by a violet garrison. Assault it (Reputation -1, defender Fortified) to win a Spell. Once conquered, anyone can recruit there and buy Spells for 7 Influence plus a mana of the Spell\'s colour.' },
-  den: { name: 'Monster den', text: 'Enter as your action to fight the brown monster that waits here, face down until you do. The reward is two rolls of the mana dice in crystals (each die gives a crystal of its colour; gold lets you choose the colour; black gives 1 Fame instead).' },
-  spawningGrounds: { name: 'Spawning grounds', text: 'Enter as your action to fight two brown monsters, drawn at random. Beat both for an Artifact and three rolls of the mana dice in crystals (each die gives a crystal of its colour; gold lets you choose the colour; black gives 1 Fame instead).' },
+  den: { name: 'Monster den', text: 'Enter as your action to fight the brown monster that waits here, face down until you do. The reward, paid at the end of your turn, is two rolls of the mana dice in crystals (each die gives a crystal of its colour; gold lets you choose the colour; black gives 1 Fame instead).' },
+  spawningGrounds: { name: 'Spawning grounds', text: 'Enter as your action to fight two brown monsters, drawn at random. If you beat only one, the other waits here for the next visitor. Beat both for an Artifact and three rolls of the mana dice in crystals, paid at the end of your turn (each die gives a crystal of its colour; gold lets you choose the colour; black gives 1 Fame instead).' },
   dungeon: { name: 'Dungeon', text: 'Enter as your action to fight one brown monster, drawn at random, in the dark: night rules apply and Units cannot come. The reward is a Spell or an Artifact. It can be entered again and again.' },
   tomb: { name: 'Tomb', text: 'Enter as your action to fight a Draconum, drawn at random, in the dark: night rules apply and Units cannot come. The reward is a Spell and an Artifact.' },
   ruins: { name: 'Ancient ruins', text: 'Holds a yellow token, face down at night. It shows either an altar, where 3 mana of one colour buys 7 Fame, or enemies guarding a reward.' },
@@ -82,7 +85,7 @@ export const GLOSSARY: Record<string, Term> = {
   brutal: { name: 'Brutal', match: 'brutal', text: 'Hits hard. If it is not blocked, it deals twice its attack as damage.' },
   poison: { name: 'Poison', match: 'poison(?:ed|ous)?', text: 'Each Wound it gives your hero adds a second Wound to your discard pile. A Unit it wounds takes two Wounds.' },
   paralyze: { name: 'Paralyze', match: 'paraly[sz]e[sd]?', text: 'If it wounds your hero, you discard every card in hand that is not a Wound. A Unit it wounds is destroyed.' },
-  summon: { name: 'Summon', match: 'summon(?:s|er|ers|ed)?', text: 'Does not attack itself. In the Block phase it calls a random brown monster (the creatures found in dens and dungeons), which attacks in its place and then vanishes.' },
+  summon: { name: 'Summon', match: 'summon(?:s|er|ers|ed)?', text: 'Does not attack itself. In the Block phase it calls a random brown monster (the creatures found in dens and dungeons), which attacks in its place and then vanishes. While it is there, whatever you play reaches the monster and never the Summoner, and beating or blocking the monster gives no Fame.' },
   fortified: { name: 'Fortified', match: 'fortified|fortification|walls', text: 'Protected. Ranged Attacks cannot reach it, only Siege Attacks can before the Attack phase. Defenders of keeps, mage towers and cities are fortified by their walls; one that is Fortified behind walls cannot be hit at all until the Attack phase.' },
   resistance: { name: 'Resistance', match: 'resist(?:s|ance|ances|ant)?', text: 'Attacks of an element the enemy resists count for half. Physical resistance halves ordinary attacks; Cold Fire is halved only by an enemy that resists both Fire and Ice.' },
   coldFire: { name: 'Cold Fire', match: 'cold fire', text: 'Fire and Ice at once. As an attack it is halved only by enemies resisting both elements. An enemy Cold Fire attack is blocked at full value only by Cold Fire Block.' },
@@ -96,7 +99,7 @@ export const GLOSSARY: Record<string, Term> = {
   wound: { name: 'Wound', match: 'wound(?:s|ed)?', text: 'A dead card. Unblocked damage puts Wounds in your hand, where they take up space and do nothing. Healing, resting or a magical glade gets rid of them. Each one still in your deck costs 2 points at the end.' },
   heal: { name: 'Healing', match: 'heal(?:s|ing|ed)?', text: 'Each point removes one Wound from your hand, or heals a wounded Unit for points equal to its level. Not usable during combat.' },
   move: { name: 'Move', match: 'move', text: 'Points spent to enter spaces. Each terrain has its own cost, and some change at night. Points left over at the end of the turn are lost.' },
-  influence: { name: 'Influence', match: 'influence', text: 'Points spent on locals: recruiting Units, buying healing, Spells and Advanced Actions. Your Reputation adds to or takes from it the first time you use it each turn.' },
+  influence: { name: 'Influence', match: 'influence', text: 'Points spent on locals: recruiting Units, buying healing, Spells and Advanced Actions. Your Reputation adds to or takes from it the first time you use it each turn. It is for the place where you stand: walk on, and Influence from cards is lost.' },
   fame: { name: 'Fame', match: 'fame', text: 'Your experience and your score. Earned mostly by defeating enemies. Enough Fame raises your Level.' },
   reputation: { name: 'Reputation', match: 'reputation|rep', text: `What locals think of you, from -7 to +7. ${REPUTATION_WORDS} Beating marauders raises it; assaults, plundering and burning lower it.` },
   // A Unit's level and a city's level are not the hero's Level.
@@ -107,7 +110,7 @@ export const GLOSSARY: Record<string, Term> = {
   command: { name: 'Command token', match: 'command tokens?', text: 'Each Command token lets you keep one Unit. You start with one and gain more at odd levels. With every token holding a Unit, recruiting another means disbanding one you have.' },
   unit: { name: 'Unit', match: 'units?', text: 'Followers recruited with Influence. Each can use one of its abilities once a Round, then it is spent until the next Round. A Unit can also take an enemy\'s damage instead of you.' },
   spent: { name: 'Spent', match: 'spent(?! resting)|ready|readied|readies', text: 'A Unit that has used an ability is spent and cannot act again until it is readied, normally at the start of the next Round.' },
-  crystal: { name: 'Crystal', match: 'crystals?', text: 'Stored mana. Crystals stay with you between turns, up to three of each colour. Spend one as mana of its colour.' },
+  crystal: { name: 'Crystal', match: 'crystals?', text: 'Stored mana. Crystals stay with you between turns, up to three of each colour. At the end of a turn any beyond three are lost. Spend one as mana of its colour.' },
   token: { name: 'Mana token', match: 'mana tokens?|(?<=\\b(?:red|blue|green|white|gold|black|those) )tokens?|tokens?(?= of (?:that|any|its|one|the same) colou?rs?)|(?<=The )tokens?(?= must be spent)', text: 'Loose mana of one colour. It must be used this turn; whatever is left vanishes when the turn ends.' },
   source: { name: 'Source', match: 'source', text: 'The shared mana dice. On your turn you may take one die and use it as mana of its colour. It is rolled again when your turn ends.' },
   gold: { name: 'Gold mana', match: 'gold', text: 'Wild mana. By day it stands in for red, blue, green or white. It cannot be used at night.' },
@@ -115,7 +118,7 @@ export const GLOSSARY: Record<string, Term> = {
   mana: { name: 'Mana', match: 'mana', text: 'Powers the strong effect of a card. It must match the card\'s colour and can come from a Source die, a crystal or a mana token.' },
   strong: { name: 'Strong effect', match: 'strong', text: 'The lower, better effect of a card. Playing it costs one mana of the card\'s colour. A Spell\'s strong effect also needs black mana.' },
   sideways: { name: 'Sideways', match: 'sideways', text: 'Any card that is not a Wound can be played sideways, ignoring its text, for Move 1, Influence 1, Attack 1 or Block 1.' },
-  advanced: { name: 'Advanced Action', match: 'advanced actions?', text: 'A stronger Action card. You gain one at each even level, and they join your deck for the rest of the game.' },
+  advanced: { name: 'Advanced Action', match: 'advanced actions?', text: 'A stronger Action card. You gain one at each even level, and monasteries and a green city sell them. They join your deck for the rest of the game.' },
   spell: { name: 'Spell', match: 'spells?', text: 'A powerful card. Its basic effect costs one mana of its colour. Its strong effect costs that plus black mana, so it only works at night.' },
   artifact: { name: 'Artifact', match: 'artifacts?', text: 'A treasure card. Its basic effect is free every time. Its strong effect is greater, but the Artifact is thrown away for good.' },
   skill: { name: 'Skill', match: 'skills?', text: 'A lasting ability gained at even levels. Each says how often it can be used: once a turn or once a Round.' },
@@ -125,7 +128,7 @@ export const GLOSSARY: Record<string, Term> = {
   garrison: { name: 'Garrison', match: 'garrisons?|defenders?', text: 'The enemies holding a site. They stay face down until a hero stands next to them by day, or attacks.' },
   assault: { name: 'Assault', match: 'assaults?', text: 'Moving into a keep, mage tower or city starts a fight with its defenders. It costs 1 Reputation and they count as Fortified.' },
   recruit: { name: 'Recruit', match: 'recruit(?:s|ed|ing)?', text: 'Pay a Unit\'s cost in Influence at a site that shows its icon. You need a free Command token, or must disband a Unit you have.' },
-  round: { name: 'Round', match: 'rounds?', text: 'One Day or one Night. It ends after a player whose deck has run out announces it and everyone else takes one more turn.' },
+  round: { name: 'Round', match: 'rounds?', text: 'One Day or one Night. A hero whose deck was already empty when their turn began may announce its end instead of taking the turn, and everyone else takes one more. As a new Round begins you may take Banners off your Units and shuffle them back into your deck.' },
   tactic: { name: 'Tactic', match: 'tactics?', text: 'Chosen at the start of each Round. Its number sets turn order, lowest first, and most give a small benefit.' },
   day: { name: 'Day', match: 'day', text: 'Gold mana is wild and black mana is useless. Forests cost 3 Move and deserts 5. Garrisons are revealed from a neighbouring space.' },
   night: { name: 'Night', match: 'night', text: 'Black mana can power Spells and gold mana is useless. Forests cost 5 Move and deserts 3. Garrisons stay hidden until attacked.' },

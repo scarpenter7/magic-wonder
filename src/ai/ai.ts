@@ -58,6 +58,8 @@ export function planTurn(state: GameState, options: AiOptions = {}, memory: Memo
   if (pid === null) return [];
   const legal = legalActions(state);
   if (legal.length <= 1) return legal;
+  // Between two Rounds: a Banner on a Unit is worth more there than back in the deck.
+  if (state.bannerQueue?.length) return legal.filter((a) => a.type === 'keepBanners');
   const level = levelOf(options);
   if (level !== 'hard') {
     // Easy and Medium: the tries of their level, unless the caller names a number of its own (tests do).
