@@ -75,11 +75,13 @@ describe('the map slides as one finished picture', () => {
   });
 
   it('the wheel stretches the picture, keeps the point under the pointer, and draws it sharp once it rests', () => {
+    const at = { x: 700, y: 150 };
+    const turn = (deltaY: number) => map().dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY, clientX: at.x, clientY: at.y }));
+    turn(-100);
     const was = drawn();
     const before = seen();
-    const at = { x: 700, y: 150 };
     const under = (s: ReturnType<typeof seen>) => [s.x + at.x / s.scale, s.y + at.y / s.scale];
-    map().dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -100, clientX: at.x, clientY: at.y }));
+    turn(-100);
     expect(drawn()).toEqual(was);
     expect(moved().k).toBeCloseTo(1.15, 2);
     const held = under(before), now = under(seen());
@@ -90,6 +92,6 @@ describe('the map slides as one finished picture', () => {
     const rest = under(seen());
     expect(Math.hypot(rest[0] - held[0], rest[1] - held[1])).toBeLessThan(1);
     // Far out again, more land comes into view than was drawn: it is drawn at once, not left bare.
-    for (let i = 0; i < 12; i++) { map().dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 100, clientX: at.x, clientY: at.y })); expect(inHand()).toBe(true); }
+    for (let i = 0; i < 12; i++) { turn(100); expect(inHand()).toBe(true); }
   });
 });

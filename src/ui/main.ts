@@ -133,8 +133,8 @@ let dragged = false;
 /** The window currently showing, kept so the camera can glide to its next place instead of jumping. */
 let shownBox: number[] | null = null;
 let camRun = 0;
-/** What the map's picture holds now: the stretch of land drawn, its scale, and the size of the panel it was drawn for. */
-let drawnMap: { el: Element; win: number[]; scale: number; pw: number; ph: number } | null = null;
+/** What the map's picture holds now: the stretch of land drawn, its scale, the size of the panel it was drawn for, and whether it has land to spare for moving. */
+let drawnMap: { el: Element; win: number[]; scale: number; pw: number; ph: number; roomy: boolean } | null = null;
 let restTimer: ReturnType<typeof setTimeout> | null = null;
 
 /** One step of a turn, kept so the turn can be watched again. */
@@ -1148,11 +1148,11 @@ function drawWindow(b: number[], scale: number): number[] {
 const holds = (win: number[], b: number[]): boolean => b[0] >= win[0] - 0.5 && b[1] >= win[1] - 0.5 && b[0] + b[2] <= win[0] + win[2] + 0.5 && b[1] + b[3] <= win[1] + win[3] + 0.5;
 
 /** Draw the stretch of land `win` at a scale (screen pixels per map unit). This is the costly step: every picture in it is painted anew. */
-function drawMap(el: HTMLElement, win: number[], scale: number, pw: number, ph: number): void {
+function drawMap(el: HTMLElement, win: number[], scale: number, pw: number, ph: number, roomy: boolean): void {
   el.setAttribute('viewBox', win.map((n) => n.toFixed(3)).join(' '));
   el.style.width = `${(win[2] * scale).toFixed(3)}px`;
   el.style.height = `${(win[3] * scale).toFixed(3)}px`;
-  drawnMap = { el, win, scale, pw, ph };
+  drawnMap = { el, win, scale, pw, ph, roomy };
 }
 
 /**
@@ -1170,12 +1170,12 @@ function showView(el: HTMLElement, wrap: HTMLElement, b: number[], moving = fals
   // What the whole panel shows, when its shape is not quite the view's.
   const seen = [b[0] + (b[2] - pw / scale) / 2, b[1] + (b[3] - ph / scale) / 2, pw / scale, ph / scale];
   if (!moving) {
-    drawMap(el, seen, scale, pw, ph);
+    drawMap(el, seen, scale, pw, ph, false);
     el.style.transform = 'none';
     return;
   }
   let d = drawnMap;
-  if (!d || d.el !== el || !holds(d.win, seen)) { drawMap(el, drawWindow(seen, scale), scale, pw, ph); d = drawnMap!; }
+  if (!d || d.el !== el || !d.roomy || !holds(d.win, seen)) { drawMap(el, drawWindow(seen, scale), scale, pw, ph, true); d = drawnMap!; }
   const k = scale / d.scale;
   // The picture's corner is put on a whole pixel of the screen, wherever the panel itself begins: half a pixel off, all
   // of it would be blurred.
@@ -1240,7 +1240,7 @@ function applyView(smooth = false, moving = false): void {
     const a = drawWindow(target, scale);
     const [x, y] = [Math.min(a[0], from[0]), Math.min(a[1], from[1])];
     const way = [x, y, Math.max(a[0] + a[2], from[0] + from[2]) - x, Math.max(a[1] + a[3], from[1] + from[3]) - y];
-    if (way[2] * way[3] * scale * scale <= 4 * window.innerWidth * window.innerHeight) drawMap(svg, way, scale, wrap.clientWidth, wrap.clientHeight);
+    if (way[2] * way[3] * scale * scale <= 4 * window.innerWidth * window.innerHeight) drawMap(svg, way, scale, wrap.clientWidth, wrap.clientHeight, true);
   }
   showView(svg, wrap, from, true);
   const began = performance.now();
