@@ -7,11 +7,11 @@
 #
 # The database's rules (`database.rules.json`) are not published from here: that account may not change them.
 # After changing them, run `npx firebase-tools deploy --only database`.
-name: Deploy the site
+name: Temporary speed test copy
 
 on:
   push:
-    branches: [main, firebase-online]
+    branches: [map-speed-test]
     # Only what the site is built from: notes and tests alone do not change it.
     paths:
       - 'src/**'
@@ -23,11 +23,12 @@ on:
       - 'firebase.json'
       - 'firebase.config.json'
       - '.github/workflows/deploy-site.yml'
+      - 'perf/**'
   workflow_dispatch:
 
 # One deploy at a time; a newer push replaces one still waiting.
 concurrency:
-  group: deploy-site
+  group: map-speed-test
   cancel-in-progress: true
 
 permissions:
@@ -47,16 +48,20 @@ jobs:
             exit 1
           fi
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - run: npm run build
+      - run: git worktree add /tmp/before origin/main && node perf/build.mjs perf/state.json before=/tmp/before after=.
       - name: Check that the site was built
         run: test -f dist/site/index.html
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_MAGE_KNIGHT_BBF5E }}
           projectId: mage-knight-bbf5e
-          channelId: live
+          channelId: map-speed-test
+          expires: 2d
