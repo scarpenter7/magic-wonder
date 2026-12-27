@@ -136,6 +136,7 @@ let camRun = 0;
 /** What the map's picture holds now: the stretch of land drawn, its scale, the size of the panel it was drawn for, and whether it has land to spare for moving. */
 let drawnMap: { el: Element; win: number[]; scale: number; pw: number; ph: number; roomy: boolean } | null = null;
 let restTimer: ReturnType<typeof setTimeout> | null = null;
+let restRun = 0;
 
 /** One step of a turn, kept so the turn can be watched again. */
 interface TurnStep { action: Action; state: GameState; text: string; cardId?: string }
@@ -1188,16 +1189,26 @@ function showView(el: HTMLElement, wrap: HTMLElement, b: number[], moving = fals
   restMap();
 }
 
-/** A moment after the last movement the map rests: it is drawn as it is seen, and its small steady animations, held while it moved, go on. */
+/**
+ * A moment after the last movement the map rests: it is drawn as it is seen, and its small steady animations, held while
+ * it moved, go on. The moment is counted from when the movement was on the screen: on a slow computer the first step
+ * takes a while to draw, and a rest in the middle of a drag or a turn of the wheel would have it all drawn again.
+ */
 function restMap(): void {
+  const run = ++restRun;
   if (restTimer) clearTimeout(restTimer);
-  restTimer = setTimeout(() => {
-    restTimer = null;
-    const wrap = document.querySelector<HTMLElement>('.mapwrap');
-    const el = document.getElementById('map');
-    wrap?.classList.remove('moving');
-    if (wrap && el && shownBox) showView(el, wrap, shownBox);
-  }, 180);
+  restTimer = null;
+  const wait = () => {
+    if (run === restRun) restTimer = setTimeout(() => {
+      restTimer = null;
+      const wrap = document.querySelector<HTMLElement>('.mapwrap');
+      const el = document.getElementById('map');
+      wrap?.classList.remove('moving');
+      if (wrap && el && shownBox) showView(el, wrap, shownBox);
+    }, 250);
+  };
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => requestAnimationFrame(wait));
+  else wait();
 }
 
 /**
