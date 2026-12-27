@@ -37,6 +37,10 @@ async function wheel(ms: number): Promise<string> {
   return timed(ms, (_t, i) => { if (i % 3 === 0) w.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: Math.floor(i / 24) % 2 ? 100 : -100, clientX: r.left + r.width * .6, clientY: r.top + r.height * .4 })); });
 }
 const VARIANTS: Record<string, string> = {
+  opacity: '.mapwrap > #map{will-change:opacity!important}',
+  back: '.mapwrap > #map{will-change:auto!important;backface-visibility:hidden}',
+  onmove: '.mapwrap > #map{will-change:auto!important} .mapwrap.moving > #map{will-change:transform!important}',
+  even: '.mapwrap{margin-top:.625px}',
   nowill: '.mapwrap > #map{will-change:auto!important}', whole: '.mapwrap > #map{will-change:auto!important;transform:none!important}',
   keepanim: '.mapwrap.moving > #map *{animation-play-state:running!important}', nobreathe: '#map [data-key^="tok-"] > .in{animation:none!important}', willtok: '#map [data-key^="tok-"] > .in{will-change:transform}',
   same: '#map .nothing{color:red}', iso: '#map .land{will-change:transform}', beachf: '#map .beach, #map .beach *{filter:none!important}', softf: '#map [filter="url(#soft)"]{filter:none!important}',
