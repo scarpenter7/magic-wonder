@@ -6,6 +6,7 @@ import { fameFlight, flames, plantShield, quake, shatter, unitAbility } from './
 import { heroPortrait } from './figures';
 import { BACK, bump, busy, centre, floater, later, layer, onScreen, pop, run, setTempo, skipAll, spawn, sparks } from './fx';
 import { drawTrail, layTile, mapScale, revealToken, stride } from './journey';
+import { standing } from './standing';
 
 /**
  * Motion. The screen is rebuilt from the game state after every action; this module makes the change
@@ -617,10 +618,13 @@ export function play(before: Snapshot, step: Step): number {
   drawTrail();
 
   // Departures: enemy tokens that left the map, other than those a blow has already broken, shatter where they stood,
-  // one after another.
+  // one after another. The game says who has left: a token can also be off the screen because the map is (the screen
+  // is passed to the next player, or the game is over), and then it still stands. One gone with a step taken back
+  // was never beaten.
   let falls = 0;
+  const still = standing(next);
   for (const [key, old] of before.keys) {
-    if (seen.has(key) || !key.startsWith('tok-') || !old.enemy || !onScreen(old.rect) || blow?.fell?.has(key)) continue;
+    if (step.undo || seen.has(key) || still.has(key) || !key.startsWith('tok-') || !old.enemy || !onScreen(old.rect) || blow?.fell?.has(key)) continue;
     lasts(shatter(old.enemy, ...centre(old.rect), old.rect.width, landed + falls++ * 300, old.state !== 'down'));
   }
 

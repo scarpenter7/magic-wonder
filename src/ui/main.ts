@@ -32,6 +32,7 @@ import { FAMILIES, LOCK, decisionPath, distinct, setView, treeView, type Family,
 import { connect } from '../net/platform';
 import { showCode, type Account } from '../net/account';
 import { Saves, newSaveId, type SaveMeta } from './saves';
+import { standingAt } from './standing';
 import { actionHelp, type Help } from './actionhelp';
 import { cutCards, wireCutCards } from './cardcut';
 import { diff, patch, type Delta } from './delta';
@@ -1470,16 +1471,6 @@ function beachArt(sides: [number, number, number, number][], dusk: string, water
     + `${stroke(10.4, 3.5, 1.3, 'stroke="#eaf7ff" opacity=".32" stroke-dasharray="5 6 12 4 8 7"')}</g></g>`;
 }
 
-/** How many of each enemy on a space have been defeated in the combat going on, and so no longer stand there. */
-function fallenAt(s: GameState, k: string): Map<string, number> {
-  const out = new Map<string, number>();
-  for (const e of s.combat?.enemies ?? []) {
-    if (!e.defeated) continue;
-    if (e.hexKey === k || (e.fromGarrison && s.combat!.site?.hexKey === k)) out.set(e.enemyId, (out.get(e.enemyId) ?? 0) + 1);
-  }
-  return out;
-}
-
 /**
  * The shape the land can still take: the places where a map tile may yet be laid, and the coast on either side
  * of the wedge, past which none ever can be.
@@ -1659,12 +1650,7 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
     if (h.site) out += `<g ${about.get(k)}>${siteArt(h.site, h.color, !!h.burned, h.q, h.r)}</g>`;
     else if (theme().set) out += `<g pointer-events="none">${growthArt(h.terrain, h.q, h.r, night)}</g>`;
     if (h.owner !== undefined) out += `<g transform="translate(${g.shield[0]} ${g.shield[1]})" data-key="own-${k}-${h.owner}" data-hex="${k}" ${tip(`Held by <b>${esc(s.players[h.owner].name)}</b>`)}><g class="in">${shieldMark(heroColor(s.players[h.owner].hero, h.owner), 5, s.players[h.owner].hero)}</g></g>`;
-    // An enemy defeated in the fight going on falls then and there: its token leaves the map with the blow (G43),
-    // though the Fame for it is only counted when the combat ends.
-    const fallen = fallenAt(s, k);
-    const tokens = [...(h.enemy ? [{ enemyId: h.enemy, revealed: true }] : []), ...(h.garrison ?? [])]
-      // The last copies go, so the ones still standing keep their keys.
-      .filter((g, i, all) => all.slice(i).filter((o) => o.enemyId === g.enemyId).length > (fallen.get(g.enemyId) ?? 0));
+    const tokens = standingAt(s, h);
     tokens.forEach((g, i) => {
       // A site's guards are tokens as large as a roaming monster's, standing side by side at the top of the space,
       // above the building (G38); up to four fit, overlapping a little. Three overlap a little as well (Sam,
@@ -1672,9 +1658,7 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
       const r = 13;
       const step = tokens.length <= 2 ? 2 * r - 2 : Math.max(17, Math.min(2 * r - 4, 62 / (tokens.length - 1)));
       const tx = -((tokens.length - 1) * step) / 2 + i * step;
-      // Keyed by which copy of the enemy it is, so a token keeps its identity when a neighbour falls.
-      const nth = tokens.slice(0, i).filter((o) => o.enemyId === g.enemyId).length;
-      out += `<g transform="translate(${tx.toFixed(1)} ${h.site ? (theme().layout === 'flat' ? -17 : -22) : 3})" data-key="tok-${k}-${g.enemyId}-${nth}" data-tokhex="${k}" data-enemy="${g.enemyId}" data-state="${g.revealed ? 'up' : 'down'}" ${tip(g.revealed ? (h.enemy === g.enemyId ? dareTip(k) : '') + enemyCard(g.enemyId, undefined, h.garrison?.includes(g as never) ? h.site : undefined) : hiddenTip(g.enemyId, h.garrison?.includes(g as never) ? h.site : undefined))}${move}><g class="in">${enemyToken(g.enemyId, r, g.revealed)}</g></g>`;
+      out += `<g transform="translate(${tx.toFixed(1)} ${h.site ? (theme().layout === 'flat' ? -17 : -22) : 3})" data-key="${g.key}" data-tokhex="${k}" data-enemy="${g.enemyId}" data-state="${g.revealed ? 'up' : 'down'}" ${tip(g.revealed ? (h.enemy === g.enemyId ? dareTip(k) : '') + enemyCard(g.enemyId, undefined, g.guard ? h.site : undefined) : hiddenTip(g.enemyId, g.guard ? h.site : undefined))}${move}><g class="in">${enemyToken(g.enemyId, r, g.revealed)}</g></g>`;
     });
     // G113 (Sam, 2026-12-05; this brings back what G40 took off the map): a ruins space shows what its token is,
     // at the top of the space where a site's guards stand, clear of the hero and the ruins themselves. Unknown: the
