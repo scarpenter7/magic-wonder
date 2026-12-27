@@ -1345,8 +1345,9 @@ body.rewardopen:has(.fightpop) .coach { width: min(780px, calc(100% - 20px)); }
 /* ---------------------------------------------------------------- the map slides as one finished picture
    When it sets off, the map is drawn larger than its panel, then slid behind it (showView in main.ts): moving draws nothing anew.
    While it moves, its small steady animations wait: each of them would have the painted land under it drawn again. */
-.mapwrap { overflow: clip; }
-.mapwrap > #map { position: absolute; left: 0; top: 0; min-height: 0; transform-origin: 0 0; }
+.mapwrap { overflow: clip; isolation: isolate; }
+/* The map lies lowest in its panel, or it would cover the frame the tutorial lights around the panel. */
+.mapwrap > #map { position: absolute; z-index: -1; left: 0; top: 0; min-height: 0; transform-origin: 0 0; }
 /* Only while it moves: a picture the browser keeps for moving stays a little soft, and a still map must be sharp. */
 .mapwrap.moving > #map { will-change: transform; }
 .mapwrap.moving > #map * { animation-play-state: paused !important; }
