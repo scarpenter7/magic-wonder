@@ -100,8 +100,9 @@ describe('rules 8 on the screen', () => {
     expect(view.classList.contains('recruitview')).toBe(true);
     const cards = [...view.querySelectorAll('.recruitcard')];
     expect(cards).toHaveLength(3);
-    expect(text(cards[0])).toContain('Buy for 7 Influence and one red mana. Pay the mana with:');
-    expect([...cards[0].querySelectorAll('button')].map(text).sort()).toEqual(['Red Source die', 'Red crystal', 'Red token']);
+    expect(text(cards[0])).toContain('Buy for 7 Influence and:');
+    expect([...cards[0].querySelectorAll('button')].map(text).sort()).toEqual(['Crystal', 'Die', 'Token']);
+    expect([...cards[0].querySelectorAll('button')].map((b) => b.title).sort()).toEqual(['Buy for 7 Influence and a red Source die', 'Buy for 7 Influence and a red crystal', 'Buy for 7 Influence and a red token']);
     expect([...cards[0].querySelectorAll('button')].every((b) => b.querySelector('svg, .tok'))).toBe(true);
     expect([...cards[1].querySelectorAll('button')].map(text)).toEqual(['Buy for 7 Influence and a blue crystal']);
     // Nothing to pay with: the card is there, greyed, and says what is missing.
@@ -110,7 +111,7 @@ describe('rules 8 on the screen', () => {
       expect(cards[2].classList.contains('off')).toBe(true);
       expect(text(cards[2])).toContain(`No ${third} mana to pay with`);
     }
-    [...cards[0].querySelectorAll<HTMLElement>('button')].find((b) => text(b) === 'Red crystal')!.click();
+    [...cards[0].querySelectorAll<HTMLElement>('button')].find((b) => text(b) === 'Crystal')!.click();
     vi.advanceTimersByTime(1500);
     const p = saved().players[currentPlayerId(s)!];
     expect([p.crystals.red, p.tokens.red, p.deck.at(-1)]).toEqual([0, 1, 'fireball']);

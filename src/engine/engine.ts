@@ -2089,7 +2089,8 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
         interact(p, hex, ARTIFACT_COST);
         p.rewards.push('artifact');
       }
-      irreversible = true;
+      // (At a monastery no card takes the place of the one bought, so nothing new is seen and it can be taken back.)
+      irreversible = !action.monastery;
       break;
     }
     case 'plunder':

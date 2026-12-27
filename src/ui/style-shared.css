@@ -1343,6 +1343,7 @@ body:not(.still) .cbar.go { animation: cbgo 1.5s ease-in-out infinite; }
 body.rewardopen:has(.fightpop) .coach { width: min(780px, calc(100% - 20px)); }
 /* Buying a card is laid out as recruiting is (Sam, 2026-12-27): the same row of cards, price and button under each. */
 .buyways { display: block; text-align: center; font-size: 12px; line-height: 1.3; opacity: .9; }
+.buypays { display: flex; flex-wrap: wrap; gap: 4px; } .recruitcard .buypays button { flex: 1 1 68px; padding: 4px 5px; white-space: nowrap; }
 .recruitcard button > svg, .recruitcard button > .tok { vertical-align: -3px; margin-right: 5px; }
 .recruitcard button > .tok { display: inline-block; width: 13px; height: 13px; border-radius: 50%; box-shadow: inset 0 0 0 1px #0006; }
 .face.cardback { justify-content: center; align-items: center; gap: 6px; min-height: 190px; } .face.cardback .cname { margin: 0 4px; white-space: normal; } .face.cardback .backart { width: 100%; height: auto; border-radius: 6px; }

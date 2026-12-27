@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BASIC_COLORS, RUIN, RULES, applyAction, createGame, currentPlayerId, enemyArmor, legalActions, moveCost, withdrawal,
+  BASIC_COLORS, Game, RUIN, RULES, applyAction, createGame, currentPlayerId, enemyArmor, legalActions, moveCost, withdrawal,
   type Action, type GameState, type Hex, type Op, type Player,
 } from '../src/engine';
 import { AiHero } from '../src/ai/ai';
@@ -570,6 +570,10 @@ describe('rules 8: the Ultimate Edition rulebook', () => {
       expect(me(r).influencePoints).toBe(0);
       expect(r.offers.monastery).toEqual(['training']);
       expect(r.offers.advanced).toEqual(offer);
+      // Nothing new was turned up, so it can be taken back.
+      const g = new Game(s);
+      g.act(buys(s)[1]);
+      expect(g.canUndo()).toBe(true);
     });
     it('not with too little Influence, not at a burned one, not elsewhere, not under rules 7', () => {
       const poor = at(['training']);

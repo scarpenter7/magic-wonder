@@ -2327,6 +2327,17 @@ function learningView(s: GameState, p: Player, legal: Action[]): string {
 }
 let recruiting: { step: 'pick' } | { step: 'disband'; index: number } | null = null;
 
+/** What pays, in a word or two beside its picture. */
+function manaWord(pay: Payment, s: GameState): string {
+  switch (pay.from) {
+    case 'token': return 'Token';
+    case 'goldToken': return 'Gold token';
+    case 'crystal': return 'Crystal';
+    case 'stolen': return 'Stolen die';
+    case 'die': { const shown = s.source[pay.index]?.color; return shown && shown !== pay.as ? `${cap(shown)} die` : 'Die'; }
+    default: return cap(payText(pay, s));
+  }
+}
 /** What pays, drawn small: the Source die as it lies, the crystal, or the mana token. */
 function manaMark(pay: Payment, s: GameState): string {
   switch (pay.from) {
@@ -2360,7 +2371,7 @@ function buyView(s: GameState, p: Player, legal: Action[]): string {
     const mana = (a: Buy): string => (a.payment ? ` and a ${payText(a.payment, s)}${a.tax ? ` and a ${payText(a.tax, s)}` : ''}` : '');
     const marks = (a: Buy): string => [a.payment, a.tax].flatMap((x) => (x ? [manaMark(x, s)] : [])).join('');
     const buttons = ways.length > 1
-      ? `<small class="buyways">${kw(`Buy for ${cost} Influence and one ${color} mana. Pay the mana with:`)}</small>${ways.map((a) => `<button class="primary" data-act="${legal.indexOf(a)}">${marks(a)}${esc(cap(mana(a).replace(/^ and an? /, '')))}${fixedOf(a) ? LOCK : ''}</button>`).join('')}`
+      ? `<small class="buyways">${kw(`Buy for ${cost} Influence and:`)}</small><div class="buypays">${ways.map((a) => { const full = `Buy for ${cost} Influence${mana(a)}`; return `<button class="primary" data-act="${legal.indexOf(a)}" title="${esc(full)}" aria-label="${esc(full)}">${marks(a)}${esc([a.payment, a.tax].flatMap((x) => (x ? [manaWord(x, s)] : [])).join(' + '))}${fixedOf(a) ? LOCK : ''}</button>`; }).join('')}</div>`
       : ways.map((a) => `<button class="primary" data-act="${legal.indexOf(a)}">${siteOptIcon(buying!)}Buy for ${cost} Influence${esc(mana(a))}${fixedOf(a) ? LOCK : ''}</button>`).join('');
     return `<div class="recruitcard${ways.length ? ' ok' : ' off'}">${face}${buttons || `<span class="sitewhy">${esc(why)}</span>`}</div>`;
   };
@@ -2370,7 +2381,7 @@ function buyView(s: GameState, p: Player, legal: Action[]): string {
   const what = spell ? 'Spells' : 'Advanced Actions';
   const once = p.interacted ? '' : ', with your Reputation counted once';
   const note = spell ? `The Spells on offer. Each costs 7 Influence${once}, and a mana of its colour. It goes on top of your draw pile.`
-    : monastery ? `The Advanced Actions that monasteries teach, one for each monastery standing when the Units were last dealt or found since. Each costs 6 Influence${once}. It goes on top of your draw pile, and no other takes its place until the next Round.`
+    : monastery ? `The Advanced Actions that monasteries sell. Each costs 6 Influence${once}. It goes on top of your draw pile.`
     : `The Advanced Actions on offer. Each costs 6 Influence${once}. It goes on top of your draw pile.`;
   return `<div class="pileview recruitview buyview" data-buyview="${buying}"><div class="pilehead"><b>Buy ${spell ? 'a Spell' : 'an Advanced Action'} at ${esc(site.place)}</b><span class="chip">Influence to spend: ${inf}</span><button data-buy-close title="Close (Esc)">\u2715</button></div><div class="pilebody"><p class="pilenote">${kw(note)}</p><div class="pilecards">${cards.join('') || `<div class="pilenone">No ${what} on offer${monastery ? ' until the next Round' : ''}.</div>`}</div></div></div>`;
 }
