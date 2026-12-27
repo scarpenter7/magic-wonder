@@ -9,7 +9,7 @@ import { resetTiles, wholeTile, wireSkillTiles } from './skilltiles';
 import { GuardWords, guardWords, rewardWords, ruinWords } from './ruins';
 import { bandSvg, bookMark, coverSvg, wholeOf, wholeSvg, extraOf, fitted, fogPatch, groundRank, growthArt, pictureSvg, seamless, siteFillsSpace, skillPicture, softGround, tacticPicture } from './painted';
 import { DEFAULT_THEME, THEMES, applyTheme, artSet, heroColor, heroColors, setTheme, theme } from './theme';
-import { TUTORIAL, tutorialGame } from './tutorial';
+import { TUTORIAL, tutorialGame, type TutorialStep } from './tutorial';
 import { SCORE_PARTS, guideSource } from './guide';
 import { ELEMENT, actionText, cap, effectText, esc, opText, payText } from './text';
 import { hideTips, installTips, refreshTip, reputationTrack, resetTips, setHeroHelp, tip } from './tooltip';
@@ -1552,8 +1552,6 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
   const fog = `tile-${next ?? 'countryside'}`;
   const foggy = extraOf(fog) ? ' fog' : '';
   // Beyond everything, a paper map (G14), then the dark ocean (G6) fading into it, then the shallow sea along the coast.
-  // All of the land itself is one group, kept apart from what stands and moves on it (style-shared.css).
-  out += '<g class="land">';
   out += paperArt(box, night);
   out += oceanArt(edge.ocean, new Set(hexes.map((h) => `${h.q},${h.r}`)), dusk);
   if (extraOf('tile-sea')) out += `<g pointer-events="none" opacity="${extraOf('tile-ocean') ? '.72' : '.9'}">${edge.sea.map(([q, r]) => fogPatch('tile-sea', q, r, ...px(q, r), dusk)).join('')}</g>`;
@@ -1595,7 +1593,6 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
   }
   out += beachArt(edge.shore, dusk, 'lake');
   out += coastLakes(hexes, edge.sea, dusk);
-  out += '</g>';
   const about = new Map<string, string>();
   // The spaces' outlines: plain ones first, then the glowing ones (reach, fights, the selected space last), so no
   // neighbour's border line is drawn across a glow (G111).
@@ -3607,12 +3604,7 @@ function perform(a: Action, heard = false): number {
   remember(before, a, after, pid, text, cardId);
   if (tutorial) {
     // The step is done. Some steps then arrange the game for the next one.
-    const done = TUTORIAL[tutorial.i];
-    if (done.after) {
-      const arranged = structuredClone(game.state);
-      done.after(arranged);
-      game = new Game(arranged);
-    }
+    arrangeLesson();
     tutorial.i = Math.min(tutorial.i + 1, TUTORIAL.length - 1);
   }
   caption = { pid, text };
@@ -3623,6 +3615,15 @@ function perform(a: Action, heard = false): number {
   // The next hero waits for the motion to finish; planning a turn would otherwise freeze it half way.
   scheduleAi(Math.max(350, ms));
   return ms;
+}
+
+/** What the lesson's step just done sets up for the next one. */
+function arrangeLesson(): void {
+  const done = TUTORIAL[tutorial!.i];
+  if (!done.after || !game) return;
+  const arranged = structuredClone(game.state);
+  done.after(arranged);
+  game = new Game(arranged);
 }
 
 /** Keep the step as part of the acting player's turn, and file the turn once it is over. */
@@ -3650,6 +3651,9 @@ function aiStep(): void {
 // ---------------------------------------------------------------- the tutorial
 
 /** The coach's panel: what this step teaches, and either a Next button or the thing to do. */
+/** Back only steps over explanations: what has been done, or set up for a step, stays. */
+const canGoBack = (to: TutorialStep | undefined): boolean => !!to && !to.want && !to.confirm && !to.after;
+
 function coach(out = false): string {
   const i = tutorial!.i;
   const step = TUTORIAL[i];
@@ -3657,7 +3661,7 @@ function coach(out = false): string {
   // During the lesson's fight (G101) it stands over the side column, clear of the enemies' rows; in a narrow window, over
   // the foot of the combat screen.
   return `<div class="coach${out ? ' out' : game?.state.combat ? ' bl' : ''}"><span class="n">Tutorial · ${i + 1} of ${TUTORIAL.length}</span><h3>${esc(step.title)}</h3><p>${kw(step.text).replace('[[icon]]', `<span class="coachicon" aria-hidden="true">${iconSvg('fame', 17)}</span>`)}</p>
-    <div class="bar">${step.want || step.confirm ? '<span class="do">Do it to go on.</span>' : `<button class="primary" data-tut="next">${last ? 'Finish' : 'Next'}</button>`}${i > 0 && !step.want && !step.confirm ? '<button data-tut="back">Back</button>' : ''}<button data-tut="exit">Leave the tutorial</button></div></div>`;
+    <div class="bar">${step.want || step.confirm ? '<span class="do">Do it to go on.</span>' : `<button class="primary" data-tut="next">${last ? 'Finish' : 'Next'}</button>`}${!step.want && !step.confirm && canGoBack(TUTORIAL[i - 1]) ? '<button data-tut="back">Back</button>' : ''}<button data-tut="exit">Leave the tutorial</button></div></div>`;
 }
 
 /** The coach out of the map: over the side column during a fight, or above a pop-up, which makes room for it. */
@@ -3729,9 +3733,8 @@ function wireCoach(): void {
       game = null;
       return render();
     }
-    // Back only steps over explanations; an action already taken stays taken.
-    if (what === 'back') { const back = TUTORIAL[tutorial!.i - 1]; if (!back.want && !back.confirm) tutorial!.i--; }
-    else tutorial!.i++;
+    if (what === 'back') { if (canGoBack(TUTORIAL[tutorial!.i - 1])) tutorial!.i--; }
+    else { arrangeLesson(); tutorial!.i++; }
     selectedCard = null;
     render();
   }));

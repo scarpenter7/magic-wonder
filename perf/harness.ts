@@ -44,6 +44,7 @@ const VARIANTS: Record<string, string> = {
   bare: '#map [mask], #map .paper, #map .ocean, #map .beach{display:none} #map *{filter:none!important;animation:none!important}',
 };
 (async () => {
+  document.getElementById('app')!.setAttribute('aria-hidden', 'true');
   document.body.append(out);
   say(`${document.title} ${q.get('set') || 'midjourney'} | ${innerWidth}x${innerHeight} @${devicePixelRatio} | ${navigator.userAgent.replace(/^.*?\) /, '')}`);
   const ms = Number(q.get('ms') || 2000);
@@ -52,8 +53,19 @@ const VARIANTS: Record<string, string> = {
     const s = structuredClone((window as any).__state); s.time = time;
     P.start(s);
     document.getElementById('ready')?.click();
-    await wait(Number(q.get('wait') || 4000)); await frames(3);
-    if (q.has('look')) { out.remove(); return; }
+    await wait(Number(q.get('wait') || 11000)); await frames(3);
+    if (q.has('look')) {
+      out.remove();
+      const st = document.createElement('style'); st.textContent = '*{animation:none!important;transition:none!important}'; document.head.append(st);
+      for (const step of q.get('look')!.split(',').filter(Boolean)) {
+        if (step === 'drag') { const w = wrap(); w.dispatchEvent(ev('pointerdown', 500, 250)); for (let i = 1; i <= 10; i++) { w.dispatchEvent(ev('pointermove', 500 - i * 15, 250 + i * 6)); await frames(1); } w.dispatchEvent(ev('pointerup', 350, 310)); }
+        else if (step === 'wheel') wrap().dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -100, clientX: 600, clientY: 250 }));
+        else document.querySelector<HTMLElement>(`[data-zoom="${step}"]`)!.click();
+        await wait(700);
+      }
+      document.title += ' READY';
+      return;
+    }
     say(`${time} still       ${await timed(1500, () => undefined)}`);
     if (q.has('warm')) { wrap().classList.add('moving'); await wait(Number(q.get('warm'))); }
     say(`${time} drag        ${await drag(ms)}`); await wait(500);
@@ -63,6 +75,6 @@ const VARIANTS: Record<string, string> = {
     say(`${time} wheel       ${await wheel(ms)}`); await wait(500);
     say(`${time} still       ${await timed(1200, () => undefined)}`);
   }
-  for (const e of big.slice(-14)) say(`long ${(e.startTime / 1000).toFixed(1)}s ${e.duration.toFixed(0)}: script+ ${e.renderStart ? (e.renderStart - e.startTime).toFixed(0) : '-'} raf ${e.styleAndLayoutStart ? (e.styleAndLayoutStart - e.renderStart).toFixed(0) : '-'} style.. ${e.styleAndLayoutStart ? (e.startTime + e.duration - e.styleAndLayoutStart).toFixed(0) : '-'} | ${e.scripts.map((x: any) => `${x.invokerType}:${x.invoker?.slice(0, 40)} ${x.duration.toFixed(0)}/${x.forcedStyleAndLayoutDuration.toFixed(0)}`).join('; ')}`);
+  for (const e of q.has('big') ? big.slice(-14) : []) say(`long ${(e.startTime / 1000).toFixed(1)}s ${e.duration.toFixed(0)}: script+ ${e.renderStart ? (e.renderStart - e.startTime).toFixed(0) : '-'} raf ${e.styleAndLayoutStart ? (e.styleAndLayoutStart - e.renderStart).toFixed(0) : '-'} style.. ${e.styleAndLayoutStart ? (e.startTime + e.duration - e.styleAndLayoutStart).toFixed(0) : '-'} | ${e.scripts.map((x: any) => `${x.invokerType}:${x.invoker?.slice(0, 40)} ${x.duration.toFixed(0)}/${x.forcedStyleAndLayoutDuration.toFixed(0)}`).join('; ')}`);
   say('DONE');
 })();

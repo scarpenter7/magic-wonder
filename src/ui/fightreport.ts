@@ -104,7 +104,7 @@ function totals(r: FightReport): string {
   const fame = r.enemies.reduce((n, e) => n + e.fame, 0) + (r.site?.fame ?? 0) + r.otherFame;
   const reputation = r.enemies.reduce((n, e) => n + e.reputation, 0);
   const wounds = r.enemies.reduce((n, e) => n + (e.hurt?.wounds ?? 0) + (e.hurt?.poison ?? 0), 0) + r.otherWounds;
-  return `<div class="frtotal" data-total><b>In all</b>${gainChip(iconSvg('fame', 17), `+${fame} Fame`)}${reputation ? gainChip(iconSvg('reputation', 17), `+${reputation} Reputation`) : ''}${wounds ? harmChip(many(wounds, 'Wound')) : '<span class="dim">No Wounds</span>'}</div>`;
+  return `<div class="frtotal" data-total><b>In all</b>${gainChip(iconSvg('fame', 17), `+${fame} Fame`)}${reputation ? gainChip(iconSvg('reputation', 17), `+${reputation} Reputation`) : ''}${wounds ? harmChip(many(wounds, 'Wound')) : `<span class="dim">${r.enemies.some((e) => e.hurt?.units.length) ? 'No Wounds to the hero' : 'No Wounds'}</span>`}</div>`;
 }
 
 /**
