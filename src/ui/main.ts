@@ -133,6 +133,9 @@ let dragged = false;
 /** The window currently showing, kept so the camera can glide to its next place instead of jumping. */
 let shownBox: number[] | null = null;
 let camRun = 0;
+/** What the map's picture holds now: the stretch of land drawn, its scale, and the size of the panel it was drawn for. */
+let drawnMap: { el: Element; win: number[]; scale: number; pw: number; ph: number } | null = null;
+let restTimer: ReturnType<typeof setTimeout> | null = null;
 
 /** One step of a turn, kept so the turn can be watched again. */
 interface TurnStep { action: Action; state: GameState; text: string; cardId?: string }
@@ -1122,8 +1125,93 @@ function settleFight(): void {
   }
 }
 
-/** Point the map's window at the right part of the land, and wire up zooming and dragging. */
-function applyView(smooth = false): void {
+/** How far past the land the view may be dragged, at most: about three spaces (G26). */
+const mapSlack = (): number => 3 * geo().column;
+
+/**
+ * The stretch of land to draw for a view: the view itself and up to a panel's width and height more on every side, as
+ * far as it can be dragged. A large panel, or one zoomed far in, gets less, since a browser keeps only so much ready.
+ */
+function drawWindow(b: number[], scale: number): number[] {
+  const widest = Math.max(mapBox.w, mapBox.h * (b[2] / b[3])) * 1.1;
+  const [mx, my] = [mapBox.x + mapBox.w / 2, mapBox.y + mapBox.h / 2];
+  const rx = Math.max(mapBox.w, widest) / 2 + mapSlack();
+  const ry = Math.max(mapBox.h, widest * (b[3] / b[2])) / 2 + mapSlack();
+  const room = 2.6 * Math.max(1, window.innerWidth * window.innerHeight);
+  for (let pad = 1; ; pad -= 0.25) {
+    const x0 = Math.min(b[0], Math.max(b[0] - b[2] * pad, mx - rx)), x1 = Math.max(b[0] + b[2], Math.min(b[0] + b[2] * (1 + pad), mx + rx));
+    const y0 = Math.min(b[1], Math.max(b[1] - b[3] * pad, my - ry)), y1 = Math.max(b[1] + b[3], Math.min(b[1] + b[3] * (1 + pad), my + ry));
+    if (pad <= 0 || (x1 - x0) * (y1 - y0) * scale * scale <= room) return [x0, y0, x1 - x0, y1 - y0];
+  }
+}
+
+const holds = (win: number[], b: number[]): boolean => b[0] >= win[0] - 0.5 && b[1] >= win[1] - 0.5 && b[0] + b[2] <= win[0] + win[2] + 0.5 && b[1] + b[3] <= win[1] + win[3] + 0.5;
+
+/** Draw the stretch of land `win` at a scale (screen pixels per map unit). This is the costly step: every picture in it is painted anew. */
+function drawMap(el: HTMLElement, win: number[], scale: number, pw: number, ph: number): void {
+  el.setAttribute('viewBox', win.map((n) => n.toFixed(3)).join(' '));
+  el.style.width = `${(win[2] * scale).toFixed(3)}px`;
+  el.style.height = `${(win[3] * scale).toFixed(3)}px`;
+  drawnMap = { el, win, scale, pw, ph };
+}
+
+/**
+ * Show the part `b` of the land in the map's panel. The painted map is costly to draw, so moving it does not draw it
+ * again: more land than the panel shows is drawn once, and the finished picture is slid behind the panel, which the
+ * graphics card does by itself. While it is `moving`, a change of scale stretches that picture too; once it rests, it is
+ * drawn afresh at its true size, so a still map is always sharp.
+ */
+function showView(el: HTMLElement, wrap: HTMLElement, b: number[], moving = false): void {
+  shownBox = b;
+  const [pw, ph] = [wrap.clientWidth, wrap.clientHeight];
+  // With no panel to measure there is nothing to slide: the picture is simply pointed at the view.
+  if (!(pw > 0 && ph > 0)) { el.setAttribute('viewBox', b.map((n) => n.toFixed(1)).join(' ')); return; }
+  const scale = Math.min(pw / b[2], ph / b[3]);
+  // What the whole panel shows, when its shape is not quite the view's.
+  const seen = [b[0] + (b[2] - pw / scale) / 2, b[1] + (b[3] - ph / scale) / 2, pw / scale, ph / scale];
+  let d = drawnMap;
+  const same = d?.el === el && Math.abs(d.scale / scale - 1) < 1e-4;
+  if (!d || d.el !== el || !holds(d.win, seen) || (!same && !moving)) { drawMap(el, drawWindow(seen, scale), scale, pw, ph); d = drawnMap!; }
+  const k = scale / d.scale;
+  // Whole screen pixels, so a map at rest is as sharp as one that never moved.
+  const dpr = window.devicePixelRatio || 1;
+  const [tx, ty] = [(d.win[0] - seen[0]) * scale, (d.win[1] - seen[1]) * scale].map((v) => Math.round(v * dpr) / dpr);
+  el.style.transform = `translate(${tx}px, ${ty}px)${Math.abs(k - 1) < 1e-4 ? '' : ` scale(${k.toFixed(5)})`}`;
+  if (moving) { wrap.classList.add('moving'); restMap(); }
+}
+
+/**
+ * A moment after the last movement: the small steady animations on the map, held while it moved, go on; a stretched
+ * picture is drawn at its true size; and one that has been slid near its edge is drawn afresh around the view.
+ */
+function restMap(): void {
+  if (restTimer) clearTimeout(restTimer);
+  restTimer = setTimeout(() => {
+    restTimer = null;
+    const wrap = document.querySelector<HTMLElement>('.mapwrap');
+    const el = document.getElementById('map');
+    wrap?.classList.remove('moving');
+    const d = drawnMap;
+    if (!wrap || !el || !shownBox || d?.el !== el) return;
+    const [x, y, w, h] = shownBox;
+    const scale = Math.min(wrap.clientWidth / w, wrap.clientHeight / h);
+    if (!(scale > 0)) return;
+    // On each side: how much land beyond the view there could be in hand, and how much there is.
+    const want = drawWindow(shownBox, scale);
+    const spare = (win: number[]): number[] => [(x - win[0]) / w, (y - win[1]) / h, (win[0] + win[2] - x - w) / w, (win[1] + win[3] - y - h) / h];
+    const have = spare(d.win);
+    if (Math.abs(d.scale / scale - 1) >= 1e-4 || spare(want).some((most, i) => most > 0.1 && have[i] < most * 0.4)) {
+      drawnMap = null;
+      showView(el, wrap, shownBox);
+    }
+  }, 180);
+}
+
+/**
+ * Point the map's window at the right part of the land, and wire up zooming and dragging. `smooth` glides there;
+ * `moving` is one step of a drag or of the wheel, with more to come.
+ */
+function applyView(smooth = false, moving = false): void {
   const wrap = document.querySelector<HTMLElement>('.mapwrap');
   const svg = document.getElementById('map');
   if (!wrap || !svg) return;
@@ -1140,19 +1228,26 @@ function applyView(smooth = false): void {
   // The view may be dragged a little past each edge of the map (G26): by a third of the view, at most about three
   // spaces, so the edge and some of what lies beyond it can be seen, and most of the view always shows the map.
   const within = (c: number, lo: number, size: number, span: number) => {
-    const slack = Math.min(span / 3, 3 * geo().column);
+    const slack = Math.min(span / 3, mapSlack());
     const [min, max] = span >= size ? [lo + size / 2, lo + size / 2] : [lo + span / 2, lo + size - span / 2];
     return Math.max(min - slack, Math.min(max + slack, c));
   };
   view.cx = within(view.cx, mapBox.x, mapBox.w, view.w);
   view.cy = within(view.cy, mapBox.y, mapBox.h, h);
   const target = [view.cx - view.w / 2, view.cy - h / 2, view.w, h];
-  const show = (el: Element, b: number[]) => { el.setAttribute('viewBox', b.map((n) => n.toFixed(1)).join(' ')); shownBox = b; };
   const run = ++camRun;
   const from = shownBox;
-  if (!smooth || !from || !canAnimate() || typeof requestAnimationFrame !== 'function' || from.every((v, i) => Math.abs(v - target[i]) < 0.5)) return show(svg, target);
-  // Glide from the window that was showing to the new one.
-  show(svg, from);
+  if (!smooth || !from || !canAnimate() || typeof requestAnimationFrame !== 'function' || from.every((v, i) => Math.abs(v - target[i]) < 0.5)) return showView(svg, wrap, target, moving);
+  // Glide from the window that was showing to the new one. All the land passed on the way is drawn first, at the scale
+  // the glide ends at, so that nothing is drawn anew while it runs.
+  const scale = Math.min(wrap.clientWidth / target[2], wrap.clientHeight / target[3]);
+  if (scale > 0) {
+    const a = drawWindow(target, scale);
+    const [x, y] = [Math.min(a[0], from[0]), Math.min(a[1], from[1])];
+    const way = [x, y, Math.max(a[0] + a[2], from[0] + from[2]) - x, Math.max(a[1] + a[3], from[1] + from[3]) - y];
+    if (way[2] * way[3] * scale * scale <= 4 * window.innerWidth * window.innerHeight) drawMap(svg, way, scale, wrap.clientWidth, wrap.clientHeight);
+  }
+  showView(svg, wrap, from, true);
   const began = performance.now();
   const frame = (t: number) => {
     const el = document.getElementById('map');
@@ -1161,15 +1256,15 @@ function applyView(smooth = false): void {
     // the window would fly off the map.
     const k = Math.max(0, Math.min(1, (t - began) / 340));
     const e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
-    show(el, from.map((v, i) => v + (target[i] - v) * e));
+    showView(el, wrap, from.map((v, i) => v + (target[i] - v) * e), true);
     if (k < 1) requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
   // Where frames come late or not at all, the glide still ends where it was going.
-  setTimeout(() => { const el = document.getElementById('map'); if (run === camRun && el && shownBox !== target) { camRun++; show(el, target); } }, 420);
+  setTimeout(() => { const el = document.getElementById('map'); if (run === camRun && el && shownBox !== target) { camRun++; showView(el, wrap, target, true); } }, 420);
 }
 
-function zoom(factor: number, at?: { x: number; y: number }): void {
+function zoom(factor: number, at?: { x: number; y: number }, moving = false): void {
   const wrap = document.querySelector<HTMLElement>('.mapwrap');
   if (!wrap) return;
   const rect = wrap.getBoundingClientRect();
@@ -1180,20 +1275,27 @@ function zoom(factor: number, at?: { x: number; y: number }): void {
   const before = view.w;
   view.auto = false;
   view.w *= factor;
-  applyView();
+  applyView(false, moving);
   const ratio = 1 - view.w / before;
   view.cx += fx * before * ratio;
   view.cy += fy * h * ratio;
-  applyView();
+  applyView(false, moving);
 }
 
 function wireMap(): void {
   const wrap = document.querySelector<HTMLElement>('.mapwrap');
   if (!wrap) return;
   applyView(true);
+  // The panel changes size (the window, or a border dragged): the same land is drawn to fit it.
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => {
+    const el = document.getElementById('map');
+    if (!el || !wrap.contains(el) || !shownBox || (drawnMap?.el === el && drawnMap.pw === wrap.clientWidth && drawnMap.ph === wrap.clientHeight)) return;
+    drawnMap = null;
+    showView(el, wrap, shownBox);
+  }).observe(wrap);
   // G115: the wheel zooms the map only over the map itself. Over anything shown on top of it (the combat screen,
   // the cards in play, a band, a pop-up) it scrolls that, and never reaches the map.
-  wrap.addEventListener('wheel', (e) => { const t = e.target as Element; if (t !== wrap && !t.closest('#map')) return; if (t.closest('.inspect, .pileview')) return; e.preventDefault(); zoom(e.deltaY > 0 ? 1.15 : 1 / 1.15, { x: e.clientX, y: e.clientY }); }, { passive: false });
+  wrap.addEventListener('wheel', (e) => { const t = e.target as Element; if (t !== wrap && !t.closest('#map')) return; if (t.closest('.inspect, .pileview')) return; e.preventDefault(); zoom(e.deltaY > 0 ? 1.15 : 1 / 1.15, { x: e.clientX, y: e.clientY }, true); }, { passive: false });
   let start: { x: number; y: number; cx: number; cy: number; id: number } | null = null;
   // Pressing on the map is the map's (G45): the browser neither starts its own drag of selected text nor starts or
   // extends a selection, so the drag always pans and any selected text stays as it was. Once the pointer has moved
@@ -1217,7 +1319,7 @@ function wireMap(): void {
     view.auto = false;
     view.cx = start.cx - dx * scale;
     view.cy = start.cy - dy * scale;
-    applyView();
+    applyView(false, true);
   });
   const end = () => { if (start && wrap.hasPointerCapture?.(start.id)) wrap.releasePointerCapture(start.id); start = null; };
   wrap.addEventListener('pointerup', end);
