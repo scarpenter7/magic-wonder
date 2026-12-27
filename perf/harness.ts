@@ -37,6 +37,7 @@ async function wheel(ms: number): Promise<string> {
   return timed(ms, (_t, i) => { if (i % 3 === 0) w.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: Math.floor(i / 24) % 2 ? 100 : -100, clientX: r.left + r.width * .6, clientY: r.top + r.height * .4 })); });
 }
 const VARIANTS: Record<string, string> = {
+  nowill: '.mapwrap > #map{will-change:auto!important}', whole: '.mapwrap > #map{will-change:auto!important;transform:none!important}',
   keepanim: '.mapwrap.moving > #map *{animation-play-state:running!important}', nobreathe: '#map [data-key^="tok-"] > .in{animation:none!important}', willtok: '#map [data-key^="tok-"] > .in{will-change:transform}',
   same: '#map .nothing{color:red}', iso: '#map .land{will-change:transform}', beachf: '#map .beach, #map .beach *{filter:none!important}', softf: '#map [filter="url(#soft)"]{filter:none!important}',
   glowf: '#map .tokglow, #map .glowshield, #map [style*="filter"]{filter:none!important}', tintf: '#map .prop{filter:none!important}', isobeach: '#map .land{will-change:transform} #map .beach, #map .beach *{filter:none!important}',
@@ -62,6 +63,11 @@ const VARIANTS: Record<string, string> = {
         else if (step === 'wheel') wrap().dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -100, clientX: 600, clientY: 250 }));
         else document.querySelector<HTMLElement>(`[data-zoom="${step}"]`)!.click();
         await wait(700);
+      }
+      if (q.has('facts')) {
+        const m = document.getElementById('map')! as any, r = wrap().getBoundingClientRect(), b = m.getBoundingClientRect(), c = m.getScreenCTM();
+        out.textContent = `wrap ${[r.left, r.top, r.width, r.height, wrap().clientLeft, wrap().clientTop].join(' ')}\nmap  ${[b.left, b.top, b.width, b.height].join(' ')}\n${m.style.transform} | ${m.style.width} ${m.style.height} | ${m.getAttribute('viewBox')} | ctm ${c.a} ${c.e} ${c.f} | dpr ${devicePixelRatio} vv ${visualViewport!.scale}`;
+        out.style.top = '455px'; document.body.append(out);
       }
       document.title += ' READY';
       return;
