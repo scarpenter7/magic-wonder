@@ -10,7 +10,8 @@ const say = (t: string) => { out.textContent += t + '\n'; };
 function sum(d: number[]): string {
   const s = [...d].sort((a, b) => a - b), total = d.reduce((a, b) => a + b, 0);
   const at = (p: number) => s[Math.min(s.length - 1, Math.floor(s.length * p))].toFixed(0).padStart(4);
-  return `${(1000 * d.length / total).toFixed(0).padStart(3)} fps | mid ${at(.5)} ms | slow5% ${at(.95)} ms | worst ${at(1)} ms | over 34ms: ${String(Math.round(100 * d.filter((x) => x > 34).length / d.length)).padStart(3)}%`;
+  const stalls = d.filter((x) => x > 100).map((x) => x.toFixed(0)).join(' ');
+  return `${(1000 * d.length / total).toFixed(0).padStart(3)} fps | mid ${at(.5)} ms | slow5% ${at(.95)} ms | worst ${at(1)} ms | over 34ms: ${String(Math.round(100 * d.filter((x) => x > 34).length / d.length)).padStart(3)}% | stalls ${stalls}`;
 }
 /** Times frames for `ms` while `step(t)` runs in each. */
 const timed = (ms: number, step: (t: number, i: number) => void) => new Promise<string>((done) => {
@@ -32,6 +33,8 @@ async function wheel(ms: number): Promise<string> {
   return timed(ms, (_t, i) => { if (i % 3 === 0) w.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: Math.floor(i / 24) % 2 ? 100 : -100, clientX: r.left + r.width * .6, clientY: r.top + r.height * .4 })); });
 }
 const VARIANTS: Record<string, string> = {
+  same: '#map .nothing{color:red}', iso: '#map .land{will-change:transform}', beachf: '#map .beach, #map .beach *{filter:none!important}', softf: '#map [filter="url(#soft)"]{filter:none!important}',
+  glowf: '#map .tokglow, #map .glowshield, #map [style*="filter"]{filter:none!important}', tintf: '#map .prop{filter:none!important}', isobeach: '#map .land{will-change:transform} #map .beach, #map .beach *{filter:none!important}',
   nomask: '#map [mask]{mask:none!important}', nofilter: '#map *{filter:none!important}', noanim: '#map *{animation:none!important}', noground: '#map [mask], #map .paper, #map .ocean, #map .beach{display:none}',
   bare: '#map [mask], #map .paper, #map .ocean, #map .beach{display:none} #map *{filter:none!important;animation:none!important}',
 };
@@ -43,7 +46,7 @@ const VARIANTS: Record<string, string> = {
     const s = structuredClone((window as any).__state); s.time = time;
     P.start(s);
     document.getElementById('ready')?.click();
-    await wait(2500); await frames(3);
+    await wait(4000); await frames(3);
     if (q.has('look')) { out.remove(); return; }
     say(`${time} still       ${await timed(1200, () => undefined)}`);
     say(`${time} drag        ${await drag(ms)}`); await wait(500);
@@ -51,7 +54,7 @@ const VARIANTS: Record<string, string> = {
     say(`${time} drag, close ${await drag(ms)}`); await wait(500);
     say(`${time} wheel       ${await wheel(ms)}`); await wait(500);
     for (const v of (q.get('v') || '').split(',').filter(Boolean)) {
-      P.view().auto = true; P.applyView(); const st = document.createElement('style'); st.textContent = VARIANTS[v]; document.head.append(st); await wait(900);
+      P.view().auto = true; P.applyView(); const st = document.createElement('style'); st.textContent = VARIANTS[v]; document.head.append(st); await wait(2500); const idle = await timed(800, () => undefined); say(`${time} ${v.padEnd(11)} ${idle} (still)`);
       say(`${time} ${v.padEnd(11)} ${await drag(ms)}`); st.remove(); await wait(400);
     }
   }
