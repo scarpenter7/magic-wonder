@@ -154,8 +154,9 @@ describe('rules 8: the Ultimate Edition rulebook', () => {
       expect(wounds(me(healed))).toBeLessThan(2);
       const r = act(s, is('slowRecovery'));
       expect(me(r).hand).toEqual(['wound']);
-      // The turn is still for resting: it is not passed over by doing nothing.
-      expect(has(s, is('endTurn'))).toBe(false);
+      // The one card a turn asks for can only be a Wound rested away: no ending the turn, moving, fighting or dealing first.
+      Object.assign(me(s), { movePoints: 9, influencePoints: 9 });
+      expect(legalActions(s).filter((a) => !['useSkill', 'useUnit', 'slowRecovery'].includes(a.type))).toEqual([]);
     });
     it('under rules 7 it could only be recovered', () => expect(legalActions(hand(7)).map((a) => a.type)).toEqual(['slowRecovery']));
   });
@@ -287,12 +288,12 @@ describe('rules 8: the Ultimate Edition rulebook', () => {
       while (r.endOfTurn) r = act(r, is('finishTurn'));
       expect(r.players[id].discard).toContain('march');
     });
-    it('a Skill that discards a card has used one; a discarded Wound is none', () => {
+    it('a Skill that discards a card has used one, a Wound too', () => {
       const { s, p } = turn(['march', 'wound']);
       here(s);
       skill(p, 'arythea-invocation');
       const used = (color: string): number => me(act(s, (a) => a.type === 'useSkill' && a.ops.some((o) => 'color' in o && o.color === color))).cardsUsed;
-      expect([used('green'), used('red')]).toEqual([1, 0]);
+      expect([used('green'), used('red')]).toEqual([1, 1]);
     });
     it('under rules 7 nothing was asked', () => expect(act(byUnits(7), is('endTurn')).endOfTurn?.owes).toBeUndefined());
   });
@@ -597,6 +598,20 @@ describe('rules 8: the Ultimate Edition rulebook', () => {
       expect(r.decks.advanced).toContain('training');
     });
   });
+
+  it('heroes who do anything at random still finish their games: no hand of Wounds goes round for ever', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      let s = createGame({ seed, players: Array.from({ length: 2 + (seed % 3) }, (_, k) => ({ name: `P${k}`, hero: ['Tovak', 'Norowas', 'Krang', 'Goldyx'][k], controller: 'ai' as const })) });
+      let r = seed * 7919;
+      let steps = 0;
+      while (s.phase !== 'gameOver' && steps++ < 5000) {
+        const legal = legalActions(s);
+        r = (r * 1103515245 + 12345) % 2147483648;
+        s = applyAction(s, legal[Math.floor((r / 2147483648) * legal.length)]).state;
+      }
+      expect([seed, s.phase]).toEqual([seed, 'gameOver']);
+    }
+  }, 60000);
 
   it('AI heroes play whole games by them, never stuck and never against the rules', () => {
     for (const [seed, playouts] of [[11, 40], [23, 400], [31, 40]] as const) {

@@ -1254,7 +1254,7 @@ export function applyOps(state: GameState, p: Player, ops: Op[], preview = false
         const [card] = p.hand.splice(o.handIndex, 1);
         p.discard.push(card);
         // (A Skill's discard counts as the card a hero must play or discard each turn.)
-        if (state.rules >= 8 && card !== WOUND) p.cardsUsed++;
+        if (state.rules >= 8) p.cardsUsed++;
         break;
       }
       case 'throwAway': p.hand.splice(o.handIndex, 1); break;

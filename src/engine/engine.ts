@@ -741,8 +741,8 @@ export function legalActions(state: GameState): Action[] {
   // With nothing left to draw or hold, ending the round is the only option.
   if (canAnnounce && !hasCards) return [{ type: 'announceEndOfRound' }, ...longNight];
   const actions: Action[] = [...(canAnnounce ? [{ type: 'announceEndOfRound' } as Action] : []), ...longNight, ...rightMoment];
-  // A hand of nothing but Wounds can only be slowly recovered. (From rules 8 Skills, Units, Healing and Midnight
-  // Meditation come before that, as in any turn.)
+  // A hand of nothing but Wounds can only be slowly recovered. (From rules 8 special effects and Healing come before
+  // that, as in any turn: below.)
   if (hasCards && !playable && freshTurn && state.rules < 8) return [...actions, { type: 'slowRecovery' }];
 
   actions.push(...cardActions(state, p), ...unitActions(state, p), ...skillActions(state, p), ...healUnitActions(p));
@@ -750,14 +750,21 @@ export function legalActions(state: GameState): Action[] {
   if (hasCards && !playable && mayRest(state, p)) actions.push({ type: 'slowRecovery' });
 
   const here = state.hexes[key(p.q, p.r)];
+  // From rules 8, holding nothing but Wounds and no card used yet, the hero can meet the turn's one card (rulebook, p. 6)
+  // only by resting: no moving, fighting or dealing before that. Special effects, Healing, a swap by Midnight Meditation
+  // and what is drawn by plunder come first if the hero likes, and so does a Skill that itself uses up a Wound.
+  if (state.rules >= 8 && hasCards && !playable && !p.cardsUsed && mayRest(state, p)) {
+    if (here.site === 'village' && freshTurn && !p.plundered) actions.push({ type: 'plunder' });
+    if (night && p.tactic === 4 && unused && freshTurn) for (const handIndices of cardSubsets(p.hand, 1, 5)) actions.push({ type: 'meditate', handIndices });
+    return actions.filter((a) => !('ops' in a) || quietUse(a.ops) || a.ops.some((o) => o.op === 'playWound' || o.op === 'discard'));
+  }
   actions.push(...interactionActions(state, p, here));
   // Learning: once this turn, an Advanced Action from the offer for Influence, wherever the hero stands.
   if (p.learning && p.influencePoints >= p.learning.cost) {
     state.offers.advanced.forEach((_, index) => actions.push({ type: 'buy', item: 'advancedAction', index, learn: true }));
   }
   // A turn must use at least one card while the hero still holds a playable one.
-  // (With nothing but Wounds and nothing done yet, resting is what the turn is for.)
-  const mayEnd = p.cardsUsed > 0 || (!playable && !(state.rules >= 8 && hasCards && mayRest(state, p) && !p.interacted));
+  const mayEnd = p.cardsUsed > 0 || !playable;
   if (p.interacted) {
     if (mayEnd) actions.push({ type: 'endTurn' });
     return actions;
