@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// The painted map is costly to draw (Sam, 2026-12-26: moving it was not smooth). It is drawn once, larger than its
-// panel, and the finished picture is slid behind the panel; only a map at rest is drawn again, at its true size.
+// The painted map is costly to draw (Sam, 2026-12-26: moving it was not smooth). When it sets off it is drawn once,
+// larger than its panel, and the finished picture is slid behind the panel; at rest just what is seen is drawn.
 const PANEL = { w: 1000, h: 500 };
 const map = () => document.getElementById('map')! as unknown as HTMLElement;
 const wrap = () => document.querySelector<HTMLElement>('.mapwrap')!;
 const drawn = () => map().getAttribute('viewBox')!.split(' ').map(Number);
 const moved = () => {
+  if (map().style.transform === 'none') return { x: 0, y: 0, k: 1 };
   const [, x, y, k] = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)(?: scale\(([\d.]+)\))?/.exec(map().style.transform)!;
   return { x: Number(x), y: Number(y), k: k ? Number(k) : 1 };
 };
@@ -40,9 +41,11 @@ describe('the map slides as one finished picture', () => {
   afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
 
   it('a drag moves the picture under the pointer without drawing it again', () => {
-    const [was, before] = [drawn(), seen()];
+    const before = seen();
     expect(inHand()).toBe(true);
     point('pointerdown', 500, 250);
+    point('pointermove', 490, 245);
+    const was = drawn();
     for (const [x, y] of [[480, 240], [440, 220], [400, 200]]) {
       point('pointermove', x, y);
       expect(drawn()).toEqual(was);
@@ -54,7 +57,11 @@ describe('the map slides as one finished picture', () => {
     expect((now.y - before.y) * now.scale).toBeCloseTo(50, -0.5);
     point('pointerup', 400, 200);
     vi.advanceTimersByTime(500);
+    // At rest just what the panel shows is drawn, in the same place.
     expect(wrap().classList.contains('moving')).toBe(false);
+    expect(moved()).toEqual({ x: 0, y: 0, k: 1 });
+    expect(drawn()[2] * now.scale).toBeCloseTo(PANEL.w, 0);
+    expect((seen().x - now.x) * now.scale).toBeCloseTo(0, -0.5);
   });
 
   it('never shows land that has not been drawn, however far it is dragged', () => {

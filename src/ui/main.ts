@@ -1157,9 +1157,9 @@ function drawMap(el: HTMLElement, win: number[], scale: number, pw: number, ph: 
 
 /**
  * Show the part `b` of the land in the map's panel. The painted map is costly to draw, so moving it does not draw it
- * again: more land than the panel shows is drawn once, and the finished picture is slid behind the panel, which the
- * graphics card does by itself. While it is `moving`, a change of scale stretches that picture too; once it rests, it is
- * drawn afresh at its true size, so a still map is always sharp.
+ * again: when it sets off, more land than the panel shows is drawn once, and the finished picture is slid behind the
+ * panel, which the graphics card does by itself. A change of scale stretches that picture too. Once it rests, just what
+ * the panel shows is drawn, at its true size, so a still map is sharp and its small animations cost no more than they must.
  */
 function showView(el: HTMLElement, wrap: HTMLElement, b: number[], moving = false): void {
   shownBox = b;
@@ -1169,9 +1169,13 @@ function showView(el: HTMLElement, wrap: HTMLElement, b: number[], moving = fals
   const scale = Math.min(pw / b[2], ph / b[3]);
   // What the whole panel shows, when its shape is not quite the view's.
   const seen = [b[0] + (b[2] - pw / scale) / 2, b[1] + (b[3] - ph / scale) / 2, pw / scale, ph / scale];
+  if (!moving) {
+    drawMap(el, seen, scale, pw, ph);
+    el.style.transform = 'none';
+    return;
+  }
   let d = drawnMap;
-  const same = d?.el === el && Math.abs(d.scale / scale - 1) < 1e-4;
-  if (!d || d.el !== el || !holds(d.win, seen) || (!same && !moving)) { drawMap(el, drawWindow(seen, scale), scale, pw, ph); d = drawnMap!; }
+  if (!d || d.el !== el || !holds(d.win, seen)) { drawMap(el, drawWindow(seen, scale), scale, pw, ph); d = drawnMap!; }
   const k = scale / d.scale;
   // The picture's corner is put on a whole pixel of the screen, wherever the panel itself begins: half a pixel off, all
   // of it would be blurred.
@@ -1180,13 +1184,11 @@ function showView(el: HTMLElement, wrap: HTMLElement, b: number[], moving = fals
   const snap = (v: number, from: number) => +(Math.round((from + v) * dpr) / dpr - from).toFixed(4);
   const [tx, ty] = [snap((d.win[0] - seen[0]) * scale, panel.left + wrap.clientLeft), snap((d.win[1] - seen[1]) * scale, panel.top + wrap.clientTop)];
   el.style.transform = `translate(${tx}px, ${ty}px)${Math.abs(k - 1) < 1e-4 ? '' : ` scale(${k.toFixed(5)})`}`;
-  if (moving) { wrap.classList.add('moving'); restMap(); }
+  wrap.classList.add('moving');
+  restMap();
 }
 
-/**
- * A moment after the last movement: the small steady animations on the map, held while it moved, go on; a stretched
- * picture is drawn at its true size; and one that has been slid near its edge is drawn afresh around the view.
- */
+/** A moment after the last movement the map rests: it is drawn as it is seen, and its small steady animations, held while it moved, go on. */
 function restMap(): void {
   if (restTimer) clearTimeout(restTimer);
   restTimer = setTimeout(() => {
@@ -1194,19 +1196,7 @@ function restMap(): void {
     const wrap = document.querySelector<HTMLElement>('.mapwrap');
     const el = document.getElementById('map');
     wrap?.classList.remove('moving');
-    const d = drawnMap;
-    if (!wrap || !el || !shownBox || d?.el !== el) return;
-    const [x, y, w, h] = shownBox;
-    const scale = Math.min(wrap.clientWidth / w, wrap.clientHeight / h);
-    if (!(scale > 0)) return;
-    // On each side: how much land beyond the view there could be in hand, and how much there is.
-    const want = drawWindow(shownBox, scale);
-    const spare = (win: number[]): number[] => [(x - win[0]) / w, (y - win[1]) / h, (win[0] + win[2] - x - w) / w, (win[1] + win[3] - y - h) / h];
-    const have = spare(d.win);
-    if (Math.abs(d.scale / scale - 1) >= 1e-4 || spare(want).some((most, i) => most > 0.1 && have[i] < most * 0.4)) {
-      drawnMap = null;
-      showView(el, wrap, shownBox);
-    }
+    if (wrap && el && shownBox) showView(el, wrap, shownBox);
   }, 180);
 }
 
@@ -1223,7 +1213,9 @@ function applyView(smooth = false, moving = false): void {
   if (view.auto) {
     // A small map is shown whole; a large one is shown around the hero whose turn it is.
     const near = Math.max(11 * geo().column, geo().closeUp * aspect);
-    if (fitW <= near * 1.25) view = { auto: true, cx: mapBox.x + mapBox.w / 2, cy: mapBox.y + mapBox.h / 2, w: fitW };
+    // The lesson's last chapter points at places all over the land.
+    const all = !!tutorial && !replay && !!TUTORIAL[tutorial.i].wholeMap;
+    if (all || fitW <= near * 1.25) view = { auto: true, cx: mapBox.x + mapBox.w / 2, cy: mapBox.y + mapBox.h / 2, w: fitW };
     else view = { auto: true, cx: focus[0], cy: focus[1], w: near };
   }
   view.w = Math.max(4 * geo().column, Math.min(fitW * 1.1, view.w));

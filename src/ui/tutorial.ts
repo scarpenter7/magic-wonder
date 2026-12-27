@@ -20,6 +20,8 @@ export interface TutorialStep {
   button?: string;
   /** The tab of the hand panel this step works in: it is opened as the step begins (G118). */
   tab?: 'hand' | 'units' | 'skills';
+  /** The step points at places far apart: the map is shown whole. */
+  wholeMap?: true;
   /** The card in hand this step is about. */
   card?: string;
   /** This step is passed by confirming the fight's summary on screen. */
@@ -238,15 +240,15 @@ export const TUTORIAL: TutorialStep[] = [
   },
   {
     title: 'Resistances', button: 'End ranged phase', spot: '.cerow .traitlist', want: (a) => a.type === 'endPhase',
-    text: 'A Gargoyle, and its row says Resists Physical. Attacks an enemy resists count for half, added up and rounded down. Physical means any Attack with no element in its name. Fire, Ice and Cold Fire Attacks are not physical, so they count in full here. Other enemies resist Fire or Ice instead; Cold Fire is halved only by one that resists both. We have nothing to shoot with yet: click End ranged phase.',
+    text: 'A Gargoyle, and its row says Resists Physical. Attacks an enemy resists count for half, added up and rounded down. Physical means any Attack with no element in its name. Fire, Ice and Cold Fire Attacks are not physical, so they count in full here. Other enemies resist Fire or Ice instead; Cold Fire is halved only by one that resists both. Your Ice Bolt could shoot now, but its 3 alone falls short of Armor 4. Keep it, and click End ranged phase.',
   },
   {
     title: 'A heavy blow', button: 'Take 5 damage', want: (a) => a.type === 'endPhase',
-    text: 'The Gargoyle strikes for 5, and you hold no Block. The button counts the Wounds if you took it all yourself: three. But you have a Unit made for this. Click it, and then choose who takes the damage.',
+    text: 'The Gargoyle strikes for 5. To block that would take most of your hand, so let it strike. The button under its bar counts the Wounds if you took it all yourself: three. But a Unit of yours is made for this. Click the button, and next you choose who takes the damage.',
   },
   {
     title: 'A Unit that resists', tab: 'units', button: 'Guardian Golems', want: (a) => a.type === 'assignDamage' && a.to === 0,
-    text: 'Give 5 damage to Peasants, with Armor 3, and they would be Wounded and stop 3 of it; the other 2 would reach you. Guardian Golems have Armor 3 as well, but they resist physical damage. A Unit that resists an attack first stops as much as its Armor, unharmed. Only if some is left is it Wounded, and then it stops as much again. So the first 3 do nothing, the other 2 Wound the Golems, and none reaches you. A blow of 3 or less would not even have Wounded them. Click Guardian Golems takes damage.',
+    text: 'Give 5 damage to Peasants, with Armor 3, and they would be Wounded and stop 3 of it; the other 2 would reach you. Guardian Golems have Armor 3 as well, but they resist physical damage. A Unit that resists an attack first stops as much as its Armor, unharmed. Only if some is left is it Wounded, and then it stops as much again. So the first 3 do nothing, the other 2 Wound the Golems, and none reaches you. A blow of 3 or less would not even have Wounded them. Click Guardian Golems take the damage.',
   },
   {
     title: 'Half an Attack', tab: 'hand', card: 'rage', want: plays('rage', 'strong'),
@@ -273,15 +275,15 @@ export const TUTORIAL: TutorialStep[] = [
     text: 'A game is a set number of Rounds, by turns Day and Night; the top bar counts them. A Round ends soon after a hero runs out of cards to draw and announces it: everyone else then gets one more turn. Time is short, and a turn has room for one fight or one deal with locals. A turn spent only walking scores nothing, so plan each walk to end in a fight you can win.',
   },
   {
-    title: 'Where Fame is', spot: `.mapwrap [data-enemy="orc-summoners"], polygon.hex[data-hex="${KEEP}"]`,
+    title: 'Where Fame is', wholeMap: true, spot: `.mapwrap [data-enemy="orc-summoners"], polygon.hex[data-hex="${KEEP}"]`,
     text: 'Every enemy is worth Fame, and stronger ones are worth more. Marauders such as the Orc Summoners, lit on the map, roam in the open. The keep, lit too, is defended: take it and it carries your Shield, gives you a larger hand whenever you end a turn beside it, and scores 2 at the end. Mage towers give a Spell; dungeons, tombs and monster dens hold Artifacts, Spells and crystals. Point at any place to see what holds it and what it gives.',
   },
   {
-    title: 'Mana every turn', spot: `.res .dice, polygon.hex[data-hex="${MINE}"]`,
+    title: 'Mana every turn', wholeMap: true, spot: `.res .dice, polygon.hex[data-hex="${MINE}"]`,
     text: 'One die from the Source is yours every turn, for nothing. The strong half of a card is often twice the basic half, so a turn without mana is a turn at half strength. Crystals keep mana for the turn that needs two: end a turn on a mine, like the one lit on the map, and you gain one. By day gold mana stands in for any colour.',
   },
   {
-    title: 'Units and Wounds', spot: `.handtabs [data-handtab="units"], polygon.hex[data-hex="${GLADE}"], polygon.hex[data-hex="${MONASTERY}"]`,
+    title: 'Units and Wounds', wholeMap: true, spot: `.handtabs [data-handtab="units"], polygon.hex[data-hex="${GLADE}"], polygon.hex[data-hex="${MONASTERY}"]`,
     text: 'Units win fights without costing you a card: each acts once a Round and is ready again when the next Round begins, and a Unit can take a blow meant for you. Recruit early. Every Wound you keep takes up room in your hand, and takes 2 off your score if it is still in your deck at the end. Block the whole attack, or kill at range before the enemy strikes. Villages and monasteries sell Healing, and a magical glade removes a Wound when you end your turn there.',
   },
   {

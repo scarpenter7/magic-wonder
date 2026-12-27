@@ -1343,7 +1343,7 @@ body:not(.still) .cbar.go { animation: cbgo 1.5s ease-in-out infinite; }
 body.rewardopen:has(.fightpop) .coach { width: min(780px, calc(100% - 20px)); }
 
 /* ---------------------------------------------------------------- the map slides as one finished picture
-   The map is drawn larger than its panel and slid behind it (showView in main.ts), so that moving it draws nothing anew.
+   When it sets off, the map is drawn larger than its panel, then slid behind it (showView in main.ts): moving draws nothing anew.
    While it moves, its small steady animations wait: each of them would have the painted land under it drawn again. */
 .mapwrap { overflow: clip; }
 .mapwrap > #map { position: absolute; left: 0; top: 0; min-height: 0; transform-origin: 0 0; }
