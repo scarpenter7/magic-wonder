@@ -15,7 +15,7 @@ function sum(d: number[]): string {
 /** Times frames for `ms` while `step(t)` runs in each. */
 const timed = (ms: number, step: (t: number, i: number) => void) => new Promise<string>((done) => {
   const d: number[] = []; let last = 0, began = 0, i = 0;
-  const f = (now: number) => { if (!began) began = now; else d.push(now - last); last = now; if (now - began > ms) return done(sum(d)); step((now - began) / ms, i++); requestAnimationFrame(f); };
+  const f = () => { const now = performance.now(); if (!began) began = now; else d.push(now - last); last = now; if (now - began > ms) return done(sum(d)); step((now - began) / ms, i++); requestAnimationFrame(f); };
   requestAnimationFrame(f);
 });
 const ev = (type: string, x: number, y: number, o: any = {}) => new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: type === 'pointerdown' ? 0 : -1, buttons: type === 'pointerup' ? 0 : 1, pointerId: 1, pointerType: 'mouse', isPrimary: true, ...o });
@@ -42,6 +42,7 @@ const VARIANTS: Record<string, string> = {
   for (const time of (q.get('time') || 'day,night').split(',')) {
     const s = structuredClone((window as any).__state); s.time = time;
     P.start(s);
+    document.getElementById('ready')?.click();
     await wait(2500); await frames(3);
     if (q.has('look')) { out.remove(); return; }
     say(`${time} still       ${await timed(1200, () => undefined)}`);
