@@ -5,8 +5,10 @@ import { applyAction, createGame, legalActions, type Action, type GameState } fr
  * each step either explains something (read it and press Next) or asks for one particular action, and
  * while it does, that action is the only one the screen offers. Two short turns teach moving, mana,
  * dealing with locals, recruiting a Unit, and a whole combat: two monsters, one blocked and one whose blow is
- * taken, with the Wounds it leaves and a card that heals one (Sam, 2026-12-26). The end of the second brings a new Level, and
- * the lesson closes on what the score is made of and what wins the game.
+ * taken, with the Wounds it leaves and a card that heals one (Sam, 2026-12-26). The end of the second brings a new Level.
+ * A third turn, some way on, is one short fight about resistances: a monster that halves the Attacks it resists, and a
+ * Unit that resists the damage given to it (Sam, 2026-12-27; Ultimate Edition rulebook, pages 8 to 10). Then the lesson
+ * closes on what the score is made of and what wins the game.
  */
 export interface TutorialStep {
   title: string;
@@ -24,7 +26,7 @@ export interface TutorialStep {
   confirm?: true;
   /** The one action this step asks for. A step without it is read and passed with Next. */
   want?: (a: Action, s: GameState) => boolean;
-  /** Arrange the game after the step, to keep the lesson on its rails. */
+  /** Arrange the game after the step, to keep the lesson on its rails. After a step that is read, there is no Back. */
   after?: (s: GameState) => void;
 }
 
@@ -33,6 +35,8 @@ const VILLAGE = '1,0';
 const ORCS = '2,-1';
 /** Where the second band comes up, once the first turn is over: a hero walking to the village would have provoked it. */
 const DIGGERS = '1,-1';
+/** The monster den of the third turn, and the monster face down in it. */
+const DEN = '0,-1';
 // Places on the prepared map that the last chapter points at.
 const KEEP = '2,-4';
 const MINE = '1,-2';
@@ -57,13 +61,40 @@ export function tutorialGame(): GameState {
   s.offers.units = ['peasants', 'foresters', 'utem-guardsmen'];
   Object.assign(s.hexes[VILLAGE], { terrain: 'plains', site: 'village' });
   s.hexes[ORCS] = { q: 2, r: -1, tileId: s.hexes[ORCS].tileId, terrain: 'plains', rampaging: 'orc', enemy: 'prowlers' };
+  Object.assign(s.hexes[DEN], { site: 'den', garrison: [{ enemyId: 'gargoyle', revealed: false }] });
   return s;
+}
+
+/**
+ * On to a later turn, for the fight about resistances: the hero healed and at the den, Guardian Golems in the Peasants'
+ * place, and an Ice Bolt won along the way. The Golems have the Peasants' Armor, so that only the resistance differs; the
+ * Gargoyle's Armor is Rage's Attack exactly, so that the halving alone keeps it standing.
+ */
+function skipAhead(s: GameState): void {
+  const p = s.players[0];
+  [p.q, p.r] = DEN.split(',').map(Number);
+  p.units = [{ id: 'guardian-golems', spent: false, wounds: 0, damaged: false }];
+  const cards = [...p.hand, ...p.deck, ...p.discard, ...p.playArea].filter((id) => id !== 'wound' && id !== 'ice-bolt');
+  p.hand = ['rage', 'ice-bolt'];
+  for (const id of ['rage', 'march', 'promise', 'stamina']) {
+    const at = cards.indexOf(id);
+    if (at >= 0) cards.splice(at, 1);
+    if (id !== 'rage') p.hand.push(id);
+  }
+  p.deck = cards.slice(0, 5);
+  p.discard = cards.slice(5);
+  p.playArea = [];
+  // One way to pay for each of the two cards: the red die for Rage, the blue crystal for Ice Bolt.
+  p.crystals = { red: 0, blue: 1, green: 0, white: 0 };
+  s.source = (['white', 'red', 'green'] as const).map((color) => ({ color, takenBy: null, noReroll: false }));
+  // The den's two dice then give two crystals, whatever was chosen at the new Level.
+  s.rngState = 1;
 }
 
 export const TUTORIAL: TutorialStep[] = [
   {
     title: 'Welcome',
-    text: 'You are a Mage Knight, sent to explore this land and bend it to your will. In a full game you race rival heroes over several Rounds, and the highest score at the end wins. This lesson is two short turns, then what wins the game. Nothing can go wrong: while a step asks for something, that is the only thing the game will let you do.',
+    text: 'You are a Mage Knight, sent to explore this land and bend it to your will. In a full game you race rival heroes over several Rounds, and the highest score at the end wins. This lesson is three short turns, then what wins the game. Nothing can go wrong: while a step asks for something, that is the only thing the game will let you do.',
   },
   {
     title: 'How you win', spot: '.player [data-watch="p0-fame"]',
@@ -195,6 +226,43 @@ export const TUTORIAL: TutorialStep[] = [
   {
     title: 'A stronger deck', spot: '.pilebtn[data-pile="deck"], .handtabs [data-handtab="skills"]',
     text: 'Your new card went on top of your deck, so it is in your hand already. Your new Skill is behind the Skills button above your hand, marked New until you open it, and used from there. Your deck is everything you can do, and every card won makes each later Round stronger. The Deck button beside your hand shows all of it. That is the game in small: fight, gain Fame, grow, and come back for a bigger fight.',
+    after: skipAhead,
+  },
+  {
+    title: 'Some turns later', spot: `polygon.hex[data-hex="${DEN}"]`,
+    text: 'Let us skip ahead, to a fight that takes more thought. Your Wounds are healed. Guardian Golems follow you now, in the Peasants\' place, and you have won another Advanced Action: Ice Bolt. You stand on a monster den, the space lit on the map. The monster in it stays face down until you fight it.',
+  },
+  {
+    title: 'The den', button: 'Enter the den', want: (a) => a.type === 'enterSite',
+    text: 'Fighting the monster of a den is your action for the turn, and pays two crystals on top of the Fame. Click Enter the den.',
+  },
+  {
+    title: 'Resistances', button: 'End ranged phase', spot: '.cerow .traitlist', want: (a) => a.type === 'endPhase',
+    text: 'A Gargoyle, and its row says Resists Physical. Attacks an enemy resists count for half, added up and rounded down. Physical means any Attack with no element in its name. Fire, Ice and Cold Fire Attacks are not physical, so they count in full here. Other enemies resist Fire or Ice instead; Cold Fire is halved only by one that resists both. We have nothing to shoot with yet: click End ranged phase.',
+  },
+  {
+    title: 'A heavy blow', button: 'Take 5 damage', want: (a) => a.type === 'endPhase',
+    text: 'The Gargoyle strikes for 5, and you hold no Block. The button counts the Wounds if you took it all yourself: three. But you have a Unit made for this. Click it, and then choose who takes the damage.',
+  },
+  {
+    title: 'A Unit that resists', tab: 'units', button: 'Guardian Golems', want: (a) => a.type === 'assignDamage' && a.to === 0,
+    text: 'Give 5 damage to Peasants, with Armor 3, and they would be Wounded and stop 3 of it; the other 2 would reach you. Guardian Golems have Armor 3 as well, but they resist physical damage. A Unit that resists an attack first stops as much as its Armor, unharmed. Only if some is left is it Wounded, and then it stops as much again. So the first 3 do nothing, the other 2 Wound the Golems, and none reaches you. A blow of 3 or less would not even have Wounded them. Click Guardian Golems takes damage.',
+  },
+  {
+    title: 'Half an Attack', tab: 'hand', card: 'rage', want: plays('rage', 'strong'),
+    text: 'Not one Wound reached your hand. The Golems took one, and cannot act until it is healed. Now strike back: the Gargoyle has Armor 4, and Rage\'s strong effect is Attack 4. Against most enemies that would do. Click the lower half of Rage, pay with the red die, and watch the Attack bar.',
+  },
+  {
+    title: 'Another element', card: 'ice-bolt', want: plays('ice-bolt', 'strong'),
+    text: 'Rage is physical, so its 4 counts as 2: the bar stops half way and says why. Ice Bolt is an Ice Attack of 3, which the Gargoyle does not resist, so all of it counts. It is a Ranged Attack, and those may be used now too. Click its lower half and pay with your blue crystal.',
+  },
+  {
+    title: 'Enough', button: 'Defeat Gargoyle', want: (a) => a.type === 'attack',
+    text: '2 from Rage and 3 from Ice Bolt make 5, against Armor 4. Click Defeat Gargoyle.',
+  },
+  {
+    title: 'What it cost', spot: '.fightpop [data-fightok]', confirm: true,
+    text: 'The summary shows the Fame, the crystals of the den, and the one Wound, on your Golems. Remember two things for a fight: look at what an enemy resists before you choose your Attack, and give a blow to a Unit that resists it. The Units tab and the offers show what each Unit resists. Click Confirm.',
   },
   {
     title: 'The score', spot: '.topbar .scorebtn',
@@ -206,7 +274,7 @@ export const TUTORIAL: TutorialStep[] = [
   },
   {
     title: 'Where Fame is', spot: `.mapwrap [data-enemy="orc-summoners"], polygon.hex[data-hex="${KEEP}"]`,
-    text: 'Every enemy is worth Fame, and stronger ones are worth more. Marauders such as the Orc Summoners to the east roam in the open. The keep to the north is defended: take it and it carries your Shield, gives you a larger hand whenever you end a turn beside it, and scores 2 at the end. Mage towers give a Spell; dungeons, tombs and monster dens hold Artifacts, Spells and crystals. Point at any place to see what holds it and what it gives.',
+    text: 'Every enemy is worth Fame, and stronger ones are worth more. Marauders such as the Orc Summoners, lit on the map, roam in the open. The keep, lit too, is defended: take it and it carries your Shield, gives you a larger hand whenever you end a turn beside it, and scores 2 at the end. Mage towers give a Spell; dungeons, tombs and monster dens hold Artifacts, Spells and crystals. Point at any place to see what holds it and what it gives.',
   },
   {
     title: 'Mana every turn', spot: `.res .dice, polygon.hex[data-hex="${MINE}"]`,

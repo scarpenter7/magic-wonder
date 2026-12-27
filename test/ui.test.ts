@@ -453,13 +453,20 @@ describe('UI', () => {
     const { TUTORIAL, tutorialGame } = await import('../src/ui/tutorial');
     // By the rules: each step that asks for an action finds exactly that action legal.
     let s = tutorialGame();
+    let first = s;
     for (const step of TUTORIAL) {
-      if (!step.want) continue;
+      if (!step.want) {
+        // Before the lesson skips ahead to its last fight, the first two turns are looked at below.
+        if (step.after) { first = s; s = structuredClone(s); step.after(s); }
+        continue;
+      }
       const action = legalActions(s).find((a) => step.want!(a, s));
       expect(action, step.title).toBeDefined();
       s = structuredClone(applyAction(s, action!).state);
       step.after?.(s);
     }
+    const last = s;
+    s = first;
     expect([s.players[0].fame, s.players[0].units.map((u) => u.id), s.hexes['2,-1'].enemy, s.hexes['1,-1'].enemy]).toEqual([5, ['peasants'], undefined, undefined]);
     expect(s.players[0].reputation).toBe(2);
     // One Wound was healed after the fight; the other is still there.
@@ -470,6 +477,10 @@ describe('UI', () => {
     const { CARDS } = await import('../src/engine');
     expect(hero.hand.filter((id) => CARDS[id].type === 'advanced').length).toBe(1);
     expect(s.endOfTurn).toBeNull();
+    // The third turn: 5 physical damage left the hero unhurt and Wounded the Golems once; the den gave two crystals.
+    expect(last.fought!.enemies).toEqual([{ enemyId: 'gargoyle', defeated: true, fame: 4, reputation: 0, shield: false, hurt: { wounds: 0, poison: 0, paralyzed: false, units: [{ id: 'guardian-golems', wounds: 1, destroyed: false }] } }]);
+    expect([last.fought!.site!.won, last.fought!.site!.crystals.length, last.fought!.site!.choose]).toEqual([true, 2, 0]);
+    expect(last.players[0].hand).not.toContain('wound');
     // What the last chapter points at is on the prepared map.
     expect([s.hexes['2,-4'].site, s.hexes['1,-2'].site, s.hexes['2,-2'].site, s.hexes['4,-3'].site, s.hexes['4,-2'].enemy]).toEqual(['keep', 'mine', 'glade', 'monastery', 'orc-summoners']);
 
@@ -500,13 +511,18 @@ describe('UI', () => {
       // An attack the gathered Block stops asks for no more of it.
       for (const wait of document.querySelectorAll('.cewait')) expect(wait.textContent, title).toMatch(/^[1-9]\d* more Block to defend$/);
       expect(!!summary, title).toBe(!!step.confirm);
+      // What the lesson says about halving is what the bar says: Rage's 4 comes to 2, then Ice Bolt's 3 counts in full.
+      if (title === 'Another element') expect(document.querySelector('.cegauge')!.textContent, title).toMatch(/counts as 2: resisted/);
+      if (title === 'Enough') expect(document.querySelector('.cegauge')!.textContent, title).toContain('5');
       if (summary) {
         // The fight's summary is confirmed on its own button; the coach offers no other way on.
         expect(next, title).toBeNull();
         expect(lit, title).toEqual([summary.querySelector('[data-fightok]')]);
-        expect([...summary.querySelectorAll('[data-foe]')].map((r) => r.textContent!.replace(/\s+/g, ' ').trim())).toEqual([
+        const told = [...summary.querySelectorAll('[data-foe]')].map((r) => r.textContent!.replace(/\s+/g, ' ').trim());
+        if (title === 'What it cost') expect(told).toEqual(['GargoyleDefeated Rewards+4 Fame Wounds takenGuardian Golems: wounded']);
+        else expect(told).toEqual([
           'DiggersDefeated Rewards+2 Fame+1 Reputation Wounds taken2 Wounds in hand', 'ProwlersDefeated Rewards+2 Fame+1 Reputation Wounds takenNone']);
-        expect(document.querySelectorAll('.hand .card[data-cardid="wound"]').length).toBe(2);
+        expect(document.querySelectorAll('.hand .card[data-cardid="wound"]').length).toBe(title === 'What it cost' ? 0 : 2);
         summary.querySelector<HTMLElement>('[data-fightok]')!.click();
       } else if (choosing) {
         // Levelling up is the one free choice of the lesson: any Skill, then any card.
@@ -524,7 +540,7 @@ describe('UI', () => {
         expect(offered.length, title).toBe(1);
         expect(lit.some((el) => el === offered[0] || el.contains(offered[0])), title).toBe(true);
         offered[0].click();
-      } else if (step.tab) {
+      } else if (step.tab && !step.card) {
         // A step in the Units or Skills tab (G118): the tab is open, the one usable Unit is lit, and the turn panel
         // does not list it.
         const use = [...document.querySelectorAll<HTMLElement>('.tabcards [data-tabuse]')];
