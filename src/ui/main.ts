@@ -1173,9 +1173,12 @@ function showView(el: HTMLElement, wrap: HTMLElement, b: number[], moving = fals
   const same = d?.el === el && Math.abs(d.scale / scale - 1) < 1e-4;
   if (!d || d.el !== el || !holds(d.win, seen) || (!same && !moving)) { drawMap(el, drawWindow(seen, scale), scale, pw, ph); d = drawnMap!; }
   const k = scale / d.scale;
-  // Whole screen pixels, so a map at rest is as sharp as one that never moved.
+  // The picture's corner is put on a whole pixel of the screen, wherever the panel itself begins: half a pixel off, all
+  // of it would be blurred.
   const dpr = window.devicePixelRatio || 1;
-  const [tx, ty] = [(d.win[0] - seen[0]) * scale, (d.win[1] - seen[1]) * scale].map((v) => Math.round(v * dpr) / dpr);
+  const panel = wrap.getBoundingClientRect();
+  const snap = (v: number, from: number) => +(Math.round((from + v) * dpr) / dpr - from).toFixed(4);
+  const [tx, ty] = [snap((d.win[0] - seen[0]) * scale, panel.left + wrap.clientLeft), snap((d.win[1] - seen[1]) * scale, panel.top + wrap.clientTop)];
   el.style.transform = `translate(${tx}px, ${ty}px)${Math.abs(k - 1) < 1e-4 ? '' : ` scale(${k.toFixed(5)})`}`;
   if (moving) { wrap.classList.add('moving'); restMap(); }
 }
