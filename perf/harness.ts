@@ -7,8 +7,9 @@ const out = document.createElement('pre');
 out.id = 'out'; out.setAttribute('role', 'status');
 out.style.cssText = 'position:fixed;left:8px;top:60px;z-index:9999;background:#fff;color:#000;font:13px/1.4 monospace;padding:10px;margin:0;white-space:pre;max-height:90vh;overflow:auto';
 const say = (t: string) => { out.textContent += t + '\n'; };
+const big: any[] = [];
 const long: [number, number][] = [];
-try { new PerformanceObserver((l) => l.getEntries().forEach((e) => long.push([e.startTime, e.duration]))).observe({ type: 'long-animation-frame', buffered: false } as any); } catch { /* not here */ }
+try { new PerformanceObserver((l) => l.getEntries().forEach((e) => { long.push([e.startTime, e.duration]); if (e.duration > 150) big.push(e); })).observe({ type: 'long-animation-frame', buffered: false } as any); } catch { /* not here */ }
 function sum(d: number[], began = 0): string {
   const s = [...d].sort((a, b) => a - b), total = d.reduce((a, b) => a + b, 0);
   const at = (p: number) => s[Math.min(s.length - 1, Math.floor(s.length * p))].toFixed(0).padStart(4);
@@ -51,7 +52,7 @@ const VARIANTS: Record<string, string> = {
     const s = structuredClone((window as any).__state); s.time = time;
     P.start(s);
     document.getElementById('ready')?.click();
-    await wait(4000); await frames(3);
+    await wait(Number(q.get('wait') || 4000)); await frames(3);
     if (q.has('look')) { out.remove(); return; }
     say(`${time} still       ${await timed(1500, () => undefined)}`);
     if (q.has('warm')) { wrap().classList.add('moving'); await wait(Number(q.get('warm'))); }
@@ -62,5 +63,6 @@ const VARIANTS: Record<string, string> = {
     say(`${time} wheel       ${await wheel(ms)}`); await wait(500);
     say(`${time} still       ${await timed(1200, () => undefined)}`);
   }
+  for (const e of big.slice(-14)) say(`long ${(e.startTime / 1000).toFixed(1)}s ${e.duration.toFixed(0)}: script+ ${e.renderStart ? (e.renderStart - e.startTime).toFixed(0) : '-'} raf ${e.styleAndLayoutStart ? (e.styleAndLayoutStart - e.renderStart).toFixed(0) : '-'} style.. ${e.styleAndLayoutStart ? (e.startTime + e.duration - e.styleAndLayoutStart).toFixed(0) : '-'} | ${e.scripts.map((x: any) => `${x.invokerType}:${x.invoker?.slice(0, 40)} ${x.duration.toFixed(0)}/${x.forcedStyleAndLayoutDuration.toFixed(0)}`).join('; ')}`);
   say('DONE');
 })();
