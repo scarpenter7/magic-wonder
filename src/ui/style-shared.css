@@ -1417,6 +1417,11 @@ body.rewardopen:has(.fightpop) .coach.out { width: min(780px, calc(100% - 20px))
 /* Only while it moves: a picture the browser keeps for moving stays a little soft, and a still map must be sharp. */
 .mapwrap.moving > #map { will-change: transform; }
 .mapwrap.moving > #map * { animation-play-state: paused !important; }
+/* The painted land, once it is ready as one picture (landpic.ts), lies under the map, on its paper; the map then leaves it out. */
+.mapwrap > .paperpic, .mapwrap > .landpic { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; }
+.mapwrap > .paperpic { z-index: -3; } .mapwrap.moving > .paperpic { will-change: transform; }
+.mapwrap > .landpic { z-index: -2; will-change: transform; }
+.mapwrap.pictured > #map > .land { display: none; }
 
 /* The hand panel folded (Sam, 2026-12-28): the bar and the tabs stay, the rest is out of sight and out of reach. The
    cards are still laid out, just below the panel's edge, so that their height is known when it opens again (--hand-h,

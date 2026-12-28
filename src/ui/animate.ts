@@ -1,3 +1,4 @@
+import { drawLand } from './landpic';
 import { currentPlayerId, type Action, type GameState, type Player } from '../engine';
 import { enemyToken, iconSvg, manaColor } from './art';
 import { cardMotion, effectOf, manaMotion, playToTable, type HandShot } from './cardmotion';
@@ -548,7 +549,7 @@ export function play(before: Snapshot, step: Step): number {
     if (kind === 'table') return;
     if (!old) {
       if (fresh) return;
-      if (kind === 'hex') lasts(layTile(inner, (order++ % 7) * 90) + 200);
+      if (kind === 'hex') { if (!order) drawLand(); lasts(layTile(inner, (order++ % 7) * 90) + 200); }
       else if (kind === 'tok' || kind === 'ruin') { run(inner, [{ transform: 'translateY(-14px) scale(.2)', opacity: 0 }, { transform: 'translateY(2px) scale(1.15)', opacity: 1, offset: 0.7 }, { transform: 'translateY(0) scale(1)', opacity: 1 }], 460, 500 + (order++ % 7) * 70, BACK); lasts(1000); }
       else if (kind === 'own') { lasts(plantShield(el, inner, 200)); const r = el.getBoundingClientRect(); if (onScreen(r)) floater('Conquered!', 'gold', ...centre(r), 700); }
       else if (kind === 'card') { if (!cards.hand) { run(el, [{ transform: 'translateY(60px) rotate(6deg)', opacity: 0 }, { transform: 'translateY(0) rotate(0)', opacity: 1 }], 380, (order++ % 8) * 80); lasts(500); } }
@@ -631,7 +632,7 @@ export function play(before: Snapshot, step: Step): number {
   // A monastery burnt goes up in flames.
   for (const [k, h] of Object.entries(next.hexes)) {
     if (!h.burned || prev.hexes[k]?.burned) continue;
-    const r = document.querySelector(`#map [data-key="hex-${k}"]`)?.getBoundingClientRect();
+    const r = document.querySelector(`#map polygon.hex[data-hex="${k}"]`)?.getBoundingClientRect();
     if (r) lasts(flames(r, landed + 200));
   }
 
