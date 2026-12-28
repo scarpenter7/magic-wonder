@@ -14,10 +14,14 @@ function turn(set: (s: GameState, p: Player) => void, rules?: number): GameState
   set(s, p);
   return s;
 }
+const AWAY = [0, -1] as const;
 function here(s: GameState, set: Partial<Hex>, at = '0,0'): void {
   const h = s.hexes[at];
   for (const k of ['site', 'color', 'enemy', 'rampaging', 'owner', 'garrison'] as const) delete h[k];
   Object.assign(h, { terrain: 'plains' }, set);
+  if (at !== '0,0') return;
+  // (The portal gone, the others stand elsewhere: with one of them on its space the hero could only walk on, rules 9.)
+  for (const o of s.players) if (o.id !== currentPlayerId(s)! && o.q === 0 && o.r === 0) Object.assign(o, { q: AWAY[0], r: AWAY[1] });
 }
 const act = (s: GameState, pred: (a: Action) => boolean): GameState => applyAction(s, legalActions(s).find(pred)!).state;
 async function show(s: GameState): Promise<void> {

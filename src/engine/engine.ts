@@ -56,6 +56,17 @@ const cityConquered = (hex: Hex): boolean => hex.site === 'city' && hex.owner !=
 /** Where several heroes may stand together. */
 const sharedSpace = (hex: Hex): boolean => hex.site === 'portal' || cityConquered(hex);
 
+/** Whether another hero stands on a space that heroes may not share. */
+const occupied = (state: GameState, p: Player, hex: Hex): boolean =>
+  !sharedSpace(hex) && state.players.some((o) => o.id !== p.id && o.q === hex.q && o.r === hex.r);
+
+/**
+ * Whether the hero is only passing through where it stands: another hero is there (rules 9; rulebook, p. 7). Heroes do
+ * not fight each other, so nothing can be done there but walk on, explore or end the turn, which Forced Withdrawal follows.
+ */
+export const passingThrough = (state: GameState, p: Player): boolean =>
+  state.rules >= 9 && !!state.hexes[key(p.q, p.r)] && occupied(state, p, state.hexes[key(p.q, p.r)]);
+
 /** Moving onto another's keep, an unconquered keep or mage tower, or a defended city is an assault. */
 function isAssault(hex: Hex, p: Player): boolean {
   if (hex.site === 'keep') return hex.owner !== p.id;
@@ -208,8 +219,7 @@ function safeSpace(state: GameState, p: Player, hex: Hex): boolean {
   // (From rules 8 a bridge of frost is no place to stop either: a turn that ends there is followed by Forced Withdrawal.)
   const closed = state.rules >= 8 ? closedGround(p, hex.terrain) : state.rules >= 3 ? terrainCost(state, p, hex.terrain) === null : hex.terrain === 'lake' || hex.terrain === 'mountain';
   if (closed || hex.enemy || isAssault(hex, p)) return false;
-  const occupied = state.players.some((o) => o.id !== p.id && o.q === hex.q && o.r === hex.r);
-  return !occupied || sharedSpace(hex);
+  return !occupied(state, p, hex);
 }
 
 /**
@@ -232,7 +242,7 @@ function flyTargets(state: GameState, p: Player): Map<string, number> {
         steps.set(k, d);
         next.push([nq, nr]);
         const cost = f.cost === 'free' ? 0 : f.cost === 'perSpace' ? d : d === 1 ? 0 : 2;
-        if (cost <= p.movePoints && (f.assault ? isAssault(hex, p) : safeSpace(state, p, hex))) out.set(k, cost);
+        if (cost <= p.movePoints && (f.assault ? isAssault(hex, p) && !(state.rules >= 9 && occupied(state, p, hex)) : safeSpace(state, p, hex))) out.set(k, cost);
       }
     }
     edge = next;
@@ -759,7 +769,9 @@ export function legalActions(state: GameState): Action[] {
     if (night && p.tactic === 4 && unused && freshTurn) for (const handIndices of cardSubsets(p.hand, 1, 5)) actions.push({ type: 'meditate', handIndices });
     return actions.filter((a) => !('ops' in a) || quietUse(a.ops) || a.ops.some((o) => o.op === 'playWound' || o.op === 'discard'));
   }
-  actions.push(...interactionActions(state, p, here));
+  // On another hero's space nothing can be done with the place itself, nor is anyone challenged from it.
+  const passing = passingThrough(state, p);
+  if (!passing) actions.push(...interactionActions(state, p, here));
   // Learning: once this turn, an Advanced Action from the offer for Influence, wherever the hero stands.
   if (p.learning && p.influencePoints >= p.learning.cost) {
     state.offers.advanced.forEach((_, index) => actions.push({ type: 'buy', item: 'advancedAction', index, learn: true }));
@@ -770,9 +782,9 @@ export function legalActions(state: GameState): Action[] {
     if (mayEnd) actions.push({ type: 'endTurn' });
     return actions;
   }
-  if (here.site === 'village' && freshTurn && !p.plundered) actions.push({ type: 'plunder' });
-  if (here.site === 'monastery' && !here.burned) actions.push({ type: 'burnMonastery' });
-  if (canEnterSite(state, p, here)) {
+  if (here.site === 'village' && freshTurn && !p.plundered && !passing) actions.push({ type: 'plunder' });
+  if (here.site === 'monastery' && !here.burned && !passing) actions.push({ type: 'burnMonastery' });
+  if (!passing && canEnterSite(state, p, here)) {
     actions.push({ type: 'enterSite' });
     const altar = altarHere(state, p);
     if (altar) for (const pays of altarWays(state, p, altar)) actions.push({ type: 'enterSite', pays });
@@ -796,14 +808,15 @@ export function legalActions(state: GameState): Action[] {
 
   // On foot: the spaces next to the hero (and, under Space Bending, those two away).
   const walk = new Map<string, number>();
+  const beside = p.spaceBending ? [] : adjacentEnemies(state, p.q, p.r);
   for (const [q, r] of stepsFrom(p)) {
     const hex = state.hexes[key(q, r)];
     if (!hex || hex.enemy) continue;
     const cost = enterCost(state, p, hex);
     if (cost === null || cost > p.movePoints) continue;
-    // Simplification until hero-versus-hero combat exists: an occupied space is closed unless heroes may share it.
-    const occupied = state.players.some((o) => o.id !== pid && o.q === q && o.r === r);
-    if (occupied && !sharedSpace(hex)) continue;
+    // Another hero's space can be walked through from rules 9 on (before that it was closed), but not where the step
+    // would start a fight there: into a keep whose owner is at home, or past a rampaging enemy.
+    if (occupied(state, p, hex) && (state.rules < 9 || isAssault(hex, p) || adjacentEnemies(state, q, r).some((e) => beside.includes(e)))) continue;
     walk.set(key(q, r), cost);
   }
   // Through the air or under the ground: Flight, Wings of Wind, Underground Travel. A space is offered one way
@@ -829,7 +842,7 @@ export function legalActions(state: GameState): Action[] {
       actions.push({ type: 'harvest', handIndex });
     });
   }
-  for (const targets of subsets(adjacentEnemies(state, p.q, p.r))) actions.push({ type: 'challenge', targets });
+  if (!passing) for (const targets of subsets(adjacentEnemies(state, p.q, p.r))) actions.push({ type: 'challenge', targets });
 
   if (mayEnd) actions.push({ type: 'endTurn' });
   return actions;
@@ -1341,12 +1354,15 @@ function endCrystal(state: GameState, p: Player, color: BasicColor): void {
   else if (p.crystals[color] < MAX_CRYSTALS) p.crystals[color]++;
 }
 
+/** Whether a turn cannot end on this space: a lake or a mountain, or (rules 9) where another hero stands. */
+const noStanding = (state: GameState, p: Player, hex: Hex): boolean => closedGround(p, hex.terrain) || (state.rules >= 9 && occupied(state, p, hex));
+
 /**
  * Forced Withdrawal (rules 8; rulebook, p. 11): a hero whose turn ends where nobody can stand, such as a lake crossed
- * on a Frost Bridge, goes back the way it came to the nearest safe space, and takes a Wound for each space.
+ * on a Frost Bridge or (rules 9) another hero's space, goes back the way it came to the nearest safe space, and takes a Wound for each space.
  */
 function withdraw(state: GameState, p: Player): void {
-  while (p.trail?.length && closedGround(p, state.hexes[key(p.q, p.r)].terrain)) {
+  while (p.trail?.length && noStanding(state, p, state.hexes[key(p.q, p.r)])) {
     [p.q, p.r] = p.trail.pop()!.split(',').map(Number);
     p.hand.push(WOUND);
     p.woundsThisTurn++;
@@ -1359,7 +1375,7 @@ export function withdrawal(state: GameState, p: Player): number {
   const trail = [...(p.trail ?? [])];
   let at = key(p.q, p.r);
   let n = 0;
-  while (trail.length && closedGround(p, state.hexes[at].terrain)) { at = trail.pop()!; n++; }
+  while (trail.length && noStanding(state, p, state.hexes[at])) { at = trail.pop()!; n++; }
   return n;
 }
 

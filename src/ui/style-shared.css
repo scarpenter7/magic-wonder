@@ -1266,6 +1266,10 @@ polygon.hex.dare:hover { fill: #ff3b2f5c; }
 #map [data-challenge] { cursor: pointer; }
 .mdare circle { fill: #7a1d14; stroke: #ffd9c9; stroke-width: 1.2; } .mdare { color: #fff; }
 .twarn.dare { border-color: #ff8a70; }
+.twarn.pass { border-color: #ffb347; background: #a8620f33; color: #ffecd2; } .twarn.pass b { color: #ffc36b; }
+.hex.go.pass { fill: #ff9d2e2e; stroke: #ffb347; }
+.mpass { pointer-events: none; } .mpass rect { fill: #8a4b08; stroke: #ffd48a; stroke-width: .8; } .mpass text { fill: #fff3dc; font: 800 6.2px system-ui; letter-spacing: .05em; text-anchor: middle; }
+[data-act] .skillnote[data-withdraw] { color: #ffc36b; font-weight: 700; opacity: 1; }
 .mapwrap > .dareask { position: absolute; left: 14px; bottom: 14px; z-index: 25; display: flex; align-items: center; gap: 10px; padding: 9px 12px; max-width: calc(100% - 24px);
   background: #1b1410f6; border: 1px solid #ff8a70; border-radius: 10px; box-shadow: 0 8px 26px #000c; zoom: var(--ts); cursor: default; }
 .dareask .daretok { line-height: 0; flex: none; } .dareask .daretext { display: flex; flex-direction: column; min-width: 0; } .dareask .daretext b { font-size: 15px; } .dareask .daretext small { opacity: .8; }
@@ -1422,6 +1426,12 @@ body.rewardopen:has(.fightpop) .coach.out { width: min(780px, calc(100% - 20px))
 /* Only while it moves: a picture the browser keeps for moving stays a little soft, and a still map must be sharp. */
 .mapwrap.moving > #map { will-change: transform; }
 .mapwrap.moving > #map * { animation-play-state: paused !important; }
+/* The painted land, once it is ready as one picture (landpic.ts), lies under the map; the map then leaves it out. */
+.mapwrap > .landpic { position: absolute; z-index: -2; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; }
+.mapwrap.moving > .landpic { will-change: transform; }
+.mapwrap.pictured > #map > .land { display: none; }
+/* A lit piece whose picture is ready (stills.ts): the piece itself is there to be pointed at, its picture to be seen. */
+#map .stillbody { visibility: hidden; } #map .stillpic { pointer-events: none; } #map.unlit .stillpic { display: none; }
 
 /* The hand panel folded (Sam, 2026-12-28): the bar and the tabs stay, the rest is out of sight and out of reach. The
    cards are still laid out, just below the panel's edge, so that their height is known when it opens again (--hand-h,
@@ -1498,3 +1508,7 @@ body[data-theme="midjourney"] :is(.hv-cards h2, .hv-skills h3) { font-family: 'M
   .hv-dim { max-width: none; }
 }
 @media (max-width: 560px) { .heroview { padding: 0; } .hv-panel { border-radius: 0; height: 100%; } .hv-body { padding: 12px; } .hv-tab { padding-right: 9px; } .hv-swap .face { width: 140px; } .hv-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } }
+/* The space under the mouse (hexover.ts): a solid pale line with a dark edge, still and unlit. The selected space glows. */
+#map .hexover polygon { fill: none; stroke-linejoin: round; }
+#map .hexover .edge { stroke: #140c04; stroke-width: 5.2; stroke-opacity: .85; }
+#map .hexover .line { stroke: #fffaf0; stroke-width: 2.2; }
