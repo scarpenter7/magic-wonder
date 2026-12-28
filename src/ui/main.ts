@@ -28,6 +28,7 @@ import { readyKey, readySkills, type ReadySkill } from './readyskills';
 import { applyTextScale, setTextScale, textMenu, textScale } from './textsize';
 import { HERO_TINT } from './entries';
 import { layLand, pictureLand, setLand, slideLand } from './landpic';
+import { rectOf, stillMap } from './stills';
 import { reachable, type Reach } from './reach';
 import { FAMILIES, LOCK, decisionPath, distinct, setView, treeView, type Family, type Leaf } from './choices';
 import { connect } from '../net/platform';
@@ -1401,6 +1402,7 @@ function wireMap(): void {
   // The land's own picture has just come under the map: it is laid as the map lies.
   wrap.addEventListener('landready', () => { const el = document.getElementById('map'); if (el && wrap.contains(el) && shownBox && drawnMap?.el === el) showView(el, wrap, shownBox); });
   pictureLand(wrap);
+  if (artSet()) stillMap();
   applyView(true);
   // The panel changes size (the window, or a border dragged): the same land is drawn to fit it.
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => {
@@ -4029,7 +4031,7 @@ function wireCoach(): void {
   if (panel && places.length) {
     const hides = (): boolean => {
       const c = panel.getBoundingClientRect();
-      return places.some((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.left < c.right && r.right > c.left && r.top < c.bottom && r.bottom > c.top; });
+      return places.some((el) => { const r = rectOf(el); return r.width > 0 && r.left < c.right && r.right > c.left && r.top < c.bottom && r.bottom > c.top; });
     };
     const corners = ['', 'bl', 'tr', 'br'];
     const free = corners.find((corner) => { panel.classList.remove('bl', 'tr', 'br'); if (corner) panel.classList.add(corner); return !hides(); });
