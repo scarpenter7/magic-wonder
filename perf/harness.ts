@@ -67,16 +67,19 @@ const VARIANTS: Record<string, string> = {
 };
 /** Old, new and hand-drawn in turns on one page, so that a busy moment of the machine falls on all three alike. */
 async function compare(): Promise<void> {
+  const kinds = (q.get('kinds') || 'old,new,drawn').replace(/ /g, '+').split(',');
   const s = structuredClone((window as any).__state); s.time = q.get('time') || 'day';
   localStorage.setItem('mw-visuals', 'midjourney'); P.theme?.('midjourney'); P.start(s); document.getElementById('ready')?.click();
   await wait(4000);
   for (let i = 0; i < 80 && !document.querySelector('.mapwrap.pictured'); i++) await wait(300);
   say(document.querySelector('.mapwrap.pictured') ? 'land ready' : 'LAND NOT READY'); await wait(1500);
-  const all: Record<string, Record<string, number[]>> = {};
-  for (let round = 0; round < Number(q.get('rounds') || 3); round++) for (const kind of ['old', 'new', 'drawn']) {
+  const all: Record<string, Record<string, number[]>> = {}; document.getElementById('app')!.style.contentVisibility = 'visible';
+  for (let round = 0; round < Number(q.get('rounds') || 3); round++) for (const kind of kinds) {
+    for (const st of document.querySelectorAll('style[data-v]')) st.remove();
+    const css = kind.split('+').slice(1).map((n) => VARIANTS[n] ?? '').join(' '); if (css) { const st = document.createElement('style'); st.dataset.v = ''; st.textContent = css; document.head.append(st); }
     P.theme(kind === 'drawn' ? 'drawn' : 'midjourney'); await wait(900);
     if (kind === 'old') { wrap().classList.remove('pictured'); wrap().querySelector('.landpic')?.remove(); P.applyView(); }
-    else if (kind === 'new' && !wrap().classList.contains('pictured')) say('new without its picture!');
+    else if (kind.startsWith('new') && !wrap().classList.contains('pictured')) say('new without its picture!');
     await wait(500);
     const got = all[kind] ??= { off: [], way: [], rest: [], still: [], wheel: [] };
     const w = wrap(), r = w.getBoundingClientRect();
@@ -93,7 +96,7 @@ async function compare(): Promise<void> {
     await wait(500);
   }
   const v = (d: number[], p: number) => { const t = [...d].sort((a, b) => a - b); return t[Math.min(t.length - 1, Math.floor(t.length * p))].toFixed(0).padStart(4); };
-  for (const part of ['off', 'way', 'rest', 'still', 'wheel']) for (const kind of ['old', 'new', 'drawn']) { const d = all[kind][part]; say(`${part.padEnd(6)}${kind.padEnd(6)} mid ${v(d, .5)}  slowest tenth ${v(d, .9)}  slowest twentieth ${v(d, .95)}  worst ${v(d, 1)}  over 34ms ${(100 * d.filter((x) => x > 34).length / d.length).toFixed(0).padStart(3)}%  (${d.length})`); }
+  for (const part of ['off', 'way', 'rest', 'still', 'wheel']) for (const kind of kinds) { const d = all[kind][part]; say(`${part.padEnd(6)}${kind.padEnd(16)} mid ${v(d, .5)}  slowest tenth ${v(d, .9)}  slowest twentieth ${v(d, .95)}  worst ${v(d, 1)}  over 34ms ${(100 * d.filter((x) => x > 34).length / d.length).toFixed(0).padStart(3)}%  (${d.length})`); }
   say('DONE');
 }
 (async () => {
