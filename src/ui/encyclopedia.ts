@@ -1,7 +1,7 @@
 import { artDefs, iconSvg, placeIcon } from './art';
 import { SITE_INFO, kw } from './glossary';
 import { extraOf } from './painted';
-import { CAT, CATS, entries, matches, namesakes, rank, type Cat, type Entry } from './entries';
+import { CAT, CATS, entries, entryBody, matches, namesakes, rank, type Cat, type Entry } from './entries';
 import { bookMark } from './painted';
 import { esc } from './text';
 import { theme } from './theme';
@@ -183,8 +183,7 @@ function detail(shown: Entry[]): string {
   const back = st.back.length ? find(st.back[st.back.length - 1]) : undefined;
   const twins = namesakes(e);
   return `<div class="enc-dhead">${back ? `<button class="enc-back" data-back>← ${esc(back.name)}</button>` : ''}<span class="enc-crumb">${esc(CAT[e.cat].one)}</span><button class="enc-dclose" data-unselect title="Back to the list">✕</button></div>
-    <div class="enc-dbody"><h2>${esc(e.name)}</h2>${e.aka ? `<div class="enc-aka">Strong side: <b>${esc(e.aka)}</b></div>` : ''}<div class="enc-dsub">${esc(e.sub)}</div>
-    ${e.detail()}
+    <div class="enc-dbody">${entryBody(e)}
     ${twins.length ? `<section class="enc-sec"><h3>Same name</h3><p class="enc-links">${twins.map((t) => `<button class="enc-link" data-enc-go="${t.key}">${esc(t.name)} (${esc(CAT[t.cat].one)})</button>`).join('')}</p></section>` : ''}
     </div>
     ${at >= 0 ? `<div class="enc-step">${prev ? `<button data-key="${prev.key}">‹ ${esc(prev.name)}</button>` : '<span></span>'}<span class="dim">${at + 1} / ${shown.length}</span>${next ? `<button data-key="${next.key}">${esc(next.name)} ›</button>` : '<span></span>'}</div>` : ''}`;
