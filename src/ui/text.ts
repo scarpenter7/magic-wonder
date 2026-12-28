@@ -559,7 +559,7 @@ export function actionText(a: Action, s: GameState): string {
     case 'enterSite': {
       const h = s.hexes[`${p.q},${p.r}`];
       // At ruins the button names what it starts (G40).
-      const words = h.site === 'ruins' && h.ruin ? enterWords(h.ruin.revealed ? RUIN[h.ruin.token] : null) : `Enter the ${h.site}`;
+      const words = h.site === 'ruins' && h.ruin ? enterWords(h.ruin.revealed ? RUIN[h.ruin.token] : null) : `Enter the ${h.site === 'spawningGrounds' ? 'spawning grounds' : h.site}`;
       // An altar says what mana it takes, since the hero chooses (rules 8).
       const pays = a.pays ?? (s.rules >= 8 ? altarTribute(s, p) : null);
       if (!pays) return words;

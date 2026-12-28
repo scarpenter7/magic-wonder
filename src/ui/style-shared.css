@@ -969,8 +969,8 @@ body[data-theme="midjourney"] polygon.hex.sel { stroke: #fff2c4; stroke-width: 1
 .hand .card .zone.spot { outline-offset: -3px; background: #ffd76a1f; }
 .hand .card .zone.spot > .zlabel { display: inline-flex !important; }
 @media (prefers-reduced-motion: reduce) { .spot { animation: none !important; } }
-/* A choice the enemy's row has in any game, but not in this step of the lesson: there to be read, plainly out of use. */
-.cerow .ceacts button.notnow { opacity: .5; filter: saturate(.4); cursor: help; animation: none; box-shadow: none; }
+/* Another choice of the game was clicked: the coach says so, over what the lesson asks for. */
+.coach .stray { display: block; font-size: 12.5px; font-weight: 400; line-height: 1.3; margin-bottom: 3px; } .coach > .stray { color: #ffd76a; margin: 0 0 8px; }
 .coach .nudge { animation: nudge .45s ease-in-out 2; } @keyframes nudge { 50% { transform: scale(1.04); box-shadow: 0 0 16px #ffd76a; } }
 /* What to do now, in a bar of its own in the coach's panel. */
 .coach .todo { display: flex; align-items: center; gap: 9px; margin: 0 0 9px; padding: 8px 11px; border-radius: 7px; background: #ffd76a; color: #1d1408; font-size: 15px; line-height: 1.25; }
@@ -1269,7 +1269,7 @@ polygon.hex.dare:hover { fill: #ff3b2f5c; }
 .twarn.pass { border-color: #ffb347; background: #a8620f33; color: #ffecd2; } .twarn.pass b { color: #ffc36b; }
 .hex.go.pass { fill: #ff9d2e2e; stroke: #ffb347; }
 .mpass { pointer-events: none; } .mpass rect { fill: #8a4b08; stroke: #ffd48a; stroke-width: .8; } .mpass text { fill: #fff3dc; font: 800 6.2px system-ui; letter-spacing: .05em; text-anchor: middle; }
-[data-act] .skillnote[data-withdraw] { color: #ffc36b; font-weight: 700; opacity: 1; }
+[data-act] .skillnote[data-withdraw] { color: #ffc36b; font-weight: 700; opacity: 1; } button.primary .skillnote[data-withdraw] { color: #7a1408; text-shadow: none; }
 .mapwrap > .dareask { position: absolute; left: 14px; bottom: 14px; z-index: 25; display: flex; align-items: center; gap: 10px; padding: 9px 12px; max-width: calc(100% - 24px);
   background: #1b1410f6; border: 1px solid #ff8a70; border-radius: 10px; box-shadow: 0 8px 26px #000c; zoom: var(--ts); cursor: default; }
 .dareask .daretok { line-height: 0; flex: none; } .dareask .daretext { display: flex; flex-direction: column; min-width: 0; } .dareask .daretext b { font-size: 15px; } .dareask .daretext small { opacity: .8; }
@@ -1283,6 +1283,9 @@ body:not(.still) .hand .card.helps, body:not(.still) .tabcards .unitslot.helps >
 @keyframes helpglow { 0%, 100% { outline-color: color-mix(in srgb, var(--helpglow, #ffd76a) 55%, transparent); filter: drop-shadow(0 0 4px color-mix(in srgb, var(--helpglow, #ffd76a) 60%, transparent)); } 50% { outline-color: var(--helpglow, #ffd76a); filter: drop-shadow(0 0 10px var(--helpglow, #ffd76a)); } }
 @media (prefers-reduced-motion: reduce) { .hand .card.helps, .tabcards .unitslot.helps > .face, .tabcards .skilltile.helps { animation: none !important; } }
 .hand .card .sidetab.helps { box-shadow: 0 0 0 1.5px var(--helpglow, #ffd76a), 0 0 8px var(--helpglow, #ffd76a); }
+/* In the tutorial the light is the lesson's: a card that could help as well keeps its glow, but quietly. */
+#app:has(.coach) :is(.hand .card.helps:not(.spotcard), .tabcards .unitslot.helps:not(.spot) > .face, .tabcards .skilltile.helps:not(.spot)) { animation: none; filter: none; outline: 1px solid color-mix(in srgb, var(--helpglow, #ffd76a) 55%, transparent); }
+#app:has(.coach) .hand .card:not(.spotcard) .sidetab.helps { box-shadow: 0 0 0 1px color-mix(in srgb, var(--helpglow, #ffd76a) 55%, transparent); }
 .turnbox .glowhint { display: block; margin-top: 7px; line-height: 1.5; }
 .glowhint .glowdot { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; border: 2px solid var(--helpglow, #ffd76a); box-shadow: 0 0 6px var(--helpglow, #ffd76a); vertical-align: -1px; }
 body[data-theme="drawn"] { --helpglow: #7fd0ff; }

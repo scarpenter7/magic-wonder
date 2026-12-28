@@ -59,6 +59,10 @@ describe('rules 9 on the screen', () => {
     expect(hero.compareDocumentPosition($('#map .mpass')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(tipOf('1,0')).toContain(`Pass through only: ${rival(s).name} is here`);
     expect(tipOf('1,0')).toContain('take 1 Wound, one for each space');
+    // Pointing at the hero who stands there says it too, first, and then who they are.
+    hero.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 10, clientY: 10 }));
+    vi.advanceTimersByTime(600);
+    expect(text($('#tip'))).toMatch(new RegExp(`^Pass through only: ${rival(s).name} is here.*take 1 Wound.*Level 1`));
     // The space past the other hero is within reach, and unmarked.
     expect([...$('polygon.hex[data-hex="2,-1"]')!.classList]).not.toContain('pass');
     expect($('polygon.hex[data-hex="2,-1"]')!.dataset.walk).toBe('2,-1');
