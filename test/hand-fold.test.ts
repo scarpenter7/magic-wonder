@@ -5,6 +5,7 @@ import { Game, createGame, currentPlayerId, type GameState } from '../src/engine
 
 const click = (el: Element | null | undefined) => el!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 const $ = (sel: string) => document.querySelector<HTMLElement>(sel);
+const app = () => $('#app')!;
 const shut = () => $('.tray')!.classList.contains('shut');
 const foldBtn = () => $('[data-handfold]');
 const tabsOn = () => [...document.querySelectorAll<HTMLElement>('.handtabs .htab.on')].map((el) => el.dataset.handtab);
@@ -36,6 +37,7 @@ describe('the hand panel folds away (Sam, 2026-12-28)', () => {
     vi.useFakeTimers();
     vi.resetModules();
     localStorage.clear();
+    sessionStorage.clear();
   });
 
   it('folds at a click and opens at another, and stays so over a redraw and a reload', async () => {
@@ -150,5 +152,29 @@ describe('the hand panel folds away (Sam, 2026-12-28)', () => {
     expect(rule).toContain('position: absolute');
     expect(rule).toContain('visibility: hidden');
     expect(rule).not.toContain('display: none');
+  });
+
+  it('does not play a card, or walk the hero, with the second click of a double click', async () => {
+    const press = (el: Element | null | undefined, x: number, y: number) => el!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: x, clientY: y }));
+    const card = () => document.querySelector('.hand [data-zone]:not([data-asks])');
+    const inHand = () => $('.handtabs [data-handtab="hand"] b')!.textContent;
+    await show(position((s, pid) => { s.players[pid].hand = ['march', 'march', 'stamina']; }));
+    vi.setSystemTime(Date.now() + 1000);
+    press(foldBtn(), 50, 512);
+    expect(shut()).toBe(true);
+    // The map now lies where the Fold button was.
+    const step = () => document.querySelector('#map [data-hex]');
+    const before = app().innerHTML;
+    press(step(), 51, 512);
+    expect(app().innerHTML).toBe(before);
+    vi.setSystemTime(Date.now() + 1000);
+    press(foldBtn(), 50, 769);
+    expect(shut()).toBe(false);
+    // And a card where the Open button was.
+    press(card(), 50, 770);
+    expect(inHand()).toBe('3');
+    // Pointing at a card and clicking it is a click of its own, however soon.
+    press(card(), 240, 640);
+    expect(inHand()).toBe('2');
   });
 });
