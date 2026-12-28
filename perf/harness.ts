@@ -66,7 +66,7 @@ const VARIANTS: Record<string, string> = {
   bare: '#map [mask], #map .paper, #map .ocean, #map .beach{display:none} #map *{filter:none!important;animation:none!important}',
 };
 (async () => {
-  document.getElementById('app')!.setAttribute('aria-hidden', 'true');
+  document.getElementById('app')!.setAttribute('aria-hidden', 'true'); (document.getElementById('app') as any).inert = !q.has('look');
   document.body.append(out);
   say(`${document.title} ${q.get('set') || 'midjourney'} | ${innerWidth}x${innerHeight} @${devicePixelRatio} | ${navigator.userAgent.replace(/^.*?\) /, '')}`);
   const ms = Number(q.get('ms') || 2000);
