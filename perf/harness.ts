@@ -72,13 +72,14 @@ async function compare(): Promise<void> {
   localStorage.setItem('mw-visuals', 'midjourney'); P.theme?.('midjourney'); P.start(s); document.getElementById('ready')?.click();
   await wait(4000);
   for (let i = 0; i < 80 && !document.querySelector('.mapwrap.pictured'); i++) await wait(300);
-  say(document.querySelector('.mapwrap.pictured') ? 'land ready' : 'LAND NOT READY'); await wait(1500);
+  for (let i = 0, n = -1; i < 40 && document.querySelectorAll('#stills image').length !== n; i++) { n = document.querySelectorAll('#stills image').length; await wait(1200); }
+  say(`${document.querySelector('.mapwrap.pictured') ? 'land ready' : 'LAND NOT READY'}, ${document.querySelectorAll('#stills image').length} stills made, ${document.querySelectorAll('#map .stillpic').length} shown; still lit: ${[...document.querySelectorAll('#map [filter], #map [style*="drop-shadow"]')].filter((x) => !x.closest('.land')).length}, after ${(performance.now() / 1000).toFixed(0)}s`); await wait(800);
   const all: Record<string, Record<string, number[]>> = {}; document.getElementById('app')!.style.contentVisibility = 'visible';
   for (let round = 0; round < Number(q.get('rounds') || 3); round++) for (const kind of kinds) {
     for (const st of document.querySelectorAll('style[data-v]')) st.remove();
     const css = kind.split('+').slice(1).map((n) => VARIANTS[n] ?? '').join(' '); if (css) { const st = document.createElement('style'); st.dataset.v = ''; st.textContent = css; document.head.append(st); }
     P.theme(kind === 'drawn' ? 'drawn' : 'midjourney'); await wait(900);
-    if (kind === 'old') { wrap().classList.remove('pictured'); wrap().querySelector('.landpic')?.remove(); P.applyView(); }
+    if (kind === 'old') { document.querySelectorAll('#map [data-still]').forEach((x) => { x.querySelector('.stillpic')?.remove(); (x.querySelector('.stillbody') as SVGElement).style.visibility = 'visible'; }); wrap().classList.remove('pictured'); wrap().querySelector('.landpic')?.remove(); P.applyView(); }
     else if (kind.startsWith('new') && !wrap().classList.contains('pictured')) say('new without its picture!');
     await wait(500);
     const got = all[kind] ??= { off: [], way: [], rest: [], still: [], wheel: [] };

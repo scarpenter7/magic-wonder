@@ -1421,6 +1421,8 @@ body.rewardopen:has(.fightpop) .coach.out { width: min(780px, calc(100% - 20px))
 .mapwrap > .landpic { position: absolute; z-index: -2; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; }
 .mapwrap.moving > .landpic { will-change: transform; }
 .mapwrap.pictured > #map > .land { display: none; }
+/* A lit piece whose picture is ready (stills.ts): the piece itself is there to be pointed at, its picture to be seen. */
+#map .stillbody { visibility: hidden; } #map .stillpic { pointer-events: none; } #map.unlit .stillpic { display: none; }
 
 /* The hand panel folded (Sam, 2026-12-28): the bar and the tabs stay, the rest is out of sight and out of reach. The
    cards are still laid out, just below the panel's edge, so that their height is known when it opens again (--hand-h,
