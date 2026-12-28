@@ -335,7 +335,8 @@ function interactionActions(state: GameState, p: Player, hex: Hex): Action[] {
 
 // ---------------------------------------------------------------- cards, units and skills
 
-function sidewaysValue(p: Player, cardId: string): number {
+/** What a card played sideways gives now, before anything a card or Skill adds to a single Attack, Block or Move. */
+export function sidewaysValue(p: Player, cardId: string): number {
   const b = p.sidewaysBoost;
   if (!b) return 1;
   const type = CARDS[cardId].type ?? 'basic';

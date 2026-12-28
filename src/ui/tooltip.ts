@@ -63,6 +63,14 @@ export function tip(html: string): string {
   return `data-tip="${id}"`;
 }
 
+/** Tips that outlast a redraw of the page, for a layer that stands over it. */
+const kept = new Map<string, string>();
+/** Register a tip panel under a name of its own, which `resetTips` leaves alone. */
+export function keepTip(name: string, html: string): string {
+  kept.set(name, html);
+  return `data-tip="${name}"`;
+}
+
 const ANCHOR = '[data-kw], [data-tip]';
 
 /** What to show for an element that carries a tip, or null. */
@@ -77,7 +85,7 @@ function contentFor(anchor: Element): string | null {
   if (hero !== null && !anchor.matches(ANCHOR)) { const html = heroHelp(hero); return html ? `<div class="tipmain">${html}</div>` : null; }
   const id = anchor.getAttribute('data-tip');
   if (id !== null) {
-    const html = registry.get(id);
+    const html = registry.get(id) ?? kept.get(id);
     return html ? `<div class="tipmain${html.includes('class="face') ? ' bare' : ''}">${html}</div>` : null;
   }
   return null;
@@ -238,7 +246,12 @@ function place(el: HTMLElement, level: number, anchor: Element, x: number, y: nu
   const gap = 10;
   let left = 0;
   let top = 0;
-  if (level > 0) {
+  // Things in a field marked `data-tipclear` (the Skills of the hero view) keep their neighbours in sight: the tip
+  // stands beside the whole field where there is room.
+  const field = level === 0 ? anchor.closest('[data-tipclear]')?.getBoundingClientRect() : undefined;
+  if (field && field.right + gap + w <= vw - 6) { left = field.right + gap; top = clamp(host.top, h, vh); }
+  else if (field && field.left - gap - w >= 6) { left = field.left - gap - w; top = clamp(host.top, h, vh); }
+  else if (level > 0) {
     // Beside the tip it came from, level with the word pointed at; failing room on either side, under the word.
     const parent = stack[level - 1].box.getBoundingClientRect();
     if (parent.right + gap + w <= vw - 6) { left = parent.right + gap; top = clamp(host.top - 10, h, vh); }
@@ -330,10 +343,10 @@ const inside = (el: Element, x: number, y: number): boolean => {
 /**
  * On the final score (Sam, 2026-12-06) a tip lies over the table it explains, with no map corner to stand in, so it
  * goes when the pointer moves away from both the thing explained and the tip. A moment's grace lets the pointer
- * cross to the tip, and lasts for as long as it keeps coming nearer.
+ * cross to the tip, and lasts for as long as it keeps coming nearer. The hero view's tips go the same way.
  */
 const AWAY_MS = 180;
-const fleeting = (anchor: Element): boolean => !!anchor.closest('.setup.victory');
+const fleeting = (anchor: Element): boolean => !!anchor.closest('.setup.victory, .heroview');
 let away: { timer: ReturnType<typeof setTimeout>; dist: number } | null = null;
 
 function cancelAway(): void {
@@ -362,6 +375,9 @@ function leaving(x: number, y: number): void {
   };
   arm(reach(x, y));
 }
+
+/** A tip that was rested on stays put, except in the hero view, where the next Skill pointed at takes its place. `k`: the tip the pointer is on, if any. */
+const stays = (l: Layer, k: number): boolean => l.held && !(k < 0 && !!l.anchor.closest('.heroview'));
 
 /** The pointer has moved: show what it points at, without ever taking away a tip it has rested on. */
 function update(target: Element | null, x: number, y: number): void {
@@ -401,7 +417,7 @@ function update(target: Element | null, x: number, y: number): void {
     return;
   }
   if (!next) return open(k + 1, anchor, x, y);
-  if (next.held) return;
+  if (stays(next, k)) return;
   // Heading for the tip: what lies on the way is shown only if the pointer rests there.
   const d = distance(next.box, x, y);
   const heading = d < next.dist;
@@ -418,7 +434,7 @@ function update(target: Element | null, x: number, y: number): void {
       pending = null;
       const p = last;
       const here = p ? anchorAt(pointAt(p.x, p.y)) : null;
-      if (here && here.anchor === anchor && stack[k + 1] && !stack[k + 1].held) open(k + 1, anchor, p!.x, p!.y);
+      if (here && here.anchor === anchor && stack[k + 1] && !stays(stack[k + 1], k)) open(k + 1, anchor, p!.x, p!.y);
     }, DWELL_MS),
   };
 }
@@ -443,6 +459,13 @@ function press(target: Element | null, x: number, y: number, touch: boolean): vo
 }
 
 const pointAt = (x: number, y: number): Element | null => (typeof document.elementFromPoint === 'function' ? document.elementFromPoint(x, y) : lastTarget);
+
+/** Show an element's own tip as pointing at it does, for one reached with the keyboard. */
+export function showTip(anchor: Element): void {
+  if (stack[0]?.anchor === anchor) return;
+  const r = anchor.getBoundingClientRect();
+  open(0, anchor, r.left + r.width / 2, r.top + r.height / 2);
+}
 
 /** Put every tip away. */
 export function hideTips(): void {
