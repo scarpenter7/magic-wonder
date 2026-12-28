@@ -65,7 +65,39 @@ const VARIANTS: Record<string, string> = {
   nomask: '#map [mask]{mask:none!important}', nofilter: '#map *{filter:none!important}', noanim: '#map *{animation:none!important}', noground: '#map [mask], #map .paper, #map .ocean, #map .beach{display:none}',
   bare: '#map [mask], #map .paper, #map .ocean, #map .beach{display:none} #map *{filter:none!important;animation:none!important}',
 };
+/** Old, new and hand-drawn in turns on one page, so that a busy moment of the machine falls on all three alike. */
+async function compare(): Promise<void> {
+  const s = structuredClone((window as any).__state); s.time = q.get('time') || 'day';
+  localStorage.setItem('mw-visuals', 'midjourney'); P.theme?.('midjourney'); P.start(s); document.getElementById('ready')?.click();
+  await wait(4000);
+  for (let i = 0; i < 80 && !document.querySelector('.mapwrap.pictured'); i++) await wait(300);
+  say(document.querySelector('.mapwrap.pictured') ? 'land ready' : 'LAND NOT READY'); await wait(1500);
+  const all: Record<string, Record<string, number[]>> = {};
+  for (let round = 0; round < Number(q.get('rounds') || 3); round++) for (const kind of ['old', 'new', 'drawn']) {
+    P.theme(kind === 'drawn' ? 'drawn' : 'midjourney'); await wait(900);
+    if (kind === 'old') { wrap().classList.remove('pictured'); wrap().querySelector('.landpic')?.remove(); P.applyView(); }
+    else if (kind === 'new' && !wrap().classList.contains('pictured')) say('new without its picture!');
+    await wait(500);
+    const got = all[kind] ??= { off: [], way: [], rest: [], still: [], wheel: [] };
+    const w = wrap(), r = w.getBoundingClientRect();
+    const loop = (into: (i: number) => number[] | null, go: (i: number) => boolean) => new Promise<void>((done) => { let last = performance.now(), i = 0; const f = () => { const now = performance.now(); into(i)?.push(now - last); last = now; if (!go(i++)) return done(); requestAnimationFrame(f); }; requestAnimationFrame(f); });
+    await loop((i) => i ? got.still : null, (i) => i < 40);
+    for (let n = 0; n < 4; n++) {
+      let x = r.left + r.width / 2, y = r.top + r.height / 2; const a = (n + round) * 2.4;
+      w.dispatchEvent(ev('pointerdown', x, y));
+      await loop((i) => i === 0 ? null : i <= 3 ? got.off : got.way, (i) => { if (i > 26) return false; x += Math.cos(a) * 9; y += Math.sin(a) * 7; w.dispatchEvent(ev('pointermove', x, y)); return true; });
+      w.dispatchEvent(ev('pointerup', x, y));
+      const t0 = performance.now(); await loop(() => got.rest, () => performance.now() - t0 < 600);
+    }
+    await loop((i) => i ? got.wheel : null, (i) => { if (i % 4 === 0) w.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: Math.floor(i / 16) % 2 ? 100 : -100, clientX: r.left + r.width * .6, clientY: r.top + r.height * .4 })); return i < 48; });
+    await wait(500);
+  }
+  const v = (d: number[], p: number) => { const t = [...d].sort((a, b) => a - b); return t[Math.min(t.length - 1, Math.floor(t.length * p))].toFixed(0).padStart(4); };
+  for (const part of ['off', 'way', 'rest', 'still', 'wheel']) for (const kind of ['old', 'new', 'drawn']) { const d = all[kind][part]; say(`${part.padEnd(6)}${kind.padEnd(6)} mid ${v(d, .5)}  slowest tenth ${v(d, .9)}  slowest twentieth ${v(d, .95)}  worst ${v(d, 1)}  over 34ms ${(100 * d.filter((x) => x > 34).length / d.length).toFixed(0).padStart(3)}%  (${d.length})`); }
+  say('DONE');
+}
 (async () => {
+  if (q.has('cmp')) { document.body.append(out); say(`${innerWidth}x${innerHeight} @${devicePixelRatio}`); return compare(); }
   document.getElementById('app')!.setAttribute('aria-hidden', 'true'); (document.getElementById('app') as any).inert = !q.has('look');
   document.body.append(out);
   say(`${document.title} ${q.get('set') || 'midjourney'} | ${innerWidth}x${innerHeight} @${devicePixelRatio} | ${navigator.userAgent.replace(/^.*?\) /, '')}`);

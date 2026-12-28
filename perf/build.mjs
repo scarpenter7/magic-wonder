@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 const hook = `
 ;(globalThis as any).__perf = {
   start(state: any) { show(new Game(state)); render(); },
-  view: () => view, applyView: (a?: boolean) => applyView(a), render: () => render(),
+  view: () => view, applyView: (a?: boolean) => applyView(a), render: () => render(), theme: (t: string) => { setTheme(t); render(); },
 };`;
 const [state, ...pairs] = process.argv.slice(2);
 for (const pair of pairs) {
