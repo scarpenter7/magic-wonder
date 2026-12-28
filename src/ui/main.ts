@@ -3810,6 +3810,8 @@ function coach(place: CoachPlace): string {
 
 /** What the coach last asked for and lit up: a new thing is brought into view, once, and what was pointed at is done with. */
 let coachAsked = '';
+/** The fight whose screen was found too low for the coach beside the enemies (fightId); looked at anew when the window changes. */
+let lowFight = '';
 /** Whether the whole of something can be seen: inside the window, and in the map's place not run under by the hand. */
 function inSight(el: Element): boolean {
   const r = el.getBoundingClientRect();
@@ -3830,7 +3832,11 @@ function keepCoachInSight(aim: Element | undefined): void {
   const words = panel.querySelector('.todo') ?? panel.querySelector('[data-tut="next"]')!;
   if (window.innerWidth > 900) {
     const text = panel.querySelector('p')!;
-    if (!panel.classList.contains('infight') || (inSight(panel.lastElementChild!) && text.clientHeight >= Math.min(text.scrollHeight, 70))) return;
+    if (!panel.classList.contains('infight')) return;
+    // Once it has had to give way, it keeps its new place for the rest of the fight.
+    const fits = inSight(panel.lastElementChild!) && text.clientHeight >= text.scrollHeight - 3;
+    if (fits && lowFight !== fightId(game!.state)) return;
+    lowFight = fightId(game!.state);
     const side = document.querySelector('.side')!.getBoundingClientRect();
     document.querySelector('.combatscreen.withcoach')?.classList.replace('withcoach', 'low');
     panel.classList.replace('infight', 'out');
@@ -3843,7 +3849,7 @@ function keepCoachInSight(aim: Element | undefined): void {
     return;
   }
   const asked = `${tutorial!.i}|${words.textContent}`;
-  if (aim && asked !== coachAsked && !inSight(aim)) aim.scrollIntoView?.({ block: 'center' });
+  if (aim && asked !== coachAsked && !inSight(aim)) aim.scrollIntoView?.({ block: 'nearest' });
   pinTodo();
 }
 
@@ -3943,7 +3949,7 @@ function wireCoach(): void {
 onResize(() => { if (game) render(null); });
 if (typeof window !== 'undefined') window.addEventListener('scroll', pinTodo, { passive: true });
 let refit: ReturnType<typeof setTimeout> | undefined;
-if (typeof window !== 'undefined') window.addEventListener('resize', () => { if (tutorial && game && !replay) { clearTimeout(refit); refit = setTimeout(() => { if (tutorial && game && !replay) { coachAsked = ''; render(null); } }, 120); } });
+if (typeof window !== 'undefined') window.addEventListener('resize', () => { if (tutorial && game && !replay) { clearTimeout(refit); refit = setTimeout(() => { if (tutorial && game && !replay) { coachAsked = ''; lowFight = ''; render(null); } }, 120); } });
 guideSource(() => ({ state: game?.state ?? null, portrait: (id, size) => (game ? heroPortrait(game.state.players[id].hero, heroColor(game.state.players[id].hero, id), size) : '') }));
 
 /** Begin the guided playthrough: one hero, a prepared position, and the coach at step one (or where a reload left it). */

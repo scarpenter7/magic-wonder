@@ -198,7 +198,7 @@ export const TUTORIAL: TutorialStep[] = [
   },
   {
     title: 'Combat', spot: '.combatscreen .phases, .combatscreen .cerow',
-    text: 'A fight opens on the combat screen, over the map. Its four phases are listed across the top, and the one being played is lit: Ranged and Siege, Block, Damage, Attack. The Prowlers have a row: their picture, what they do, and a bar of what you have gathered against them, with a mark where it is enough. This panel stays here and takes you through every phase.',
+    text: 'A fight opens on the combat screen, over the map. Its four phases are listed across the top, and the one being played is lit: Ranged and Siege, Block, Damage, Attack. The Prowlers have a row: their picture, what they do, and a bar of what you have gathered against them, with a mark where it is enough. This panel takes you through every phase.',
   },
   {
     title: 'Ranged phase', button: 'End ranged phase', want: (a) => a.type === 'endPhase',
@@ -268,7 +268,7 @@ export const TUTORIAL: TutorialStep[] = [
   {
     title: 'A row for each', button: 'End ranged phase', spot: '.combatscreen .phases', want: (a) => a.type === 'endPhase',
     todo: 'Click End ranged phase.',
-    text: 'The phases are the same as before. Now every enemy has a row and a bar of its own. The Diggers are Fortified, so a Ranged Attack could not reach them anyway: again we do not shoot.',
+    text: 'The phases are the same as before. Now every enemy has a row and a bar of its own. Again we do not shoot: the Diggers are Fortified, out of reach of Ranged Attacks, and this lesson is about blocks and Wounds.',
   },
   {
     title: 'Block', card: 'determination', want: plays('determination', 'strong'),
@@ -283,7 +283,7 @@ export const TUTORIAL: TutorialStep[] = [
   {
     title: 'A blow you take', button: 'Take 3 damage', want: (a) => a.type === 'endPhase',
     todo: 'Click Take 3 damage, in the Diggers\' row.',
-    text: 'The Diggers still strike, for 3. Rage and the Peasants could stop them, but you need both for your own Attack, so let this one through. Damage turns into Wounds by your Armor: one Wound for each 2 points here, your Armor being 2, and any part left over counts as a whole one. So 3 damage is two Wounds.',
+    text: 'The Diggers still strike, for 3. Rage and the Peasants could stop them, but you need both for your own Attack, so let this one through. Damage turns into Wounds by your Armor: one Wound for each 2 points here, your Armor being 2, and any part left over counts as a whole one. So 3 damage is two Wounds if you take it all, and next you say who does.',
   },
   {
     title: 'Who takes it?', button: 'Hero takes the damage', want: (a) => a.type === 'assignDamage' && a.to < 0,
