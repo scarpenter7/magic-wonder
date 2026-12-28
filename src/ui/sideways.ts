@@ -62,11 +62,18 @@ export function sidewaysPlay(rec: { pid: number; start: GameState; steps: Played
 export const sidewaysSum = (s: SidewaysPlay): string =>
   s.boosts.length ? `${cap(s.gain)} ${s.total} = ${s.own}${s.boosts.map((b) => ` + ${b.n} from ${b.name}`).join('')}` : '';
 
+/** A step's words with that sum after them, not saying the total twice where the words already do. */
+export function sidewaysWords(text: string, s: SidewaysPlay | null): string {
+  const sum = s && sidewaysSum(s);
+  if (!sum) return text;
+  const total = `${cap(s.gain)} ${s.total}`;
+  return `${text} (${text.endsWith(total) ? sum.slice(total.length + 3) : sum})`;
+}
+
 /** The card lying on its side in the replay's tray, with what it gave on it and what raised it under it. */
 export function sidewaysCard(s: SidewaysPlay, o: { latest?: boolean; text: string }): string {
-  const sum = sidewaysSum(s);
-  const face = cardFace(s.cardId, { cls: 'card dead', attrs: tip(`${cardFace(s.cardId, { cls: 'big', terms: true })}<div class="tipnote">${esc(o.text)}${sum ? `<br>${esc(sum)}` : ''}</div>`) });
+  const face = cardFace(s.cardId, { cls: 'card dead', attrs: tip(`${cardFace(s.cardId, { cls: 'big', terms: true })}<div class="tipnote">${esc(sidewaysWords(o.text, s))}</div>`) });
   const why = s.boosts.map((b) => `<span class="sideboost" ${tip(b.from === 'skill' ? `<b class="ttitle">${esc(b.name)}</b><div class="tline">${kw(SKILL[b.id].effect)}</div>` : cardFace(b.id, { cls: 'big', terms: true }))}><b class="plus">+${b.n}</b> ${esc(b.name)}</span>`).join('');
-  return `<div class="sideplay${o.latest ? ' latest' : ''}" data-gain="${s.gain}" data-n="${s.total}"><div class="sidelay"><div class="sideturn">${face}</div><span class="sidegain" data-kw="${s.gain}">${iconSvg(s.gain, 30)}<b>${cap(s.gain)} ${s.total}</b></span></div>${
+  return `<div class="sideplay${o.latest ? ' latest' : ''}" data-gain="${s.gain}" data-n="${s.total}"><div class="sidelay"><div class="sideturn">${face}</div><span class="sidegain" data-kw="${s.gain}">${iconSvg(s.gain, 44)}<b>${cap(s.gain)} ${s.total}</b></span></div>${
     why ? `<div class="sidewhy"><span class="sideown"><b>${s.own}</b> played sideways</span>${why}</div>` : ''}</div>`;
 }

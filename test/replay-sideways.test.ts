@@ -4,7 +4,7 @@ import {
   CARDS, LEGACY_SKILL_EFFECTS, LEGACY_UNIT_ABILITIES, SKILL_EFFECTS, UNIT_ABILITIES, applyAction, createGame, currentPlayerId, legalActions,
   type Action, type GameState, type Player,
 } from '../src/engine';
-import { sidewaysPlay, sidewaysSum } from '../src/ui/sideways';
+import { sidewaysPlay, sidewaysSum, sidewaysWords } from '../src/ui/sideways';
 import { randomPlayout } from './sidewaysplay';
 
 // Replays (Sam, 2026-12-28): a card played sideways lies on its side, with the icon and amount of what it gave and
@@ -87,6 +87,8 @@ describe('what a card played sideways gave, and what raised it', () => {
     const t = take(take(turnOf('Wolfhawk', ['tirelessness', 'rage']), card('tirelessness', 'basic')), card('rage', 'sidewaysMove'));
     expect(told(t)).toBe('Move 2 = 1 + 1 from Tirelessness');
     expect(now(t).players[0].movePoints).toBe(4);
+    expect(sidewaysWords('Sideways: Move 1', last(t))).toBe('Sideways: Move 1 (Move 2 = 1 + 1 from Tirelessness)');
+    expect(sidewaysWords('Sideways: Block 3', last(r()))).toBe('Sideways: Block 3 (1 + 2 from Ambush)');
   });
 
   it('adds several together: Wolf\'s Howl, Ambush and Deadly Aim on one Attack', () => {

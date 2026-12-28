@@ -24,7 +24,7 @@ import { noRoom, noRoomHelp, noRoomNote } from './noroom';
 import { barShares, enemyBar, settleBars, type EnemyBar } from './combatbars';
 import { fightEnded, fightLines, fightView } from './fightreport';
 import { APP_ICON } from './appicon';
-import { sidewaysCard, sidewaysPlay, sidewaysSum } from './sideways';
+import { sidewaysCard, sidewaysPlay, sidewaysWords } from './sideways';
 import { readyKey, readySkills, type ReadySkill } from './readyskills';
 import { applyTextScale, setTextScale, textMenu, textScale } from './textsize';
 import { HERO_TINT } from './entries';
@@ -4086,9 +4086,7 @@ function startReplay(pid: number): void {
 
 /** A step in words; for a sideways card that something made worth more, with the sum: what it gave and from where. */
 function stepText(rec: TurnRecord, i: number): string {
-  const side = sidewaysPlay(rec, i);
-  const sum = side && sidewaysSum(side);
-  return `${rec.steps[i].text}${sum ? ` (${sum})` : ''}`;
+  return sidewaysWords(rec.steps[i].text, sidewaysPlay(rec, i));
 }
 
 /** Show the next step of the turn being replayed, then wait for its motion before the one after. */
