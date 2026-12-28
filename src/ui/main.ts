@@ -172,6 +172,36 @@ function fold(id: string, title: string, body: string, o: { box?: boolean; cls?:
   return `<div class="${o.box ? 'box ' : ''}fold${folded.has(id) && !tutorial ? ' closed' : ''}${o.cls ? ` ${o.cls}` : ''}" data-fold="${id}"><h2 class="foldhead" title="Click to fold away or open"><span class="arrow"></span><span${o.term ? ` data-kw="${o.term}"` : ''}>${title}</span>${o.sum ? `<small class="sum">${o.sum}</small>` : ''}</h2><div class="foldbody">${body}</div></div>`;
 }
 
+const keepFolds = (): void => { try { localStorage.setItem('mw-folded', JSON.stringify([...folded])); } catch { /* not remembered */ } };
+
+/**
+ * The hand panel folds away too (Sam, 2026-12-28): the cards, Skills or Units go, and the bar above them with the tabs
+ * stays, so there is always a way back. It stays as the player left it, but opens by itself for as long as the game
+ * needs the hand (a fight, a card to be given up: `handCalled`), unless it is folded again meanwhile (`handDown`).
+ */
+let handCalled = '';
+let handDown = false;
+/** What needs the hand in sight now, or nothing: a fight of the player's, or cards of the hand to choose between. */
+function handNeed(s: GameState, legal: Action[]): string {
+  if (!legal.length) return '';
+  if (s.combat) return `fight ${fightId(s)}`;
+  const from = legal.find((a) => a.type === 'yield' || a.type === 'rethink' || a.type === 'meditate')?.type
+    ?? (s.endOfTurn?.owes && legal.some((a) => a.type === 'tidy') ? 'owes' : picks?.scope === 'rest' && legal.some((a) => a.type === 'rest') ? 'rest' : '');
+  return from && `${from} ${s.round}.${s.turnIndex}`;
+}
+/** Whether the hand panel is folded as the screen is drawn. The tutorial keeps it open, as it does everything. */
+let handShut = false;
+/** Fold the hand panel, or open it. */
+function foldHand(shut: boolean): void {
+  if (shut) {
+    folded.add('hand');
+    handDown = true;
+    // Another hero's Skills or Units were only being looked at: folding is done with them.
+    if (tabHero !== null) { handTab = 'hand'; tabHero = null; }
+  } else folded.delete('hand');
+  keepFolds();
+}
+
 /** Whether an action on offer can be undone once taken. Set afresh each time the screen is drawn. */
 let fixedOf: (a: Action) => boolean = () => false;
 /** What each click area on the cards in hand stands for: the card, and the actions that area can lead to. */
@@ -2926,6 +2956,15 @@ function draw(): void {
   // A tutorial step that works in the Units or Skills tab opens it as the step begins (G118).
   if (tutorial && step?.tab && tutTab !== tutorial.i) { tutTab = tutorial.i; handTab = step.tab; tabHero = null; tabOpen = null; }
   if (!tutorial) tutTab = -1;
+  const handCall = human ? handNeed(s, legal) : '';
+  if (handCall !== handCalled) {
+    handCalled = handCall;
+    handDown = false;
+    if (handCall && handShut) { handTab = 'hand'; tabHero = null; tabOpen = null; }
+  }
+  handShut = folded.has('hand') && !tutorial && !replay && !!shown && (!handCall || handDown);
+  // Folded, the panel has no card, Skill or Unit half chosen.
+  if (handShut) { selectedCard = null; sideMenu = null; payMenu = null; tabOpen = null; }
   handOf = shown?.id ?? null;
   ready = human && !replay && mine ? readySkills(s, p, legal) : [];
   const readyOn = ready.length > 0 && readyQuiet !== readyKey(s, p);
@@ -3071,7 +3110,7 @@ function draw(): void {
   const tabLink = (kind: 'units' | 'skills') => `<button class="tablink" data-handtab="${kind}">${buttonIcon(kind === 'units' ? 'unit' : 'special')}${kind === 'units' ? 'Units' : 'Skills'}</button>`;
   const tabKinds = [tabUses.some((a) => a.type === 'useUnit') ? tabLink('units') : '', tabUses.some((a) => a.type === 'useSkill') ? tabLink('skills') : ''].filter(Boolean);
   // G135: what the glow in the hand means, said once in the fight's panel.
-  const glowHint = s.combat && human && !replay && glowing ? `<small class="glowhint dim" data-glowhint><i class="glowdot"></i>${glowing === 1 ? 'The glowing card' : 'Glowing cards'} can help in ${({ ranged: 'the Ranged & Siege phase', block: 'the Block phase', damage: 'this phase', attack: 'the Attack phase' } as Record<string, string>)[s.combat.phase] ?? 'this phase'}.</small>` : '';
+  const glowHint = s.combat && human && !replay && glowing ? `<small class="glowhint dim" data-glowhint><i class="glowdot"></i>${glowing === 1 ? 'The glowing card' : 'Glowing cards'} can help in ${({ ranged: 'the Ranged & Siege phase', block: 'the Block phase', damage: 'this phase', attack: 'the Attack phase' } as Record<string, string>)[s.combat.phase] ?? 'this phase'}.${handShut ? ` <button class="tablink" data-handtab="hand">Open your hand</button> to play ${glowing === 1 ? 'it' : 'them'}.` : ''}</small>` : '';
   const tabHint = tabKinds.length ? `<small class="tabhint dim" data-tabhint>Use ${tabKinds.join(' and ')} from ${tabKinds.length > 1 ? 'their tabs' : 'the tab'} below.</small>` : '';
   const rests = human ? legal.filter((a) => a.type === 'rest') : [];
   // A long list of choices is offered a decision at a time; a list of combinations as things to tick.
@@ -3155,23 +3194,25 @@ function draw(): void {
     // The hand panel's tabs (G67): the hand, and the Skills and Units of the hero shown, or of the hero picked.
     const tabWho = tabHero !== null && s.players[tabHero] ? s.players[tabHero] : shown;
     if (!tabWho) handTab = 'hand';
-    tabFor = handTab === 'hand' ? null : tabWho?.id ?? null;
+    tabFor = handTab === 'hand' || handShut ? null : tabWho?.id ?? null;
     const away = !!tabWho && tabWho.id !== shown?.id;
     // New Skills and Units (G82): the player's own tab that was open, and is no longer, has been seen.
-    const nowLooking = handTab !== 'hand' && tabWho && !away && shown ? { pid: tabWho.id, kind: handTab } : null;
+    const nowLooking = handTab !== 'hand' && !handShut && tabWho && !away && shown ? { pid: tabWho.id, kind: handTab } : null;
     if (looking && (looking.pid !== nowLooking?.pid || looking.kind !== nowLooking?.kind) && s.players[looking.pid]) sawTab(s.players[looking.pid], looking.kind);
     looking = nowLooking;
     fresh = shown ? { pid: shown.id, ...freshFor(shown) } : null;
+    /** The tab whose contents are in sight: none while the panel is folded. */
+    const tabOn = handShut ? null : handTab;
     const badge = (kind: 'skills' | 'units'): string => {
       if (!shown || away) return '';
-      const n = handTab === kind ? 0 : kind === 'skills' ? fresh!.skills.size : fresh!.units.size;
+      const n = tabOn === kind ? 0 : kind === 'skills' ? fresh!.skills.size : fresh!.units.size;
       const at = `${shown.id}-${kind}`;
       const grew = n > (badgeWas.get(at) ?? 0);
       badgeWas.set(at, n);
       if (n) return `<span class="newbadge${grew ? ' glow' : ''}" style="--hero:${heroColor(shown.hero, shown.id)}" title="${kind === 'skills' ? 'A new Skill' : 'A new Unit'} since you last looked: click to see">New</span>`;
       // A quieter dot when something in the tab can be used now.
-      const usable = handTab !== kind && legal.some((a) => a.type === (kind === 'skills' ? 'useSkill' : 'useUnit'));
-      const lit = kind === 'skills' && handTab !== kind && ready.length > 0;
+      const usable = tabOn !== kind && legal.some((a) => a.type === (kind === 'skills' ? 'useSkill' : 'useUnit'));
+      const lit = kind === 'skills' && tabOn !== kind && ready.length > 0;
       return lit ? `<span class="usedot ready" title="${esc(ready.map((r) => r.name).join(', '))} can help right now" aria-label="a Skill can help now"></span>`
         : usable ? `<span class="usedot" title="Something here can be used now" aria-label="can be used now"></span>` : '';
     };
@@ -3181,10 +3222,13 @@ function draw(): void {
     const tabCount = (kind: typeof handTab, n?: number): string => (kind === 'units' && cmd
       ? ` <span class="tabcmd" data-kw="command" data-tabcmd aria-label="${cmd.used} of ${cmd.tokens} command token${cmd.tokens === 1 ? '' : 's'} used"><span class="cmdmarks">${cmd.marks}</span><b>${cmd.used}/${cmd.tokens}</b></span>`
       : n === undefined ? '' : ` <b>${n}</b>`);
-    const tabBtn = (kind: typeof handTab, label: string, n?: number) => `<button role="tab" class="htab${handTab === kind ? ' on' : ''}" aria-selected="${handTab === kind}" data-handtab="${kind}"${away && kind !== 'hand' ? ` data-hero="${tabWho!.id}"` : ''}>${label}${tabCount(kind, n)}${kind === 'hand' ? '' : badge(kind)}</button>`;
-    const cmdNote = handTab === 'units' && cmd
+    // Folded, the Hand tab carries the same quiet dot as the others when there is a card to play.
+    const handDot = handShut && legal.some((a) => a.type === 'playCard') ? '<span class="usedot" title="You have cards to play" aria-label="you have cards to play"></span>' : '';
+    const foldBtn = tutorial || !shown ? '' : `<button class="handfold" data-handfold aria-expanded="${!handShut}" title="${handShut ? 'Open the hand panel' : 'Fold the hand panel away, for a larger map'}"><span aria-hidden="true">${handShut ? '▸' : '▾'}</span> ${handShut ? 'Open' : 'Fold'}</button>`;
+    const tabBtn = (kind: typeof handTab, label: string, n?: number) => `<button role="tab" class="htab${tabOn === kind ? ' on' : ''}" aria-selected="${tabOn === kind}" data-handtab="${kind}"${away && kind !== 'hand' ? ` data-hero="${tabWho!.id}"` : ''}>${label}${tabCount(kind, n)}${kind === 'hand' ? handDot : badge(kind)}</button>`;
+    const cmdNote = tabOn === 'units' && cmd
       ? `<span class="cmdnote dim" data-kw="command" data-cmdnote>${cmd.used} of ${cmd.tokens} command token${cmd.tokens === 1 ? '' : 's'} used${cmd.used > cmd.tokens ? `, ${cmd.used - cmd.tokens} over` : cmd.free ? `, ${cmd.free} free for a new Unit` : ': a new Unit takes the place of one of these'}</span>` : '';
-    const tabs = tabWho ? `<div class="handtabs" role="tablist">${away
+    const tabs = tabWho ? `<div class="handtabs" role="tablist">${foldBtn}${away
       ? `<span class="tabwho" style="--hero:${heroColor(tabWho.hero, tabWho.id)}">${heroPortrait(tabWho.hero, heroColor(tabWho.hero, tabWho.id), 20)}<b>${esc(tabWho.name)}'s ${handTab === 'skills' ? 'Skills' : 'Units'}</b><small class="dim">to look at</small></span>${tabBtn('skills', 'Skills', tabWho.skills.length)}${tabBtn('units', 'Units', tabWho.units.length)}${cmdNote}${shown ? '<button class="htab home" data-tabhome>◂ My hand</button>' : ''}`
       : `${shown ? tabBtn('hand', 'Hand', shown.hand.length) : ''}${tabBtn('skills', 'Skills', tabWho.skills.length)}${tabBtn('units', 'Units', tabWho.units.length)}${cmdNote}`}</div>` : '';
     const body = handTab !== 'hand' && tabWho
@@ -3259,7 +3303,7 @@ function draw(): void {
   app().innerHTML = `<div class="layout${replay ? ' replaying' : ''}">
     <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${extraOf(`time-${s.time}`) ? `<span class="chip ${s.time} painted" data-kw="${s.time}">${pictureSvg(extraOf(`time-${s.time}`)!, 20)}${s.time === 'day' ? 'Day' : 'Night'}</span>` : chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}${chip('map', `${s.tileStack.length} tiles left`, 'explore', '', watch('tiles', s.tileStack.length))}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn"><span class="turnpic" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, heroColor(p.hero, p.id), 26)}</span> ${prompt}</span><button class="scorebtn" data-guide-open title="How to win: the score so far, what every point comes from, and what wins games">${scoreMark()}Score</button><button class="encbtn" data-enc-open="" title="Encyclopedia: every monster, site, Unit, card and Skill, to search and read (E)">${bookMark()} Encyclopedia</button>${visualsMenu()}${textMenu()}${animButton()}<button id="reload" title="Reload the page, for instance to get a newer version. The game carries on from where it is.">⟳ Reload</button>${online || tutorial ? '' : saveButton()}${online ? '' : `<button id="menu" title="${tutorial ? 'Leave the tutorial for the first screen.' : 'Back to the first screen. This game is kept, and can be continued from there.'}">Menu</button>`}</div>
     <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}${roundBand(s)}${dareAsk(s, legal)}${s.combat ? combatScreen(s, human && !replay ? rowsLegal : [], fightTop, step && coachAt === 'fight' ? coach('fight') : '') : ''}${replay || s.phase !== 'turns' ? '' : inPlay(p)}<div class="mapctl"><button data-turn="-1" title="Turn the map left by one side (double-click: back to the usual view)" aria-label="Turn the map left">⟲</button><button data-turn="1" title="Turn the map right by one side (double-click: back to the usual view)" aria-label="Turn the map right">⟳</button>${mapTurn ? `<button data-turn="0" class="turnback" title="Turn the map back to the usual view">${mapTurn <= 3 ? mapTurn * 60 : (mapTurn - 6) * 60}° ✕</button>` : ''}<button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, legal)}${step && coachAt === 'map' ? coach('map') : ''}${atSite && recruiting ? recruitView(s, p, legal) : ''}${atSite && buying ? buyView(s, p, legal) : ''}${learnHere && learningOpen ? learningView(s, p, legal) : ''}${!replay && pileHero !== null && s.players[pileHero] && pileHero !== shown?.id ? pileView(s.players[pileHero], false) : shown && !replay ? pileView(shown) : (pileOpen = null, '')}${preparing && prepActs.length ? prepView(p, prepActs, legal) : ''}</div>
-    <div class="tray${s.time === 'night' ? ' night' : ''}">${tray}</div>${grips()}
+    <div class="tray${s.time === 'night' ? ' night' : ''}${handShut ? ' shut' : ''}">${tray}</div>${grips()}
     <div class="side">
       <div class="sidescroll">
       ${fold('log', replay ? 'This turn so far' : 'Log', `<div class="log">${steps.map((t) => namesIn(s, esc(t))).join('<br>')}</div>`, { box: true, sum: steps.length ? esc(steps[0]) : '' })}
@@ -3395,7 +3439,7 @@ function draw(): void {
     e.stopPropagation();
     const id = `hero-${el.dataset.pfold}`;
     if (folded.has(id)) folded.delete(id); else folded.add(id);
-    try { localStorage.setItem('mw-folded', JSON.stringify([...folded])); } catch { /* not remembered */ }
+    keepFolds();
     render();
   }));
   app().querySelectorAll<HTMLElement>('.foldhead').forEach((el) => (el.onclick = () => {
@@ -3403,7 +3447,7 @@ function draw(): void {
     const id = panel.dataset.fold!;
     if (folded.has(id)) folded.delete(id); else folded.add(id);
     panel.classList.toggle('closed', folded.has(id) && !tutorial);
-    try { localStorage.setItem('mw-folded', JSON.stringify([...folded])); } catch { /* not remembered */ }
+    keepFolds();
   }));
   // A click on half a card: play it if that settles everything, or carry on with what is left to decide.
   app().querySelectorAll<HTMLElement>('.hand [data-zone], .paypop [data-zone]').forEach((el) => (el.onclick = (e) => {
@@ -3499,7 +3543,15 @@ function draw(): void {
   }));
   app().querySelectorAll<HTMLElement>('[data-pile-close]').forEach((el) => (el.onclick = () => { pile = null; pileHero = null; render(replay ? null : 350); }));
   // The hand panel's tabs, and the hero buttons that open another hero's Skills or Units there (G67).
+  app().querySelectorAll<HTMLElement>('[data-handfold]').forEach((el) => (el.onclick = () => {
+    foldHand(!handShut);
+    hideTips();
+    render(350);
+    // From the keyboard, the same button stays in hand.
+    app().querySelector<HTMLElement>('[data-handfold]')?.focus({ preventScroll: true });
+  }));
   app().querySelectorAll<HTMLElement>('[data-handtab]').forEach((el) => (el.onclick = () => {
+    if (handShut) foldHand(false);
     handTab = el.dataset.handtab as typeof handTab;
     if (handTab === 'hand') tabHero = null;
     else if (el.dataset.hero !== undefined) tabHero = Number(el.dataset.hero);
@@ -3512,6 +3564,7 @@ function draw(): void {
     const kind = el.dataset.herotab as 'skills' | 'units';
     const mine = document.querySelector<HTMLElement>('.hand[data-handof]')?.dataset.handof;
     // A second click on the button that opened it goes back to the hand.
+    if (handShut) foldHand(false);
     if (handTab === kind && tabFor === who) { handTab = 'hand'; tabHero = null; } else { handTab = kind; tabHero = mine !== undefined && Number(mine) === who ? null : who; }
     tabOpen = null;
     render(replay ? null : 350);
@@ -3538,6 +3591,7 @@ function draw(): void {
     const r = ready.find((x) => x.id === el.dataset.readyskill);
     if (!r) return;
     if (r.acts.length === 1) return act(r.acts[0]);
+    if (handShut) foldHand(false);
     handTab = 'skills';
     tabHero = null;
     tabOpen = `skill-${r.id}`;
@@ -4758,7 +4812,7 @@ function onlineBox(): string {
   const attention = [s.healthy(), s.status(), s.note ?? '', s.info.seats.map((seat) => `${seat.kind}:${seat.who ?? ''}`).join(',')].join('|');
   if (onlineSeen !== null && onlineSeen !== attention && folded.has('online')) {
     folded.delete('online');
-    try { localStorage.setItem('mw-folded', JSON.stringify([...folded])); } catch { /* not remembered */ }
+    keepFolds();
   }
   onlineSeen = attention;
   return fold('online', 'Online game', body, { box: true, cls: 'onlinegame', sum: onlineSummary() });
