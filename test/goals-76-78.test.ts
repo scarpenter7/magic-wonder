@@ -38,21 +38,22 @@ describe('G76 to G78: the first screen', () => {
     expect(css).toMatch(/\.setup\.title \{ max-height: calc\(\(100vh - 36px\) \/ var\(--ts, 1\)\); overflow-y: auto;/);
   });
 
-  it('G78: the hero pictures open nothing on pointing; the ⓘ opens who the hero is, and follows a change of hero', async () => {
+  it('G78: the hero pictures open nothing on pointing; the ⓘ opens who the row\'s hero is, whoever that is now', async () => {
     await import('../src/ui/main');
     const row = document.querySelector<HTMLElement>('#rows .row')!;
     row.querySelector('.fig')!.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 10, clientY: 10 }));
     expect(document.getElementById('tip')).toBeNull();
     expect(row.querySelector('.fig')!.hasAttribute('data-tip')).toBe(false);
     row.querySelector<HTMLElement>('[data-heroinfo]')!.click();
-    const about = () => document.querySelector('#rows .heroabout');
-    expect(about()!.textContent).toContain('Arythea');
+    const about = () => document.querySelector('#heroview h2');
+    expect(about()!.textContent).toBe('Arythea');
+    document.querySelector<HTMLElement>('[data-hv-close]')!.click();
+    expect(about()).toBeNull();
     const sel = row.querySelector<HTMLSelectElement>('select.hero')!;
     sel.value = 'Krang';
     sel.dispatchEvent(new Event('change', { bubbles: true }));
-    expect(about()!.textContent).toContain('Krang');
     document.querySelector<HTMLElement>('#rows [data-heroinfo]')!.click();
-    expect(about()).toBeNull();
+    expect(about()!.textContent).toBe('Krang');
   });
 });
 
