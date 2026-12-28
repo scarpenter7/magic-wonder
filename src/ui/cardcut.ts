@@ -154,7 +154,8 @@ export function wireCutCards(root: ParentNode): void {
   // Texts left over the page by cards that a redraw has replaced go.
   document.querySelectorAll<HTMLElement>('body > .fullface').forEach((el) => { if (!el.dataset.owner || !document.querySelector(`[data-cutid="${el.dataset.owner}"]`)) el.remove(); });
   root.querySelectorAll<HTMLElement>('.face.textcut:not(.mini)').forEach((face) => {
-    if (face.dataset.cutwired) return;
+    // (A card lying on its side in a replay has its help alone: the whole text would open where it does not lie.)
+    if (face.dataset.cutwired || face.closest('.sidelay')) return;
     face.dataset.cutwired = '1';
     const inside = !!face.closest('.tiplayer, #tip, .enc-detail');
     // A card in a tip (or shown large in the encyclopedia) cannot be pointed at: it shows its whole text at once. The

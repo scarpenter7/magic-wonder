@@ -1429,3 +1429,20 @@ body.rewardopen:has(.fightpop) .coach.out { width: min(780px, calc(100% - 20px))
 .layout:has(> .tray.shut) > .grip-h { display: none; }
 .glowhint .tablink { all: unset; cursor: pointer; font-weight: 700; color: var(--accent, #e9c25a); text-decoration: underline; text-underline-offset: 2px; }
 .glowhint .tablink:hover, .glowhint .tablink:focus-visible { filter: brightness(1.2); }
+
+/* Cards played sideways in a replay (Sam, 2026-12-28): the card lies on its side, turned once inside a holder as wide
+   as a card is high; what it gave stands on it, and what made it worth more in the room left under it. */
+.replaypool { margin-top: 7px; }
+.sideplay { --cw: 140px; flex: none; width: var(--fh-card); height: var(--fh-card); display: flex; flex-direction: column; gap: 5px; }
+body[data-css="classic"] .sideplay { --cw: 138px; }
+.sidelay { position: relative; flex: none; width: var(--fh-card); height: var(--cw); }
+.sideturn { position: absolute; width: var(--cw); height: var(--fh-card); left: calc((var(--fh-card) - var(--cw)) / 2); top: calc((var(--cw) - var(--fh-card)) / 2); transform: rotate(90deg); }
+.tray .hand .sideturn .card, .tray .hand .sideturn .card:hover { transform: none; }
+.sideplay.latest .sidelay { box-shadow: 0 0 0 3px var(--accent), 0 6px 14px #000c; border-radius: 9px; }
+.sidegain { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: inline-flex; align-items: center; gap: 6px; padding: 4px 13px 4px 8px; border-radius: 999px; white-space: nowrap; color: #fff3cf; background: #17110bf2; border: 2px solid var(--accent); box-shadow: 0 3px 10px #000c; font: 700 21px var(--serif, Georgia, serif); cursor: help; }
+.sidegain svg { display: block; flex: none; }
+.sidewhy { display: flex; flex-direction: column; gap: 2px; font-size: 13px; line-height: 1.15; }
+.sidewhy > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sidewhy b { display: inline-block; min-width: 24px; box-sizing: border-box; text-align: center; }
+.sideboost { cursor: help; }
+.sidewhy b.plus { padding: 0 4px; border-radius: 6px; color: #1d3a12; background: #a9e58f; box-shadow: 0 0 0 1px #2c5a1c88; }
