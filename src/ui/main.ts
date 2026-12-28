@@ -14,6 +14,7 @@ import { SCORE_PARTS, guideSource } from './guide';
 import { ELEMENT, REWARD_NAME, actionText, cap, effectText, esc, logParts, logText, logWords, opText, payText } from './text';
 import { hideTips, installTips, refreshTip, reputationTrack, resetTips, setHeroHelp, tip } from './tooltip';
 import './encyclopedia';
+import { openHero } from './heroview';
 import { applySizes, fitVictory, grips, onResize } from './resize';
 import { actionIcon, buttonIcon, setIconState } from './acticons';
 import { cityGuards, cityTrade } from './cityinfo';
@@ -339,7 +340,8 @@ function turnBack(k: KeptTurn): TurnRecord | null {
     if (!k.start) return null;
     let s = upgrade(k.start);
     const start = s;
-    const steps = k.steps.map((x) => { s = applyAction(s, x.action, true).state; return { action: x.action, state: s, text: String(x.text), cardId: x.cardId }; });
+    // (The words are made anew: those kept by an older page may give a space by its coordinates.)
+    const steps = k.steps.map((x) => { const text = describeFor(x.action, s); s = applyAction(s, x.action, true).state; return { action: x.action, state: s, text, cardId: x.cardId }; });
     return { pid: k.pid, round: k.round, start, steps, ended: !!k.ended };
   } catch { return null; }
 }
@@ -429,6 +431,25 @@ function keptGame(): Kept | null {
   try { return readKept(JSON.parse(localStorage.getItem(SAVE) ?? 'null')); } catch { return null; }
 }
 
+/**
+ * Lines of a log kept by an older page said only what a card did, "Basic: Heal 1". Where the turn is still kept for
+ * Replay, the card is known, and the line names it as one written today does. The newest turn comes first, each from
+ * its last line back, so that lines that read the same go to the right turn.
+ */
+function nameOldCards(turns: { kept: KeptTurn; rec: TurnRecord }[]): void {
+  for (const { kept, rec } of [...turns].sort((a, b) => Number(!!b.kept.open) - Number(!!a.kept.open))) {
+    const who = rec.start.players[rec.pid].name;
+    let to = log.length;
+    for (let i = rec.steps.length - 1; i >= 0 && to > 0; i--) {
+      if (!rec.steps[i].cardId) continue;
+      const at = log.lastIndexOf(`${who}: ${kept.steps[i].text}`, to - 1);
+      if (at < 0) continue;
+      log[at] = `${who}: ${sayFor(rec.steps[i].action, i ? rec.steps[i - 1].state : rec.start)}`;
+      to = at;
+    }
+  }
+}
+
 /** Put a kept game back on screen. */
 function continueGame(kept: Kept): void {
   if (online) leaveOnline(false, false);
@@ -438,12 +459,15 @@ function continueGame(kept: Kept): void {
   if (kept.ai && Number.isFinite(kept.ai.playouts) && Number.isFinite(kept.ai.maxMs)) aiOptions = { playouts: kept.ai.playouts, maxMs: kept.ai.maxMs };
   // The turns that can be replayed, and the one under way, come back with the game.
   turnsLost = new Set(Array.isArray(kept.turnsLost) ? kept.turnsLost.filter(Number.isInteger) : []);
+  const back: { kept: KeptTurn; rec: TurnRecord }[] = [];
   for (const k of Array.isArray(kept.turns) ? kept.turns : []) {
     const r = turnBack(k);
     if (!r) { if (!k.open && Number.isInteger(k.pid)) turnsLost.add(k.pid); continue; }
     if (k.open) recording = r;
     else lastTurn[r.pid] = r;
+    back.push({ kept: k, rec: r });
   }
+  nameOldCards(back);
   // What each player had already seen in their tabs (G82); a hero not in it sees all at first sight.
   seen = new Map();
   for (const [id, x] of Object.entries(kept.seen && typeof kept.seen === 'object' ? kept.seen : {})) {
@@ -2164,9 +2188,20 @@ function namesIn(s: GameState, html: string): string {
   return html.replace(re, (_, pre: string, name: string) => `${pre}<span class="hname" style="--hero:${names.find((x) => x.name === name)!.color}">${name}</span>`);
 }
 
-/** A line of the log: heroes in their colours, and each space it names as a link that shows it on the map. */
-const logLine = (s: GameState, said: string): string => logParts(said, s).map((x) => (x.at
-  ? `<span class="placelink" role="button" tabindex="0" data-place="${x.at}" title="Show it on the map">${esc(x.text)}</span>` : namesIn(s, esc(x.text)))).join('');
+/**
+ * The log: heroes in their colours, each space it names as a link that shows it on the map, and each card and Unit with
+ * the card itself on pointing at its name, as in the offers (Sam, 2026-12-28).
+ */
+function logLines(s: GameState, lines: string[]): string {
+  const shown = new Map<string, string>();
+  const faceTip = (key: string, face: () => string): string => { if (!shown.has(key)) shown.set(key, tip(face())); return shown.get(key)!; };
+  return lines.map((said) => logParts(said, s).map(({ text, at, card, unit }) => {
+    if (at) return `<span class="placelink" role="button" tabindex="0" data-place="${at}" title="Show it on the map">${esc(text)}</span>`;
+    if (card) return `<span class="cardname" ${faceTip(card, () => cardFace(card, { cls: 'big', terms: true }))}>${esc(text)}</span>`;
+    if (unit) return `<span class="cardname" ${faceTip(`unit ${unit}`, () => unitFace(unit, { cls: 'big', terms: true }) + unitNotes(unit))}>${esc(text)}</span>`;
+    return namesIn(s, esc(text));
+  }).join('')).join('<br>');
+}
 
 const ORDINAL = ['1st', '2nd', '3rd', '4th', '5th', '6th'];
 
@@ -2674,7 +2709,7 @@ function combatAside(s: GameState): string {
 function describeFor(a: Action, s: GameState): string {
   try { return actionText(a, s); } catch { return a.type; }
 }
-/** The same for the log and the turns kept for Replay, which mark the space a hero moves to (`logText`). */
+/** The same for the log, which names the card played and marks spaces and Units (`logText`). */
 function sayFor(a: Action, s: GameState): string {
   try { return logText(a, s); } catch { return a.type; }
 }
@@ -2717,7 +2752,7 @@ function retrace(g: Game, undone: { index: number; replaced: number }): void {
   if (!recording || recording.steps.length < undone.replaced) { if (recording?.steps.length) recording.steps.pop(); return; }
   const again = g.moves.slice(undone.index).map((e) => {
     const pid = currentPlayerId(e.before)!;
-    return { action: e.action, state: e.after, text: sayFor(e.action, e.before), cardId: 'handIndex' in e.action ? e.before.players[pid].hand[e.action.handIndex] : undefined };
+    return { action: e.action, state: e.after, text: describeFor(e.action, e.before), cardId: 'handIndex' in e.action ? e.before.players[pid].hand[e.action.handIndex] : undefined };
   });
   recording.steps.splice(recording.steps.length - undone.replaced, undone.replaced, ...again);
 }
@@ -3290,8 +3325,8 @@ function draw(): void {
       ${shown ? `<div class="hand" data-handof="${shown.id}">${hand || '<span class="dim">No cards in hand.</span>'}</div>` : ''}${payPop}`;
     tray = `<div class="res">${counters}${source}${shown ? pileBar(shown) : ''}</div>${tabs}${body}`;
   }
-  const said = caption && (replay || !human) ? `<div class="caption">${heroPortrait(s.players[caption.pid].hero, heroColor(s.players[caption.pid].hero, caption.pid), 24)}<b>${esc(s.players[caption.pid].name)}</b> ${esc(logWords(caption.text, s))}</div>` : '';
-  const steps = replay ? replay.rec.steps.slice(0, replay.k).flatMap((x, i, all) => { const over = fightEnded(i ? all[i - 1].state : replay!.rec.start, x.state); return [x.text, ...(over ? fightLines(over) : [])]; }).reverse() : log.slice(-40).reverse();
+  const said = caption && (replay || !human) ? `<div class="caption">${heroPortrait(s.players[caption.pid].hero, heroColor(s.players[caption.pid].hero, caption.pid), 24)}<b>${esc(s.players[caption.pid].name)}</b> ${esc(caption.text)}</div>` : '';
+  const steps = replay ? replay.rec.steps.slice(0, replay.k).flatMap((x, i, all) => { const over = fightEnded(i ? all[i - 1].state : replay!.rec.start, x.state); return [sayFor(x.action, i ? all[i - 1].state : replay!.rec.start), ...(over ? fightLines(over) : [])]; }).reverse() : log.slice(-40).reverse();
 
   // The turn panel. During a fight it stands in the combat screen, over the map (G101).
   // The Skills that can help now: in the turn panel, or above the first enemy on the combat screen.
@@ -3359,7 +3394,7 @@ function draw(): void {
     <div class="tray${s.time === 'night' ? ' night' : ''}${handShut ? ' shut' : ''}">${tray}</div>${grips()}
     <div class="side">
       <div class="sidescroll">
-      ${fold('log', replay ? 'This turn so far' : 'Log', `<div class="log">${steps.map((t) => logLine(s, t)).join('<br>')}</div>`, { box: true, sum: steps.length ? esc(logWords(steps[0], s)) : '' })}
+      ${fold('log', replay ? 'This turn so far' : 'Log', `<div class="log">${logLines(s, steps)}</div>`, { box: true, sum: steps.length ? esc(logWords(steps[0], s)) : '' })}
       ${online && !replay ? onlineBox() : ''}
       ${fold('heroes', 'Heroes', heroOrder(s).map((o) => playerBox(s, s.players[o.id], o.id === pid, o.id === shown?.id, o)).join(''), { box: true, sum: heroOrder(s).map((o) => (o.id === pid ? `<b class="sumnow" style="--hero:${heroColor(s.players[o.id].hero, o.id)}">▶ ${esc(s.players[o.id].name)} ${s.players[o.id].fame}</b>` : `${esc(s.players[o.id].name)} ${s.players[o.id].fame}`)).join(' · ') })}
       <div class="box offers">${offers}</div>
@@ -3793,11 +3828,11 @@ function perform(a: Action, heard = false): number {
   if (online && !heard && (control(pid) === 'remote' || !online.mayAct())) return 0;
   // A fight's summary is read before anything else is done.
   if (!heard && fightDue()) { noHold(); render(); return 0; }
-  const text = sayFor(a, before);
+  const text = describeFor(a, before);
   const cardId = 'handIndex' in a ? before.players[pid].hand[a.handIndex] : undefined;
   const fromHand = handOf === pid;
   const snap = capture();
-  log.push(`${before.players[pid].name}: ${text}`);
+  log.push(`${before.players[pid].name}: ${sayFor(a, before)}`);
   game.act(a);
   picks = null;
   ticks = null;
@@ -4233,10 +4268,10 @@ function onlineWanted(): boolean {
 
 // A hero's portrait anywhere explains itself (G96).
 setHeroHelp((hero) => (HEROES.includes(hero) ? heroBlurb(hero) : null));
-function heroBlurb(hero: string, pic = true): string {
+function heroBlurb(hero: string): string {
   const own = deckFor(hero).filter((c) => !BASIC_DECK.includes(c));
   const whole = wholeOf(hero, 'hero');
-  return `${whole && pic ? wholeSvg(whole, 'heroscene') : ''}<b class="ttitle">${esc(hero)}</b>${line(`Starts with the usual sixteen cards, except for ${own.length === 1 ? 'one' : 'two'} of their own:`)}${own.map((c) => line(`<b>${esc(CARDS[c].name)}</b>`)).join('')}`;
+  return `${whole ? wholeSvg(whole, 'heroscene') : ''}<b class="ttitle">${esc(hero)}</b>${line(`Starts with the usual sixteen cards, except for ${own.length === 1 ? 'one' : 'two'} of their own:`)}${own.map((c) => line(`<b>${esc(CARDS[c].name)}</b>`)).join('')}`;
 }
 
 /** Where the painted pictures come from; shown wherever they are. */
@@ -4314,18 +4349,21 @@ function renderSetup(): void {
   // Choosing a different hero swaps the figure standing beside the row.
   const figure = (el: HTMLElement, hero: string) => {
     el.querySelector('.fig')!.outerHTML = `<span class="fig">${setupFigure(hero, Number(el.dataset.row))}</span>`;
-    // The hero shown with the row's about box follows the choice.
+    // What a random hero is, opened under the row, goes when the row takes a hero.
     const about = el.nextElementSibling;
-    if (about?.classList.contains('heroabout')) about.innerHTML = setupBlurb(hero);
+    if (about?.classList.contains('heroabout') && hero !== RANDOM_HERO) { about.remove(); el.querySelector('[data-heroinfo]')!.setAttribute('aria-expanded', 'false'); }
   };
-  // Who a hero is opens on a click of the ⓘ beside the row's hero, never on pointing (G78).
+  // Who a hero is opens on a click of the ⓘ beside the row's hero, never on pointing (G78): the same view as a click on
+  // their portrait opens (heroview.ts). For a random hero it says under the row how one is drawn.
   rows.addEventListener('click', (e) => {
     const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-heroinfo]');
     if (!btn) return;
     const el = btn.closest<HTMLElement>('.row')!;
+    const hero = el.querySelector<HTMLSelectElement>('select.hero')!.value;
+    if (hero !== RANDOM_HERO) { btn.focus(); openHero(hero); return; }
     const open = el.nextElementSibling?.classList.contains('heroabout') ? el.nextElementSibling : null;
     if (open) { open.remove(); btn.setAttribute('aria-expanded', 'false'); return; }
-    el.insertAdjacentHTML('afterend', `<div class="heroabout">${setupBlurb(el.querySelector<HTMLSelectElement>('select.hero')!.value)}</div>`);
+    el.insertAdjacentHTML('afterend', `<div class="heroabout">${RANDOM_BLURB}</div>`);
     btn.setAttribute('aria-expanded', 'true');
   });
   rows.addEventListener('change', (e) => {
@@ -4335,19 +4373,6 @@ function renderSetup(): void {
   });
   rows.addEventListener('input', markStrip);
   count.addEventListener('change', markStrip);
-  // A click on a hero in the strip makes it the first player's hero; a rival who had it takes the one given up.
-  document.querySelectorAll<HTMLElement>('[data-pick]').forEach((el) => (el.onclick = () => {
-    const hero = el.dataset.pick!;
-    const all = [...rows.querySelectorAll<HTMLElement>('[data-row]')];
-    const mine = all[0].querySelector<HTMLSelectElement>('select.hero')!;
-    const old = mine.value;
-    if (old === hero) return;
-    const other = all.find((r) => r.querySelector<HTMLSelectElement>('select.hero')!.value === hero);
-    if (other) { other.querySelector<HTMLSelectElement>('select.hero')!.value = old; figure(other, old); }
-    mine.value = hero;
-    figure(all[0], hero);
-    markStrip();
-  }));
   markStrip();
   document.getElementById('start')!.onclick = () => {
     const rows = [...document.querySelectorAll<HTMLElement>('[data-row]')];
@@ -4378,12 +4403,13 @@ function renderSetup(): void {
 
 /**
  * The heroes in tall panels across the first screen of a painted set, each its whole picture with its name in
- * Cinzel, as in the illustration catalogue. Empty in a set without whole hero pictures.
+ * Cinzel, as in the illustration catalogue. A click on one shows who they are (heroview.ts); a hero is chosen in each
+ * player's row, never here (Sam, 2026-12-28). Empty in a set without whole hero pictures.
  */
 function heroStrip(): string {
   if (HEROES.some((h) => !wholeOf(h, 'hero'))) return '';
-  return `<div class="herostrip" role="group" aria-label="Choose your hero">${HEROES.map((h) =>
-    `<button type="button" class="hcell" data-pick="${h}" style="--hc:${heroColor(h, 0)}" title="Play as ${h}">${coverSvg(wholeOf(h, 'hero')!)}<span class="hwho"></span><span class="hname">${h}</span></button>`).join('')}</div>`;
+  return `<div class="herostrip" role="group" aria-label="The heroes">${HEROES.map((h) =>
+    `<button type="button" class="hcell" data-hero-open="${h}" aria-haspopup="dialog" style="--hc:${heroColor(h, 0)}" title="${h}: starting cards and Skills">${coverSvg(wholeOf(h, 'hero')!)}<span class="hwho"></span><span class="hname">${h}</span></button>`).join('')}</div>`;
 }
 /** Marks each hero in the strip with the player who has chosen it. */
 /** The setup's choice for a hero drawn at random when the game starts (Sam, 2026-12-06). */
@@ -4404,17 +4430,15 @@ export function drawHeroes(choices: string[], rand: () => number = Math.random):
 const setupFigure = (hero: string, seat: number): string => (hero === RANDOM_HERO
   ? '<span class="figrandom" title="A hero drawn at random when the game starts" aria-label="Random hero">?</span>'
   : heroStanding(hero, heroColor(hero, seat), 58));
-/** What a setup row's ⓘ says: who the hero is, or how a random one is drawn. */
-const setupBlurb = (hero: string): string => (hero === RANDOM_HERO
-  ? '<b class="ttitle">Random hero</b><div class="tline">Drawn when the game starts, from the heroes nobody has chosen. Two random picks never get the same hero.</div>'
-  : heroBlurb(hero, false));
+/** What a setup row's ⓘ says of a random hero. */
+const RANDOM_BLURB = '<b class="ttitle">Random hero</b><div class="tline">Drawn when the game starts, from the heroes nobody has chosen. Two random picks never get the same hero.</div>';
 function markStrip(): void {
   const who = new Map<string, string>();
   document.querySelectorAll<HTMLElement>('#rows [data-row]').forEach((el) => {
     who.set(el.querySelector<HTMLSelectElement>('select.hero')!.value, el.querySelector('input')!.value || 'Hero');
   });
-  document.querySelectorAll<HTMLElement>('.herostrip [data-pick]').forEach((el) => {
-    const name = who.get(el.dataset.pick!);
+  document.querySelectorAll<HTMLElement>('.herostrip [data-hero-open]').forEach((el) => {
+    const name = who.get(el.dataset.heroOpen!);
     el.classList.toggle('chosen', !!name);
     el.querySelector('.hwho')!.textContent = name ?? '';
   });
@@ -4501,7 +4525,7 @@ function rebuildTurns(session: Session, g: Game): void {
       const before = again.state;
       const pid = currentPlayerId(before);
       again.act(entry);
-      if (pid !== null && pid !== undefined) remember(before, entry, again.state, pid, sayFor(entry, before), 'handIndex' in entry ? before.players[pid].hand[entry.handIndex] : undefined);
+      if (pid !== null && pid !== undefined) remember(before, entry, again.state, pid, describeFor(entry, before), 'handIndex' in entry ? before.players[pid].hand[entry.handIndex] : undefined);
     }
     // Only what led to the game as it stands is kept.
     if (canon(again.state) !== canon(g.state)) { recording = null; lastTurn = {}; }
@@ -4530,8 +4554,8 @@ const hooks: Hooks = {
     // While a replay is being watched the game goes on behind it, to be found as it stands when the replay ends.
     const before = game!.state;
     const pid = currentPlayerId(before)!;
-    const text = sayFor(entry, before);
-    log.push(`${before.players[pid].name}: ${text}`);
+    const text = describeFor(entry, before);
+    log.push(`${before.players[pid].name}: ${sayFor(entry, before)}`);
     game!.act(entry);
     const searched = searchWords(entry, before, game!.state);
     if (searched) log.push(`${before.players[pid].name}: Mana Search rolled ${searched}`);

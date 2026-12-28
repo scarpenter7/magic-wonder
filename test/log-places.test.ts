@@ -32,7 +32,7 @@ async function show(state: GameState, log: string[] = [], more: object = {}): Pr
   localStorage.setItem('mw-save', JSON.stringify({ v: 1, state, log, ai: { playouts: 120, maxMs: 800 }, ...more }));
   await import('../src/ui/main');
 }
-const beside = (s: GameState): string => { const a = legalActions(s).find((x) => x.type === 'move') as Extract<Action, { type: 'move' }>; return `${a.q},${a.r}`; };
+const beside = (was: GameState): string => { const s = structuredClone(was); s.players[0].movePoints = 20; const a = legalActions(s).find((x) => x.type === 'move') as Extract<Action, { type: 'move' }>; return `${a.q},${a.r}`; };
 const farthest = (s: GameState): string => Object.keys(s.hexes).sort((a, b) => { const d = (k: string) => { const [q, r] = k.split(',').map(Number); return Math.abs(q) + Math.abs(r) + Math.abs(q + r); }; return d(b) - d(a); })[0];
 
 describe('a space in words', () => {
@@ -57,7 +57,8 @@ describe('a space in words', () => {
   it('stands in the log as a place, in plain words elsewhere, and in lines kept from before', () => {
     const s = position();
     const k = beside(s);
-    const a = legalActions(s).find((x) => x.type === 'move')!;
+    const [q, r] = k.split(',').map(Number);
+    const a: Action = { type: 'move', q, r };
     const name = placeWords(s.hexes[k]);
     expect(actionText(a, s)).toBe(`Move to ${name}`);
     expect(actionText({ ...a, fly: true } as Action, s)).toBe(`Fly to ${name}`);
@@ -66,7 +67,7 @@ describe('a space in words', () => {
     expect(logParts(`Sam: Move to ${k}`, s)).toEqual([{ text: 'Sam: Move to ' }, { text: name, at: k }]);
     // A space that is not on this map leads nowhere.
     expect(logParts('Sam: Fly to 40,-40', s)).toEqual([{ text: 'Sam: Fly to ' }, { text: 'another space' }]);
-    expect(logParts('Sam: Preparation: take March', s)).toEqual([{ text: 'Sam: Preparation: take March' }]);
+    expect(logParts('Sam: End turn', s)).toEqual([{ text: 'Sam: End turn' }]);
   });
 });
 

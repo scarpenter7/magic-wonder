@@ -13,6 +13,10 @@ export const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
 
 // ---------------------------------------------------------------- describing things in words
 
+/** While the log's own words are made (`logText`), a Unit's name carries which Unit it is. */
+let marking = false;
+const unitName = (id: string | undefined, none = 'a Unit'): string => { const name = id && UNIT[id]?.name; return !name ? none : marking ? `{unit ${id}|${name}}` : name; };
+
 export const ELEMENT = { physical: '', fire: 'Fire ', ice: 'Ice ', coldFire: 'Cold Fire ' } as const;
 
 /**
@@ -119,8 +123,8 @@ export function opText(o: Op, s: GameState, p: Player): string {
     case 'rollWound': return 'roll for a Wound';
     case 'rollCrystals': return `roll ${o.n} dice for crystals`;
     case 'woundDraw': return 'discard a Wound, draw a card';
-    case 'readyUnit': return `ready ${UNIT[p.units[o.unit].id].name}`;
-    case 'healUnit': return `heal ${UNIT[p.units[o.unit].id].name}`;
+    case 'readyUnit': return `ready ${unitName(p.units[o.unit].id)}`;
+    case 'healUnit': return `heal ${unitName(p.units[o.unit].id)}`;
     case 'terrain': return terrainText(o);
     case 'featureBlock': return '+1 per enemy feature';
     case 'blockFlag': return [o.ignoreSwift && 'ignores Swift', o.armor && (s.rules >= 7 ? `the enemy you block gets Armor ${o.armor}${UNLESS(o.resisted)}, even if the Block is too low` : `blocked enemy Armor ${o.armor}${UNLESS(o.resisted)}`), o.destroy && `destroys the blocked enemy${UNLESS(o.resisted)}`, o.fireAttack && `then Fire Attack ${o.fireAttack}`].filter(Boolean).join(', ');
@@ -135,7 +139,7 @@ export function opText(o: Op, s: GameState, p: Player): string {
       return `hold the ${color} die until the Round ends: ${o.burst ? `3 ${color} mana tokens now` : `1 ${color} mana token at the start of each of your later turns`}${o.curse ? `; the others take a Wound, once a turn, for using ${color} mana` : ''}`;
     }
     case 'mindRead': return `${o.color} crystal; each other hero discards a ${o.color} Spell or Action card from hand, or shows a hand with none${o.steal ? '; you may keep one Action card discarded' : ''}`;
-    case 'spendUnit': return `spend ${s.players[o.player].name}'s ${UNIT[s.players[o.player].units[o.unit]?.id]?.name ?? 'Unit'}`;
+    case 'spendUnit': return `spend ${s.players[o.player].name}'s ${unitName(s.players[o.player].units[o.unit]?.id, 'Unit')}`;
     case 'enemy': {
       const name = s.combat ? ENEMY[s.combat.enemies[o.target].enemyId].name : 'enemy';
       if (o.strike) return `Ranged Cold Fire Attack 1 on ${name}`;
@@ -159,7 +163,7 @@ export function opText(o: Op, s: GameState, p: Player): string {
     case 'flip': return `${SKILL[o.skill]?.name ?? 'the Skill'} is turned face down`;
     case 'unflip': return `turn ${SKILL[o.skill]?.name ?? 'the Skill'} face up again${o.action ? ' (this is the turn\'s action)' : ''}`;
     case 'ignoreReputation': return 'your Reputation is ignored this turn';
-    case 'using': return o.kind === 'spell' ? `cast ${o.strong ? SPELLS.find((x) => x.id === o.id)?.nightName ?? CARDS[o.id].name : CARDS[o.id].name} from the offer` : `${UNIT[o.id].name} from the offer`;
+    case 'using': return o.kind === 'spell' ? `cast ${o.strong ? SPELLS.find((x) => x.id === o.id)?.nightName ?? CARDS[o.id].name : CARDS[o.id].name} from the offer` : `${unitName(o.id)} from the offer`;
     case 'playWound': return 'a Wound, played sideways';
     case 'polarize': return `${manaText(o.payment, s)} becomes ${o.to} mana`;
     case 'healingRitual': return `throw away ${o.n === 1 ? 'a Wound' : `${o.n} Wounds`}${o.to !== null ? `; ${o.n === 1 ? 'it goes' : 'one of them goes'} to ${s.players[o.to].name}` : ''}`;
@@ -186,12 +190,12 @@ export function opText(o: Op, s: GameState, p: Player): string {
     case 'recruitFree': {
       const gone = o.disband !== undefined ? p.units[o.disband] : null;
       const state = gone ? [gone.wounds ? 'Wounded' : '', gone.spent ? 'spent' : '', gone.banner ? 'with its Banner' : ''].filter(Boolean).join(', ') : '';
-      return `recruit ${UNIT[s.offers.units[o.index]]?.name ?? 'a Unit'} for free${o.bonds ? ' under Bonds of Loyalty' : ''}${gone ? `, disbanding ${UNIT[gone.id].name}${state ? ` (${state})` : ''}` : ''}`;
+      return `recruit ${unitName(s.offers.units[o.index], 'a Unit')} for free${o.bonds ? ' under Bonds of Loyalty' : ''}${gone ? `, disbanding ${unitName(gone.id)}${state ? ` (${state})` : ''}` : ''}`;
     }
     case 'undiscard': return `put ${CARDS[o.card].name} ${o.where === 'top' ? 'on top of' : 'under'} the deck`;
     case 'undiscardRandom': return `${o.n} random cards from the discard pile go ${o.where === 'top' ? 'on top of' : 'under'} the deck`;
     case 'handBonus': return `draw ${o.n} more at end of turn`;
-    case 'banner': return `${UNIT[p.units[o.unit].id].name} carries it`;
+    case 'banner': return `${unitName(p.units[o.unit].id)} carries it`;
     case 'bannerFlip': return 'by its Banner of Courage';
     case 'gloryAll': return 'give every Unit Armor +1 and +1 to Attacks and Blocks this turn; Fame +1 for each that attacks or blocks';
     case 'shedWounds': return 'throw away every Wound received this turn, at its end';
@@ -470,26 +474,54 @@ export function placeWords(h: Hex | undefined): string {
 }
 
 /**
- * What an action is called in the log: as `actionText`, with the space a hero moves to marked as a place, "{q,r|its
- * name}", which the log shows as a link to it. The name is kept with it, as the space was then.
+ * What an action is called in the log: as `actionText`, but a card played is always named, with how it was played (Sam,
+ * 2026-12-28: "the logs should show every single card played"): "Tranquility (basic): Heal 1", "March (sideways): Move 1".
+ * The space a hero moves to is marked as a place, "{q,r|its name}", which the log shows as a link to it: the name is
+ * kept with it, as the space was then. Units are marked too, "{unit id|name}", since some enemies have the same names.
  */
 export function logText(a: Action, s: GameState): string {
-  const text = actionText(a, s);
-  return a.type === 'move' ? text.replace(/ to .*$/, ` to {${a.q},${a.r}|${placeWords(s.hexes[`${a.q},${a.r}`])}}`) : text;
+  marking = true;
+  let text: string;
+  try { text = actionText(a, s); } finally { marking = false; }
+  if (a.type === 'move') return text.replace(/ to .*$/, ` to {${a.q},${a.r}|${placeWords(s.hexes[`${a.q},${a.r}`])}}`);
+  if (a.type !== 'playCard') return text;
+  const id = s.players[currentPlayerId(s)!].hand[a.handIndex];
+  // By night's name when a Spell is cast by its strong effect, as on the card.
+  const name = (a.mode === 'strong' && SPELLS.find((x) => x.id === id)?.nightName) || CARDS[id].name;
+  const how = MODE[a.mode];
+  return `${name} (${how.toLowerCase()})${text.slice(how.length)}`;
 }
-/** A piece of a log line: plain words, or the name of a space (`at`: which one). */
-export interface LogPart { text: string; at?: string }
+
+/** Every name a card goes by, a Spell's two included, and the Units whose names no enemy shares: which card it is. */
+const CARD_NAMED = new Map<string, { card: string } | { unit: string }>([
+  ...Object.values(UNIT).filter((u) => !Object.values(ENEMY).some((e) => e.name === u.name)).map((u) => [u.name, { unit: u.id }] as const),
+  ...Object.entries(CARDS).filter(([id]) => id !== WOUND).map(([id, c]) => [c.name, { card: id }] as const),
+  ...SPELLS.map((x) => [x.nightName, { card: x.id }] as const),
+]);
+const plainRe = (t: string): string => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** Skills and the like whose names hold a card's name ("Forward March"): they are passed over whole. */
+const NOT_CARDS = [...Object.values(SKILL), ...TACTICS.day, ...TACTICS.night, ...Object.values(ENEMY)].map((x) => x.name).filter((n) => !CARD_NAMED.has(n) && [...CARD_NAMED.keys()].some((c) => n.includes(c)));
+const ANY_CARD = [...CARD_NAMED.keys(), ...NOT_CARDS].sort((a, b) => b.length - a.length).map(plainRe).join('|');
+/** What the log makes something of: a marked place or Unit, the coordinates that lines kept from before end in, a card's name. */
+const LOG_NAMES = new RegExp(`\\{(-?\\d+,-?\\d+)\\|([^{}]*)\\}|\\{unit ([\\w-]+)\\|([^{}]*)\\}|(?<=\\b(?:Move|Fly) to )(-?\\d+,-?\\d+)$|(?<![\\w-])(${ANY_CARD})(?![\\w-])`, 'g');
+
+/** A piece of a log line: plain words, the name of a space (`at`: which one), or that of a card or a Unit. */
+export interface LogPart { text: string; at?: string; card?: string; unit?: string }
 /** A log line in its pieces. A line kept from before places had names, "Move to 3,-4", is given one from the map. */
 export function logParts(said: string, s: GameState): LogPart[] {
   const out: LogPart[] = [];
   let from = 0;
-  for (const m of said.matchAll(/\{(-?\d+,-?\d+)\|([^{}]*)\}|(?<=\b(?:Move|Fly) to )(-?\d+,-?\d+)$/g)) {
+  for (const m of said.matchAll(LOG_NAMES)) {
+    const [all, marked, place, unit, unitCalled, coords, called] = m;
+    // (A hero may be named as a card is.)
+    if (called && (!CARD_NAMED.has(called) || s.players.some((p) => p.name === called))) continue;
     if (m.index > from) out.push({ text: said.slice(from, m.index) });
-    const at = m[1] ?? m[3];
-    const text = m[2] ?? placeWords(s.hexes[at]);
+    from = m.index + all.length;
+    const at = marked ?? coords;
     // (A space that is not on the map shown has a name, and nowhere to lead.)
-    out.push(s.hexes[at] ? { text, at } : { text });
-    from = m.index + m[0].length;
+    if (at) out.push({ text: place ?? placeWords(s.hexes[at]), ...(s.hexes[at] ? { at } : {}) });
+    else if (unit) out.push(UNIT[unit] ? { text: unitCalled, unit } : { text: unitCalled });
+    else out.push({ text: called, ...CARD_NAMED.get(called)! });
   }
   if (from < said.length) out.push({ text: said.slice(from) });
   return out;
@@ -521,7 +553,7 @@ export function actionText(a: Action, s: GameState): string {
     case 'challenge': return `Challenge ${a.targets.map((k) => ENEMY[s.hexes[k].enemy!].name).join(' and ')}`;
     case 'attack': return `Defeat ${a.targets.map(enemyName).join(' and ')}`; // offered only when the Attack gathered is enough (Sam, 2026-12-06)
     case 'block': return `Block ${enemyName(a.target)}`;
-    case 'assignDamage': return a.to < 0 ? `Hero takes the damage (${c!.damage!.remaining})` : `${UNIT[p.units[a.to].id].name} take the damage`;
+    case 'assignDamage': return a.to < 0 ? `Hero takes the damage (${c!.damage!.remaining})` : `${unitName(p.units[a.to].id)} take the damage`;
     case 'nextAttack': return `${enemyName(a.target)} deals its damage first`;
     case 'endPhase': return c!.phase === 'attack' ? 'End combat' : `End ${c!.phase} phase`;
     case 'enterSite': {
@@ -538,12 +570,12 @@ export function actionText(a: Action, s: GameState): string {
     case 'buyHealing': return 'Buy 1 Healing';
     case 'plunder': return 'Plunder the village (draw 2, Reputation -1)';
     case 'chooseCrystal': return `Take a ${a.color} crystal`;
-    case 'useUnit': return `${UNIT[p.units[a.unit].id].name}: ${opsText(a.ops, s, p)}${unitAbilitiesOf(s, p.units[a.unit].id)[a.ability]?.woundsSelf ? ' (this Unit is wounded)' : ''}`;
+    case 'useUnit': return `${unitName(p.units[a.unit].id)}: ${opsText(a.ops, s, p)}${unitAbilitiesOf(s, p.units[a.unit].id)[a.ability]?.woundsSelf ? ' (this Unit is wounded)' : ''}`;
     case 'useSkill': return `${SKILL[a.skill].name}: ${opsText(a.ops, s, p)}`;
-    case 'healUnit': return `Heal ${UNIT[p.units[a.unit].id].name}`;
+    case 'healUnit': return `Heal ${unitName(p.units[a.unit].id)}`;
     case 'healWound': return 'Heal a Wound in your hand';
     case 'harvest': return `Savage Harvesting: discard ${CARDS[p.hand[a.handIndex]].name} for a ${CARDS[p.hand[a.handIndex]].color} crystal`;
-    case 'recruit': return `Recruit ${UNIT[s.offers.units[a.index]].name} (${a.bonds ? Math.max(0, UNIT[s.offers.units[a.index]].cost - 5) : UNIT[s.offers.units[a.index]].cost})${a.bonds ? ' under Bonds of Loyalty' : ''}${a.disband !== undefined ? `, disbanding ${UNIT[p.units[a.disband].id].name}` : ''}`;
+    case 'recruit': return `Recruit ${unitName(s.offers.units[a.index])} (${a.bonds ? Math.max(0, UNIT[s.offers.units[a.index]].cost - 5) : UNIT[s.offers.units[a.index]].cost})${a.bonds ? ' under Bonds of Loyalty' : ''}${a.disband !== undefined ? `, disbanding ${unitName(p.units[a.disband].id)}` : ''}`;
     case 'buy': return a.item === 'artifact' ? 'Buy an Artifact (12)' : a.item === 'spell' ? `Buy ${CARDS[s.offers.spells[a.index!]].name} (7 + ${payText(a.payment!)}${a.tax ? ` + ${payText(a.tax)}` : ''})` : a.monastery ? `Learn ${CARDS[s.offers.monastery![a.index!]].name} at the monastery (6)` : a.index === -1 ? 'Buy the top card of the Advanced Action deck, unseen (6)' : a.learn ? `Learning: take ${CARDS[s.offers.advanced[a.index!]].name} (${p.learning?.cost ?? 6} Influence)` : `Buy ${CARDS[s.offers.advanced[a.index!]].name} (6)`;
     case 'claim': {
       const head = p.pending[0];
@@ -552,11 +584,11 @@ export function actionText(a: Action, s: GameState): string {
       if (head.kind === 'crystal') return `Take a ${BASIC_COLORS[a.index]} crystal`;
       if (head.kind === 'spell') return `Take ${CARDS[s.offers.spells[a.index]].name}`;
       if (head.kind === 'advancedAction') return `Take ${CARDS[s.offers.advanced[a.index]].name}`;
-      if (head.kind === 'unit') return `Take ${UNIT[s.offers.units[a.index]].name}${a.bonds ? ' under Bonds of Loyalty' : ''}${a.disband !== undefined ? `, disbanding ${UNIT[p.units[a.disband].id].name}` : ''}`;
+      if (head.kind === 'unit') return `Take ${unitName(s.offers.units[a.index])}${a.bonds ? ' under Bonds of Loyalty' : ''}${a.disband !== undefined ? `, disbanding ${unitName(p.units[a.disband].id)}` : ''}`;
       return `Level up: ${a.skill ? SKILL[a.skill].name : 'no Skill'}${a.index >= 0 ? ` + ${CARDS[s.offers.advanced[a.index]].name}` : ''}`;
     }
     case 'rewardFirst': return `Claim the ${REWARD_NAME[p.pending[a.at].kind]} first`;
-    case 'takeBanner': return `Take ${CARDS[p.units[a.unit].banner!].name} back from ${UNIT[p.units[a.unit].id].name}`;
+    case 'takeBanner': return `Take ${CARDS[p.units[a.unit].banner!].name} back from ${unitName(p.units[a.unit].id)}`;
     case 'keepBanners': return 'Leave the Banners where they are';
     case 'forfeit': return 'Pass: no cards left this Round';
     case 'rethink': return a.handIndices.length ? `Rethink: swap ${a.handIndices.map((i) => CARDS[p.hand[i]].name).join(', ')}` : 'Rethink: keep this hand';
