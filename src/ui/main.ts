@@ -978,8 +978,9 @@ function hexPanel(s: GameState, legal: Action[]): string {
     <small class="dim">Point at a line for details, or at a highlighted word for what it means.</small></div>`;
 }
 
-/** What reaching a level brings, in a few words. Even levels bring new cards and abilities; odd ones make the hero sturdier. */
+/** What reaching a level brings, in a few words. Even levels bring new cards and abilities; odd ones make the hero sturdier. Level 1 is what every hero starts with. */
 function levelGain(level: number): string {
+  if (level === 1) return `at the start: Armor ${levelStats(1).armor}, hand limit ${levelStats(1).handLimit}, a Command token (1 Unit)`;
   if (level % 2 === 0) return 'a Skill of your choice and an Advanced Action';
   const now = levelStats(level);
   const was = levelStats(level - 1);
@@ -989,11 +990,11 @@ function levelGain(level: number): string {
 /** The Fame the next level takes, or null at the top. */
 const nextLevelAt = (p: Player): number | null => LEVEL_FAME[p.level] ?? null;
 
-/** How far a hero is from the next level and what it will bring, with the whole ladder below. */
+/** How far a hero is from the next level and what it will bring, with the whole ladder below: the level the hero is on is lit. */
 function levelTip(p: Player): string {
   const next = nextLevelAt(p);
-  const ladder = LEVEL_FAME.map((fame, i) => ({ level: i + 1, fame })).slice(1)
-    .map((x) => `<div class="lv${x.level <= p.level ? ' done' : x.level === p.level + 1 ? ' next' : ''}"><b>${x.level}</b><span>${x.fame} Fame</span><span>${esc(levelGain(x.level))}</span></div>`).join('');
+  const ladder = LEVEL_FAME.map((fame, i) => ({ level: i + 1, fame }))
+    .map((x) => `<div class="lv${x.level < p.level ? ' done' : x.level === p.level ? ' on' : ''}"><b>${x.level}</b><span>${x.fame} Fame</span><span>${esc(levelGain(x.level))}</span></div>`).join('');
   return `<b class="ttitle">${esc(p.name)}: Level ${p.level}, ${p.fame} Fame</b>
     ${next === null ? line('The highest level.') : `${line(kw(`Level ${p.level + 1} comes at ${next} Fame: ${Math.max(0, next - p.fame)} more.`))}${line(kw(`It brings ${levelGain(p.level + 1)}.`))}`}
     ${line(kw('A new level is taken at the end of the turn in which your Fame reaches it.'), 'dim')}

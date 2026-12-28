@@ -32,6 +32,27 @@ describe('the cards in hand', () => {
     localStorage.clear();
   });
 
+  it('light up, in the table of Levels, the level the hero is on: in the middle, before a reached one is taken, and at the top', async () => {
+    const lit = async (level: number, fame: number) => {
+      document.body.innerHTML = '<div id="app"></div>';
+      vi.resetModules();
+      const pid = await open((s, p) => { Object.assign(s.players[p], { level, fame }); });
+      hover(document.querySelector(`.player [data-watch="p${pid}-level"]`));
+      const at = (cls: string) => [...document.querySelectorAll(`#tip .lv.${cls} b`)].map((b) => Number(b.textContent));
+      return { on: at('on'), done: at('done'), text: document.getElementById('tip')!.textContent! };
+    };
+    const middle = await lit(5, 30);
+    expect([middle.on, middle.done]).toEqual([[5], [1, 2, 3, 4]]);
+    expect(middle.text).toContain('Level 6 comes at 35 Fame: 5 more.');
+    // Enough Fame for Level 3, but the turn is not over: the hero is still on Level 2.
+    const reached = await lit(2, 9);
+    expect([reached.on, reached.done]).toEqual([[2], [1]]);
+    expect(reached.text).toContain('Level 3 comes at 8 Fame: 0 more.');
+    const top = await lit(10, 120);
+    expect([top.on, top.done]).toEqual([[10], [1, 2, 3, 4, 5, 6, 7, 8, 9]]);
+    expect(top.text).toContain('The highest level.');
+  });
+
   it('are played by the half that is clicked: the upper for the basic effect, the lower for the strong one', async () => {
     const pid = await open();
     // Pointing at a half lights it and nothing else (G61; Sam, 2026-12-28: it needs no name either).
@@ -187,7 +208,11 @@ describe('the cards in hand', () => {
     expect(tip).toContain('8 Fame');
     expect(tip).toContain('Armor 3, a Command token (2 Units)');
     expect(tip).toContain('99 Fame');
-    expect(document.querySelectorAll('#tip .lv.next').length).toBe(1);
+    // The level the hero is on is the one lit, from the first, which says what every hero starts with.
+    const rows = [...document.querySelectorAll('#tip .lv:not(.head)')];
+    expect(rows.length).toBe(10);
+    expect(rows.filter((r) => r.classList.contains('on')).map((r) => r.textContent)).toEqual(['10 Fameat the start: Armor 2, hand limit 5, a Command token (1 Unit)']);
+    expect(document.querySelectorAll('#tip .lv.done').length).toBe(0);
 
     // Folding a panel hides it and is remembered; the actions, map and hand have no such heading.
     const heroes = document.querySelector('[data-fold="heroes"]')!;
