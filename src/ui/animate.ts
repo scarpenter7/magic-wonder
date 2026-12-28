@@ -635,7 +635,7 @@ export function play(before: Snapshot, step: Step): number {
   // A monastery burnt goes up in flames.
   for (const [k, h] of Object.entries(next.hexes)) {
     if (!h.burned || prev.hexes[k]?.burned) continue;
-    const r = document.querySelector(`#map polygon.hex[data-hex="${k}"]`)?.getBoundingClientRect();
+    const r = (document.querySelector(`#map polygon.hex[data-hex="${k}"]`) ?? document.querySelector(`#map [data-key="hex-${k}"]`))?.getBoundingClientRect();
     if (r) lasts(flames(r, landed + 200));
   }
 
