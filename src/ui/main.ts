@@ -336,7 +336,7 @@ function resumeLesson(): boolean {
     const kept = JSON.parse(sessionStorage.getItem(LESSON) ?? 'null') as { step: number; title: string; steps: number; state: GameState; log: string[] } | null;
     sessionStorage.removeItem(LESSON);
     if (!kept || kept.steps !== TUTORIAL.length || TUTORIAL[kept.step]?.title !== kept.title || !kept.state?.players?.length) return false;
-    startTutorial(kept.step, kept.state, kept.log);
+    openLesson(kept.step, kept.state, Array.isArray(kept.log) ? kept.log : []);
     return true;
   } catch { tutorial = null; game = null; return false; }
 }
@@ -3947,7 +3947,8 @@ if (typeof window !== 'undefined') window.addEventListener('resize', () => { if 
 guideSource(() => ({ state: game?.state ?? null, portrait: (id, size) => (game ? heroPortrait(game.state.players[id].hero, heroColor(game.state.players[id].hero, id), size) : '') }));
 
 /** Begin the guided playthrough: one hero, a prepared position, and the coach at step one (or where a reload left it). */
-export function startTutorial(step = 0, state = tutorialGame(), said: string[] = []): void {
+export function startTutorial(): void { openLesson(0, tutorialGame(), []); }
+function openLesson(step: number, state: GameState, said: string[]): void {
   if (online) leaveOnline(false, false);
   show(new Game(state));
   tutorial = { i: step };
@@ -4147,7 +4148,7 @@ function renderSetup(): void {
   drawAccount();
   const name = document.getElementById('nick') as HTMLInputElement | null;
   if (name) name.oninput = () => { nick = name.value; try { localStorage.setItem('mw-nick', nick); } catch { /* not kept */ } };
-  document.getElementById('tutorial')!.onclick = () => startTutorial();
+  document.getElementById('tutorial')!.onclick = startTutorial;
   const count = document.getElementById('count') as HTMLSelectElement;
   const rows = document.getElementById('rows')!;
   // More heroes add rows at the bottom and fewer take them from the bottom; the rows that stay are left as they are
@@ -4870,7 +4871,8 @@ function rejoinOnline(): void {
   try { failed = localStorage.getItem(RESTORING) !== null; } catch { /* no storage */ }
   if (failed) { forget(SAVE); forget(RESTORING); }
   const saved = failed || rejoin ? null : keptGame();
-  if (!failed && !rejoin && resumeLesson()) {
+  // (An online game under way clears the lesson, so the two never both wait.)
+  if (!failed && resumeLesson()) {
     // The lesson is back on screen; a saved game waits on the first screen as before.
   } else if (saved) {
     try { localStorage.setItem(RESTORING, '1'); } catch { /* no storage */ }
