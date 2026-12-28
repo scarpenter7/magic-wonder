@@ -1769,7 +1769,7 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
   }
   out += lit.sort((a, b) => a[0] - b[0]).map(([, poly]) => poly).join('') + hexOver();
   // What is said about a space where another hero stands, drawn after the heroes.
-  let over = '';
+  let onHeroes = '';
   // From the back of the map to the front, so that trees and towers overlap the spaces behind them.
   for (const h of [...hexes].sort((a, b) => px(a.q, a.r)[1] - px(b.q, b.r)[1])) {
     const [x, y] = px(h.q, h.r);
@@ -1838,7 +1838,7 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
     }
     // Nobody can stop here: said on the space itself, in amber.
     if (passes(k)) marks += `<g class="mpass" transform="translate(0 ${crowd ? g.heroY + 9 : g.costY + 13 * textScale()}) scale(${textScale()})"><rect x="-24" y="-5.8" width="48" height="11.6" rx="5.8"/><text y="2.5">PASS ONLY</text></g>`;
-    if (crowd) over += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">${marks}</g>`;
+    if (crowd) onHeroes += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">${marks}</g>`;
     else out += marks;
     // Arriving here starts a fight: said on the space itself, in red, with crossed swords.
     if (dares.has(k)) out += `<g class="mdare" pointer-events="none" transform="translate(${theme().layout === 'flat' ? 17 : 15} -15) scale(${textScale()})"><circle r="9.5"/><g transform="translate(-7 -7)">${swords(14)}</g></g>`;
@@ -1877,7 +1877,7 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
     const move = ` data-hex="${k}"${interactive && moves.has(k) ? ` data-move="${k}"` : walk(k) ? ` data-walk="${k}"` : ''}`;
     out += `<g transform="translate(${(x + dx).toFixed(1)} ${(y + g.heroY).toFixed(1)})" data-key="hero-${p.id}" data-state="${(x + dx).toFixed(1)},${(y + g.heroY).toFixed(1)}" ${tip(heroTip(s, p))}${move}><g class="in">${p.id === (lead ?? pid) ? `<ellipse class="turnring" cy="${g.ring[0]}" rx="${g.ring[1]}" ry="${g.ring[2]}"/>` : ''}${heroPiece(p.hero, heroColor(p.hero, p.id))}</g></g>`;
   });
-  return out + over + '</svg>';
+  return out + onHeroes + '</svg>';
 }
 
 // ---------------------------------------------------------------- panels
