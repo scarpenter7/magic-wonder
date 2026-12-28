@@ -108,9 +108,14 @@ describe('the tutorial shows what the real game shows (Sam, 2026-12-28)', () => 
     click(document.querySelector('.hand .card[data-cardid="stamina"] .zone.strong'));
     expect(document.querySelector('.paypop')).not.toBeNull();
     expect(todo()).toBe('Click the lower half of Promise.');
-    // Undo takes back the walk, and the lesson goes back to it.
+    // Undo takes back the walk, out of the log too, and the lesson goes back to it.
+    const log = () => document.querySelector('.log')!.innerHTML.split('<br>');
+    const walked = log();
     click(document.getElementById('undo'));
     expect(title()).toBe('Walk');
+    expect(log().length).toBeLessThan(walked.length);
+    until('Mana');
+    expect(log()).toEqual(walked);
     // With the end of the turn, which cannot be taken back by itself, goes the step before it.
     until('Fresh cards');
     click(document.getElementById('undo'));
@@ -123,9 +128,14 @@ describe('the tutorial shows what the real game shows (Sam, 2026-12-28)', () => 
     expect(document.querySelector('.takechoice')).toBeNull();
     next();
     expect(title()).toBe('Strike back');
-    // One click defended and ended the phase; one Undo takes both back.
+    // One click defended and ended the phase; one Undo takes both back, and both their lines.
+    const defended = log();
     click(document.getElementById('undo'));
     expect(title()).toBe('Defend');
+    expect(log()).toEqual(defended.slice(2));
+    next();
+    expect(log()).toEqual(defended);
+    click(document.getElementById('undo'));
     expect(document.querySelector('.combatscreen .phase.on')!.textContent).toBe('Block');
     until('Who takes it?');
     next();

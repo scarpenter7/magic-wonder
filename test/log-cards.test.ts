@@ -110,8 +110,8 @@ describe('the log names every card played, and shows it on pointing', () => {
     const old = (x: Action, s: GameState) => actionText(x, s);
     const steps = [{ action: a, text: old(a, start), cardId: 'march' }, { action: b, text: old(b, mid), cardId: 'stamina' }];
     expect(steps.map((x) => x.text)).toEqual(['Basic: Move 2', 'Basic: Move 2']);
-    await show(now, ['Sam: Basic: Move 2', 'Sam: Basic: Move 2', 'Sam: Basic: Move 2'], { turns: [{ pid: 0, round: 1, start, steps, open: true }] });
-    expect(logged()).toEqual(['Sam: Stamina (basic): Move 2', 'Sam: March (basic): Move 2', 'Sam: Basic: Move 2']);
+    await show(now, ['Sam: Basic: Move 2', 'Sam: End turn', 'Sam: Basic: Move 2', 'Sam: Basic: Move 2'], { turns: [{ pid: 0, round: 1, start, steps, open: true }] });
+    expect(logged()).toEqual(['Sam: Stamina (basic): Move 2', 'Sam: March (basic): Move 2', 'Sam: End turn', 'Sam: Basic: Move 2']);
     click($('.hand .card .sidetab'));
     click($('.sidemenu button'));
     vi.advanceTimersByTime(2000);
