@@ -136,13 +136,16 @@ describe('the hand panel folds away (Sam, 2026-12-28)', () => {
     expect(shut()).toBe(false);
   });
 
-  it('is never folded in the tutorial, which has no button for it, whatever was kept', async () => {
+  it('is open as the tutorial begins, whatever was kept, and what is folded there is not kept', async () => {
     localStorage.setItem('mw-folded', '["hand"]');
     await import('../src/ui/main');
     click(document.getElementById('tutorial'));
     expect($('.coach')).not.toBeNull();
     expect(shut()).toBe(false);
-    expect(foldBtn()).toBeNull();
+    click(foldBtn());
+    expect(shut()).toBe(true);
+    click(foldBtn());
+    expect(shut()).toBe(false);
     expect(kept()).toContain('hand');
   });
 

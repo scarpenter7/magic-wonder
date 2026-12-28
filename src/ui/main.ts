@@ -172,14 +172,17 @@ let rewardHidden: string | null = null;
 let pickTargets: { scope: string; path: string[] }[] = [];
 /** The panels beside the map that the player has folded away, remembered from one visit to the next. */
 const folded = new Set<string>((() => { try { const kept = JSON.parse(localStorage.getItem('mw-folded') ?? '[]'); return Array.isArray(kept) ? kept.filter((x) => typeof x === 'string') : []; } catch { return []; } })());
-/** A panel that folds away at a click on its heading. Folded, the heading can carry a line of what is inside. The tutorial keeps everything open. */
+/** A panel that folds away at a click on its heading. Folded, the heading can carry a line of what is inside. */
 /** The mark on the score buttons: the painted laurel of Fame where the set has it, else a star. */
 const scoreMark = (): string => (extraOf('icon-fame') ? `${iconSvg('fame', 16)} ` : '★ ');
 
 function fold(id: string, title: string, body: string, o: { box?: boolean; cls?: string; sum?: string; term?: string } = {}): string {
-  return `<div class="${o.box ? 'box ' : ''}fold${folded.has(id) && !tutorial ? ' closed' : ''}${o.cls ? ` ${o.cls}` : ''}" data-fold="${id}"><h2 class="foldhead" title="Click to fold away or open"><span class="arrow"></span><span${o.term ? ` data-kw="${o.term}"` : ''}>${title}</span>${o.sum ? `<small class="sum">${o.sum}</small>` : ''}</h2><div class="foldbody">${body}</div></div>`;
+  return `<div class="${o.box ? 'box ' : ''}fold${folds().has(id) ? ' closed' : ''}${o.cls ? ` ${o.cls}` : ''}" data-fold="${id}"><h2 class="foldhead" title="Click to fold away or open"><span class="arrow"></span><span${o.term ? ` data-kw="${o.term}"` : ''}>${title}</span>${o.sum ? `<small class="sum">${o.sum}</small>` : ''}</h2><div class="foldbody">${body}</div></div>`;
 }
 
+/** What is folded away in the lesson: its own, all open as it begins, and not kept, so that a game of the player's own stays as they left it. */
+const lessonFolds = new Set<string>();
+const folds = (): Set<string> => (tutorial ? lessonFolds : folded);
 const keepFolds = (): void => { try { localStorage.setItem('mw-folded', JSON.stringify([...folded])); } catch { /* not remembered */ } };
 
 /**
@@ -197,16 +200,16 @@ function handNeed(s: GameState, legal: Action[]): string {
     ?? (s.endOfTurn?.owes && legal.some((a) => a.type === 'tidy') ? 'owes' : picks?.scope === 'rest' && legal.some((a) => a.type === 'rest') ? 'rest' : '');
   return from && `${from} ${s.round}.${s.turnIndex}`;
 }
-/** Whether the hand panel is folded as the screen is drawn. The tutorial keeps it open, as it does everything. */
+/** Whether the hand panel is folded as the screen is drawn. */
 let handShut = false;
 /** Fold the hand panel, or open it. */
 function foldHand(shut: boolean): void {
   if (shut) {
-    folded.add('hand');
+    folds().add('hand');
     handDown = true;
     // Another hero's Skills or Units were only being looked at: folding is done with them.
     if (tabHero !== null) { handTab = 'hand'; tabHero = null; }
-  } else folded.delete('hand');
+  } else folds().delete('hand');
   handMoved = Date.now();
   keepFolds();
 }
@@ -841,7 +844,7 @@ function hexPanel(s: GameState, legal: Action[]): string {
     rows.push(row(heroPortrait(p.hero, heroColor(p.hero, p.id), 40), esc(p.name), `Hero · Level ${p.level} · Fame ${p.fame}${p.id === pid ? ' · their turn' : ''}`, heroTip(s, p), '', `skills?hero=${p.hero}`));
   }
   const move = legal.find((a) => a.type === 'move' && `${a.q},${a.r}` === k);
-  const walkTo = !move && !tutorial && !replay && legal.some((a) => a.type === 'move') ? reachable(s).get(k) : undefined;
+  const walkTo = !move && !replay && legal.some((a) => a.type === 'move') ? reachable(s).get(k) : undefined;
   // Going there starts a fight: the panel says so above the button, and the button itself says it too.
   const there = move && !replay ? reachable(s).get(k) : walkTo;
   const fight = there?.fight ? fightWarning(s, k, there) : null;
@@ -1280,7 +1283,8 @@ function settleFight(): void {
   for (let guard = 0; guard < 4; guard++) {
     const s = game?.state;
     const c = s?.combat;
-    if (!s || !c || tutorial) return;
+    if (tutorial) return lessonRest();
+    if (!s || !c) return;
     const phase = c.phase;
     if (phase === 'block') settleBlock();
     else if (phase === 'ranged' || phase === 'attack') {
@@ -1717,8 +1721,8 @@ export function frontier(s: GameState): { open: [number, number][]; outlines: st
 export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead: number | null): string {
   const hexes = Object.values(s.hexes);
   const moves = new Map(legal.filter((a) => a.type === 'move').map((a: any) => [`${a.q},${a.r}`, a]));
-  // Beyond the next space: everywhere the Move in hand reaches. (The tutorial asks for one step at a time.)
-  const far = interactive && moves.size && !tutorial ? reachable(s) : new Map<string, Reach>();
+  // Beyond the next space: everywhere the Move in hand reaches.
+  const far = interactive && moves.size ? reachable(s) : new Map<string, Reach>();
   const walk = (k: string): Reach | undefined => (moves.has(k) ? undefined : far.get(k));
   // Spaces where arriving starts a fight: an assault, or a rampaging enemy provoked by passing it.
   const fights = interactive && moves.size ? reachable(s) : new Map<string, Reach>();
@@ -2352,8 +2356,8 @@ function playerBox(s: GameState, p: Player, current: boolean, own = false, place
     : ending.left.includes(p.id)
       ? `<span class="lasttag" ${tip(`<b class="ttitle">Last turn to come</b>${line(kw(`${p.name} has one last turn before the Round ends.`))}`)}>⌛ Last turn${current ? ' (now)' : ''}</span>`
       : `<span class="lasttag done">Last turn done</span>`;
-  // Each hero folds on its own to one line (G39), remembered per seat; the tutorial keeps them open.
-  const shut = folded.has(`hero-${p.id}`) && !tutorial;
+  // Each hero folds on its own to one line (G39), remembered per seat.
+  const shut = folds().has(`hero-${p.id}`);
   // G110 (reopened 2026-12-06): the box uses its whole width. The portrait stands at the left with the header line
   // beside it, Replay at that line's right end (its word gives way to the mark alone where the line is tight), and
   // the chips flow in lines under the header: beside the portrait at first, then under it, to the right edge.
@@ -3104,15 +3108,12 @@ function draw(): void {
   }
   if (mine) viewer = pid;
   if (!replay && human && !tutorial) yourTurn(s, p, humans > 1);
-  // In the tutorial a step that asks for an action offers only that action; a step that explains offers none.
   const step = tutorial && !replay ? TUTORIAL[tutorial.i] : null;
   // What is offered: the legal actions, with mana tokens paying before crystals (G129).
-  const all = human ? preferTokens(game.legal()) : [];
-  const legal = all.filter((a) => !step || (step.want ? step.want(a, s) : false));
-  // The enemies' rows show a learner every choice they have in any game (Sam, 2026-12-28), the lesson's own first so that
-  // it keeps its number; the others are out of use while the lesson asks for something else (wireCoach).
-  const rowsLegal = step ? [...legal, ...all.filter((a) => !legal.includes(a))] : legal;
-  lessonActs = legal.length;
+  // The tutorial offers all of them too (Sam, 2026-12-28: "highlight the option to select and not hide the choices that
+  // are available in the real game"): the coach lights its own (lessonAim), and only that one is played (perform).
+  const legal = human ? preferTokens(game.legal()) : [];
+  offered = legal;
   // Whose hand is on screen: the acting human, or the last human to look while an AI moves. Nobody's during a replay.
   // (G130: where only one hero is played at this screen, it is theirs from the start, before their first turn too.)
   const locals = s.players.filter((x) => control(x.id) === 'local');
@@ -3133,7 +3134,7 @@ function draw(): void {
     handDown = false;
     if (handCall && handShut) { handTab = 'hand'; tabHero = null; tabOpen = null; }
   }
-  handShut = folded.has('hand') && !tutorial && !replay && !!shown && (!handCall || handDown);
+  handShut = folds().has('hand') && !replay && !!shown && (!handCall || handDown);
   // Folded, the panel has no card, Skill or Unit half chosen.
   if (handShut) { selectedCard = null; sideMenu = null; payMenu = null; tabOpen = null; }
   handOf = shown?.id ?? null;
@@ -3256,7 +3257,7 @@ function draw(): void {
   // Half a card was clicked: only that half's choices are offered, not every way to play the card.
   const selected = human && selectedCard !== null && selectedCard < p.hand.length ? cardActs(selectedCard).filter((a) => !selectedPart || a.mode === selectedPart) : [];
   // In the block phase each attacking enemy is settled in its own row of the Combat box (G33); "End block phase" shows
-  // only when no enemy attacks, or in the tutorial once all are settled.
+  // only when no enemy attacks.
   const blockRows = human && !replay && s.combat?.phase === 'block' && attackers(s.combat).length > 0;
   const unsettled = blockRows ? attackers(s.combat!).filter((i) => !acceptedIn(s).has(i)).length : 0;
   // On the combat screen each enemy has its own choice (Sam, 2026-12-07/08): defeating one, defending against it,
@@ -3264,7 +3265,7 @@ function draw(): void {
   const onBars = human && !replay && !!s.combat;
   const unsettledNow = onBars ? unsettledIn(s) : [];
   // Where the hero can deal with the locals, their options are listed together, with why one cannot be taken (G72).
-  const atSite = human && !replay && !tutorial && !!siteOptions(s, p, legal);
+  const atSite = human && !replay && !!siteOptions(s, p, legal);
   if (!atSite) { siteOpen = null; recruiting = null; buying = null; }
   const siteKinds = (a: Action) => atSite && (a.type === 'recruit' || a.type === 'buyHealing' || (a.type === 'buy' && !a.learn) || a.type === 'plunder' || a.type === 'burnMonastery');
   // G118 (Sam, 2026-12-06): Unit abilities and Skills are used from the Units and Skills tabs, where each usable one
@@ -3403,7 +3404,7 @@ function draw(): void {
       : n === undefined ? '' : ` <b>${n}</b>`);
     // Folded, the Hand tab carries the same quiet dot as the others when there is a card to play.
     const handDot = handShut && legal.some((a) => a.type === 'playCard') ? '<span class="usedot" title="You have cards to play" aria-label="you have cards to play"></span>' : '';
-    const foldBtn = tutorial || !shown ? '' : `<button class="handfold" data-handfold aria-expanded="${!handShut}" title="${handShut ? 'Open the hand panel' : 'Fold the hand panel away, for a larger map'}"><span aria-hidden="true">${handShut ? '▸' : '▾'}</span> ${handShut ? 'Open' : 'Fold'}</button>`;
+    const foldBtn = !shown ? '' : `<button class="handfold" data-handfold aria-expanded="${!handShut}" title="${handShut ? 'Open the hand panel' : 'Fold the hand panel away, for a larger map'}"><span aria-hidden="true">${handShut ? '▸' : '▾'}</span> ${handShut ? 'Open' : 'Fold'}</button>`;
     const tabBtn = (kind: typeof handTab, label: string, n?: number) => `<button role="tab" class="htab${tabOn === kind ? ' on' : ''}" aria-selected="${tabOn === kind}" data-handtab="${kind}"${away && kind !== 'hand' ? ` data-hero="${tabWho!.id}"` : ''}>${label}${tabCount(kind, n)}${kind === 'hand' ? handDot : badge(kind)}</button>`;
     const cmdNote = tabOn === 'units' && cmd
       ? `<span class="cmdnote dim" data-kw="command" data-cmdnote>${cmd.used} of ${cmd.tokens} command token${cmd.tokens === 1 ? '' : 's'} used${cmd.used > cmd.tokens ? `, ${cmd.used - cmd.tokens} over` : cmd.free ? `, ${cmd.free} free for a new Unit` : ': a new Unit takes the place of one of these'}</span>` : '';
@@ -3461,7 +3462,7 @@ function draw(): void {
   }
   const fightTop = s.combat ? {
     left: `${fightPoints(s.combat)}${readyHtml}${combos.map((c) => setView(c.family, c.acts.map(leaf), ticks?.family === c.family ? ticks.chosen : [], s)).join('')}${plain.length ? `<div class="actions">${tree(plain, 'side')}</div>` : ''}${glowHint || tabHint ? `<div class="cshints">${glowHint}${tabHint}</div>` : ''}`,
-    right: human && !tutorial && !replay ? undoButton(game) : '',
+    right: human && !replay ? undoButton(game) : '',
   } : { left: '', right: '' };
   const turnbox = `<div class="box turnbox"><h2>${prompt}</h2>
         ${readyHtml}
@@ -3472,7 +3473,7 @@ function draw(): void {
         ${human && !replay ? passBox(s, p) : ''}${atSite ? siteBox(s, p, legal, tree) : ''}
         ${rests.length ? `<div class="actions rest">${restRow()}</div>` : ''}
         ${glowHint}${tabHint}
-        ${human && !tutorial ? `<div class="bar" style="margin-top:8px">${undoButton(game)}<small class="dim">Click a card's upper half for its basic effect, its lower half for its strong one, or its Sideways tab for 1 point. Click a glowing space to move; the dashed ones are further off and are walked to step by step. Click a bright dashed outline at the edge of the land to explore. Point at anything to see what it is. ${LOCK} marks what cannot be undone.</small></div>` : ''}
+        ${human && !replay ? `<div class="bar" style="margin-top:8px">${undoButton(game)}<small class="dim">Click a card's upper half for its basic effect, its lower half for its strong one, or its Sideways tab for 1 point. Click a glowing space to move; the dashed ones are further off and are walked to step by step. Click a bright dashed outline at the edge of the land to explore. Point at anything to see what it is. ${LOCK} marks what cannot be undone.</small></div>` : ''}
         ${replay ? '<small class="dim">The turn plays back step by step. The game itself has not changed.</small>' : ''}
       </div>`;
   // The lesson's words stand over a pop-up; in a fight, inside the combat screen, beside the enemies they are about (Sam,
@@ -3481,7 +3482,7 @@ function draw(): void {
   const scrolledTo = keptScroll();
   app().innerHTML = `<div class="layout${replay ? ' replaying' : ''}">
     <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${extraOf(`time-${s.time}`) ? `<span class="chip ${s.time} painted" data-kw="${s.time}">${pictureSvg(extraOf(`time-${s.time}`)!, 20)}${s.time === 'day' ? 'Day' : 'Night'}</span>` : chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}${chip('map', `${s.tileStack.length} tiles left`, 'explore', '', watch('tiles', s.tileStack.length))}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn"><span class="turnpic" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, heroColor(p.hero, p.id), 26)}</span> ${prompt}</span><button class="scorebtn" data-guide-open title="How to win: the score so far, what every point comes from, and what wins games">${scoreMark()}Score</button><button class="encbtn" data-enc-open="" title="Encyclopedia: every monster, site, Unit, card and Skill, to search and read (E)">${bookMark()} Encyclopedia</button>${visualsMenu()}${textMenu()}${animButton()}<button id="reload" title="Reload the page, for instance to get a newer version. The game carries on from where it is.">⟳ Reload</button>${online || tutorial ? '' : saveButton()}${online ? '' : `<button id="menu" title="${tutorial ? 'Leave the tutorial for the first screen.' : 'Back to the first screen. This game is kept, and can be continued from there.'}">Menu</button>`}</div>
-    <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}${roundBand(s)}${dareAsk(s, legal)}${s.combat ? combatScreen(s, human && !replay ? rowsLegal : [], fightTop, step && coachAt === 'fight' ? coach('fight') : '') : ''}${replay || s.phase !== 'turns' ? '' : inPlay(p)}<div class="mapctl"><button data-turn="-1" title="Turn the map left by one side (double-click: back to the usual view)" aria-label="Turn the map left">⟲</button><button data-turn="1" title="Turn the map right by one side (double-click: back to the usual view)" aria-label="Turn the map right">⟳</button>${mapTurn ? `<button data-turn="0" class="turnback" title="Turn the map back to the usual view">${mapTurn <= 3 ? mapTurn * 60 : (mapTurn - 6) * 60}° ✕</button>` : ''}<button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, legal)}${step && coachAt === 'map' ? coach('map') : ''}${atSite && recruiting ? recruitView(s, p, legal) : ''}${atSite && buying ? buyView(s, p, legal) : ''}${learnHere && learningOpen ? learningView(s, p, legal) : ''}${!replay && pileHero !== null && s.players[pileHero] && pileHero !== shown?.id ? pileView(s.players[pileHero], false) : shown && !replay ? pileView(shown) : (pileOpen = null, '')}${preparing && prepActs.length ? prepView(p, prepActs, legal) : ''}</div>
+    <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}${roundBand(s)}${dareAsk(s, legal)}${s.combat ? combatScreen(s, human && !replay ? legal : [], fightTop, step && coachAt === 'fight' ? coach('fight') : '') : ''}${replay || s.phase !== 'turns' ? '' : inPlay(p)}<div class="mapctl"><button data-turn="-1" title="Turn the map left by one side (double-click: back to the usual view)" aria-label="Turn the map left">⟲</button><button data-turn="1" title="Turn the map right by one side (double-click: back to the usual view)" aria-label="Turn the map right">⟳</button>${mapTurn ? `<button data-turn="0" class="turnback" title="Turn the map back to the usual view">${mapTurn <= 3 ? mapTurn * 60 : (mapTurn - 6) * 60}° ✕</button>` : ''}<button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, legal)}${step && coachAt === 'map' ? coach('map') : ''}${atSite && recruiting ? recruitView(s, p, legal) : ''}${atSite && buying ? buyView(s, p, legal) : ''}${learnHere && learningOpen ? learningView(s, p, legal) : ''}${!replay && pileHero !== null && s.players[pileHero] && pileHero !== shown?.id ? pileView(s.players[pileHero], false) : shown && !replay ? pileView(shown) : (pileOpen = null, '')}${preparing && prepActs.length ? prepView(p, prepActs, legal) : ''}</div>
     <div class="tray${s.time === 'night' ? ' night' : ''}${handShut ? ' shut' : ''}">${tray}</div>${grips()}
     <div class="side">
       <div class="sidescroll">
@@ -3541,6 +3542,7 @@ function draw(): void {
   // Passing an enemy over in this phase, or taking that back.
   app().querySelectorAll<HTMLElement>('[data-skip]').forEach((el) => (el.onclick = () => {
     if (!game) return;
+    if (tutorial) return strayed();
     const passed = skippedIn(game.state);
     const i = Number(el.dataset.skip);
     if (passed.has(i)) passed.delete(i); else passed.add(i);
@@ -3560,7 +3562,7 @@ function draw(): void {
       confirming = null;
       render();
       return;
-    } else if (tutorial) { lessonBlow(); return;
+    } else if (tutorial) { lessonBlow(null); return;
     } else {
       // Losing the hand to Paralyze or a knockout asks once more.
       const ko = knocksOut(game!.state, i, taken);
@@ -3575,7 +3577,7 @@ function draw(): void {
   // Who takes an accepted attack: a Unit (then perhaps more), or the hero for whatever is left.
   const takeTo = (kind: string | null): void => {
     if (!sharing || !game) return;
-    if (tutorial) { sharing = null; lessonBlow(); return; }
+    if (tutorial) { lessonBlow(kind); return; }
     const s = game.state;
     const taken = acceptedIn(s);
     const steps = kind ? [...sharing.steps, kind] : sharing.steps;
@@ -3617,15 +3619,15 @@ function draw(): void {
   app().querySelectorAll<HTMLElement>('[data-pfold]').forEach((el) => (el.onclick = (e) => {
     e.stopPropagation();
     const id = `hero-${el.dataset.pfold}`;
-    if (folded.has(id)) folded.delete(id); else folded.add(id);
+    if (folds().has(id)) folds().delete(id); else folds().add(id);
     keepFolds();
     render();
   }));
   app().querySelectorAll<HTMLElement>('.foldhead').forEach((el) => (el.onclick = () => {
     const panel = el.parentElement!;
     const id = panel.dataset.fold!;
-    if (folded.has(id)) folded.delete(id); else folded.add(id);
-    panel.classList.toggle('closed', folded.has(id) && !tutorial);
+    if (folds().has(id)) folds().delete(id); else folds().add(id);
+    panel.classList.toggle('closed', folds().has(id));
     keepFolds();
   }));
   // A click on half a card: play it if that settles everything, or carry on with what is left to decide.
@@ -3836,7 +3838,7 @@ function draw(): void {
   app().querySelectorAll<SVGElement>('[data-walk]').forEach((el) => (el.onclick = () => { if (!dragged) walkTo(el.dataset.walk!); }));
   // G133: a rampaging enemy beside the hero is challenged by clicking it; one confirm, as the choice cannot be a slip.
   app().querySelectorAll<SVGElement>('#map [data-challenge]').forEach((el) => (el.onclick = () => { if (dragged) return; daring = el.dataset.challenge!; hideTips(); render(null); }));
-  app().querySelectorAll<HTMLElement>('[data-dare-go]').forEach((el) => (el.onclick = () => { const a = legal.find((x) => x.type === 'challenge' && x.targets.length === 1 && x.targets[0] === daring); daring = null; if (a) act(a); else render(null); }));
+  app().querySelectorAll<HTMLElement>('[data-dare-go]').forEach((el) => (el.onclick = () => { const a = legal.find((x) => x.type === 'challenge' && x.targets.length === 1 && x.targets[0] === daring); if (a && tutorial && !lessonWants(a)) return strayed(); daring = null; if (a) act(a); else render(null); }));
   app().querySelectorAll<HTMLElement>('[data-dare-no]').forEach((el) => (el.onclick = () => { daring = null; render(null); }));
   // Pointing at a space where a fight would start picks out the enemies that would be provoked.
   app().querySelectorAll<SVGElement>('#map [data-fight]').forEach((el) => {
@@ -3869,7 +3871,18 @@ function draw(): void {
     const before = game!.state;
     const actor = currentPlayerId(before);
     const snap = capture();
+    // In the lesson a move is taken back with all that came after it, or its steps would be out of order.
+    const plan = game!.undoPlan();
+    const from = tutorial && plan.ok && plan.index < game!.moves.length - 1 ? game!.moves[plan.index].before : null;
+    if (from) {
+      game = new Game(from);
+      lessonBack();
+      noHold();
+      selectedCard = null;
+      return render();
+    }
     const taken = game!.undo();
+    if (tutorial) lessonBack();
     online?.local({ type: 'undo' });
     // The step that was taken back is no longer part of the turn; it is played backwards.
     retrace(game!, taken);
@@ -3890,6 +3903,7 @@ function draw(): void {
 function walkTo(k: string): void {
   if (!game || replay) return;
   const steps = [...(reachable(game.state).get(k)?.path ?? [])];
+  if (tutorial && steps.length > 1) return strayed();
   const stride = (): void => {
     const next = steps.shift();
     if (!next || !game || replay) return;
@@ -3919,6 +3933,12 @@ function perform(a: Action, heard = false): number {
   if (online && !heard && (control(pid) === 'remote' || !online.mayAct())) return 0;
   // A fight's summary is read before anything else is done.
   if (!heard && fightDue()) { noHold(); render(); return 0; }
+  // In the tutorial any other choice is a real one, to be seen and read; the lesson goes on with its own.
+  if (tutorial) {
+    if (!lessonWants(a)) { strayed(); return 0; }
+    lessonAt.set(before, tutorial.i);
+    sharing = null;
+  }
   const text = describeFor(a, before);
   const cardId = 'handIndex' in a ? before.players[pid].hand[a.handIndex] : undefined;
   const fromHand = handOf === pid;
@@ -3968,7 +3988,7 @@ function perform(a: Action, heard = false): number {
   remember(before, a, after, pid, text, cardId);
   if (tutorial) {
     // The step is done. Some steps then arrange the game for the next one.
-    // (A blow let through is two actions, the second following at once: lessonBlow.)
+    // (Where one click brings two actions, the second follows at once: lessonRest.)
     const more = TUTORIAL[tutorial.i].then;
     if (!more || more(a, before)) {
       arrangeLesson();
@@ -3985,13 +4005,59 @@ function perform(a: Action, heard = false): number {
   return ms;
 }
 
-/** The lesson's blow is let through, and lands on whoever the step says: one click, as in any game (settleBlock). */
-function lessonBlow(): void {
+/** Whether an action is the one the lesson asks for now, or the second that the same click brings. */
+function lessonWants(a: Action): boolean {
+  const { want, then } = TUTORIAL[tutorial!.i];
+  const s = game!.state;
+  return !!want?.(a, s) || (!!then?.(a, s) && lessonAt.get(game!.moves.at(-1)?.before as GameState) === tutorial!.i);
+}
+
+/** An attack is let through in the tutorial, onto the hero (null) or a Unit: where that is the lesson's choice, it lands. */
+function lessonBlow(onto: string | null): void {
   const step = TUTORIAL[tutorial!.i];
-  for (const want of [step.want, step.then]) {
-    const a = want && game!.legal().find((x) => want(x, game!.state));
-    if (a) perform(a);
+  const a = step.want && step.blow && (onto ? onto.startsWith(step.blow) : step.blow === 'hero') && game!.legal().find((x) => step.want!(x, game!.state));
+  // (Where who takes it was being asked, it still is.)
+  if (!a && !document.querySelector('.takechoice')) sharing = null;
+  if (!a) return strayed();
+  sharing = null;
+  perform(a);
+  lessonRest();
+}
+
+/** The second action that a step's one click brings, as in any game (settleFight): a blow lands, a phase ends. */
+function lessonRest(): void {
+  const { want, then } = TUTORIAL[tutorial!.i];
+  if (!then || !game || lessonAt.get(game.moves.at(-1)?.before as GameState) !== tutorial!.i) return;
+  const a = game.legal().find((x) => then(x, game!.state) && !want!(x, game!.state));
+  if (a) perform(a);
+}
+
+/** The step that each move of the lesson was made in, by the state it was made from: Undo goes back to it. */
+const lessonAt = new WeakMap<GameState, number>();
+/** After Undo in the tutorial: back to the step of the move taken back, with the whole of what its click did undone. */
+function lessonBack(): void {
+  const at = (): number | undefined => lessonAt.get(game!.moves.at(-1)?.before as GameState);
+  const i = lessonAt.get(game!.state);
+  if (i === undefined) return;
+  while (at() === i && game!.canUndo()) game!.undo();
+  tutorial!.i = i;
+  sharing = null;
+}
+
+/** A choice that is real but not the lesson's was clicked: nothing is played, and the coach points back at its own. */
+function strayed(): void {
+  const panel = document.querySelector('.coach:not(.todopin)');
+  const go = panel?.querySelector<HTMLElement>('.todo') ?? panel?.querySelector<HTMLElement>('[data-tut="next"]');
+  if (!panel || !go) return;
+  const asks = go.classList.contains('todo');
+  if (!panel.querySelector('.stray')) {
+    const say = document.createElement('small');
+    say.className = 'stray';
+    say.setAttribute('role', 'status');
+    say.textContent = asks ? 'You could do that in a game of your own. This lesson goes on with:' : 'You can do that in a game of your own. Read on here with Next.';
+    if (asks) go.querySelector('b')!.prepend(say); else go.parentElement!.before(say);
   }
+  for (const el of [go, ...document.querySelectorAll<HTMLElement>('.todopin .todo')]) { el.classList.remove('nudge'); void el.offsetWidth; el.classList.add('nudge'); }
 }
 
 /** What the lesson's step just done sets up for the next one. */
@@ -4041,11 +4107,54 @@ function detour(step: TutorialStep, s: GameState): { todo: string; at: string } 
   if (rewardHidden !== null && s.endOfTurn && step.want) return { todo: 'The choice is put away. Click the button at the bottom right to bring it back.', at: '[data-rewardshow]' };
   if (s.combat && combatHidden && combatHidden === fightId(s)) return { todo: 'The combat screen is put away. Click Combat: show, over the map, to go on.', at: '.combatshowbar' };
   if (!step.want) return null;
-  if (step.blow && sharing) return { todo: 'Here you would name the Unit. For this lesson, click Your hero.', at: '.takechoice [data-take-to=""]' };
+  if ((step.card || step.tab) && handShut) return { todo: 'Your hand is folded away. Click Open, below, to go on.', at: '[data-handfold]' };
+  if (step.blow && sharing) return step.blow === 'hero'
+    ? { todo: 'Click Your hero, in the box that opened.', at: '.takechoice [data-take-to=""]' }
+    : { todo: `Now name the Unit: click ${UNIT[step.blow].name}.`, at: `.takechoice [data-take-to^="${step.blow}"]` };
   if (step.card && handTab !== 'hand') return { todo: 'Your cards are out of sight. Click Hand, above them, to go on.', at: '.handtabs [data-handtab="hand"]' };
   if (step.tab && step.tab !== 'hand' && !step.button && handTab !== step.tab) return { todo: `Click ${cap(step.tab)}, above your hand, to go on.`, at: `.handtabs [data-handtab="${step.tab}"]` };
-  if (step.card && payMenu !== null) return { todo: `Now pay for it: click ${step.pay ?? 'one of the ways'} in the box that opened above the card.`, at: '.paypop button' };
   return null;
+}
+
+/**
+ * What to click now for the step's own action, and the words for it where they are not the step's: of all that the
+ * screen offers, whatever does the action, or opens the way to it. What has been opened on the way (how to pay, which
+ * effect, the Units for hire) comes before what opened it.
+ */
+function lessonAim(step: TutorialStep, s: GameState): { at: Element[]; todo?: string } {
+  const all = (at: string): HTMLElement[] => [...document.querySelectorAll<HTMLElement>(at)];
+  const away = detour(step, s);
+  if (away) return { at: all(away.at), todo: away.todo };
+  if (step.confirm) return { at: all(step.spot!) };
+  if (!step.want) return { at: all('[data-tut="next"]') };
+  if (step.blow) return { at: all(step.blow === 'hero' ? '.cerow [data-tohand]' : `.cerow [data-take-unit][data-kind^="${step.blow}"]`) };
+  const mine = (a: Action | undefined): boolean => !!a && step.want!(a, s);
+  const zone = (el: HTMLElement): boolean => !!zones[Number(el.dataset.zone)]?.acts.some(mine);
+  const does = (el: HTMLElement): boolean => mine(offered[Number(el.dataset.act)]);
+  const leads = (el: HTMLElement): boolean => {
+    const to = pickTargets[Number(el.dataset.pick)];
+    return !el.classList.contains('back') && !!to?.path.length && offered.some((a) => mine(a) && decisionPath(a, s).length > to.path.length && to.path.every((label, k) => decisionPath(a, s)[k] === label));
+  };
+  // A Level brings a free choice: all of it is lit.
+  const level = all('.lvlup');
+  if (level.length && offered.some((a) => a.type === 'claim' && mine(a))) return { at: level };
+  const named = (el: Element): string => el.textContent!.replace(/[▸\s]+/g, ' ').trim();
+  const pays = all('.paypop [data-zone]').filter(zone);
+  if (pays.length) return { at: pays, todo: `Now pay for it: click ${step.pay ?? 'one of the ways'} in the box that opened above the card.` };
+  for (const open of ['.choices', '.recruitview', '.dareask']) {
+    const found = all(`${open} [data-act]`).filter(does);
+    if (!found.length) found.push(...all(`${open} [data-pick]`).filter(leads));
+    if (!found.length && open === '.dareask' && offered.some((a) => mine(a) && a.type === 'challenge' && a.targets.length === 1 && a.targets[0] === daring)) found.push(...all('[data-dare-go]'));
+    if (found.length) return { at: found, todo: step.opened ?? `Now click ${named(found[0])}.` };
+  }
+  const halves = all('.hand .zone[data-zone]').filter(zone);
+  if (halves.length) return { at: halves };
+  const buttons = all('[data-act]').filter(does);
+  if (!buttons.length) buttons.push(...all('[data-pick]').filter(leads));
+  if (!buttons.length) buttons.push(...all('[data-siteopt="recruit"]').filter(() => offered.some((a) => a.type === 'recruit' && mine(a))));
+  if (!buttons.length) buttons.push(...all('[data-tabuse]').filter((el) => tabActs(el.dataset.tabuse!).some(mine)));
+  if (!buttons.length) buttons.push(...all('#map polygon.hex[data-move]').filter((el) => offered.some((a) => a.type === 'move' && mine(a) && `${a.q},${a.r}` === el.dataset.move)));
+  return { at: buttons };
 }
 
 /** Where the coach stands: in a corner of the map, inside the combat screen beside the enemies, or above a pop-up. */
@@ -4056,14 +4165,15 @@ function coach(place: CoachPlace): string {
   const step = TUTORIAL[i];
   const last = i === TUTORIAL.length - 1;
   const asks = !!step.want || !!step.confirm;
+  // (On the way to it, lessonAim says what comes first.)
   const todo = detour(step, game!.state)?.todo ?? step.todo;
   return `<div class="coach${place === 'map' ? '' : ` ${place === 'fight' ? 'infight' : 'out'}`}"${place === 'fight' ? ' data-key="coach-fight"' : ''}><span class="n">Tutorial · ${i + 1} of ${TUTORIAL.length}</span><h3>${esc(step.title)}</h3><p>${kw(step.text).replace('[[icon]]', `<span class="coachicon" aria-hidden="true">${iconSvg('fame', 17)}</span>`)}</p>
     ${todo ? `<div class="todo" role="status"><i aria-hidden="true">▶</i><b>${esc(todo)}</b></div>` : ''}
     <div class="bar">${asks ? '' : `<button class="primary" data-tut="next">${last ? 'Finish' : 'Next'}</button>`}${!asks && canGoBack(TUTORIAL[i - 1]) ? '<button data-tut="back">Back</button>' : ''}<button class="quit" data-tut="exit">Leave the tutorial</button></div></div>`;
 }
 
-/** How many of the actions on screen are the lesson's own; the enemies' rows number the others after them. */
-let lessonActs = 0;
+/** The actions on offer as the screen was last drawn: what each `data-act` stands for. */
+let offered: Action[] = [];
 /** What the coach last asked for and lit up: a new thing is brought into view, once, and what was pointed at is done with. */
 let coachAsked = '';
 /** The fight whose screen was found too low for the coach beside the enemies (fightId); looked at anew when the window changes. */
@@ -4088,17 +4198,15 @@ function keepCoachInSight(aim: Element | undefined): void {
   const words = panel.querySelector('.todo') ?? panel.querySelector('[data-tut="next"]')!;
   if (window.innerWidth > 900) {
     const text = panel.querySelector('p')!;
+    // The Units for hire fill the map: the coach leaves them the whole of it.
+    if (document.querySelector('.recruitview')) return coachAside(panel);
     if (!panel.classList.contains('infight')) return;
     // Once it has had to give way, it keeps its new place for the rest of the fight.
     const fits = [...panel.children].every(inSight) && text.clientHeight >= text.scrollHeight - 3;
     if (fits && lowFight !== fightId(game!.state)) return;
     lowFight = fightId(game!.state);
-    const side = document.querySelector('.side')!.getBoundingClientRect();
     document.querySelector('.combatscreen.withcoach')?.classList.replace('withcoach', 'low');
-    panel.classList.replace('infight', 'out');
-    app().append(panel);
-    const zoom = textScale();
-    Object.assign(panel.style, { left: `${side.left / zoom}px`, top: `${side.top / zoom}px`, width: `${side.width / zoom}px` });
+    coachAside(panel);
     // The rows have the whole width now, and other heights.
     const rows = document.querySelector<HTMLElement>('.combatscreen .csrows');
     if (rows && aim && rows.contains(aim)) showInRows(rows, aim);
@@ -4107,6 +4215,16 @@ function keepCoachInSight(aim: Element | undefined): void {
   const asked = `${tutorial!.i}|${words.textContent}`;
   if (aim && asked !== coachAsked && !inSight(aim)) aim.scrollIntoView?.({ block: 'nearest' });
   pinTodo();
+}
+
+/** The coach stands over the side column, where what it talks about needs the whole of the map's place. */
+function coachAside(panel: HTMLElement): void {
+  const side = document.querySelector('.side')!.getBoundingClientRect();
+  panel.classList.remove('infight', 'bl', 'tr', 'br');
+  panel.classList.add('out');
+  app().append(panel);
+  const zoom = textScale();
+  Object.assign(panel.style, { left: `${side.left / zoom}px`, top: `${side.top / zoom}px`, width: `${side.width / zoom}px` });
 }
 
 /** In a narrow window, the line saying what to do, at the top of it while the coach's own is out of sight. */
@@ -4146,39 +4264,22 @@ function showInRows(rows: HTMLElement, aim: Element): void {
 /** Light up whatever the step is about, and wire the coach's buttons. */
 function wireCoach(): void {
   const step = TUTORIAL[tutorial!.i];
-  const away = detour(step, game!.state);
   // `click`: what to press now, which pulses. `look`: what the words are about, with a quiet ring of its own.
-  const click: Element[] = [];
-  const look: Element[] = [];
-  if (away) click.push(...document.querySelectorAll(away.at));
-  else {
-    if (step.button) click.push(...[...document.querySelectorAll<HTMLElement>('[data-act]')].filter((b) => Number(b.dataset.act) < lessonActs && b.textContent!.includes(step.button!)));
-    if (step.blow && step.want) click.push(...document.querySelectorAll(step.blow === 'hero' ? '.cerow [data-tohand]' : `.cerow [data-take-unit][data-kind^="${step.blow}"]`));
-    if (step.card) {
-      const card = document.querySelector(`.hand .card[data-cardid="${step.card}"]`);
-      // Once the card is picked up, the choice of how to play it is what matters. Before that, it is the half to click.
-      const choices = document.querySelector('.choices');
-      if (choices) click.push(choices);
-      else if (card) { click.push(...card.querySelectorAll('.zone:not(.none)')); card.classList.add('spotcard'); }
-    }
-    const asks = (!!step.want && !step.button && !step.card && !step.blow) || !!step.confirm;
-    if (step.spot) (asks ? click : look).push(...document.querySelectorAll(step.spot));
-  }
-  if (!step.want && !step.confirm && !away) click.push(...document.querySelectorAll('[data-tut="next"]'));
-  // The other choices in the enemies' rows are there to be seen. How the damage would go to a Unit can be looked at too.
-  document.querySelectorAll<HTMLElement>('.cerow .ceacts button').forEach((b) => {
-    if (click.includes(b) || (step.blow && step.want && b.matches('[data-accept]:not([data-tohand]), [data-take-cancel]'))) return;
-    b.classList.add('notnow');
-    b.setAttribute('aria-disabled', 'true');
-    b.title = 'You can choose this in a game of your own. The lesson goes on with what is lit.';
-    b.onclick = () => { const go = document.querySelector('.coach .todo, .coach [data-tut="next"]'); go?.classList.remove('nudge'); void (go as HTMLElement | null)?.offsetWidth; go?.classList.add('nudge'); };
-  });
+  const aim = lessonAim(step, game!.state);
+  // (Where the player has folded its panel away, that is opened first.)
+  const shut = aim.at.length ? aim.at[0].closest('.fold.closed') : null;
+  if (shut) { aim.todo = 'That panel is folded away. Click its heading to open it.'; aim.at = [shut.querySelector('.foldhead')!]; }
+  const click = aim.at;
+  const asked = document.querySelector('.coach .todo b');
+  if (asked && aim.todo) asked.textContent = aim.todo;
+  click.forEach((el) => el.closest('.hand .card')?.classList.add('spotcard'));
+  const look = step.spot && !detour(step, game!.state) ? [...document.querySelectorAll(step.spot)].filter((el) => !click.includes(el)) : [];
   click.forEach((el) => el.classList.add('spot'));
   look.forEach((el) => el.classList.add('spot', 'look'));
   const lit = [...click, ...look];
   // The coach stands in a corner of the map. Where it would hide a place it is talking about, it takes another corner.
   const panel = document.querySelector<HTMLElement>('.mapwrap > .coach');
-  const places = lit.filter((el) => el.closest('#map, .combatshowbar'));
+  const places = lit.filter((el) => el.closest('#map, .combatshowbar, .tablecards'));
   if (panel && places.length) {
     const hides = (): boolean => {
       const c = panel.getBoundingClientRect();
@@ -4192,10 +4293,14 @@ function wireCoach(): void {
   // In a fight, the button the step is about is brought into view with its enemy's row.
   const rows = document.querySelector<HTMLElement>('.combatscreen .csrows');
   // (What is only talked about moves the rows where there are several; a single enemy stays with its figures on top.)
-  const aim = rows && (click.find((el) => rows.contains(el)) ?? (rows.children.length > 1 ? look.find((el) => rows.contains(el)) : undefined));
-  if (rows && aim) showInRows(rows, aim);
+  const inRow = rows && (click.find((el) => rows.contains(el)) ?? (rows.children.length > 1 ? look.find((el) => rows.contains(el)) : undefined));
+  if (rows && inRow) showInRows(rows, inRow);
+  // So is anything in a list that scrolls: the Units for hire, the side column. Once for each thing asked for.
+  const now = `${tutorial!.i}|${(document.querySelector('.coach .todo') ?? document.querySelector('[data-tut="next"]'))?.textContent}`;
+  const inList = (el: Element): boolean => window.innerWidth > 900 && !!el.closest('.recruitview, .side') && !el.closest('.fold.closed');
+  if (now !== coachAsked) (click.find(inList) ?? look.find(inList))?.scrollIntoView?.({ block: 'nearest' });
   keepCoachInSight(click[0]);
-  coachAsked = `${tutorial!.i}|${(document.querySelector('.coach .todo') ?? document.querySelector('[data-tut="next"]'))?.textContent}`;
+  coachAsked = now;
   app().querySelectorAll<HTMLElement>('[data-tut]').forEach((el) => (el.onclick = () => {
     const what = el.dataset.tut;
     if (what === 'exit' || (what === 'next' && tutorial!.i === TUTORIAL.length - 1)) {
@@ -4206,7 +4311,9 @@ function wireCoach(): void {
     }
     if (what === 'back') { if (canGoBack(TUTORIAL[tutorial!.i - 1])) tutorial!.i--; }
     else { arrangeLesson(); tutorial!.i++; }
-    selectedCard = null;
+    // Whatever was opened to look at on the way is closed.
+    selectedCard = null; payMenu = null; sideMenu = null; picks = null; tabOpen = null;
+    sharing = null; recruiting = null; siteOpen = null; daring = null;
     render();
   }));
 }
@@ -4224,6 +4331,8 @@ function openLesson(step: number, state: GameState, said: string[]): void {
   if (online) leaveOnline(false, false);
   show(new Game(state));
   tutorial = { i: step };
+  lessonFolds.clear();
+  sharing = null;
   log = said.map(String);
   viewer = 0;
   render();
