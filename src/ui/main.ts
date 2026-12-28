@@ -4838,7 +4838,7 @@ function rebuildTurns(session: Session, g: Game): void {
   try {
     const again = freshGame(session.info);
     for (const lineText of session.log) {
-      const entry = resolve(again, lineText);
+      const entry = resolve(again, lineText, true);
       if (!entry) return;
       if (entry.type === 'undo') { retrace(again, again.undo()); continue; }
       const before = again.state;

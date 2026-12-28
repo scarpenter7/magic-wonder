@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Game, Rng, applyAction, createGame, currentPlayerId, legalActions, type Action, type GameState } from '../src/engine';
 import { actionText, logText, logWords } from '../src/ui/text';
+import { orcFight } from './orcfight';
 
 // "Seems like there is a duplicated log line here with the influence 5, reputation -1 ... Make sure that is fixed across
 // all logs" (Sam, 2026-12-28). Undo took a play back in the game but left its line in the log, so a play undone and made
@@ -82,6 +83,61 @@ describe('Undo and the log', () => {
     undo();
     expect(logged()).toEqual(['Sam: Tranquility (basic): draw 1']);
   });
+
+  // "Logs should erase when actions are undone" (Sam, 2026-12-28).
+  it('goes back line by line with several Undos in a row', async () => {
+    await show(start(['march', 'stamina', 'threaten', 'rage']));
+    const was = [logged()];
+    for (const c of ['march', 'stamina']) { play(c); was.push(logged()); }
+    click(document.querySelector('[data-move]'));
+    was.push(logged());
+    play('threaten');
+    was.push(logged());
+    expect(was.map((x) => x.length)).toEqual([0, 1, 2, 3, 4]);
+    expect(was[3][2]).toMatch(/^Sam: Move to [a-z]/);
+    for (const x of was.slice(0, 4).reverse()) { undo(); expect(logged()).toEqual(x); }
+    expect((document.getElementById('undo') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('goes back line by line in a fight, whatever was done there', async () => {
+    const { Rng } = await import('../src/engine');
+    let undone = 0;
+    for (let seed = 0; seed < 4; seed++) {
+      document.body.innerHTML = '<div id="app"></div>';
+      vi.resetModules();
+      localStorage.clear();
+      await show(orcFight());
+      const rng = new Rng({ rngState: 5 + seed });
+      let said = 0;
+      const step = () => {
+        const can = [...document.querySelectorAll<HTMLButtonElement>('.combatscreen [data-act], .combatscreen [data-accept], .choices [data-act], .hand .zone:not(.none)')].filter((b) => !b.disabled);
+        if (can.length) click(can[Math.floor(rng.next() * can.length)]);
+        return can.length > 0;
+      };
+      for (let n = 0; n < 40 && document.querySelector('.combatscreen'); n++) {
+        const before = logged();
+        if (!step()) break;
+        if (logged().length > before.length) said++;
+      }
+      expect(said).toBeGreaterThan(1);
+      click(document.querySelector('[data-fightok]') ?? document.body);
+      // As far back as Undo goes: a card drawn or a monster turned up is there to stay.
+      for (;;) {
+        const b = document.getElementById('undo') as HTMLButtonElement | null;
+        if (!b || b.disabled) break;
+        const now = logged();
+        click(b);
+        // One play's lines go (a play before a card drawn goes from under it), and all the others stay as they stood.
+        const left = logged();
+        expect(left.length, `seed ${seed}`).toBeLessThan(now.length);
+        const cut = now.findIndex((x, i) => x !== left[i]);
+        const rest = now.length - left.length;
+        expect([...now.slice(0, cut), ...now.slice(cut + rest)], `seed ${seed}`).toEqual(left);
+        undone++;
+      }
+    }
+    expect(undone).toBeGreaterThan(4);
+  }, 60000);
 
   it('takes an earlier line that reads the same for what it is: the older turn keeps its own', async () => {
     await show(start(['march', 'rage']), ['Sam: March (basic): Move 2', 'Sam: End turn', 'Bo: End turn']);

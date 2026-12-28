@@ -1734,6 +1734,8 @@ export interface ApplyResult {
   state: GameState;
   /** True when the action revealed hidden information or passed play, so it cannot be undone. */
   irreversible: boolean;
+  /** It stands only because another hero acts next: nothing came to light. */
+  passed?: true;
 }
 
 const RANDOM_OPS = new Set(['meltdown', 'mindRead', 'draw', 'rollWound', 'rollCrystals', 'dieCrystal', 'woundDraw', 'takeOffer', 'undiscardRandom', 'healingRitual', 'manaStorm', 'rollWounds']);
@@ -2370,6 +2372,9 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
   if (state.phase === 'turns' && revealNearby(state, state.players[p.id])) irreversible = true;
   // Golden Grail draws a card for each Wound healed from hand: cards drawn cannot be put back.
   if (state.players[p.id].healDraw && state.players[p.id].deck.length < prev.players[p.id].deck.length) irreversible = true;
+  // Once another hero is to act, what was done stands: their Undo is for their own moves (Sam, 2026-12-28).
+  const next = currentPlayerId(state);
+  if (!irreversible && next !== null && next !== p.id) return { state, irreversible: true, passed: true };
   return { state, irreversible };
 }
 
@@ -2479,6 +2484,8 @@ export interface TurnEntry {
   key: string;
   /** For a fixed move: what it brought to light (see `revealOf`), which must come out the same if moves are taken back. */
   reveal: string;
+  /** Whose move it was: a turn's moves can begin with another hero's choice of a die (see `Game.undo`). */
+  actor: number | null;
 }
 
 /**
@@ -2578,39 +2585,56 @@ export class Game {
     const result = applyAction(before, action);
     const after = result.state;
     const passes = actor === null || actor === undefined || currentPlayerId(after) !== actor || after.round !== before.round || after.phase !== before.phase;
-    if (result.irreversible && passes) this.turn = [];
-    else this.turn.push({ action, before, after, fixed: result.irreversible, key: actionKey(before, action), reveal: result.irreversible ? revealOf(before, after, actor!) : '' });
+    const fixed = result.irreversible && !result.passed;
+    if (fixed && passes) this.turn = [];
+    else this.turn.push({ action, before, after, fixed, key: actionKey(before, action), reveal: fixed ? revealOf(before, after, actor!) : '', actor: actor ?? null });
     this.state = after;
     this.lastFixed = result.irreversible;
     this.plan = undefined;
   }
 
-  /** What Undo would do now (worked out once per move). */
+  /** What Undo would do now (worked out once per move): only the moves of the hero who is to act are theirs to take back. */
   undoPlan(): UndoPlan {
     if (this.plan) return this.plan;
+    const now = currentPlayerId(this.state);
+    let own = this.turn.length;
+    while (own > 0 && this.turn[own - 1].actor === now) own--;
+    return (this.plan = this.planFrom(own));
+  }
+
+  private planFrom(first: number): UndoPlan {
     const t = this.turn;
-    if (!t.length) return (this.plan = { ok: false, why: 'empty', index: null, blocker: null });
+    if (t.length <= first) return { ok: false, why: 'empty', index: null, blocker: null };
     let refused: UndoPlan | null = null;
     let tries = 0;
-    for (let i = t.length - 1; i >= 0 && tries < UNDO_TRIES; i--) {
+    for (let i = t.length - 1; i >= first && tries < UNDO_TRIES; i--) {
       if (t[i].fixed) continue;
       tries++;
       // The latest move: simply go back to before it.
-      if (i === t.length - 1) return (this.plan = { ok: true, index: i, entries: t.slice(0, i), state: t[i].before });
+      if (i === t.length - 1) return { ok: true, index: i, entries: t.slice(0, i), state: t[i].before };
       const tried = this.without(i);
-      if (tried.ok) return (this.plan = tried);
+      if (tried.ok) return tried;
       refused ??= tried;
     }
-    return (this.plan = refused ?? { ok: false, why: 'fixed', index: null, blocker: t.length - 1 });
+    return refused ?? { ok: false, why: 'fixed', index: null, blocker: t.length - 1 };
   }
 
   canUndo(): boolean {
     return this.undoPlan().ok;
   }
 
+  /**
+   * Whether the record of an online game may say Undo here. Until 2026-12-28 a hero could also take back the die the
+   * hero before them had just chosen with Mana Steal, and games played then must still come out as they were played.
+   */
+  couldUndo(): boolean {
+    return this.canUndo() || this.planFrom(0).ok;
+  }
+
   /** Take back a move. Returns which of the turn's moves it was, and how many moves it replaced from there on. */
   undo(): { index: number; action: Action; replaced: number } {
-    const plan = this.undoPlan();
+    const own = this.undoPlan();
+    const plan = own.ok ? own : this.planFrom(0);
     if (!plan.ok) throw new Error('Nothing to undo');
     const replaced = this.turn.length - plan.index;
     const action = this.turn[plan.index].action;
@@ -2634,10 +2658,11 @@ export class Game {
       const a = legal.find((x) => JSON.stringify(x) === same && actionKey(s, x) === e.key) ?? legal.find((x) => x.type === e.action.type && actionKey(s, x) === e.key);
       if (!a || actor === null || actor === undefined) return { ok: false, why: 'needs', index, blocker: k };
       const r = applyAction(s, a, true);
-      if (r.irreversible !== e.fixed) return { ok: false, why: 'reveal', index, blocker: k };
+      const fixed = r.irreversible && !r.passed;
+      if (fixed !== e.fixed) return { ok: false, why: 'reveal', index, blocker: k };
       const reveal = e.fixed ? revealOf(s, r.state, actor) : '';
       if (reveal !== e.reveal) return { ok: false, why: 'reveal', index, blocker: k };
-      out.push({ action: a, before: s, after: r.state, fixed: e.fixed, key: e.key, reveal });
+      out.push({ action: a, before: s, after: r.state, fixed: e.fixed, key: e.key, reveal, actor });
       s = r.state;
     }
     return { ok: true, index, entries: out, state: s };

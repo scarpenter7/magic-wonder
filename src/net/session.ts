@@ -50,9 +50,9 @@ export function freshGame(info: GameInfo): Game {
   return new Game(createGame({ rules: info.rules ?? 1, seed: info.seed, players: info.seats.map((s, i) => ({ name: names[i], hero: s.hero, controller: 'human' as const })), totalRounds: info.rounds }));
 }
 
-/** The action this line stands for, if the rules allow it now. */
-export function resolve(game: Game, line: string): Entry | null {
-  if (line === UNDO) return game.canUndo() ? { type: 'undo' } : null;
+/** The action this line stands for, if the rules allow it now (`kept`: a line of the game's record, already played). */
+export function resolve(game: Game, line: string, kept = false): Entry | null {
+  if (line === UNDO) return (kept ? game.couldUndo() : game.canUndo()) ? { type: 'undo' } : null;
   return game.legal().find((a) => canon(a) === line) ?? null;
 }
 
@@ -766,7 +766,7 @@ export class Session {
   private quiet(upTo: number): boolean {
     while (this.log.length < upTo) {
       const line = this.confirmed[this.log.length];
-      const entry = resolve(this.game!, line);
+      const entry = resolve(this.game!, line, true);
       if (!entry) {
         // A line the rules refuse ends the usable record, when nobody keeps the game to say otherwise.
         if (!this.referee()) { this.confirmed.length = this.log.length; this.hashes.length = this.log.length + 1; return true; }
@@ -791,7 +791,7 @@ export class Session {
       if (this.confirmed.length <= this.log.length) return;
     }
     const line = this.confirmed[this.log.length];
-    const entry = resolve(this.game, line);
+    const entry = resolve(this.game, line, true);
     if (!entry) {
       if (!this.referee()) { this.confirmed.length = this.log.length; this.hashes.length = this.log.length + 1; return; }
       return this.resync();
