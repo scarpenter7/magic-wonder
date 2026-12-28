@@ -204,7 +204,7 @@ export const TUTORIAL: TutorialStep[] = [
   {
     title: 'Draw', button: 'End turn', want: (a) => a.type === 'finishTurn',
     todo: 'Click End turn, at the bottom right.',
-    text: 'Wounds can never be discarded this way: they stay in your hand until healed. Keep the rest of your cards: ending the turn draws you back up to 5.',
+    text: 'Wounds can never be discarded this way: they stay in your hand until healed, or put away by a turn spent resting. Keep the rest of your cards: ending the turn draws you back up to 5.',
     after: (s) => {
       // Rage and Stamina were kept; the other three are drawn. None of them shoots.
       deal(s, ['rage', 'stamina', 'determination', 'march', 'promise']);
@@ -214,7 +214,7 @@ export const TUTORIAL: TutorialStep[] = [
   },
   {
     title: 'Marauders', spot: '.mapwrap [data-enemy="prowlers"]',
-    text: 'A new turn, and time for a first fight. A band of orcs, the Prowlers, roams beside the village. The token shows its attack on the left, 4, and its Armor on the right, 3. Rampaging enemies bar their space, and you can challenge them from the space next door. Beating them earns Fame and the thanks of the locals.',
+    text: 'A new turn, with a hand the lesson has dealt you, and time for a first fight. A band of orcs, the Prowlers, roams beside the village. The token shows its attack on the left, 4, and its Armor on the right, 3. Rampaging enemies bar their space, and you can challenge them from the space next door. Beating them earns Fame and the thanks of the locals.',
   },
   {
     title: 'Challenge', button: 'Challenge Prowlers', want: (a) => a.type === 'challenge' && a.targets.length === 1,
@@ -274,7 +274,7 @@ export const TUTORIAL: TutorialStep[] = [
   {
     title: 'Keep them', button: 'End turn', want: (a) => a.type === 'finishTurn',
     todo: 'Click End turn, at the bottom right.',
-    text: 'In a game of your own, what you choose at the end of a turn can be taken back until the turn is ended, and you may discard cards before drawing, as before. Ending the turn keeps your new Skill and card.',
+    text: 'What you choose at the end of a turn can be taken back with Undo until the turn is ended, and you may discard cards before drawing, as before. Ending the turn keeps your new Skill and card.',
     after: twoBands,
   },
   {
@@ -417,6 +417,6 @@ export const TUTORIAL: TutorialStep[] = [
   },
   {
     title: 'Handy things', spot: '[data-replay], .encbtn',
-    text: 'Replay, beside a hero, plays that hero\'s last turn again, which helps after a rival has moved. In a game of your own, Undo takes back your last step, until something is revealed or rolled. The Encyclopedia has every monster, card and place. A space in red marked FIGHT starts a fight if you walk there. The arrow beside a hero folds it to one line, the Text menu makes everything larger, and the turning arrows over the map turn it. That is all: press Finish, then start a game of your own, and keep an eye on the Score.',
+    text: 'Replay, beside a hero, plays that hero\'s last turn again, which helps after a rival has moved. Undo takes back your last step, here and in any game, until something is revealed or rolled. The Encyclopedia has every monster, card and place. A space in red marked FIGHT starts a fight if you walk there. The arrow beside a hero folds it to one line, the Text menu makes everything larger, and the turning arrows over the map turn it. That is all: press Finish, then start a game of your own, and keep an eye on the Score.',
   },
 ];

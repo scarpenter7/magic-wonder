@@ -43,8 +43,14 @@ export interface Entry {
   text: string;
   status: Status;
   thumb: () => string;
-  detail: () => string;
+  /** `links` false leaves out the links to other entries, for a place that cannot follow them. */
+  detail: (links?: boolean) => string;
 }
+
+/** An entry's page under its name: what the encyclopedia shows of it, and the hero view of each Skill. */
+export const entryBody = (e: Entry, links = true): string =>
+  `<h2>${esc(e.name)}</h2>${e.aka ? `<div class="enc-aka">Strong side: <b>${esc(e.aka)}</b></div>` : ''}<div class="enc-dsub">${esc(e.sub)}</div>
+    ${e.detail(links)}`;
 
 export interface FacetDef { key: string; label: string; values: [string, string][] }
 export interface SortDef { key: string; label: string; /** Highest first unless set. */ asc?: boolean }
@@ -395,7 +401,7 @@ function basicEntries(): Entry[] {
 
 /** A hero's own colour, where no seat is known (the Midjourney set's colours). */
 export const HERO_TINT: Record<string, string> = HERO_HUE;
-const FREQ_LABEL = { turn: 'Once a turn', round: 'Once a Round', passive: 'Always on' } as const;
+export const FREQ_LABEL = { turn: 'Once a turn', round: 'Once a Round', passive: 'Always on' } as const;
 
 function skillEntries(): Entry[] {
   return SKILLS.map((s): Entry => ({
@@ -407,10 +413,10 @@ function skillEntries(): Entry[] {
     text: [s.name, s.hero, s.effect, FREQ_LABEL[s.frequency]].join(' '),
     status: SKILL_EFFECTS[s.id] ? 'in' : 'out',
     thumb: () => (skillPicture(s.id) ? pictureSvg(skillPicture(s.id)!, 50, 50, 'skillart') : heroPortrait(s.hero, HERO_TINT[s.hero] ?? '#888', 50)),
-    detail: () => `<div class="enc-hero">${skillPicture(s.id) ? pictureSvg(skillPicture(s.id)!, 170, 170, 'skillart') : ''}${heroPortrait(s.hero, HERO_TINT[s.hero] ?? '#888', 110)}</div>${statusNote(SKILL_EFFECTS[s.id] ? 'in' : 'out')}
+    detail: (links = true) => `<div class="enc-hero">${skillPicture(s.id) ? pictureSvg(skillPicture(s.id)!, 170, 170, 'skillart') : ''}${heroPortrait(s.hero, HERO_TINT[s.hero] ?? '#888', 110)}</div>${statusNote(SKILL_EFFECTS[s.id] ? 'in' : 'out')}
       ${section('Effect', para(s.effect))}
       ${section('Use', para(`${FREQ_LABEL[s.frequency]}.${s.interactive ? ' It also affects the other players.' : ''} ${GLOSSARY.skill.text}`))}
-      ${section('Hero', `<p class="enc-links">${link(`skills?hero=${s.hero}`, `All of ${esc(s.hero)}'s Skills`)}</p>`)}`,
+      ${links ? section('Hero', `<p class="enc-links">${link(`skills?hero=${s.hero}`, `All of ${esc(s.hero)}'s Skills`)}</p>`) : ''}`,
   }));
 }
 

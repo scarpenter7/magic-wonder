@@ -111,7 +111,16 @@ describe('the tutorial shows what the real game shows (Sam, 2026-12-28)', () => 
     // Undo takes back the walk, and the lesson goes back to it.
     click(document.getElementById('undo'));
     expect(title()).toBe('Walk');
+    // With the end of the turn, which cannot be taken back by itself, goes the step before it.
+    until('Fresh cards');
+    click(document.getElementById('undo'));
+    expect(title()).toBe('Recruit');
+    // Whoever takes the blow was being asked: blocking it instead puts the question away.
+    until('The enemy strikes');
+    click(document.querySelector('.cerow [data-accept]:not([data-tohand])'));
+    expect(document.querySelector('.takechoice')).not.toBeNull();
     until('Defend');
+    expect(document.querySelector('.takechoice')).toBeNull();
     next();
     expect(title()).toBe('Strike back');
     // One click defended and ended the phase; one Undo takes both back.

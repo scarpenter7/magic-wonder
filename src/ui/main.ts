@@ -14,6 +14,7 @@ import { SCORE_PARTS, guideSource } from './guide';
 import { ELEMENT, REWARD_NAME, actionText, cap, effectText, esc, opText, payText } from './text';
 import { hideTips, installTips, refreshTip, reputationTrack, resetTips, setHeroHelp, tip } from './tooltip';
 import './encyclopedia';
+import { openHero } from './heroview';
 import { applySizes, fitVictory, grips, onResize } from './resize';
 import { actionIcon, buttonIcon, setIconState } from './acticons';
 import { cityGuards, cityTrade } from './cityinfo';
@@ -24,6 +25,7 @@ import { noRoom, noRoomHelp, noRoomNote } from './noroom';
 import { barShares, enemyBar, settleBars, type EnemyBar } from './combatbars';
 import { fightEnded, fightLines, fightView } from './fightreport';
 import { APP_ICON } from './appicon';
+import { sidewaysCard, sidewaysPlay, sidewaysWords } from './sideways';
 import { readyKey, readySkills, type ReadySkill } from './readyskills';
 import { applyTextScale, setTextScale, textMenu, textScale } from './textsize';
 import { HERO_TINT } from './entries';
@@ -3191,10 +3193,18 @@ function draw(): void {
   let tray: string;
   if (replay) {
     const { rec, k } = replay;
-    const played = rec.steps.slice(0, k).filter((x) => x.cardId).map((x, i, all) => cardFace(x.cardId!, { cls: `card dead${i === all.length - 1 && rec.steps[k - 1]?.cardId ? ' latest' : ''}`, attrs: tip(cardFace(x.cardId!, { cls: 'big', terms: true }) + `<div class="tipnote">${esc(x.text)}</div>`) })).join('');
+// A card played sideways lies on its side, with what it gave and what made it worth more (Sam, 2026-12-28).
+    const played = rec.steps.slice(0, k).map((x, i) => {
+      const latest = i === k - 1;
+      const side = sidewaysPlay(rec, i);
+      if (side) return sidewaysCard(side, { latest, text: x.text });
+      return x.cardId ? cardFace(x.cardId, { cls: `card dead${latest ? ' latest' : ''}`, attrs: tip(cardFace(x.cardId, { cls: 'big', terms: true }) + `<div class="tipnote">${esc(x.text)}</div>`) }) : '';
+    }).join('');
+    // The hero's Move and Influence as they stood after this step, as the acting player sees them (Sam, 2026-12-28).
+    const pool = `<span class="replaypool">${chip('move', `Move ${p.movePoints}`, 'move', 'big', res('move', p.movePoints))}${influenceChip(s, p, res('influence', p.influencePoints))}</span>`;
     const done = k >= rec.steps.length;
     tray = `<div class="res replaybar"><b>Replay</b><span class="chip big">${heroPortrait(p.hero, heroColor(p.hero, p.id), 22)} ${esc(p.name)} · Round ${rec.round}</span><span class="chip big">Step ${Math.min(k, rec.steps.length)} of ${rec.steps.length}</span>
-      <button data-rp="pause"${done ? ' disabled' : ''}>${replay.paused ? '▶ Resume' : '❚❚ Pause'}</button><button data-rp="prev"${k <= 1 ? ' disabled' : ''} title="Back one step (←)">◂ Previous step</button><button data-rp="next"${done ? ' disabled' : ''} title="On one step (→)">Next step ▸</button><button data-rp="speed">Speed ${replay.speed}×</button><button data-rp="again">↺ From the start</button><button data-rp="stop" class="primary">Back to the game</button></div>
+      <button data-rp="pause"${done ? ' disabled' : ''}>${replay.paused ? '▶ Resume' : '❚❚ Pause'}</button><button data-rp="prev"${k <= 1 ? ' disabled' : ''} title="Back one step (←)">◂ Previous step</button><button data-rp="next"${done ? ' disabled' : ''} title="On one step (→)">Next step ▸</button><button data-rp="speed">Speed ${replay.speed}×</button><button data-rp="again">↺ From the start</button><button data-rp="stop" class="primary">Back to the game</button>${pool}</div>
       <div class="hand played">${played || '<span class="dim">Cards played this turn will gather here.</span>'}</div>`;
   } else {
     // The bar always shows Move, Influence, Mana and Crystals (G130): the acting hero's on their turn, and otherwise
@@ -3254,7 +3264,7 @@ function draw(): void {
     tray = `<div class="res">${counters}${source}${shown ? pileBar(shown) : ''}</div>${tabs}${body}`;
   }
   const said = caption && (replay || !human) ? `<div class="caption">${heroPortrait(s.players[caption.pid].hero, heroColor(s.players[caption.pid].hero, caption.pid), 24)}<b>${esc(s.players[caption.pid].name)}</b> ${esc(caption.text)}</div>` : '';
-  const steps = replay ? replay.rec.steps.slice(0, replay.k).flatMap((x, i, all) => { const over = fightEnded(i ? all[i - 1].state : replay!.rec.start, x.state); return [x.text, ...(over ? fightLines(over) : [])]; }).reverse() : log.slice(-40).reverse();
+  const steps = replay ? replay.rec.steps.slice(0, replay.k).flatMap((x, i, all) => { const over = fightEnded(i ? all[i - 1].state : replay!.rec.start, x.state); return [stepText(replay!.rec, i), ...(over ? fightLines(over) : [])]; }).reverse() : log.slice(-40).reverse();
 
   // The turn panel. During a fight it stands in the combat screen, over the map (G101).
   // The Skills that can help now: in the turn panel, or above the first enemy on the combat screen.
@@ -3701,9 +3711,16 @@ function draw(): void {
     const before = game!.state;
     const actor = currentPlayerId(before);
     const snap = capture();
-    // (In the lesson only its last step is taken back: one from the middle would leave the steps out of order.)
+    // In the lesson a move is taken back with all that came after it, or its steps would be out of order.
     const plan = game!.undoPlan();
-    if (tutorial && !(plan.ok && plan.index === game!.moves.length - 1 && lessonAt.has(game!.moves[plan.index].before))) return strayed();
+    const from = tutorial && plan.ok && plan.index < game!.moves.length - 1 ? game!.moves[plan.index].before : null;
+    if (from) {
+      game = new Game(from);
+      lessonBack();
+      noHold();
+      selectedCard = null;
+      return render();
+    }
     const taken = game!.undo();
     if (tutorial) lessonBack();
     online?.local({ type: 'undo' });
@@ -3760,6 +3777,7 @@ function perform(a: Action, heard = false): number {
   if (tutorial) {
     if (!lessonWants(a)) { strayed(); return 0; }
     lessonAt.set(before, tutorial.i);
+    sharing = null;
   }
   const text = describeFor(a, before);
   const cardId = 'handIndex' in a ? before.players[pid].hand[a.handIndex] : undefined;
@@ -3931,7 +3949,7 @@ function detour(step: TutorialStep, s: GameState): { todo: string; at: string } 
   if (!step.want) return null;
   if ((step.card || step.tab) && handShut) return { todo: 'Your hand is folded away. Click Open, below, to go on.', at: '[data-handfold]' };
   if (step.blow && sharing) return step.blow === 'hero'
-    ? { todo: 'Here you would name the Unit. For this lesson, click Your hero.', at: '.takechoice [data-take-to=""]' }
+    ? { todo: 'Click Your hero, in the box that opened.', at: '.takechoice [data-take-to=""]' }
     : { todo: `Now name the Unit: click ${UNIT[step.blow].name}.`, at: `.takechoice [data-take-to^="${step.blow}"]` };
   if (step.card && handTab !== 'hand') return { todo: 'Your cards are out of sight. Click Hand, above them, to go on.', at: '.handtabs [data-handtab="hand"]' };
   if (step.tab && step.tab !== 'hand' && !step.button && handTab !== step.tab) return { todo: `Click ${cap(step.tab)}, above your hand, to go on.`, at: `.handtabs [data-handtab="${step.tab}"]` };
@@ -4101,7 +4119,7 @@ function wireCoach(): void {
   const lit = [...click, ...look];
   // The coach stands in a corner of the map. Where it would hide a place it is talking about, it takes another corner.
   const panel = document.querySelector<HTMLElement>('.mapwrap > .coach');
-  const places = lit.filter((el) => el.closest('#map, .combatshowbar'));
+  const places = lit.filter((el) => el.closest('#map, .combatshowbar, .tablecards'));
   if (panel && places.length) {
     const hides = (): boolean => {
       const c = panel.getBoundingClientRect();
@@ -4117,8 +4135,12 @@ function wireCoach(): void {
   // (What is only talked about moves the rows where there are several; a single enemy stays with its figures on top.)
   const inRow = rows && (click.find((el) => rows.contains(el)) ?? (rows.children.length > 1 ? look.find((el) => rows.contains(el)) : undefined));
   if (rows && inRow) showInRows(rows, inRow);
+  // So is anything in a list that scrolls: the Units for hire, the side column. Once for each thing asked for.
+  const now = `${tutorial!.i}|${(document.querySelector('.coach .todo') ?? document.querySelector('[data-tut="next"]'))?.textContent}`;
+  const inList = (el: Element): boolean => window.innerWidth > 900 && !!el.closest('.recruitview, .side') && !el.closest('.fold.closed');
+  if (now !== coachAsked) (click.find(inList) ?? look.find(inList))?.scrollIntoView?.({ block: 'nearest' });
   keepCoachInSight(click[0]);
-  coachAsked = `${tutorial!.i}|${(document.querySelector('.coach .todo') ?? document.querySelector('[data-tut="next"]'))?.textContent}`;
+  coachAsked = now;
   app().querySelectorAll<HTMLElement>('[data-tut]').forEach((el) => (el.onclick = () => {
     const what = el.dataset.tut;
     if (what === 'exit' || (what === 'next' && tutorial!.i === TUTORIAL.length - 1)) {
@@ -4172,6 +4194,11 @@ function startReplay(pid: number): void {
   replayTimer = setTimeout(replayStep, Math.max(700, ms));
 }
 
+/** A step in words; for a sideways card that something made worth more, with the sum: what it gave and from where. */
+function stepText(rec: TurnRecord, i: number): string {
+  return sidewaysWords(rec.steps[i].text, sidewaysPlay(rec, i));
+}
+
 /** Show the next step of the turn being replayed, then wait for its motion before the one after. */
 function replayStep(): void {
   if (replayTimer) clearTimeout(replayTimer);
@@ -4182,7 +4209,7 @@ function replayStep(): void {
   const step = rec.steps[replay.k];
   const snap = capture();
   replay.k++;
-  caption = { pid: rec.pid, text: step.text };
+  caption = { pid: rec.pid, text: stepText(rec, replay.k - 1) };
   render(null);
   const ms = play(snap, { prev, next: step.state, action: step.action, actor: rec.pid, cardId: step.cardId, fromHand: false, colors: heroColors(game!.state.players), replay: true });
   // A fight that ended here shows its summary, and the replay waits until it has been read.
@@ -4206,7 +4233,7 @@ function replayControl(what: string): void {
     if (replay.k <= 1) return render(null);
     replay.k--;
     replay.read = undefined;
-    caption = { pid: replay.rec.pid, text: replay.rec.steps[replay.k - 1].text };
+    caption = { pid: replay.rec.pid, text: stepText(replay.rec, replay.k - 1) };
     return render(null);
   }
   if (what === 'again') { replay.read = undefined; replay.k = 0; replay.paused = false; caption = null; }
@@ -4283,10 +4310,10 @@ function onlineWanted(): boolean {
 
 // A hero's portrait anywhere explains itself (G96).
 setHeroHelp((hero) => (HEROES.includes(hero) ? heroBlurb(hero) : null));
-function heroBlurb(hero: string, pic = true): string {
+function heroBlurb(hero: string): string {
   const own = deckFor(hero).filter((c) => !BASIC_DECK.includes(c));
   const whole = wholeOf(hero, 'hero');
-  return `${whole && pic ? wholeSvg(whole, 'heroscene') : ''}<b class="ttitle">${esc(hero)}</b>${line(`Starts with the usual sixteen cards, except for ${own.length === 1 ? 'one' : 'two'} of their own:`)}${own.map((c) => line(`<b>${esc(CARDS[c].name)}</b>`)).join('')}`;
+  return `${whole ? wholeSvg(whole, 'heroscene') : ''}<b class="ttitle">${esc(hero)}</b>${line(`Starts with the usual sixteen cards, except for ${own.length === 1 ? 'one' : 'two'} of their own:`)}${own.map((c) => line(`<b>${esc(CARDS[c].name)}</b>`)).join('')}`;
 }
 
 /** Where the painted pictures come from; shown wherever they are. */
@@ -4364,18 +4391,21 @@ function renderSetup(): void {
   // Choosing a different hero swaps the figure standing beside the row.
   const figure = (el: HTMLElement, hero: string) => {
     el.querySelector('.fig')!.outerHTML = `<span class="fig">${setupFigure(hero, Number(el.dataset.row))}</span>`;
-    // The hero shown with the row's about box follows the choice.
+    // What a random hero is, opened under the row, goes when the row takes a hero.
     const about = el.nextElementSibling;
-    if (about?.classList.contains('heroabout')) about.innerHTML = setupBlurb(hero);
+    if (about?.classList.contains('heroabout') && hero !== RANDOM_HERO) { about.remove(); el.querySelector('[data-heroinfo]')!.setAttribute('aria-expanded', 'false'); }
   };
-  // Who a hero is opens on a click of the ⓘ beside the row's hero, never on pointing (G78).
+  // Who a hero is opens on a click of the ⓘ beside the row's hero, never on pointing (G78): the same view as a click on
+  // their portrait opens (heroview.ts). For a random hero it says under the row how one is drawn.
   rows.addEventListener('click', (e) => {
     const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-heroinfo]');
     if (!btn) return;
     const el = btn.closest<HTMLElement>('.row')!;
+    const hero = el.querySelector<HTMLSelectElement>('select.hero')!.value;
+    if (hero !== RANDOM_HERO) { btn.focus(); openHero(hero); return; }
     const open = el.nextElementSibling?.classList.contains('heroabout') ? el.nextElementSibling : null;
     if (open) { open.remove(); btn.setAttribute('aria-expanded', 'false'); return; }
-    el.insertAdjacentHTML('afterend', `<div class="heroabout">${setupBlurb(el.querySelector<HTMLSelectElement>('select.hero')!.value)}</div>`);
+    el.insertAdjacentHTML('afterend', `<div class="heroabout">${RANDOM_BLURB}</div>`);
     btn.setAttribute('aria-expanded', 'true');
   });
   rows.addEventListener('change', (e) => {
@@ -4385,19 +4415,6 @@ function renderSetup(): void {
   });
   rows.addEventListener('input', markStrip);
   count.addEventListener('change', markStrip);
-  // A click on a hero in the strip makes it the first player's hero; a rival who had it takes the one given up.
-  document.querySelectorAll<HTMLElement>('[data-pick]').forEach((el) => (el.onclick = () => {
-    const hero = el.dataset.pick!;
-    const all = [...rows.querySelectorAll<HTMLElement>('[data-row]')];
-    const mine = all[0].querySelector<HTMLSelectElement>('select.hero')!;
-    const old = mine.value;
-    if (old === hero) return;
-    const other = all.find((r) => r.querySelector<HTMLSelectElement>('select.hero')!.value === hero);
-    if (other) { other.querySelector<HTMLSelectElement>('select.hero')!.value = old; figure(other, old); }
-    mine.value = hero;
-    figure(all[0], hero);
-    markStrip();
-  }));
   markStrip();
   document.getElementById('start')!.onclick = () => {
     const rows = [...document.querySelectorAll<HTMLElement>('[data-row]')];
@@ -4428,12 +4445,13 @@ function renderSetup(): void {
 
 /**
  * The heroes in tall panels across the first screen of a painted set, each its whole picture with its name in
- * Cinzel, as in the illustration catalogue. Empty in a set without whole hero pictures.
+ * Cinzel, as in the illustration catalogue. A click on one shows who they are (heroview.ts); a hero is chosen in each
+ * player's row, never here (Sam, 2026-12-28). Empty in a set without whole hero pictures.
  */
 function heroStrip(): string {
   if (HEROES.some((h) => !wholeOf(h, 'hero'))) return '';
-  return `<div class="herostrip" role="group" aria-label="Choose your hero">${HEROES.map((h) =>
-    `<button type="button" class="hcell" data-pick="${h}" style="--hc:${heroColor(h, 0)}" title="Play as ${h}">${coverSvg(wholeOf(h, 'hero')!)}<span class="hwho"></span><span class="hname">${h}</span></button>`).join('')}</div>`;
+  return `<div class="herostrip" role="group" aria-label="The heroes">${HEROES.map((h) =>
+    `<button type="button" class="hcell" data-hero-open="${h}" aria-haspopup="dialog" style="--hc:${heroColor(h, 0)}" title="${h}: starting cards and Skills">${coverSvg(wholeOf(h, 'hero')!)}<span class="hwho"></span><span class="hname">${h}</span></button>`).join('')}</div>`;
 }
 /** Marks each hero in the strip with the player who has chosen it. */
 /** The setup's choice for a hero drawn at random when the game starts (Sam, 2026-12-06). */
@@ -4454,17 +4472,15 @@ export function drawHeroes(choices: string[], rand: () => number = Math.random):
 const setupFigure = (hero: string, seat: number): string => (hero === RANDOM_HERO
   ? '<span class="figrandom" title="A hero drawn at random when the game starts" aria-label="Random hero">?</span>'
   : heroStanding(hero, heroColor(hero, seat), 58));
-/** What a setup row's ⓘ says: who the hero is, or how a random one is drawn. */
-const setupBlurb = (hero: string): string => (hero === RANDOM_HERO
-  ? '<b class="ttitle">Random hero</b><div class="tline">Drawn when the game starts, from the heroes nobody has chosen. Two random picks never get the same hero.</div>'
-  : heroBlurb(hero, false));
+/** What a setup row's ⓘ says of a random hero. */
+const RANDOM_BLURB = '<b class="ttitle">Random hero</b><div class="tline">Drawn when the game starts, from the heroes nobody has chosen. Two random picks never get the same hero.</div>';
 function markStrip(): void {
   const who = new Map<string, string>();
   document.querySelectorAll<HTMLElement>('#rows [data-row]').forEach((el) => {
     who.set(el.querySelector<HTMLSelectElement>('select.hero')!.value, el.querySelector('input')!.value || 'Hero');
   });
-  document.querySelectorAll<HTMLElement>('.herostrip [data-pick]').forEach((el) => {
-    const name = who.get(el.dataset.pick!);
+  document.querySelectorAll<HTMLElement>('.herostrip [data-hero-open]').forEach((el) => {
+    const name = who.get(el.dataset.heroOpen!);
     el.classList.toggle('chosen', !!name);
     el.querySelector('.hwho')!.textContent = name ?? '';
   });

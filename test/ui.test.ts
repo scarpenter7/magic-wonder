@@ -583,7 +583,7 @@ describe('UI', () => {
       if (share && title === 'Who takes it?') {
         share.click();
         expect([...document.querySelectorAll('.takechoice .tk b')].map((b) => b.textContent)).toEqual(['Your hero', 'Peasants · Armor 3']);
-        expect(todo()).toContain('click Your hero');
+        expect(todo()).toContain('Click Your hero');
         expect(pulsing()).toEqual([document.querySelector('.takechoice [data-take-to=""]')]);
         document.querySelector<HTMLElement>('.takechoice [data-take-to="peasants"]')!.click();
         expect(coach()!.querySelector('.stray'), title).not.toBeNull();
