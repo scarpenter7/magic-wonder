@@ -133,16 +133,35 @@ const levelFor = (levels: HTMLCanvasElement[], scale: number, need: number): num
 /** The sheet under the map now: the stretch of land on it, and its scale in screen pixels to a map unit. */
 let laid: { el: HTMLCanvasElement; win: number[]; scale: number } | null = null;
 
-/**
- * Lay the land under the map for the stretch `win` at this scale, copied from its picture. What lies there already
- * is kept when it will do: a map that comes to rest, or sets off again, finds its land in place.
- */
+/** Whether the land laid under the map covers the view `b`; with a scale, whether it is laid at just that scale too. */
+export function landHolds(b: number[], scale?: number): boolean {
+  if (!laid?.el.isConnected) return false;
+  const [w, near] = [laid.win, 0.5];
+  if (scale !== undefined && Math.abs(laid.scale / scale - 1) > 1e-6) return false;
+  return b[0] >= w[0] - near && b[1] >= w[1] - near && b[0] + b[2] <= w[0] + w[2] + near && b[1] + b[3] <= w[1] + w[3] + near;
+}
+
+let readying = 0;
+/** After a rest, in a quiet moment, lay the land afresh round where the map now looks, unless what lies there reaches far enough. */
+export function readyLand(wrap: HTMLElement, want: () => [number[], number] | null, placed: () => void): void {
+  if (!laid?.el.isConnected) return;
+  const run = ++readying;
+  setTimeout(() => {
+    if (run !== readying || !wrap.isConnected) return;
+    void quiet().then(() => {
+      const w = run === readying && wrap.isConnected ? want() : null;
+      if (!w || landHolds(w[0], w[1])) return;
+      layLand(wrap, w[0], w[1]);
+      placed();
+    });
+  }, 300);
+}
+
+/** Lay the land under the map for the stretch `win` at this scale (screen pixels to a map unit), copied from its picture. */
 export function layLand(wrap: HTMLElement, win: number[], scale: number): void {
   const p = land && wrap.classList.contains('pictured') ? pictureOf(land) : undefined;
   const el = p && wrap.querySelector<HTMLCanvasElement>(':scope > .landpic');
   if (!p || !el) return;
-  if (laid?.el === el && Math.abs(laid.scale / scale - 1) < 1e-6 && win[0] >= laid.win[0] - 0.01 && win[1] >= laid.win[1] - 0.01
-    && win[0] + win[2] <= laid.win[0] + laid.win[2] + 0.01 && win[1] + win[3] <= laid.win[1] + laid.win[3] + 0.01) return;
   const dpr = window.devicePixelRatio || 1;
   const need = scale * dpr;
   const [w, h] = [Math.ceil(win[2] * need), Math.ceil(win[3] * need)];

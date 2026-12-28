@@ -101,6 +101,7 @@ async function compare(): Promise<void> {
   for (const part of ['off', 'way', 'rest', 'still', 'wheel']) for (const kind of kinds) { const d = all[kind][part]; say(`${part.padEnd(6)}${kind.padEnd(16)} mid ${v(d, .5)}  slowest tenth ${v(d, .9)}  slowest twentieth ${v(d, .95)}  worst ${v(d, 1)}  over 34ms ${(100 * d.filter((x) => x > 34).length / d.length).toFixed(0).padStart(3)}%  (${d.length})`); }
   say('DONE');
 }
+if (q.has('old')) (window as any).__old = true;
 (async () => {
   if (q.has('cmp')) { document.body.append(out); say(`${innerWidth}x${innerHeight} @${devicePixelRatio}`); return compare(); }
   document.getElementById('app')!.setAttribute('aria-hidden', 'true'); (document.getElementById('app') as any).inert = !q.has('look');
@@ -113,9 +114,10 @@ async function compare(): Promise<void> {
     P.start(s);
     document.getElementById('ready')?.click();
     await wait(Number(q.get('wait') || 11000)); await frames(3);
-    if (document.title === 'after' && (q.get('set') || 'midjourney') === 'midjourney') for (let i = 0; i < 60 && !document.querySelector('.mapwrap.pictured'); i++) await wait(500);
+    if (document.title === 'after' && !q.has('old') && (q.get('set') || 'midjourney') === 'midjourney') for (let i = 0; i < 60 && !document.querySelector('.mapwrap.pictured'); i++) await wait(500);
     await wait(1500);
     if (q.has('look')) {
+      if (!q.has('old')) for (let i = 0, n = -1; i < 30 && document.querySelectorAll('#stills image').length !== n; i++) { n = document.querySelectorAll('#stills image').length; await wait(1200); }
       out.remove();
       const st = document.createElement('style'); st.textContent = '*{animation:none!important;transition:none!important}'; document.head.append(st);
       for (const step of q.get('look')!.split(',').filter(Boolean)) {
