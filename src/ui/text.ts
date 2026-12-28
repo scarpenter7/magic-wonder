@@ -1,8 +1,9 @@
+import { SITE_INFO, TERRAIN_INFO } from './glossary';
 import { enterWords } from './ruins';
 import {
   BASIC_COLORS, WOUND,
   CARDS, ENEMY, RUIN, SKILL, SPELLS, TACTICS, UNIT, altarTribute, currentPlayerId, enemyAttack, lastTurn, levelFor, unitAbilitiesOf,
-  type Action, type Effect, type GameState, type Op, type Payment, type Player,
+  type Action, type Effect, type GameState, type Hex, type Op, type Payment, type Player,
 } from '../engine';
 
 /** Everything the screen says in words: payments, effects, and what each action does. */
@@ -452,6 +453,50 @@ export function endTurnWords(s: GameState): string {
 /** The rewards of the end of a turn, one by one. */
 export const REWARD_NAME: Record<Player['pending'][number]['kind'], string> = { spell: 'Spell', artifact: 'Artifact', advancedAction: 'Advanced Action', unit: 'Unit', crystal: 'crystal', levelUp: 'level-up' };
 
+/** With "a" or "an" where the name of one thing takes it: "a forest", "an ...", but "hills", "spawning grounds". */
+const oneOf = (name: string): string => (/s$/.test(name) ? name : `${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name}`);
+/**
+ * A space of the map by what is seen on it, as the game names it elsewhere: its terrain and its site, "a forest with a
+ * monster den" (Sam, 2026-12-28: the log gave coordinates nobody can read). Its tokens are left out: one may still be
+ * face down.
+ */
+export function placeWords(h: Hex | undefined): string {
+  if (!h) return 'another space';
+  const land = oneOf(TERRAIN_INFO[h.terrain].name.toLowerCase());
+  if (!h.site) return land;
+  const site = SITE_INFO[h.site].name.toLowerCase();
+  const named = h.site === 'city' && h.color ? `the ${h.color} city` : h.site === 'mine' && h.color ? oneOf(`${h.color} ${site}`) : oneOf(h.burned ? `burned ${site}` : site);
+  return `${land} with ${named}`;
+}
+
+/**
+ * What an action is called in the log: as `actionText`, with the space a hero moves to marked as a place, "{q,r|its
+ * name}", which the log shows as a link to it. The name is kept with it, as the space was then.
+ */
+export function logText(a: Action, s: GameState): string {
+  const text = actionText(a, s);
+  return a.type === 'move' ? text.replace(/ to .*$/, ` to {${a.q},${a.r}|${placeWords(s.hexes[`${a.q},${a.r}`])}}`) : text;
+}
+/** A piece of a log line: plain words, or the name of a space (`at`: which one). */
+export interface LogPart { text: string; at?: string }
+/** A log line in its pieces. A line kept from before places had names, "Move to 3,-4", is given one from the map. */
+export function logParts(said: string, s: GameState): LogPart[] {
+  const out: LogPart[] = [];
+  let from = 0;
+  for (const m of said.matchAll(/\{(-?\d+,-?\d+)\|([^{}]*)\}|(?<=\b(?:Move|Fly) to )(-?\d+,-?\d+)$/g)) {
+    if (m.index > from) out.push({ text: said.slice(from, m.index) });
+    const at = m[1] ?? m[3];
+    const text = m[2] ?? placeWords(s.hexes[at]);
+    // (A space that is not on the map shown has a name, and nowhere to lead.)
+    out.push(s.hexes[at] ? { text, at } : { text });
+    from = m.index + m[0].length;
+  }
+  if (from < said.length) out.push({ text: said.slice(from) });
+  return out;
+}
+/** A log line in plain words. */
+export const logWords = (said: string, s: GameState): string => logParts(said, s).map((x) => x.text).join('');
+
 export function actionText(a: Action, s: GameState): string {
   const p = s.players[currentPlayerId(s)!];
   const c = s.combat;
@@ -461,7 +506,7 @@ export function actionText(a: Action, s: GameState): string {
     case 'playCard': return `${MODE[a.mode]}: ${opsText(a.ops, s, { ...p, hand: p.hand.filter((_, i) => i !== a.handIndex) })}`;
     case 'rest': return `Rest (discard ${CARDS[p.hand[a.handIndex]].name} and all Wounds in hand)`;
     case 'slowRecovery': return 'Slow recovery (discard one Wound)';
-    case 'move': return a.fly ? `Fly to ${a.q},${a.r}` : `Move to ${a.q},${a.r}`;
+    case 'move': return `${a.fly ? 'Fly' : 'Move'} to ${placeWords(s.hexes[`${a.q},${a.r}`])}`;
     case 'agility': return a.to === 'melee' ? `Agility: spend ${c!.moveLeft} Move as Attack ${c!.moveLeft}` : `Agility: spend ${c!.moveLeft - (c!.moveLeft % 2)} Move as Ranged Attack ${Math.floor(c!.moveLeft / 2)}`;
     case 'wings': return `Wings of Night: ${enemyName(a.target)} does not attack (${c!.wings} Move)`;
     case 'yield': return `${s.mindRead!.steal ? 'Mind Steal' : 'Mind Read'}: give up ${CARDS[p.hand[a.handIndex]].name}`;

@@ -1429,3 +1429,8 @@ body.rewardopen:has(.fightpop) .coach.out { width: min(780px, calc(100% - 20px))
 .layout:has(> .tray.shut) > .grip-h { display: none; }
 .glowhint .tablink { all: unset; cursor: pointer; font-weight: 700; color: var(--accent, #e9c25a); text-decoration: underline; text-underline-offset: 2px; }
 .glowhint .tablink:hover, .glowhint .tablink:focus-visible { filter: brightness(1.2); }
+
+/* A space named in the log (Sam, 2026-12-28): a link that shows it on the map. */
+.log .placelink { cursor: pointer; color: var(--accent, #e9c25a); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; border-radius: 3px; }
+.log .placelink:hover { filter: brightness(1.25); }
+.log .placelink:focus-visible { outline: 2px solid var(--accent, #e9c25a); outline-offset: 1px; }
