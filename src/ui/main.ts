@@ -199,8 +199,23 @@ function foldHand(shut: boolean): void {
     // Another hero's Skills or Units were only being looked at: folding is done with them.
     if (tabHero !== null) { handTab = 'hand'; tabHero = null; }
   } else folded.delete('hand');
+  handMoved = Date.now();
   keepFolds();
 }
+/**
+ * Folding or opening moves the cards and the map under a pointer that has not moved, so the second click of a double
+ * click would play a card, or walk the hero. That one click is let go by. (Clicks from the keyboard have no `detail`.)
+ */
+let handMoved = 0;
+let lastClick = { x: 0, y: 0 };
+document.addEventListener('click', (e) => {
+  if (e.detail > 0 && Date.now() - handMoved < 500 && Math.hypot(e.clientX - lastClick.x, e.clientY - lastClick.y) < 10) {
+    e.stopPropagation();
+    e.preventDefault();
+    return;
+  }
+  lastClick = { x: e.clientX, y: e.clientY };
+}, true);
 
 /** Whether an action on offer can be undone once taken. Set afresh each time the screen is drawn. */
 let fixedOf: (a: Action) => boolean = () => false;
