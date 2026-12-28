@@ -1418,7 +1418,8 @@ body.rewardopen:has(.fightpop) .coach.out { width: min(780px, calc(100% - 20px))
 .mapwrap.moving > #map { will-change: transform; }
 .mapwrap.moving > #map * { animation-play-state: paused !important; }
 /* The painted land, once it is ready as one picture (landpic.ts), lies under the map; the map then leaves it out. */
-.mapwrap > .landpic { position: absolute; z-index: -2; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; will-change: transform; }
+.mapwrap > .landpic { position: absolute; z-index: -2; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; }
+.mapwrap.moving > .landpic { will-change: transform; }
 .mapwrap.pictured > #map > .land { display: none; }
 
 /* The hand panel folded (Sam, 2026-12-28): the bar and the tabs stay, the rest is out of sight and out of reach. The
