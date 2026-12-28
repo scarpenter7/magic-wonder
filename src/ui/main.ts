@@ -33,7 +33,7 @@ import { landHolds, layLand, pictureLand, readyLand, setLand, slideLand } from '
 import { drawHexOver, hexOver, restHexOver } from './hexover';
 import { rectOf, stillMap } from './stills';
 import { reachable, type Reach } from './reach';
-import { FAMILIES, LOCK, decisionPath, distinct, setView, treeView, type Family, type Leaf } from './choices';
+import { FAMILIES, LOCK, decisionPath, distinct, heldDice, setView, treeView, type Family, type HeldDice, type Leaf } from './choices';
 import { connect } from '../net/platform';
 import { showCode, type Account } from '../net/account';
 import { Saves, newSaveId, type SaveMeta } from './saves';
@@ -2192,27 +2192,35 @@ export function sourceLeft(s: GameState, p: Player): { left: number; of: number;
   const of = (frozen ? 0 : 1) + p.extraDice;
   return { left: p.diceLocked ? 0 : Math.max(0, of - p.diceUsed), of, used: p.diceUsed, frozen, locked: p.diceLocked };
 }
+/** Dice already chosen for a card, Skill or Unit whose other choices are still open on this screen, and its name. */
+let held: (HeldDice & { name: string }) | null = null;
+/** The hero as the Source sees them: with the dice chosen so far for what is still being played counted as used. */
+const withHeld = (p: Player): Player => (held ? { ...p, diceUsed: p.diceUsed + held.used, extraDice: p.extraDice + held.extra } : p);
 /** The count beside the Source: how many dice the hero whose turn it is may still use, with why on pointing. */
 function sourceCount(s: GameState): string {
   const p = s.players[currentPlayerId(s) ?? -1];
   if (!p || s.phase === 'tactics') return '';
-  const n = sourceLeft(s, p);
+  const n = sourceLeft(s, withHeld(p));
   const who = p.controller === 'human' && s.players.filter((x) => x.controller === 'human').length === 1 ? 'You' : p.name;
   const may = who === 'You' ? 'You may' : `${p.name} may`;
   const why = [
     `${may} still use ${n.left === 0 ? 'no' : n.left} ${n.left === 1 ? 'die' : 'dice'} from the Source this turn.`,
     n.locked ? 'Who Needs Magic? was used at its full value, which rules out Source dice for the rest of the turn.'
       : `This turn allows ${n.of} in all${n.used ? `, and ${n.used} ${n.used === 1 ? 'has' : 'have'} been used` : ''}: ${n.frozen ? "a rival's Source Freeze holds back the usual one" : 'one every turn'}${p.extraDice ? `, and ${p.extraDice} more from cards or Skills played this turn` : ''}.`,
-    'Cards and Skills such as Mana Draw allow more. A die is used up when its mana is paid; mana tokens and crystals do not count.',
+    ...(held?.used ? [`${held.used === 1 ? 'One of them is' : `${held.used} of them are`} in use for ${held.name}, whose choices are still open. Closing them puts ${held.used === 1 ? 'the die' : 'the dice'} back.`] : []),
+    'Cards and Skills such as Mana Draw allow more. A die is used up as soon as it is chosen to pay; mana tokens and crystals do not count.',
   ];
   return `<span class="srcleft${n.left ? '' : ' none'}" data-srcleft="${n.left}" ${tip(`<b class="ttitle">Source dice left: ${n.left}</b>${why.map((x) => line(kw(x))).join('')}`)}${watch(`srcleft-${p.id}`, n.left, 'pop')}><b>${n.left}</b> left</span>`;
 }
 const dice = (s: GameState): string => {
   const p = s.players[currentPlayerId(s) ?? -1];
-  const none = !!p && s.phase !== 'tactics' && sourceLeft(s, p).left === 0;
+  const none = !!p && s.phase !== 'tactics' && sourceLeft(s, withHeld(p)).left === 0;
   return s.source.map((d, i) => {
-    const why = d.takenBy === null ? manaOff(s, p, d.color, true) : '';
-    return `<span data-key="die-${i}" data-state="${d.color}-${d.takenBy !== null}"${why ? ' data-off="1"' : ''}${none && d.takenBy === null ? ' data-noleft="1"' : ''} ${tip(`<b class="ttitle">${cap(d.color)} die</b>${line(kw(`One of the mana dice in the Source. ${d.takenBy !== null ? 'Already taken this turn.' : why ? why : none ? `Free, but ${p.name} has no Source dice left to use this turn.` : `Free to use as ${d.color} mana.`}`))}`)}>${crossed(dieSvg(d.color, d.takenBy !== null, 30), why)}</span>`;
+    // A die chosen for something still being played looks taken, but keeps its state: nothing has been rolled or spent.
+    const mine = d.takenBy === null && !!held?.dice.includes(i);
+    const taken = d.takenBy !== null || mine;
+    const why = !taken ? manaOff(s, p, d.color, true) : '';
+    return `<span data-key="die-${i}" data-state="${d.color}-${d.takenBy !== null}"${why ? ' data-off="1"' : ''}${mine ? ' data-held="1"' : none && !taken ? ' data-noleft="1"' : ''} ${tip(`<b class="ttitle">${cap(d.color)} die</b>${line(kw(`One of the mana dice in the Source. ${mine ? `In use for ${held!.name}, whose choices are still open. Closing them puts it back.` : taken ? 'Already taken this turn.' : why ? why : none ? `Free, but ${p.name} has no Source dice left to use this turn.` : `Free to use as ${d.color} mana.`}`))}`)}>${crossed(dieSvg(d.color, taken, 30), why)}</span>`;
   }).join('');
 };
 const mana = (rec: Record<string, number>, term: string, key: string, size = 16, off: (color: string) => string = () => ''): string =>
@@ -3404,9 +3412,12 @@ function draw(): void {
   // A long list of choices is offered a decision at a time; a list of combinations as things to tick.
   const leaf = (a: Action): Leaf => ({ a, index: legal.indexOf(a), text: describeFor(a, s), path: decisionPath(a, s), fixed: fixedOf(a) });
   pickTargets = [];
+  held = null;
   const tree = (acts: Action[], scope: string, heading = '', foldable = false): string => {
     const view = treeView(distinct(acts.map(leaf), s), picks?.scope === scope ? picks.path : [], heading, pickTargets.length, foldable);
     view.targets.forEach((path) => pickTargets.push({ scope, path }));
+    const dice = heldDice(view.on, view.trail, s);
+    if (dice.dice.length || dice.extra) held = { ...dice, name: heading.replace(/<[^>]*>/g, '') };
     return view.html;
   };
   // Resting is a way to spend the turn, not a way to play one card: one button, then which card to give up.
@@ -3486,7 +3497,8 @@ function draw(): void {
     const ownRes = (name: string, value: number, flag = '') => watch(`res-${own!.id}-${name}`, value, flag);
     const counters = own ? `${chip('move', `Move ${own.movePoints}`, 'move', 'big', ownRes('move', own.movePoints))}${influenceChip(s, own, ownRes('influence', own.influencePoints))}${own.healPoints ? chip('heal', `Healing ${own.healPoints}`, 'heal', 'big', ownRes('heal', own.healPoints, 'pop')) : ''}<span class="poolbox" data-pool="mana"><span class="lbl" data-kw="token">Mana</span>${mana(ownTokens, 'token', `t${own.id}`, 30, (c) => manaOff(s, own, c))}</span><span class="poolbox" data-pool="crystals"><span class="lbl" data-kw="crystal">Crystals</span>${mana(own.crystals, 'crystal', `tc${own.id}`, 30)}</span>` : '';
     // The Source is shared, so its dice show above the hand whoever's turn it is, beside the Mana and Crystals (G29).
-    const source = `<span class="srcbox poolbox"><span class="lbl" data-kw="source">${extraOf('icon-die') ? iconSvg('die', 16) : ''}Source</span>${sourceCount(s)}<span class="dice">${dice(s)}</span></span>`;
+    // (Drawn after the choices under it, which may have spoken for a die: `held`.)
+    const source = (): string => `<span class="srcbox poolbox"><span class="lbl" data-kw="source">${extraOf('icon-die') ? iconSvg('die', 16) : ''}Source</span>${sourceCount(s)}<span class="dice">${dice(s)}</span></span>`;
     // The hand panel's tabs (G67): the hand, and the Skills and Units of the hero shown, or of the hero picked.
     const tabWho = tabHero !== null && s.players[tabHero] ? s.players[tabHero] : shown;
     if (!tabWho) handTab = 'hand';
@@ -3531,7 +3543,7 @@ function draw(): void {
       ? tabView(s, tabWho, !away && human, legal, tree)
       : `${selected.length ? `<div class="choices">${tree(selected, `card-${selectedCard}`, `<b>${esc(selectedPart === 'strong' && CARDS[p.hand[selectedCard!]].type === 'spell' ? SPELLS.find((x) => x.id === p.hand[selectedCard!])?.nightName ?? CARDS[p.hand[selectedCard!]].name : CARDS[p.hand[selectedCard!]].name)}</b>`)}<button class="closex" data-closechoices title="Close without playing the card">✕</button></div>` : ''}
       ${shown ? `<div class="hand" data-handof="${shown.id}">${hand || '<span class="dim">No cards in hand.</span>'}</div>` : ''}${payPop}`;
-    tray = `<div class="res">${counters}${source}${shown ? pileBar(shown) : ''}</div>${tabs}${body}`;
+    tray = `<div class="res">${counters}${source()}${shown ? pileBar(shown) : ''}</div>${tabs}${body}`;
   }
   const said = caption && (replay || !human) ? `<div class="caption">${heroPortrait(s.players[caption.pid].hero, heroColor(s.players[caption.pid].hero, caption.pid), 24)}<b>${esc(s.players[caption.pid].name)}</b> ${esc(caption.text)}</div>` : '';
   const steps = replay ? replay.rec.steps.slice(0, replay.k).flatMap((x, i, all) => { const over = fightEnded(i ? all[i - 1].state : replay!.rec.start, x.state); return [sidewaysWords(sayFor(x.action, i ? all[i - 1].state : replay!.rec.start), sidewaysPlay(replay!.rec, i)), ...(over ? fightLines(over) : [])]; }).reverse() : log.slice(-40).reverse();

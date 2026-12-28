@@ -155,14 +155,52 @@ export function decisionPath(a: Action, s: GameState): string[] {
   } catch { return whole(); }
 }
 
+/** Dice of the Source that decisions taken so far have already spoken for, while the rest of the action is still open. */
+export interface HeldDice { /** Which dice, by their place in the Source. */ dice: number[]; /** How many of them count against the dice the turn allows. */ used: number; /** Further dice the decisions allow. */ extra: number }
+
+/**
+ * The Source dice settled by the decisions of `trail`, for an action that begins with them (Sam, 2026-12-28: a die that
+ * pays for Magic Talent's strong effect is used up as soon as that is chosen, not only once the Spell is chosen too).
+ * Each step of the action that takes a die is looked for by its own words among the decisions, each as often as it was
+ * taken: a payment still to be chosen is not among them.
+ */
+export function heldDice(a: Action, trail: string[], s: GameState): HeldDice {
+  const out: HeldDice = { dice: [], used: 0, extra: 0 };
+  if (!('ops' in a)) return out;
+  const p = s.players[currentPlayerId(s)!];
+  const left = [...trail];
+  const said = (words: string, whole = true): boolean => {
+    const at = left.findIndex((label) => (whole ? label === words : label.includes(words)));
+    if (at >= 0 && whole) left.splice(at, 1);
+    return at >= 0;
+  };
+  for (const o of a.ops) {
+    if ((o.op === 'pay' || o.op === 'polarize') && (o.payment.from === 'die' || o.payment.from === 'blackDie')) {
+      if (said(opText(o, s, p))) { out.dice.push(o.payment.index); out.used++; }
+    // Mana Draw and Mana Claim take a die beside the one the turn allows.
+    } else if (o.op === 'setDie' || o.op === 'manaClaim') {
+      if (said(steps([o], s, p)[0])) out.dice.push(o.index);
+    } else if (o.op === 'extraDie' && said(opText(o, s, p), false)) out.extra++;
+  }
+  return out;
+}
+
 /**
  * The same choice is offered once. Two actions that are made of the same steps in another order and leave the
  * game in exactly the same state (a blue crystal for the card and the blue die for its effect, or the other way
- * round) are one choice to the player; the first of them stands for both.
+ * round) are one choice to the player; the first of them stands for both. Not so where there is something else to
+ * decide between the two payments (`apart`): Magic Talent paid with the blue die and its blue Spell with the crystal is
+ * reached through the die alone, and would be missing among the Spells there.
  */
 export function distinct(leaves: Leaf[], s: GameState): Leaf[] {
   const after = new Map<Leaf, string>();
   const state = (l: Leaf): string => { if (!after.has(l)) { let out = `? ${l.index}`; try { out = JSON.stringify(applyAction(s, l.a, true).state); } catch { /* not an action for now */ } after.set(l, out); } return after.get(l)!; };
+  const apart = (l: Leaf, other: Leaf): boolean => {
+    const from = l.path.findIndex((label, i) => label !== other.path[i]);
+    if (from < 0 || !l.path[from].startsWith('pay ') || !other.path[from]?.startsWith('pay ')) return false;
+    const next = l.path[from + 1];
+    return !!next && !next.startsWith('pay ') && leaves.some((x) => x.path[from + 1] !== next && l.path.slice(0, from + 1).every((label, i) => x.path[i] === label));
+  };
   const seen = new Map<string, Leaf[]>();
   return leaves.filter((l) => {
     // Choices made by ticking things (cards to swap, dice to re-roll, enemies) are told apart by what is ticked, never
@@ -170,7 +208,7 @@ export function distinct(leaves: Leaf[], s: GameState): Leaf[] {
     if (itemsOf(l.a)) return true;
     const key = [...l.path].sort().join('\u0001');
     const alike = seen.get(key) ?? [];
-    if (alike.some((other) => state(other) === state(l))) return false;
+    if (alike.some((other) => !apart(l, other) && state(other) === state(l))) return false;
     seen.set(key, [...alike, l]);
     return true;
   });
@@ -251,6 +289,10 @@ export interface TreeView {
   depth: number;
   /** The actions offered as buttons in this view, each with the decisions that make it up. */
   acts: { index: number; path: string[] }[];
+  /** The decisions behind this view, in words, those with a single answer among them. */
+  trail: string[];
+  /** One of the actions they can still lead to. */
+  on: Action;
 }
 
 /**
@@ -327,7 +369,7 @@ export function treeView(given: Leaf[], picks: string[], heading: string, first 
     if (back) targets.push(back);
     crumbs = `<span class="crumbs">${back ? `<button class="back" data-pick="${first + targets.length - 1}" title="Back one step" aria-label="Back one step">${buttonIcon('back')}</button>` : ''}${trail.map((label) => `<span>${esc(label)}</span>`).join('<i>›</i>')}</span>`;
   }
-  return { html: `${heading}${crumbs}${ask ? `<span class="ask">${ask}</span>` : ''}${buttons}`, targets, depth, acts };
+  return { html: `${heading}${crumbs}${ask ? `<span class="ask">${ask}</span>` : ''}${buttons}`, targets, depth, acts, trail, on: leaves[0].a };
 }
 
 // ---------------------------------------------------------------- choosing several things at once
