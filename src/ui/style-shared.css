@@ -1445,6 +1445,12 @@ body.rewardopen:has(.fightpop) .coach.out { width: min(780px, calc(100% - 20px))
 .glowhint .tablink { all: unset; cursor: pointer; font-weight: 700; color: var(--accent, #e9c25a); text-decoration: underline; text-underline-offset: 2px; }
 .glowhint .tablink:hover, .glowhint .tablink:focus-visible { filter: brightness(1.2); }
 
+/* In the log (Sam, 2026-12-28): a space is a link that shows it on the map; a card's name shows the card on pointing. */
+.log .cardname { cursor: help; color: var(--ink, #e8e2d4); text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 2px; }
+.log .cardname:hover, .log .cardname.tip-src { filter: brightness(1.25); }
+.log .placelink { cursor: pointer; color: var(--accent, #e9c25a); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; border-radius: 3px; }
+.log .placelink:hover { filter: brightness(1.25); }
+.log .placelink:focus-visible { outline: 2px solid var(--accent, #e9c25a); outline-offset: 1px; }
 /* Cards played sideways in a replay (Sam, 2026-12-28): the card lies on its side, turned once inside a holder as wide
    as a card is high; what it gave stands on it, and what made it worth more in the room left under it. */
 .sideplay { --cw: 140px; flex: none; width: var(--fh-card); height: var(--fh-card); display: flex; flex-direction: column; gap: 5px; }

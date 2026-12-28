@@ -11,7 +11,7 @@ import { bandSvg, bookMark, coverSvg, wholeOf, wholeSvg, extraOf, fitted, fogPat
 import { DEFAULT_THEME, THEMES, applyTheme, artSet, heroColor, heroColors, setTheme, theme } from './theme';
 import { TUTORIAL, tutorialGame, type TutorialStep } from './tutorial';
 import { SCORE_PARTS, guideSource } from './guide';
-import { ELEMENT, REWARD_NAME, actionText, cap, effectText, esc, opText, payText } from './text';
+import { ELEMENT, REWARD_NAME, actionText, cap, effectText, esc, logParts, logText, logWords, opText, payText } from './text';
 import { hideTips, installTips, refreshTip, reputationTrack, resetTips, setHeroHelp, tip } from './tooltip';
 import './encyclopedia';
 import { openHero } from './heroview';
@@ -131,8 +131,11 @@ let aiTimer: ReturnType<typeof setTimeout> | null = null;
 
 const app = (): HTMLElement => document.getElementById('app')!;
 
-/** The part of the map on screen. `auto` follows the game; once the player zooms or drags, it stays where they put it. */
-let view: { auto: boolean; cx: number; cy: number; w: number } = { auto: true, cx: 0, cy: 0, w: 400 };
+/**
+ * The part of the map on screen. `auto` follows the game; once the player zooms or drags, it stays where they put it.
+ * `at`: the space a link in the log went to, which may stand in the middle even at the very edge of the land.
+ */
+let view: { auto: boolean; cx: number; cy: number; w: number; at?: string } = { auto: true, cx: 0, cy: 0, w: 400 };
 let mapBox = { x: 0, y: 0, w: 1, h: 1 };
 let focus: [number, number] = [0, 0];
 let dragged = false;
@@ -344,7 +347,8 @@ function turnBack(k: KeptTurn): TurnRecord | null {
     if (!k.start) return null;
     let s = upgrade(k.start);
     const start = s;
-    const steps = k.steps.map((x) => { s = applyAction(s, x.action, true).state; return { action: x.action, state: s, text: String(x.text), cardId: x.cardId }; });
+    // (The words are made anew: those kept by an older page may give a space by its coordinates.)
+    const steps = k.steps.map((x) => { const text = describeFor(x.action, s); s = applyAction(s, x.action, true).state; return { action: x.action, state: s, text, cardId: x.cardId }; });
     return { pid: k.pid, round: k.round, start, steps, ended: !!k.ended };
   } catch { return null; }
 }
@@ -434,6 +438,25 @@ function keptGame(): Kept | null {
   try { return readKept(JSON.parse(localStorage.getItem(SAVE) ?? 'null')); } catch { return null; }
 }
 
+/**
+ * Lines of a log kept by an older page said only what a card did, "Basic: Heal 1". Where the turn is still kept for
+ * Replay, the card is known, and the line names it as one written today does. The newest turn comes first, each from
+ * its last line back, so that lines that read the same go to the right turn.
+ */
+function nameOldCards(turns: { kept: KeptTurn; rec: TurnRecord }[]): void {
+  for (const { kept, rec } of [...turns].sort((a, b) => Number(!!b.kept.open) - Number(!!a.kept.open))) {
+    const who = rec.start.players[rec.pid].name;
+    let to = log.length;
+    for (let i = rec.steps.length - 1; i >= 0 && to > 0; i--) {
+      if (!rec.steps[i].cardId) continue;
+      const at = log.lastIndexOf(`${who}: ${kept.steps[i].text}`, to - 1);
+      if (at < 0) continue;
+      log[at] = `${who}: ${sayFor(rec.steps[i].action, i ? rec.steps[i - 1].state : rec.start)}`;
+      to = at;
+    }
+  }
+}
+
 /** Put a kept game back on screen. */
 function continueGame(kept: Kept): void {
   if (online) leaveOnline(false, false);
@@ -443,12 +466,15 @@ function continueGame(kept: Kept): void {
   if (kept.ai && Number.isFinite(kept.ai.playouts) && Number.isFinite(kept.ai.maxMs)) aiOptions = { playouts: kept.ai.playouts, maxMs: kept.ai.maxMs };
   // The turns that can be replayed, and the one under way, come back with the game.
   turnsLost = new Set(Array.isArray(kept.turnsLost) ? kept.turnsLost.filter(Number.isInteger) : []);
+  const back: { kept: KeptTurn; rec: TurnRecord }[] = [];
   for (const k of Array.isArray(kept.turns) ? kept.turns : []) {
     const r = turnBack(k);
     if (!r) { if (!k.open && Number.isInteger(k.pid)) turnsLost.add(k.pid); continue; }
     if (k.open) recording = r;
     else lastTurn[r.pid] = r;
+    back.push({ kept: k, rec: r });
   }
+  nameOldCards(back);
   // What each player had already seen in their tabs (G82); a hero not in it sees all at first sight.
   seen = new Map();
   for (const [id, x] of Object.entries(kept.seen && typeof kept.seen === 'object' ? kept.seen : {})) {
@@ -517,6 +543,8 @@ try { mapTurn = ((Number(localStorage.getItem(TURN_KEY)) || 0) % 6 + 6) % 6; } c
 /** A space's place on the turned map: its axial coordinates turned by one hex side `n` times. */
 const turned = (q: number, r: number, n = mapTurn): [number, number] => { for (let i = 0; i < n; i++) [q, r] = [-r, q + r]; return [q, r]; };
 const px = (q: number, r: number): [number, number] => geo().px(...turned(q, r));
+/** Where a space lies on the map, by its key. */
+const spaceAt = (k: string): [number, number] => { const [q, r] = k.split(',').map(Number); return px(q, r); };
 /** Turn the map by one hex side to the left (counter-clockwise, -1) or right (+1), or back to the usual view (0). */
 function turnMap(way: -1 | 0 | 1): void {
   // Which way one step of `turned` goes on screen depends on the layout, so measure it.
@@ -1383,13 +1411,15 @@ function applyView(smooth = false, moving = false): void {
   const h = view.w / aspect;
   // The view may be dragged a little past each edge of the map (G26): by a third of the view, at most about three
   // spaces, so the edge and some of what lies beyond it can be seen, and most of the view always shows the map.
-  const within = (c: number, lo: number, size: number, span: number) => {
+  // A space shown from the log may always stand in the middle.
+  const [atX, atY] = view.at ? spaceAt(view.at) : [view.cx, view.cy];
+  const within = (c: number, lo: number, size: number, span: number, at: number) => {
     const slack = Math.min(span / 3, mapSlack());
     const [min, max] = span >= size ? [lo + size / 2, lo + size / 2] : [lo + span / 2, lo + size - span / 2];
-    return Math.max(min - slack, Math.min(max + slack, c));
+    return Math.max(Math.min(min - slack, view.at ? at : Infinity), Math.min(Math.max(max + slack, view.at ? at : -Infinity), c));
   };
-  view.cx = within(view.cx, mapBox.x, mapBox.w, view.w);
-  view.cy = within(view.cy, mapBox.y, mapBox.h, h);
+  view.cx = within(view.cx, mapBox.x, mapBox.w, view.w, atX);
+  view.cy = within(view.cy, mapBox.y, mapBox.h, h, atY);
   const target = [view.cx - view.w / 2, view.cy - h / 2, view.w, h];
   const run = ++camRun;
   const from = shownBox;
@@ -1418,6 +1448,29 @@ function applyView(smooth = false, moving = false): void {
   requestAnimationFrame(frame);
   // Where frames come late or not at all, the glide still ends where it was going.
   setTimeout(() => { const el = document.getElementById('map'); if (run === camRun && el && shownBox !== target) { camRun++; showView(el, wrap, target, true); } }, 420);
+}
+
+/**
+ * A space named in the log was clicked (Sam, 2026-12-28): the map goes there, at the scale it has, and the space is
+ * selected, as by a click on it. What stands over the map makes way: the combat screen is put away as its Hide button
+ * does (Combat: show brings it back), and a card pile or an offer closes. A replay stops there until it is played on.
+ * `s` is the game as it is on screen.
+ */
+function showPlace(k: string, s: GameState): void {
+  if (!s.hexes[k]) return;
+  if (s.combat) combatHidden = fightId(s);
+  pile = null; pileHero = null;
+  recruiting = null; buying = null; learningOpen = false; preparing = false; daring = null; saveMenu = false;
+  if (replay && replay.k < replay.rec.steps.length) {
+    if (replayTimer) clearTimeout(replayTimer);
+    replay.paused = true;
+  }
+  inspect = k;
+  const [cx, cy] = spaceAt(k);
+  view = { ...view, auto: false, cx, cy, at: k };
+  render(replay ? null : 350);
+  // Where the page itself scrolls (a narrow window has the log far below the map), the map comes into sight.
+  document.querySelector<HTMLElement>('.mapwrap')?.scrollIntoView?.({ block: 'nearest' });
 }
 
 function zoom(factor: number, at?: { x: number; y: number }, moving = false): void {
@@ -2208,6 +2261,21 @@ function namesIn(s: GameState, html: string): string {
   return html.replace(re, (_, pre: string, name: string) => `${pre}<span class="hname" style="--hero:${names.find((x) => x.name === name)!.color}">${name}</span>`);
 }
 
+/**
+ * The log: heroes in their colours, each space it names as a link that shows it on the map, and each card and Unit with
+ * the card itself on pointing at its name, as in the offers (Sam, 2026-12-28).
+ */
+function logLines(s: GameState, lines: string[]): string {
+  const shown = new Map<string, string>();
+  const faceTip = (key: string, face: () => string): string => { if (!shown.has(key)) shown.set(key, tip(face())); return shown.get(key)!; };
+  return lines.map((said) => logParts(said, s).map(({ text, at, card, unit }) => {
+    if (at) return `<span class="placelink" role="button" tabindex="0" data-place="${at}" title="Show it on the map">${esc(text)}</span>`;
+    if (card) return `<span class="cardname" ${faceTip(card, () => cardFace(card, { cls: 'big', terms: true }))}>${esc(text)}</span>`;
+    if (unit) return `<span class="cardname" ${faceTip(`unit ${unit}`, () => unitFace(unit, { cls: 'big', terms: true }) + unitNotes(unit))}>${esc(text)}</span>`;
+    return namesIn(s, esc(text));
+  }).join('')).join('<br>');
+}
+
 const ORDINAL = ['1st', '2nd', '3rd', '4th', '5th', '6th'];
 
 /**
@@ -2719,6 +2787,19 @@ function combatAside(s: GameState): string {
 
 function describeFor(a: Action, s: GameState): string {
   try { return actionText(a, s); } catch { return a.type; }
+}
+/** The same for the log, which names the card played and marks spaces and Units (`logText`). */
+function sayFor(a: Action, s: GameState): string {
+  try { return logText(a, s); } catch { return a.type; }
+}
+
+/** The log's line for an action about to be taken; a sideways card worth more than 1 says what raised it, as a replay does. */
+function lineFor(a: Action, s: GameState): string {
+  const said = sayFor(a, s);
+  const pid = currentPlayerId(s)!;
+  const { start, steps } = recording?.pid === pid ? recording : { start: s, steps: [] };
+  const cardId = 'handIndex' in a ? s.players[pid].hand[a.handIndex] : undefined;
+  try { return sidewaysWords(said, sidewaysPlay({ pid, start, steps: [...steps, { action: a, state: s, cardId }] }, steps.length)); } catch { return said; }
 }
 
 /** A move of the turn in a few words, the card first when a card was played. */
@@ -3338,7 +3419,7 @@ function draw(): void {
     tray = `<div class="res">${counters}${source}${shown ? pileBar(shown) : ''}</div>${tabs}${body}`;
   }
   const said = caption && (replay || !human) ? `<div class="caption">${heroPortrait(s.players[caption.pid].hero, heroColor(s.players[caption.pid].hero, caption.pid), 24)}<b>${esc(s.players[caption.pid].name)}</b> ${esc(caption.text)}</div>` : '';
-  const steps = replay ? replay.rec.steps.slice(0, replay.k).flatMap((x, i, all) => { const over = fightEnded(i ? all[i - 1].state : replay!.rec.start, x.state); return [stepText(replay!.rec, i), ...(over ? fightLines(over) : [])]; }).reverse() : log.slice(-40).reverse();
+  const steps = replay ? replay.rec.steps.slice(0, replay.k).flatMap((x, i, all) => { const over = fightEnded(i ? all[i - 1].state : replay!.rec.start, x.state); return [sidewaysWords(sayFor(x.action, i ? all[i - 1].state : replay!.rec.start), sidewaysPlay(replay!.rec, i)), ...(over ? fightLines(over) : [])]; }).reverse() : log.slice(-40).reverse();
 
   // The turn panel. During a fight it stands in the combat screen, over the map (G101).
   // The Skills that can help now: in the turn panel, or above the first enemy on the combat screen.
@@ -3406,7 +3487,7 @@ function draw(): void {
     <div class="tray${s.time === 'night' ? ' night' : ''}${handShut ? ' shut' : ''}">${tray}</div>${grips()}
     <div class="side">
       <div class="sidescroll">
-      ${fold('log', replay ? 'This turn so far' : 'Log', `<div class="log">${steps.map((t) => namesIn(s, esc(t))).join('<br>')}</div>`, { box: true, sum: steps.length ? esc(steps[0]) : '' })}
+      ${fold('log', replay ? 'This turn so far' : 'Log', `<div class="log">${logLines(s, steps)}</div>`, { box: true, sum: steps.length ? esc(logWords(steps[0], s)) : '' })}
       ${online && !replay ? onlineBox() : ''}
       ${fold('heroes', 'Heroes', heroOrder(s).map((o) => playerBox(s, s.players[o.id], o.id === pid, o.id === shown?.id, o)).join(''), { box: true, sum: heroOrder(s).map((o) => (o.id === pid ? `<b class="sumnow" style="--hero:${heroColor(s.players[o.id].hero, o.id)}">▶ ${esc(s.players[o.id].name)} ${s.players[o.id].fame}</b>` : `${esc(s.players[o.id].name)} ${s.players[o.id].fame}`)).join(' · ') })}
       <div class="box offers">${offers}</div>
@@ -3634,6 +3715,12 @@ function draw(): void {
     el.onclick = () => { if (!dragged) look(inspect === el.dataset.hex ? null : el.dataset.hex!); };
     el.oncontextmenu = (e) => { e.preventDefault(); look(el.dataset.hex!); };
   });
+  // A space named in the log: shown on the map, by a click or from the keyboard, which stays on that link.
+  app().querySelectorAll<HTMLElement>('.log [data-place]').forEach((el, i) => {
+    const go = () => { showPlace(el.dataset.place!, s); app().querySelectorAll<HTMLElement>('.log [data-place]')[i]?.focus({ preventScroll: true }); };
+    el.onclick = go;
+    el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
+  });
   // The piles of cards: a button opens one over the map, the same button or the cross puts it away.
   app().querySelectorAll<HTMLElement>('[data-pile]').forEach((el) => (el.onclick = () => {
     const kind = el.dataset.pile as Pile;
@@ -3857,7 +3944,7 @@ function perform(a: Action, heard = false): number {
   const cardId = 'handIndex' in a ? before.players[pid].hand[a.handIndex] : undefined;
   const fromHand = handOf === pid;
   const snap = capture();
-  log.push(`${before.players[pid].name}: ${text}`);
+  log.push(`${before.players[pid].name}: ${lineFor(a, before)}`);
   game.act(a);
   picks = null;
   ticks = null;
@@ -4281,6 +4368,8 @@ function replayStep(): void {
   if (replay.k >= rec.steps.length) return;
   const prev = replay.k === 0 ? rec.start : rec.steps[replay.k - 1].state;
   const step = rec.steps[replay.k];
+  // After a look at a space named in the log, the map follows the turn again.
+  if (view.at) view.auto = true;
   const snap = capture();
   replay.k++;
   caption = { pid: rec.pid, text: stepText(rec, replay.k - 1) };
@@ -4304,6 +4393,7 @@ function replayControl(what: string): void {
   // Back one step (G57): paused, the screen as it stood after the step before, with no motion played backwards.
   if (what === 'prev') {
     replay.paused = true;
+    if (view.at) view.auto = true;
     if (replay.k <= 1) return render(null);
     replay.k--;
     replay.read = undefined;
@@ -4671,7 +4761,7 @@ const hooks: Hooks = {
     const before = game!.state;
     const pid = currentPlayerId(before)!;
     const text = describeFor(entry, before);
-    log.push(`${before.players[pid].name}: ${text}`);
+    log.push(`${before.players[pid].name}: ${lineFor(entry, before)}`);
     game!.act(entry);
     const searched = searchWords(entry, before, game!.state);
     if (searched) log.push(`${before.players[pid].name}: Mana Search rolled ${searched}`);
