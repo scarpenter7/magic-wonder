@@ -552,14 +552,13 @@ describe('UI', () => {
       // Every step says what to do now, and lights it up: its own line, or the Next button.
       const lit = pulsing();
       const next = document.querySelector<HTMLElement>('[data-tut="next"]');
-      const offered = [...document.querySelectorAll<HTMLElement>('[data-act]')].filter((b) => !b.classList.contains('notnow'));
       expect(!!next, title).toBe(reads);
       expect(todo(), title).toBe(reads ? '' : step.todo);
       expect(lit.length, title).toBeGreaterThan(0);
       // Whatever a step points at is there to be lit: every part of it.
       for (const part of (step.spot ?? '').split(', ').filter(Boolean)) expect(document.querySelector(part)?.classList.contains('spot'), `${title}: ${part}`).toBe(true);
-      // The enemies' rows show every choice they have in any game (Sam, 2026-12-28), and all but the lit one are plainly
-      // out of use: pressing one changes nothing.
+      // The enemies' rows show every choice they have in any game (Sam, 2026-12-28); pressing another than the lesson's
+      // changes nothing, and the coach says so. (All the choices of every step: tutorial-choices.test.ts.)
       const rows = [...document.querySelectorAll<HTMLElement>('.combatscreen .cerow')];
       const phase = document.querySelector('.combatscreen .phase.on')?.textContent;
       for (const row of rows) {
@@ -572,22 +571,22 @@ describe('UI', () => {
           expect(words.some((w) => /^Give it to a Unit|takes it/.test(w)), `${title}: ${words}`).toBe(true);
         } else expect(words.length, `${title}: ${words}`).toBe(1);
         for (const b of choices) if (!lit.includes(b) && !b.matches('[data-accept]:not([data-tohand])')) {
-          expect(b.classList.contains('notnow'), `${title}: ${b.textContent}`).toBe(true);
           b.click();
+          expect(coach()!.querySelector('.stray'), `${title}: ${b.textContent}`).not.toBeNull();
           expect(coach()!.querySelector('.n')!.textContent, title).toContain(`${n} of`);
           expect(b.isConnected, title).toBe(true);
         }
       }
       // How a Unit would take the blow can be looked at, with the way back lit.
-      const share = document.querySelector<HTMLElement>('.cerow [data-accept]:not([data-tohand]):not(.notnow)');
-      expect(!!share, title).toBe(title === 'Who takes it?');
-      if (share) {
+      const share = document.querySelector<HTMLElement>('.cerow [data-accept]:not([data-tohand])');
+      if (title === 'Who takes it?') expect(share).not.toBeNull();
+      if (share && title === 'Who takes it?') {
         share.click();
         expect([...document.querySelectorAll('.takechoice .tk b')].map((b) => b.textContent)).toEqual(['Your hero', 'Peasants · Armor 3']);
-        expect(todo()).toContain('click Your hero');
+        expect(todo()).toContain('Click Your hero');
         expect(pulsing()).toEqual([document.querySelector('.takechoice [data-take-to=""]')]);
-        document.querySelector<HTMLElement>('.takechoice [data-take-to="peasants"], .takechoice .tk.notnow')!.click();
-        expect(document.querySelector('.takechoice'), title).not.toBeNull();
+        document.querySelector<HTMLElement>('.takechoice [data-take-to="peasants"]')!.click();
+        expect(coach()!.querySelector('.stray'), title).not.toBeNull();
         document.querySelector<HTMLElement>('[data-take-cancel]')!.click();
         expect(pulsing().map((b) => b.textContent)).toEqual([lit[0].textContent]);
         lit.splice(0, 1, pulsing()[0]);
@@ -618,16 +617,8 @@ describe('UI', () => {
         expect(document.querySelectorAll('.skillpick, .rewardpick').length, title).toBeGreaterThan(1);
         click(document.querySelector('.skillpick, .rewardpick'));
       } else if (next) {
-        // A step that explains offers nothing to do but to go on.
         expect(lit, title).toEqual([next]);
-        expect(offered.length, title).toBe(0);
-        expect(document.querySelector('polygon[data-move]'), title).toBeNull();
         click(next);
-      } else if (offered.length) {
-        // A step that asks for an action offers that action alone, and it is lit.
-        expect(offered.length, title).toBe(1);
-        expect(lit, title).toEqual(offered);
-        click(offered[0]);
       } else if (step.blow) {
         // A blow let through: one click on the row's own button, and it lands at once, as in any game.
         expect(lit.map((b) => b.textContent!.replace(/\s+/g, ' ').trim()), title).toEqual([expect.stringMatching(step.blow === 'hero' ? /^Take 3 damage → 2 Wounds into your hand/ : /^Guardian Golems takes it/)]);
@@ -635,14 +626,12 @@ describe('UI', () => {
         expect(coach()!.querySelector('.n')!.textContent, title).toContain(`${n + 1} of`);
         expect(document.querySelector('.combatscreen .phase.on')!.textContent, title).toBe('Attack');
       } else if (step.card) {
-        // Of a card, the half to click is lit, and nothing else of it can be played.
-        expect(lit, title).toEqual([...document.querySelectorAll('.hand .zone:not(.none)')]);
+        // Of a card, the half to click is lit.
         expect(lit.length, title).toBe(1);
         expect(lit[0].closest('.card')!.getAttribute('data-cardid'), title).toBe(step.card);
         expect(lit[0].classList.contains(step.pay ? 'strong' : 'basic'), title).toBe(true);
-        expect(document.querySelector('.hand .sidetab'), title).toBeNull();
         click(lit[0]);
-        // A strong half asks how to pay (G61): the lesson allows one way, names it and lights it.
+        // A strong half asks how to pay (G61): there is one way, which is named and lit.
         const pay = [...document.querySelectorAll('.paypop button')];
         expect(pay.length, title).toBe(step.pay ? 1 : 0);
         if (step.pay) {
@@ -651,12 +640,21 @@ describe('UI', () => {
           expect(pulsing(), title).toEqual(pay);
           click(pay[0]);
         }
-      } else {
+        // A half with two effects asks which.
+        if (step.opened) { expect(todo(), title).toBe(step.opened); expect(step.opened, title).toContain(pulsing()[0].textContent!.trim()); click(pulsing()[0]); }
+      } else if (!step.button) {
         // The one usable Unit (G118: its tab is open, and the turn panel does not list it), or a space on the map.
         expect(lit.length, title).toBe(1);
         expect(lit[0].matches('.tabcards [data-tabuse], polygon[data-move]'), title).toBe(true);
-        expect(document.querySelectorAll('.tabcards [data-tabuse], polygon[data-move]').length, title).toBe(1);
         click(lit[0]);
+      } else {
+        // A button, with the words the coach gives it.
+        expect(lit.length, title).toBe(1);
+        expect(lit[0].textContent, title).toContain(step.button);
+        expect(step.todo, title).toContain(`Click ${step.button}`);
+        click(lit[0]);
+        // The Units for hire open in a screen of their own, as in any game, and the coach goes on in there.
+        if (step.opened) { expect(document.querySelector('.recruitview'), title).not.toBeNull(); expect(todo(), title).toBe(step.opened); expect(pulsing().map((b) => b.textContent), title).toEqual(['Recruit for 4 Influence']); click(pulsing()[0]); }
       }
     }
     // Straying was tried at every step of the three fights.
