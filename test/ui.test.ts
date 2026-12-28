@@ -839,7 +839,7 @@ describe('UI', () => {
       for (let i = 0; i < 80; i++) {
         const next = document.querySelector('[data-tut="next"]');
         if (next) { if (next.textContent === 'Finish') break; click(next); continue; }
-        const act = document.querySelector('[data-fightok]') ?? document.querySelector('[data-act]') ?? document.querySelector('.tabcards [data-tabuse].spot') ?? document.querySelector('.paypop button') ?? document.querySelector('polygon.hex[data-move]') ?? document.querySelector('.hand .zone.spot') ?? document.querySelector('.hand .card:not(.dead) .zone:not(.none)');
+        const act = document.querySelector('.skillpick, .rewardpick') ?? document.querySelector('.spot:not(.look)');
         if (!act) break;
         const label = act.textContent ?? '';
         asked.length = 0;

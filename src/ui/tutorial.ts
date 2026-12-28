@@ -224,7 +224,7 @@ export const TUTORIAL: TutorialStep[] = [
   {
     title: 'Ranged phase', button: 'End ranged phase', want: (a) => a.type === 'endPhase',
     todo: 'Click End ranged phase, under the bar.',
-    text: 'First you may shoot. An enemy beaten now, with Ranged or Siege Attacks, never gets to strike. That takes a card with a Ranged or Siege Attack on it, and there is none in your hand this time: your cards are for blocking and for striking back. So there is nothing to do in this phase.',
+    text: 'First you may shoot. An enemy beaten now, with Ranged or Siege Attacks, never gets to strike. That takes a card with a Ranged or Siege Attack on it, and there is none in your hand this time: two of your cards are for blocking and for striking back. So there is nothing to do in this phase.',
   },
   {
     title: 'The enemy strikes', card: 'determination', want: plays('determination', 'strong'),
@@ -360,7 +360,7 @@ export const TUTORIAL: TutorialStep[] = [
   },
   {
     title: 'A heavy blow', blow: 'guardian-golems', spot: '.combatscreen .cerow[data-state="open"] .cegauge',
-    text: 'The Gargoyle strikes for 5. To block that would take most of your hand, so let it strike. The choice is under its bar again. Taken yourself, it would be two Wounds. The other button names your Unit at once, for Guardian Golems are made for this: they resist physical damage, and the Gargoyle\'s attack is physical.',
+    text: 'The Gargoyle strikes for 5. You could scrape a block together, but it would use up cards you need to strike back, so let it strike. The choice is under its bar again. Taken yourself, it would be two Wounds. The other button names your Unit at once, for Guardian Golems are made for this: they resist physical damage, and the Gargoyle\'s attack is physical.',
   },
   {
     title: 'A Unit that resists', blow: 'guardian-golems', want: (a) => a.type === 'endPhase', then: (a) => a.type === 'assignDamage' && a.to === 0,
