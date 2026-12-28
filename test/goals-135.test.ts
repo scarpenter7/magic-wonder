@@ -5,14 +5,8 @@ import { applyAction, legalActions, type Action, type GameState } from '../src/e
 /** The tutorial's fight, in the phase asked for, with a hand that tells the phases apart and one red crystal. */
 async function fight(phase: 'ranged' | 'block' | 'damage' | 'attack', look = 'midjourney'): Promise<void> {
   localStorage.setItem('mw-visuals', look);
-  const { TUTORIAL, tutorialGame } = await import('../src/ui/tutorial');
-  let s = tutorialGame();
-  for (const step of TUTORIAL) {
-    if (step.title === 'Block') break;
-    if (!step.want) continue;
-    s = structuredClone(applyAction(s, legalActions(s).find((x) => step.want!(x, s))!).state);
-    step.after?.(s);
-  }
+  const { orcFight } = await import('./orcfight');
+  let s = orcFight();
   s.combat!.phase = phase;
   const p = s.players[0];
   p.hand = ['swiftness', 'rage', 'determination', 'march', 'wound', 'fireball'];

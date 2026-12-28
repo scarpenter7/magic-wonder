@@ -33,14 +33,8 @@ describe('a button that defeats an enemy glows (Sam, 2026-12-07)', () => {
   it('in a fight on screen, the glow is there once the Attack is enough, and only then', async () => {
     // The tutorial's fight, played as an ordinary game: enough Attack for either enemy, or for both at once.
     const { applyAction, legalActions } = await import('../src/engine');
-    const { TUTORIAL, tutorialGame } = await import('../src/ui/tutorial');
-    let s = tutorialGame();
-    for (const step of TUTORIAL) {
-      if (step.title === 'Attack') break;
-      if (!step.want) continue;
-      s = structuredClone(applyAction(s, legalActions(s).find((x) => step.want!(x, s))!).state);
-      step.after?.(s);
-    }
+    const { orcFight } = await import('./orcfight');
+    let s = orcFight('Attack');
     localStorage.setItem('mw-save', JSON.stringify({ v: 1, state: s, log: [], ai: { playouts: 20, maxMs: 100 } }));
     await import('../src/ui/main');
     document.getElementById('ready')?.click();

@@ -28,14 +28,8 @@ describe('a card\'s choices show over the combat screen (Sam, 2026-12-06: Battle
   for (const look of ['drawn', 'midjourney']) {
     it(`Battle Versatility's strong effect asks which of its attacks, in the hand panel, during a fight (${look})`, async () => {
       localStorage.setItem('mw-visuals', look);
-      const { TUTORIAL, tutorialGame } = await import('../src/ui/tutorial');
-      let s = tutorialGame();
-      for (const step of TUTORIAL) {
-        if (step.title === 'Block') break;
-        if (!step.want) continue;
-        s = structuredClone(applyAction(s, legalActions(s).find((x) => step.want!(x, s))!).state);
-        step.after?.(s);
-      }
+      const { orcFight } = await import('./orcfight');
+      let s = orcFight();
       s.combat!.phase = 'attack';
       const p = s.players[0];
       p.hand = ['battle-versatility', ...p.hand.slice(0, 2)];

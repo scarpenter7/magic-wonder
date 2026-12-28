@@ -943,7 +943,7 @@ body[data-theme="midjourney"] polygon.hex.sel { stroke: #fff2c4; stroke-width: 1
 .cerow .cerowbtn.passed, .cerow .cerowbtn.taken { border-color: #c9a45a; background: #00000055; font-weight: 600; font-size: 14px; }
 .cerow .cerowbtn .undoit { margin-left: auto; font-style: normal; opacity: .7; }
 .cerow .cerowbtn.passed > .rbt, .cerow .cerowbtn.taken > .rbt { flex-direction: row; align-items: center; }
-.cerow .cewait, .cerow .cedamage { font-size: 13px; opacity: .85; }
+.cerow .cedamage { font-size: 13px; opacity: .85; }
 .cerow .dangers { font-size: 12.5px; }
 .cerow .takechoice { margin: 0; }
 /* Where the screen is narrow (a small window, or large text), the bar goes under the picture and the traits; narrower
@@ -967,6 +967,9 @@ body[data-theme="midjourney"] polygon.hex.sel { stroke: #fff2c4; stroke-width: 1
 .hand .card .zone.spot { outline-offset: -3px; background: #ffd76a1f; }
 .hand .card .zone.spot > .zlabel { display: inline-flex !important; }
 @media (prefers-reduced-motion: reduce) { .spot { animation: none !important; } }
+/* A choice the enemy's row has in any game, but not in this step of the lesson: there to be read, plainly out of use. */
+.cerow .ceacts button.notnow { opacity: .5; filter: saturate(.4); cursor: help; animation: none; box-shadow: none; }
+.coach .nudge { animation: nudge .45s ease-in-out 2; } @keyframes nudge { 50% { transform: scale(1.04); box-shadow: 0 0 16px #ffd76a; } }
 /* What to do now, in a bar of its own in the coach's panel. */
 .coach .todo { display: flex; align-items: center; gap: 9px; margin: 0 0 9px; padding: 8px 11px; border-radius: 7px; background: #ffd76a; color: #1d1408; font-size: 15px; line-height: 1.25; }
 .coach .todo > i { font-style: normal; font-size: 13px; }

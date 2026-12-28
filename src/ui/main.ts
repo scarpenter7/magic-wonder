@@ -2486,8 +2486,6 @@ function rowChoice(s: GameState, c: Combat, i: number, b: EnemyBar | null, legal
     const ranged = c.phase === 'ranged';
     const a = legal.find((x) => x.type === 'attack' && x.targets.length === 1 && x.targets[0] === i);
     if (a) return { go: true, html: btn('rowgo defeat', `data-act="${legal.indexOf(a)}" data-rowact`, buttonIcon('swords'), `Defeat ${name}`, fixedOf(a)) };
-    // The lesson does one thing at a time: no enemy is passed over there, and a phase is ended above the enemies.
-    if (tutorial) return none;
     if (skippedIn(s).has(i)) return { go: false, html: btn('passed', `data-skip="${i}" title="Take it back: deal with it in this phase after all"`, '', `✓ ${ranged ? 'Skipped in this phase' : 'Left alive'} <i class="undoit">✕</i>`) };
     const end = legal.find((x) => x.type === 'endPhase');
     if (!unsettledIn(s).some((j) => j !== i)) {
@@ -2511,10 +2509,6 @@ function rowChoice(s: GameState, c: Combat, i: number, b: EnemyBar | null, legal
   if (d.asking) return { go: false, html: takeChooser(s, c, i, d.name) + warn(d.warn.lines) };
   if (d.isTaken) return { go: false, html: btn('taken', `data-accept="${i}" title="Take it back, until the last enemy is settled"`, buttonIcon('wound'), `✓ ${esc(d.label)} <i class="undoit">✕</i>`) };
   if (d.block) return { go: true, html: btn('rowgo defend', `data-act="${legal.indexOf(d.block)}" data-defend="${i}"`, '', `Defend${CHECK}`, fixedOf(d.block)) };
-  // In the tutorial's lesson one attack is blocked, and the bar waits for the Block; the other is then taken.
-  const strike = tutorial ? legal.find((a) => a.type === 'endPhase') : undefined;
-  if (strike) return { go: false, html: btn('take', `data-act="${legal.indexOf(strike)}"`, buttonIcon('wound'), esc(takeLabel(d.damage, d.wounds, enemyAbilities(e), false, d.ko).replace(/ in hand/, ' into your hand'))) + warn(d.warn.lines) };
-  if (tutorial) return { go: false, html: b && b.need > b.have ? `<small class="cewait">${b.need - b.have} more Block to defend</small>` : '' };
   const units = resistUnits(s, c, i);
   const ask = `Take ${d.damage} damage and lose your hand? Click again`;
   const hand = btn(`take${d.warn.loud ? ' danger' : ''}${confirming === i ? ' confirm' : ''}`, `data-accept="${i}" data-tohand`, buttonIcon('wound'), esc(confirming === i ? ask : takeLabel(d.damage, d.wounds, enemyAbilities(e), false, d.ko).replace(/ in hand/, ' into your hand')));
@@ -2912,7 +2906,12 @@ function draw(): void {
   // In the tutorial a step that asks for an action offers only that action; a step that explains offers none.
   const step = tutorial && !replay ? TUTORIAL[tutorial.i] : null;
   // What is offered: the legal actions, with mana tokens paying before crystals (G129).
-  const legal = human ? preferTokens(game.legal()).filter((a) => !step || (step.want ? step.want(a, s) : false)) : [];
+  const all = human ? preferTokens(game.legal()) : [];
+  const legal = all.filter((a) => !step || (step.want ? step.want(a, s) : false));
+  // The enemies' rows show a learner every choice they have in any game (Sam, 2026-12-28), the lesson's own first so that
+  // it keeps its number; the others are out of use while the lesson asks for something else (wireCoach).
+  const rowsLegal = step ? [...legal, ...all.filter((a) => !legal.includes(a))] : legal;
+  lessonActs = legal.length;
   // Whose hand is on screen: the acting human, or the last human to look while an AI moves. Nobody's during a replay.
   // (G130: where only one hero is played at this screen, it is theirs from the start, before their first turn too.)
   const locals = s.players.filter((x) => control(x.id) === 'local');
@@ -3068,7 +3067,7 @@ function draw(): void {
     .filter((a) => !(blockRows && (a.type === 'block' || (a.type === 'endPhase' && unsettled > 0))))
     // Defeating one enemy is its bar on the combat screen (Sam, 2026-12-07); what stays here is striking several
     // together. (Where that is a set to tick, more than three ways, the set stays whole.)
-    .filter((a) => !(onBars && ((a.type === 'attack' && a.targets.length === 1) || a.type === 'block' || a.type === 'assignDamage' || a.type === 'nextAttack' || (a.type === 'endPhase' && unsettledNow.length > 0 && !tutorial))));
+    .filter((a) => !(onBars && ((a.type === 'attack' && a.targets.length === 1) || a.type === 'block' || a.type === 'assignDamage' || a.type === 'nextAttack' || (a.type === 'endPhase' && unsettledNow.length > 0))));
   const tabLink = (kind: 'units' | 'skills') => `<button class="tablink" data-handtab="${kind}">${buttonIcon(kind === 'units' ? 'unit' : 'special')}${kind === 'units' ? 'Units' : 'Skills'}</button>`;
   const tabKinds = [tabUses.some((a) => a.type === 'useUnit') ? tabLink('units') : '', tabUses.some((a) => a.type === 'useSkill') ? tabLink('skills') : ''].filter(Boolean);
   // G135: what the glow in the hand means, said once in the fight's panel.
@@ -3259,7 +3258,7 @@ function draw(): void {
   const scrolledTo = keptScroll();
   app().innerHTML = `<div class="layout${replay ? ' replaying' : ''}">
     <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${extraOf(`time-${s.time}`) ? `<span class="chip ${s.time} painted" data-kw="${s.time}">${pictureSvg(extraOf(`time-${s.time}`)!, 20)}${s.time === 'day' ? 'Day' : 'Night'}</span>` : chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}${chip('map', `${s.tileStack.length} tiles left`, 'explore', '', watch('tiles', s.tileStack.length))}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn"><span class="turnpic" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, heroColor(p.hero, p.id), 26)}</span> ${prompt}</span><button class="scorebtn" data-guide-open title="How to win: the score so far, what every point comes from, and what wins games">${scoreMark()}Score</button><button class="encbtn" data-enc-open="" title="Encyclopedia: every monster, site, Unit, card and Skill, to search and read (E)">${bookMark()} Encyclopedia</button>${visualsMenu()}${textMenu()}${animButton()}<button id="reload" title="Reload the page, for instance to get a newer version. The game carries on from where it is.">⟳ Reload</button>${online || tutorial ? '' : saveButton()}${online ? '' : `<button id="menu" title="${tutorial ? 'Leave the tutorial for the first screen.' : 'Back to the first screen. This game is kept, and can be continued from there.'}">Menu</button>`}</div>
-    <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}${roundBand(s)}${dareAsk(s, legal)}${s.combat ? combatScreen(s, human && !replay ? legal : [], fightTop, step && coachAt === 'fight' ? coach('fight') : '') : ''}${replay || s.phase !== 'turns' ? '' : inPlay(p)}<div class="mapctl"><button data-turn="-1" title="Turn the map left by one side (double-click: back to the usual view)" aria-label="Turn the map left">⟲</button><button data-turn="1" title="Turn the map right by one side (double-click: back to the usual view)" aria-label="Turn the map right">⟳</button>${mapTurn ? `<button data-turn="0" class="turnback" title="Turn the map back to the usual view">${mapTurn <= 3 ? mapTurn * 60 : (mapTurn - 6) * 60}° ✕</button>` : ''}<button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, legal)}${step && coachAt === 'map' ? coach('map') : ''}${atSite && recruiting ? recruitView(s, p, legal) : ''}${atSite && buying ? buyView(s, p, legal) : ''}${learnHere && learningOpen ? learningView(s, p, legal) : ''}${!replay && pileHero !== null && s.players[pileHero] && pileHero !== shown?.id ? pileView(s.players[pileHero], false) : shown && !replay ? pileView(shown) : (pileOpen = null, '')}${preparing && prepActs.length ? prepView(p, prepActs, legal) : ''}</div>
+    <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}${roundBand(s)}${dareAsk(s, legal)}${s.combat ? combatScreen(s, human && !replay ? rowsLegal : [], fightTop, step && coachAt === 'fight' ? coach('fight') : '') : ''}${replay || s.phase !== 'turns' ? '' : inPlay(p)}<div class="mapctl"><button data-turn="-1" title="Turn the map left by one side (double-click: back to the usual view)" aria-label="Turn the map left">⟲</button><button data-turn="1" title="Turn the map right by one side (double-click: back to the usual view)" aria-label="Turn the map right">⟳</button>${mapTurn ? `<button data-turn="0" class="turnback" title="Turn the map back to the usual view">${mapTurn <= 3 ? mapTurn * 60 : (mapTurn - 6) * 60}° ✕</button>` : ''}<button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, legal)}${step && coachAt === 'map' ? coach('map') : ''}${atSite && recruiting ? recruitView(s, p, legal) : ''}${atSite && buying ? buyView(s, p, legal) : ''}${learnHere && learningOpen ? learningView(s, p, legal) : ''}${!replay && pileHero !== null && s.players[pileHero] && pileHero !== shown?.id ? pileView(s.players[pileHero], false) : shown && !replay ? pileView(shown) : (pileOpen = null, '')}${preparing && prepActs.length ? prepView(p, prepActs, legal) : ''}</div>
     <div class="tray${s.time === 'night' ? ' night' : ''}">${tray}</div>${grips()}
     <div class="side">
       <div class="sidescroll">
@@ -3332,12 +3331,13 @@ function draw(): void {
     const p = game!.state.players[c.playerId];
     if (taken.has(i)) taken.delete(i);
     // "Into your hand" gives it all to the hero; otherwise, where Units could take some of it, who takes it is asked.
-    else if (!tutorial && el.dataset.tohand === undefined && freeUnits(game!.state, taken, i, []).length) {
+    else if (el.dataset.tohand === undefined && freeUnits(game!.state, taken, i, []).length) {
       // Units could take some of it: ask who takes the damage (the hero, or Units first).
       sharing = { enemy: i, steps: [] };
       confirming = null;
       render();
       return;
+    } else if (tutorial) { lessonBlow(); return;
     } else {
       // Losing the hand to Paralyze or a knockout asks once more.
       const ko = knocksOut(game!.state, i, taken);
@@ -3352,6 +3352,7 @@ function draw(): void {
   // Who takes an accepted attack: a Unit (then perhaps more), or the hero for whatever is left.
   const takeTo = (kind: string | null): void => {
     if (!sharing || !game) return;
+    if (tutorial) { sharing = null; lessonBlow(); return; }
     const s = game.state;
     const taken = acceptedIn(s);
     const steps = kind ? [...sharing.steps, kind] : sharing.steps;
@@ -3728,8 +3729,12 @@ function perform(a: Action, heard = false): number {
   remember(before, a, after, pid, text, cardId);
   if (tutorial) {
     // The step is done. Some steps then arrange the game for the next one.
-    arrangeLesson();
-    tutorial.i = Math.min(tutorial.i + 1, TUTORIAL.length - 1);
+    // (A blow let through is two actions, the second following at once: lessonBlow.)
+    const more = TUTORIAL[tutorial.i].then;
+    if (!more || more(a, before)) {
+      arrangeLesson();
+      tutorial.i = Math.min(tutorial.i + 1, TUTORIAL.length - 1);
+    }
   }
   caption = { pid, text };
   selectedCard = null;
@@ -3739,6 +3744,15 @@ function perform(a: Action, heard = false): number {
   // The next hero waits for the motion to finish; planning a turn would otherwise freeze it half way.
   scheduleAi(Math.max(350, ms));
   return ms;
+}
+
+/** The lesson's blow is let through, and lands on whoever the step says: one click, as in any game (settleBlock). */
+function lessonBlow(): void {
+  const step = TUTORIAL[tutorial!.i];
+  for (const want of [step.want, step.then]) {
+    const a = want && game!.legal().find((x) => want(x, game!.state));
+    if (a) perform(a);
+  }
 }
 
 /** What the lesson's step just done sets up for the next one. */
@@ -3788,6 +3802,7 @@ function detour(step: TutorialStep, s: GameState): { todo: string; at: string } 
   if (rewardHidden !== null && s.endOfTurn && step.want) return { todo: 'The choice is put away. Click the button at the bottom right to bring it back.', at: '[data-rewardshow]' };
   if (s.combat && combatHidden && combatHidden === fightId(s)) return { todo: 'The combat screen is put away. Click Combat: show, over the map, to go on.', at: '.combatshowbar' };
   if (!step.want) return null;
+  if (step.blow && sharing) return { todo: 'Here you would name the Unit. For this lesson, click Your hero.', at: '.takechoice [data-take-to=""]' };
   if (step.card && handTab !== 'hand') return { todo: 'Your cards are out of sight. Click Hand, above them, to go on.', at: '.handtabs [data-handtab="hand"]' };
   if (step.tab && step.tab !== 'hand' && !step.button && handTab !== step.tab) return { todo: `Click ${cap(step.tab)}, above your hand, to go on.`, at: `.handtabs [data-handtab="${step.tab}"]` };
   if (step.card && payMenu !== null) return { todo: `Now pay for it: click ${step.pay ?? 'one of the ways'} in the box that opened above the card.`, at: '.paypop button' };
@@ -3808,6 +3823,8 @@ function coach(place: CoachPlace): string {
     <div class="bar">${asks ? '' : `<button class="primary" data-tut="next">${last ? 'Finish' : 'Next'}</button>`}${!asks && canGoBack(TUTORIAL[i - 1]) ? '<button data-tut="back">Back</button>' : ''}<button class="quit" data-tut="exit">Leave the tutorial</button></div></div>`;
 }
 
+/** How many of the actions on screen are the lesson's own; the enemies' rows number the others after them. */
+let lessonActs = 0;
 /** What the coach last asked for and lit up: a new thing is brought into view, once, and what was pointed at is done with. */
 let coachAsked = '';
 /** The fight whose screen was found too low for the coach beside the enemies (fightId); looked at anew when the window changes. */
@@ -3896,7 +3913,8 @@ function wireCoach(): void {
   const look: Element[] = [];
   if (away) click.push(...document.querySelectorAll(away.at));
   else {
-    if (step.button) click.push(...[...document.querySelectorAll('[data-act]')].filter((b) => b.textContent!.includes(step.button!)));
+    if (step.button) click.push(...[...document.querySelectorAll<HTMLElement>('[data-act]')].filter((b) => Number(b.dataset.act) < lessonActs && b.textContent!.includes(step.button!)));
+    if (step.blow && step.want) click.push(...document.querySelectorAll(step.blow === 'hero' ? '.cerow [data-tohand]' : `.cerow [data-take-unit][data-kind^="${step.blow}"]`));
     if (step.card) {
       const card = document.querySelector(`.hand .card[data-cardid="${step.card}"]`);
       // Once the card is picked up, the choice of how to play it is what matters. Before that, it is the half to click.
@@ -3904,10 +3922,18 @@ function wireCoach(): void {
       if (choices) click.push(choices);
       else if (card) { click.push(...card.querySelectorAll('.zone:not(.none)')); card.classList.add('spotcard'); }
     }
-    const asks = (!!step.want && !step.button && !step.card) || !!step.confirm;
+    const asks = (!!step.want && !step.button && !step.card && !step.blow) || !!step.confirm;
     if (step.spot) (asks ? click : look).push(...document.querySelectorAll(step.spot));
   }
   if (!step.want && !step.confirm && !away) click.push(...document.querySelectorAll('[data-tut="next"]'));
+  // The other choices in the enemies' rows are there to be seen. How the damage would go to a Unit can be looked at too.
+  document.querySelectorAll<HTMLElement>('.cerow .ceacts button').forEach((b) => {
+    if (click.includes(b) || (step.blow && step.want && b.matches('[data-accept]:not([data-tohand]), [data-take-cancel]'))) return;
+    b.classList.add('notnow');
+    b.setAttribute('aria-disabled', 'true');
+    b.title = 'You can choose this in a game of your own. The lesson goes on with what is lit.';
+    b.onclick = () => { const go = document.querySelector('.coach .todo, .coach [data-tut="next"]'); go?.classList.remove('nudge'); void (go as HTMLElement | null)?.offsetWidth; go?.classList.add('nudge'); };
+  });
   click.forEach((el) => el.classList.add('spot'));
   look.forEach((el) => el.classList.add('spot', 'look'));
   const lit = [...click, ...look];

@@ -5,8 +5,10 @@ import { CARDS, applyAction, createGame, legalActions, type Action, type GameSta
  * each step either explains something (read it and press Next) or asks for one particular action, and
  * while it does, that action is the only one the screen offers. Three fights come one after another, each with one new
  * thing to learn (Sam, 2026-12-28: the first fight was against two monsters at once, which is too much for a first).
- * The first is against one monster and walks through every phase. The second is against two at once: one is blocked, the
- * other's blow is taken, with the Wounds it leaves and a card that heals one (Sam, 2026-12-26). The third is about
+ * The first is against one monster and walks through every phase, with a block. The second is against two at once: one
+ * is shot before it can strike, the other's blow is taken, with the Wounds it leaves and a card that heals one (Sam,
+ * 2026-12-26). No fight passes over a shot that would beat an enemy: where the lesson ends the ranged phase, the hand
+ * holds none (Sam, 2026-12-28). The third is about
  * resistances: a monster that halves the Attacks it resists, and a Unit that resists the damage given to it (Sam,
  * 2026-12-27; Ultimate Edition rulebook, pages 8 to 10). Then the lesson closes on what the score is made of and what
  * wins the game.
@@ -33,6 +35,13 @@ export interface TutorialStep {
   confirm?: true;
   /** The one action this step asks for. A step without it is read and passed with Next. */
   want?: (a: Action, s: GameState) => boolean;
+  /**
+   * An attack is let through in this step: the enemy's row shows every choice it has in any game (Sam, 2026-12-28), and
+   * this one is the lesson's: into the hero's hand, or a Unit by its id.
+   */
+  blow?: string;
+  /** The second action that the same click brings: an attack is taken, then given to whoever was chosen. */
+  then?: (a: Action, s: GameState) => boolean;
   /** Arrange the game after the step, to keep the lesson on its rails. After a step that is read, there is no Back. */
   after?: (s: GameState) => void;
 }
@@ -40,8 +49,8 @@ export interface TutorialStep {
 const HERO = 'Goldyx';
 const VILLAGE = '1,0';
 const ORCS = '2,-1';
-/** Where the Diggers come up for the second fight: on the map any sooner, they would be in the way of the first. */
-const DIGGERS = '1,-1';
+/** Where one more band comes up for the second fight: on the map any sooner, it would be in the way of the first. */
+const SECOND = '1,-1';
 /** The monster den of the third turn, and the monster face down in it. */
 const DEN = '0,-1';
 // Places on the prepared map that the last chapter points at.
@@ -54,18 +63,25 @@ const MONASTERY = '4,-3';
 const plays = (card: string, mode: 'basic' | 'strong') => (a: Action, s: GameState): boolean =>
   a.type === 'playCard' && a.mode === mode && s.players[0].hand[a.handIndex] === card;
 
+const LEVEL_CARDS = ['frost-bridge', 'heroic-tale', 'refreshing-walk'];
+
 /** The prepared opening: one hero on the portal, a village next door, and orcs beyond it. */
 export function tutorialGame(): GameState {
   let s = createGame({ seed: 5, players: [{ name: HERO, hero: HERO, controller: 'human' }] });
   // The lesson starts in the first turn; Tactics are explained at the end.
   s = structuredClone(applyAction(s, legalActions(s).find((a) => a.type === 'chooseTactic' && a.tactic === 1)!).state);
   const p = s.players[0];
-  p.hand = ['march', 'promise', 'stamina', 'tranquility', 'swiftness'];
+  p.hand = ['march', 'promise', 'stamina', 'rage', 'tranquility'];
   p.crystals.blue = 1;
   // One Fame from an earlier deed: the fight of this lesson then brings the second Level within reach.
   p.fame = 1;
   s.source = (['white', 'red', 'green'] as const).map((color) => ({ color, takenBy: null, noReroll: false }));
   s.offers.units = ['peasants', 'foresters', 'utem-guardsmen'];
+  // The Advanced Actions of the first Level up: none of them fights, so that whichever is picked, the next fight stays
+  // the lesson it is, with no better card left lying in the hand.
+  const pool = [...s.offers.advanced, ...s.decks.advanced].filter((id) => !LEVEL_CARDS.includes(id));
+  s.offers.advanced = [...LEVEL_CARDS];
+  s.decks.advanced = pool;
   Object.assign(s.hexes[VILLAGE], { terrain: 'plains', site: 'village' });
   s.hexes[ORCS] = { q: 2, r: -1, tileId: s.hexes[ORCS].tileId, terrain: 'plains', rampaging: 'orc', enemy: 'prowlers' };
   Object.assign(s.hexes[DEN], { site: 'den', garrison: [{ enemyId: 'gargoyle', revealed: false }] });
@@ -82,16 +98,20 @@ function deal(s: GameState, hand: string[]): void {
   p.playArea = [];
 }
 
-/** The second fight, on the turn after the first: two bands beside the village, and in hand what the lesson needs. */
+/**
+ * The second fight, on the turn after the first: two bands beside the village, and in hand what the lesson needs. Swiftness
+ * shoots the Prowlers and not the Wolf Riders (Armor 4). To block those, who are Swift, would take six of the seven
+ * points there are in hand and Unit; to beat them takes Rage and the Peasants exactly.
+ */
 function twoBands(s: GameState): void {
   const p = s.players[0];
   // The Advanced Action just won stays in hand, where the lesson says it is.
-  deal(s, ['determination', 'rage', 'swiftness', 'tranquility', ...p.hand.filter((id) => CARDS[id].type === 'advanced')]);
-  // One way to pay for each of the two cards: the blue crystal for Determination, the red die for Rage.
-  p.crystals = { red: 0, blue: 1, green: 0, white: 0 };
+  deal(s, ['swiftness', 'rage', 'stamina', 'tranquility', ...p.hand.filter((id) => CARDS[id].type === 'advanced')]);
+  // One way to pay for Swiftness: the white die, the one die of the turn.
+  p.crystals = { red: 0, blue: 0, green: 0, white: 0 };
   s.source = (['green', 'red', 'white'] as const).map((color) => ({ color, takenBy: null, noReroll: false }));
-  Object.assign(s.hexes[ORCS], { rampaging: 'orc', enemy: 'prowlers' });
-  Object.assign(s.hexes[DIGGERS], { rampaging: 'orc', enemy: 'diggers' });
+  Object.assign(s.hexes[SECOND], { rampaging: 'orc', enemy: 'prowlers' });
+  Object.assign(s.hexes[ORCS], { rampaging: 'orc', enemy: 'wolf-riders' });
 }
 
 /**
@@ -182,7 +202,8 @@ export const TUTORIAL: TutorialStep[] = [
     todo: 'Click End turn, at the bottom right.',
     text: 'Wounds can never be discarded this way: they stay in your hand until healed. Keep the rest of your cards: ending the turn draws you back up to 5.',
     after: (s) => {
-      s.players[0].hand = ['determination', 'rage', 'swiftness', 'stamina', 'tranquility'];
+      // Rage and Stamina were kept; the other three are drawn. None of them shoots.
+      deal(s, ['rage', 'stamina', 'determination', 'march', 'promise']);
       // Red mana for Rage's strong effect, which the fight needs: the other two dice show what cannot stand in for it.
       s.source = (['green', 'red', 'white'] as const).map((color) => ({ color, takenBy: null, noReroll: false }));
     },
@@ -202,13 +223,13 @@ export const TUTORIAL: TutorialStep[] = [
   },
   {
     title: 'Ranged phase', button: 'End ranged phase', want: (a) => a.type === 'endPhase',
-    todo: 'Click End ranged phase.',
-    text: 'First you may shoot. An enemy beaten now, with Ranged or Siege Attacks, never gets to strike. Swiftness could give Ranged Attack 3 for white mana, and that would do; but this time we hold our cards, to see the rest of a fight.',
+    todo: 'Click End ranged phase, under the bar.',
+    text: 'First you may shoot. An enemy beaten now, with Ranged or Siege Attacks, never gets to strike. That takes a card with a Ranged or Siege Attack on it, and there is none in your hand this time: your cards are for blocking and for striking back. So there is nothing to do in this phase.',
   },
   {
     title: 'The enemy strikes', card: 'determination', want: plays('determination', 'strong'),
     todo: 'Click the lower half of Determination.', pay: 'the blue crystal',
-    text: 'Now the Prowlers strike, for 4. Block it or be hurt. A block must cover the whole attack at once; a partial block does nothing. Determination\'s strong effect is Block 5 and costs blue mana. You hold a blue crystal: stored mana that stays with you between turns.',
+    text: 'Now the Prowlers strike, for 4. Block it or be hurt. A block must cover the whole attack at once; a partial block does nothing. Determination\'s strong effect is Block 5 and costs blue mana. You hold a blue crystal: stored mana that stays with you between turns. (The buttons under the bar are the other way: to let the blow through. That comes in the next fight.)',
   },
   {
     title: 'Defend', button: 'Defend', want: (a) => a.type === 'block',
@@ -257,62 +278,61 @@ export const TUTORIAL: TutorialStep[] = [
     text: 'Your new card went on top of your deck, so it is in your hand already. Your new Skill is behind the Skills button above your hand, marked New until you open it, and used from there. Your deck is everything you can do, and every card won makes each later Round stronger. The Deck button beside your hand shows all of it. That is the game in small: fight, gain Fame, grow, and come back for a bigger fight.',
   },
   {
-    title: 'Two at once', spot: '.mapwrap [data-enemy="prowlers"], .mapwrap [data-enemy="diggers"]',
-    text: 'And here is a bigger fight. Two bands have come up beside the village: more Prowlers, and Diggers with an attack of 3 and Armor 3. You know how to beat one enemy. With several, each of them strikes, and you decide which to block and whose blow to take. (The lesson has dealt you the cards and the blue crystal you need.)',
+    title: 'Two at once', spot: '.mapwrap [data-enemy="prowlers"], .mapwrap [data-enemy="wolf-riders"]',
+    text: 'And here is a bigger fight. Two bands have come up beside the village: more Prowlers, and Wolf Riders with an attack of 3 and Armor 4. With several enemies, each one strikes that is still standing when the Block phase comes. So the first thing to ask is which of them you can beat before that. (The lesson has dealt you the cards for it.)',
   },
   {
-    title: 'Challenge both', button: 'Challenge Diggers', want: (a) => a.type === 'challenge' && a.targets.length === 2,
-    todo: 'Click Challenge Diggers and Prowlers, at the bottom right.',
-    text: 'In a game of your own you could pick one band and leave the other. Both together take only one turn\'s action and bring twice the Fame.',
+    title: 'Challenge both', button: 'Challenge Prowlers and Wolf Riders', want: (a) => a.type === 'challenge' && a.targets.length === 2,
+    todo: 'Click Challenge Prowlers and Wolf Riders, at the bottom right.',
+    text: 'In a game of your own you could pick one band and leave the other. Both together take only one turn\'s action and bring the Fame of both.',
   },
   {
-    title: 'A row for each', button: 'End ranged phase', spot: '.combatscreen .phases', want: (a) => a.type === 'endPhase',
-    todo: 'Click End ranged phase.',
-    text: 'The phases are the same as before. Now every enemy has a row and a bar of its own. Again we do not shoot: the Diggers are Fortified, out of reach of Ranged Attacks, and this lesson is about blocks and Wounds.',
+    title: 'A row for each', card: 'swiftness', spot: '.combatscreen .cerow', want: plays('swiftness', 'strong'),
+    todo: 'Click the lower half of Swiftness.', pay: 'the white die',
+    text: 'Every enemy has a row and a bar of its own. This time you hold a card that shoots: Swiftness gives Ranged Attack 3 for white mana. That beats the Prowlers, with Armor 3, before they can strike. The Wolf Riders have Armor 4, one too many.',
   },
   {
-    title: 'Block', card: 'determination', want: plays('determination', 'strong'),
-    todo: 'Click the lower half of Determination.', pay: 'the blue crystal',
-    text: 'Both bands strike, and each attack needs a block of its own. You have one good Block card, so stop the harder blow: the 4 of the Prowlers. Determination gives Block 5 for blue mana, as it did before.',
+    title: 'Shoot first', button: 'Defeat Prowlers', want: (a, s) => a.type === 'attack' && a.targets.length === 1 && s.combat!.enemies[a.targets[0]].enemyId === 'prowlers',
+    todo: 'Click Defeat Prowlers, in their row.',
+    text: 'The Prowlers\' bar has passed its mark; the bar of the Wolf Riders stops one short. Beat the Prowlers now, and their attack of 4 never comes.',
   },
   {
-    title: 'Block the Prowlers', button: 'Defend', want: (a, s) => a.type === 'block' && s.combat!.enemies[a.target].enemyId === 'prowlers',
-    todo: 'Click Defend, in the Prowlers\' row.',
-    text: 'Block 5 would stop either of them, but only one. The point left over against the Prowlers does not help against the Diggers.',
+    title: 'No shot left', button: 'End ranged phase', want: (a) => a.type === 'endPhase',
+    todo: 'Click End ranged phase, under the bar.',
+    text: 'One enemy down, and not a scratch. The points are spent, and no other card in your hand shoots, so go on to the Block phase.',
   },
   {
-    title: 'A blow you take', button: 'Take 3 damage', want: (a) => a.type === 'endPhase',
-    todo: 'Click Take 3 damage, in the Diggers\' row.',
-    text: 'The Diggers still strike, for 3. Rage and the Peasants could stop them, but you need both for your own Attack, so let this one through. Damage turns into Wounds by your Armor: one Wound for each 2 points here, your Armor being 2, and any part left over counts as a whole one. So 3 damage is two Wounds if you take it all, and next you say who does.',
+    title: 'A blow you take', blow: 'hero', spot: '.combatscreen .cerow[data-state="open"] .cegauge',
+    text: 'The Wolf Riders strike, for 3. They are Swift, so a block against them must be twice as large: 6. That would use up nearly all you have, with nothing left to strike back, so let the blow through. Damage turns into Wounds by your Armor: one Wound for each 2 points here, your Armor being 2, and any part left over counts as a whole one. So 3 damage is two Wounds.',
   },
   {
-    title: 'Who takes it?', button: 'Hero takes the damage', want: (a) => a.type === 'assignDamage' && a.to < 0,
-    todo: 'Click Hero takes the damage.',
-    text: 'You decide who takes the blow. Your Peasants could stand in for you, but a wounded Unit cannot fight until it is healed, and you need their Attack in a moment. So take it yourself.',
+    title: 'Who takes it?', blow: 'hero', want: (a) => a.type === 'endPhase', then: (a) => a.type === 'assignDamage' && a.to < 0,
+    todo: 'Click Take 3 damage, in the Wolf Riders\' row.',
+    text: 'The choice is under the bar: take the damage yourself, or give it to a Unit. Your Peasants, with Armor 3, would stop all of it, but be Wounded, and a Wounded Unit can do nothing until it is healed. Often that is the better choice. Here you want their Attack: without it, beating the Wolf Riders would take three of your cards instead of one. So take the blow yourself.',
   },
   {
     title: 'Wounds', spot: '.hand .card[data-cardid="wound"]',
     text: 'Two Wounds are now in your hand. A Wound is a dead card: it cannot be played, not even sideways, and it stays in your hand from turn to turn, so you draw fewer new cards. Take as many Wounds in one fight as your hand limit, 5 for now, and you are knocked out: every other card in your hand is discarded. Two are bearable. Next you strike back.',
   },
   {
-    title: 'Attack', card: 'rage', want: plays('rage', 'strong'),
-    todo: 'Click the lower half of Rage.', pay: 'the red die',
-    text: 'To beat both bands with one blow, your Attack must reach their Armor added up: 3 and 3, so 6. Start with Rage: Attack 4 for the red die.',
+    title: 'Strike the last one', card: 'rage', want: (a, s) => plays('rage', 'basic')(a, s),
+    todo: 'Click the upper half of Rage.',
+    text: 'The Wolf Riders have Armor 4. You may take one die from the Source each turn, and yours went on the shot. So play the upper half of Rage, which is free: Attack 2.',
   },
   {
     title: 'Units fight too', tab: 'units', spot: '.tabcards.units .unitslot.usable', want: (a) => a.type === 'useUnit' && a.ops.some((o) => o.op === 'attack'),
     todo: 'Click the Peasants, below.',
-    text: 'Attack 4 is enough for either band alone, and each bar says so. For both together two more points are needed. Your Peasants can add Attack 2, since they did not take the blow. Units are used from the Units tab beside your hand, which is open now.',
+    text: 'Two more points are needed, and your Peasants can add Attack 2, since they did not take the blow. Units are used from the Units tab beside your hand, which is open now.',
   },
   {
-    title: 'Strike', button: 'Defeat Diggers and Prowlers', want: (a) => a.type === 'attack' && a.targets.length === 2,
-    todo: 'Click Defeat Diggers and Prowlers, above the enemies.',
-    text: 'Attack 6 against Armor 6: enough for both. A blow against several enemies at once has its button above their rows.',
+    title: 'Strike', button: 'Defeat Wolf Riders', want: (a) => a.type === 'attack',
+    todo: 'Click Defeat Wolf Riders, under the bar.',
+    text: 'Attack 4 against Armor 4: just enough. (Had both bands still been standing, one Attack could have beaten them together, if it reached their Armor added up.)',
   },
   {
     title: 'The price of two', tab: 'hand', spot: '.fightpop [data-fightok]', confirm: true,
     todo: 'Click Confirm.',
-    text: 'With several monsters, the summary lists each on its own. You blocked the Prowlers; the Diggers dealt the two Wounds in your hand.',
+    text: 'With several monsters, the summary lists each on its own. The Prowlers never got to strike; the Wolf Riders dealt the two Wounds in your hand.',
   },
   {
     title: 'Heal', card: 'tranquility', want: (a, s) => plays('tranquility', 'basic')(a, s) && a.type === 'playCard' && a.ops.some((o) => o.op === 'heal'),
@@ -321,7 +341,7 @@ export const TUTORIAL: TutorialStep[] = [
   },
   {
     title: 'One or several?', spot: '.player [data-watch="p0-fame"]',
-    text: 'One action brought 4 Fame, at the price of two Wounds. Two separate fights would have taken two turns. That trade is yours to judge each time: count how much you can block, and how many Wounds you can bear, before you challenge several at once. One more lesson about fighting is left.',
+    text: 'One action brought 5 Fame, at the price of two Wounds. Before you challenge several at once, count whom you can shoot, how much you can block, and how many Wounds you can bear. You have 8 Fame now, just what Level 3 takes. It is claimed as this turn ends, and brings Armor 3 and a second Command token, for one more Unit. One more lesson about fighting is left.',
     after: skipAhead,
   },
   {
@@ -335,18 +355,17 @@ export const TUTORIAL: TutorialStep[] = [
   },
   {
     title: 'Resistances', button: 'End ranged phase', spot: '.cerow .traitlist', want: (a) => a.type === 'endPhase',
-    todo: 'Click End ranged phase.',
+    todo: 'Click End ranged phase, under the bar.',
     text: 'A Gargoyle, and its row says Resists Physical. Attacks an enemy resists count for half, added up and rounded down. Physical means any Attack with no element in its name, so Fire, Ice and Cold Fire Attacks count in full here. Other enemies resist Fire or Ice instead. Your Ice Bolt could shoot now, but its 3 alone falls short of Armor 4. So keep it.',
   },
   {
-    title: 'A heavy blow', button: 'Take 5 damage', want: (a) => a.type === 'endPhase',
-    todo: 'Click Take 5 damage, under the bar.',
-    text: 'The Gargoyle strikes for 5. To block that would take most of your hand, so let it strike. The button under its bar counts the Wounds if you took it all yourself: three. But a Unit of yours is made for this. Next you give the damage to it.',
+    title: 'A heavy blow', blow: 'guardian-golems', spot: '.combatscreen .cerow[data-state="open"] .cegauge',
+    text: 'The Gargoyle strikes for 5. To block that would take most of your hand, so let it strike. The choice is under its bar again. Taken yourself, it would be two Wounds. The other button names your Unit at once, for Guardian Golems are made for this: they resist physical damage, and the Gargoyle\'s attack is physical.',
   },
   {
-    title: 'A Unit that resists', tab: 'units', button: 'Guardian Golems', want: (a) => a.type === 'assignDamage' && a.to === 0,
-    todo: 'Click Guardian Golems take the damage.',
-    text: 'For a Unit, resisting works in its own way. The Guardian Golems have Armor 3 and resist physical damage, so they stop twice: first 3 unharmed, then, Wounded, 3 more. The blow of 5 ends there, and none of it reaches you. The Peasants have the same Armor but resist nothing: they would stop only 3, and 2 would reach you. (A blow of 3 or less would not even Wound the Golems.)',
+    title: 'A Unit that resists', blow: 'guardian-golems', want: (a) => a.type === 'endPhase', then: (a) => a.type === 'assignDamage' && a.to === 0,
+    todo: 'Click Guardian Golems takes it.',
+    text: 'For a Unit, resisting works in its own way. The Golems have Armor 3, and they stop twice: first 3 unharmed, then, Wounded, 3 more. The blow of 5 ends there, and none of it reaches you. The Peasants have the same Armor but resist nothing: they would stop only 3, and 2 would reach you. (A blow of 3 or less would not even Wound the Golems.)',
   },
   {
     title: 'Half an Attack', tab: 'hand', card: 'rage', want: plays('rage', 'strong'),
@@ -366,7 +385,7 @@ export const TUTORIAL: TutorialStep[] = [
   {
     title: 'What it cost', spot: '.fightpop [data-fightok]', confirm: true,
     todo: 'Click Confirm.',
-    text: 'The summary shows the Fame, the den\'s crystals, and the one Wound, on your Golems. (Crystals are rolled for, and a new Level is claimed, as a turn ends; this lesson stops short of that.) Remember two things for a fight: look at what an enemy resists before you choose your Attack, and give a blow to a Unit that resists it. The Units tab and the offers show what each Unit resists.',
+    text: 'The summary shows the Fame, the den\'s crystals, and the one Wound, on your Golems. (The crystals are rolled for as the turn ends; this lesson stops short of that.) Remember two things for a fight: look at what an enemy resists before you choose your Attack, and give a blow to a Unit that resists it. The Units tab and the offers show what each Unit resists.',
   },
   {
     title: 'The score', spot: '.topbar .scorebtn',

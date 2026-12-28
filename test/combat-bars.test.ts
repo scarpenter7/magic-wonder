@@ -6,14 +6,8 @@ import { barShares, enemyBar, settleBars } from '../src/ui/combatbars';
 
 /** The tutorial's fight, in the phase asked for. */
 async function tutorialFight(phase: Combat['phase']): Promise<GameState> {
-  const { TUTORIAL, tutorialGame } = await import('../src/ui/tutorial');
-  let s = tutorialGame();
-  for (const step of TUTORIAL) {
-    if (step.title === 'Block') break;
-    if (!step.want) continue;
-    s = structuredClone(applyAction(s, legalActions(s).find((x) => step.want!(x, s))!).state);
-    step.after?.(s);
-  }
+  const { orcFight } = await import('./orcfight');
+  let s = orcFight();
   s.combat!.phase = phase;
   return s;
 }

@@ -87,14 +87,8 @@ describe('G117-G119 and G110 reopened', () => {
 
   it('The hero\'s points in a fight show each element with its own icon: the fist only for a physical Attack', async () => {
     const { applyAction, legalActions } = await import('../src/engine');
-    const { TUTORIAL, tutorialGame } = await import('../src/ui/tutorial');
-    let s = tutorialGame();
-    for (const step of TUTORIAL) {
-      if (step.title === 'Block') break;
-      if (!step.want) continue;
-      s = structuredClone(applyAction(s, legalActions(s).find((x) => step.want!(x, s))!).state);
-      step.after?.(s);
-    }
+    const { orcFight } = await import('./orcfight');
+    let s = orcFight();
     Object.assign(s.combat!.points.melee, { physical: 2, ice: 4 });
     Object.assign(s.combat!.points.ranged, { fire: 3 });
     Object.assign(s.combat!.points.siege, { coldFire: 1 });

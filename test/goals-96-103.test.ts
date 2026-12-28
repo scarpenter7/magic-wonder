@@ -48,14 +48,8 @@ describe('G101: combat opens as a large screen over the map', () => {
 
   it('shows every enemy and every control on the screen, none in the side column, and hides and shows with nothing changed', async () => {
     const { applyAction, legalActions } = await import('../src/engine');
-    const { TUTORIAL, tutorialGame } = await import('../src/ui/tutorial');
-    let s = tutorialGame();
-    for (const step of TUTORIAL) {
-      if (step.title === 'Block') break;
-      if (!step.want) continue;
-      s = structuredClone(applyAction(s, legalActions(s).find((x) => step.want!(x, s))!).state);
-      step.after?.(s);
-    }
+    const { orcFight } = await import('./orcfight');
+    let s = orcFight();
     // (The Skill the lesson lets the learner pick has no part in this.)
     s.players[0].skills = [];
     localStorage.setItem('mw-save', JSON.stringify({ v: 1, state: s, log: [], ai: { playouts: 120, maxMs: 800 } }));
