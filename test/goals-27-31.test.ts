@@ -22,7 +22,8 @@ describe('G27 to G31', () => {
     point(document.querySelector('#rows .fig')!);
     expect(document.getElementById('tip')?.style.display ?? 'none').not.toBe('flex');
     document.querySelector<HTMLElement>('#rows [data-heroinfo]')!.click();
-    expect(document.querySelector('#rows .heroabout')!.textContent).toContain('Starts with the usual sixteen cards');
+    expect(document.getElementById('heroview')!.textContent).toContain('Starts with the usual sixteen cards');
+    document.querySelector<HTMLElement>('[data-hv-close]')!.click();
     ui.startGame([{ name: 'Sam', hero: 'Tovak', controller: 'human' }, { name: 'Bot', hero: 'Goldyx', controller: 'ai' }], 7, 2);
     // From the map and from the Heroes panel.
     for (const el of [document.querySelector('#map [data-key^="hero-"]')!, document.querySelector('[data-key^="portrait-"]')!]) {
