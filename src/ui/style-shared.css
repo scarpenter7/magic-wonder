@@ -996,11 +996,15 @@ body[data-theme="midjourney"] polygon.hex.sel { stroke: #fff2c4; stroke-width: 1
 /* On a laptop's screen the fight is low: the coach is wider and closer set there, with the way out beside its number. */
 @container (min-width: 801px) and (max-height: 460px) {
   .mapwrap > .combatscreen.withcoach { grid-template-columns: 40% minmax(0, 1fr); gap: 6px 12px; padding: 8px 12px; }
-  .coach.infight { position: relative; padding: 7px 12px 8px; } .coach.infight h3 { font-size: 16px; margin-bottom: 2px; } .coach.infight .n { margin: 0; font-size: 11px; }
+  .coach.infight { position: relative; left: 0; top: 0; padding: 7px 12px 8px; } .coach.infight h3 { font-size: 16px; margin-bottom: 2px; } .coach.infight .n { margin: 0; font-size: 11px; }
   .coach.infight > p { font-size: 13px; line-height: 1.36; margin-bottom: 6px; }
   .coach.infight .todo { margin-bottom: 0; padding: 6px 10px; font-size: 14px; }
   .coach.infight .bar .quit { position: absolute; top: 5px; right: 8px; padding: 1px 8px; font-size: 11px; }
-  .lesson .cerow:not(:only-child) .cepic { width: 60px; } .lesson .cerow { padding: 6px 10px; } .lesson .csrows { gap: 6px; }
+  .lesson .cerow { padding: 6px 10px; } .lesson .csrows { gap: 6px; }
+  .lesson .cerow:not(:only-child) { padding: 5px 10px; } .lesson .cerow:not(:only-child) .cepic { width: 52px; }
+  .lesson .cerow:not(:only-child) :is(.cetype, .cestat small, .traititem[data-kw="attack"]) { display: none; }
+  .lesson .cerow:not(:only-child) .cestats { flex-wrap: nowrap; gap: 4px; } .lesson .cerow:not(:only-child) .cestat { padding: 2px 6px; }
+  .lesson .cerow:not(:only-child) .cestate { font-size: 9px; margin-top: 2px; } .lesson .cerow:not(:only-child) .cegauge { gap: 6px; padding-top: 0; }
 }
 /* In a narrow window the page scrolls: the fight is kept low enough for the hand under it, and what to do stays on top. */
 @media (max-width: 900px) { .mapwrap:has(> .lesson) { height: max(46vh, 440px); } }

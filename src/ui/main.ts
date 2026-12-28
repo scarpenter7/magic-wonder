@@ -3926,7 +3926,8 @@ function wireCoach(): void {
   placeCoach();
   // In a fight, the button the step is about is brought into view with its enemy's row.
   const rows = document.querySelector<HTMLElement>('.combatscreen .csrows');
-  const aim = rows && lit.find((el) => rows.contains(el));
+  // (What is only talked about moves the rows where there are several; a single enemy stays with its figures on top.)
+  const aim = rows && (click.find((el) => rows.contains(el)) ?? (rows.children.length > 1 ? look.find((el) => rows.contains(el)) : undefined));
   if (rows && aim) showInRows(rows, aim);
   keepCoachInSight(click[0]);
   coachAsked = `${tutorial!.i}|${(document.querySelector('.coach .todo') ?? document.querySelector('[data-tut="next"]'))?.textContent}`;
