@@ -50,6 +50,30 @@ describe('Mana Search', () => {
     const withBlue = setView('manaSearch', leaves, [1, 2], g.state);
     expect([...(all[Number(withBlue.match(/data-act="(\d+)"/)![1])] as Search).dice].sort()).toEqual([1, 2]);
   });
+
+  // Sam (2026-12-28) ticked the white die alone, with a gold one in the Source, and read "Those cannot be re-rolled together".
+  it('says why the dice ticked cannot be re-rolled', () => {
+    const button = (colors: string[], ticked: number[]): string => {
+      const g = new Game(night(colors));
+      const all = g.legal();
+      const holder = document.createElement('div');
+      holder.innerHTML = setView('manaSearch', leavesOf(all.filter((a) => a.type === 'manaSearch'), all, g.state), ticked, g.state);
+      const last = [...holder.querySelectorAll('button')].pop()!;
+      return `${last.disabled ? 'no' : 'yes'}: ${last.textContent!.trim()}`;
+    };
+    const sams = ['gold', 'blue', 'white', 'red'];
+    expect(button(sams, [])).toBe('no: Tick the dice to re-roll');
+    expect(button(sams, [2])).toBe('no: Pick the gold die first');
+    expect(button(sams, [1, 2])).toBe('no: Pick the gold die first');
+    expect(button(sams, [0, 1, 2])).toBe('no: Two dice at most');
+    expect(button(sams, [0])).toMatch(/^yes: /);
+    expect(button(sams, [2, 0])).toMatch(/^yes: /);
+    // Two gold dice or more: only they can be ticked, one or two of them.
+    expect(button(['gold', 'gold', 'gold', 'red'], [0, 1, 2])).toBe('no: Two dice at most');
+    // No gold: any die or pair, black ones too.
+    expect(button(['black', 'blue', 'white', 'red'], [0])).toMatch(/^yes: /);
+    expect(button(['black', 'blue', 'white', 'red'], [0, 1, 2])).toBe('no: Two dice at most');
+  });
 });
 
 describe('the log after Mana Search', () => {

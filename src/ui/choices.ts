@@ -385,6 +385,12 @@ export function itemsOf(a: Action): (string | number)[] | null {
 const same = (a: (string | number)[], b: (string | number)[]): boolean => a.length === b.length && a.every((x) => b.includes(x));
 
 /**
+ * Why Mana Search cannot re-roll the dice ticked: it takes two at most, and gold ones, no use at night, come before
+ * any others. (With two gold dice or more only they can be ticked, so the second reason is always about a single one.)
+ */
+const searchRefusal = (dice: number): string => (dice > 2 ? 'Two dice at most' : 'Pick the gold die first');
+
+/**
  * Tick boxes in place of a button for every combination: the player ticks what they mean, and one button does it
  * if that combination is allowed.
  */
@@ -403,7 +409,7 @@ export function setView(family: Family, leaves: Leaf[], chosen: (string | number
   const match = leaves.find((l) => same(itemsOf(l.a)!, picked));
   const title = { rethink: 'Rethink: tick the cards to swap', meditate: 'Meditation: tick the cards to swap', manaSearch: 'Mana Search: tick the dice to re-roll', attack: 'Attack: tick the enemies to strike together', challenge: 'Challenge: tick the enemies to fight' }[family];
   const none = !picked.length ? { rethink: 'Tick the cards to swap', meditate: 'Tick the cards to swap', manaSearch: 'Tick the dice to re-roll', attack: 'Tick at least one enemy', challenge: 'Tick at least one enemy' }[family]
-    : { rethink: 'That many cannot be swapped', meditate: 'That many cannot be swapped', manaSearch: 'Those cannot be re-rolled together', attack: 'Not enough Attack for these together', challenge: 'These cannot be fought together' }[family];
+    : { rethink: 'That many cannot be swapped', meditate: 'That many cannot be swapped', manaSearch: searchRefusal(picked.length), attack: 'Not enough Attack for these together', challenge: 'These cannot be fought together' }[family];
   return `<div class="pickset" data-family="${family}"><span class="ask">${title}</span>${items.map((item) => `<button class="tick${picked.includes(item) ? ' on' : ''}" data-tick="${esc(String(item))}">${picked.includes(item) ? '☑' : '☐'} ${esc(name(item))}</button>`).join('')}
     ${match ? `<button class="primary${match.a.type === 'attack' ? ' defeat' : ''}" data-act="${match.index}" data-terms>${actionIcon(match.text, match.a)}${kw(match.text)}${match.fixed ? LOCK : ''}</button>` : `<button disabled>${actionIcon(none, leaves[0]?.a)}${none}</button>`}</div>`;
 }
