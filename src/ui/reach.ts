@@ -2,7 +2,7 @@
 // to get there, and the steps that do it. Worked out by trying the moves on the rules themselves, so whatever
 // the rules say about terrain, night, skills and enemies holds here too.
 
-import { applyAction, currentPlayerId, legalActions, type Action, type GameState } from '../engine';
+import { applyAction, currentPlayerId, legalActions, withdrawal, type Action, type GameState } from '../engine';
 
 export interface Reach {
   /** Move spent to get there, in all. */
@@ -17,6 +17,8 @@ export interface Reach {
   assault: boolean;
   /** Some step on the way cannot be undone: it turns something face up, or starts a fight. */
   fixed: boolean;
+  /** Nobody can stop there (another hero's space, a lake): the Wounds a turn that ended there would bring, one for each space back. */
+  back: number;
 }
 
 let last: { state: GameState; reach: Map<string, Reach> } | null = null;
@@ -46,7 +48,7 @@ export function reachable(s: GameState): Map<string, Reach> {
         // Enemies that stand on the map and are in the fight were provoked; the rest defend the place walked into.
         const provokes = fight ? [...new Set(next.combat!.enemies.map((e) => e.hexKey).filter((x): x is string => x !== null && x !== k))] : [];
         const assault = fight && (!!next.combat!.site || next.combat!.enemies.some((e) => e.hexKey === null || e.hexKey === k));
-        reach.set(k, { cost, path: [...at.path, a], fight, provokes, assault, fixed });
+        reach.set(k, { cost, path: [...at.path, a], fight, provokes, assault, fixed, back: fight ? 0 : withdrawal(next, next.players[pid]) });
         // A walk goes on from there only if nothing has happened that stops it.
         if (!fight && currentPlayerId(next) === pid && next.phase === 'turns') open.push({ state: next, cost, path: [...at.path, a], fixed });
       }

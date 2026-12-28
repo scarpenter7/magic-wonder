@@ -1,4 +1,4 @@
-import { TACTICS, UNIT, owesCard, withdrawal, type Action, type GameState, type Player } from '../engine';
+import { TACTICS, UNIT, owesCard, passingThrough, withdrawal, type Action, type GameState, type Player } from '../engine';
 import { unitAbilityNote } from './choices';
 import { endTurnWords } from './text';
 
@@ -42,7 +42,7 @@ export function actionHelp(a: Action | { type: 'undo' }, s: GameState, p: Player
       // What this turn would end with that a hero may not expect (rules 8).
       const back = withdrawal(s, p);
       const extra = [
-        ...(back ? [`Nobody can stop here. Your turn ends with a Forced Withdrawal: you go back the way you came to the nearest safe space and take ${back} Wound${back > 1 ? 's' : ''}, one for each space.`] : []),
+        ...(back ? [`${passingThrough(s, p) ? 'You cannot stay on another hero\'s space.' : 'Nobody can stop here.'} Your turn ends with a Forced Withdrawal: you go back the way you came to the nearest safe space and take ${back} Wound${back > 1 ? 's' : ''}, one for each space.`] : []),
         ...(owesCard(s, p) ? ['You used no card this turn. A turn needs at least one, so you will discard a card before you draw.'] : []),
       ];
       // Named by what it begins; "End turn" is only the last click (Sam, 2026-12-06).

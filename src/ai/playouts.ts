@@ -1,5 +1,5 @@
 import {
-  CARDS, Rng, UNIT, WOUND, applyAction, enemyAbilities, enemyArmor, enemyAttack, currentPlayerId, exploreSlots, legalActions, slotHexes,
+  CARDS, Rng, UNIT, WOUND, applyAction, enemyAbilities, enemyArmor, enemyAttack, currentPlayerId, exploreSlots, legalActions, passingThrough, slotHexes,
   type Action, type GameState, type Player,
 } from '../engine';
 import { determinize } from './hidden';
@@ -107,7 +107,8 @@ function weight(a: Action, state: GameState, goal: Goal | null): number {
     case 'enterSite': return 4;
     case 'assignDamage': return 5;
     case 'endPhase': return state.combat?.phase === 'ranged' ? 6 : 2;
-    case 'endTurn': return 2;
+    // (On another hero's space a turn ends with Wounds: walk on if there is any way to.)
+    case 'endTurn': return passingThrough(state, p) ? 0.1 : 2;
     case 'rest': return 0.3;
     case 'burnMonastery': return 0.3;
     case 'plunder': return 0.5;
