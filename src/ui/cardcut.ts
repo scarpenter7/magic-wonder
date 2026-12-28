@@ -156,7 +156,7 @@ export function wireCutCards(root: ParentNode): void {
   root.querySelectorAll<HTMLElement>('.face.textcut:not(.mini)').forEach((face) => {
     if (face.dataset.cutwired) return;
     face.dataset.cutwired = '1';
-    const inside = !!face.closest('.tiplayer, #tip, .enc-detail');
+    const inside = !!face.closest('.tiplayer, #tip, .enc-detail, .heroview');
     // A card in a tip (or shown large in the encyclopedia) cannot be pointed at: it shows its whole text at once. The
     // card as shown there decides (G89): it keeps its picture and grows to hold the text, unless that would make it
     // far taller than such a card is; only then the text takes the picture's place. The tip is placed around it.
@@ -166,7 +166,7 @@ export function wireCutCards(root: ParentNode): void {
       face.classList.add('tipgrow');
       // G117 (Sam, 2026-12-06): the encyclopedia has the room, so a card there is always shown whole, its picture and
       // all its text, however tall that makes it; the text-only face is for the small tips alone.
-      const roomy = !!face.closest('.enc-detail');
+      const roomy = !!face.closest('.enc-detail, .heroview');
       if (!roomy && usual && face.offsetHeight > usual * GROW_MAX) { face.classList.remove('tipgrow'); face.classList.add('tipfull'); }
       const box = face.querySelector<HTMLElement>('.cfx');
       if (box) washes(box, [...box.querySelectorAll<HTMLElement>(':scope > .fx')]);
