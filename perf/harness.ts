@@ -53,7 +53,7 @@ async function wheel(ms: number): Promise<string> {
   return timed(ms, (_t, i) => { if (i % 3 === 0) w.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: Math.floor(i / 24) % 2 ? 100 : -100, clientX: r.left + r.width * .6, clientY: r.top + r.height * .4 })); });
 }
 const VARIANTS: Record<string, string> = {
-  noland: '#map > .land{display:none}', nosoft: '#map [filter*="soft"]{filter:none!important}', nopeaks: '#map .prop{filter:none!important}', nosites: '#map [filter*="soft"], #map .prop{display:none}',
+  noland: '#map > .land,.landpic{display:none!important}', bareland: '.landpic{display:none!important} #map [filter*="soft"], #map .prop{display:none} #map *{filter:none!important}', nosoft: '#map [filter*="soft"]{filter:none!important}', nopeaks: '#map .prop{filter:none!important}', nosites: '#map [filter*="soft"], #map .prop{display:none}',
   opacity: '.mapwrap > #map{will-change:opacity!important}',
   back: '.mapwrap > #map{will-change:auto!important;backface-visibility:hidden}',
   onmove: '.mapwrap > #map{will-change:auto!important} .mapwrap.moving > #map{will-change:transform!important}',
@@ -76,6 +76,8 @@ const VARIANTS: Record<string, string> = {
     P.start(s);
     document.getElementById('ready')?.click();
     await wait(Number(q.get('wait') || 11000)); await frames(3);
+    if (document.title === 'after' && (q.get('set') || 'midjourney') === 'midjourney') for (let i = 0; i < 60 && !document.querySelector('.mapwrap.pictured'); i++) await wait(500);
+    await wait(1500);
     if (q.has('look')) {
       out.remove();
       const st = document.createElement('style'); st.textContent = '*{animation:none!important;transition:none!important}'; document.head.append(st);
