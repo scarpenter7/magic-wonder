@@ -268,22 +268,22 @@ export const TUTORIAL: TutorialStep[] = [
   {
     title: 'A row for each', button: 'End ranged phase', spot: '.combatscreen .phases', want: (a) => a.type === 'endPhase',
     todo: 'Click End ranged phase.',
-    text: 'The phases are the same as before. Now every enemy has a row and a bar of its own; scroll down if you do not see both. Again we do not shoot.',
+    text: 'The phases are the same as before. Now every enemy has a row and a bar of its own. The Diggers are Fortified, so a Ranged Attack could not reach them anyway: again we do not shoot.',
   },
   {
     title: 'Block', card: 'determination', want: plays('determination', 'strong'),
     todo: 'Click the lower half of Determination.', pay: 'the blue crystal',
-    text: 'Both bands strike, and each attack needs a block of its own. You have one good Block card, so stop the harder blow: the Prowlers\' 4. Determination gives Block 5 for blue mana, as it did before.',
+    text: 'Both bands strike, and each attack needs a block of its own. You have one good Block card, so stop the harder blow: the 4 of the Prowlers. Determination gives Block 5 for blue mana, as it did before.',
   },
   {
-    title: 'Block', button: 'Defend', want: (a, s) => a.type === 'block' && s.combat!.enemies[a.target].enemyId === 'prowlers',
+    title: 'Block the Prowlers', button: 'Defend', want: (a, s) => a.type === 'block' && s.combat!.enemies[a.target].enemyId === 'prowlers',
     todo: 'Click Defend, in the Prowlers\' row.',
     text: 'Block 5 would stop either of them, but only one. The point left over against the Prowlers does not help against the Diggers.',
   },
   {
-    title: 'An attack you cannot block', button: 'Take 3 damage', want: (a) => a.type === 'endPhase',
+    title: 'A blow you take', button: 'Take 3 damage', want: (a) => a.type === 'endPhase',
     todo: 'Click Take 3 damage, in the Diggers\' row.',
-    text: 'The Diggers strike for 3, and you have no Block left. Damage turns into Wounds by your Armor: one Wound for each 2 points here, your Armor being 2, and any part left over counts as a whole one. So 3 damage is two Wounds. The button under the Diggers\' bar says the same.',
+    text: 'The Diggers still strike, for 3. Rage and the Peasants could stop them, but you need both for your own Attack, so let this one through. Damage turns into Wounds by your Armor: one Wound for each 2 points here, your Armor being 2, and any part left over counts as a whole one. So 3 damage is two Wounds.',
   },
   {
     title: 'Who takes it?', button: 'Hero takes the damage', want: (a) => a.type === 'assignDamage' && a.to < 0,
@@ -336,17 +336,17 @@ export const TUTORIAL: TutorialStep[] = [
   {
     title: 'Resistances', button: 'End ranged phase', spot: '.cerow .traitlist', want: (a) => a.type === 'endPhase',
     todo: 'Click End ranged phase.',
-    text: 'A Gargoyle, and its row says Resists Physical. Attacks an enemy resists count for half, added up and rounded down. Physical means any Attack with no element in its name. Fire, Ice and Cold Fire Attacks are not physical, so they count in full here. Other enemies resist Fire or Ice instead; Cold Fire is halved only by one that resists both. Your Ice Bolt could shoot now, but its 3 alone falls short of Armor 4. So keep it.',
+    text: 'A Gargoyle, and its row says Resists Physical. Attacks an enemy resists count for half, added up and rounded down. Physical means any Attack with no element in its name, so Fire, Ice and Cold Fire Attacks count in full here. Other enemies resist Fire or Ice instead. Your Ice Bolt could shoot now, but its 3 alone falls short of Armor 4. So keep it.',
   },
   {
     title: 'A heavy blow', button: 'Take 5 damage', want: (a) => a.type === 'endPhase',
     todo: 'Click Take 5 damage, under the bar.',
-    text: 'The Gargoyle strikes for 5. To block that would take most of your hand, so let it strike. The button under its bar counts the Wounds if you took it all yourself: three. But a Unit of yours is made for this. Next you choose who takes the damage.',
+    text: 'The Gargoyle strikes for 5. To block that would take most of your hand, so let it strike. The button under its bar counts the Wounds if you took it all yourself: three. But a Unit of yours is made for this. Next you give the damage to it.',
   },
   {
     title: 'A Unit that resists', tab: 'units', button: 'Guardian Golems', want: (a) => a.type === 'assignDamage' && a.to === 0,
     todo: 'Click Guardian Golems take the damage.',
-    text: 'Give 5 damage to Peasants, with Armor 3, and they would be Wounded and stop 3 of it; the other 2 would reach you. Guardian Golems have Armor 3 as well, but they resist physical damage. A Unit that resists an attack first stops as much as its Armor, unharmed. Only if some is left is it Wounded, and then it stops as much again. So the first 3 do nothing, the other 2 Wound the Golems, and none reaches you. A blow of 3 or less would not even have Wounded them.',
+    text: 'Your Guardian Golems have Armor 3 and resist physical damage. A Unit that resists an attack first stops as much as its Armor, unharmed: 3 of the 5. The 2 left Wound the Golems, and that stops as much again, so none reaches you. A blow of 3 or less would not even have Wounded them. Peasants, with the same Armor but no resistance, would be Wounded and stop only 3; the other 2 would reach you.',
   },
   {
     title: 'Half an Attack', tab: 'hand', card: 'rage', want: plays('rage', 'strong'),
@@ -366,7 +366,7 @@ export const TUTORIAL: TutorialStep[] = [
   {
     title: 'What it cost', spot: '.fightpop [data-fightok]', confirm: true,
     todo: 'Click Confirm.',
-    text: 'The summary shows the Fame, the den\'s crystals, which are rolled for as the turn ends, and the one Wound, on your Golems. Remember two things for a fight: look at what an enemy resists before you choose your Attack, and give a blow to a Unit that resists it. The Units tab and the offers show what each Unit resists.',
+    text: 'The summary shows the Fame, the den\'s crystals, and the one Wound, on your Golems. (Crystals are rolled for, and a new Level is claimed, as a turn ends; this lesson stops short of that.) Remember two things for a fight: look at what an enemy resists before you choose your Attack, and give a blow to a Unit that resists it. The Units tab and the offers show what each Unit resists.',
   },
   {
     title: 'The score', spot: '.topbar .scorebtn',
@@ -394,6 +394,6 @@ export const TUTORIAL: TutorialStep[] = [
   },
   {
     title: 'Handy things', spot: '[data-replay], .encbtn',
-    text: 'Replay, beside a hero, plays that hero\'s last turn again, which helps after a rival has moved. Undo takes back your last step, until something is revealed or rolled. The Encyclopedia has every monster, card and place. A space in red marked FIGHT starts a fight if you walk there. The arrow beside a hero folds it to one line, the Text menu makes everything larger, and the turning arrows over the map turn it. That is all: press Finish, then start a game of your own, and keep an eye on the Score.',
+    text: 'Replay, beside a hero, plays that hero\'s last turn again, which helps after a rival has moved. In a game of your own, Undo takes back your last step, until something is revealed or rolled. The Encyclopedia has every monster, card and place. A space in red marked FIGHT starts a fight if you walk there. The arrow beside a hero folds it to one line, the Text menu makes everything larger, and the turning arrows over the map turn it. That is all: press Finish, then start a game of your own, and keep an eye on the Score.',
   },
 ];

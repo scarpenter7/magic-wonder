@@ -619,7 +619,7 @@ describe('UI', () => {
     }
     // Straying was tried at every step of the three fights.
     expect(strayed).toEqual(['Combat', 'Ranged phase', 'The enemy strikes', 'Defend', 'Strike back', 'Beat them',
-      'A row for each', 'Block', 'Block', 'An attack you cannot block', 'Who takes it?', 'Wounds', 'Attack', 'Units fight too', 'Strike',
+      'A row for each', 'Block', 'Block the Prowlers', 'A blow you take', 'Who takes it?', 'Wounds', 'Attack', 'Units fight too', 'Strike',
       'Resistances', 'A heavy blow', 'A Unit that resists', 'Half an Attack', 'Another element', 'Enough']);
     expect(seen.length).toBe(new Set(TUTORIAL.map((t) => t.title)).size);
     expect(seen[0]).toBe('Welcome');

@@ -2697,8 +2697,10 @@ function render(aiDelay: number | null = 350): void {
   resetTiles();
   applyTheme();
   applyTextScale();
+  const asked = coachAsked;
   draw();
-  refreshTip();
+  // The lesson moved on: what was pointed at for the step before no longer stands over what the next one is about.
+  if (tutorial && coachAsked !== asked) hideTips(); else refreshTip();
   if (aiDelay !== null) scheduleAi(aiDelay);
 }
 
@@ -3782,12 +3784,13 @@ const canGoBack = (to: TutorialStep | undefined): boolean => !!to && !to.want &&
  * played, or the way back to what the step needs after putting it out of sight. Null while the step itself says it.
  */
 function detour(step: TutorialStep, s: GameState): { todo: string; at: string } | null {
+  if (step.confirm && fightHold) return { todo: 'Watch the last blow land.', at: '.combatscreen:not(*)' };
   if (rewardHidden !== null && s.endOfTurn && step.want) return { todo: 'The choice is put away. Click the button at the bottom right to bring it back.', at: '[data-rewardshow]' };
   if (s.combat && combatHidden && combatHidden === fightId(s)) return { todo: 'The combat screen is put away. Click Combat: show, over the map, to go on.', at: '.combatshowbar' };
   if (!step.want) return null;
   if (step.card && handTab !== 'hand') return { todo: 'Your cards are out of sight. Click Hand, above them, to go on.', at: '.handtabs [data-handtab="hand"]' };
   if (step.tab && step.tab !== 'hand' && !step.button && handTab !== step.tab) return { todo: `Click ${cap(step.tab)}, above your hand, to go on.`, at: `.handtabs [data-handtab="${step.tab}"]` };
-  if (step.card && payMenu !== null) return { todo: `Now pay for it: click ${step.pay ?? 'one of the ways'}, just above the card.`, at: '.paypop button' };
+  if (step.card && payMenu !== null) return { todo: `Now pay for it: click ${step.pay ?? 'one of the ways'} in the box that opened above the card.`, at: '.paypop button' };
   return null;
 }
 
@@ -3803,6 +3806,54 @@ function coach(place: CoachPlace): string {
   return `<div class="coach${place === 'map' ? '' : ` ${place === 'fight' ? 'infight' : 'out'}`}"${place === 'fight' ? ' data-key="coach-fight"' : ''}><span class="n">Tutorial · ${i + 1} of ${TUTORIAL.length}</span><h3>${esc(step.title)}</h3><p>${kw(step.text).replace('[[icon]]', `<span class="coachicon" aria-hidden="true">${iconSvg('fame', 17)}</span>`)}</p>
     ${todo ? `<div class="todo" role="status"><i aria-hidden="true">▶</i><b>${esc(todo)}</b></div>` : ''}
     <div class="bar">${asks ? '' : `<button class="primary" data-tut="next">${last ? 'Finish' : 'Next'}</button>`}${!asks && canGoBack(TUTORIAL[i - 1]) ? '<button data-tut="back">Back</button>' : ''}<button class="quit" data-tut="exit">Leave the tutorial</button></div></div>`;
+}
+
+/** What the coach last asked for and lit up: a new thing is brought into view, once, and what was pointed at is done with. */
+let coachAsked = '';
+/** Whether the whole of something can be seen: inside the window, and in the map's place not run under by the hand. */
+function inSight(el: Element): boolean {
+  const r = el.getBoundingClientRect();
+  if (!r.height) return true;
+  const map = el.closest('.mapwrap')?.getBoundingClientRect();
+  const hand = map && window.innerWidth > 900 ? document.querySelector('.tray')!.getBoundingClientRect().top : Infinity;
+  return r.top >= -1 && r.bottom <= Math.min(window.innerHeight, map?.bottom ?? Infinity, hand) + 1;
+}
+
+/**
+ * The words to follow are always in sight, whatever the window (Sam, 2026-12-28). A fight too low for the coach beside
+ * the enemies has it over the side column instead; a page that scrolls (a narrow window) is moved to what is lit, and
+ * the line saying what to do stays at the top of the window while the coach is scrolled away.
+ */
+function keepCoachInSight(aim: Element | undefined): void {
+  const panel = document.querySelector<HTMLElement>('.coach');
+  if (!panel) return;
+  const words = panel.querySelector('.todo') ?? panel.querySelector('[data-tut="next"]')!;
+  if (window.innerWidth > 900) {
+    const text = panel.querySelector('p')!;
+    if (!panel.classList.contains('infight') || (inSight(panel.lastElementChild!) && text.clientHeight >= Math.min(text.scrollHeight, 70))) return;
+    const side = document.querySelector('.side')!.getBoundingClientRect();
+    document.querySelector('.combatscreen.withcoach')?.classList.remove('withcoach');
+    panel.classList.replace('infight', 'out');
+    app().append(panel);
+    const zoom = textScale();
+    Object.assign(panel.style, { left: `${side.left / zoom}px`, top: `${side.top / zoom}px`, width: `${side.width / zoom}px` });
+    return;
+  }
+  const asked = `${tutorial!.i}|${words.textContent}`;
+  if (aim && asked !== coachAsked && !inSight(aim)) aim.scrollIntoView?.({ block: 'center' });
+  pinTodo();
+}
+
+/** In a narrow window, the line saying what to do, at the top of it while the coach's own is out of sight. */
+function pinTodo(): void {
+  const shown = document.querySelector('.todopin');
+  const own = tutorial && window.innerWidth <= 900 ? document.querySelector('.coach:not(.todopin) .todo') : null;
+  if (!own || inSight(own)) { shown?.remove(); return; }
+  if (shown) return;
+  const line = document.createElement('div');
+  line.className = 'coach todopin';
+  line.append(own.cloneNode(true));
+  app().append(line);
 }
 
 /** A pop-up makes room for the coach above it. */
@@ -3868,6 +3919,8 @@ function wireCoach(): void {
   const rows = document.querySelector<HTMLElement>('.combatscreen .csrows');
   const aim = rows && lit.find((el) => rows.contains(el));
   if (rows && aim) showInRows(rows, aim);
+  keepCoachInSight(click[0]);
+  coachAsked = `${tutorial!.i}|${(document.querySelector('.coach .todo') ?? document.querySelector('[data-tut="next"]'))?.textContent}`;
   app().querySelectorAll<HTMLElement>('[data-tut]').forEach((el) => (el.onclick = () => {
     const what = el.dataset.tut;
     if (what === 'exit' || (what === 'next' && tutorial!.i === TUTORIAL.length - 1)) {
@@ -3885,7 +3938,9 @@ function wireCoach(): void {
 
 // The guide to winning reads the game on screen, whatever it is at the moment it is opened.
 onResize(() => { if (game) render(null); });
-if (typeof window !== 'undefined') window.addEventListener('resize', () => { if (tutorial) placeCoach(); });
+if (typeof window !== 'undefined') window.addEventListener('scroll', pinTodo, { passive: true });
+let refit: ReturnType<typeof setTimeout> | undefined;
+if (typeof window !== 'undefined') window.addEventListener('resize', () => { if (tutorial && game && !replay) { clearTimeout(refit); refit = setTimeout(() => { if (tutorial && game && !replay) render(null); }, 120); } });
 guideSource(() => ({ state: game?.state ?? null, portrait: (id, size) => (game ? heroPortrait(game.state.players[id].hero, heroColor(game.state.players[id].hero, id), size) : '') }));
 
 /** Begin the guided playthrough: one hero, a prepared position, and the coach at step one (or where a reload left it). */
