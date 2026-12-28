@@ -103,34 +103,73 @@ async function paint(l: Land): Promise<Picture | null> {
   } finally { URL.revokeObjectURL(url); }
 }
 
-/** Where the map now looks: the map unit at the panel's top left corner, and screen pixels to a unit. */
-let at: [number, number, number] | null = null;
-
-/** Put the picture under the map where the map looks. */
-export function placeLand(wrap: HTMLElement, x: number, y: number, scale: number): void {
-  at = [x, y, scale];
-  const p = land && wrap.classList.contains('pictured') ? pictureOf(land) : undefined;
-  if (!p) return;
-  const need = scale * (window.devicePixelRatio || 1);
-  let use = 0;
-  while (use + 1 < p.levels.length && p.scale / 2 ** (use + 1) >= need * 0.95) use++;
-  p.levels.forEach((c, i) => {
-    c.style.display = i === use ? '' : 'none';
-    if (i === use) c.style.transform = `translate(${((p.land.box[0] - x) * scale).toFixed(3)}px, ${((p.land.box[1] - y) * scale).toFixed(3)}px) scale(${scale.toFixed(5)})`;
-  });
+/** The paper the land lies on, at full size and at halves of it, ready to be repeated. */
+let paper: { levels: HTMLCanvasElement[]; scale: number } | null = null;
+async function readyPaper(): Promise<void> {
+  const key = extraOf('tile-paper');
+  if (paper || !key) return;
+  const img = new Image();
+  img.src = ART[key][0];
+  await img.decode();
+  const levels: HTMLCanvasElement[] = [];
+  for (let k = 0; k < 4; k++) {
+    await quiet();
+    const [c, x] = sheet(img.naturalWidth >> k, img.naturalHeight >> k);
+    if (!x) return;
+    x.imageSmoothingQuality = 'high';
+    x.drawImage(k ? levels[k - 1] : img, 0, 0, c.width, c.height);
+    levels.push(c);
+  }
+  paper = { levels, scale: img.naturalWidth / size(key)[0] };
 }
 
-/** Lay the paper the land lies on over the stretch the map has drawn; it moves with the map. */
-export function placePaper(wrap: HTMLElement, win: number[], scale: number, transform: string): void {
-  const el = wrap.querySelector<HTMLElement>(':scope > .paperpic');
-  const key = el && extraOf('tile-paper');
-  if (!el || !key) return;
-  const [w, h] = size(key);
-  const s = el.style;
-  s.width = `${(win[2] * scale).toFixed(3)}px`; s.height = `${(win[3] * scale).toFixed(3)}px`;
-  s.backgroundSize = `${(w * scale).toFixed(3)}px ${(h * scale).toFixed(3)}px`;
-  s.backgroundPosition = `${(-win[0] * scale).toFixed(3)}px ${(-win[1] * scale).toFixed(3)}px`;
-  s.transform = transform;
+/** Of a picture and its halves, the smallest that still has a pixel for every pixel of the screen. */
+const levelFor = (levels: HTMLCanvasElement[], scale: number, need: number): number => {
+  let use = 0;
+  while (use + 1 < levels.length && scale / 2 ** (use + 1) >= need * 0.98) use++;
+  return use;
+};
+
+/** The sheet under the map now: the stretch of land on it, and its scale in screen pixels to a map unit. */
+let laid: { el: HTMLCanvasElement; win: number[]; scale: number } | null = null;
+
+/**
+ * Lay the land under the map for the stretch `win` at this scale, copied from its picture. What lies there already
+ * is kept when it will do: a map that comes to rest, or sets off again, finds its land in place.
+ */
+export function layLand(wrap: HTMLElement, win: number[], scale: number): void {
+  const p = land && wrap.classList.contains('pictured') ? pictureOf(land) : undefined;
+  const el = p && wrap.querySelector<HTMLCanvasElement>(':scope > .landpic');
+  if (!p || !el) return;
+  if (laid?.el === el && Math.abs(laid.scale / scale - 1) < 1e-6 && win[0] >= laid.win[0] - 0.01 && win[1] >= laid.win[1] - 0.01
+    && win[0] + win[2] <= laid.win[0] + laid.win[2] + 0.01 && win[1] + win[3] <= laid.win[1] + laid.win[3] + 0.01) return;
+  const dpr = window.devicePixelRatio || 1;
+  const need = scale * dpr;
+  const [w, h] = [Math.ceil(win[2] * need), Math.ceil(win[3] * need)];
+  if (el.width !== w || el.height !== h) { el.width = w; el.height = h; }
+  el.style.width = `${w / dpr}px`; el.style.height = `${h / dpr}px`;
+  const ctx = el.getContext('2d', { alpha: false })!;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.imageSmoothingQuality = 'medium';
+  if (paper) {
+    const k = levelFor(paper.levels, paper.scale, need);
+    const fill = ctx.createPattern(paper.levels[k], 'repeat')!;
+    const z = need / (paper.scale / 2 ** k);
+    fill.setTransform(new DOMMatrix([z, 0, 0, z, -win[0] * need, -win[1] * need]));
+    ctx.fillStyle = fill;
+    ctx.fillRect(0, 0, w, h);
+    if (p.land.night) { ctx.fillStyle = 'rgba(20, 26, 60, .46)'; ctx.fillRect(0, 0, w, h); }
+  }
+  const [x, y, lw, lh] = p.land.box;
+  ctx.drawImage(p.levels[levelFor(p.levels, p.scale, need)], (x - win[0]) * need, (y - win[1]) * need, lw * need, lh * need);
+  laid = { el, win: [...win], scale };
+}
+
+/** Slide what is laid to where the map looks: its corner at (x, y), at a scale. Whole pixels of the screen, as the map itself. */
+export function slideLand(x: number, y: number, scale: number, snap: (v: number, across: boolean) => number): void {
+  if (!laid?.el.isConnected) return;
+  const k = scale / laid.scale;
+  laid.el.style.transform = `translate(${snap((laid.win[0] - x) * scale, true)}px, ${snap((laid.win[1] - y) * scale, false)}px)${Math.abs(k - 1) < 1e-4 ? '' : ` scale(${k.toFixed(5)})`}`;
 }
 
 /** Whether a newly laid tile is still settling into place: until it has, the map draws the land itself. */
@@ -144,36 +183,36 @@ export function pictureLand(wrap: HTMLElement | null = document.querySelector('.
   if (!wrap?.isConnected || !land || typeof URL.createObjectURL !== 'function' || failed.has(land.art)) return;
   const p = pictureOf(land);
   if (p) {
-    if (settling(wrap)) { setTimeout(() => pictureLand(), 200); return; }
     if (wrap.classList.contains('pictured')) return;
+    // Not in the middle of a movement, nor while a tile settles.
+    if (settling(wrap) || wrap.classList.contains('moving')) { setTimeout(() => pictureLand(), 200); return; }
     kept.splice(kept.indexOf(p), 1); kept.unshift(p);
-    const paper = document.createElement('div');
-    paper.className = 'paperpic';
-    const key = extraOf('tile-paper');
-    if (key) paper.style.backgroundImage = `${land.night ? 'linear-gradient(#141a3c75, #141a3c75), ' : ''}var(--landpaper)`;
-    if (key && !document.documentElement.style.getPropertyValue('--landpaper')) document.documentElement.style.setProperty('--landpaper', `url("${ART[key][0]}")`);
-    p.levels.forEach((c) => { c.className = 'landpic'; c.style.width = `${p.land.box[2]}px`; c.style.height = `${p.land.box[3]}px`; });
-    wrap.prepend(paper, ...p.levels);
+    const el = laid && laid.el.isConnected ? null : laid?.el;
+    const under = el ?? document.createElement('canvas');
+    under.className = 'landpic';
+    if (shownOn !== p) laid = null;
+    shownOn = p;
+    wrap.prepend(under);
     wrap.classList.add('pictured');
-    if (at) placeLand(wrap, ...at);
     wrap.dispatchEvent(new Event('landready'));
     return;
   }
   if (painting) return;
   const l = painting = land;
-  paint(l).catch(() => null).then((made) => {
+  readyPaper().then(() => paint(l)).catch(() => null).then((made) => {
     painting = null;
     if (made) { kept.unshift(made); kept.length = Math.min(kept.length, 2); }
     else if (same(land, l)) { failed.add(l.art); return; }
     pictureLand();
   });
 }
+let shownOn: Picture | null = null;
 
 /** The map draws its land itself again, for a new tile to be laid; the picture returns when the tile lies still. */
 export function drawLand(): void {
   const wrap = document.querySelector<HTMLElement>('.mapwrap.pictured');
   if (!wrap) return;
   wrap.classList.remove('pictured');
-  wrap.querySelectorAll(':scope > .paperpic, :scope > .landpic').forEach((el) => el.remove());
+  wrap.querySelector(':scope > .landpic')?.remove();
   setTimeout(() => pictureLand(), 200);
 }

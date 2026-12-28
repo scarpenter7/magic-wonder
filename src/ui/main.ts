@@ -27,7 +27,7 @@ import { APP_ICON } from './appicon';
 import { readyKey, readySkills, type ReadySkill } from './readyskills';
 import { applyTextScale, setTextScale, textMenu, textScale } from './textsize';
 import { HERO_TINT } from './entries';
-import { pictureLand, placeLand, placePaper, setLand } from './landpic';
+import { layLand, pictureLand, setLand, slideLand } from './landpic';
 import { reachable, type Reach } from './reach';
 import { FAMILIES, LOCK, decisionPath, distinct, setView, treeView, type Family, type Leaf } from './choices';
 import { connect } from '../net/platform';
@@ -1259,7 +1259,7 @@ function drawMap(el: HTMLElement, win: number[], scale: number, pw: number, ph: 
   el.style.width = `${(win[2] * scale).toFixed(3)}px`;
   el.style.height = `${(win[3] * scale).toFixed(3)}px`;
   drawnMap = { el, win, scale, pw, ph, roomy };
-  if (el.parentElement) placePaper(el.parentElement, win, scale, 'none');
+  if (el.parentElement) layLand(el.parentElement, win, scale);
 }
 
 /**
@@ -1276,24 +1276,22 @@ function showView(el: HTMLElement, wrap: HTMLElement, b: number[], moving = fals
   const scale = Math.min(pw / b[2], ph / b[3]);
   // What the whole panel shows, when its shape is not quite the view's.
   const seen = [b[0] + (b[2] - pw / scale) / 2, b[1] + (b[3] - ph / scale) / 2, pw / scale, ph / scale];
-  placeLand(wrap, seen[0], seen[1], scale);
+  // Corners are put on a whole pixel of the screen, wherever the panel itself begins: half a pixel off, all would be blurred.
+  const dpr = window.devicePixelRatio || 1;
+  const panel = wrap.getBoundingClientRect();
+  const snap = (v: number, across: boolean) => { const from = across ? panel.left + wrap.clientLeft : panel.top + wrap.clientTop; return +(Math.round((from + v) * dpr) / dpr - from).toFixed(4); };
   if (!moving) {
     drawMap(el, seen, scale, pw, ph, false);
     el.style.transform = 'none';
+    slideLand(seen[0], seen[1], scale, snap);
     return;
   }
   let d = drawnMap;
   if (!d || d.el !== el || !d.roomy || !holds(d.win, seen)) { drawMap(el, drawWindow(seen, scale), scale, pw, ph, true); d = drawnMap!; }
   const k = scale / d.scale;
-  // The picture's corner is put on a whole pixel of the screen, wherever the panel itself begins: half a pixel off, all
-  // of it would be blurred.
-  const dpr = window.devicePixelRatio || 1;
-  const panel = wrap.getBoundingClientRect();
-  const snap = (v: number, from: number) => +(Math.round((from + v) * dpr) / dpr - from).toFixed(4);
-  const [tx, ty] = [snap((d.win[0] - seen[0]) * scale, panel.left + wrap.clientLeft), snap((d.win[1] - seen[1]) * scale, panel.top + wrap.clientTop)];
+  const [tx, ty] = [snap((d.win[0] - seen[0]) * scale, true), snap((d.win[1] - seen[1]) * scale, false)];
   el.style.transform = `translate(${tx}px, ${ty}px)${Math.abs(k - 1) < 1e-4 ? '' : ` scale(${k.toFixed(5)})`}`;
-  const paper = wrap.querySelector<HTMLElement>(':scope > .paperpic');
-  if (paper) paper.style.transform = el.style.transform;
+  slideLand(seen[0], seen[1], scale, snap);
   wrap.classList.add('moving');
   restMap();
 }
@@ -1400,8 +1398,8 @@ function zoom(factor: number, at?: { x: number; y: number }, moving = false): vo
 function wireMap(): void {
   const wrap = document.querySelector<HTMLElement>('.mapwrap');
   if (!wrap) return;
-  // The land's own picture has just come under the map: its paper is laid as the map lies.
-  wrap.addEventListener('landready', () => { const el = document.getElementById('map'); if (el && drawnMap?.el === el) placePaper(wrap, drawnMap.win, drawnMap.scale, el.style.transform); });
+  // The land's own picture has just come under the map: it is laid as the map lies.
+  wrap.addEventListener('landready', () => { const el = document.getElementById('map'); if (el && wrap.contains(el) && shownBox && drawnMap?.el === el) showView(el, wrap, shownBox); });
   pictureLand(wrap);
   applyView(true);
   // The panel changes size (the window, or a border dragged): the same land is drawn to fit it.
