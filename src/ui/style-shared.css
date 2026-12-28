@@ -628,9 +628,12 @@ body.still .pilecards > .card:hover, body.still .rewardpick:hover > .card, body.
 /* G90: the menu's words are light on its dark buttons; a help word there takes a light gold, not the card's dark red. */
 .sidemenu button, .sidemenu button b, .sidemenu .ask { color: #fff8ea; text-shadow: none; }
 body .face .sidemenu .kw, body.cardtex .face .sidemenu .kw, .sidemenu .kw { color: #ffd98a; text-shadow: none; }
-.hand .card .zone .zlabel, .hand .card .zone .zinfo { position: relative; z-index: 5; box-shadow: 0 1px 4px #000c; }
-.hand .card .zone.strong { padding-bottom: 6px; }
-.hand .card .zone .zinfo { white-space: normal; text-align: center; max-width: calc(100% - 12px); }
+/* What is said of the half pointed at (why it cannot be played, or the padlock of one that cannot be taken back) stands
+   on the card's picture, between the Sideways tab and the name: nothing covers the card's words (Sam, 2026-12-28).
+   --notetop is the same place in cardcut.ts (NOTE_TOP). */
+.hand .card > .zinfo, .face.fullface > .zinfo { position: absolute; z-index: 6; top: var(--notetop, 44px); left: 50%; transform: translateX(-50%); width: max-content; pointer-events: none; box-shadow: 0 1px 4px #000c; }
+.hand .card > .zone.basic:hover ~ .zinfo.for-basic, .hand .card > .zone.strong:hover ~ .zinfo.for-strong { display: inline-flex; }
+.zinfo.fixed .lock { margin: 0; }
 /* The pay pop-up (G61, Sam 2026-12-08): just above the card clicked, wider than a card, outside the hand so the hand's
    scrolling never cuts it. Placed by script; its arrow points at the card. */
 .tray .paypop { position: absolute; z-index: 40; display: flex; flex-direction: column; align-items: stretch; gap: 4px; width: max-content; min-width: 220px; max-width: min(380px, calc(100% - 12px)); padding: 8px; background: #1b1410; border: 1.5px solid var(--accent, #e9c25a); border-radius: 9px; box-shadow: 0 10px 26px #000c; }
@@ -792,12 +795,16 @@ body[data-css="classic"] { --unit-fill: 1.137; --fh-card: 208px; --fh-unit: 183p
 .face .fulltext .fullhalf { position: absolute; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; border-radius: 6px; }
 .face .fulltext .fullhalf.basic { top: 0; height: var(--split, 50%); }
 .face .fulltext .fullhalf.strong { top: var(--split, 50%); bottom: 0; }
-.face .fulltext .fullhalf > * { display: none; position: relative; z-index: 2; box-shadow: 0 1px 4px #000c; }
 .face .fulltext .fullhalf:hover { background: #fff2; outline: 2px solid #e9c25a; outline-offset: -2px; }
 .face .fulltext .fullhalf.none:hover { background: #0003; outline-color: #a33; cursor: not-allowed; }
-.face .fulltext .fullhalf:hover > * { display: inline-block; }
 .face.showfull .sidetab, .face.showfull .sidemenu { z-index: 9; }
-.face.fullface > .sidetab { display: block; z-index: 9; }
+/* The Sideways tab and the note keep their places on the picture while the whole text is open, and move up clear of the
+   text where it reaches them (placeNotes in cardcut.ts). The card's own give way to them. */
+.face.fullface > .sidetab { display: block; z-index: 9; top: var(--tabtop, 4px); }
+.face.fullface > .fullhalf.basic:hover ~ .zinfo.for-basic, .face.fullface > .fullhalf.strong:hover ~ .zinfo.for-strong,
+.face.fullface[data-at="basic"] > .zinfo.for-basic, .face.fullface[data-at="strong"] > .zinfo.for-strong { display: inline-flex; }
+.hand .card.showfull > .sidetab { visibility: hidden; }
+.hand .card.showfull > .zinfo { display: none !important; }
 /* Laid over the page at the card's place: only the text box, its frame and picture left behind. */
 .face.fullface { position: fixed; height: auto !important; padding: 0; margin: 0; transform: translateY(-100%) !important; transition: none; background: none !important; border: 0 !important; box-shadow: none !important; outline: 0 !important; z-index: 3000; pointer-events: none; filter: drop-shadow(0 -4px 10px #000b); animation: none !important; }
 .face.fullface::before, .face.fullface::after { display: none !important; }
@@ -806,10 +813,8 @@ body[data-css="classic"] { --unit-fill: 1.137; --fh-card: 208px; --fh-unit: 183p
 .face.fullface .fullhalf { position: absolute; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; border-radius: 6px; }
 .face.fullface .fullhalf.basic { top: 0; height: var(--split, 50%); }
 .face.fullface .fullhalf.strong { top: var(--split, 50%); bottom: 0; }
-.face.fullface .fullhalf > * { display: none; position: relative; z-index: 2; box-shadow: 0 1px 4px #000c; }
 .face.fullface .fullhalf:hover { background: #fff2; outline: 2px solid #e9c25a; outline-offset: -2px; }
 .face.fullface .fullhalf.none:hover { background: #0003; outline-color: #a33; cursor: not-allowed; }
-.face.fullface .fullhalf:hover > * { display: inline-block; }
 /* In a tip, a cut card shows its whole text in place of its picture. */
 /* G89: a card in a tip, or shown large, grows to hold its whole text and keeps its picture. */
 .face.tipgrow { height: auto !important; }
@@ -964,10 +969,9 @@ body[data-theme="midjourney"] polygon.hex.sel { stroke: #fff2c4; stroke-width: 1
 @keyframes spot { 0%, 100% { box-shadow: 0 0 10px 2px #ffd76a88; } 50% { outline-color: #fff2c4; box-shadow: 0 0 24px 8px #ffd76acc; } }
 .spot.look { outline: 2px solid #ffd76aa6; animation: none; box-shadow: none; }
 .mapwrap.spot, .combatscreen .csrows .spot { outline-offset: -4px; }
-/* In the hand it is the half of the card to click, which says which half it is; the card itself stands out a little. */
+/* In the hand it is the half of the card to click that pulses; the card itself stands out a little. */
 .hand .card.spotcard { z-index: 5; }
 .hand .card .zone.spot { outline-offset: -3px; background: #ffd76a1f; }
-.hand .card .zone.spot > .zlabel { display: inline-flex !important; }
 @media (prefers-reduced-motion: reduce) { .spot { animation: none !important; } }
 /* Another choice of the game was clicked: the coach says so, over what the lesson asks for. */
 .coach .stray { display: block; font-size: 12.5px; font-weight: 400; line-height: 1.3; margin-bottom: 3px; } .coach > .stray { color: #ffd76a; margin: 0 0 8px; }

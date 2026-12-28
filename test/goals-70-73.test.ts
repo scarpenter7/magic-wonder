@@ -147,7 +147,7 @@ describe('G80: long card text ends in an ellipsis; the whole text opens over the
   it('in hand, each part of the whole text plays its half', async () => {
     vi.resetModules();
     const { cutCards, wireCutCards } = await import('../src/ui/cardcut');
-    document.body.innerHTML = '<div class="hand"><div class="face card halves"><div class="cfx"><div class="fx" style="line-height:10px">a</div><div class="rule"></div><div class="fx" style="line-height:10px">b</div></div><div class="zone basic"><span class="zlabel">Basic</span></div><div class="zone strong"><span class="zlabel">Strong</span></div></div></div>';
+    document.body.innerHTML = '<div class="hand"><div class="face card halves"><div class="cfx"><div class="fx" style="line-height:10px">a</div><div class="rule"></div><div class="fx" style="line-height:10px">b</div></div><div class="zone basic"></div><div class="zone strong"></div></div></div>';
     const box = document.querySelector<HTMLElement>('.cfx')!;
     layout(box, [60, 10, 60], 70);
     cutCards(document);
@@ -157,7 +157,7 @@ describe('G80: long card text ends in an ellipsis; the whole text opens over the
     const played: string[] = [];
     face.querySelectorAll<HTMLElement>(':scope > .zone').forEach((z) => z.addEventListener('click', () => played.push(z.classList.contains('strong') ? 'strong' : 'basic')));
     const halves = [...document.querySelectorAll<HTMLElement>('body > .fullface .fullhalf')];
-    expect(halves.map((h) => h.textContent)).toEqual(['Basic', 'Strong']);
+    expect(halves.map((h) => h.className)).toEqual(['fullhalf basic', 'fullhalf strong']);
     halves[1].click();
     halves[0].click();
     expect(played).toEqual(['strong', 'basic']);

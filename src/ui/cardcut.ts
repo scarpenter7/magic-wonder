@@ -110,19 +110,21 @@ function fullText(face: HTMLElement, inside: boolean): HTMLElement | null {
   }
   holder.setAttribute('aria-hidden', 'true');
   holder.appendChild(copy);
-  // In hand, each part plays its half: the hints of the card's halves show on it, and a click is the half's click.
+  // In hand, each part plays its half: a click on it is the half's click.
   const halves = face.matches('.hand .card.halves') ? [...face.querySelectorAll<HTMLElement>(':scope > .zone')] : [];
   if (halves.length) {
     const rule = copy.querySelector<HTMLElement>('.rule:not(.top)');
     const part = (zone: HTMLElement) => {
       const el = document.createElement('div');
       el.className = `fullhalf ${zone.classList.contains('strong') ? 'strong' : 'basic'}${zone.classList.contains('none') ? ' none' : ''}`;
-      el.innerHTML = zone.innerHTML;
       el.addEventListener('click', (e) => { e.stopPropagation(); zone.click(); });
       return el;
     };
     holder.classList.add('playable');
     holder.append(...halves.map(part));
+    // Why a half cannot be played, or that it cannot be taken back, shows over the text, never on it.
+    const notes = [...face.querySelectorAll<HTMLElement>(':scope > .zinfo')].map((el) => el.cloneNode(true) as HTMLElement);
+    holder.append(...notes);
     // The Sideways tab stays at hand over the whole text (G90): a click on it is a click on the card's own.
     const side = face.querySelector<HTMLElement>(':scope > .sidetab');
     if (side) {
@@ -135,6 +137,7 @@ function fullText(face: HTMLElement, inside: boolean): HTMLElement | null {
     requestAnimationFrame(() => {
       const at = rule ? rule.offsetTop + rule.offsetHeight / 2 + copy.offsetTop : holder.clientHeight / 2;
       holder.style.setProperty('--split', `${at}px`);
+      placeNotes(face, box, holder);
     });
   }
   // A Unit in the hand panel's Units (G86): clicking its whole abilities is clicking the card, which offers them.
@@ -145,6 +148,30 @@ function fullText(face: HTMLElement, inside: boolean): HTMLElement | null {
   }
   return holder;
 }
+
+/** Where the note of a half stands on a card in hand, from the card's top: on its picture, under the Sideways tab. */
+const NOTE_TOP = 44;
+/**
+ * Where the Sideways tab and the note of a half go while the whole text is open (Sam, 2026-12-28: they covered the
+ * words). Each keeps its place on the card's picture; where the text, or for the note the card's name, reaches that
+ * far, it moves up until it is clear, the note above the tab. Counted from the card's top, as `place` is.
+ */
+export function clearOf(text: number, name: number, tab: number, note: number): { tab: number; note: number } {
+  const tabTop = tab ? Math.min(TAB_TOP, text - tab) : TAB_TOP;
+  let noteTop = Math.min(NOTE_TOP, Math.min(text, name) - note - 2);
+  if (tab && noteTop < tabTop + tab) noteTop = tabTop - note - 2;
+  return { tab: tabTop, note: noteTop };
+}
+const TAB_TOP = 4;
+function placeNotes(face: HTMLElement, box: HTMLElement, holder: HTMLElement): void {
+  const text = box.offsetTop + box.offsetHeight - holder.offsetHeight;
+  const name = face.querySelector<HTMLElement>(':scope > .cname')?.offsetTop ?? text;
+  // A note not pointed at is not drawn, so its height is that of its one line of small type.
+  const at = clearOf(text, name, holder.querySelector<HTMLElement>(':scope > .sidetab')?.offsetHeight ?? 0, NOTE_HEIGHT);
+  holder.style.setProperty('--tabtop', `${at.tab - text}px`);
+  holder.style.setProperty('--notetop', `${at.note - text}px`);
+}
+const NOTE_HEIGHT = 18;
 
 /** The whole text laid over the page for a card, if open. */
 const opened = new WeakMap<HTMLElement, HTMLElement>();
@@ -186,12 +213,19 @@ export function wireCutCards(root: ParentNode): void {
       full.dataset.owner = id;
       document.body.appendChild(full);
       opened.set(face, full);
+      const on = face.querySelector<HTMLElement>(':scope > .zone:hover');
+      if (on) full.dataset.at = on.classList.contains('strong') ? 'strong' : 'basic';
       const copy = full.querySelector<HTMLElement>('.cfx');
       if (copy) washes(copy, [...copy.querySelectorAll<HTMLElement>(':scope > .fx')]);
       full.addEventListener('pointerleave', (e) => { if (!face.contains(e.relatedTarget as Node | null)) close(); });
     };
     face.addEventListener('pointerenter', open);
     face.addEventListener('pointerleave', (e) => { const full = opened.get(face); if (!full || !full.contains(e.relatedTarget as Node | null)) close(); });
+    // Pointing at what still shows of the card itself (its picture) brings up the note of that half too.
+    face.querySelectorAll<HTMLElement>(':scope > .zone').forEach((zone) => {
+      zone.addEventListener('pointerenter', () => { const full = opened.get(face); if (full) full.dataset.at = zone.classList.contains('strong') ? 'strong' : 'basic'; });
+      zone.addEventListener('pointerleave', () => { const full = opened.get(face); if (full) delete full.dataset.at; });
+    });
     if (face.matches(':hover')) open();
   });
 }
