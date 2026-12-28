@@ -171,7 +171,8 @@ describe('the replay on screen', () => {
     const boosted = document.querySelector('.sideplay.latest')!;
     expect(boosted.querySelector('.sidegain')!.textContent).toBe('Influence 2');
     expect(boosted.querySelector('.sidewhy')!.textContent).toBe("1 played sideways+1 I Don't Give a Damn");
-    expect(document.querySelector('.caption')!.textContent).toContain("(Influence 2 = 1 + 1 from I Don't Give a Damn)");
+    expect(document.querySelector('.caption')!.textContent).toContain("Sideways: Influence 2 (1 + 1 from I Don't Give a Damn)");
+    expect(document.querySelector('.log')!.textContent).toContain("Stamina (sideways): Influence 2 (1 + 1 from I Don't Give a Damn)");
     expect(pool()).toEqual(['Move 3', 'Influence 2']);
     // A step back shows the pool as it stood then.
     click('[data-rp="prev"]');

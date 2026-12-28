@@ -1,5 +1,5 @@
 import {
-  ENEMY, EXPLORE_COST, currentPlayerId, HEALING_COST, RUIN, UNIT, WOUND, applyAction, distance, exploreSlots, key, legalActions, moveCost, neighbors,
+  ENEMY, EXPLORE_COST, currentPlayerId, passingThrough, HEALING_COST, RUIN, UNIT, WOUND, applyAction, distance, exploreSlots, key, legalActions, moveCost, neighbors,
   reputationModifier, slotCenter, slotHexes, enterCost,
   type Action, type EnemyGroup, type GameState, type Hex, type Player,
 } from '../engine';
@@ -68,7 +68,7 @@ const adjacentEnemies = (state: GameState, q: number, r: number): string[] =>
   neighbors(q, r).map(([nq, nr]) => key(nq, nr)).filter((k) => state.hexes[k]?.enemy);
 
 interface Routes {
-  /** Spaces the hero can come to rest on, with the Move it takes. */
+  /** Spaces the hero can come to rest on, with the Move it takes. (Another hero's space is only walked through: rules 9.) */
   cost: Map<string, number>;
   prev: Map<string, { from: string; fly?: true }>;
   /** Walls that can be stormed: the space to storm from, and the Move for the whole way in. */
@@ -81,6 +81,7 @@ function routes(state: GameState, p: Player, budget: number): Routes {
   const cost = new Map<string, number>([[start, 0]]);
   const prev = new Map<string, { from: string; fly?: true }>();
   const assaults = new Map<string, { key: string; from: string; cost: number }>();
+  const through = new Set<string>(passingThrough(state, p) ? [start] : []);
   // Druidic Paths makes one space cheaper, not every one: walk as if it were not there.
   const walker = p.terrain.once ? { ...p, terrain: { ...p.terrain, once: null } } : p;
   const open: [number, string][] = [[0, start]];
@@ -109,13 +110,15 @@ function routes(state: GameState, p: Player, budget: number): Routes {
       if (!hex || hex.enemy) continue;
       const step = enterCost(state, walker, hex);
       if (step === null || d + step > budget) continue;
-      if (state.players.some((o) => o.id !== p.id && o.q === q && o.r === r) && !sharedSpace(hex)) continue;
+      const taken = !sharedSpace(hex) && state.players.some((o) => o.id !== p.id && o.q === q && o.r === r);
+      if (taken && (state.rules < 9 || isAssault(hex, p))) continue;
       if (isAssault(hex, p)) {
         const known = assaults.get(nk);
-        // Storm from where no rampaging enemy is drawn in, if there is such a way; else the cheapest.
+        // Storm from where no rampaging enemy is drawn in, if there is such a way; else not from another hero's space (a
+        // storm that fails falls back to it, and no hero can stay there); else the cheapest.
         const drawsIn = near.some((e) => adjacentEnemies(state, q, r).includes(e));
-        const rank = d + step + (drawsIn ? 100 : 0);
-        if (!known || rank < known.cost + ((known as { drawsIn?: boolean }).drawsIn ? 100 : 0)) assaults.set(nk, Object.assign({ key: nk, from: k, cost: d + step }, { drawsIn }));
+        const rank = d + step + (drawsIn ? 100 : 0) + (through.has(k) ? 50 : 0);
+        if (!known || rank < (known as unknown as { rank: number }).rank) assaults.set(nk, Object.assign({ key: nk, from: k, cost: d + step }, { rank }));
         continue;
       }
       // Passing a rampaging enemy (beside it before the step and after) provokes it: not a way to walk.
@@ -123,10 +126,12 @@ function routes(state: GameState, p: Player, budget: number): Routes {
       if (d + step < (cost.get(nk) ?? Infinity)) {
         cost.set(nk, d + step);
         prev.set(nk, { from: k });
+        if (taken) through.add(nk);
         open.push([d + step, nk]);
       }
     }
   }
+  for (const k of through) cost.delete(k);
   return { cost, prev, assaults: [...assaults.values()] };
 }
 

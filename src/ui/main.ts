@@ -45,7 +45,7 @@ import { canon, type Entry, type GameInfo, type Net, type Seat } from '../net/pr
 import { Session, freshGame, resolve, type Hooks } from '../net/session';
 import {
   BASIC_DECK, CARDS, SPELLS, CHAOS_WHEEL, ENEMY, Game, HEROES, bondsFree, commandFree, LEVEL_FAME, RUIN, SKILL, SKILL_EFFECTS, TACTICS, UNIT, commandTokens, createGame, currentPlayerId, deckFor, isNight, enemyAbilities, upgrade,
-  AUTO_SKILLS, BASIC_COLORS, owesCard, summonerOf, withdrawal, applyAction, damagePreview, moveCost, diceAllowed, exploreSlots, nextTileKind, legalActions, reputationModifier, levelStats, type EnemyGroup, enemyArmor, enemyAttack, enemyResists, unitResists, unitBonus, neighbors, scoreGame, slotHexes, slotInWedge, enterCost,
+  AUTO_SKILLS, BASIC_COLORS, owesCard, passingThrough, summonerOf, withdrawal, applyAction, damagePreview, moveCost, diceAllowed, exploreSlots, nextTileKind, legalActions, reputationModifier, levelStats, type EnemyGroup, enemyArmor, enemyAttack, enemyResists, unitResists, unitBonus, neighbors, scoreGame, slotHexes, slotInWedge, enterCost,
   type Action, type Combat, type CombatEnemy, type GameState, type Hex, type Op, type TurnEntry, type Payment, type Player, type PlayerSetup,
 } from '../engine';
 
@@ -620,6 +620,31 @@ function fightWarning(s: GameState, k: string, at: Reach): { head: string; text:
   };
 }
 
+const wounds = (n: number): string => `${n} Wound${n === 1 ? '' : 's'}`;
+/** The other heroes on a space that heroes do not share (nobody, on the portal and in a conquered city). */
+const heroesIn = (s: GameState, h: Hex, but: number | null): string =>
+  h.site === 'portal' || (h.site === 'city' && h.owner !== undefined) ? '' : s.players.filter((o) => o.id !== but && o.q === h.q && o.r === h.r).map((o) => o.name).join(' and ');
+/** What it means that nobody can stop on a space the hero can walk to: another hero is there (rules 9), or it is a lake. */
+function passWarning(s: GameState, k: string, at: Reach): { head: string; text: string } {
+  const who = heroesIn(s, s.hexes[k], currentPlayerId(s));
+  return {
+    head: who ? `Pass through only: ${who} is here` : 'Pass through only: nobody can stop here',
+    text: `${who ? 'Nothing can be done here but walk on or explore. ' : ''}If your turn ends here, you go back to the nearest safe space and take ${wounds(at.back)}, one for each space.`,
+  };
+}
+/** Why another hero's space is closed to a step from beside it (rules 9): a fight would begin there. Nothing where it is not. */
+function closedBy(s: GameState, h: Hex): string {
+  const pid = currentPlayerId(s);
+  if (s.rules < 9 || pid === null) return '';
+  const p = s.players[pid];
+  const who = heroesIn(s, h, pid);
+  if (!who || (!s.combat && reachable(s).has(`${h.q},${h.r}`))) return '';
+  if (h.site === 'keep' && h.owner !== pid) return `${who} is at home in this keep, so nobody else can enter it.`;
+  const roaming = (q: number, r: number): string[] => neighbors(q, r).map(([a, b]) => `${a},${b}`).filter((k) => s.hexes[k]?.enemy);
+  const foe = !p.spaceBending && neighbors(p.q, p.r).some(([a, b]) => a === h.q && b === h.r) ? roaming(p.q, p.r).find((k) => roaming(h.q, h.r).includes(k)) : undefined;
+  return foe ? `${who} is here, and a step from where you stand would provoke the ${ENEMY[s.hexes[foe].enemy!].name}. No fight may start on another hero's space, so this step is closed.` : '';
+}
+
 /** The picture of what a space holds, seen close up, for the head of its tip and its panel: the site, or the band that roams there. */
 function sceneOf(h: Hex): string {
   const key = extraOf(`scene-${h.site ?? (h.enemy ? ENEMY[h.enemy].group : '')}`);
@@ -769,6 +794,8 @@ function hexTip(s: GameState, h: Hex): string {
   for (const g of h.garrison ?? []) out += g.revealed ? enemyRow(g.enemyId) : `<div class="trow">${tokenPic(g.enemyId, 28, false)}<span>${kw(`Face-down ${GROUP_NAME[ENEMY[g.enemyId].group]}`)}</span></div>`;
   const here = s.players.filter((p) => p.q === h.q && p.r === h.r);
   if (here.length) out += line(`Here: ${here.map((p) => `<b>${esc(p.name)}</b>`).join(', ')}`);
+  const closed = closedBy(s, h);
+  if (closed) out += line(kw(closed), 'bad');
   out += line(cost === null ? 'Cannot be entered.' : kw(`Entering costs ${cost} Move right now.`), 'dim');
   return `${sceneOf(h)}<b class="ttitle">${esc(title)}</b>${out}`;
 }
@@ -818,6 +845,8 @@ function hexPanel(s: GameState, legal: Action[]): string {
   // Going there starts a fight: the panel says so above the button, and the button itself says it too.
   const there = move && !replay ? reachable(s).get(k) : walkTo;
   const fight = there?.fight ? fightWarning(s, k, there) : null;
+  const pass = there?.back ? passWarning(s, k, there) : null;
+  const closed = closedBy(s, h);
   // Ruins: what lies there, in a box under the site, and that standing there is safe (G40).
   if (h.ruin) rows.splice(siteRow + 1, 0, ruinBox(h, !!fight));
   const opening = k !== inspectOpen && canAnimate();
@@ -825,6 +854,7 @@ function hexPanel(s: GameState, legal: Action[]): string {
   return `<div class="inspect${tutorial ? ' low' : ''}${opening ? ' opening' : ''}" data-inspect="${k}"><div class="ihead"><b>${esc(title)}</b><button data-inspect-close title="Close (Esc)">✕</button></div>
     ${sceneOf(h)}<div class="irows">${rows.join('')}</div>${rows.length === 1 ? '<small class="dim">Nothing else is here.</small>' : ''}
     ${fight ? `<div class="twarn"><b>${swords(13)} ${esc(fight.head)}</b>${kw(fight.text)}</div>` : ''}
+    ${pass ? `<div class="twarn pass"><b>${esc(pass.head)}</b>${kw(pass.text)}</div>` : closed ? `<div class="twarn pass">${kw(closed)}</div>` : ''}
     ${move ? `<button class="primary${fight ? ' danger' : ''}" data-movehere>${fight ? `${swords(12)} Move here and fight` : 'Move here'}${cost !== null ? ` · ${cost} Move` : ''}</button>` : walkTo ? `<button class="primary${fight ? ' danger' : ''}" data-movehere>${fight ? `${swords(12)} Walk here and fight` : 'Walk here'} · ${walkTo.cost} Move in ${walkTo.path.length} steps</button>` : ''}
     <small class="dim">Point at a line for details, or at a highlighted word for what it means.</small></div>`;
 }
@@ -1693,7 +1723,9 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
   // Spaces where arriving starts a fight: an assault, or a rampaging enemy provoked by passing it.
   const fights = interactive && moves.size ? reachable(s) : new Map<string, Reach>();
   const fight = (k: string): Reach | undefined => { const at = moves.has(k) || walk(k) ? fights.get(k) : undefined; return at?.fight ? at : undefined; };
-  const alarm = (k: string): string => { const at = fight(k); if (!at) return ''; const w = fightWarning(s, k, at); return `<div class="twarn"><b>${swords(13)} ${esc(w.head)}</b>${kw(w.text)}</div>`; };
+  // Spaces nobody can stop on: another hero's, or a lake. They are walked through.
+  const passes = (k: string): Reach | undefined => { const at = moves.has(k) || walk(k) ? fights.get(k) : undefined; return at?.back ? at : undefined; };
+  const alarm = (k: string): string => { const by = passes(k); if (by) { const w = passWarning(s, k, by); return `<div class="twarn pass"><b>${esc(w.head)}</b>${kw(w.text)}</div>`; } const at = fight(k); if (!at) return ''; const w = fightWarning(s, k, at); return `<div class="twarn"><b>${swords(13)} ${esc(w.head)}</b>${kw(w.text)}</div>`; };
   const explores = legal.filter((a) => a.type === 'explore') as Extract<Action, { type: 'explore' }>[];
   // Rampaging enemies beside the hero that may be challenged now (G133): each can be clicked on the map.
   const dares = new Set(interactive ? legal.flatMap((a) => (a.type === 'challenge' && a.targets.length === 1 ? a.targets : [])) : []);
@@ -1782,13 +1814,15 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
     const k = `${h.q},${h.r}`;
     const go = interactive && moves.has(k);
     const dare = dares.has(k);
-    about.set(k, `${tip(alarm(k) + dareTip(k) + hexTip(s, h))} data-hex="${k}"${go ? ` data-move="${k}"` : walk(k) ? ` data-walk="${k}"` : ''}${dare ? ` data-challenge="${k}"` : ''}${fight(k) ? ` data-fight="${fight(k)!.provokes.join(' ')}"` : ''}`);
-    const poly = `<polygon class="hex${lakeCoast.has(k) ? ' coastlake' : ''}${go ? ' go' : walk(k) ? ' go far' : ''}${fight(k) ? ' fight' : ''}${dare ? ' dare' : ''}${inspect === k ? ' sel' : ''}" ${about.get(k)} points="${corners(x, y)}"/>`;
+    about.set(k, `${tip(alarm(k) + dareTip(k) + hexTip(s, h))} data-hex="${k}"${go ? ` data-move="${k}"` : walk(k) ? ` data-walk="${k}"` : ''}${dare ? ` data-challenge="${k}"` : ''}${fight(k) ? ` data-fight="${fight(k)!.provokes.join(' ')}"` : ''}${passes(k) ? ` data-pass="${passes(k)!.back}"` : ''}`);
+    const poly = `<polygon class="hex${lakeCoast.has(k) ? ' coastlake' : ''}${go ? ' go' : walk(k) ? ' go far' : ''}${fight(k) ? ' fight' : ''}${passes(k) ? ' pass' : ''}${dare ? ' dare' : ''}${inspect === k ? ' sel' : ''}" ${about.get(k)} points="${corners(x, y)}"/>`;
     const rank = inspect === k ? 3 : fight(k) || dare ? 2 : go || walk(k) ? 1 : 0;
     if (rank) lit.push([rank, poly]);
     else out += poly;
   }
   out += lit.sort((a, b) => a[0] - b[0]).map(([, poly]) => poly).join('') + hexOver();
+  // What is said about a space where another hero stands, drawn after the heroes.
+  let onHeroes = '';
   // From the back of the map to the front, so that trees and towers overlap the spaces behind them.
   for (const h of [...hexes].sort((a, b) => px(a.q, a.r)[1] - px(b.q, b.r)[1])) {
     const [x, y] = px(h.q, h.r);
@@ -1843,14 +1877,22 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
     const lock = extraOf('icon-lock');
     const padlock = lock ? `<g class="mlock painted" transform="translate(6.8 -5.5)"><circle r="4.4"/>${fitted(lock, 0, 0, 7.2)}</g>`
       : '<g class="mlock" transform="translate(6.5 -5.5)"><circle r="4.2"/><path d="M-1.6-.4v-1a1.6 1.6 0 0 1 3.2 0v1" fill="none"/><rect x="-2.3" y="-.5" width="4.6" height="3.4" rx=".7"/></g>';
+    // Another hero stands in the middle of the space: the cost and what follows are drawn over them, at the side and at their feet.
+    const crowd = (go || walk(k)) && !!heroesIn(s, h, pid);
+    const costAt = crowd ? `${20 * Math.min(1.15, textScale())} ${g.costY + 18}` : `0 ${g.costY}`;
+    let marks = '';
     if (go) {
       // What going there spends: the terrain's cost on foot, the flight's own charge through the air.
       const cost = moveCost(s, moves.get(k)!);
-      out += `<g class="mcost${fight(k) ? ' fight' : ''}" transform="translate(0 ${g.costY}) scale(${textScale()})"><circle r="6"/><text y="2.9">${cost}</text>${fixedOf(moves.get(k)!) ? padlock : ''}</g>`;
+      marks += `<g class="mcost${fight(k) ? ' fight' : ''}" transform="translate(${costAt}) scale(${textScale()})"><circle r="6"/><text y="2.9">${cost}</text>${fixedOf(moves.get(k)!) ? padlock : ''}</g>`;
     } else if (walk(k)) {
       // Further off: what the whole walk there costs.
-      out += `<g class="mcost far${fight(k) ? ' fight' : ''}" transform="translate(0 ${g.costY}) scale(${textScale()})"><circle r="6"/><text y="2.9">${walk(k)!.cost}</text>${walk(k)!.fixed ? padlock : ''}</g>`;
+      marks += `<g class="mcost far${fight(k) ? ' fight' : ''}" transform="translate(${costAt}) scale(${textScale()})"><circle r="6"/><text y="2.9">${walk(k)!.cost}</text>${walk(k)!.fixed ? padlock : ''}</g>`;
     }
+    // Nobody can stop here: said on the space itself, in amber.
+    if (passes(k)) marks += `<g class="mpass" transform="translate(0 ${crowd ? g.heroY + 9 : g.costY + 13 * textScale()}) scale(${textScale()})"><rect x="-24" y="-5.8" width="48" height="11.6" rx="5.8"/><text y="2.5">PASS ONLY</text></g>`;
+    if (crowd) onHeroes += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">${marks}</g>`;
+    else out += marks;
     // Arriving here starts a fight: said on the space itself, in red, with crossed swords.
     if (dares.has(k)) out += `<g class="mdare" pointer-events="none" transform="translate(${theme().layout === 'flat' ? 17 : 15} -15) scale(${textScale()})"><circle r="9.5"/><g transform="translate(-7 -7)">${swords(14)}</g></g>`;
     if (fight(k)) out += `<g class="mfight" transform="translate(0 ${g.costY + 13 * textScale()}) scale(${textScale()})"><rect x="-20" y="-5.8" width="40" height="11.6" rx="5.8"/>${extraOf('icon-swords') ? `<g transform="translate(-13 0)">${fitted(extraOf('icon-swords')!, 0, 0, 10)}</g>` : '<g transform="translate(-13 0)"><path d="M-2.8 2.8 2.8-2.8M2.8 2.8-2.8-2.8"/><path class="hilt" d="M-3.4 1.3-1.3 3.4M3.4 1.3 1.3 3.4"/></g>'}<text x="4.5" y="2.5">FIGHT</text></g>`;
@@ -1888,7 +1930,7 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
     const move = ` data-hex="${k}"${interactive && moves.has(k) ? ` data-move="${k}"` : walk(k) ? ` data-walk="${k}"` : ''}`;
     out += `<g transform="translate(${(x + dx).toFixed(1)} ${(y + g.heroY).toFixed(1)})" data-key="hero-${p.id}" data-state="${(x + dx).toFixed(1)},${(y + g.heroY).toFixed(1)}" ${tip(heroTip(s, p))}${move}><g class="in">${p.id === (lead ?? pid) ? `<ellipse class="turnring" cy="${g.ring[0]}" rx="${g.ring[1]}" ry="${g.ring[2]}"/>` : ''}${heroPiece(p.hero, heroColor(p.hero, p.id))}</g></g>`;
   });
-  return out + '</svg>';
+  return out + onHeroes + '</svg>';
 }
 
 // ---------------------------------------------------------------- panels
@@ -2354,7 +2396,8 @@ function siteOptions(s: GameState, p: Player, legal: Action[]): { place: string;
   if (!h?.site || s.phase !== 'turns' || s.combat || s.endOfTurn || s.bannerQueue?.length) return null;
   const site = h.site;
   const dealsHere = ['village', 'monastery', 'keep', 'mageTower', 'city'].includes(site);
-  if (!dealsHere) return null;
+  // On another hero's space nobody can be dealt with (rules 9): the turn panel says so instead (passBox).
+  if (!dealsHere || passingThrough(s, p)) return null;
   if ((site === 'keep' || site === 'mageTower' || site === 'city') && recruitsAt(h, p) === null && !(site === 'city' && cityTaken(h))) return null;
   const place = site === 'city' && h.color ? `the ${h.color} city` : `the ${SITE_INFO[site].name.toLowerCase()}`;
   const inf = influenceAt(p, h);
@@ -2430,6 +2473,11 @@ const siteOptIcon = (key: string): string => {
     default: return buttonIcon('special');
   }
 };
+/** Standing on another hero's space (rules 9): what can still be done, and what ending the turn here would cost. */
+function passBox(s: GameState, p: Player): string {
+  if (s.phase !== 'turns' || s.combat || s.endOfTurn || !passingThrough(s, p)) return '';
+  return `<div class="twarn pass" data-passbox><b>You are on ${esc(heroesIn(s, s.hexes[`${p.q},${p.r}`], p.id))}'s space</b>${kw(`Walk on, or explore from here. If your turn ends here, you go back to the nearest safe space and take ${wounds(withdrawal(s, p))}, one for each space.`)}</div>`;
+}
 /** The box listing the locals' options where the hero stands (G72). */
 function siteBox(s: GameState, p: Player, legal: Action[], tree: (acts: Action[], scope: string, heading?: string) => string): string {
   const site = siteOptions(s, p, legal);
@@ -3421,7 +3469,7 @@ function draw(): void {
         ${combos.map((c) => setView(c.family, c.acts.map(leaf), ticks?.family === c.family ? ticks.chosen : [], s)).join('')}
         ${choosing ? `<div class="rewardnote"><span>${popHidden ? 'The choice is put away. Bring it back to choose; the turn cannot go on until you do.' : 'Make your choice in the window over the game.'}</span>${popHidden ? `<button class="primary" data-rewardshow>${iconSvg('level', 16)} Choose ${esc(choiceName)}</button>` : ''}</div>` : tacticCards.length ? `<div class="tacticshead">${deckMark(`tactic-${s.time}`)}${s.time === 'day' ? 'Day' : 'Night'} tactics: the lowest number plays first</div><div class="tactics">${tacticCards.join('')}</div>${plain.length > tacticCards.length ? `<div class="actions">${tree(plain.filter((a) => a.type !== 'chooseTactic'), 'side')}</div>` : ''}` : plain.length ? `<div class="actions">${prepActs.length ? `<button class="branch" data-prepview title="Every card in your draw pile, to take one">${buttonIcon('drawpile')}Preparation: take a card from your draw pile${prepActs.every(fixedOf) ? LOCK : ''} <span class="more">▸</span></button>` : ''}${plain.length > prepActs.length ? tree(plain.filter((a) => a.type !== 'prepare'), 'side') : ''}</div>` : ''}
         ${learnHere ? `<div class="actions"><button class="branch" data-learnopen title="The Advanced Actions on offer, to take one">${siteOptIcon('advanced')}Learning: take an Advanced Action for ${p.learning!.cost} Influence${legal.some((a) => a.type === 'buy' && a.learn) ? '' : ` <small class="dim">(you have ${Math.max(0, p.influencePoints)})</small>`} <span class="more">▸</span></button></div>` : ''}
-        ${atSite ? siteBox(s, p, legal, tree) : ''}
+        ${human && !replay ? passBox(s, p) : ''}${atSite ? siteBox(s, p, legal, tree) : ''}
         ${rests.length ? `<div class="actions rest">${restRow()}</div>` : ''}
         ${glowHint}${tabHint}
         ${human && !tutorial ? `<div class="bar" style="margin-top:8px">${undoButton(game)}<small class="dim">Click a card's upper half for its basic effect, its lower half for its strong one, or its Sideways tab for 1 point. Click a glowing space to move; the dashed ones are further off and are walked to step by step. Click a bright dashed outline at the edge of the land to explore. Point at anything to see what it is. ${LOCK} marks what cannot be undone.</small></div>` : ''}
@@ -3757,7 +3805,7 @@ function draw(): void {
     const owed = owesCard(s, p);
     if (back || owed) app().querySelectorAll<HTMLElement>('[data-act]').forEach((el) => {
       if (legal[Number(el.dataset.act)]?.type !== 'endTurn') return;
-      if (back) el.insertAdjacentHTML('beforeend', `<small class="skillnote" data-withdraw>Nobody can stop here: back to safe ground, ${back} Wound${back > 1 ? 's' : ''}</small>`);
+      if (back) el.insertAdjacentHTML('beforeend', `<small class="skillnote" data-withdraw>${passingThrough(s, p) ? 'You cannot stay here' : 'Nobody can stop here'}: back to safe ground, ${wounds(back)}</small>`);
       if (owed) el.insertAdjacentHTML('beforeend', '<small class="skillnote" data-owes>No card used this turn: you will discard one</small>');
     });
   }

@@ -11,6 +11,8 @@ function atSite(tweak: (s: GameState, p: GameState['players'][number]) => void):
   let s = createGame({ seed: 7, players: [{ name: 'Sam', hero: 'Tovak', controller: 'human' }, { name: 'Bot', hero: 'Goldyx', controller: 'ai' }] });
   while (s.phase === 'tactics') s = applyAction(s, legalActions(s)[0]).state;
   if (s.players[currentPlayerId(s)!].controller !== 'human') s.turnIndex = s.turnOrder.indexOf(0);
+  // (The other hero stands elsewhere: once the portal is another place, two heroes could not both be there.)
+  Object.assign(s.players[1 - currentPlayerId(s)!], { q: 0, r: -1 });
   tweak(s, s.players[currentPlayerId(s)!]);
   return s;
 }
