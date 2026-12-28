@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ENEMY, applyAction, legalActions, type Combat, type GameState } from '../src/engine';
+import { ENEMY, type Combat, type GameState } from '../src/engine';
 
 // The combat screen, one row per enemy (Sam, 2026-12-08): on the left the enemy's whole picture, its name and its kind;
 // in the middle its figures and traits; on the right a bar as wide as the row, and under it the one choice to make.

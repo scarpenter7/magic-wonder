@@ -46,7 +46,6 @@ describe('G123: every button in the turn panel and the combat screen has an icon
     it(`in a fight and at a village, every button of the combat screen and the site box is marked (${look})`, async () => {
       localStorage.setItem('mw-visuals', look);
       const { orcFight } = await import('./orcfight');
-      const { applyAction, legalActions } = await import('../src/engine');
       // The tutorial's fight, from its Block phase on: block or take the blow, share out damage, attack, end it.
       let s = orcFight();
       s.players[0].units = [{ id: 'peasants', spent: false, wounds: 0, damaged: false }];

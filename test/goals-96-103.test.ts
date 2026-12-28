@@ -47,7 +47,6 @@ describe('G101: combat opens as a large screen over the map', () => {
   });
 
   it('shows every enemy and every control on the screen, none in the side column, and hides and shows with nothing changed', async () => {
-    const { applyAction, legalActions } = await import('../src/engine');
     const { orcFight } = await import('./orcfight');
     let s = orcFight();
     // (The Skill the lesson lets the learner pick has no part in this.)

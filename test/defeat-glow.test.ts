@@ -32,7 +32,6 @@ describe('a button that defeats an enemy glows (Sam, 2026-12-07)', () => {
   // as the button did.
   it('in a fight on screen, the glow is there once the Attack is enough, and only then', async () => {
     // The tutorial's fight, played as an ordinary game: enough Attack for either enemy, or for both at once.
-    const { applyAction, legalActions } = await import('../src/engine');
     const { orcFight } = await import('./orcfight');
     let s = orcFight('Attack');
     localStorage.setItem('mw-save', JSON.stringify({ v: 1, state: s, log: [], ai: { playouts: 20, maxMs: 100 } }));

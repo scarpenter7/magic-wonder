@@ -86,7 +86,7 @@ describe('G117-G119 and G110 reopened', () => {
   });
 
   it('The hero\'s points in a fight show each element with its own icon: the fist only for a physical Attack', async () => {
-    const { applyAction, legalActions } = await import('../src/engine');
+    const { legalActions } = await import('../src/engine');
     const { orcFight } = await import('./orcfight');
     let s = orcFight();
     Object.assign(s.combat!.points.melee, { physical: 2, ice: 4 });

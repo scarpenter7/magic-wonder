@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ENEMY, applyAction, blockMeasure, defeatMeasure, enemyArmor, legalActions, type Combat, type GameState } from '../src/engine';
+import { ENEMY, blockMeasure, defeatMeasure, enemyArmor, legalActions, type Combat, type GameState } from '../src/engine';
 import { barShares, enemyBar, settleBars } from '../src/ui/combatbars';
 
 /** The tutorial's fight, in the phase asked for. */

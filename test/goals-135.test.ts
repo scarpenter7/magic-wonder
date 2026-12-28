@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { applyAction, legalActions, type Action, type GameState } from '../src/engine';
+import { type Action, type GameState } from '../src/engine';
 
 /** The tutorial's fight, in the phase asked for, with a hand that tells the phases apart and one red crystal. */
 async function fight(phase: 'ranged' | 'block' | 'damage' | 'attack', look = 'midjourney'): Promise<void> {
