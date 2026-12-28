@@ -44,7 +44,7 @@ const quiet = (): Promise<void> => new Promise((done) => {
 
 /** Where the finished pictures are kept on the page, to be shown by reference wherever they are needed. */
 function shelf(): Element {
-  let el = document.getElementById('stills');
+  let el: Element | null = document.getElementById('stills');
   if (!el) {
     const svg = document.createElementNS(SVG, 'svg');
     svg.setAttribute('width', '0'); svg.setAttribute('height', '0'); svg.setAttribute('aria-hidden', 'true');
@@ -120,6 +120,7 @@ function place(el: SVGGElement, s: Still): void {
 
 /** Go over the map just drawn: lit pieces whose pictures are ready are changed for them, and the others are asked for. */
 export function stillMap(map: Element | null = document.getElementById('map')): void {
+  if ((window as any).__old) return;
   if (!map || typeof URL.createObjectURL !== 'function' || typeof SVGElement === 'undefined') return;
   for (const lit of map.querySelectorAll<SVGGElement>(LIT)) {
     if (!lit.isConnected || lit.parentElement?.closest(LIT) || lit.closest('.land, [data-still]')) continue;

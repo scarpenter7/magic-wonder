@@ -180,6 +180,7 @@ const settling = (wrap: HTMLElement): boolean => {
 
 /** Show the land's picture under the map if it is ready, and see to it that it will be. */
 export function pictureLand(wrap: HTMLElement | null = document.querySelector('.mapwrap')): void {
+  if ((window as any).__old) return;
   if (!wrap?.isConnected || !land || typeof URL.createObjectURL !== 'function' || failed.has(land.art)) return;
   const p = pictureOf(land);
   if (p) {

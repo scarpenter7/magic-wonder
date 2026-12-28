@@ -78,9 +78,10 @@ async function compare(): Promise<void> {
   for (let round = 0; round < Number(q.get('rounds') || 3); round++) for (const kind of kinds) {
     for (const st of document.querySelectorAll('style[data-v]')) st.remove();
     const css = kind.split('+').slice(1).map((n) => VARIANTS[n] ?? '').join(' '); if (css) { const st = document.createElement('style'); st.dataset.v = ''; st.textContent = css; document.head.append(st); }
+    (window as any).__old = kind.startsWith('old');
     P.theme(kind === 'drawn' ? 'drawn' : 'midjourney'); await wait(900);
-    if (kind === 'old') { document.querySelectorAll('#map [data-still]').forEach((x) => { x.querySelector('.stillpic')?.remove(); (x.querySelector('.stillbody') as SVGElement).style.visibility = 'visible'; }); wrap().classList.remove('pictured'); wrap().querySelector('.landpic')?.remove(); P.applyView(); }
-    else if (kind.startsWith('new') && !wrap().classList.contains('pictured')) say('new without its picture!');
+    if (kind.startsWith('old') && wrap().classList.contains('pictured')) say('old with a picture!');
+    if (kind.startsWith('new') && !wrap().classList.contains('pictured')) say('new without its picture!');
     await wait(500);
     const got = all[kind] ??= { off: [], way: [], rest: [], still: [], wheel: [] };
     const w = wrap(), r = w.getBoundingClientRect();
