@@ -25,6 +25,7 @@ import { noRoom, noRoomHelp, noRoomNote } from './noroom';
 import { barShares, enemyBar, settleBars, type EnemyBar } from './combatbars';
 import { fightEnded, fightLines, fightView } from './fightreport';
 import { APP_ICON } from './appicon';
+import { sidewaysCard, sidewaysPlay, sidewaysWords } from './sideways';
 import { readyKey, readySkills, type ReadySkill } from './readyskills';
 import { applyTextScale, setTextScale, textMenu, textScale } from './textsize';
 import { HERO_TINT } from './entries';
@@ -3239,10 +3240,18 @@ function draw(): void {
   let tray: string;
   if (replay) {
     const { rec, k } = replay;
-    const played = rec.steps.slice(0, k).filter((x) => x.cardId).map((x, i, all) => cardFace(x.cardId!, { cls: `card dead${i === all.length - 1 && rec.steps[k - 1]?.cardId ? ' latest' : ''}`, attrs: tip(cardFace(x.cardId!, { cls: 'big', terms: true }) + `<div class="tipnote">${esc(x.text)}</div>`) })).join('');
+// A card played sideways lies on its side, with what it gave and what made it worth more (Sam, 2026-12-28).
+    const played = rec.steps.slice(0, k).map((x, i) => {
+      const latest = i === k - 1;
+      const side = sidewaysPlay(rec, i);
+      if (side) return sidewaysCard(side, { latest, text: x.text });
+      return x.cardId ? cardFace(x.cardId, { cls: `card dead${latest ? ' latest' : ''}`, attrs: tip(cardFace(x.cardId, { cls: 'big', terms: true }) + `<div class="tipnote">${esc(x.text)}</div>`) }) : '';
+    }).join('');
+    // The hero's Move and Influence as they stood after this step, as the acting player sees them (Sam, 2026-12-28).
+    const pool = `<span class="replaypool">${chip('move', `Move ${p.movePoints}`, 'move', 'big', res('move', p.movePoints))}${influenceChip(s, p, res('influence', p.influencePoints))}</span>`;
     const done = k >= rec.steps.length;
     tray = `<div class="res replaybar"><b>Replay</b><span class="chip big">${heroPortrait(p.hero, heroColor(p.hero, p.id), 22)} ${esc(p.name)} · Round ${rec.round}</span><span class="chip big">Step ${Math.min(k, rec.steps.length)} of ${rec.steps.length}</span>
-      <button data-rp="pause"${done ? ' disabled' : ''}>${replay.paused ? '▶ Resume' : '❚❚ Pause'}</button><button data-rp="prev"${k <= 1 ? ' disabled' : ''} title="Back one step (←)">◂ Previous step</button><button data-rp="next"${done ? ' disabled' : ''} title="On one step (→)">Next step ▸</button><button data-rp="speed">Speed ${replay.speed}×</button><button data-rp="again">↺ From the start</button><button data-rp="stop" class="primary">Back to the game</button></div>
+      <button data-rp="pause"${done ? ' disabled' : ''}>${replay.paused ? '▶ Resume' : '❚❚ Pause'}</button><button data-rp="prev"${k <= 1 ? ' disabled' : ''} title="Back one step (←)">◂ Previous step</button><button data-rp="next"${done ? ' disabled' : ''} title="On one step (→)">Next step ▸</button><button data-rp="speed">Speed ${replay.speed}×</button><button data-rp="again">↺ From the start</button><button data-rp="stop" class="primary">Back to the game</button>${pool}</div>
       <div class="hand played">${played || '<span class="dim">Cards played this turn will gather here.</span>'}</div>`;
   } else {
     // The bar always shows Move, Influence, Mana and Crystals (G130): the acting hero's on their turn, and otherwise
@@ -3302,7 +3311,7 @@ function draw(): void {
     tray = `<div class="res">${counters}${source}${shown ? pileBar(shown) : ''}</div>${tabs}${body}`;
   }
   const said = caption && (replay || !human) ? `<div class="caption">${heroPortrait(s.players[caption.pid].hero, heroColor(s.players[caption.pid].hero, caption.pid), 24)}<b>${esc(s.players[caption.pid].name)}</b> ${esc(caption.text)}</div>` : '';
-  const steps = replay ? replay.rec.steps.slice(0, replay.k).flatMap((x, i, all) => { const over = fightEnded(i ? all[i - 1].state : replay!.rec.start, x.state); return [x.text, ...(over ? fightLines(over) : [])]; }).reverse() : log.slice(-40).reverse();
+  const steps = replay ? replay.rec.steps.slice(0, replay.k).flatMap((x, i, all) => { const over = fightEnded(i ? all[i - 1].state : replay!.rec.start, x.state); return [stepText(replay!.rec, i), ...(over ? fightLines(over) : [])]; }).reverse() : log.slice(-40).reverse();
 
   // The turn panel. During a fight it stands in the combat screen, over the map (G101).
   // The Skills that can help now: in the turn panel, or above the first enemy on the combat screen.
@@ -4124,6 +4133,11 @@ function startReplay(pid: number): void {
   replayTimer = setTimeout(replayStep, Math.max(700, ms));
 }
 
+/** A step in words; for a sideways card that something made worth more, with the sum: what it gave and from where. */
+function stepText(rec: TurnRecord, i: number): string {
+  return sidewaysWords(rec.steps[i].text, sidewaysPlay(rec, i));
+}
+
 /** Show the next step of the turn being replayed, then wait for its motion before the one after. */
 function replayStep(): void {
   if (replayTimer) clearTimeout(replayTimer);
@@ -4134,7 +4148,7 @@ function replayStep(): void {
   const step = rec.steps[replay.k];
   const snap = capture();
   replay.k++;
-  caption = { pid: rec.pid, text: step.text };
+  caption = { pid: rec.pid, text: stepText(rec, replay.k - 1) };
   render(null);
   const ms = play(snap, { prev, next: step.state, action: step.action, actor: rec.pid, cardId: step.cardId, fromHand: false, colors: heroColors(game!.state.players), replay: true });
   // A fight that ended here shows its summary, and the replay waits until it has been read.
@@ -4158,7 +4172,7 @@ function replayControl(what: string): void {
     if (replay.k <= 1) return render(null);
     replay.k--;
     replay.read = undefined;
-    caption = { pid: replay.rec.pid, text: replay.rec.steps[replay.k - 1].text };
+    caption = { pid: replay.rec.pid, text: stepText(replay.rec, replay.k - 1) };
     return render(null);
   }
   if (what === 'again') { replay.read = undefined; replay.k = 0; replay.paused = false; caption = null; }
