@@ -56,6 +56,8 @@ describe('G101: combat opens as a large screen over the map', () => {
       s = structuredClone(applyAction(s, legalActions(s).find((x) => step.want!(x, s))!).state);
       step.after?.(s);
     }
+    // (The Skill the lesson lets the learner pick has no part in this.)
+    s.players[0].skills = [];
     localStorage.setItem('mw-save', JSON.stringify({ v: 1, state: s, log: [], ai: { playouts: 120, maxMs: 800 } }));
     await import('../src/ui/main');
     document.getElementById('ready')?.click();

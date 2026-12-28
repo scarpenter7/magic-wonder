@@ -282,7 +282,7 @@ body.still .rewardpop, body.still .rewardpanel { animation: none; }
 @keyframes rp-pulse { 50% { box-shadow: 0 6px 22px #000c, 0 0 0 5px color-mix(in srgb, var(--accent) 45%, transparent); } }
 /* In the tutorial its words stay readable above the pop-up. */
 .coach.out { position: fixed; z-index: 43; }
-body.rewardopen .coach { left: 50%; top: 10px; transform: translateX(-50%); }
+body.rewardopen .coach.out { left: 50%; top: 10px; transform: translateX(-50%); }
 .rewardpop.withcoach { padding-top: 150px; }
 @media (max-width: 700px) {
   .rewardpop { padding: 0; }
@@ -957,8 +957,38 @@ body[data-theme="midjourney"] polygon.hex.sel { stroke: #fff2c4; stroke-width: 1
 .combatshowbar { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 30; display: inline-flex; align-items: center; gap: 7px; padding: 7px 16px; font-weight: 700; border: 1px solid var(--accent, #e9c25a); box-shadow: 0 0 14px #e9c25a66; zoom: var(--ts); }
 .combataside h2 { display: flex; align-items: center; gap: 7px; }
 @media (max-width: 900px) { .mapwrap > .combatscreen { overflow: auto; } .combatscreen .csrows { overflow: visible; } }
-/* The tutorial's coach stays above the combat screen (G101) where the window is too narrow for it to stand beside it. */
+/* The tutorial (Sam, 2026-12-28). What to click now pulses; what the words are about has a quiet ring. */
+.spot { outline: 4px solid #ffd76a; outline-offset: 2px; animation: spot 1.1s ease-in-out infinite; }
+@keyframes spot { 0%, 100% { box-shadow: 0 0 10px 2px #ffd76a88; } 50% { outline-color: #fff2c4; box-shadow: 0 0 24px 8px #ffd76acc; } }
+.spot.look { outline: 2px solid #ffd76aa6; animation: none; box-shadow: none; }
+.mapwrap.spot, .combatscreen .csrows .spot { outline-offset: -4px; }
+/* In the hand it is the half of the card to click, which says which half it is; the card itself stands out a little. */
+.hand .card.spotcard { z-index: 5; }
+.hand .card .zone.spot { outline-offset: -3px; background: #ffd76a1f; }
+.hand .card .zone.spot > .zlabel { display: inline-flex !important; }
+@media (prefers-reduced-motion: reduce) { .spot { animation: none !important; } }
+/* What to do now, in a bar of its own in the coach's panel. */
+.coach .todo { display: flex; align-items: center; gap: 9px; margin: 0 0 9px; padding: 8px 11px; border-radius: 7px; background: #ffd76a; color: #1d1408; font-size: 15px; line-height: 1.25; }
+.coach .todo > i { font-style: normal; font-size: 13px; }
+.coach .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.coach .bar .quit { margin-left: auto; opacity: .75; font-size: 12px; }
+.coach .bar .primary { padding: 5px 18px; font-size: 14.5px; }
 .mapwrap > .coach { z-index: 40; }
+/* In a fight the coach is a part of the combat screen: a column beside the enemies' rows, or a band above them where the
+   screen is narrow. Its words scroll before what to do is pushed out of sight. */
+.mapwrap > .combatscreen.withcoach { display: grid; grid-template-columns: clamp(270px, 29%, 390px) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); gap: 8px 14px; overflow: hidden; }
+.combatscreen.withcoach > .cshead { grid-column: 1 / -1; }
+.combatscreen.withcoach > .cstop { grid-column: 2; grid-row: 2; }
+.combatscreen.withcoach > .csrows { grid-column: 2; grid-row: 3; overflow: auto; }
+.coach.infight { position: static; width: auto; grid-column: 1; grid-row: 2 / 4; align-self: start; display: flex; flex-direction: column; min-height: 0; max-height: 100%; box-sizing: border-box; zoom: 1; border: 2px solid #ffd76a; box-shadow: 0 0 18px #ffd76a55; }
+.coach.infight .n { float: none; order: -2; margin: 0 0 2px; } .coach.infight h3 { order: -1; }
+.coach.infight > * { flex: none; } .coach.infight > p { flex: 0 1 auto; min-height: 40px; overflow: auto; }
+.coach.infight .todo { margin-bottom: 8px; }
+@container (max-width: 800px) {
+  .mapwrap > .combatscreen.withcoach { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 1fr); }
+  .coach.infight { grid-row: 2; max-height: 45cqh; }
+  .combatscreen.withcoach > .cstop { grid-column: 1; grid-row: 3; } .combatscreen.withcoach > .csrows { grid-column: 1; grid-row: 4; }
+}
 /* G106: why a Skill cannot be used now, in one line on its tile. */
 .skilltile .whynot { display: block; margin-top: 5px; font: 600 11px system-ui; color: #f0c98a; opacity: .85; }
 /* G101 (Sam, 2026-12-04): in the painted set the combat screen lies on the set's combat backdrop, faded low under a dark
@@ -1340,7 +1370,7 @@ body:not(.still) .cbar.go { animation: cbgo 1.5s ease-in-out infinite; }
 .coach .coachicon svg { vertical-align: -3px; }
 /* In the tutorial the coach stands above the summary, wide and low, so neither covers the other (wireCoach makes the room). */
 .fightpop.withcoach { padding-top: 175px; align-items: flex-start; }
-body.rewardopen:has(.fightpop) .coach { width: min(780px, calc(100% - 20px)); }
+body.rewardopen:has(.fightpop) .coach.out { width: min(780px, calc(100% - 20px)); }
 /* Buying a card is laid out as recruiting is (Sam, 2026-12-27): the same row of cards, price and button under each. */
 .buyways { display: block; text-align: center; font-size: 12px; line-height: 1.3; opacity: .9; }
 .buypays { display: flex; flex-wrap: wrap; gap: 4px; } .recruitcard .buypays button { flex: 1 1 68px; padding: 4px 5px; white-space: nowrap; }
