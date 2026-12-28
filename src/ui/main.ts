@@ -28,7 +28,8 @@ import { APP_ICON } from './appicon';
 import { readyKey, readySkills, type ReadySkill } from './readyskills';
 import { applyTextScale, setTextScale, textMenu, textScale } from './textsize';
 import { HERO_TINT } from './entries';
-import { layLand, pictureLand, setLand, slideLand } from './landpic';
+import { landHolds, layLand, pictureLand, readyLand, setLand, slideLand } from './landpic';
+import { drawHexOver, hexOver, restHexOver } from './hexover';
 import { rectOf, stillMap } from './stills';
 import { reachable, type Reach } from './reach';
 import { FAMILIES, LOCK, decisionPath, distinct, setView, treeView, type Family, type Leaf } from './choices';
@@ -1261,7 +1262,6 @@ function drawMap(el: HTMLElement, win: number[], scale: number, pw: number, ph: 
   el.style.width = `${(win[2] * scale).toFixed(3)}px`;
   el.style.height = `${(win[3] * scale).toFixed(3)}px`;
   drawnMap = { el, win, scale, pw, ph, roomy };
-  if (el.parentElement) layLand(el.parentElement, win, scale);
 }
 
 /**
@@ -1285,11 +1285,15 @@ function showView(el: HTMLElement, wrap: HTMLElement, b: number[], moving = fals
   if (!moving) {
     drawMap(el, seen, scale, pw, ph, false);
     el.style.transform = 'none';
+    if (!landHolds(seen, scale)) layLand(wrap, drawWindow(seen, scale), scale);
     slideLand(seen[0], seen[1], scale, snap);
+    // In a quiet moment land is laid on every side again, so that the next movement can set off at once.
+    readyLand(wrap, () => (shownBox === b && !wrap.classList.contains('moving') ? [drawWindow(seen, scale), scale] : null), () => slideLand(seen[0], seen[1], scale, snap));
     return;
   }
   let d = drawnMap;
   if (!d || d.el !== el || !d.roomy || !holds(d.win, seen)) { drawMap(el, drawWindow(seen, scale), scale, pw, ph, true); d = drawnMap!; }
+  if (!landHolds(seen)) layLand(wrap, drawWindow(seen, scale), scale);
   const k = scale / d.scale;
   const [tx, ty] = [snap((d.win[0] - seen[0]) * scale, true), snap((d.win[1] - seen[1]) * scale, false)];
   el.style.transform = `translate(${tx}px, ${ty}px)${Math.abs(k - 1) < 1e-4 ? '' : ` scale(${k.toFixed(5)})`}`;
@@ -1314,6 +1318,7 @@ function restMap(): void {
       const el = document.getElementById('map');
       wrap?.classList.remove('moving');
       if (wrap && el && shownBox) showView(el, wrap, shownBox);
+      restHexOver();
     }, 250);
   };
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => requestAnimationFrame(wait));
@@ -1404,6 +1409,7 @@ function wireMap(): void {
   wrap.addEventListener('landready', () => { const el = document.getElementById('map'); if (el && wrap.contains(el) && shownBox && drawnMap?.el === el) showView(el, wrap, shownBox); });
   pictureLand(wrap);
   if (artSet()) stillMap();
+  drawHexOver();
   applyView(true);
   // The panel changes size (the window, or a border dragged): the same land is drawn to fit it.
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => {
@@ -1728,7 +1734,7 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
     if (rank) lit.push([rank, poly]);
     else out += poly;
   }
-  out += lit.sort((a, b) => a[0] - b[0]).map(([, poly]) => poly).join('');
+  out += lit.sort((a, b) => a[0] - b[0]).map(([, poly]) => poly).join('') + hexOver();
   // From the back of the map to the front, so that trees and towers overlap the spaces behind them.
   for (const h of [...hexes].sort((a, b) => px(a.q, a.r)[1] - px(b.q, b.r)[1])) {
     const [x, y] = px(h.q, h.r);
