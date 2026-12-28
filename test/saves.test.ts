@@ -4,7 +4,8 @@ import { Hub } from './fakeclaude';
 
 // Saved games: every game played at one screen has a slot of its own, kept in the shared page's store in the
 // player's private corner (so it follows them to any device) and in the browser (so it is there at once, and when
-// the store is away). Any of them can be exported to a file and imported again.
+// the store is away). Any of them can be exported to a file and imported again,
+// though no button does so now (Sam, 2026-12-28).
 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const click = (el: Element | null | undefined) => el!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
@@ -142,7 +143,7 @@ describe('saved games', () => {
     const ui = await load(claude);
     ui.startGame(two('Arythea', 'Tovak'), 51, 4);
     await menu();
-    click(button(rows()[0], 'export'));
+    await ui.exportSave(rows()[0].dataset.slot!);
     await vi.advanceTimersByTimeAsync(50);
     expect(saved.length).toBe(1);
     expect(saved[0].filename).toMatch(/^Mage Knight - Arythea vs Tovak - round 1 - \d{4}-\d\d-\d\d\.json$/);
@@ -150,9 +151,7 @@ describe('saved games', () => {
     expect(file.format).toBe('magic-wonder-save');
     expect(file.kept.state.players[0].hero).toBe('Arythea');
 
-    const input = document.getElementById('importfile') as HTMLInputElement;
-    Object.defineProperty(input, 'files', { configurable: true, value: [new File([saved[0].data], saved[0].filename, { type: 'application/json' })] });
-    input.dispatchEvent(new Event('change'));
+    await ui.importSave(new File([saved[0].data], saved[0].filename, { type: 'application/json' }));
     await vi.advanceTimersByTimeAsync(50);
     expect(document.getElementById('start')).toBeNull();
     await menu();
@@ -160,8 +159,7 @@ describe('saved games', () => {
     expect(rows().every((r) => r.textContent!.includes('Arythea'))).toBe(true);
 
     // A file that is not a saved game is turned away with a word, and nothing changes.
-    Object.defineProperty(input, 'files', { configurable: true, value: [new File(['{"hello":1}'], 'notes.json')] });
-    input.dispatchEvent(new Event('change'));
+    await ui.importSave(new File(['{"hello":1}'], 'notes.json'));
     await vi.advanceTimersByTimeAsync(50);
     expect(document.getElementById('start')).not.toBeNull();
     expect(text()).toContain('notes.json is not a Mage Knight saved game');

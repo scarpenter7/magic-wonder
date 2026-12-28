@@ -77,19 +77,15 @@ describe('Save in the game', () => {
     localStorage.clear();
   });
 
-  it('is in the top bar, saves, says the game saves itself, and offers a file', async () => {
+  it('needs no button: the game saves itself, and the top bar has only Menu (Sam, 2026-12-28)', async () => {
     await open();
-    const save = document.getElementById('savegame')!;
-    expect(save.closest('.topbar')).not.toBeNull();
-    localStorage.removeItem('mw-save');
-    click(save);
     expect(localStorage.getItem('mw-save')).not.toBeNull();
-    const panel = document.querySelector('.savepanel')!;
-    expect(panel.textContent).toContain('Saved');
-    expect(panel.textContent).toContain('saves itself after every move');
-    expect(document.getElementById('savefile')).not.toBeNull();
-    click(document.querySelector('.topbar .round'));
-    expect(document.querySelector('.savepanel')).toBeNull();
+    const buttons = [...document.querySelectorAll('.topbar button')].map((b) => b.textContent!.trim());
+    expect(buttons).toContain('Menu');
+    expect(buttons.filter((b) => /save|export|import/i.test(b))).toEqual([]);
+    click(document.getElementById('menu'));
+    expect([...document.querySelectorAll('.setup button')].map((b) => b.textContent!.trim()).filter((b) => /save|export|import/i.test(b))).toEqual([]);
+    expect([...document.querySelectorAll('#savelist [data-slot] button')].map((b) => b.textContent)).toEqual(['Continue', 'Delete']);
   });
 });
 

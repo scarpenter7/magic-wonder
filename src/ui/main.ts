@@ -122,8 +122,6 @@ function sawTab(who: Player, kind: 'skills' | 'units'): void {
 }
 /** Whose piles the pile pop-up shows: null for the hero whose hand is on screen. */
 let pileHero: number | null = null;
-/** The note under the top bar's Save button, open after saving: saved, and a way to save to a file too. */
-let saveMenu = false;
 /** The human player currently allowed to see the screen; a different human gets a hand-off cover first. */
 let viewer: number | null = null;
 let log: string[] = [];
@@ -1460,7 +1458,7 @@ function showPlace(k: string, s: GameState): void {
   if (!s.hexes[k]) return;
   if (s.combat) combatHidden = fightId(s);
   pile = null; pileHero = null;
-  recruiting = null; buying = null; learningOpen = false; preparing = false; daring = null; saveMenu = false;
+  recruiting = null; buying = null; learningOpen = false; preparing = false; daring = null;
   if (replay && replay.k < replay.rec.steps.length) {
     if (replayTimer) clearTimeout(replayTimer);
     replay.paused = true;
@@ -3485,7 +3483,7 @@ function draw(): void {
   const coachAt: CoachPlace = (choosing && !popHidden) || !!fight ? 'popup' : s.combat && combatHidden !== fightId(s) ? 'fight' : 'map';
   const scrolledTo = keptScroll();
   app().innerHTML = `<div class="layout${replay ? ' replaying' : ''}">
-    <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${extraOf(`time-${s.time}`) ? `<span class="chip ${s.time} painted" data-kw="${s.time}">${pictureSvg(extraOf(`time-${s.time}`)!, 20)}${s.time === 'day' ? 'Day' : 'Night'}</span>` : chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}${chip('map', `${s.tileStack.length} tiles left`, 'explore', '', watch('tiles', s.tileStack.length))}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn"><span class="turnpic" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, heroColor(p.hero, p.id), 26)}</span> ${prompt}</span><button class="scorebtn" data-guide-open title="How to win: the score so far, what every point comes from, and what wins games">${scoreMark()}Score</button><button class="encbtn" data-enc-open="" title="Encyclopedia: every monster, site, Unit, card and Skill, to search and read (E)">${bookMark()} Encyclopedia</button>${visualsMenu()}${textMenu()}${animButton()}<button id="reload" title="Reload the page, for instance to get a newer version. The game carries on from where it is.">⟳ Reload</button>${online || tutorial ? '' : saveButton()}${online ? '' : `<button id="menu" title="${tutorial ? 'Leave the tutorial for the first screen.' : 'Back to the first screen. This game is kept, and can be continued from there.'}">Menu</button>`}</div>
+    <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${extraOf(`time-${s.time}`) ? `<span class="chip ${s.time} painted" data-kw="${s.time}">${pictureSvg(extraOf(`time-${s.time}`)!, 20)}${s.time === 'day' ? 'Day' : 'Night'}</span>` : chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}${chip('map', `${s.tileStack.length} tiles left`, 'explore', '', watch('tiles', s.tileStack.length))}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn"><span class="turnpic" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, heroColor(p.hero, p.id), 26)}</span> ${prompt}</span><button class="scorebtn" data-guide-open title="How to win: the score so far, what every point comes from, and what wins games">${scoreMark()}Score</button><button class="encbtn" data-enc-open="" title="Encyclopedia: every monster, site, Unit, card and Skill, to search and read (E)">${bookMark()} Encyclopedia</button>${visualsMenu()}${textMenu()}${animButton()}<button id="reload" title="Reload the page, for instance to get a newer version. The game carries on from where it is.">⟳ Reload</button>${online ? '' : `<button id="menu" title="${tutorial ? 'Leave the tutorial for the first screen.' : 'Back to the first screen. This game is kept, and can be continued from there.'}">Menu</button>`}</div>
     <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}${roundBand(s)}${dareAsk(s, legal)}${s.combat ? combatScreen(s, human && !replay ? legal : [], fightTop, step && coachAt === 'fight' ? coach('fight') : '') : ''}${replay || s.phase !== 'turns' ? '' : inPlay(p)}<div class="mapctl"><button data-turn="-1" title="Turn the map left by one side (double-click: back to the usual view)" aria-label="Turn the map left">⟲</button><button data-turn="1" title="Turn the map right by one side (double-click: back to the usual view)" aria-label="Turn the map right">⟳</button>${mapTurn ? `<button data-turn="0" class="turnback" title="Turn the map back to the usual view">${mapTurn <= 3 ? mapTurn * 60 : (mapTurn - 6) * 60}° ✕</button>` : ''}<button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, legal)}${step && coachAt === 'map' ? coach('map') : ''}${atSite && recruiting ? recruitView(s, p, legal) : ''}${atSite && buying ? buyView(s, p, legal) : ''}${learnHere && learningOpen ? learningView(s, p, legal) : ''}${!replay && pileHero !== null && s.players[pileHero] && pileHero !== shown?.id ? pileView(s.players[pileHero], false) : shown && !replay ? pileView(shown) : (pileOpen = null, '')}${preparing && prepActs.length ? prepView(p, prepActs, legal) : ''}</div>
     <div class="tray${s.time === 'night' ? ' night' : ''}${handShut ? ' shut' : ''}">${tray}</div>${grips()}
     <div class="side">
@@ -3860,10 +3858,6 @@ function draw(): void {
   app().querySelectorAll<HTMLElement>('[data-rp]').forEach((el) => (el.onclick = () => replayControl(el.dataset.rp!)));
   document.getElementById('anim')!.onclick = () => { setAnimations(!animationsOn()); render(replay ? null : 350); };
   document.getElementById('reload')!.onclick = () => { void reloadPage(); };
-  const save = document.getElementById('savegame');
-  if (save) save.onclick = (e) => { e.stopPropagation(); keptState = null; keepGame(); void saves.flush(); saveMenu = !saveMenu; render(replay ? null : 350); };
-  const file = document.getElementById('savefile');
-  if (file) file.onclick = (e) => { e.stopPropagation(); keptState = null; keepGame(); saveMenu = false; render(replay ? null : 350); if (slot) void saves.flush().then(() => exportSave(slot!.id)); };
   const menu = document.getElementById('menu');
   if (menu) menu.onclick = () => { keepGame(); void saves.flush(); if (aiTimer) clearTimeout(aiTimer); if (replayTimer) clearTimeout(replayTimer); replay = null; tutorial = null; game = null; keepLesson(); render(); };
   wireVisuals();
@@ -4489,10 +4483,6 @@ const credit = (): string => (theme().set
   : '<p class="credits">An unofficial fan project: Mage Knight is a trademark of WizKids.</p>');
 
 /** The menu that changes the visuals. It can be used at any moment; nothing about the game changes. */
-/** Save, in the top bar of a game played at this screen: the game saves itself after every move, and this says so,
- * saves at once, and offers the game as a file too. */
-const saveButton = (): string => `<span class="savewrap"><button id="savegame" aria-expanded="${saveMenu}" title="Save this game. It also saves itself after every move: continue it from Menu, on this or any other device.">💾 Save</button>${saveMenu
-  ? `<span class="savepanel" data-savepanel><b>✓ Saved</b><span>This game saves itself after every move. Continue it later from Menu, here or on another device.</span><button id="savefile">Save to a file…</button></span>` : ''}</span>`;
 const visualsMenu = (): string =>
   `<select class="visuals" title="Change how the game looks">${THEMES.map((t) => `<option value="${t.id}"${t.id === theme().id ? ' selected' : ''}>Visuals: ${esc(t.name)}${t.id === DEFAULT_THEME ? ' (default)' : ''}</option>`).join('')}</select>`;
 
@@ -4517,10 +4507,10 @@ function renderSetup(): void {
   const row = (i: number, hero = HEROES[i]) => `<div class="row" data-row="${i}"><span class="fig">${setupFigure(hero, i)}</span><input value="${i === 0 ? 'Player 1' : `Rival ${i}`}" size="12"><select class="hero">${HEROES.map((h) => `<option${h === hero ? ' selected' : ''}>${h}</option>`).join('')}<option value="${RANDOM_HERO}"${hero === RANDOM_HERO ? ' selected' : ''}>Random</option></select><button class="heroinfo" data-heroinfo="${i}" title="About this hero" aria-label="About this hero" aria-expanded="false">ⓘ</button><select class="ctl"><option value="human"${i === 0 ? ' selected' : ''}>Human</option><option value="ai"${i > 0 ? ' selected' : ''}>AI</option>${net?.mayHost() ? '<option value="remote">Online player</option>' : ''}</select></div>`;
   const strip = heroStrip();
   app().innerHTML = `<div class="setup title${strip ? ' withstrip' : ''}">${strip}<div class="setupmain"><h1>Mage Knight</h1><p class="dim">A personal-use digital version of the board game: competitive conquest against AI heroes, or pass-and-play on one screen.</p>
-    <div id="savelist" class="savelist"></div><input type="file" id="importfile" accept=".json,application/json" hidden>
+    <div id="savelist" class="savelist"></div>
     <div class="row">Heroes <select id="count"><option>2</option><option>3</option><option>4</option></select> Rounds <select id="rounds"><option>6</option><option>4</option><option>2</option></select> Seed <input id="seed" size="8" value="${Math.floor(Math.random() * 1e6)}"></div>
     <div class="row">AI <select id="strength"><option value="120">Easy</option><option value="320" selected>Medium</option><option value="1000">Hard</option></select></div>
-    <div id="rows">${row(0)}${row(1)}</div><p class="setupbtns"><button class="primary" id="start">Start game</button> <button id="tutorial">Play the tutorial</button> <button id="importsave" title="Open a game saved to a file with Export">Import a save file</button> <button class="scorebtn" data-guide-open title="What the score is made of, when the game ends, and what wins games">${scoreMark()}How to win</button> <button class="encbtn" data-enc-open="" title="Every monster, site, Unit, Advanced Action, Spell and more, to search and read (E)">${bookMark()} Encyclopedia</button>${installApp ? ' <button id="installapp" title="Install Mage Knight as an app on this computer, with its own window and icon">Install as app</button>' : ''}</p><p class="setupmenus"><span class="dim">Look</span>${visualsMenu()}${textMenu()}</p>
+    <div id="rows">${row(0)}${row(1)}</div><p class="setupbtns"><button class="primary" id="start">Start game</button> <button id="tutorial">Play the tutorial</button> <button class="scorebtn" data-guide-open title="What the score is made of, when the game ends, and what wins games">${scoreMark()}How to win</button> <button class="encbtn" data-enc-open="" title="Every monster, site, Unit, Advanced Action, Spell and more, to search and read (E)">${bookMark()} Encyclopedia</button>${installApp ? ' <button id="installapp" title="Install Mage Knight as an app on this computer, with its own window and icon">Install as app</button>' : ''}</p><p class="setupmenus"><span class="dim">Look</span>${visualsMenu()}${textMenu()}</p>
     <details class="onlinebox"${rejoin || onlineWanted() ? ' open' : ''}><summary><h2>Play online</h2></summary>${!netChecked ? `<p class="dim">${rejoin ? 'Going back into your online game…' : 'Looking for the other players…'}</p>` : !net ? (account ? '<div id="account"></div>' : '<p class="dim">Online play needs the shared page this game is hosted on. Opened on its own like this, the game is for one screen.</p>')
       : `${account ? '<div id="account"></div>' : ''}<p class="dim" id="hosthint">${hostHint()}</p>
         <div class="row">Your name <input id="nick" size="14" maxlength="20" placeholder="shown to the others" value="${esc(nick)}"></div><p class="warn" id="onlinefull"></p><div id="gamelist"></div>`}</details>
@@ -4530,11 +4520,8 @@ function renderSetup(): void {
   document.querySelector('details.onlinebox')?.addEventListener('toggle', (e) => { try { localStorage.setItem('mw-onlineopen', (e.target as HTMLDetailsElement).open ? '1' : '0'); } catch { /* not kept */ } });
   savesShown = '';
   drawSaveList();
-  const pick = document.getElementById('importfile') as HTMLInputElement;
-  document.getElementById('importsave')!.onclick = () => pick.click();
   const install = document.getElementById('installapp');
   if (install && installApp) install.onclick = () => { void installApp?.().catch(() => undefined); };
-  pick.onchange = () => { const f = pick.files?.[0]; pick.value = ''; if (f) void importSave(f); };
   listShown = '';
   drawGameList();
   accountShown = '';
@@ -4950,7 +4937,7 @@ function ago(t: number): string {
   return new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: new Date(t).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
 }
 
-/** The saved games on the first screen, each with Continue, Export and Delete. Drawn again as the store answers. */
+/** The saved games on the first screen, each with Continue and Delete. Drawn again as the store answers. */
 function drawSaveList(): void {
   const el = document.getElementById('savelist');
   if (!el) return;
@@ -4960,7 +4947,7 @@ function drawSaveList(): void {
     const here = saves.online && saves.state === 'ready' && !remote ? ' · <span title="Not yet saved online: it will be the next time this page can reach the store">in this browser only</span>' : '';
     const bad = broken.has(m.id) ? '<br><span class="warn">This game was saved by an older version of this game and cannot be continued.</span>' : '';
     return `<div class="gamerow keptgame" data-slot="${esc(m.id)}"><div><b>${who(m)}</b><br><span class="dim">Round ${m.round} of ${m.totalRounds} · last played ${ago(m.updated)}${here}</span>${bad}</div>`
-      + `<div class="bar"><button class="primary" data-save="${esc(m.id)}" data-do="continue"${broken.has(m.id) ? ' disabled' : ''}>Continue</button><button data-save="${esc(m.id)}" data-do="export" title="Save this game to a file, to keep or to open on another computer with Import">Export</button><button data-save="${esc(m.id)}" data-do="delete">Delete</button></div></div>`;
+      + `<div class="bar"><button class="primary" data-save="${esc(m.id)}" data-do="continue"${broken.has(m.id) ? ' disabled' : ''}>Continue</button><button data-save="${esc(m.id)}" data-do="delete">Delete</button></div></div>`;
   });
   // The newest game is ready to continue; the others fold under one line, so the first screen fits (G76).
   const rows = all.length > 1 ? `${all[0]}<details class="moresaves"><summary>${all.length - 1} more saved game${all.length === 2 ? '' : 's'}</summary>${all.slice(1).join('')}</details>` : all.join('');
@@ -4979,8 +4966,6 @@ function drawSaveList(): void {
         void saves.remove(id);
         if (keptGame()?.id === id) { forget(SAVE); keptState = null; }
       });
-    } else if (b.dataset.do === 'export') {
-      b.onclick = () => { void exportSave(id); };
     } else {
       b.onclick = () => { b.disabled = true; void openSave(id); };
     }
@@ -4999,8 +4984,9 @@ async function openSave(id: string): Promise<void> {
   render();
 }
 
-/** A saved game, as a file to keep or to carry to another computer. */
-async function exportSave(id: string): Promise<void> {
+/** A saved game, as a file to keep or to carry to another computer. No button calls this now: every game saves itself
+ * (Sam, 2026-12-28: "Keep the backend code, just remove the buttons"). */
+export async function exportSave(id: string): Promise<void> {
   const file = await saves.load(id);
   if (!file) { saveNote = 'That game could not be read, so it was not exported.'; savesShown = ''; drawSaveList(); return; }
   const data = JSON.stringify({ format: 'magic-wonder-save', v: 1, exported: new Date().toISOString(), meta: file.meta, kept: file.kept });
@@ -5026,8 +5012,9 @@ async function exportSave(id: string): Promise<void> {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
-/** Open a game from a file saved with Export. It goes on in a slot of its own, beside the game it came from. */
-async function importSave(f: File): Promise<void> {
+/** Open a game from a file made by `exportSave`. It goes on in a slot of its own, beside the game it came from. No
+ * button calls this now either. */
+export async function importSave(f: File): Promise<void> {
   let x: unknown = null;
   try { x = JSON.parse(await f.text()); } catch { /* not JSON */ }
   const raw = (x as { format?: unknown; kept?: unknown } | null)?.format === 'magic-wonder-save' ? (x as { kept: unknown }).kept : x;
@@ -5150,7 +5137,7 @@ if (typeof document !== 'undefined') {
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && game && preparing) { preparing = false; render(null); return; } });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && game && daring !== null) { daring = null; render(null); } });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && game && (inspect || sideMenu !== null || payMenu !== null || saveMenu || pile || recruiting || buying || learningOpen)) { if (recruiting) recruiting = null; else if (buying) buying = null; else if (learningOpen) learningOpen = false; else if (pile) pile = null; else { inspect = null; sideMenu = null; payMenu = null; saveMenu = false; } render(replay ? null : 350); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && game && (inspect || sideMenu !== null || payMenu !== null || pile || recruiting || buying || learningOpen)) { if (recruiting) recruiting = null; else if (buying) buying = null; else if (learningOpen) learningOpen = false; else if (pile) pile = null; else { inspect = null; sideMenu = null; payMenu = null; } render(replay ? null : 350); } });
   // A click anywhere else puts the Sideways menu away. Whatever was clicked acts first; the menu is redrawn away
   // only if that did not already redraw the screen.
   let shut = false;
@@ -5158,9 +5145,8 @@ if (typeof document !== 'undefined') {
     const on = (e.target as HTMLElement | null)?.closest?.('.sidetab, .sidemenu, .paypop, [data-asks]');
     if (sideMenu !== null && !on) { sideMenu = null; shut = true; }
     if (payMenu !== null && !on) { payMenu = null; shut = true; }
-    if (saveMenu && !(e.target as HTMLElement | null)?.closest?.('.savewrap')) { saveMenu = false; shut = true; }
   }, true);
-  document.addEventListener('click', () => { if (shut && game && document.querySelector('.sidemenu, .paypop, .savepanel')) render(replay ? null : 350); shut = false; });
+  document.addEventListener('click', () => { if (shut && game && document.querySelector('.sidemenu, .paypop')) render(replay ? null : 350); shut = false; });
 }
 
 // The player's saved games, from the shared page's store if there is one; and whatever is waiting is sent before the page goes.

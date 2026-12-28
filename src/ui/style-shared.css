@@ -645,11 +645,6 @@ body .face .sidemenu .kw, body.cardtex .face .sidemenu .kw, .sidemenu .kw { colo
 .tray .paypop .tok { display: inline-block; width: 13px; height: 13px; border-radius: 50%; box-shadow: inset 0 0 0 1px #0008; }
 .tray .paypop button.paydefault { border-color: var(--accent, #e9c25a); box-shadow: inset 0 0 0 1px var(--accent, #e9c25a); }
 .hand .card .zone.paying { box-shadow: inset 0 0 0 2px var(--accent, #e9c25a); border-radius: 6px; }
-/* Save in the top bar, and the note it opens. */
-.savewrap { position: relative; display: inline-block; }
-.savepanel { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; display: flex; flex-direction: column; gap: 6px; width: 15em; padding: 9px 11px; font: 400 12.5px system-ui; line-height: 1.35; text-align: left; white-space: normal; color: #f3ead6; background: #1b1410f7; border: 1.5px solid #e9c25a; border-radius: 8px; box-shadow: 0 6px 18px #000a; }
-.savepanel b { color: #9fe08a; }
-.savepanel button { align-self: flex-start; }
 
 /* ---------------------------------------------------------------- G66: spent Units and command tokens as Shields */
 .face.ucard.shielded .pic { filter: grayscale(.6) brightness(.8); }
