@@ -853,13 +853,14 @@ function levelTip(p: Player): string {
     <div class="lvls"><div class="lv head"><b>Level</b><span>At</span><span>Brings</span></div>${ladder}</div>`;
 }
 
-function heroTip(s: GameState, p: Player): string {
+/** `warn`: what walking onto their space would mean. It comes first, and the hero then stands small beside the words, so that it is seen. */
+function heroTip(s: GameState, p: Player, warn = ''): string {
   const own = deckFor(p.hero).filter((c) => !BASIC_DECK.includes(c)).map((c) => CARDS[c].name);
   // In a set with the hero's whole painting, it heads the panel full width (G27); otherwise the hero stands beside the words.
   const whole = wholeOf(p.hero, 'hero');
-  if (whole) return `${wholeSvg(whole, 'heroscene')}<div><b class="ttitle">${esc(p.name)}</b><div class="tsub">${esc(p.hero)}${p.controller === 'ai' ? ' · computer player' : ''}</div>
+  if (whole && !warn) return `${wholeSvg(whole, 'heroscene')}<div><b class="ttitle">${esc(p.name)}</b><div class="tsub">${esc(p.hero)}${p.controller === 'ai' ? ' · computer player' : ''}</div>
     ${heroFacts(s, p, own)}</div>`;
-  return `<div class="trow top">${heroStanding(p.hero, heroColor(p.hero, p.id), 104)}<div><b class="ttitle">${esc(p.name)}</b><div class="tsub">${esc(p.hero)}${p.controller === 'ai' ? ' · computer player' : ''}</div>
+  return `${warn}<div class="trow top">${heroStanding(p.hero, heroColor(p.hero, p.id), warn ? 76 : 104)}<div><b class="ttitle">${esc(p.name)}</b><div class="tsub">${esc(p.hero)}${p.controller === 'ai' ? ' · computer player' : ''}</div>
     ${heroFacts(s, p, own)}</div></div>`;
 }
 /** A hero's Reputation: what it is, what it is worth to them now, and the whole track with their place marked (G53). */
@@ -1875,7 +1876,7 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
     const dx = (here.indexOf(p) - (here.length - 1) / 2) * g.heroGap;
     const k = `${p.q},${p.r}`;
     const move = ` data-hex="${k}"${interactive && moves.has(k) ? ` data-move="${k}"` : walk(k) ? ` data-walk="${k}"` : ''}`;
-    out += `<g transform="translate(${(x + dx).toFixed(1)} ${(y + g.heroY).toFixed(1)})" data-key="hero-${p.id}" data-state="${(x + dx).toFixed(1)},${(y + g.heroY).toFixed(1)}" ${tip(heroTip(s, p))}${move}><g class="in">${p.id === (lead ?? pid) ? `<ellipse class="turnring" cy="${g.ring[0]}" rx="${g.ring[1]}" ry="${g.ring[2]}"/>` : ''}${heroPiece(p.hero, heroColor(p.hero, p.id))}</g></g>`;
+    out += `<g transform="translate(${(x + dx).toFixed(1)} ${(y + g.heroY).toFixed(1)})" data-key="hero-${p.id}" data-state="${(x + dx).toFixed(1)},${(y + g.heroY).toFixed(1)}" ${tip(heroTip(s, p, passes(k) ? alarm(k) : ''))}${move}><g class="in">${p.id === (lead ?? pid) ? `<ellipse class="turnring" cy="${g.ring[0]}" rx="${g.ring[1]}" ry="${g.ring[2]}"/>` : ''}${heroPiece(p.hero, heroColor(p.hero, p.id))}</g></g>`;
   });
   return out + onHeroes + '</svg>';
 }
