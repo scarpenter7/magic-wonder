@@ -3199,11 +3199,11 @@ function draw(): void {
       return x.cardId ? cardFace(x.cardId, { cls: `card dead${latest ? ' latest' : ''}`, attrs: tip(cardFace(x.cardId, { cls: 'big', terms: true }) + `<div class="tipnote">${esc(x.text)}</div>`) }) : '';
     }).join('');
     // The hero's Move and Influence as they stood after this step, as the acting player sees them (Sam, 2026-12-28).
-    const pool = `<div class="res replaypool">${chip('move', `Move ${p.movePoints}`, 'move', 'big', res('move', p.movePoints))}${influenceChip(s, p, res('influence', p.influencePoints))}</div>`;
+    const pool = `<span class="replaypool">${chip('move', `Move ${p.movePoints}`, 'move', 'big', res('move', p.movePoints))}${influenceChip(s, p, res('influence', p.influencePoints))}</span>`;
     const done = k >= rec.steps.length;
     tray = `<div class="res replaybar"><b>Replay</b><span class="chip big">${heroPortrait(p.hero, heroColor(p.hero, p.id), 22)} ${esc(p.name)} · Round ${rec.round}</span><span class="chip big">Step ${Math.min(k, rec.steps.length)} of ${rec.steps.length}</span>
-      <button data-rp="pause"${done ? ' disabled' : ''}>${replay.paused ? '▶ Resume' : '❚❚ Pause'}</button><button data-rp="prev"${k <= 1 ? ' disabled' : ''} title="Back one step (←)">◂ Previous step</button><button data-rp="next"${done ? ' disabled' : ''} title="On one step (→)">Next step ▸</button><button data-rp="speed">Speed ${replay.speed}×</button><button data-rp="again">↺ From the start</button><button data-rp="stop" class="primary">Back to the game</button></div>
-      ${pool}<div class="hand played">${played || '<span class="dim">Cards played this turn will gather here.</span>'}</div>`;
+      <button data-rp="pause"${done ? ' disabled' : ''}>${replay.paused ? '▶ Resume' : '❚❚ Pause'}</button><button data-rp="prev"${k <= 1 ? ' disabled' : ''} title="Back one step (←)">◂ Previous step</button><button data-rp="next"${done ? ' disabled' : ''} title="On one step (→)">Next step ▸</button><button data-rp="speed">Speed ${replay.speed}×</button><button data-rp="again">↺ From the start</button><button data-rp="stop" class="primary">Back to the game</button>${pool}</div>
+      <div class="hand played">${played || '<span class="dim">Cards played this turn will gather here.</span>'}</div>`;
   } else {
     // The bar always shows Move, Influence, Mana and Crystals (G130): the acting hero's on their turn, and otherwise
     // those of the hero whose hand is on screen, who waits for a rival, an AI or the other side of an online game.

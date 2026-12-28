@@ -1432,7 +1432,8 @@ body.rewardopen:has(.fightpop) .coach.out { width: min(780px, calc(100% - 20px))
 
 /* Cards played sideways in a replay (Sam, 2026-12-28): the card lies on its side, turned once inside a holder as wide
    as a card is high; what it gave stands on it, and what made it worth more in the room left under it. */
-.replaypool { margin-top: 7px; }
+/* (The pool comes after the buttons, so that they stay put under the pointer whatever it says.) */
+.replaypool { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: 8px; }
 .sideplay { --cw: 140px; flex: none; width: var(--fh-card); height: var(--fh-card); display: flex; flex-direction: column; gap: 5px; }
 body[data-css="classic"] .sideplay { --cw: 138px; }
 .sidelay { position: relative; flex: none; width: var(--fh-card); height: var(--cw); }
