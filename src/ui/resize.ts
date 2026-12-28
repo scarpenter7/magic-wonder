@@ -73,7 +73,7 @@ export function applySizes(): void {
 }
 
 /** A fight of the tutorial has the coach beside the enemies: it asks for more height, and the cards may shrink for it. */
-const LESSON_MIN_H = 330;
+const LESSON_MIN_H = 370;
 const LESSON_CARDS = 0.7;
 const lessonFight = (): boolean => !!document.querySelector('.combatscreen.lesson');
 /**

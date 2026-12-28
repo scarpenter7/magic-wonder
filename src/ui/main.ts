@@ -3834,7 +3834,7 @@ function keepCoachInSight(aim: Element | undefined): void {
     const text = panel.querySelector('p')!;
     if (!panel.classList.contains('infight')) return;
     // Once it has had to give way, it keeps its new place for the rest of the fight.
-    const fits = inSight(panel.lastElementChild!) && text.clientHeight >= text.scrollHeight - 3;
+    const fits = [...panel.children].every(inSight) && text.clientHeight >= text.scrollHeight - 3;
     if (fits && lowFight !== fightId(game!.state)) return;
     lowFight = fightId(game!.state);
     const side = document.querySelector('.side')!.getBoundingClientRect();
