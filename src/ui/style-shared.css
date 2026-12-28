@@ -1414,3 +1414,15 @@ body.rewardopen:has(.fightpop) .coach.out { width: min(780px, calc(100% - 20px))
 /* Only while it moves: a picture the browser keeps for moving stays a little soft, and a still map must be sharp. */
 .mapwrap.moving > #map { will-change: transform; }
 .mapwrap.moving > #map * { animation-play-state: paused !important; }
+
+/* The hand panel folded (Sam, 2026-12-28): the bar and the tabs stay, the rest is out of sight and out of reach. The
+   cards are still laid out, just below the panel's edge, so that their height is known when it opens again (--hand-h,
+   resize.ts) and a card that leaves the hand meanwhile flies from there. */
+.handtabs .handfold { padding: 3px 11px 3px 8px; border-radius: 999px; box-shadow: none; margin-right: 4px; }
+.tray.shut { overflow: hidden; overflow: clip; }
+.tray.shut .handtabs { margin-bottom: 0; }
+.tray.shut > .hand, .tray.shut > .tabcards { position: absolute; top: 100%; left: 10px; right: 10px; visibility: hidden; pointer-events: none; }
+.tray.shut > .choices, .tray.shut > .paypop { display: none; }
+.layout:has(> .tray.shut) > .grip-h { display: none; }
+.glowhint .tablink { all: unset; cursor: pointer; font-weight: 700; color: var(--accent, #e9c25a); text-decoration: underline; text-underline-offset: 2px; }
+.glowhint .tablink:hover, .glowhint .tablink:focus-visible { filter: brightness(1.2); }
