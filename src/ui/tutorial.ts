@@ -175,7 +175,7 @@ export const TUTORIAL: TutorialStep[] = [
   },
   {
     title: 'A village', spot: '.offers .unitoffer',
-    text: 'You are in a village. Locals deal with you for Influence. Here you can recruit Units, followers who fight beside you, and buy Healing: the choices are at the bottom right, grey while you have no Influence. The Units for hire are listed in the side panel; point at one to read it.',
+    text: 'You are in a village. Locals deal with you for Influence. Here you can recruit Units, followers who fight beside you, and buy Healing: the choices are at the bottom right, and need Influence, which you do not have yet. The Units for hire are listed in the side panel; point at one to read it.',
   },
   {
     title: 'Mana', card: 'promise', spot: '.res .dice', want: plays('promise', 'strong'),
