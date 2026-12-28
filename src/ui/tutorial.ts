@@ -2,8 +2,10 @@ import { CARDS, applyAction, createGame, legalActions, type Action, type GameSta
 
 /**
  * The guided playthrough. It is the real game on a small prepared position, taken one step at a time:
- * each step either explains something (read it and press Next) or asks for one particular action, and
- * while it does, that action is the only one the screen offers. Three fights come one after another, each with one new
+ * each step either explains something (read it and press Next) or asks for one particular action. The
+ * screen offers all that the game does at that point, and the coach lights what the step asks for (Sam, 2026-12-28:
+ * "highlight the option to select and not hide the choices"); only that is played, and a click on anything else is
+ * answered by the coach, who points back at it. Three fights come one after another, each with one new
  * thing to learn (Sam, 2026-12-28: the first fight was against two monsters at once, which is too much for a first).
  * The first is against one monster and walks through every phase, with a block. The second is against two at once: one
  * is shot before it can strike, the other's blow is taken, with the Wounds it leaves and a card that heals one (Sam,
@@ -19,6 +21,8 @@ export interface TutorialStep {
   text: string;
   /** What to do now, in one line that stands out: every step that asks for something has it. */
   todo?: string;
+  /** What to do once the first click has opened something to choose in, where the words on the button do not say it all. */
+  opened?: string;
   /** What the card is paid with, in words: the line shown while the game asks how to pay. */
   pay?: string;
   /** What to light up: a CSS selector. */
@@ -145,7 +149,7 @@ function skipAhead(s: GameState): void {
 export const TUTORIAL: TutorialStep[] = [
   {
     title: 'Welcome',
-    text: 'You are a Mage Knight, sent to explore this land and bend it to your will. In a full game you race rival heroes over several Rounds, and the highest score at the end wins. This lesson is a few short turns with three small fights, then what wins the game. Nothing can go wrong: while a step asks for something, that is the only thing the game will let you do.',
+    text: 'You are a Mage Knight, sent to explore this land and bend it to your will. In a full game you race rival heroes over several Rounds, and the highest score at the end wins. This lesson is a few short turns with three small fights, then what wins the game. You will see all the choices a real game gives you. What to click next is lit, and nothing can go wrong: if you click something else, this guide just points you back.',
   },
   {
     title: 'How you win', spot: '.player [data-watch="p0-fame"]',
@@ -166,12 +170,12 @@ export const TUTORIAL: TutorialStep[] = [
   },
   {
     title: 'Walk', spot: `polygon.hex[data-move="${VILLAGE}"]`, want: (a) => a.type === 'move' && `${a.q},${a.r}` === VILLAGE,
-    todo: 'Click the glowing space with the village.',
-    text: 'Spaces you can reach glow, with what they cost shown at the top. Plains cost 2 Move, just what you have.',
+    todo: 'Click the lit space with the village.',
+    text: 'Spaces you can reach glow; the note on each says what it costs. Plains cost 2 Move, just what you have.',
   },
   {
     title: 'A village', spot: '.offers .unitoffer',
-    text: 'You are in a village. Locals deal with you for Influence. Here you can recruit Units, followers who fight beside you, and buy Healing. The Units for hire are listed in the side panel; point at one to read it.',
+    text: 'You are in a village. Locals deal with you for Influence. Here you can recruit Units, followers who fight beside you, and buy Healing: the choices are at the bottom right, grey while you have no Influence. The Units for hire are listed in the side panel; point at one to read it.',
   },
   {
     title: 'Mana', card: 'promise', spot: '.res .dice', want: plays('promise', 'strong'),
@@ -179,9 +183,9 @@ export const TUTORIAL: TutorialStep[] = [
     text: 'Peasants cost 4 Influence. Promise gives 2, or 4 with its strong effect, which needs white mana. The Source, the dice just above your hand, has a white die, and you may take one die each turn. The lower half of Promise asks how to pay for its strong effect, and the white die does.',
   },
   {
-    title: 'Recruit', button: 'Recruit Peasants', want: (a, s) => a.type === 'recruit' && s.offers.units[a.index] === 'peasants',
-    todo: 'Click Recruit Peasants, at the bottom right.',
-    text: 'You have 4 Influence, and that is what the Peasants cost.',
+    title: 'Recruit', button: 'Recruit', opened: 'Click Recruit for 4 Influence, under the Peasants.', want: (a, s) => a.type === 'recruit' && s.offers.units[a.index] === 'peasants',
+    todo: 'Click Recruit, at the bottom right.',
+    text: 'What the villagers offer is listed at the bottom right. Recruit shows the Units for hire here. You have 4 Influence, and that is what the Peasants cost.',
   },
   {
     title: 'Your Unit', spot: '.handtabs [data-handtab="units"], .player [data-herotab="units"]',
@@ -195,7 +199,7 @@ export const TUTORIAL: TutorialStep[] = [
   {
     title: 'Fresh cards', button: 'Discard Tranquility', spot: '.tray', want: (a) => a.type === 'tidy' && a.card === 'tranquility',
     todo: 'Click Discard Tranquility, at the bottom right.',
-    text: 'Before you draw, you may discard any cards left in your hand that you do not want, as many as you like: each one discarded is a fresh card drawn in its place. Tranquility heals Wounds, and you have none, so it can go.',
+    text: 'Before you draw, you may discard any cards left in your hand that you do not want, as many as you like: each one discarded is a fresh card drawn in its place. Tranquility is for healing Wounds, and you have none, so let it go.',
   },
   {
     title: 'Draw', button: 'End turn', want: (a) => a.type === 'finishTurn',
@@ -224,7 +228,7 @@ export const TUTORIAL: TutorialStep[] = [
   {
     title: 'Ranged phase', button: 'End ranged phase', want: (a) => a.type === 'endPhase',
     todo: 'Click End ranged phase, under the bar.',
-    text: 'First you may shoot. An enemy beaten now, with Ranged or Siege Attacks, never gets to strike. That takes a card with a Ranged or Siege Attack on it, and there is none in your hand this time: your cards are for blocking and for striking back. So there is nothing to do in this phase.',
+    text: 'First you may shoot. An enemy beaten now, with Ranged or Siege Attacks, never gets to strike. That takes a card with a Ranged or Siege Attack on it, and there is none in your hand this time: two of your cards are for blocking and for striking back. So there is nothing to do in this phase.',
   },
   {
     title: 'The enemy strikes', card: 'determination', want: plays('determination', 'strong'),
@@ -233,10 +237,10 @@ export const TUTORIAL: TutorialStep[] = [
   },
   {
     title: 'Defend', button: 'Defend', want: (a) => a.type === 'block',
+    // As in any game, the phase ends by itself once no attack is left to settle.
+    then: (a) => a.type === 'endPhase',
     todo: 'Click Defend, under the bar.',
     text: 'You have Block 5 against an attack of 4: the bar has passed its mark and glows. The one point left over is lost. An attack that is blocked does nothing to you, so there will be no damage to deal with, and the fight goes straight on to your own Attack.',
-    // As in any game, the phase ends by itself once no attack is left to settle.
-    after: (s) => { Object.assign(s, structuredClone(applyAction(s, { type: 'endPhase' }).state)); },
   },
   {
     title: 'Strike back', card: 'rage', want: plays('rage', 'strong'),
@@ -335,7 +339,7 @@ export const TUTORIAL: TutorialStep[] = [
     text: 'With several monsters, the summary lists each on its own. The Prowlers never got to strike; the Wolf Riders dealt the two Wounds in your hand.',
   },
   {
-    title: 'Heal', card: 'tranquility', want: (a, s) => plays('tranquility', 'basic')(a, s) && a.type === 'playCard' && a.ops.some((o) => o.op === 'heal'),
+    title: 'Heal', card: 'tranquility', opened: 'Now choose what it does: click Heal 1.', want: (a, s) => plays('tranquility', 'basic')(a, s) && a.type === 'playCard' && a.ops.some((o) => o.op === 'heal'),
     todo: 'Click the upper half of Tranquility.',
     text: 'Healing removes Wounds. It cannot be used during a fight, but it can afterwards. Tranquility has Heal 1: one Wound leaves your hand for good. The other stays for now. Villages and monasteries sell Healing too, on a turn when you deal with the locals and do not fight.',
   },
@@ -360,7 +364,7 @@ export const TUTORIAL: TutorialStep[] = [
   },
   {
     title: 'A heavy blow', blow: 'guardian-golems', spot: '.combatscreen .cerow[data-state="open"] .cegauge',
-    text: 'The Gargoyle strikes for 5. To block that would take most of your hand, so let it strike. The choice is under its bar again. Taken yourself, it would be two Wounds. The other button names your Unit at once, for Guardian Golems are made for this: they resist physical damage, and the Gargoyle\'s attack is physical.',
+    text: 'The Gargoyle strikes for 5. You could scrape a block together, but it would use up cards you need to strike back, so let it strike. The choice is under its bar again. Taken yourself, it would be two Wounds. The other button names your Unit at once, for Guardian Golems are made for this: they resist physical damage, and the Gargoyle\'s attack is physical.',
   },
   {
     title: 'A Unit that resists', blow: 'guardian-golems', want: (a) => a.type === 'endPhase', then: (a) => a.type === 'assignDamage' && a.to === 0,
