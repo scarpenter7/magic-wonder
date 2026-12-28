@@ -30,11 +30,11 @@ describe('G60, G61: the halves of a card in hand', () => {
     localStorage.clear();
   });
 
-  it('show a clean label on pointing, and ask how to pay when the strong half is clicked', async () => {
+  it('only light up on pointing, and ask how to pay when the strong half is clicked', async () => {
     await open();
-    // Nothing but the label on any half: no chips to pay with.
+    // Nothing on any half, not even its name (Sam, 2026-12-28): no chips to pay with.
     expect(document.querySelectorAll('.hand .paychip, .hand .zone .chips').length).toBe(0);
-    for (const z of document.querySelectorAll('.hand .zone:not(.none)')) expect(z.textContent).toMatch(/^(Basic|Strong)$/);
+    for (const z of document.querySelectorAll('.hand .zone:not(.none)')) expect(z.textContent).toBe('');
     // March: a green crystal, or the gold die standing in for green by day.
     click(card('march').querySelector('.zone.strong'));
     const menu = document.querySelector('.paypop')!;
