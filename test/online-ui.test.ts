@@ -148,6 +148,28 @@ describe('online play on screen', () => {
     click(document.querySelector('[data-act]'));
     await vi.advanceTimersByTimeAsync(600);
     expect(host.log.length).toBe(before + 1);
+    // What the host takes back leaves this page's log as well, and played again it stands there once.
+    const log = () => document.querySelector('.log')!.innerHTML.split('<br>');
+    const send = async (e: Entry) => { if (e.type === 'undo') host.game!.undo(); else host.game!.act(e); host.local(e); await vi.advanceTimersByTimeAsync(700); };
+    // (The guest's own turn first, where theirs is the first: a card played sideways, and the end of it.)
+    for (let i = 0; i < 20 && host.control(currentPlayerId(host.game!.state)!) !== 'local'; i++) {
+      const tab = document.querySelector('.hand .card .sidetab');
+      const acts = [...document.querySelectorAll('[data-act]')];
+      const end = acts.find((x) => /End turn|Finish actions/.test(x.textContent!));
+      if (end || !tab) click(end ?? acts[0]);
+      else { click(tab); click(document.querySelector('.sidemenu button')); }
+      await vi.advanceTimersByTimeAsync(2000);
+    }
+    expect(host.control(currentPlayerId(host.game!.state)!)).toBe('local');
+    const unplayed = log();
+    const card = host.game!.legal().find((a) => a.type === 'playCard' && a.mode.startsWith('sideways'))!;
+    await send(card);
+    const played = log();
+    expect(played).toHaveLength(unplayed.length + 1);
+    await send({ type: 'undo' });
+    expect(log()).toEqual(unplayed);
+    await send(card);
+    expect(log()).toEqual(played);
     // The only page that can save the game leaves: this guest, who cannot, is told, and waits until someone who can is back.
     host.leave();
     hub.close(hostPage);

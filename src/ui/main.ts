@@ -299,14 +299,62 @@ function replayFight() {
 }
 /** The log's lines for a fight, as they stand in it. */
 const fightLog = (s: GameState): string[] => (s.fought ? fightLines(s.fought).map((l) => `${s.players[s.fought!.playerId].name}: ${l}`) : []);
-/** The log after a step: a fight that ended says what it brought; one taken back takes its lines with it. */
-function logFight(before: GameState, after: GameState, undone = false): void {
-  const was = fightLog(before);
-  const now = fightLog(after);
-  if (was.join('\n') === now.join('\n')) return;
-  // (A turn that ends lets go of its fight, and the log keeps what was said.)
-  if (undone) for (const l of was) { const at = log.lastIndexOf(l); if (at >= 0) log.splice(at, 1); }
-  log.push(...now);
+/**
+ * All that the log says of one move: the move itself, then what came of it. `turn` is the turn it belongs to, up to
+ * the move before it.
+ */
+function movesLines(before: GameState, a: Action, after: GameState, turn: Pick<TurnRecord, 'start' | 'steps'> | null): string[] {
+  const pid = currentPlayerId(before)!;
+  const who = after.players[pid].name;
+  const out = [`${who}: ${lineFor(a, before, turn)}`];
+  // G104: a reward that rolled for crystals says what each die showed and what it gave.
+  const rolled = after.players[pid].crystalRolls;
+  if (rolled && rolled.seq !== before.players[pid].crystalRolls?.seq) out.push(`${who}: crystal rolls: ${rollWords(rolled.rolls)}`);
+  // What the end of the turn did besides (rules 8): a Forced Withdrawal, and the crystals of a ruins token.
+  if (a.type === 'endTurn') {
+    const back = withdrawal(before, before.players[pid]);
+    if (back) out.push(`${who}: ${withdrawalWords(back)}`);
+    if (before.rules >= 8 && before.players[pid].rewards.includes('crystals4')) out.push(`${who}: a crystal of each colour from the ruins`);
+  }
+  // A fight that ended says what it brought. (A turn that ends lets go of its fight, and the log keeps what was said.)
+  const fought = fightLog(after);
+  if (fought.join('\n') !== fightLog(before).join('\n')) out.push(...fought);
+  const searched = searchWords(a, before, after);
+  if (searched) out.push(`${who}: Mana Search rolled ${searched}`);
+  return out;
+}
+const withdrawalWords = (wounds: number): string => `Forced Withdrawal: back to safe ground, ${wounds} Wound${wounds > 1 ? 's' : ''} taken`;
+
+/** What this page's log says of each move, by the state the move was made from, so that Undo can take it off again. */
+const saidOf = new WeakMap<GameState, string[]>();
+function say(before: GameState, a: Action, after: GameState): void {
+  const lines = movesLines(before, a, after, recording?.pid === currentPlayerId(before) ? recording : null);
+  saidOf.set(before, lines);
+  log.push(...lines);
+}
+type Move = { action: Action; before: GameState; after: GameState };
+/**
+ * After Undo: the lines of the moves taken back leave the log (Sam, 2026-12-28: a play undone and made again stood
+ * there twice). `gone` are the moves from the one taken back on, and `again` those of them that still stand, played
+ * anew without it: they are said again, as they went this time.
+ */
+function unsay(gone: readonly Move[], again: readonly Move[]): void {
+  let to = log.length;
+  for (const m of [...gone].reverse()) {
+    for (const l of [...(saidOf.get(m.before) ?? [])].reverse()) {
+      const at = to > 0 ? log.lastIndexOf(l, to - 1) : -1;
+      if (at >= 0) { log.splice(at, 1); to = at; }
+    }
+  }
+  // (A move made before this page was opened has no lines here, in an online game, and gets none.)
+  const told = gone.slice(gone.length - again.length);
+  again.forEach((m, i) => {
+    if (!saidOf.has(told[i].before)) return;
+    const upTo = recording && { start: recording.start, steps: recording.steps.slice(0, recording.steps.length - again.length + i) };
+    const lines = movesLines(m.before, m.action, m.after, upTo);
+    saidOf.set(m.before, lines);
+    log.push(...lines);
+  });
 }
 /** The summary has been read: on with the game, the lesson or the replay. */
 function confirmFight(): void {
@@ -443,7 +491,7 @@ function keptGame(): Kept | null {
  * Replay, the card is known, and the line names it as one written today does. The newest turn comes first, each from
  * its last line back, so that lines that read the same go to the right turn.
  */
-function nameOldCards(turns: { kept: KeptTurn; rec: TurnRecord }[]): void {
+function nameOldCards(turns: BackTurn[]): void {
   for (const { kept, rec } of [...turns].sort((a, b) => Number(!!b.kept.open) - Number(!!a.kept.open))) {
     const who = rec.start.players[rec.pid].name;
     let to = log.length;
@@ -457,16 +505,82 @@ function nameOldCards(turns: { kept: KeptTurn; rec: TurnRecord }[]): void {
   }
 }
 
+interface BackTurn { kept: KeptTurn; rec: TurnRecord }
+/**
+ * A line only a move within a turn can have written: a card played, a step on the map, or the end of the actions (with
+ * another move right after it, that one was taken back).
+ */
+const TURN_LINE = /^Finish actions$|^(?:Basic|Strong|Sideways): |^(?:Move|Fly) to |^[A-Z][^:({]* \((?:basic|strong|sideways)\): /;
+/**
+ * Until 2026-12-28 a move taken back with Undo stayed in the log, so a play undone and made again stood there twice.
+ * Where a turn is still kept for Replay, what was really done in it is known: its part of the log is written anew
+ * from that, in today's words, and whatever else this hero is said to have done meanwhile was taken back. Two real
+ * plays that read the same are two moves of the turn, and both stay. Returned are the turns not found in the log.
+ */
+function tidyLog(turns: BackTurn[]): BackTurn[] {
+  const left: BackTurn[] = [];
+  const ends = new Map<number, number>();
+  for (const turn of [...turns].sort((a, b) => Number(!!b.kept.open) - Number(!!a.kept.open))) {
+    const { kept, rec } = turn;
+    const { pid, start, steps } = rec;
+    const mine = `${start.players[pid].name}: `;
+    if (!steps.length) {
+      // Everything done in this turn was taken back.
+      while (log.length && log[log.length - 1].startsWith(mine) && TURN_LINE.test(log[log.length - 1].slice(mine.length))) log.pop();
+      continue;
+    }
+    const lines = steps.map((x, i) => movesLines(i ? steps[i - 1].state : start, x.action, x.state, { start, steps: steps.slice(0, i) }));
+    // Each move's own line, from the last back, as written today or as the page that kept it wrote it.
+    const at: number[] = [];
+    let to = ends.get(pid) ?? log.length;
+    for (let i = steps.length - 1; i >= 0; i--) {
+      const s = i ? steps[i - 1].state : start;
+      const old = `${s.players[currentPlayerId(s)!].name}: ${kept.steps[i].text}`;
+      const k = to > 0 ? Math.max(log.lastIndexOf(lines[i][0], to - 1), log.lastIndexOf(old, to - 1)) : -1;
+      if (k < 0) break;
+      at[i] = to = k;
+    }
+    const first = steps.findIndex((_, i) => at[i] !== undefined);
+    if (first < 0) { left.push(turn); continue; }
+    let from = at[first];
+    // Before the turn's first move: only moves that belong to a turn, and only where the record begins with the turn.
+    const p = start.players[pid];
+    if (first === 0 && !p.playArea.length && !p.cardsUsed && !p.actionDone && !p.movePoints) {
+      const over = steps.findIndex((x) => x.action.type === 'endTurn' || x.action.type === 'finishTurn');
+      const own = new Set((over < 0 ? steps : steps.slice(0, over)).flatMap((_, i) => [lines[i][0], mine + kept.steps[i].text]));
+      while (from > 0 && log[from - 1].startsWith(mine) && (own.has(log[from - 1]) || TURN_LINE.test(log[from - 1].slice(mine.length)))) from--;
+    }
+    // Once a turn is over nothing more is taken back, and what its last move brought stands as it was said.
+    const last = steps.length - 1;
+    const end = kept.open ? log.length : at[last] + 1;
+    const step = new Map(at.map((k, i) => [k, i] as const));
+    const anew: string[] = [];
+    for (let k = from; k < end; k++) {
+      const i = step.get(k);
+      if (i !== undefined) anew.push(...(i === last && !kept.open ? lines[i].slice(0, 1) : lines[i]));
+      else if (!log[k].startsWith(mine)) anew.push(log[k]);
+    }
+    log.splice(from, end - from, ...anew);
+    // (What stands after this turn moves with it; a hero's own earlier turn lies before it.)
+    for (const [k, n] of ends) if (n >= end) ends.set(k, n - (end - from) + anew.length);
+    ends.set(pid, from);
+  }
+  return left;
+}
+
+/** Words an older page wrote in the log that are now said better. */
+const saidBetter = (lines: unknown[]): string[] => lines.map((l) => String(l).replace('Enter the spawningGrounds', 'Enter the spawning grounds'));
+
 /** Put a kept game back on screen. */
 function continueGame(kept: Kept): void {
   if (online) leaveOnline(false, false);
   show(new Game(kept.state));
   slot = { id: kept.id ?? newSaveId(), created: kept.created ?? Date.now() };
-  log = Array.isArray(kept.log) ? kept.log.map(String) : [];
+  log = Array.isArray(kept.log) ? saidBetter(kept.log) : [];
   if (kept.ai && Number.isFinite(kept.ai.playouts) && Number.isFinite(kept.ai.maxMs)) aiOptions = { playouts: kept.ai.playouts, maxMs: kept.ai.maxMs };
   // The turns that can be replayed, and the one under way, come back with the game.
   turnsLost = new Set(Array.isArray(kept.turnsLost) ? kept.turnsLost.filter(Number.isInteger) : []);
-  const back: { kept: KeptTurn; rec: TurnRecord }[] = [];
+  const back: BackTurn[] = [];
   for (const k of Array.isArray(kept.turns) ? kept.turns : []) {
     const r = turnBack(k);
     if (!r) { if (!k.open && Number.isInteger(k.pid)) turnsLost.add(k.pid); continue; }
@@ -474,7 +588,7 @@ function continueGame(kept: Kept): void {
     else lastTurn[r.pid] = r;
     back.push({ kept: k, rec: r });
   }
-  nameOldCards(back);
+  nameOldCards(tidyLog(back));
   // What each player had already seen in their tabs (G82); a hero not in it sees all at first sight.
   seen = new Map();
   for (const [id, x] of Object.entries(kept.seen && typeof kept.seen === 'object' ? kept.seen : {})) {
@@ -2793,10 +2907,10 @@ function sayFor(a: Action, s: GameState): string {
 }
 
 /** The log's line for an action about to be taken; a sideways card worth more than 1 says what raised it, as a replay does. */
-function lineFor(a: Action, s: GameState): string {
+function lineFor(a: Action, s: GameState, turn: Pick<TurnRecord, 'start' | 'steps'> | null): string {
   const said = sayFor(a, s);
   const pid = currentPlayerId(s)!;
-  const { start, steps } = recording?.pid === pid ? recording : { start: s, steps: [] };
+  const { start, steps } = turn ?? { start: s, steps: [] };
   const cardId = 'handIndex' in a ? s.players[pid].hand[a.handIndex] : undefined;
   try { return sidewaysWords(said, sidewaysPlay({ pid, start, steps: [...steps, { action: a, state: s, cardId }] }, steps.length)); } catch { return said; }
 }
@@ -3874,9 +3988,19 @@ function draw(): void {
     // In the lesson a move is taken back with all that came after it, or its steps would be out of order.
     const plan = game!.undoPlan();
     const from = tutorial && plan.ok && plan.index < game!.moves.length - 1 ? game!.moves[plan.index].before : null;
+    const moves = [...game!.moves];
+    // (In the lesson nothing that came after the move taken back is played again.)
+    const lessonUnsaid = (): void => {
+      const k = moves.findIndex((m) => m.before === game!.state);
+      if (k < 0) return;
+      unsay(moves.slice(k), []);
+      const at = recording ? (recording.start === game!.state ? 0 : recording.steps.findIndex((x) => x.state === game!.state) + 1) : 0;
+      if (recording && (at || recording.start === game!.state)) recording.steps.length = at;
+    };
     if (from) {
       game = new Game(from);
       lessonBack();
+      lessonUnsaid();
       noHold();
       selectedCard = null;
       return render();
@@ -3885,8 +4009,8 @@ function draw(): void {
     if (tutorial) lessonBack();
     online?.local({ type: 'undo' });
     // The step that was taken back is no longer part of the turn; it is played backwards.
-    retrace(game!, taken);
-    logFight(before, game!.state, true);
+    if (tutorial) lessonUnsaid();
+    else { retrace(game!, taken); unsay(moves.slice(taken.index), game!.moves.slice(taken.index)); }
     noHold();
     const undone = taken.action;
     selectedCard = null;
@@ -3943,7 +4067,6 @@ function perform(a: Action, heard = false): number {
   const cardId = 'handIndex' in a ? before.players[pid].hand[a.handIndex] : undefined;
   const fromHand = handOf === pid;
   const snap = capture();
-  log.push(`${before.players[pid].name}: ${lineFor(a, before)}`);
   game.act(a);
   picks = null;
   ticks = null;
@@ -3956,33 +4079,20 @@ function perform(a: Action, heard = false): number {
   siteOpen = null;
   if (!heard) online?.local(a);
   const after = game.state;
+  say(before, a, after);
   // G104: a reward that rolled for crystals says what each die showed and what it gave, in the log and on screen.
   const rolled = after.players[pid].crystalRolls;
   if (rolled && rolled.seq !== before.players[pid].crystalRolls?.seq) {
-    const said = rollWords(rolled.rolls);
-    log.push(`${after.players[pid].name}: crystal rolls: ${said}`);
-    if (!fightDue()) announce(`Crystal rolls: ${said}`, 5200);
+    if (!fightDue()) announce(`Crystal rolls: ${rollWords(rolled.rolls)}`, 5200);
   }
-  // What the end of the turn did besides (rules 8): a Forced Withdrawal, and the crystals of a ruins token.
-  if (a.type === 'endTurn') {
-    const back = withdrawal(before, before.players[pid]);
-    if (back) {
-      const said = `Forced Withdrawal: back to safe ground, ${back} Wound${back > 1 ? 's' : ''} taken`;
-      log.push(`${after.players[pid].name}: ${said}`);
-      if (control(pid) === 'local') announce(said, 5200);
-    }
-    if (before.rules >= 8 && before.players[pid].rewards.includes('crystals4')) log.push(`${after.players[pid].name}: a crystal of each colour from the ruins`);
-  }
-  logFight(before, after);
+  const back = a.type === 'endTurn' ? withdrawal(before, before.players[pid]) : 0;
+  if (back && control(pid) === 'local') announce(withdrawalWords(back), 5200);
   // Its pop-up opens once the last blow has been seen to land.
   const over = !!fightEnded(before, after) && fightDue();
   if (over && canAnimate()) fightAfter(8000);
   // Mana Search says what each re-rolled die became, so a die that lands on its old colour is not taken for untouched.
   const searched = searchWords(a, before, after);
-  if (searched) {
-    log.push(`${after.players[pid].name}: Mana Search rolled ${searched}`);
-    announce(`Mana Search rolled ${searched}`, 5200);
-  }
+  if (searched) announce(`Mana Search rolled ${searched}`, 5200);
   // Whether the move just made revealed something (or passed play).
   ais[pid]?.observe(game.lastFixed);
   remember(before, a, after, pid, text, cardId);
@@ -4333,7 +4443,7 @@ function openLesson(step: number, state: GameState, said: string[]): void {
   tutorial = { i: step };
   lessonFolds.clear();
   sharing = null;
-  log = said.map(String);
+  log = saidBetter(said);
   viewer = 0;
   render();
 }
@@ -4748,9 +4858,10 @@ const hooks: Hooks = {
   },
   apply(entry: Entry): number {
     if (entry.type === 'undo') {
-      const was = game!.state;
-      retrace(game!, game!.undo());
-      logFight(was, game!.state, true);
+      const moves = [...game!.moves];
+      const taken = game!.undo();
+      retrace(game!, taken);
+      unsay(moves.slice(taken.index), game!.moves.slice(taken.index));
       selectedCard = null;
       if (!replay) render();
       return 0;
@@ -4760,11 +4871,8 @@ const hooks: Hooks = {
     const before = game!.state;
     const pid = currentPlayerId(before)!;
     const text = describeFor(entry, before);
-    log.push(`${before.players[pid].name}: ${lineFor(entry, before)}`);
     game!.act(entry);
-    const searched = searchWords(entry, before, game!.state);
-    if (searched) log.push(`${before.players[pid].name}: Mana Search rolled ${searched}`);
-    logFight(before, game!.state);
+    say(before, entry, game!.state);
     remember(before, entry, game!.state, pid, text, 'handIndex' in entry ? before.players[pid].hand[entry.handIndex] : undefined);
     return 0;
   },
