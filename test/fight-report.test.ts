@@ -16,6 +16,8 @@ function table(setup: (s: GameState, here: Hex) => void, controllers: ('human' |
   s.time = 'day';
   Object.assign(s.players[0], { hand: ['rage', 'rage', 'rage', 'rage', 'rage'], deck: ['march', 'stamina', 'march', 'stamina', 'march'], discard: [], q: 0, r: 0 });
   for (const k of ['1,-1', '1,0']) Object.assign(s.hexes[k], { terrain: 'plains' });
+  // (Not beside the other hero: when the portal becomes another place, two heroes could not both stand there.)
+  Object.assign(s.players[1], { q: 0, r: -1 });
   setup(s, s.hexes['0,0']);
   return s;
 }

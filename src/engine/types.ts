@@ -5,11 +5,12 @@ import type { Element, EnemyAbility, EnemyGroup } from './enemies';
  * only. 3: every card and Skill whole. 6: nothing is discarded before the draw on a hero's last turn of the Round or
  * the game, and the Skills that only ever give Move or Influence are used by themselves as each turn begins. 7: seven
  * rulings of the board game's FAQ. 8: the Ultimate Edition rulebook, which stands above the FAQ and every older rule
- * (Sam, 2026-12-26): 22 rules brought into line with it, and monasteries sell Advanced Actions. (Both are listed in the
+ * (Sam, 2026-12-26): 22 rules brought into line with it, and monasteries sell Advanced Actions. 9: heroes walk
+ * through each other's spaces (Sam, 2026-12-28). (All three are listed in the
  * README under "Rules versions". A game keeps the set it began with: an online game is replayed from its record, line
  * by line.)
  */
-export const RULES = 8;
+export const RULES = 9;
 
 export type BasicColor = 'red' | 'blue' | 'green' | 'white';
 export type ManaColor = BasicColor | 'gold' | 'black';

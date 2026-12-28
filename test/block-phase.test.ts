@@ -151,7 +151,7 @@ describe('the block phase, enemy by enemy', () => {
     expect(document.querySelector('.combatscreen')!.textContent).not.toContain('damage to assign');
     const saved = JSON.parse(localStorage.getItem('mw-save')!);
     const log: string[] = saved.log;
-    expect(log.some((l) => /Sam: Peasants take the damage/.test(l))).toBe(true);
+    expect(log.some((l) => /Sam: \{unit peasants\|Peasants\} take the damage/.test(l))).toBe(true);
     expect(log.some((l) => /Hero takes the damage/.test(l))).toBe(false);
     const sam = saved.state.players[saved.state.combat.playerId];
     expect(sam.units[0].wounds).toBe(2);
@@ -239,7 +239,7 @@ describe('the block phase, enemy by enemy', () => {
     expect(phase()).not.toBe('Block');
     expect(phase()).not.toBe('Damage');
     const saved = JSON.parse(localStorage.getItem('mw-save')!);
-    expect(saved.log.some((l: string) => /Sam: Guardian Golems take the damage/.test(l))).toBe(true);
+    expect(saved.log.some((l: string) => /Sam: \{unit guardian-golems\|Guardian Golems\} take the damage/.test(l))).toBe(true);
     const sam = saved.state.players[saved.state.combat.playerId];
     expect(sam.units[0].wounds).toBe(0);
     expect(saved.state.combat.woundsTaken).toBe(0);

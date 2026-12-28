@@ -37,12 +37,16 @@ const card = (s: GameState, id: string, mode: string, ops?: (o: Op[]) => boolean
   a.type === 'playCard' && a.mode === mode && me(s).hand[a.handIndex] === id && (!ops || ops(a.ops));
 const skill = (p: Player, ...ids: string[]): void => { for (const id of ids) p.skills.push({ id, flipped: false, usedThisTurn: false } as Player['skills'][number]); };
 const unit = (id: string, more: object = {}): Player['units'][number] => ({ id, spent: false, wounds: 0, damaged: false, ...more }) as Player['units'][number];
+const AWAY = [0, -1] as const;
 /** The hero stands here, on plains, with this and nothing else on the space. */
 function here(s: GameState, set: Partial<Hex> = {}, at = '0,0'): Hex {
   const h = s.hexes[at];
   for (const k of ['site', 'color', 'enemy', 'rampaging', 'owner', 'garrison', 'shields', 'shieldOrder', 'burned'] as const) delete h[k];
   Object.assign(h, { terrain: 'plains' }, set);
-  if (at === '0,0') Object.assign(me(s), { q: 0, r: 0 });
+  if (at !== '0,0') return h;
+  Object.assign(me(s), { q: 0, r: 0 });
+  // (The portal gone, the others stand elsewhere: with one of them on its space the hero could only walk on, rules 9.)
+  for (const o of s.players) if (o.id !== me(s).id && o.q === 0 && o.r === 0) Object.assign(o, { q: AWAY[0], r: AWAY[1] });
   return h;
 }
 function fight(s: GameState, ...enemies: string[]): GameState {
@@ -77,8 +81,8 @@ const crystals = (p: Player): number => BASIC_COLORS.reduce((n, c) => n + p.crys
 
 describe('rules 8: the Ultimate Edition rulebook', () => {
   it('new games are played under them; older games keep their own', () => {
-    expect(RULES).toBe(8);
-    expect(turn([]).s.rules).toBe(8);
+    expect(RULES).toBeGreaterThanOrEqual(8);
+    expect(turn([]).s.rules).toBe(RULES);
     expect(turn([], { rules: 7 }).s.offers).not.toHaveProperty('monastery');
   });
 
