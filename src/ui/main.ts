@@ -3073,6 +3073,9 @@ function draw(): void {
   zones = [];
   /** The pay pop-up of the card half clicked, drawn above the hand. */
   let payPop = '';
+  // What there is to say of a half while it is pointed at (Sam, 2026-12-28): why it cannot be played now, or that it
+  // cannot be taken back. It stands on the card's picture, never on its words; the lit half needs no name.
+  const halfNote = (mode: 'basic' | 'strong', words: string, cls: string): string => (words ? `<span class="zinfo for-${mode} ${cls}">${words}</span>` : '');
   const paths = new Map<Action, string[]>();
   const pathOf = (a: Action): string[] => { if (!paths.has(a)) paths.set(a, decisionPath(a, s)); return paths.get(a)!; };
   /** The mana an action is paid with: its leading payments, and the words for them in its path. */
@@ -3145,7 +3148,7 @@ function draw(): void {
       const named = mode === 'strong' && CARDS[id].type === 'spell' ? SPELLS.find((x) => x.id === id)?.nightName ?? CARDS[id].name : CARDS[id].name;
       payPop = `<div class="paypop" data-paypop="${i}" role="menu"><span class="ask">Pay for ${esc(named)}${CARDS[id].type === 'spell' ? '' : `'s ${mode} effect`} with</span>${buttons}</div>`;
     }
-    return `<div class="zone ${mode}${asks && payMenu === i && payMode === mode ? ' paying' : ''}${acts.length ? '' : ' none'}${s.combat && acts.some((a) => helpsPhase(a, s)) ? ' helps' : ''}" data-zone="${n}"${asks ? ` data-asks="${i}"` : ''} ${tip(halfTip(id, mode, acts.length > 0))}><span class="zlabel">${mode === 'basic' ? 'Basic' : 'Strong'}${lock}</span>${why ? `<span class="zinfo bad">${why}</span>` : ''}</div>${menu}`;
+    return `<div class="zone ${mode}${asks && payMenu === i && payMode === mode ? ' paying' : ''}${acts.length ? '' : ' none'}${s.combat && acts.some((a) => helpsPhase(a, s)) ? ' helps' : ''}" data-zone="${n}"${asks ? ` data-asks="${i}"` : ''} ${tip(halfTip(id, mode, acts.length > 0))}></div>${halfNote(mode, why || lock, why ? 'bad' : 'fixed')}${menu}`;
   };
   // Turning a card sideways: one click when there is a single use for it, a short menu on the card otherwise.
   const sideTab = (i: number): string => {

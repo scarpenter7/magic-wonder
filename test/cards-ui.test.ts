@@ -34,12 +34,12 @@ describe('the cards in hand', () => {
 
   it('are played by the half that is clicked: the upper for the basic effect, the lower for the strong one', async () => {
     const pid = await open();
-    // Pointing at a half shows a clean label and nothing else (G61): no payment chips crowd the card.
+    // Pointing at a half lights it and nothing else (G61; Sam, 2026-12-28: it needs no name either).
     const strong = card('march').querySelector('.zone.strong')!;
-    expect(strong.querySelector('.zlabel')!.textContent).toBe('Strong');
-    expect(strong.querySelector('.zinfo')).toBeNull();
+    expect(strong.textContent).toBe('');
+    expect(card('march').querySelector('.zinfo')).toBeNull();
     expect(document.querySelector('.hand .paychip')).toBeNull();
-    expect(card('march').querySelector('.zone.basic .zlabel')!.textContent).toBe('Basic');
+    expect(card('march').querySelector('.zone.basic')!.textContent).toBe('');
     // Clicking the lower half asks how to pay, one button for each way, in plain words; nothing is played yet.
     click(strong);
     const pays = () => [...document.querySelectorAll('.paypop button')];
@@ -116,7 +116,7 @@ describe('the cards in hand', () => {
     expect(kept().source.filter((d) => d.takenBy !== null).map((d) => d.color)).toEqual(['white']);
     // With the turn's die used, a strong effect that cannot be paid for says so.
     expect(card('improvisation').querySelector('.zone.strong')!.classList.contains('none')).toBe(true);
-    expect(card('improvisation').querySelector('.zone.strong .zinfo')!.textContent).toBe('No red mana');
+    expect(card('improvisation').querySelector('.zinfo.for-strong')!.textContent).toBe('No red mana');
   });
 
   it('tells a gold die from the die of the colour, and never offers the same choice twice', async () => {

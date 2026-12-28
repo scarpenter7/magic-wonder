@@ -55,7 +55,7 @@ describe('G60, G61: the halves of a card in hand', () => {
     // No white mana anywhere: Promise's strong half says so, and nothing else.
     const strong = card('promise').querySelector('.zone.strong')!;
     expect(strong.classList.contains('none')).toBe(true);
-    expect(strong.querySelector('.zinfo')!.textContent).toBe('No white mana');
+    expect(card('promise').querySelector('.zinfo.for-strong')!.textContent).toBe('No white mana');
     click(strong);
     expect(document.querySelector('.paypop')).toBeNull();
   });
