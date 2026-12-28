@@ -222,7 +222,7 @@ button.sidetab { position: absolute; right: 4px; top: 4px; display: none; paddin
 
 /* The ladder of levels, in the tip on a hero's Fame and Level */
 .lvls { display: grid; gap: 1px; margin-top: 6px; font-size: 12px; } .lv { display: grid; grid-template-columns: 34px 62px 1fr; gap: 6px; padding: 1px 4px; border-radius: 4px; }
-.lv.head { font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; opacity: .7; } .lv.done { opacity: .5; } .lv.next { background: #ffe08a22; box-shadow: inset 0 0 0 1px var(--accent); }
+.lv.head { font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; opacity: .7; } .lv.done { opacity: .5; } .lv.on { background: #ffe08a22; box-shadow: inset 0 0 0 1px var(--accent); }
 
 /* Panels that fold away */
 .foldhead { cursor: pointer; display: flex; align-items: baseline; gap: 6px; user-select: none; } .foldhead .arrow::before { content: '▾'; display: inline-block; width: 10px; opacity: .75; } .fold.closed > .foldhead .arrow::before { content: '▸'; }
