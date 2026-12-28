@@ -1,3 +1,4 @@
+import { rectOf } from './stills';
 import type { Action, GameState, Terrain } from '../engine';
 import { BACK, centre, floater, later, onScreen, run, spawn, sparks } from './fx';
 
@@ -165,7 +166,7 @@ const hexDistance = (aq: number, ar: number, bq: number, br: number): number => 
 function footOf(el: Element): number {
   try {
     const ctm = (el as SVGGraphicsElement).getScreenCTM?.();
-    const r = el.getBoundingClientRect();
+    const r = rectOf(el);
     // The map's picture is slid about behind its panel, and browsers differ on whether an element's own matrix counts
     // that, so the origin is found from where the whole picture lies.
     const svg = document.getElementById('map') as unknown as SVGSVGElement;
@@ -187,7 +188,7 @@ export function stride(s: Stride): number {
   const flying = action.type === 'move' && !!action.fly;
   const underground = flying && !!a.flight?.avoid?.length;
   const bent = !flying && hexDistance(a.q, a.r, b.q, b.r) > 1;
-  const r = el.getBoundingClientRect();
+  const r = rectOf(el);
   const foot = footOf(el);
   let ms: number;
   if (underground) ms = dive(inner, dx, dy, s.from, r, there);
@@ -198,11 +199,11 @@ export function stride(s: Stride): number {
     leavePrints(s.at[0], s.at[1] + foot, s.at[0] + dx, s.at[1] + dy + foot, 0, ms, there === 'mountain' || here === 'mountain');
     // The ground answers at both ends: lightly as the hero pushes off, fully where they land.
     if (onScreen(s.from)) groundTouch(here, s.from.left + s.from.width / 2, s.from.bottom - 3, 60, dir, 0.6);
-    later(() => { const now = el.getBoundingClientRect(); if (onScreen(now)) groundTouch(there, now.left + now.width / 2, now.bottom - 3, 0, dir, Math.max(1.1, Math.min(1.6, k / 2.5))); }, ms * 0.8);
+    later(() => { const now = rectOf(el); if (onScreen(now)) groundTouch(there, now.left + now.width / 2, now.bottom - 3, 0, dir, Math.max(1.1, Math.min(1.6, k / 2.5))); }, ms * 0.8);
   }
   // The Move it cost floats off the space.
   const cost = a.movePoints - b.movePoints;
-  if (cost > 0) later(() => { const now = el.getBoundingClientRect(); if (onScreen(now)) floater(`−${cost} Move`, 'move', now.left + now.width / 2, now.top + now.height * 0.2); }, ms * 0.75);
+  if (cost > 0) later(() => { const now = rectOf(el); if (onScreen(now)) floater(`−${cost} Move`, 'move', now.left + now.width / 2, now.top + now.height * 0.2); }, ms * 0.75);
   return ms;
 }
 
@@ -270,7 +271,7 @@ function swoop(el: Element, inner: Element, dx: number, dy: number, from: DOMRec
     }
     groundTouch(undefined, fx, from.bottom - 3, 40, dir, 0.7);
   }
-  later(() => { const now = el.getBoundingClientRect(); if (onScreen(now)) groundTouch(terrain, now.left + now.width / 2, now.bottom - 3, 0, dir, 1); }, ms * 0.9);
+  later(() => { const now = rectOf(el); if (onScreen(now)) groundTouch(terrain, now.left + now.width / 2, now.bottom - 3, 0, dir, 1); }, ms * 0.9);
   return ms;
 }
 
@@ -329,7 +330,7 @@ export function layTile(inner: Element, delay: number): number {
     { transform: 'translateY(0) scale(1, 1) rotate(0deg)', opacity: 1, filter: 'brightness(1)' },
   ], 640, delay, 'ease-out');
   later(() => {
-    const r = inner.getBoundingClientRect();
+    const r = rectOf(inner);
     if (!onScreen(r)) return;
     const [x, y] = centre(r);
     spawn('', 'dustring', x, y, [
@@ -350,6 +351,6 @@ export function revealToken(inner: Element, delay: number): number {
     { transform: 'scaleX(1.15) translateY(-3px)', filter: 'brightness(1.6)', offset: 0.7 },
     { transform: 'scaleX(1) translateY(0)', filter: 'brightness(1)' },
   ], 560, delay, BACK);
-  later(() => { const r = inner.getBoundingClientRect(); if (onScreen(r)) sparks(...centre(r), '#fff3c4', 0, 6, r.width * 0.6); }, delay + 300);
+  later(() => { const r = rectOf(inner); if (onScreen(r)) sparks(...centre(r), '#fff3c4', 0, 6, r.width * 0.6); }, delay + 300);
   return delay + 560;
 }

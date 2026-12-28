@@ -25,9 +25,13 @@ import { noRoom, noRoomHelp, noRoomNote } from './noroom';
 import { barShares, enemyBar, settleBars, type EnemyBar } from './combatbars';
 import { fightEnded, fightLines, fightView } from './fightreport';
 import { APP_ICON } from './appicon';
+import { sidewaysCard, sidewaysPlay, sidewaysWords } from './sideways';
 import { readyKey, readySkills, type ReadySkill } from './readyskills';
 import { applyTextScale, setTextScale, textMenu, textScale } from './textsize';
 import { HERO_TINT } from './entries';
+import { landHolds, layLand, pictureLand, readyLand, setLand, slideLand } from './landpic';
+import { drawHexOver, hexOver, restHexOver } from './hexover';
+import { rectOf, stillMap } from './stills';
 import { reachable, type Reach } from './reach';
 import { FAMILIES, LOCK, decisionPath, distinct, setView, treeView, type Family, type Leaf } from './choices';
 import { connect } from '../net/platform';
@@ -1303,21 +1307,26 @@ function showView(el: HTMLElement, wrap: HTMLElement, b: number[], moving = fals
   const scale = Math.min(pw / b[2], ph / b[3]);
   // What the whole panel shows, when its shape is not quite the view's.
   const seen = [b[0] + (b[2] - pw / scale) / 2, b[1] + (b[3] - ph / scale) / 2, pw / scale, ph / scale];
+  // Corners are put on a whole pixel of the screen, wherever the panel itself begins: half a pixel off, all would be blurred.
+  const dpr = window.devicePixelRatio || 1;
+  const panel = wrap.getBoundingClientRect();
+  const snap = (v: number, across: boolean) => { const from = across ? panel.left + wrap.clientLeft : panel.top + wrap.clientTop; return +(Math.round((from + v) * dpr) / dpr - from).toFixed(4); };
   if (!moving) {
     drawMap(el, seen, scale, pw, ph, false);
     el.style.transform = 'none';
+    if (!landHolds(seen, scale)) layLand(wrap, drawWindow(seen, scale), scale);
+    slideLand(seen[0], seen[1], scale, snap);
+    // In a quiet moment land is laid on every side again, so that the next movement can set off at once.
+    readyLand(wrap, () => (shownBox === b && !wrap.classList.contains('moving') ? [drawWindow(seen, scale), scale] : null), () => slideLand(seen[0], seen[1], scale, snap));
     return;
   }
   let d = drawnMap;
   if (!d || d.el !== el || !d.roomy || !holds(d.win, seen)) { drawMap(el, drawWindow(seen, scale), scale, pw, ph, true); d = drawnMap!; }
+  if (!landHolds(seen)) layLand(wrap, drawWindow(seen, scale), scale);
   const k = scale / d.scale;
-  // The picture's corner is put on a whole pixel of the screen, wherever the panel itself begins: half a pixel off, all
-  // of it would be blurred.
-  const dpr = window.devicePixelRatio || 1;
-  const panel = wrap.getBoundingClientRect();
-  const snap = (v: number, from: number) => +(Math.round((from + v) * dpr) / dpr - from).toFixed(4);
-  const [tx, ty] = [snap((d.win[0] - seen[0]) * scale, panel.left + wrap.clientLeft), snap((d.win[1] - seen[1]) * scale, panel.top + wrap.clientTop)];
+  const [tx, ty] = [snap((d.win[0] - seen[0]) * scale, true), snap((d.win[1] - seen[1]) * scale, false)];
   el.style.transform = `translate(${tx}px, ${ty}px)${Math.abs(k - 1) < 1e-4 ? '' : ` scale(${k.toFixed(5)})`}`;
+  slideLand(seen[0], seen[1], scale, snap);
   wrap.classList.add('moving');
   restMap();
 }
@@ -1338,6 +1347,7 @@ function restMap(): void {
       const el = document.getElementById('map');
       wrap?.classList.remove('moving');
       if (wrap && el && shownBox) showView(el, wrap, shownBox);
+      restHexOver();
     }, 250);
   };
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => requestAnimationFrame(wait));
@@ -1449,6 +1459,11 @@ function zoom(factor: number, at?: { x: number; y: number }, moving = false): vo
 function wireMap(): void {
   const wrap = document.querySelector<HTMLElement>('.mapwrap');
   if (!wrap) return;
+  // The land's own picture has just come under the map: it is laid as the map lies.
+  wrap.addEventListener('landready', () => { const el = document.getElementById('map'); if (el && wrap.contains(el) && shownBox && drawnMap?.el === el) showView(el, wrap, shownBox); });
+  pictureLand(wrap);
+  if (artSet()) stillMap();
+  drawHexOver();
   applyView(true);
   // The panel changes size (the window, or a border dragged): the same land is drawn to fit it.
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => {
@@ -1706,47 +1721,58 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
   const fog = `tile-${next ?? 'countryside'}`;
   const foggy = extraOf(fog) ? ' fog' : '';
   // Beyond everything, a paper map (G14), then the dark ocean (G6) fading into it, then the shallow sea along the coast.
-  out += paperArt(box, night);
-  out += oceanArt(edge.ocean, new Set(hexes.map((h) => `${h.q},${h.r}`)), dusk);
-  if (extraOf('tile-sea')) out += `<g pointer-events="none" opacity="${extraOf('tile-ocean') ? '.72' : '.9'}">${edge.sea.map(([q, r]) => fogPatch('tile-sea', q, r, ...px(q, r), dusk)).join('')}</g>`;
-  out += beachArt(edge.beach, dusk);
-  if (foggy) out += `<g pointer-events="none">${edge.open.flatMap(([i, j]) => slotHexes(i, j)).map(([q, r]) => fogPatch(fog, q, r, ...px(q, r), dusk)).join('')}</g>`;
+  // The land itself is gathered apart from what stands on it, since it is also painted as one picture (landpic.ts).
+  let ground = '';
+  let over = '';
+  ground += oceanArt(edge.ocean, new Set(hexes.map((h) => `${h.q},${h.r}`)), dusk);
+  if (extraOf('tile-sea')) ground += `<g pointer-events="none" opacity="${extraOf('tile-ocean') ? '.72' : '.9'}">${edge.sea.map(([q, r]) => fogPatch('tile-sea', q, r, ...px(q, r), dusk)).join('')}</g>`;
+  ground += beachArt(edge.beach, dusk);
+  if (foggy) ground += `<g pointer-events="none">${edge.open.flatMap(([i, j]) => slotHexes(i, j)).map(([q, r]) => fogPatch(fog, q, r, ...px(q, r), dusk)).join('')}</g>`;
   for (const [i, j] of edge.open) {
     if (canExplore.has(`${i},${j}`)) continue;
-    for (const [q, r] of slotHexes(i, j)) { const [x, y] = px(q, r); out += `<polygon class="maybe${foggy}" ${maybe} points="${corners(x, y)}"/>`; }
+    for (const [q, r] of slotHexes(i, j)) { const [x, y] = px(q, r); over += `<polygon class="maybe${foggy}" ${maybe} points="${corners(x, y)}"/>`; }
   }
   for (const n of shut) {
     const help = noRoomHelp(n);
     const why = tip(`<b class="ttitle">${esc(help.title)}</b>${help.lines.map((l) => line(kw(l))).join('')}`);
     const cells = slotHexes(n.slot[0], n.slot[1]);
-    for (const [q, r] of cells) { const [x, y] = px(q, r); out += `<polygon class="noroom" data-noroom="${n.slot[0]},${n.slot[1]}" ${why} points="${corners(x, y)}"/>`; }
+    for (const [q, r] of cells) { const [x, y] = px(q, r); over += `<polygon class="noroom" data-noroom="${n.slot[0]},${n.slot[1]}" ${why} points="${corners(x, y)}"/>`; }
     const [cx, cy] = px(cells[0][0], cells[0][1]);
     const note = noRoomNote(n);
-    out += `<text class="noroomnote" data-noroom-note="${n.slot[0]},${n.slot[1]}" x="${cx.toFixed(1)}" y="${(cy - (note.length - 1) * 8.5 + 4.5).toFixed(1)}">${note.map((l, k) => `<tspan x="${cx.toFixed(1)}"${k ? ' dy="17"' : ''}>${esc(l)}</tspan>`).join('')}</text>`;
+    over += `<text class="noroomnote" data-noroom-note="${n.slot[0]},${n.slot[1]}" x="${cx.toFixed(1)}" y="${(cy - (note.length - 1) * 8.5 + 4.5).toFixed(1)}">${note.map((l, k) => `<tspan x="${cx.toFixed(1)}"${k ? ' dy="17"' : ''}>${esc(l)}</tspan>`).join('')}</text>`;
   }
-  if (edge.outlines) out += `<path class="tileline" d="${edge.outlines}"/>`;
+  if (edge.outlines) ground += `<path class="tileline" d="${edge.outlines}"/>`;
   const coastTip = tip(`<b class="ttitle">The coast</b>${line(s.tileStack.length ? 'The land is a wedge that widens from the portal. No map tile can ever be laid beyond this line.' : 'The tile deck is empty: there is no more land to discover, and the sea lies all round what has been explored.')}`);
   // Where the set paints a beach, the beach is the coast: no line is drawn, and pointing at the shore explains it (G30).
-  if (edge.coast && extraOf('tile-beach')) out += `<path class="coasthit" d="${edge.coast}" fill="none" stroke="transparent" stroke-width="12" pointer-events="stroke" ${coastTip}/>`;
-  else if (edge.coast) out += `<path class="coast under" d="${edge.coast}"/><path class="coast" d="${edge.coast}" ${coastTip}/>`;
+  if (edge.coast && extraOf('tile-beach')) over += `<path class="coasthit" d="${edge.coast}" fill="none" stroke="transparent" stroke-width="12" pointer-events="stroke" ${coastTip}/>`;
+  else if (edge.coast) over += `<path class="coast under" d="${edge.coast}"/><path class="coast" d="${edge.coast}" ${coastTip}/>`;
   if (interactive) {
     const unknown = tip(`<b class="ttitle">Unexplored land</b>${line(kw('Click to explore: pay 2 Move and the next map tile is laid here.'))}${line(`${LOCK} ${kw('Turning over a tile cannot be undone.')}`)}`);
     explores.forEach((e, k) => {
-      for (const [q, r] of slotHexes(e.i, e.j)) { const [x, y] = px(q, r); out += `<polygon class="ghost${foggy}" data-explore="${k}" ${unknown} points="${corners(x, y)}"/>`; }
+      for (const [q, r] of slotHexes(e.i, e.j)) { const [x, y] = px(q, r); over += `<polygon class="ghost${foggy}" data-explore="${k}" ${unknown} points="${corners(x, y)}"/>`; }
     });
   }
+  // The painted ground reaches softly past its spaces, onto the fog; the drawn ground keeps to them, over the outlines.
+  const painted = !!theme().set;
+  if (!painted) { ground += over; over = ''; }
   // Terrain first, then outlines, then everything standing on the land, so nothing is hidden by a neighbouring space.
   // Seamless ground is laid lowest terrain first, each patch reaching softly past its space and carrying its own share of the night.
   for (const h of [...hexes].sort((a, b) => groundRank(a.terrain, a.q, a.r) - groundRank(b.terrain, b.q, b.r))) {
     const [x, y] = px(h.q, h.r);
     if (seamless(h.terrain)) {
-      out += `<g class="in" data-key="hex-${h.q},${h.r}">${softGround(h.terrain, h.q, h.r, x, y, dusk)}</g>`;
+      ground += `<g class="in" data-key="hex-${h.q},${h.r}">${softGround(h.terrain, h.q, h.r, x, y, dusk)}</g>`;
       continue;
     }
-    out += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><g class="in" data-key="hex-${h.q},${h.r}">${h.site && siteFillsSpace(h.site) ? '' : hexArt(h.terrain, h.q, h.r)}${night ? `<polygon points="${corners(0, 0)}" fill="#0a1440" opacity=".34"/>` : ''}</g></g>`;
+    ground += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><g class="in" data-key="hex-${h.q},${h.r}">${h.site && siteFillsSpace(h.site) ? '' : hexArt(h.terrain, h.q, h.r)}${night ? `<polygon points="${corners(0, 0)}" fill="#0a1440" opacity=".34"/>` : ''}</g></g>`;
   }
-  out += beachArt(edge.shore, dusk, 'lake');
-  out += coastLakes(hexes, edge.sea, dusk);
+  ground += beachArt(edge.shore, dusk, 'lake');
+  ground += coastLakes(hexes, edge.sea, dusk);
+  if (painted) {
+    const all = [...hexes.map((h) => px(h.q, h.r)), ...edge.ocean.map(([q, r]) => px(q, r)), ...edge.sea.map(([q, r]) => px(q, r)), ...edge.open.flatMap(([i, j]) => slotHexes(i, j)).map(([q, r]) => px(q, r))];
+    const [ax, ay] = [Math.floor(Math.min(...all.map((c) => c[0]))) - 70, Math.floor(Math.min(...all.map((c) => c[1]))) - 70];
+    setLand({ art: ground, night, box: [ax, ay, Math.ceil(Math.max(...all.map((c) => c[0]))) + 70 - ax, Math.ceil(Math.max(...all.map((c) => c[1]))) + 70 - ay] });
+    out += `<g class="land">${paperArt(box, night)}${ground}</g>${over}`;
+  } else { setLand(null); out += ground; }
   const about = new Map<string, string>();
   // The spaces' outlines: plain ones first, then the glowing ones (reach, fights, the selected space last), so no
   // neighbour's border line is drawn across a glow (G111).
@@ -1762,7 +1788,7 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
     if (rank) lit.push([rank, poly]);
     else out += poly;
   }
-  out += lit.sort((a, b) => a[0] - b[0]).map(([, poly]) => poly).join('');
+  out += lit.sort((a, b) => a[0] - b[0]).map(([, poly]) => poly).join('') + hexOver();
   // From the back of the map to the front, so that trees and towers overlap the spaces behind them.
   for (const h of [...hexes].sort((a, b) => px(a.q, a.r)[1] - px(b.q, b.r)[1])) {
     const [x, y] = px(h.q, h.r);
@@ -2714,6 +2740,15 @@ function sayFor(a: Action, s: GameState): string {
   try { return logText(a, s); } catch { return a.type; }
 }
 
+/** The log's line for an action about to be taken; a sideways card worth more than 1 says what raised it, as a replay does. */
+function lineFor(a: Action, s: GameState): string {
+  const said = sayFor(a, s);
+  const pid = currentPlayerId(s)!;
+  const { start, steps } = recording?.pid === pid ? recording : { start: s, steps: [] };
+  const cardId = 'handIndex' in a ? s.players[pid].hand[a.handIndex] : undefined;
+  try { return sidewaysWords(said, sidewaysPlay({ pid, start, steps: [...steps, { action: a, state: s, cardId }] }, steps.length)); } catch { return said; }
+}
+
 /** A move of the turn in a few words, the card first when a card was played. */
 function moveName(e: TurnEntry): string {
   const a = e.action;
@@ -3263,10 +3298,18 @@ function draw(): void {
   let tray: string;
   if (replay) {
     const { rec, k } = replay;
-    const played = rec.steps.slice(0, k).filter((x) => x.cardId).map((x, i, all) => cardFace(x.cardId!, { cls: `card dead${i === all.length - 1 && rec.steps[k - 1]?.cardId ? ' latest' : ''}`, attrs: tip(cardFace(x.cardId!, { cls: 'big', terms: true }) + `<div class="tipnote">${esc(x.text)}</div>`) })).join('');
+// A card played sideways lies on its side, with what it gave and what made it worth more (Sam, 2026-12-28).
+    const played = rec.steps.slice(0, k).map((x, i) => {
+      const latest = i === k - 1;
+      const side = sidewaysPlay(rec, i);
+      if (side) return sidewaysCard(side, { latest, text: x.text });
+      return x.cardId ? cardFace(x.cardId, { cls: `card dead${latest ? ' latest' : ''}`, attrs: tip(cardFace(x.cardId, { cls: 'big', terms: true }) + `<div class="tipnote">${esc(x.text)}</div>`) }) : '';
+    }).join('');
+    // The hero's Move and Influence as they stood after this step, as the acting player sees them (Sam, 2026-12-28).
+    const pool = `<span class="replaypool">${chip('move', `Move ${p.movePoints}`, 'move', 'big', res('move', p.movePoints))}${influenceChip(s, p, res('influence', p.influencePoints))}</span>`;
     const done = k >= rec.steps.length;
     tray = `<div class="res replaybar"><b>Replay</b><span class="chip big">${heroPortrait(p.hero, heroColor(p.hero, p.id), 22)} ${esc(p.name)} · Round ${rec.round}</span><span class="chip big">Step ${Math.min(k, rec.steps.length)} of ${rec.steps.length}</span>
-      <button data-rp="pause"${done ? ' disabled' : ''}>${replay.paused ? '▶ Resume' : '❚❚ Pause'}</button><button data-rp="prev"${k <= 1 ? ' disabled' : ''} title="Back one step (←)">◂ Previous step</button><button data-rp="next"${done ? ' disabled' : ''} title="On one step (→)">Next step ▸</button><button data-rp="speed">Speed ${replay.speed}×</button><button data-rp="again">↺ From the start</button><button data-rp="stop" class="primary">Back to the game</button></div>
+      <button data-rp="pause"${done ? ' disabled' : ''}>${replay.paused ? '▶ Resume' : '❚❚ Pause'}</button><button data-rp="prev"${k <= 1 ? ' disabled' : ''} title="Back one step (←)">◂ Previous step</button><button data-rp="next"${done ? ' disabled' : ''} title="On one step (→)">Next step ▸</button><button data-rp="speed">Speed ${replay.speed}×</button><button data-rp="again">↺ From the start</button><button data-rp="stop" class="primary">Back to the game</button>${pool}</div>
       <div class="hand played">${played || '<span class="dim">Cards played this turn will gather here.</span>'}</div>`;
   } else {
     // The bar always shows Move, Influence, Mana and Crystals (G130): the acting hero's on their turn, and otherwise
@@ -3326,7 +3369,7 @@ function draw(): void {
     tray = `<div class="res">${counters}${source}${shown ? pileBar(shown) : ''}</div>${tabs}${body}`;
   }
   const said = caption && (replay || !human) ? `<div class="caption">${heroPortrait(s.players[caption.pid].hero, heroColor(s.players[caption.pid].hero, caption.pid), 24)}<b>${esc(s.players[caption.pid].name)}</b> ${esc(caption.text)}</div>` : '';
-  const steps = replay ? replay.rec.steps.slice(0, replay.k).flatMap((x, i, all) => { const over = fightEnded(i ? all[i - 1].state : replay!.rec.start, x.state); return [sayFor(x.action, i ? all[i - 1].state : replay!.rec.start), ...(over ? fightLines(over) : [])]; }).reverse() : log.slice(-40).reverse();
+  const steps = replay ? replay.rec.steps.slice(0, replay.k).flatMap((x, i, all) => { const over = fightEnded(i ? all[i - 1].state : replay!.rec.start, x.state); return [sidewaysWords(sayFor(x.action, i ? all[i - 1].state : replay!.rec.start), sidewaysPlay(replay!.rec, i)), ...(over ? fightLines(over) : [])]; }).reverse() : log.slice(-40).reverse();
 
   // The turn panel. During a fight it stands in the combat screen, over the map (G101).
   // The Skills that can help now: in the turn panel, or above the first enemy on the combat screen.
@@ -3832,7 +3875,7 @@ function perform(a: Action, heard = false): number {
   const cardId = 'handIndex' in a ? before.players[pid].hand[a.handIndex] : undefined;
   const fromHand = handOf === pid;
   const snap = capture();
-  log.push(`${before.players[pid].name}: ${sayFor(a, before)}`);
+  log.push(`${before.players[pid].name}: ${lineFor(a, before)}`);
   game.act(a);
   picks = null;
   ticks = null;
@@ -4091,7 +4134,7 @@ function wireCoach(): void {
   if (panel && places.length) {
     const hides = (): boolean => {
       const c = panel.getBoundingClientRect();
-      return places.some((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.left < c.right && r.right > c.left && r.top < c.bottom && r.bottom > c.top; });
+      return places.some((el) => { const r = rectOf(el); return r.width > 0 && r.left < c.right && r.right > c.left && r.top < c.bottom && r.bottom > c.top; });
     };
     const corners = ['', 'bl', 'tr', 'br'];
     const free = corners.find((corner) => { panel.classList.remove('bl', 'tr', 'br'); if (corner) panel.classList.add(corner); return !hides(); });
@@ -4154,6 +4197,11 @@ function startReplay(pid: number): void {
   replayTimer = setTimeout(replayStep, Math.max(700, ms));
 }
 
+/** A step in words; for a sideways card that something made worth more, with the sum: what it gave and from where. */
+function stepText(rec: TurnRecord, i: number): string {
+  return sidewaysWords(rec.steps[i].text, sidewaysPlay(rec, i));
+}
+
 /** Show the next step of the turn being replayed, then wait for its motion before the one after. */
 function replayStep(): void {
   if (replayTimer) clearTimeout(replayTimer);
@@ -4166,7 +4214,7 @@ function replayStep(): void {
   if (view.at) view.auto = true;
   const snap = capture();
   replay.k++;
-  caption = { pid: rec.pid, text: step.text };
+  caption = { pid: rec.pid, text: stepText(rec, replay.k - 1) };
   render(null);
   const ms = play(snap, { prev, next: step.state, action: step.action, actor: rec.pid, cardId: step.cardId, fromHand: false, colors: heroColors(game!.state.players), replay: true });
   // A fight that ended here shows its summary, and the replay waits until it has been read.
@@ -4191,7 +4239,7 @@ function replayControl(what: string): void {
     if (replay.k <= 1) return render(null);
     replay.k--;
     replay.read = undefined;
-    caption = { pid: replay.rec.pid, text: replay.rec.steps[replay.k - 1].text };
+    caption = { pid: replay.rec.pid, text: stepText(replay.rec, replay.k - 1) };
     return render(null);
   }
   if (what === 'again') { replay.read = undefined; replay.k = 0; replay.paused = false; caption = null; }
@@ -4555,7 +4603,7 @@ const hooks: Hooks = {
     const before = game!.state;
     const pid = currentPlayerId(before)!;
     const text = describeFor(entry, before);
-    log.push(`${before.players[pid].name}: ${sayFor(entry, before)}`);
+    log.push(`${before.players[pid].name}: ${lineFor(entry, before)}`);
     game!.act(entry);
     const searched = searchWords(entry, before, game!.state);
     if (searched) log.push(`${before.players[pid].name}: Mana Search rolled ${searched}`);
