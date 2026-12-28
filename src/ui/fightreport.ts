@@ -39,11 +39,17 @@ export function harm(h: Hurt | null): string[] {
   ].filter(Boolean);
 }
 
-/** What taking the place gave at once and what is still to be picked. Crystals that were rolled are told as such. */
-function placeGains(r: NonNullable<FightReport['site']>): string[] {
+type Place = NonNullable<FightReport['site']>;
+/** What the place gives to pick (cards, a Unit), and what is simply paid (crystals): both at the end of the turn. */
+const picks = (r: Place): Place['rewards'] => r.rewards.filter((x) => x !== 'crystalRoll' && x !== 'crystals4');
+const paid = (r: Place): Place['rewards'] => r.rewards.filter((x) => x === 'crystalRoll' || x === 'crystals4');
+
+/** What taking the place gave at once and what still comes. Crystals that were rolled are told as such. */
+function placeGains(r: Place): string[] {
   const crystals = BASIC_COLORS.map((c) => [c, r.crystals.filter((x) => x === c).length] as const).filter(([, n]) => n > 0).map(([c, n]) => (n > 1 ? `${n} ${c} crystals` : `a ${c} crystal`));
   return [
-    r.rewards.length ? `${rewardWords(r.rewards)} to pick at the end of the turn` : '',
+    picks(r).length ? `${rewardWords(picks(r))} to pick at the end of the turn` : '',
+    paid(r).length ? `${rewardWords(paid(r))}, at the end of the turn` : '',
     crystals.length ? joined(crystals) : '',
     r.choose ? `${r.choose > 1 ? `${r.choose} crystals` : 'a crystal'} of a colour to choose (gold rolled)` : '',
     r.fame ? `${r.fame} Fame (black rolled)` : '',
@@ -84,10 +90,11 @@ function foeRow(e: FoughtEnemy, i: number, picture: (id: string) => string): str
 }
 
 /** The place's own row: whether it was taken, and what that gave. */
-function placeRow(r: NonNullable<FightReport['site']>, fellBack: boolean, mark: string): string {
+function placeRow(r: Place, fellBack: boolean, mark: string): string {
   const crystals = r.crystals.map((c) => crystalSvg(c, 17)).join('');
   const got = !r.won ? [] : [
-    r.rewards.length ? gainChip(iconSvg('level', 17), `${cap(rewardWords(r.rewards))} to pick at the end of the turn`) : '',
+    picks(r).length ? gainChip(iconSvg('level', 17), `${cap(rewardWords(picks(r)))} to pick at the end of the turn`) : '',
+    paid(r).length ? gainChip(crystalSvg('gold', 17), `${cap(rewardWords(paid(r)))}, at the end of the turn`) : '',
     r.crystals.length ? gainChip(crystals, cap(placeGains({ ...r, rewards: [], choose: 0, fame: 0 })[0])) : '',
     r.choose ? gainChip(crystalSvg('gold', 17), `Gold rolled: ${r.choose > 1 ? `${r.choose} crystals` : 'a crystal'} of a colour to choose next`) : '',
     r.fame ? gainChip(iconSvg('fame', 17), `Black rolled: +${r.fame} Fame`) : '',

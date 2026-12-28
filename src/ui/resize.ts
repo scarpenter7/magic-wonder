@@ -72,13 +72,17 @@ export function applySizes(): void {
   fitVictory();
 }
 
+/** A fight of the tutorial has the coach beside the enemies: it asks for more height, and the cards may shrink for it. */
+const LESSON_MIN_H = 370;
+const LESSON_CARDS = 0.7;
+const lessonFight = (): boolean => !!document.querySelector('.combatscreen.lesson');
 /**
  * How far the hand is too tall: past half the screen, or leaving the map less than its least height. The map's room is
  * measured up to where the hand begins, since the map keeps a least height of its own and would run under the hand.
  */
 const overBy = (tray: HTMLElement, map: HTMLElement): number => {
   const t = tray.getBoundingClientRect(), m = map.getBoundingClientRect();
-  return Math.max(t.height - window.innerHeight * HAND_MAX_SHARE, MAP_MIN_H - (t.top - 8 - m.top));
+  return Math.max(t.height - window.innerHeight * HAND_MAX_SHARE, (lessonFight() ? LESSON_MIN_H : MAP_MIN_H) - (t.top - 8 - m.top));
 };
 /** The largest the cards may be: the hand within half the screen, and the map no shorter than its least. */
 /** G109: the hand panel's Skills or Units shrink evenly together when they do not all fit across it, never scrolling. */
@@ -145,13 +149,14 @@ function fitHand(): void {
   // With a large text size the cards grow with their text (G23); where the screen is too short for that, they give
   // back some of it, never below their usual size, so the map keeps its least height. This is not remembered.
   let fit = 1;
+  const least = lessonFight() ? LESSON_CARDS : 1;
   document.body.style.setProperty('--hand-fit', '1');
-  for (let k = 0; k < 8 && sizes.hand <= 1 && textScale() * fit > 1; k++) {
+  for (let k = 0; k < 8 && sizes.hand <= 1 && textScale() * fit > least; k++) {
     const over = overBy(tray, map);
     if (over <= 1) break;
     const zoom = textScale() * fit;
     const per = hand.getBoundingClientRect().height / zoom;
-    fit = Math.max(1, zoom - over / Math.max(per, 1) - 0.005) / textScale();
+    fit = Math.max(least, zoom - over / Math.max(per, 1) - 0.005) / textScale();
     document.body.style.setProperty('--hand-fit', fit.toFixed(3));
   }
 }

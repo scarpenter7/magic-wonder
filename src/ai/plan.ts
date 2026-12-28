@@ -650,7 +650,7 @@ export class Planner {
     if (healing !== null) for (let n = 1; n <= Math.min(3, hurt); n++) wants.push({ need: healing * n, match: (a) => a.type === 'buyHealing', what: `heal ${n}` });
     for (const item of ['spell', 'advancedAction', 'artifact'] as const) {
       const need = item === 'spell' ? 7 : item === 'advancedAction' ? 6 : 12;
-      wants.push({ need, match: (a) => a.type === 'buy' && a.item === item && !a.learn, what: `buy ${item}` });
+      wants.push({ need, match: (a) => a.type === 'buy' && a.item === item && !a.learn && a.index !== -1, what: `buy ${item}` });
     }
 
     for (const want of wants) {

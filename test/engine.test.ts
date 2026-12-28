@@ -630,12 +630,15 @@ describe('sites', () => {
     s = skipTo(applyAction(s, { type: 'enterSite' }).state, 'attack');
     s.combat!.points.melee.physical = 5;
     s = endPhase(applyAction(s, { type: 'attack', targets: [0] }).state);
-    const p = s.players[id];
-    const crystals = Object.values(p.crystals).reduce((a, b) => a + b, 0);
-    expect(crystals + p.pendingCrystals + (p.fame - 4)).toBe(2);
     expect(s.hexes['1,0'].owner).toBe(id);
     expect(legalActions(s).some((a) => a.type === 'enterSite')).toBe(false);
-    if (p.pendingCrystals) expect(legalActions(s).every((a) => a.type === 'chooseCrystal')).toBe(true);
+    // Rolled at the end of the turn (rules 8), a gold one bringing its choice of colour.
+    expect([s.players[id].rewards, s.players[id].fame]).toEqual([['crystalRoll', 'crystalRoll'], 4]);
+    s.players[id].cardsUsed = 1;
+    s = applyAction(s, { type: 'endTurn' }).state;
+    const p = s.players[id];
+    const crystals = Object.values(p.crystals).reduce((a, b) => a + b, 0);
+    expect(crystals + p.pending.filter((c) => c.kind === 'crystal').length + (p.fame - 4)).toBe(2);
   });
 
   it('a dungeon is fought under night rules and banks a reward once', () => {
@@ -921,7 +924,7 @@ describe('more sites', () => {
     expect([s.players[other].movePoints, s.players[other].goldTokens]).toEqual([4, 0]);
   });
 
-  it('spawning grounds hold two monsters, refilled after a partial win', () => {
+  it('spawning grounds hold two monsters, and only the survivor after a partial win', () => {
     let { s, id } = atSite({ site: 'spawningGrounds' }, true);
     s = skipTo(applyAction(s, { type: 'enterSite' }).state, 'attack');
     expect(s.combat!.enemies.length).toBe(2);
@@ -929,7 +932,7 @@ describe('more sites', () => {
     s.combat!.points.melee = { physical: 30, fire: 30, ice: 30, coldFire: 0 };
     s = endPhase(applyAction(s, { type: 'attack', targets: [0] }).state);
     expect(s.hexes['1,0'].owner).toBeUndefined();
-    expect(s.hexes['1,0'].garrison!.map((g) => g.revealed)).toEqual([true, false]);
+    expect(s.hexes['1,0'].garrison!.map((g) => g.revealed)).toEqual([true]);
     expect(s.hexes['1,0'].garrison![0].enemyId).toBe(survivor);
 
     const again = atSite({ site: 'spawningGrounds' }, true);
@@ -937,7 +940,7 @@ describe('more sites', () => {
     t.combat!.points.melee = { physical: 60, fire: 60, ice: 60, coldFire: 0 };
     t = endPhase(applyAction(t, { type: 'attack', targets: [0, 1] }).state);
     const p = t.players[again.id];
-    expect(p.rewards).toEqual(['artifact']);
+    expect(p.rewards).toEqual(['artifact', 'crystalRoll', 'crystalRoll', 'crystalRoll']);
     expect(t.hexes['1,0'].owner).toBe(again.id);
     expect(legalActions(t).some((a) => a.type === 'enterSite')).toBe(false);
   });
@@ -977,9 +980,10 @@ describe('more sites', () => {
     s = skipTo(s, 'attack');
     s.combat!.points.melee = { physical: 60, fire: 60, ice: 60, coldFire: 0 };
     s = endPhase(applyAction(s, { type: 'attack', targets: [0, 1] }).state);
-    const p = s.players[id];
-    expect(p.rewards).toEqual(['spell']);
-    expect(Object.values(p.crystals)).toEqual([1, 1, 1, 1]);
+    expect(s.players[id].rewards).toEqual(['spell', 'crystals4']);
+    s.players[id].cardsUsed = 1;
+    s = applyAction(s, { type: 'endTurn' }).state;
+    expect(Object.values(s.players[id].crystals)).toEqual([1, 1, 1, 1]);
     expect(s.hexes['1,0'].owner).toBe(id);
   });
 

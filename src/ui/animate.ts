@@ -1,3 +1,4 @@
+import { drawLand } from './landpic';
 import { currentPlayerId, type Action, type GameState, type Player } from '../engine';
 import { enemyToken, iconSvg, manaColor } from './art';
 import { cardMotion, effectOf, manaMotion, playToTable, type HandShot } from './cardmotion';
@@ -6,6 +7,7 @@ import { fameFlight, flames, plantShield, quake, shatter, unitAbility } from './
 import { heroPortrait } from './figures';
 import { BACK, bump, busy, centre, floater, later, layer, onScreen, pop, run, setTempo, skipAll, spawn, sparks } from './fx';
 import { drawTrail, layTile, mapScale, revealToken, stride } from './journey';
+import { standing } from './standing';
 
 /**
  * Motion. The screen is rebuilt from the game state after every action; this module makes the change
@@ -319,14 +321,14 @@ function emblemFor(step: Step): string {
     }
     case 'attack': case 'challenge': case 'enterSite': case 'burnMonastery': return 'attack';
     case 'block': return 'block';
-    case 'assignDamage': return 'wound';
+    case 'assignDamage': case 'nextAttack': return 'wound';
     case 'buyHealing': case 'healUnit': case 'healWound': return 'heal';
     case 'recruit': case 'useUnit': return 'unit';
     case 'buy': return 'influence';
     case 'plunder': case 'rest': case 'slowRecovery': case 'prepare': case 'rethink': return 'draw';
     case 'chooseCrystal': case 'harvest': case 'stealDie': case 'manaSearch': case 'meditate': case 'sparingPower': return 'mana';
     case 'useSkill': case 'chooseTactic': case 'rightMoment': case 'longNight': return 'special';
-    case 'claim': return 'fame';
+    case 'claim': case 'rewardFirst': return 'fame';
     case 'explore': return 'map';
     default: return '';
   }
@@ -547,7 +549,7 @@ export function play(before: Snapshot, step: Step): number {
     if (kind === 'table') return;
     if (!old) {
       if (fresh) return;
-      if (kind === 'hex') lasts(layTile(inner, (order++ % 7) * 90) + 200);
+      if (kind === 'hex') { if (!order) drawLand(); lasts(layTile(inner, (order++ % 7) * 90) + 200); }
       else if (kind === 'tok' || kind === 'ruin') { run(inner, [{ transform: 'translateY(-14px) scale(.2)', opacity: 0 }, { transform: 'translateY(2px) scale(1.15)', opacity: 1, offset: 0.7 }, { transform: 'translateY(0) scale(1)', opacity: 1 }], 460, 500 + (order++ % 7) * 70, BACK); lasts(1000); }
       else if (kind === 'own') { lasts(plantShield(el, inner, 200)); const r = el.getBoundingClientRect(); if (onScreen(r)) floater('Conquered!', 'gold', ...centre(r), 700); }
       else if (kind === 'card') { if (!cards.hand) { run(el, [{ transform: 'translateY(60px) rotate(6deg)', opacity: 0 }, { transform: 'translateY(0) rotate(0)', opacity: 1 }], 380, (order++ % 8) * 80); lasts(500); } }
@@ -617,17 +619,20 @@ export function play(before: Snapshot, step: Step): number {
   drawTrail();
 
   // Departures: enemy tokens that left the map, other than those a blow has already broken, shatter where they stood,
-  // one after another.
+  // one after another. The game says who has left: a token can also be off the screen because the map is (the screen
+  // is passed to the next player, or the game is over), and then it still stands. One gone with a step taken back
+  // was never beaten.
   let falls = 0;
+  const still = standing(next);
   for (const [key, old] of before.keys) {
-    if (seen.has(key) || !key.startsWith('tok-') || !old.enemy || !onScreen(old.rect) || blow?.fell?.has(key)) continue;
+    if (step.undo || seen.has(key) || still.has(key) || !key.startsWith('tok-') || !old.enemy || !onScreen(old.rect) || blow?.fell?.has(key)) continue;
     lasts(shatter(old.enemy, ...centre(old.rect), old.rect.width, landed + falls++ * 300, old.state !== 'down'));
   }
 
   // A monastery burnt goes up in flames.
   for (const [k, h] of Object.entries(next.hexes)) {
     if (!h.burned || prev.hexes[k]?.burned) continue;
-    const r = document.querySelector(`#map [data-key="hex-${k}"]`)?.getBoundingClientRect();
+    const r = document.querySelector(`#map polygon.hex[data-hex="${k}"]`)?.getBoundingClientRect();
     if (r) lasts(flames(r, landed + 200));
   }
 
@@ -687,7 +692,7 @@ export function play(before: Snapshot, step: Step): number {
     lasts(banner(`${iconSvg(next.time, 30)} Round ${next.round} · ${next.time === 'day' ? 'Day' : 'Night'}`, `round ${next.time}`, 1200));
     if (next.time !== prev.time) lasts(sweep(next.time));
     else { const map = document.querySelector('.mapwrap'); if (map) run(map, [{ filter: 'brightness(.35)' }, { filter: 'brightness(1)' }], 900); }
-  } else if (!step.replay && next.phase === 'turns' && !next.endOfTurn) {
+  } else if (!step.replay && next.phase === 'turns' && !next.endOfTurn && !next.bannerQueue?.length) {
     const a = prev.phase === 'turns' ? currentPlayerId(prev) : null;
     const b = currentPlayerId(next);
     if (b !== null && (a !== b || action.type === 'endTurn' || action.type === 'finishTurn')) {

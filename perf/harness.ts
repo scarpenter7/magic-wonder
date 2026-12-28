@@ -7,6 +7,7 @@ const out = document.createElement('pre');
 out.id = 'out'; out.setAttribute('role', 'status');
 out.style.cssText = 'position:fixed;left:8px;top:60px;z-index:9999;background:#fff;color:#000;font:13px/1.4 monospace;padding:10px;margin:0;white-space:pre;max-height:90vh;overflow:auto';
 const say = (t: string) => { out.textContent += t + '\n'; };
+const seenAt = performance.now(); const po = setInterval(() => { if (document.querySelector('.mapwrap.pictured')) { clearInterval(po); say(`land pictured after ${((performance.now() - seenAt) / 1000).toFixed(1)}s, long frames till then: ${long.map(([a, w]) => `${(a / 1000).toFixed(1)}s:${w.toFixed(0)}`).slice(-12).join(' ')}`); } }, 50);
 const big: any[] = [];
 const long: [number, number][] = [];
 try { new PerformanceObserver((l) => l.getEntries().forEach((e) => { long.push([e.startTime, e.duration]); if (e.duration > 150) big.push(e); })).observe({ type: 'long-animation-frame', buffered: false } as any); } catch { /* not here */ }
@@ -32,11 +33,27 @@ async function drag(ms: number): Promise<string> {
   w.dispatchEvent(ev('pointerup', x, y));
   return res;
 }
+/** Many short drags, as a player looks around: the frame each sets off with, those on the way, and those as it comes to rest. */
+async function shorts(): Promise<string> {
+  const w = wrap(), r = w.getBoundingClientRect(), off: number[] = [], way: number[] = [], rest: number[] = [];
+  for (let n = 0; n < 8; n++) {
+    let x = r.left + r.width / 2, y = r.top + r.height / 2; const a = n * 2.4;
+    w.dispatchEvent(ev('pointerdown', x, y));
+    let last = performance.now(); let i = 0;
+    await new Promise<void>((done) => { const f = () => { const now = performance.now(); (i > 0 && i <= 3 ? off : way).push(now - last); last = now; if (i++ > 24) return done(); x += Math.cos(a) * 9; y += Math.sin(a) * 7; w.dispatchEvent(ev('pointermove', x, y)); requestAnimationFrame(f); }; requestAnimationFrame(f); });
+    w.dispatchEvent(ev('pointerup', x, y));
+    const t0 = performance.now(); last = t0;
+    await new Promise<void>((done) => { const f = () => { const now = performance.now(); rest.push(now - last); last = now; if (now - t0 > 650) done(); else requestAnimationFrame(f); }; requestAnimationFrame(f); });
+  }
+  const m = (d: number[]) => { const s = [...d].sort((p, q) => p - q); return `mid ${s[s.length >> 1].toFixed(0)} slow10% ${s[Math.floor(s.length * .9)].toFixed(0)} worst ${s[s.length - 1].toFixed(0)}`; };
+  return `set off: ${m(off)} | on the way: ${m(way)} | coming to rest: ${m(rest)}, over 34ms ${rest.filter((v) => v > 34).length}`;
+}
 async function wheel(ms: number): Promise<string> {
   const w = wrap(), r = w.getBoundingClientRect();
   return timed(ms, (_t, i) => { if (i % 3 === 0) w.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: Math.floor(i / 24) % 2 ? 100 : -100, clientX: r.left + r.width * .6, clientY: r.top + r.height * .4 })); });
 }
 const VARIANTS: Record<string, string> = {
+  noland: '#map > .land{display:none}', nosoft: '#map [filter*="soft"]{filter:none!important}', nopeaks: '#map .prop{filter:none!important}', nosites: '#map [filter*="soft"], #map .prop{display:none}',
   opacity: '.mapwrap > #map{will-change:opacity!important}',
   back: '.mapwrap > #map{will-change:auto!important;backface-visibility:hidden}',
   onmove: '.mapwrap > #map{will-change:auto!important} .mapwrap.moving > #map{will-change:transform!important}',
@@ -76,7 +93,8 @@ const VARIANTS: Record<string, string> = {
       document.title += ' READY';
       return;
     }
-    say(`${time} still       ${await timed(1500, () => undefined)}`);
+    say(`${time} still       ${await timed(1500, () => undefined)} ${wrap().className} ${[...wrap().querySelectorAll('canvas.landpic')].map((c: any) => c.width + 'x' + c.height).join(' ')}`);
+    say(`${time} short drags ${await shorts()}`);
     if (q.has('warm')) { wrap().classList.add('moving'); await wait(Number(q.get('warm'))); }
     say(`${time} drag        ${await drag(ms)}`); await wait(500);
     say(`${time} drag again  ${await drag(ms)}`); await wait(500);

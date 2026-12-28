@@ -1,5 +1,6 @@
 import {
   CARDS, ENEMY, LEVEL_FAME, RUIN, UNIT, WOUND, exploreSlots, key, levelFor, neighbors, slotHexes, enterCost, terrainCost,
+  owesCard, withdrawal, type RewardKind,
   type Action, type EnemyDef, type EnemyGroup, type GameState, type Hex, type Player,
 } from '../engine';
 
@@ -181,6 +182,11 @@ export function fameWorth(fame: number, ctx: Ctx): number {
 const levelWorth = (level: number, ctx: Ctx): number => (level % 2 === 0 ? 1.5 + 6 * ctx.rf : 1 + 5 * ctx.rf);
 
 const REWARD_WORTH = { spell: 2, artifact: 2, advancedAction: 1, unit: 2 } as const;
+/** A reward still to be paid at the end of the turn. */
+const rewardWorth = (r: RewardKind | 'crystal', ctx: Ctx): number =>
+  r === 'crystalRoll' || r === 'crystal' ? crystalWorth(ctx) : r === 'crystals4' ? 4 * crystalWorth(ctx) : REWARD_WORTH[r] + 3 * ctx.rf;
+/** A crystal: half a point at the end, and mana until then. */
+const crystalWorth = (ctx: Ctx): number => (ctx.finalTurn ? 0.5 : W.crystal);
 
 // ---------------------------------------------------------------- the standing of a hero
 
@@ -202,6 +208,13 @@ export function standing(state: GameState, ctx: Ctx, turnEnds = true): number {
   let handWounds = 0;
   let kept = 0;
   for (const id of p.hand) { if (id === WOUND) handWounds++; else kept += keepWorth(id); }
+  if (turnEnds && !state.combat) {
+    // Ended on a lake, the turn is followed by a walk back at a Wound a space; and a turn without a card costs one (rules 8).
+    const back = withdrawal(state, p);
+    wounds += back;
+    handWounds += back;
+    if (owesCard(state, p)) kept -= Math.min(...p.hand.filter((id) => id !== WOUND).map(keepWorth));
+  }
   const here = state.hexes[key(p.q, p.r)];
   // A glade soothes one Wound as the turn ends there: from the hand first.
   let soothed = 0;
@@ -219,8 +232,8 @@ export function standing(state: GameState, ctx: Ctx, turnEnds = true): number {
   if (turnEnds && here?.site === 'mine' && here.color && p.crystals[here.color] < 3) crystals++;
   v += crystals * (0.5 + (ctx.finalTurn ? 0 : W.crystal - 0.5)) + p.pendingCrystals * W.crystal;
   v += W.reputation * ctx.rf * reputationWorth(p.reputation);
-  for (const r of p.rewards) v += REWARD_WORTH[r] + 3 * ctx.rf;
-  for (const c of p.pending) v += c.kind === 'levelUp' ? 0 : REWARD_WORTH[c.kind] + 3 * ctx.rf;
+  for (const r of p.rewards) v += rewardWorth(r, ctx);
+  for (const c of p.pending) v += c.kind === 'levelUp' ? 0 : rewardWorth(c.kind, ctx) * (c.kind === 'artifact' ? c.keep ?? 1 : 1);
   for (const hex of Object.values(state.hexes)) {
     if (hex.shields?.[ctx.pid]) v += (hex.owner === ctx.pid ? 7 : hex.owner === undefined ? 3 : 4) + 0.5 * hex.shields[ctx.pid];
     if (hex.owner !== ctx.pid || !hex.site) continue;
@@ -462,7 +475,9 @@ function findTargets(state: GameState, pid: number, ctx: Ctx): Target[] {
       case 'monastery': {
         if (hex.site === 'monastery' && hex.burned) break;
         // Locals: a recruit while there is a Command token free, and healing for the wounded.
-        const worth = (room ? 1 + 3.2 * ctx.rf : 0) + Math.min(3, hurt) * 0.5 * woundCost(ctx) * 0.5;
+        // (A monastery also teaches: an Advanced Action for 6 Influence, while there is one among the Units.)
+        const lesson = hex.site === 'monastery' && state.offers.monastery?.length ? 1 + 1.2 * ctx.rf : 0;
+        const worth = Math.max(room ? 1 + 3.2 * ctx.rf : 0, lesson) + Math.min(3, hurt) * 0.5 * woundCost(ctx) * 0.5;
         add(hex, 'on', 'locals', worth, () => true);
         break;
       }

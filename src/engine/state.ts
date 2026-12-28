@@ -128,6 +128,7 @@ export function terrainCost(state: GameState, p: Player, terrain: Terrain): numb
   const climbs = terrain === 'mountain' && state.rules >= 3 && p.skills.some((k) => k.id === SECRET_WAYS);
   let cost = p.terrain.set[terrain] ?? (climbs ? 5 : moveCost(terrain, state.time));
   if (cost === null) return null;
+  if (state.rules >= 8) return cheapest(state, p, terrain, cost);
   for (const r of p.terrain.reduce) if (r.terrains.includes(terrain)) cost = Math.min(cost, Math.max(r.min, cost - r.by));
   // Druidic Paths: one space entered is cheaper (before rules 5, the next one, even where that saved nothing).
   const once = p.terrain.once;
@@ -139,6 +140,24 @@ export function terrainCost(state: GameState, p: Player, terrain: Terrain): numb
   return cost;
 }
 
+/**
+ * From rules 8 effects that change what a terrain costs apply in the order that suits the hero (rulebook, p. 7): what
+ * makes it dearer first, then what makes it cheaper, the effect with the highest floor before the others.
+ */
+function cheapest(state: GameState, p: Player, terrain: Terrain, cost: number): number {
+  const weather = state.center.weather;
+  if (weather !== null && weather !== p.id) cost = Math.max(cost, Math.min(5, cost + 1));
+  const less = p.terrain.reduce.filter((r) => r.terrains.includes(terrain)).map(({ by, min }) => ({ by, min }));
+  if (p.terrain.once) less.push(p.terrain.once);
+  if (weather === p.id) less.push({ by: 2, min: 1 });
+  for (const r of less.sort((a, b) => b.min - a.min)) cost = Math.min(cost, Math.max(r.min, cost - r.by));
+  return cost;
+}
+
+/** Ground no hero can stop on: a lake or a mountain, whatever this turn's cards make of it (but Secret Ways climbs mountains). */
+export const closedGround = (p: Player, terrain: Terrain): boolean =>
+  terrain === 'lake' || (terrain === 'mountain' && !p.skills.some((k) => k.id === SECRET_WAYS));
+
 /** Move cost of entering a space for this player right now: its terrain's, but a city always costs 2 (rules 7). */
 export const enterCost = (state: GameState, p: Player, hex: Hex): number | null =>
   state.rules >= 7 && hex.site === 'city' ? 2 : terrainCost(state, p, hex.terrain);
@@ -148,6 +167,8 @@ export function currentPlayerId(state: GameState): number | null {
   // Mind Read: the heroes asked for a card answer first, then its caster picks what to keep.
   if (state.mindRead) return state.mindRead.queue[0] ?? state.mindRead.by;
   if (state.endOfTurn) return state.endOfTurn.playerId;
+  // Between two Rounds: whoever may take Banners back.
+  if (state.bannerQueue?.length) return state.bannerQueue[0];
   if (state.pendingTactic) return state.pendingTactic.playerId;
   if (state.phase === 'tactics') return state.tacticsQueue[0] ?? null;
   return state.turnOrder[state.turnIndex];
@@ -264,8 +285,16 @@ export function placeTile(state: GameState, tile: TileDef, i: number, j: number,
     const ruinToken = h.site === 'ruins' ? state.ruinPile.pop() : undefined;
     if (ruinToken) hex.ruin = { token: ruinToken, revealed: state.time === 'day' };
     state.hexes[key(q, r)] = hex;
+    // A monastery brings an Advanced Action to the Unit offer (rules 8).
+    if (h.site === 'monastery' && state.offers.monastery) offerMonastery(state);
   });
   state.placedTiles[key(i, j)] = tile.id;
+}
+
+/** One more Advanced Action among the Units, for monasteries to sell. */
+function offerMonastery(state: GameState): void {
+  const id = state.decks.advanced.pop();
+  if (id) state.offers.monastery!.push(id);
 }
 
 /** Deal a fresh Unit offer: players + 2 cards, alternating elite and regular once a core tile has been seen. */
@@ -277,6 +306,11 @@ export function dealUnitOffer(state: GameState): void {
     const id = (elite ? state.decks.elite : state.decks.regular).pop() ?? (elite ? state.decks.regular : state.decks.elite).pop();
     if (id) state.offers.units.push(id);
   }
+  // From rules 8 the offer also holds an Advanced Action for each monastery on the map that still stands.
+  if (!state.offers.monastery) return;
+  state.decks.advanced.unshift(...state.offers.monastery);
+  state.offers.monastery = [];
+  for (const hex of Object.values(state.hexes)) if (hex.site === 'monastery' && !hex.burned) offerMonastery(state);
 }
 
 /** Take a card out of an offer; the rest shift down and a new card enters the top slot. */
@@ -326,7 +360,7 @@ export function createGame(options: SetupOptions): GameState {
     pendingTactic: null,
     ruinPile: [],
     decks: { advanced: [], spells: [], artifacts: [], regular: [], elite: [] },
-    offers: { advanced: [], spells: [], units: [] },
+    offers: { advanced: [], spells: [], units: [], ...(rules >= 8 ? { monastery: [] } : {}) },
     commonSkills: [],
     endOfTurn: null,
     coreRevealed: false,

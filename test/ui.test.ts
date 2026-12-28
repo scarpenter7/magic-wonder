@@ -456,116 +456,262 @@ describe('UI', () => {
     let first = s;
     for (const step of TUTORIAL) {
       if (!step.want) {
-        // Before the lesson skips ahead to its last fight, the first two turns are looked at below.
+        // Before the lesson skips ahead to its last fight, the first two fights are looked at below.
         if (step.after) { first = s; s = structuredClone(s); step.after(s); }
         continue;
       }
       const action = legalActions(s).find((a) => step.want!(a, s));
       expect(action, step.title).toBeDefined();
       s = structuredClone(applyAction(s, action!).state);
+      if (step.then) {
+        const second = legalActions(s).find((a) => step.then!(a, s));
+        expect(second, step.title).toBeDefined();
+        s = structuredClone(applyAction(s, second!).state);
+      }
       step.after?.(s);
     }
     const last = s;
     s = first;
-    expect([s.players[0].fame, s.players[0].units.map((u) => u.id), s.hexes['2,-1'].enemy, s.hexes['1,-1'].enemy]).toEqual([5, ['peasants'], undefined, undefined]);
-    expect(s.players[0].reputation).toBe(2);
+    expect([s.players[0].fame, s.players[0].units.map((u) => u.id), s.hexes['2,-1'].enemy, s.hexes['1,-1'].enemy]).toEqual([8, ['peasants'], undefined, undefined]);
+    expect(s.players[0].reputation).toBe(3);
     // One Wound was healed after the fight; the other is still there.
     expect([...s.players[0].hand, ...s.players[0].deck, ...s.players[0].discard].filter((id) => id === 'wound').length).toBe(1);
-    // The fight brought the second Level: a Skill, and an Advanced Action that is in hand for the next turn.
+    // The first fight brought the second Level: a Skill, and an Advanced Action that is in hand for the next turn.
     const hero = s.players[0];
     expect([hero.level, hero.skills.length]).toEqual([2, 1]);
     const { CARDS } = await import('../src/engine');
     expect(hero.hand.filter((id) => CARDS[id].type === 'advanced').length).toBe(1);
-    expect(s.endOfTurn).toBeNull();
-    // The third turn: 5 physical damage left the hero unhurt and Wounded the Golems once; the den gave two crystals.
+    // The last turn: 5 physical damage left the hero unhurt and Wounded the Golems once; the den gives two rolls for crystals as the turn ends (rules 8).
     expect(last.fought!.enemies).toEqual([{ enemyId: 'gargoyle', defeated: true, fame: 4, reputation: 0, shield: false, hurt: { wounds: 0, poison: 0, paralyzed: false, units: [{ id: 'guardian-golems', wounds: 1, destroyed: false }] } }]);
-    expect([last.fought!.site!.won, last.fought!.site!.crystals.length, last.fought!.site!.choose]).toEqual([true, 2, 0]);
+    expect([last.fought!.site!.won, last.fought!.site!.rewards]).toEqual([true, ['crystalRoll', 'crystalRoll']]);
     expect(last.players[0].hand).not.toContain('wound');
     // What the last chapter points at is on the prepared map.
     expect([s.hexes['2,-4'].site, s.hexes['1,-2'].site, s.hexes['2,-2'].site, s.hexes['4,-3'].site, s.hexes['4,-2'].enemy]).toEqual(['keep', 'mine', 'glade', 'monastery', 'orc-summoners']);
+
+    // The fights come one new thing at a time (Sam, 2026-12-28): one enemy, then two at once, then one that resists.
+    const fights: string[][] = [];
+    let walk = tutorialGame();
+    for (const step of TUTORIAL) {
+      if (step.want) {
+        const a = legalActions(walk).find((x) => step.want!(x, walk))!;
+        const inFight = !!walk.combat;
+        walk = structuredClone(applyAction(walk, a).state);
+        if (step.then) walk = structuredClone(applyAction(walk, legalActions(walk).find((x) => step.then!(x, walk))!).state);
+        if (walk.combat && !inFight) fights.push(walk.combat.enemies.map((e) => e.enemyId));
+      }
+      step.after?.(walk);
+      // Every step that asks for something says so in one line; what pays for a card is in the line shown at that moment.
+      expect(!!step.todo, step.title).toBe(!!step.want || !!step.confirm);
+      expect(!!step.pay, step.title).toBe(!!step.card && step.todo!.includes('lower half'));
+      if (step.want && step.card) expect(step.todo, step.title).toMatch(/half of /);
+    }
+    expect(fights).toEqual([['prowlers'], ['prowlers', 'wolf-riders'], ['gargoyle']]);
 
     // On the screen: follow the coach from the first step to the last, doing only what is lit up.
     document.getElementById('app')!.innerHTML = '';
     const ui = await import('../src/ui/main');
     ui.startTutorial();
     const coach = () => document.querySelector('.coach');
+    const click = (el: Element | null | undefined) => { expect(el).toBeTruthy(); el!.dispatchEvent(new MouseEvent('click', { bubbles: true })); };
+    // What to click now pulses; what is only talked about has a quiet ring.
+    const pulsing = () => [...document.querySelectorAll<HTMLElement>('.spot:not(.look)')];
+    const todo = () => coach()!.querySelector('.todo b')?.textContent ?? '';
     const seen: string[] = [];
+    const strayed: string[] = [];
     for (let i = 0; i < 200 && coach(); i++) {
       const title = coach()!.querySelector('h3')!.textContent!;
       if (seen[seen.length - 1] !== title) seen.push(title);
-      const next = document.querySelector<HTMLElement>('[data-tut="next"]');
-      const offered = [...document.querySelectorAll<HTMLElement>('[data-act]')];
-      const lit = [...document.querySelectorAll<HTMLElement>('.spot')];
-      // Whatever a step points at is there to be lit: every part of it.
-      const step = TUTORIAL[Number(coach()!.querySelector('.n')!.textContent!.match(/(\d+) of/)![1]) - 1];
+      const n = Number(coach()!.querySelector('.n')!.textContent!.match(/(\d+) of/)![1]);
+      const step = TUTORIAL[n - 1];
       expect(step.title, title).toBe(title);
+      const reads = !step.want && !step.confirm;
+
+      // In a fight the coach is a part of the combat screen, where the learner is looking, never over the side column
+      // (Sam, 2026-12-28). Elsewhere it stands on the map, or over a pop-up; never under one of them.
+      expect(document.querySelectorAll('.coach').length, title).toBe(1);
+      const home = document.querySelector('.combatscreen') ?? (document.querySelector('.rewardpop') ? document.getElementById('app') : document.querySelector('.mapwrap'));
+      expect(coach()!.parentElement, title).toBe(home);
+
+      // Straying in the fight: whatever is put out of sight, the line and the light show the way back to the step.
+      if (document.querySelector('.combatscreen')) {
+        strayed.push(title);
+        click(document.querySelector('[data-combathide]'));
+        expect(document.querySelector('.combatscreen'), title).toBeNull();
+        expect(todo(), title).toContain('Click Combat: show');
+        expect(pulsing(), title).toEqual([document.querySelector('.combatshowbar')]);
+        click(document.querySelector('[data-combatshow]'));
+        const need = step.card ? 'hand' : step.tab === 'units' && !step.button ? 'units' : null;
+        if (need) {
+          click(document.querySelector(`.handtabs [data-handtab="${need === 'hand' ? 'skills' : 'hand'}"]`));
+          expect(todo(), title).toContain(need === 'hand' ? 'Click Hand' : 'Click Units');
+          expect(pulsing(), title).toEqual([document.querySelector(`.handtabs [data-handtab="${need}"]`)]);
+          click(pulsing()[0]);
+        }
+      }
+
+      // Every step says what to do now, and lights it up: its own line, or the Next button.
+      const lit = pulsing();
+      const next = document.querySelector<HTMLElement>('[data-tut="next"]');
+      const offered = [...document.querySelectorAll<HTMLElement>('[data-act]')].filter((b) => !b.classList.contains('notnow'));
+      expect(!!next, title).toBe(reads);
+      expect(todo(), title).toBe(reads ? '' : step.todo);
+      expect(lit.length, title).toBeGreaterThan(0);
+      // Whatever a step points at is there to be lit: every part of it.
       for (const part of (step.spot ?? '').split(', ').filter(Boolean)) expect(document.querySelector(part)?.classList.contains('spot'), `${title}: ${part}`).toBe(true);
-      // The lesson passes over no enemy, and takes the one blow it is about with the button it lights up.
-      expect(document.querySelectorAll('[data-accept], [data-skip]').length, title).toBe(0);
+      // The enemies' rows show every choice they have in any game (Sam, 2026-12-28), and all but the lit one are plainly
+      // out of use: pressing one changes nothing.
+      const rows = [...document.querySelectorAll<HTMLElement>('.combatscreen .cerow')];
+      const phase = document.querySelector('.combatscreen .phase.on')?.textContent;
+      for (const row of rows) {
+        const choices = [...row.querySelectorAll<HTMLButtonElement>('.ceacts button')];
+        const words = choices.map((b) => b.textContent!.trim());
+        const open = phase === 'Block' ? row.dataset.state === 'open' : row.dataset.state !== 'defeated';
+        if (!open) expect(words, title).toEqual([]);
+        else if (phase === 'Block' && !words.some((w) => w.startsWith('Defend'))) {
+          expect(words.some((w) => /^Take \d damage/.test(w)), `${title}: ${words}`).toBe(true);
+          expect(words.some((w) => /^Give it to a Unit|takes it/.test(w)), `${title}: ${words}`).toBe(true);
+        } else expect(words.length, `${title}: ${words}`).toBe(1);
+        for (const b of choices) if (!lit.includes(b) && !b.matches('[data-accept]:not([data-tohand])')) {
+          expect(b.classList.contains('notnow'), `${title}: ${b.textContent}`).toBe(true);
+          b.click();
+          expect(coach()!.querySelector('.n')!.textContent, title).toContain(`${n} of`);
+          expect(b.isConnected, title).toBe(true);
+        }
+      }
+      // How a Unit would take the blow can be looked at, with the way back lit.
+      const share = document.querySelector<HTMLElement>('.cerow [data-accept]:not([data-tohand]):not(.notnow)');
+      expect(!!share, title).toBe(title === 'Who takes it?');
+      if (share) {
+        share.click();
+        expect([...document.querySelectorAll('.takechoice .tk b')].map((b) => b.textContent)).toEqual(['Your hero', 'Peasants · Armor 3']);
+        expect(todo()).toContain('click Your hero');
+        expect(pulsing()).toEqual([document.querySelector('.takechoice [data-take-to=""]')]);
+        document.querySelector<HTMLElement>('.takechoice [data-take-to="peasants"], .takechoice .tk.notnow')!.click();
+        expect(document.querySelector('.takechoice'), title).not.toBeNull();
+        document.querySelector<HTMLElement>('[data-take-cancel]')!.click();
+        expect(pulsing().map((b) => b.textContent)).toEqual([lit[0].textContent]);
+        lit.splice(0, 1, pulsing()[0]);
+      }
       // The words match the screen: the Source sits above the hand now, not in the top bar.
       expect(coach()!.textContent, title).not.toMatch(/top bar, has|see it large/);
       const choosing = document.querySelector('.lvlup');
       const summary = document.querySelector('.fightpop');
-      // Its words are never under the fight, a pop-up or the map's edge: there they stand outside the map.
-      expect(!!coach()!.closest('.mapwrap'), title).toBe(!document.querySelector('.combatscreen, .rewardpop'));
-      // An attack the gathered Block stops asks for no more of it.
-      for (const wait of document.querySelectorAll('.cewait')) expect(wait.textContent, title).toMatch(/^[1-9]\d* more Block to defend$/);
       expect(!!summary, title).toBe(!!step.confirm);
       // What the lesson says about halving is what the bar says: Rage's 4 comes to 2, then Ice Bolt's 3 counts in full.
       if (title === 'Another element') expect(document.querySelector('.cegauge')!.textContent, title).toMatch(/counts as 2: resisted/);
       if (title === 'Enough') expect(document.querySelector('.cegauge')!.textContent, title).toContain('5');
+
       if (summary) {
         // The fight's summary is confirmed on its own button; the coach offers no other way on.
-        expect(next, title).toBeNull();
         expect(lit, title).toEqual([summary.querySelector('[data-fightok]')]);
         const told = [...summary.querySelectorAll('[data-foe]')].map((r) => r.textContent!.replace(/\s+/g, ' ').trim());
-        if (title === 'What it cost') expect(told).toEqual(['GargoyleDefeated Rewards+4 Fame Wounds takenGuardian Golems: wounded']);
-        else expect(told).toEqual([
-          'DiggersDefeated Rewards+2 Fame+1 Reputation Wounds taken2 Wounds in hand', 'ProwlersDefeated Rewards+2 Fame+1 Reputation Wounds takenNone']);
-        expect(document.querySelectorAll('.hand .card[data-cardid="wound"]').length).toBe(title === 'What it cost' ? 0 : 2);
-        summary.querySelector<HTMLElement>('[data-fightok]')!.click();
+        expect(told, title).toEqual({
+          'What the fight brought': ['ProwlersDefeated Rewards+2 Fame+1 Reputation Wounds takenNone'],
+          'The price of two': ['ProwlersDefeated Rewards+2 Fame+1 Reputation Wounds takenNone', 'Wolf RidersDefeated Rewards+3 Fame+1 Reputation Wounds taken2 Wounds in hand'],
+          'What it cost': ['GargoyleDefeated Rewards+4 Fame Wounds takenGuardian Golems: wounded'],
+        }[title]);
+        expect(document.querySelectorAll('.hand .card[data-cardid="wound"]').length, title).toBe(title === 'The price of two' ? 2 : 0);
+        click(lit[0]);
       } else if (choosing) {
         // Levelling up is the one free choice of the lesson: any Skill, then any card.
-        expect(next, title).toBeNull();
-        expect(choosing.classList.contains('spot'), title).toBe(true);
+        expect(lit, title).toEqual([choosing]);
         expect(document.querySelectorAll('.skillpick, .rewardpick').length, title).toBeGreaterThan(1);
-        document.querySelector<HTMLElement>('.skillpick, .rewardpick')!.click();
+        click(document.querySelector('.skillpick, .rewardpick'));
       } else if (next) {
-        // A step that explains offers nothing to do.
+        // A step that explains offers nothing to do but to go on.
+        expect(lit, title).toEqual([next]);
         expect(offered.length, title).toBe(0);
         expect(document.querySelector('polygon[data-move]'), title).toBeNull();
-        next.click();
+        click(next);
       } else if (offered.length) {
         // A step that asks for an action offers that action alone, and it is lit.
         expect(offered.length, title).toBe(1);
-        expect(lit.some((el) => el === offered[0] || el.contains(offered[0])), title).toBe(true);
-        offered[0].click();
-      } else if (step.tab && !step.card) {
-        // A step in the Units or Skills tab (G118): the tab is open, the one usable Unit is lit, and the turn panel
-        // does not list it.
-        const use = [...document.querySelectorAll<HTMLElement>('.tabcards [data-tabuse]')];
-        expect(use.length, title).toBe(1);
-        expect(use[0].classList.contains('spot'), title).toBe(true);
-        use[0].click();
-      } else {
-        // A lit card is played by the half the step names: the one half of it that can be clicked.
-        const target = lit.find((el) => el.matches('.card, polygon[data-move]'));
-        expect(target, title).toBeDefined();
-        const halves = target!.matches('.card') ? [...target!.querySelectorAll('.zone:not(.none)')] : [target!];
-        expect(halves.length, title).toBe(1);
-        expect(target!.querySelector('.sidetab'), title).toBeNull();
-        // A strong half asks how to pay (G61): the lesson allows one way, and it is taken.
+        expect(lit, title).toEqual(offered);
+        click(offered[0]);
+      } else if (step.blow) {
+        // A blow let through: one click on the row's own button, and it lands at once, as in any game.
+        expect(lit.map((b) => b.textContent!.replace(/\s+/g, ' ').trim()), title).toEqual([expect.stringMatching(step.blow === 'hero' ? /^Take 3 damage → 2 Wounds into your hand/ : /^Guardian Golems takes it/)]);
+        click(lit[0]);
+        expect(coach()!.querySelector('.n')!.textContent, title).toContain(`${n + 1} of`);
+        expect(document.querySelector('.combatscreen .phase.on')!.textContent, title).toBe('Attack');
+      } else if (step.card) {
+        // Of a card, the half to click is lit, and nothing else of it can be played.
+        expect(lit, title).toEqual([...document.querySelectorAll('.hand .zone:not(.none)')]);
+        expect(lit.length, title).toBe(1);
+        expect(lit[0].closest('.card')!.getAttribute('data-cardid'), title).toBe(step.card);
+        expect(lit[0].classList.contains(step.pay ? 'strong' : 'basic'), title).toBe(true);
+        expect(document.querySelector('.hand .sidetab'), title).toBeNull();
+        click(lit[0]);
+        // A strong half asks how to pay (G61): the lesson allows one way, names it and lights it.
         const pay = [...document.querySelectorAll('.paypop button')];
-        if (pay.length) expect(pay.length, title).toBe(1);
-        (pay[0] ?? halves[0]).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        expect(pay.length, title).toBe(step.pay ? 1 : 0);
+        if (step.pay) {
+          expect(todo(), title).toContain(step.pay);
+          expect(pay[0].textContent!.toLowerCase(), title).toContain(step.pay.replace('the ', ''));
+          expect(pulsing(), title).toEqual(pay);
+          click(pay[0]);
+        }
+      } else {
+        // The one usable Unit (G118: its tab is open, and the turn panel does not list it), or a space on the map.
+        expect(lit.length, title).toBe(1);
+        expect(lit[0].matches('.tabcards [data-tabuse], polygon[data-move]'), title).toBe(true);
+        expect(document.querySelectorAll('.tabcards [data-tabuse], polygon[data-move]').length, title).toBe(1);
+        click(lit[0]);
       }
     }
+    // Straying was tried at every step of the three fights.
+    expect(strayed).toEqual(['Combat', 'Ranged phase', 'The enemy strikes', 'Defend', 'Strike back', 'Beat them',
+      'A row for each', 'Shoot first', 'No shot left', 'A blow you take', 'Who takes it?', 'Wounds', 'Strike the last one', 'Units fight too', 'Strike',
+      'Resistances', 'A heavy blow', 'A Unit that resists', 'Half an Attack', 'Another element', 'Enough']);
     expect(seen.length).toBe(new Set(TUTORIAL.map((t) => t.title)).size);
     expect(seen[0]).toBe('Welcome');
     expect(seen[seen.length - 1]).toBe('Handy things');
     // Finishing returns to the start screen, where the tutorial can be begun again.
     expect(coach()).toBeNull();
     expect(document.getElementById('tutorial')).not.toBeNull();
+  });
+
+  it('has a tutorial that never passes over a shot in hand that would beat an enemy (Sam, 2026-12-28)', async () => {
+    const { applyAction, legalActions } = await import('../src/engine');
+    const { TUTORIAL, tutorialGame } = await import('../src/ui/tutorial');
+    type S = ReturnType<typeof tutorialGame>;
+    /** Whether an enemy could be beaten from here, by any run of cards, Units and Skills, before the phase is ended. */
+    const couldBeat = (from: S): string | null => {
+      const seen = new Set<string>();
+      const queue: { s: S; how: string[] }[] = [{ s: from, how: [] }];
+      while (queue.length) {
+        const { s, how } = queue.pop()!;
+        for (const a of legalActions(s)) {
+          if (a.type === 'attack') return how.join(', ');
+          if (a.type === 'endPhase') continue;
+          const next = applyAction(s, a).state;
+          const p = next.players[0];
+          const key = JSON.stringify([p.hand, p.units, p.crystals, p.tokens, p.skills, next.source, next.combat]);
+          if (!seen.has(key)) { seen.add(key); queue.push({ s: next, how: [...how, a.type === 'playCard' ? `${s.players[0].hand[a.handIndex]} ${a.mode}` : a.type] }); }
+        }
+      }
+      return null;
+    };
+    let ended = 0, shots = 0;
+    // Whatever Skill and Advanced Action the learner picks at the first Level up.
+    const picks = new Set<number>([0]);
+    for (const pick of picks) {
+      let s = tutorialGame();
+      for (const step of TUTORIAL) {
+        if (step.want) {
+          const ways = legalActions(s).filter((a) => step.want!(a, s));
+          if (ways[0].type === 'claim') ways.forEach((_, i) => picks.add(i));
+          const a = ways[0].type === 'claim' ? ways[pick] : ways[0];
+          if (a.type === 'attack' && s.combat!.phase === 'ranged') shots++;
+          if (a.type === 'endPhase' && s.combat!.phase === 'ranged') { ended++; expect(couldBeat(s), `${step.title}, pick ${pick}`).toBeNull(); }
+          s = structuredClone(applyAction(s, a).state);
+          if (step.then) s = structuredClone(applyAction(s, legalActions(s).find((x) => step.then!(x, s))!).state);
+        }
+        step.after?.(s);
+      }
+    }
+    expect(picks.size).toBe(6);
+    expect([ended, shots]).toEqual([18, 6]);
   });
 
   it('has a picture and a definition for everything in the game', async () => {
@@ -693,7 +839,7 @@ describe('UI', () => {
       for (let i = 0; i < 80; i++) {
         const next = document.querySelector('[data-tut="next"]');
         if (next) { if (next.textContent === 'Finish') break; click(next); continue; }
-        const act = document.querySelector('[data-fightok]') ?? document.querySelector('[data-act]') ?? document.querySelector('.tabcards [data-tabuse].spot') ?? document.querySelector('.paypop button') ?? document.querySelector('polygon.hex[data-move]') ?? document.querySelector('.hand .card.spot .zone:not(.none)') ?? document.querySelector('.hand .card:not(.dead) .zone:not(.none)');
+        const act = document.querySelector('.skillpick, .rewardpick') ?? document.querySelector('.spot:not(.look)');
         if (!act) break;
         const label = act.textContent ?? '';
         asked.length = 0;

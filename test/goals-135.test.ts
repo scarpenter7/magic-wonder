@@ -1,18 +1,12 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { applyAction, legalActions, type Action, type GameState } from '../src/engine';
+import { type Action, type GameState } from '../src/engine';
 
 /** The tutorial's fight, in the phase asked for, with a hand that tells the phases apart and one red crystal. */
 async function fight(phase: 'ranged' | 'block' | 'damage' | 'attack', look = 'midjourney'): Promise<void> {
   localStorage.setItem('mw-visuals', look);
-  const { TUTORIAL, tutorialGame } = await import('../src/ui/tutorial');
-  let s = tutorialGame();
-  for (const step of TUTORIAL) {
-    if (step.title === 'Block') break;
-    if (!step.want) continue;
-    s = structuredClone(applyAction(s, legalActions(s).find((x) => step.want!(x, s))!).state);
-    step.after?.(s);
-  }
+  const { orcFight } = await import('./orcfight');
+  let s = orcFight();
   s.combat!.phase = phase;
   const p = s.players[0];
   p.hand = ['swiftness', 'rage', 'determination', 'march', 'wound', 'fireball'];
@@ -79,8 +73,9 @@ describe('G135: in a fight, what can help in the phase being played glows', () =
     expect(['ranged', 'block', 'damage', 'attack'].map((ph) => helpsPhase(siege, at(ph)))).toEqual([true, false, false, true]);
     expect(['ranged', 'block', 'damage', 'attack'].map((ph) => helpsPhase(block, at(ph)))).toEqual([false, true, false, false]);
     expect(['ranged', 'block', 'damage', 'attack'].some((ph) => helpsPhase(move, at(ph)))).toBe(false);
-    // An enemy made harmless helps before its attack lands; one made softer helps when attacking.
-    expect(['ranged', 'block', 'damage', 'attack'].map((ph) => helpsPhase(play({ op: 'enemy', target: 0, noAttack: true }), at(ph)))).toEqual([true, true, false, false]);
+    // An enemy made harmless helps before its attack lands, while damage is dealt too (possible from rules 8); one made
+    // softer helps when attacking.
+    expect(['ranged', 'block', 'damage', 'attack'].map((ph) => helpsPhase(play({ op: 'enemy', target: 0, noAttack: true }), at(ph)))).toEqual([true, true, true, false]);
     expect(['ranged', 'block', 'damage', 'attack'].map((ph) => helpsPhase(play({ op: 'enemy', target: 0, armor: -2 }), at(ph)))).toEqual([true, false, false, true]);
     expect(helpsPhase(melee, at(null))).toBe(false);
     expect(helpsPhase({ type: 'endTurn' } as Action, at('attack'))).toBe(false);

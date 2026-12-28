@@ -59,7 +59,8 @@ function evaluate(state: GameState, pid: number): number {
   score += 3 * crystals + 1.5 * p.reputation;
   score += p.units.reduce((n, u) => n + UNIT[u.id].level * (u.wounds ? 3 : 7), 0);
   score -= 8 * count('wound') + 3 * p.hand.filter((id) => id === WOUND).length;
-  score += 10 * p.rewards.length + 8 * p.pending.length + 6 * p.pendingCrystals;
+  score += p.rewards.reduce((n, r) => n + (r === 'crystalRoll' ? 3 : r === 'crystals4' ? 12 : 10), 0) + 6 * p.pendingCrystals;
+  score += p.pending.reduce((n, c) => n + (c.kind === 'crystal' ? 3 : 8 * (c.kind === 'artifact' ? c.keep ?? 1 : 1)), 0);
   for (const hex of Object.values(state.hexes)) {
     if (hex.owner === pid && hex.site === 'keep') score += 8;
     if (hex.shields?.[pid]) score += 15 * hex.shields[pid];
@@ -111,6 +112,9 @@ function weight(a: Action, state: GameState, goal: Goal | null): number {
     case 'burnMonastery': return 0.3;
     case 'plunder': return 0.5;
     case 'announceEndOfRound': return 1;
+    // The order of rewards, and of blows to take, seldom matters: it is tried now and then.
+    case 'rewardFirst': return 0.5;
+    case 'nextAttack': return 1;
     default: return 2;
   }
 }

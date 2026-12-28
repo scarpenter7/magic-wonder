@@ -79,16 +79,9 @@ describe('G93: Skills say when they can help right now', () => {
 
   /** The tutorial's fight, walked to the step whose title is given, with the hero's Skills set. */
   async function fightAt(title: string, skills: string[]) {
-    const { applyAction, legalActions } = await import('../src/engine');
-    const { TUTORIAL, tutorialGame } = await import('../src/ui/tutorial');
-    let s = tutorialGame();
-    for (const step of TUTORIAL) {
-      if (step.title === title) break;
-      if (!step.want) continue;
-      const a = legalActions(s).find((x) => step.want!(x, s))!;
-      s = structuredClone(applyAction(s, a).state);
-      step.after?.(s);
-    }
+    const { legalActions } = await import('../src/engine');
+    const { lessonAt, orcFight } = await import('./orcfight');
+    let s = title === 'Block' || title === 'Attack' ? orcFight(title) : lessonAt(title);
     s.players[0].skills = skills.map(skill) as never;
     return s;
   }

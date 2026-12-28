@@ -4,10 +4,12 @@ import type { Element, EnemyAbility, EnemyGroup } from './enemies';
  * The newest content set. 1: before every Skill and card was in. 2: all of them in, some with their main effect
  * only. 3: every card and Skill whole. 6: nothing is discarded before the draw on a hero's last turn of the Round or
  * the game, and the Skills that only ever give Move or Influence are used by themselves as each turn begins. 7: seven
- * rulings of the board game's FAQ (listed in the README under "Rules versions"). (A game keeps the set it began with:
- * an online game is replayed from its record, line by line.)
+ * rulings of the board game's FAQ. 8: the Ultimate Edition rulebook, which stands above the FAQ and every older rule
+ * (Sam, 2026-12-26): 22 rules brought into line with it, and monasteries sell Advanced Actions. (Both are listed in the
+ * README under "Rules versions". A game keeps the set it began with: an online game is replayed from its record, line
+ * by line.)
  */
-export const RULES = 7;
+export const RULES = 8;
 
 export type BasicColor = 'red' | 'blue' | 'green' | 'white';
 export type ManaColor = BasicColor | 'gold' | 'black';
@@ -379,7 +381,8 @@ export type Action =
   | { type: 'block'; target: number }
   | { type: 'endPhase' }
   /** Enter the adventure site the hero stands on (monster den or dungeon) and fight. */
-  | { type: 'enterSite' }
+  /** `pays`: the mana for an altar's tribute, when there is a choice (rules 8); left out, tokens go first, then a die, then crystals. */
+  | { type: 'enterSite'; pays?: Payment[] }
   | { type: 'burnMonastery' }
   /** Spend Influence at a village or monastery to remove one Wound from hand. */
   | { type: 'buyHealing' }
@@ -397,11 +400,19 @@ export type Action =
   | { type: 'harvest'; handIndex: number }
   /** Recruit from the Unit offer, disbanding a Unit first when at the command limit. */
   | { type: 'recruit'; index: number; disband?: number; /** Under Bonds of Loyalty: 5 cheaper, and never disbanded. */ bonds?: true }
-  | { type: 'buy'; item: 'spell' | 'advancedAction' | 'artifact'; index?: number; payment?: Payment; /** The extra mana owed under Mana Suppression. */ tax?: Payment; /** Bought with Learning, wherever the hero stands. */ learn?: true }
+  /** An Advanced Action at index -1 is the unseen top card of its deck (Green city, rules 8). */
+  | { type: 'buy'; item: 'spell' | 'advancedAction' | 'artifact'; index?: number; /** From the Unit offer, at a monastery (rules 8): an index into `offers.monastery`. */ monastery?: true; payment?: Payment; /** The extra mana owed under Mana Suppression. */ tax?: Payment; /** Bought with Learning, wherever the hero stands. */ learn?: true }
   /** Take unblocked damage on a Unit (index), or -1 for the hero to take the rest. */
   | { type: 'assignDamage'; to: number }
+  /** Damage phase: another unblocked enemy deals its damage first (rules 8: the hero picks the order). */
+  | { type: 'nextAttack'; target: number }
   /** End-of-turn pick: a reward card or Unit, or a level-up Skill with its Advanced Action. -1 passes. */
   | { type: 'claim'; index: number; skill?: string; disband?: number; bonds?: true }
+  /** Claim another reward before the one at the head: `at` is its place among those pending (rules 8). */
+  | { type: 'rewardFirst'; at: number }
+  /** A new Round begins: a Unit's Banner is shuffled back into the hero's deck, or every Banner still out stays (rules 8). */
+  | { type: 'takeBanner'; unit: number }
+  | { type: 'keepBanners' }
   // Tactic decisions and abilities.
   | { type: 'rethink'; handIndices: number[] }
   | { type: 'stealDie'; index: number }
@@ -412,6 +423,8 @@ export type Action =
   | { type: 'meditate'; handIndices: number[] }
   | { type: 'sparingPower'; choice: 'stash' | 'take' }
   | { type: 'announceEndOfRound' }
+  /** No card in hand or deck once the end of the Round is announced: the turn is given up, and brings nothing (rules 8). */
+  | { type: 'forfeit' }
   | { type: 'endTurn' }
   /** After the end-of-turn choices: draw up and pass the turn. */
   | { type: 'finishTurn' }
@@ -472,6 +485,8 @@ export interface TileDef {
   hexes: TileHex[];
 }
 
+export type RewardKind = 'spell' | 'artifact' | 'advancedAction' | 'unit' | 'crystalRoll' | 'crystals4';
+
 export interface Player {
   id: number;
   name: string;
@@ -518,8 +533,11 @@ export interface Player {
   pendingCrystals: number;
   /** The last crystal reward's dice (G104): a basic colour gave that crystal, gold a crystal of a chosen colour, black 1 Fame. */
   crystalRolls?: { seq: number; rolls: string[] };
-  /** Rewards earned but not yet claimable because those card types are not in the game yet. */
-  rewards: ('spell' | 'artifact' | 'advancedAction' | 'unit')[];
+  /**
+   * Rewards won or bought this turn, paid at its end. `crystalRoll`: one reward die (a crystal, or Fame for black);
+   * `crystals4`: a crystal of each colour (both waiting for the end of the turn since rules 8).
+   */
+  rewards: RewardKind[];
   /** Gold and black mana tokens; like other tokens they vanish at end of turn. */
   goldTokens: number;
   blackTokens: number;
@@ -606,6 +624,13 @@ export interface Player {
   claims: { die: number; each: boolean }[];
   /** Colours a Mana Curse has already Wounded this hero for, this turn. */
   curseHits: BasicColor[];
+  // ---- rules 8. Per turn; none at rest.
+  /** The spaces walked through this turn, oldest first: the way back if the turn ends where no hero can stand. */
+  trail?: string[];
+  /** The Influence that came by itself as the turn began (Dark and Bright Negotiation): walking on does not lose it. */
+  autoInfluence?: number;
+  /** A Skill drew the last card of the deck this turn, which was not empty as the turn began: the Round's end cannot be announced. */
+  ranOut?: boolean;
 }
 
 export interface PlayerSkill {
@@ -636,7 +661,10 @@ export interface PlayerUnit {
 
 export type PendingChoice =
   | { kind: 'spell' | 'advancedAction' | 'unit' }
-  | { kind: 'artifact'; options?: string[] }
+  /** `keep`: how many of the options are kept, when more than one was won together (rules 8). */
+  | { kind: 'artifact'; options?: string[]; keep?: number }
+  /** A gold reward die: a crystal of a colour of choice (rules 8). A claim's index is the colour's place in BASIC_COLORS. */
+  | { kind: 'crystal' }
   | { kind: 'levelUp'; skills?: string[] };
 
 export interface CombatEnemy {
@@ -673,7 +701,12 @@ export interface CombatEnemy {
   lostAbilities?: EnemyAbility[];
   lostResists?: ('physical' | 'fire' | 'ice')[];
   element?: Element;
+  /** A Summoner's own changes, kept aside while what it summoned stands in its place: nothing reaches it then (rules 8). */
+  own?: OwnChanges;
 }
+
+/** What effects have done to an enemy in this fight. */
+export type OwnChanges = Pick<CombatEnemy, 'noAttack' | 'armorMod' | 'attackBonus' | 'extraAbilities' | 'loseFort' | 'loseRes' | 'lostAbilities' | 'lostResists' | 'element'>;
 
 export type Pool = Record<Element, number>;
 
@@ -713,9 +746,9 @@ export interface FightReport {
   /** The place fought over, if any: whether it was taken, and what that gave. */
   site: {
     kind: Site; won: boolean;
-    /** Cards and Units to pick at the end of the turn. */
+    /** What is paid at the end of the turn: cards and Units to pick, and (rules 8) crystals. */
     rewards: Player['rewards'];
-    /** Crystals that came at once, by colour; how many are still to be given a colour; and Fame from black rolls. */
+    /** Before rules 8, crystals came at once: by colour; how many were still to be given a colour; and Fame from black rolls. */
     crystals: BasicColor[]; choose: number; fame: number;
   } | null;
   /** Fame gained during the fight by cards, Units and Skills, for no one enemy. */
@@ -753,7 +786,7 @@ export interface Combat {
   /** Dungeons, tombs and monastery burnings are fought alone. */
   noUnits: boolean;
   /** The unblocked attack currently being assigned. */
-  damage: { enemy: number; remaining: number } | null;
+  damage: { enemy: number; remaining: number; /** The hero picked this one to come first (rules 8). */ chosen?: true } | null;
   // ---- rules 2
   /** Added to every Unit's Attack and Block this combat (Into the Heat). */
   unitBonus: number;
@@ -813,7 +846,7 @@ export interface GameState {
   ruinPile: string[];
   decks: { advanced: string[]; spells: string[]; artifacts: string[]; regular: string[]; elite: string[] };
   /** Offers; index 0 is the lowest (oldest) slot. */
-  offers: { advanced: string[]; spells: string[]; units: string[] };
+  offers: { advanced: string[]; spells: string[]; units: string[]; /** Advanced Actions among the Units, sold at monasteries (rules 8). */ monastery?: string[] };
   commonSkills: string[];
   /** The player whose turn is ending while they make end-of-turn choices. */
   /**
@@ -821,7 +854,9 @@ export interface GameState {
    * `finishTurn`, so the choices can still be taken back. `refill`: offers a card was taken from, topped up
    * from their decks only when the turn is finished (a new card turned up could not be taken back).
    */
-  endOfTurn: { playerId: number; again: boolean; /** Waiting for the hero to finish the turn: claims are made, and cards may be discarded before drawing. */ confirm?: boolean; refill?: ('advanced' | 'spells')[]; /** Time Bending: no cards are drawn. */ noDraw?: boolean; /** The deck ran out in the draw, this many cards short: Long Night may go on with it (rules 7). */ owed?: number } | null;
+  endOfTurn: { playerId: number; again: boolean; /** Waiting for the hero to finish the turn: claims are made, and cards may be discarded before drawing. */ confirm?: boolean; refill?: ('advanced' | 'spells')[]; /** Time Bending: no cards are drawn. */ noDraw?: boolean; /** The deck ran out in the draw, this many cards short: Long Night may go on with it (rules 7). */ owed?: number; /** No card was used this turn: one must be discarded before it ends (rules 8). */ owes?: boolean; /** The reward at the head was picked to come first (rules 8). */ picked?: boolean } | null;
+  /** The Round is over and heroes with Banners on their Units may take them back, one after another, before the decks are shuffled (rules 8). */
+  bannerQueue?: number[];
   coreRevealed: boolean;
   cityLevel: number;
   cityCount: number;

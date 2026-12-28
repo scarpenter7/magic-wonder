@@ -29,6 +29,7 @@ describe('carrying a game across a reload', () => {
     vi.useFakeTimers();
     vi.resetModules();
     localStorage.clear();
+    sessionStorage.clear();
     delete (globalThis as { claude?: unknown }).claude;
   });
 
@@ -108,6 +109,37 @@ describe('carrying a game across a reload', () => {
     expect(document.querySelector('.round')!.textContent).toBe(`Round ${g.state.round} of 4`);
     expect(document.querySelector('.log')!.textContent).toContain('Sam: something');
     expect(localStorage.getItem('mw-restoring')).toBeNull();
+  });
+
+  it('goes on with the tutorial where a reload left it, in the middle of a fight, and forgets it once it is left (Sam, 2026-12-28)', async () => {
+    await import('../src/ui/main');
+    click(document.getElementById('tutorial'));
+    const title = () => document.querySelector('.coach h3')?.textContent;
+    for (let i = 0; i < 60 && title() !== 'Defend'; i++) {
+      const lit = document.querySelector('.spot:not(.look)');
+      // (A space of the map and a half of a card take the same click as a button.)
+      click(lit);
+    }
+    expect(title()).toBe('Defend');
+    expect(localStorage.getItem('mw-save')).toBeNull();
+    // The page is loaded anew: the same step of the same fight, with its button lit.
+    document.body.innerHTML = '<div id="app"></div>';
+    vi.resetModules();
+    await import('../src/ui/main');
+    expect(title()).toBe('Defend');
+    expect(document.querySelector('.combatscreen .coach .todo')!.textContent).toContain('Click Defend');
+    const lit = document.querySelector('.spot:not(.look)');
+    expect(lit!.textContent).toContain('Defend');
+    click(lit);
+    expect(title()).toBe('Strike back');
+    // Left, it does not come back.
+    click(document.querySelector('[data-tut="exit"]'));
+    expect(document.getElementById('start')).not.toBeNull();
+    document.body.innerHTML = '<div id="app"></div>';
+    vi.resetModules();
+    await import('../src/ui/main');
+    expect(document.querySelector('.coach')).toBeNull();
+    expect(document.getElementById('start')).not.toBeNull();
   });
 
   it('does not try twice to open a kept game that broke the page, nor one that is not a game', async () => {

@@ -4,14 +4,8 @@ import { UNITS, applyAction, legalActions, unitBonus, type GameState } from '../
 
 /** The tutorial's fight in its Attack phase, the hero with Peasants and Utem Guardsmen. */
 async function fight(): Promise<GameState> {
-  const { TUTORIAL, tutorialGame } = await import('../src/ui/tutorial');
-  let s = tutorialGame();
-  for (const step of TUTORIAL) {
-    if (step.title === 'Block') break;
-    if (!step.want) continue;
-    s = structuredClone(applyAction(s, legalActions(s).find((x) => step.want!(x, s))!).state);
-    step.after?.(s);
-  }
+  const { orcFight } = await import('./orcfight');
+  let s = orcFight();
   s.combat!.phase = 'attack';
   s.players[s.combat!.playerId].units = [{ id: 'peasants', spent: false, wounds: 0, damaged: false }, { id: 'herbalists', spent: false, wounds: 0, damaged: false }];
   return s;

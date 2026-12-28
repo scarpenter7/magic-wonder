@@ -74,6 +74,11 @@ export function actionIcon(text: string, a?: Action | null): string {
       const site = p && now ? now.hexes[`${p.q},${p.r}`]?.site : undefined;
       return a.type === 'enterSite' && site ? place(site, 'swords') : named('swords');
     }
+    case 'forfeit': return named('endturn');
+    case 'nextAttack': return named('wound');
+    case 'rewardFirst': return said || named('choose');
+    case 'takeBanner': return named('drawpile');
+    case 'keepBanners': return named('unit');
     case 'burnMonastery': return named('burn');
     case 'plunder': return named('plunder');
     case 'parley': return named('influence');

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ENEMY, applyAction, legalActions, type Combat, type GameState } from '../src/engine';
+import { ENEMY, type Combat, type GameState } from '../src/engine';
 
 // The combat screen, one row per enemy (Sam, 2026-12-08): on the left the enemy's whole picture, its name and its kind;
 // in the middle its figures and traits; on the right a bar as wide as the row, and under it the one choice to make.
@@ -9,14 +9,8 @@ import { ENEMY, applyAction, legalActions, type Combat, type GameState } from '.
 
 /** The tutorial's fight, in the phase asked for, against the enemies named, with nothing gathered. */
 async function fight(phase: Combat['phase'], ...ids: string[]): Promise<GameState> {
-  const { TUTORIAL, tutorialGame } = await import('../src/ui/tutorial');
-  let s = tutorialGame();
-  for (const step of TUTORIAL) {
-    if (step.title === 'Block') break;
-    if (!step.want) continue;
-    s = structuredClone(applyAction(s, legalActions(s).find((x) => step.want!(x, s))!).state);
-    step.after?.(s);
-  }
+  const { orcFight } = await import('./orcfight');
+  let s = orcFight();
   const c = s.combat!;
   c.phase = phase;
   const model = c.enemies[0];

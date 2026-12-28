@@ -45,16 +45,9 @@ describe('G123: every button in the turn panel and the combat screen has an icon
   for (const look of ['midjourney', 'drawn']) {
     it(`in a fight and at a village, every button of the combat screen and the site box is marked (${look})`, async () => {
       localStorage.setItem('mw-visuals', look);
-      const { TUTORIAL, tutorialGame } = await import('../src/ui/tutorial');
-      const { applyAction, legalActions } = await import('../src/engine');
+      const { orcFight } = await import('./orcfight');
       // The tutorial's fight, from its Block phase on: block or take the blow, share out damage, attack, end it.
-      let s = tutorialGame();
-      for (const step of TUTORIAL) {
-        if (step.title === 'Block') break;
-        if (!step.want) continue;
-        s = structuredClone(applyAction(s, legalActions(s).find((x) => step.want!(x, s))!).state);
-        step.after?.(s);
-      }
+      let s = orcFight();
       s.players[0].units = [{ id: 'peasants', spent: false, wounds: 0, damaged: false }];
       localStorage.setItem('mw-save', JSON.stringify({ v: 1, state: s, log: [], ai: { playouts: 20, maxMs: 100 } }));
       await import('../src/ui/main');

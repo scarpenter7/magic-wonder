@@ -7,7 +7,7 @@ import {
 } from './state';
 import {
   BASIC_COLORS, DIE_FACES,
-  type BasicColor, type Combat, type CombatEnemy, type Effect, type GameState, type ManaColor, type Op, type Payment, type Player, type Pool,
+  type BasicColor, type Combat, type CombatEnemy, type Effect, type GameState, type ManaColor, type Op, type OwnChanges, type Payment, type Player, type Pool,
 } from './types';
 
 export const CHAOS = 'krang-master-of-chaos';
@@ -27,9 +27,11 @@ const OPPOSITE: Record<BasicColor, BasicColor> = { red: 'blue', blue: 'red', gre
 export const baseDef = (e: CombatEnemy): EnemyDef => ENEMY[e.enemyId];
 /** The token an enemy fights with in the block and damage phases: itself, or what it summoned. */
 export const attackerDef = (e: CombatEnemy): EnemyDef => ENEMY[e.summonedId ?? e.enemyId];
-export const enemyArmor = (e: CombatEnemy): number => Math.max(1, baseDef(e).armor + e.armorMod);
+/** The token effects reach: the enemy's own, but from rules 8 the monster standing in for a Summoner while it is there. */
+export const reachedDef = (e: CombatEnemy): EnemyDef => (e.own ? attackerDef(e) : baseDef(e));
+export const enemyArmor = (e: CombatEnemy): number => Math.max(1, reachedDef(e).armor + e.armorMod);
 export const enemyResists = (e: CombatEnemy): EnemyDef['resistances'] =>
-  (e.loseRes ? [] : e.lostResists ? baseDef(e).resistances.filter((r) => !e.lostResists!.includes(r)) : baseDef(e).resistances);
+  (e.loseRes ? [] : e.lostResists ? reachedDef(e).resistances.filter((r) => !e.lostResists!.includes(r)) : reachedDef(e).resistances);
 export const enemyAbilities = (e: CombatEnemy): EnemyAbility[] => {
   const all = [...attackerDef(e).abilities, ...e.extraAbilities];
   // A monster summoned in the Red city is Brutal, as its defenders are (rules 7).
@@ -43,10 +45,35 @@ export function enemyAttack(e: CombatEnemy): { value: number; element: Element }
 /** A Cumbersome enemy that still threatens: Move may be spent in the Block phase to slow it. */
 export const cumbersomeHere = (c: Combat): boolean =>
   c.enemies.some((e) => !e.defeated && !e.blocked && !e.noAttack && enemyAbilities(e).includes('cumbersome') && (enemyAttack(e)?.value ?? 0) > 0);
+/** What a fight has done to an enemy, apart from the token itself. */
+const changesOf = (e: CombatEnemy): OwnChanges => ({
+  noAttack: e.noAttack, armorMod: e.armorMod, attackBonus: e.attackBonus, extraAbilities: e.extraAbilities, loseFort: e.loseFort, loseRes: e.loseRes,
+  ...(e.lostAbilities ? { lostAbilities: e.lostAbilities } : {}), ...(e.lostResists ? { lostResists: e.lostResists } : {}), ...(e.element ? { element: e.element } : {}),
+});
+/** A summoned monster stands in for its Summoner: what was done to the Summoner waits for its return (rules 8). */
+export function standIn(e: CombatEnemy): void {
+  e.own = changesOf(e);
+  Object.assign(e, { noAttack: false, armorMod: 0, attackBonus: 0, extraAbilities: [], loseFort: false, loseRes: false });
+  delete e.lostAbilities; delete e.lostResists; delete e.element;
+}
+/** The monster is gone, and all that was done to it: the Summoner is as it was. */
+export function standBack(e: CombatEnemy): void {
+  if (!e.own) return;
+  delete e.lostAbilities; delete e.lostResists; delete e.element;
+  Object.assign(e, e.own);
+  delete e.own;
+}
+/** The enemy as it will stand once a monster summoned in its place is gone: the Summoner itself. */
+export function summonerOf(e: CombatEnemy): CombatEnemy {
+  if (!e.own) return e;
+  const back = { ...e, summonedId: null };
+  standBack(back);
+  return back;
+}
 /** Walls and a fortified enemy each count as one layer of fortification. */
 export function fortLayers(c: Combat, e: CombatEnemy): number {
   if (e.loseFort) return 0;
-  return (e.siteFortified && !c.ignoreSiteFort ? 1 : 0) + (baseDef(e).abilities.includes('fortified') && !e.lostAbilities?.includes('fortified') ? 1 : 0);
+  return (e.siteFortified && !c.ignoreSiteFort && !e.own ? 1 : 0) + (reachedDef(e).abilities.includes('fortified') && !e.lostAbilities?.includes('fortified') ? 1 : 0);
 }
 export const standing = (c: Combat): number[] => c.enemies.map((e, i) => (e.defeated ? -1 : i)).filter((i) => i >= 0);
 
@@ -287,6 +314,9 @@ function repeated(state: GameState, p: Player, effect: Effect, times: number): O
   return acc;
 }
 
+/** Enemies may still be kept from attacking: the first two phases, and from rules 8 while damage is dealt as well. */
+const beforeAttacks = (state: GameState, c: Combat): boolean => c.phase === 'ranged' || c.phase === 'block' || (c.phase === 'damage' && state.rules >= 8);
+
 /** Every concrete way to resolve an effect right now. An empty list means it cannot be played. */
 /**
  * Move gathered in a fight under Agility, as the phase's Attack (Sam, 2026-12-08): Attack one for one in the Attack
@@ -429,7 +459,8 @@ export function resolutions(state: GameState, p: Player, effect: Effect): Op[][]
       return out;
     }
     case 'enemy': {
-      if (!c || phase === 'damage') return [];
+      // (From rules 8 special effects work in the damage phase too: rulebook, p. 8.)
+      if (!c || (phase === 'damage' && state.rules < 8)) return [];
       if (effect.destroy && phase !== 'attack') return [];
       if ((effect.noAttack || effect.attack) && phase === 'attack' && !effect.loseResist) return [];
       const out: Op[][] = [];
@@ -441,12 +472,12 @@ export function resolutions(state: GameState, p: Player, effect: Effect): Op[][]
         if (effect.resisted && state.rules >= 4 && enemyResists(e).includes(effect.resisted)) continue;
         if (effect.loseResist) {
           // Chill: stops the attack, takes the resistance away, or both, whichever there is to do.
-          const stops = !!effect.noAttack && phase !== 'attack' && !!enemyAttack(e) && !e.noAttack && !e.blocked;
+          const stops = !!effect.noAttack && phase !== 'attack' && !!enemyAttack(e) && !e.noAttack && !e.blocked && !e.dealt;
           const strips = enemyResists(e).includes(effect.loseResist);
           if (stops || strips) out.push([{ op: 'enemy', target, ...(stops ? { noAttack: true } : {}), ...(strips ? { loseResist: effect.loseResist } : {}) }]);
           continue;
         }
-        if ((effect.noAttack || effect.attack) && (!enemyAttack(e) || e.noAttack || e.blocked)) continue;
+        if ((effect.noAttack || effect.attack) && (!enemyAttack(e) || e.noAttack || e.blocked || e.dealt)) continue;
         const armor = effect.armorPerResistance ? -enemyResists(e).length : fortified && effect.fortifiedArmor ? effect.fortifiedArmor : effect.armor;
         if (effect.armorPerResistance && !armor) continue;
         out.push([{
@@ -459,7 +490,7 @@ export function resolutions(state: GameState, p: Player, effect: Effect): Op[][]
       return out;
     }
     case 'enemies': {
-      if (!c || phase === 'damage') return [];
+      if (!c || (phase === 'damage' && state.rules < 8)) return [];
       const { kind: _k, resisted, ...rest } = effect;
       return [[{ op: 'enemies', ...rest, ...(resisted && state.rules >= 4 ? { resisted } : {}) }]];
     }
@@ -633,14 +664,14 @@ export function resolutions(state: GameState, p: Player, effect: Effect): Op[][]
       return [[{ op: 'flight', ...flight }]];
     }
     case 'sourceFreeze': return [[{ op: 'sourceFreeze' }]];
-    case 'shrug': return c && (phase === 'ranged' || phase === 'block') ? [[{ op: 'shrug', amounts: effect.amounts }]] : [];
+    case 'shrug': return c && (phase === 'ranged' || phase === 'block' || (phase === 'damage' && state.rules >= 8)) ? [[{ op: 'shrug', amounts: effect.amounts }]] : [];
     case 'shapeshift': return p.shapeshift ? [] : [[{ op: 'shapeshift' }]];
     case 'vengeance': {
-      if (!c || (phase !== 'ranged' && phase !== 'block')) return [];
+      if (!c || !beforeAttacks(state, c)) return [];
       const out: Op[][] = [];
       for (const target of standing(c)) {
         const e = c.enemies[target];
-        if (!enemyAttack(e) || e.noAttack || e.blocked) continue;
+        if (!enemyAttack(e) || e.noAttack || e.blocked || e.dealt) continue;
         out.push([{ op: 'enemy', target, attack: -1, cumbersome: true }, { op: 'vengeance' }]);
       }
       return out;
@@ -681,14 +712,14 @@ export function resolutions(state: GameState, p: Player, effect: Effect): Op[][]
     case 'cardAttackBonus':
       return c && (phase === 'ranged' || phase === 'attack') && !p.cardAttackBonus ? [[{ op: 'cardAttackBonus', ranged: effect.ranged, melee: effect.melee }]] : [];
     case 'knowPrey': {
-      if (!c || phase === 'damage') return [];
+      if (!c || (phase === 'damage' && state.rules < 8)) return [];
       const out: Op[][] = [];
       for (const target of standing(c)) {
         const e = c.enemies[target];
         for (const ability of new Set(enemyAbilities(e))) {
           if (ability !== 'summon' && ability !== 'cumbersome') out.push([{ op: 'enemy', target, loseAbility: ability }]);
         }
-        if (baseDef(e).abilities.includes('fortified') && !enemyAbilities(e).includes('fortified') && !e.lostAbilities?.includes('fortified')) {
+        if (reachedDef(e).abilities.includes('fortified') && !enemyAbilities(e).includes('fortified') && !e.lostAbilities?.includes('fortified')) {
           out.push([{ op: 'enemy', target, loseAbility: 'fortified' }]);
         }
         for (const resist of enemyResists(e)) out.push([{ op: 'enemy', target, loseResist: resist }]);
@@ -787,8 +818,8 @@ export function resolutions(state: GameState, p: Player, effect: Effect): Op[][]
     case 'spaceBending': return phase || p.interacted || p.actionDone || p.rested || p.spaceBending ? [] : [[{ op: 'spaceBending' }]];
     case 'timeBending': return p.timeBending ? [] : [[{ op: 'timeBending' }]];
     case 'wingsOfNight': {
-      if (!c || (phase !== 'ranged' && phase !== 'block')) return [];
-      const attackers = standing(c).filter((i) => enemyAttack(c.enemies[i]) && !c.enemies[i].noAttack && !c.enemies[i].blocked);
+      if (!c || !beforeAttacks(state, c)) return [];
+      const attackers = standing(c).filter((i) => enemyAttack(c.enemies[i]) && !c.enemies[i].noAttack && !c.enemies[i].blocked && !c.enemies[i].dealt);
       // One enemy is stopped as the Spell is played. More can follow while the fight lasts, for 1 Move, then 2, and so on.
       if (state.rules >= 4) return c.wings ? [] : attackers.map((target) => [{ op: 'enemy', target, noAttack: true }, { op: 'wings' }]);
       const out: Op[][] = [];
@@ -801,8 +832,8 @@ export function resolutions(state: GameState, p: Player, effect: Effect): Op[][]
       return out;
     }
     case 'enemiesNoAttack': {
-      if (!c || (phase !== 'ranged' && phase !== 'block')) return [];
-      const attackers = standing(c).filter((i) => enemyAttack(c.enemies[i]) && !c.enemies[i].noAttack && !c.enemies[i].blocked);
+      if (!c || !beforeAttacks(state, c)) return [];
+      const attackers = standing(c).filter((i) => enemyAttack(c.enemies[i]) && !c.enemies[i].noAttack && !c.enemies[i].blocked && !c.enemies[i].dealt);
       return subsets(attackers).filter((t) => t.length <= effect.max).map((t) => t.map((target) => ({ op: 'enemy', target, noAttack: true }) as Op));
     }
     case 'offerUnitAbility': {
@@ -1219,7 +1250,13 @@ export function applyOps(state: GameState, p: Player, ops: Op[], preview = false
         p.discard.push(WOUND);
         if (!preview) drawFor(state, p, 1);
         break;
-      case 'discard': p.discard.push(...p.hand.splice(o.handIndex, 1)); break;
+      case 'discard': {
+        const [card] = p.hand.splice(o.handIndex, 1);
+        p.discard.push(card);
+        // (A Skill's discard counts as the card a hero must play or discard each turn.)
+        if (state.rules >= 8) p.cardsUsed++;
+        break;
+      }
       case 'throwAway': p.hand.splice(o.handIndex, 1); break;
       case 'playExtra': p.playArea.push(...p.hand.splice(o.handIndex, 1)); break;
       case 'terrain':

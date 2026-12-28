@@ -199,7 +199,7 @@ const SITE_DEFENDERS: Partial<Record<Site, EnemyGroup[]>> = {
   ruins: ['orc', 'draconum', 'keep', 'mageTower', 'dungeon', 'city'],
 };
 const SITE_REWARDS: Record<Site, string[]> = {
-  portal: [], village: ['units', 'healing', 'cards'], monastery: ['units', 'healing', 'artifact'], glade: ['mana', 'healing'], mine: ['crystals'],
+  portal: [], village: ['units', 'healing', 'cards'], monastery: ['units', 'healing', 'advanced', 'artifact'], glade: ['mana', 'healing'], mine: ['crystals'],
   keep: ['units', 'cards'], mageTower: ['spell', 'units'], city: ['units', 'spell', 'artifact', 'advanced'], den: ['crystals'], spawningGrounds: ['artifact', 'crystals'],
   dungeon: ['spell', 'artifact'], tomb: ['spell', 'artifact'], ruins: ['fame', 'artifact', 'spell', 'advanced', 'units', 'crystals'],
 };
@@ -293,7 +293,7 @@ function unitEntries(): Entry[] {
 // ---------------------------------------------------------------- cards
 
 const GET_CARD: Record<'advanced' | 'spell' | 'artifact', { text: string; sites: Site[] }> = {
-  advanced: { text: 'Gained at every even level, from the Advanced Actions offer. A green city sells them for 6 Influence, and some ancient ruins give one.', sites: ['city', 'ruins'] },
+  advanced: { text: 'Gained at every even level, from the Advanced Actions offer. Each monastery adds one to the Units on offer, sold at any monastery for 6 Influence. A green city sells those of the Advanced Actions offer, or the unseen top card of the deck, for 6 Influence. Some ancient ruins give one.', sites: ['monastery', 'city', 'ruins'] },
   spell: { text: 'Won by conquering a mage tower, and from dungeons, tombs and some ancient ruins. A conquered mage tower or a blue city sells them for 7 Influence plus a mana of the Spell\'s colour.', sites: ['mageTower', 'dungeon', 'tomb', 'ruins', 'city'] },
   artifact: { text: 'Won at spawning grounds, dungeons, tombs and some ancient ruins, or by burning a monastery. A red city sells them for 12 Influence.', sites: ['spawningGrounds', 'dungeon', 'tomb', 'ruins', 'monastery', 'city'] },
 };
