@@ -176,6 +176,24 @@ describe('a kept game whose log holds plays that were taken back', () => {
     expect(logged()).toEqual([...before, 'Sam: March (basic): Move 2', 'Sam: March (basic): Move 2']);
   });
 
+  // The first of these cost a player their game for an hour on 2026-12-28: it would not open.
+  it('opens whatever part of the turn the log still holds', async () => {
+    const first = start(['march', 'stamina', 'threaten', 'rage']);
+    const g = new Game(first);
+    for (const c of ['march', 'stamina', 'threaten']) g.act(g.legal().find((a) => a.type === 'playCard' && a.mode === 'basic' && g.state.players[0].hand[a.handIndex] === c)!);
+    const steps = g.moves.map((m) => ({ action: m.action, text: actionText(m.action, m.before), cardId: 'handIndex' in m.action ? m.before.players[0].hand[m.action.handIndex] : undefined }));
+    const all = g.moves.map((m) => `Sam: ${logText(m.action, m.before)}`);
+    for (let held = 0; held < 8; held++) {
+      document.body.innerHTML = '<div id="app"></div>';
+      vi.resetModules();
+      localStorage.clear();
+      const log = all.filter((_, i) => held & (1 << i));
+      await show(g.state, log, { turns: [{ pid: 0, round: first.round, start: first, ended: false, steps, open: true }] });
+      expect(document.querySelector('.turnbox'), `held ${held}`).not.toBeNull();
+      expect(logged().filter((l) => log.some((x) => logWords(x, g.state) === l)).length, `held ${held}`).toBeGreaterThanOrEqual(held & 4 ? 1 : 0);
+    }
+  });
+
   it('leaves a turn that is not kept for Replay as it was', async () => {
     const lines = ['Sam: Strong: Move 4', 'Sam: Strong: Move 4', 'Sam: End turn', 'Bo: End turn'];
     await show(start(['march', 'rage']), lines);

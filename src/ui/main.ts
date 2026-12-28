@@ -551,7 +551,9 @@ function tidyLog(turns: BackTurn[]): BackTurn[] {
     // Once a turn is over nothing more is taken back, and what its last move brought stands as it was said.
     const last = steps.length - 1;
     const end = kept.open ? log.length : at[last] + 1;
-    const step = new Map(at.map((k, i) => [k, i] as const));
+    // (The turn's first lines may be gone from the log, or be worded otherwise: those moves have no place in it.)
+    const step = new Map<number, number>();
+    at.forEach((k, i) => step.set(k, i));
     const anew: string[] = [];
     for (let k = from; k < end; k++) {
       const i = step.get(k);
@@ -586,7 +588,9 @@ function continueGame(kept: Kept): void {
     else lastTurn[r.pid] = r;
     back.push({ kept: k, rec: r });
   }
-  nameOldCards(tidyLog(back));
+  // The log is put right if it can be, and never at the cost of the game.
+  const told = [...log];
+  try { nameOldCards(tidyLog(back)); } catch { log = told; }
   // What each player had already seen in their tabs (G82); a hero not in it sees all at first sight.
   seen = new Map();
   for (const [id, x] of Object.entries(kept.seen && typeof kept.seen === 'object' ? kept.seen : {})) {
