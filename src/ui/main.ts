@@ -2586,7 +2586,7 @@ function combatScreen(s: GameState, legal: Action[], top: { left: string; right:
   const c = s.combat!;
   if (combatHidden && combatHidden === fightId(s)) return `<button class="combatshowbar" data-combatshow title="Bring the combat screen back: nothing in the fight has changed">${iconSvg('swords', 18)} Combat: show</button>`;
   const phases = PHASES.map(([k, name]) => `<span class="phase${c.phase === k ? ' on' : ''}">${name}</span>`).join('<i>›</i>');
-  return `<div class="combatscreen${lesson ? ' withcoach' : ''}" data-key="combat-screen" role="dialog" aria-label="Combat">
+  return `<div class="combatscreen${lesson ? ' lesson withcoach' : ''}" data-key="combat-screen" role="dialog" aria-label="Combat">
     <div class="cshead"><h2>${iconSvg('swords', 22)} Combat${c.nightRules ? ' · night rules' : ''}</h2><div class="phases">${phases}</div><button class="cshide" data-combathide title="Hide the combat screen to see the map; it comes back from the Combat: show button, with nothing changed">${buttonIcon('hide')}Hide ▾</button></div>${lesson}
     <div class="cstop"><div class="cstopleft">${top.left}</div><div class="cstopright">${top.right}</div></div>
     <div class="csrows">${c.enemies.map((_, i) => combatRow(s, c, i, legal)).join('')}</div>
@@ -3832,11 +3832,14 @@ function keepCoachInSight(aim: Element | undefined): void {
     const text = panel.querySelector('p')!;
     if (!panel.classList.contains('infight') || (inSight(panel.lastElementChild!) && text.clientHeight >= Math.min(text.scrollHeight, 70))) return;
     const side = document.querySelector('.side')!.getBoundingClientRect();
-    document.querySelector('.combatscreen.withcoach')?.classList.remove('withcoach');
+    document.querySelector('.combatscreen.withcoach')?.classList.replace('withcoach', 'low');
     panel.classList.replace('infight', 'out');
     app().append(panel);
     const zoom = textScale();
     Object.assign(panel.style, { left: `${side.left / zoom}px`, top: `${side.top / zoom}px`, width: `${side.width / zoom}px` });
+    // The rows have the whole width now, and other heights.
+    const rows = document.querySelector<HTMLElement>('.combatscreen .csrows');
+    if (rows && aim && rows.contains(aim)) showInRows(rows, aim);
     return;
   }
   const asked = `${tutorial!.i}|${words.textContent}`;
@@ -3940,7 +3943,7 @@ function wireCoach(): void {
 onResize(() => { if (game) render(null); });
 if (typeof window !== 'undefined') window.addEventListener('scroll', pinTodo, { passive: true });
 let refit: ReturnType<typeof setTimeout> | undefined;
-if (typeof window !== 'undefined') window.addEventListener('resize', () => { if (tutorial && game && !replay) { clearTimeout(refit); refit = setTimeout(() => { if (tutorial && game && !replay) render(null); }, 120); } });
+if (typeof window !== 'undefined') window.addEventListener('resize', () => { if (tutorial && game && !replay) { clearTimeout(refit); refit = setTimeout(() => { if (tutorial && game && !replay) { coachAsked = ''; render(null); } }, 120); } });
 guideSource(() => ({ state: game?.state ?? null, portrait: (id, size) => (game ? heroPortrait(game.state.players[id].hero, heroColor(game.state.players[id].hero, id), size) : '') }));
 
 /** Begin the guided playthrough: one hero, a prepared position, and the coach at step one (or where a reload left it). */

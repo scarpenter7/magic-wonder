@@ -985,13 +985,16 @@ body[data-theme="midjourney"] polygon.hex.sel { stroke: #fff2c4; stroke-width: 1
 .coach.infight > * { flex: none; } .coach.infight > p { flex: 0 1 auto; min-height: 40px; overflow: auto; }
 .coach.infight .todo { margin-bottom: 8px; }
 /* The lesson says which card helps, and what matters of an enemy: the rows are kept low, so that two of them fit. */
-.withcoach .cshints, .withcoach .traititem[data-kw="attack"] small, .withcoach .cerow:not(:only-child) .traititem small { display: none; }
-.withcoach .cerow:not(:only-child) { grid-template-columns: 110px minmax(170px, .8fr) minmax(200px, 1.4fr); gap: 12px; padding: 8px 12px; }
-.withcoach .cerow:not(:only-child) .cepic { width: 88px; } .withcoach .cerow:not(:only-child) .cename { margin-top: 1px; font-size: 15px; }
+.lesson .cshints, .lesson .traititem[data-kw="attack"] small, .lesson .cerow:not(:only-child) .traititem small { display: none; }
+@container (min-width: 560px) { .lesson .cerow:not(:only-child) { grid-template-columns: 110px minmax(170px, .8fr) minmax(200px, 1.4fr); gap: 12px; padding: 8px 12px; } }
+.lesson .cerow:not(:only-child) .cepic { width: 88px; } .lesson .cerow:not(:only-child) .cename { margin-top: 1px; font-size: 15px; }
 .combatscreen .spot.look { outline-offset: 3px; } .tabcards .unitslot.spot { outline-offset: -4px; }
-@media (min-width: 901px) { .mapwrap:has(> .withcoach) { min-height: 0; } }
+.mapwrap g.spot.look { animation: none; filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 7px #ffd76a); }
+@media (min-width: 901px) { .mapwrap:has(> .lesson) { min-height: 0; } }
+/* Too low for the coach beside the enemies (it stands over the side column then): the fight's title gives way as well. */
+.combatscreen.low { gap: 4px; padding: 7px 12px; } .combatscreen.low .cshead h2 { display: none; } .combatscreen.low .cshide { padding: 2px 10px; }
 /* In a narrow window the page scrolls: the fight is kept low enough for the hand under it, and what to do stays on top. */
-@media (max-width: 900px) { .mapwrap:has(> .withcoach) { height: max(46vh, 380px); } }
+@media (max-width: 900px) { .mapwrap:has(> .lesson) { height: max(46vh, 440px); } }
 .coach.todopin { position: fixed; z-index: 60; left: 8px; right: 8px; top: 6px; width: auto; padding: 0; border-radius: 7px; box-shadow: 0 4px 18px #000c; } .coach.todopin .todo { margin: 0; }
 @container (max-width: 800px) {
   .mapwrap > .combatscreen.withcoach { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 1fr); }

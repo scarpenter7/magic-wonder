@@ -346,7 +346,7 @@ export const TUTORIAL: TutorialStep[] = [
   {
     title: 'A Unit that resists', tab: 'units', button: 'Guardian Golems', want: (a) => a.type === 'assignDamage' && a.to === 0,
     todo: 'Click Guardian Golems take the damage.',
-    text: 'Your Guardian Golems have Armor 3 and resist physical damage. A Unit that resists an attack first stops as much as its Armor, unharmed: 3 of the 5. The 2 left Wound the Golems, and that stops as much again, so none reaches you. A blow of 3 or less would not even have Wounded them. Peasants, with the same Armor but no resistance, would be Wounded and stop only 3; the other 2 would reach you.',
+    text: 'For a Unit, resisting works in its own way. The Guardian Golems have Armor 3 and resist physical damage, so they stop twice: first 3 unharmed, then, Wounded, 3 more. The blow of 5 ends there, and none of it reaches you. The Peasants have the same Armor but resist nothing: they would stop only 3, and 2 would reach you. (A blow of 3 or less would not even Wound the Golems.)',
   },
   {
     title: 'Half an Attack', tab: 'hand', card: 'rage', want: plays('rage', 'strong'),

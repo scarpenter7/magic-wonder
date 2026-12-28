@@ -75,7 +75,7 @@ export function applySizes(): void {
 /** A fight of the tutorial has the coach beside the enemies: it asks for more height, and the cards may shrink for it. */
 const LESSON_MIN_H = 330;
 const LESSON_CARDS = 0.7;
-const lessonFight = (): boolean => !!document.querySelector('.combatscreen.withcoach');
+const lessonFight = (): boolean => !!document.querySelector('.combatscreen.lesson');
 /**
  * How far the hand is too tall: past half the screen, or leaving the map less than its least height. The map's room is
  * measured up to where the hand begins, since the map keeps a least height of its own and would run under the hand.
