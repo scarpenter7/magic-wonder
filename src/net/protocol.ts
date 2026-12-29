@@ -6,10 +6,10 @@
 // A player whose turn it is sends their actions to that page, which checks each against the rules before adding it
 // to the record. Nothing a page hears from another is trusted until the rules accept it.
 
-import { HEROES, type Action } from '../engine';
+import { HEROES, type Action, type UndoEntry } from '../engine';
 
 /** One line of the record: an action, or taking the last one back. */
-export type Entry = Action | { type: 'undo' };
+export type Entry = Action | UndoEntry;
 
 /** Who sits where. A `local` seat is played at the host's own screen; a `remote` one by whoever holds `who`. */
 export interface Seat { hero: string; kind: 'local' | 'ai' | 'remote'; who: string | null; name: string }

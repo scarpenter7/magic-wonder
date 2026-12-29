@@ -187,11 +187,11 @@ describe('the cards in hand', () => {
 
   it('marks what cannot be undone, says what the next level takes and brings, and folds panels away', async () => {
     await open();
-    // Ending the turn draws cards, so it cannot be taken back; a card played for Move can.
+    // A card played for Move can be taken back, and so can the end of the actions, until End turn draws the cards.
     click(card('stamina').querySelector('.zone.basic'));
     const end = [...document.querySelectorAll('button')].find((b) => b.textContent!.trim() === 'Finish actions')!;
-    expect(end.querySelector('.lock')).not.toBeNull();
-    hover(end.querySelector('.lock'));
+    expect(end.querySelector('.lock')).toBeNull();
+    hover(document.querySelector('.turnbox small .lock'));
     expect(document.getElementById('tip')!.textContent).toContain('Cannot be undone');
     click(card('march').querySelector('.sidetab'));
     const sideways = [...document.querySelectorAll('.sidemenu button')].find((b) => b.textContent!.startsWith('Move'))!;

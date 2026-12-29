@@ -10,7 +10,7 @@
 // game takes the role back when they are there, so that their say over the seats (and the lobby) works as before;
 // they alone may delete the game.
 
-import { Game, RULES, createGame, currentPlayerId } from '../engine';
+import { Game, RULES, createGame, currentPlayerId, type UndoEntry } from '../engine';
 import { CHUNK, MAX_SEND, canon, chain, cleanName, fit, newId, tailOf, type Beacon, type Claim, type Entry, type GameInfo, type Net, type Seat } from './protocol';
 
 export interface Hooks {
@@ -24,7 +24,8 @@ export interface Hooks {
   now?(): number;
 }
 
-const UNDO = canon({ type: 'undo' });
+/** The two ways a record says that a move was taken back (see `UndoEntry` in the engine). */
+const UNDO: Record<string, UndoEntry> = { [canon({ type: 'undo' })]: { type: 'undo' }, [canon({ type: 'undo', end: true })]: { type: 'undo', end: true } };
 /** How long the lease on keeping a game lasts, and how often it is renewed. */
 export const LEASE_MS = 10_000;
 const RENEW_MS = 3000;
@@ -52,7 +53,8 @@ export function freshGame(info: GameInfo): Game {
 
 /** The action this line stands for, if the rules allow it now (`kept`: a line of the game's record, already played). */
 export function resolve(game: Game, line: string, kept = false): Entry | null {
-  if (line === UNDO) return (kept ? game.couldUndo() : game.canUndo()) ? { type: 'undo' } : null;
+  const undo = Object.hasOwn(UNDO, line) ? UNDO[line] : null;
+  if (undo) return (kept ? game.couldUndo(undo) : game.mayUndo(undo)) ? undo : null;
   return game.legal().find((a) => canon(a) === line) ?? null;
 }
 
@@ -773,7 +775,7 @@ export class Session {
         this.resync();
         return false;
       }
-      if (entry.type === 'undo') this.game!.undo(); else this.game!.act(entry);
+      if (entry.type === 'undo') this.game!.undo(entry); else this.game!.act(entry);
       this.log.push(line);
       this.acked++;
     }

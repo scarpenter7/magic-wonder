@@ -3045,13 +3045,16 @@ function undoButton(g: Game): string {
  * written anew (their places in hand may have changed).
  */
 function retrace(g: Game, undone: { index: number; replaced: number }): void {
-  if (!recording || recording.steps.length < undone.replaced) { if (recording?.steps.length) recording.steps.pop(); return; }
+  if (!recording || recording.steps.length < undone.replaced) { if (recording?.steps.length) { recording.steps.pop(); reopened(recording); } return; }
   const again = g.moves.slice(undone.index).map((e) => {
     const pid = currentPlayerId(e.before)!;
     return { action: e.action, state: e.after, text: describeFor(e.action, e.before), cardId: 'handIndex' in e.action ? e.before.players[pid].hand[e.action.handIndex] : undefined };
   });
   recording.steps.splice(recording.steps.length - undone.replaced, undone.replaced, ...again);
+  reopened(recording);
 }
+/** With the end of its actions taken back, the turn goes on. */
+function reopened(r: TurnRecord): void { r.ended = r.steps.some((x) => x.action.type === 'endTurn' || x.action.type === 'finishTurn'); }
 
 // ---------------------------------------------------------------- rendering
 
@@ -4095,7 +4098,7 @@ function draw(): void {
       if (k < 0) return;
       unsay(moves.slice(k), []);
       const at = recording ? (recording.start === game!.state ? 0 : recording.steps.findIndex((x) => x.state === game!.state) + 1) : 0;
-      if (recording && (at || recording.start === game!.state)) recording.steps.length = at;
+      if (recording && (at || recording.start === game!.state)) { recording.steps.length = at; reopened(recording); }
       // (A move made before a reload: the turn's record began after it.)
       else recording = null;
     };
@@ -4107,9 +4110,11 @@ function draw(): void {
       selectedCard = null;
       return render();
     }
+    const entry = game!.undoEntry();
+    if (!entry) return;
     const taken = game!.undo();
     if (tutorial) lessonBack();
-    online?.local({ type: 'undo' });
+    online?.local(entry);
     // The step that was taken back is no longer part of the turn; it is played backwards.
     if (tutorial) lessonUnsaid();
     else { retrace(game!, taken); unsay(moves.slice(taken.index), game!.moves.slice(taken.index)); }
@@ -4196,7 +4201,7 @@ function perform(a: Action, heard = false): number {
   const searched = searchWords(a, before, after);
   if (searched) announce(`Mana Search rolled ${searched}`, 5200);
   // Whether the move just made revealed something (or passed play).
-  ais[pid]?.observe(game.lastFixed);
+  ais[pid]?.observe(game.lastFixed || a.type === 'endTurn');
   remember(before, a, after, pid, text, cardId);
   if (tutorial) {
     // The step is done. Some steps then arrange the game for the next one.
@@ -4932,7 +4937,7 @@ function rebuildTurns(session: Session, g: Game): void {
     for (const lineText of session.log) {
       const entry = resolve(again, lineText, true);
       if (!entry) return;
-      if (entry.type === 'undo') { retrace(again, again.undo()); continue; }
+      if (entry.type === 'undo') { retrace(again, again.undo(entry)); continue; }
       const before = again.state;
       const pid = currentPlayerId(before);
       again.act(entry);
@@ -4955,7 +4960,7 @@ const hooks: Hooks = {
   apply(entry: Entry): number {
     if (entry.type === 'undo') {
       const moves = [...game!.moves];
-      const taken = game!.undo();
+      const taken = game!.undo(entry);
       retrace(game!, taken);
       unsay(moves.slice(taken.index), game!.moves.slice(taken.index));
       selectedCard = null;
