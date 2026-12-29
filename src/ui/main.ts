@@ -32,6 +32,7 @@ import { applyTextScale, setTextScale, textMenu, textScale } from './textsize';
 import { HERO_TINT } from './entries';
 import { landHolds, layLand, pictureLand, readyLand, setLand, slideLand } from './landpic';
 import { drawHexOver, hexOver, restHexOver } from './hexover';
+import { drawHeroLink, restHeroLink } from './herolink';
 import { rectOf, stillMap } from './stills';
 import { reachable, type Reach } from './reach';
 import { FAMILIES, LOCK, decisionPath, distinct, heldDice, setView, treeView, type Family, type HeldDice, type Leaf } from './choices';
@@ -1566,6 +1567,7 @@ function restMap(): void {
       wrap?.classList.remove('moving');
       if (wrap && el && shownBox) showView(el, wrap, shownBox);
       restHexOver();
+      restHeroLink();
     }, 250);
   };
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => requestAnimationFrame(wait));
@@ -1683,6 +1685,7 @@ function wireMap(): void {
   if (artSet()) stillMap();
   drawHexOver();
   applyView(true);
+  drawHeroLink();
   // The panel changes size (the window, or a border dragged): the same land is drawn to fit it.
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => {
     const el = document.getElementById('map');
@@ -2117,9 +2120,10 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
     const [x, y] = px(p.q, p.r);
     const here = s.players.filter((o) => o.q === p.q && o.r === p.r);
     const dx = (here.indexOf(p) - (here.length - 1) / 2) * g.heroGap;
+    const piece = heroPiece(p.hero, heroColor(p.hero, p.id));
     const k = `${p.q},${p.r}`;
     const move = ` data-hex="${k}"${interactive && moves.has(k) ? ` data-move="${k}"` : walk(k) ? ` data-walk="${k}"` : ''}`;
-    out += `<g transform="translate(${(x + dx).toFixed(1)} ${(y + g.heroY).toFixed(1)})" data-key="hero-${p.id}" data-state="${(x + dx).toFixed(1)},${(y + g.heroY).toFixed(1)}" ${tip(heroTip(s, p, passes(k) ? alarm(k) : ''))}${move}><g class="in">${p.id === (lead ?? pid) ? `<ellipse class="turnring" cy="${g.ring[0]}" rx="${g.ring[1]}" ry="${g.ring[2]}"/>` : ''}${heroPiece(p.hero, heroColor(p.hero, p.id))}</g></g>`;
+    out += `<g transform="translate(${(x + dx).toFixed(1)} ${(y + g.heroY).toFixed(1)})" data-key="hero-${p.id}" data-state="${(x + dx).toFixed(1)},${(y + g.heroY).toFixed(1)}" ${tip(heroTip(s, p, passes(k) ? alarm(k) : ''))}${move}><g class="in${piece.includes('class="heroline"') ? '' : ' outlined'}">${p.id === (lead ?? pid) ? `<ellipse class="turnring" cy="${g.ring[0]}" rx="${g.ring[1]}" ry="${g.ring[2]}"/>` : ''}${piece}</g></g>`;
   });
   return out + onHeroes + '</svg>';
 }
@@ -3762,7 +3766,7 @@ function draw(): void {
       <div class="sidescroll">
       ${fold('log', replay ? 'This turn so far' : 'Log', `<div class="log">${logLines(s, steps)}</div>`, { box: true, sum: steps.length ? esc(logWords(steps[0], s)) : '' })}
       ${online && !replay ? onlineBox() : ''}
-      ${fold('heroes', 'Heroes', heroOrder(s).map((o) => playerBox(s, s.players[o.id], o.id === pid, o.id === shown?.id, o)).join(''), { box: true, sum: heroOrder(s).map((o) => (o.id === pid ? `<b class="sumnow" style="--hero:${heroColor(s.players[o.id].hero, o.id)}">▶ ${esc(s.players[o.id].name)} ${s.players[o.id].fame}</b>` : `${esc(s.players[o.id].name)} ${s.players[o.id].fame}`)).join(' · ') })}
+      ${fold('heroes', 'Heroes', heroOrder(s).map((o) => playerBox(s, s.players[o.id], o.id === pid, o.id === shown?.id, o)).join(''), { box: true, sum: heroOrder(s).map((o) => (o.id === pid ? `<b class="sumnow" data-who="${o.id}" style="--hero:${heroColor(s.players[o.id].hero, o.id)}">▶ ${esc(s.players[o.id].name)} ${s.players[o.id].fame}</b>` : `<span data-who="${o.id}">${esc(s.players[o.id].name)} ${s.players[o.id].fame}</span>`)).join(' · ') })}
       <div class="box offers">${offers}</div>
       ${credit()}
       </div>

@@ -166,6 +166,8 @@ export const heroLook = (hero: string): Look => HERO_LOOK[hero] ?? STRANGER;
 
 /** The arched window of the hero frame (G68), in the frame's own units. */
 const WINDOW = 'M-8.1-3.6V-27.5Q-8.1-36.4 0.1-38.6Q8.4-36.4 8.4-27.5V-3.6Z';
+/** The outside of that frame, as the painting has it. */
+const FRAME = 'M-13.4 .9V-1.9H-12.6V-27.5Q-12.4-32.6-9.8-35.9Q-5.5-40.3 0-43.1Q5.5-40.3 9.8-35.9Q12.4-32.6 12.6-27.5V-1.9H13.4V.9Z';
 
 /**
  * A hero in the set's gothic frame (G68): their whole painting filling the arched window, the frame over it, the band of
@@ -192,7 +194,10 @@ export function heroArch(hero: string, color: string, glowing: boolean, simple =
   // The glow is a copy of the frame laid underneath: the painting covers its spill into the window, so the hero's
   // colour shines round the outside of the frame and never washes over the painting.
   const glow = glowing ? picture(frame, -13.5, -43.1, 27, 44.1, `style="filter: drop-shadow(0 0 1.4px ${color}) drop-shadow(0 0 2.6px ${color})"`) : '';
-  return `<g class="${glowing ? 'heroframe' : 'heroarch'}">${glow}${inner}<path d="${win}" fill="none" stroke="${color}" stroke-width="1.1" opacity=".9"/>${picture(frame, -13.5, -43.1, 27, 44.1, 'style="filter: drop-shadow(0 0 .35px #000)"')}<rect x="-9" y="-2.9" width="18" height="2.2" rx="1" fill="${color}" stroke="#1b1410" stroke-width=".4"/></g>`;
+  // The line round the piece while the mouse is on this hero (herolink.ts), out of sight until then. It lies over the
+  // glow, which would blur it, and under the painting, which it must not cover.
+  const line = glowing ? `<g class="heroline"><path class="edge" d="${FRAME}"/><path d="${FRAME}"/></g>` : '';
+  return `<g class="${glowing ? 'heroframe' : 'heroarch'}">${glow}${line}${inner}<path d="${win}" fill="none" stroke="${color}" stroke-width="1.1" opacity=".9"/>${picture(frame, -13.5, -43.1, 27, 44.1, 'style="filter: drop-shadow(0 0 .35px #000)"')}<rect x="-9" y="-2.9" width="18" height="2.2" rx="1" fill="${color}" stroke="#1b1410" stroke-width=".4"/></g>`;
 }
 
 /** A hero's playing piece: a painted standee on a base in the player's colour (or the drawn figure, without a painting). */
