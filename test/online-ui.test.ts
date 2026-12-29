@@ -183,6 +183,46 @@ describe('online play on screen', () => {
     expect(hub.errors).toEqual([]);
   }, 60000);
 
+  // Sam, 2026-12-29: "It should also say the player name in parentheses (Hedi)".
+  it.each([
+    ['Hedi', 'Krang (Hedi)'],
+    ['Maximiliana-Josephine the Third', 'Krang (Maximiliana-Josephin)'],
+    ['', 'Krang (Host)'],
+    ['krang', 'Krang'],
+    ['Tom & "Jo"', 'Krang (Tom & "Jo")'],
+  ])('says who plays the hero it waits for (%s)', async (nick, called) => {
+    const hub = new Hub();
+    const hostNet = (await connect(hub.viewer({ id: 'u_owner', level: 'admin' })))!;
+    let host!: Session;
+    const hostHooks = { load() {}, changed() {}, apply(e: Entry) { if (e.type === 'undo') host.game!.undo(e); else host.game!.act(e); return 0; } };
+    host = Session.host(hostNet, hostHooks, { seats: [{ hero: 'Krang', kind: 'local', who: null, name: '' }, { hero: 'Tovak', kind: 'ai', who: null, name: '' }, { hero: 'Wolfhawk', kind: 'remote', who: null, name: '' }], seed: 4, rounds: 2 }, nick);
+    (globalThis as { claude?: unknown }).claude = hub.viewer({ id: 'u_friend', guest: true });
+    await import('../src/ui/main');
+    await vi.advanceTimersByTimeAsync(200);
+    click([...document.querySelectorAll('button')].find((b) => b.textContent === 'Join as Wolfhawk'));
+    await vi.advanceTimersByTimeAsync(200);
+    host.start();
+    await vi.advanceTimersByTimeAsync(300);
+    // What the panel's heading and the online box's own line say while each of the others is to move.
+    const said: Record<string, Set<string>> = { Krang: new Set(), Tovak: new Set() };
+    for (let i = 0; i < 80 && !(said.Krang.size && said.Tovak.size); i++) {
+      const g = host.game!;
+      const p = g.state.players[currentPlayerId(g.state)!];
+      if (p.hero === 'Wolfhawk') { click(document.querySelector('[data-act]')); await vi.advanceTimersByTimeAsync(700); continue; }
+      said[p.hero].add(document.querySelector('.turnbox h2')!.textContent!);
+      said[p.hero].add(document.querySelector('.onlinegame .sum')!.textContent!.split(' · ').pop()!);
+      const legal = g.legal();
+      const a = legal.find((x) => x.type === 'endTurn') ?? legal[0];
+      g.act(a);
+      host.local(a);
+      await vi.advanceTimersByTimeAsync(700);
+    }
+    expect([...said.Krang]).toEqual([`Waiting for ${called}`, `waiting for ${called}`]);
+    // Nobody plays an AI hero, so there is no name to add.
+    expect([...said.Tovak]).toEqual(['Waiting for Tovak', 'waiting for Tovak']);
+    expect(hub.errors).toEqual([]);
+  }, 60000);
+
   it('has room for only so many unfinished online games, and says so', async () => {
     const hub = new Hub();
     const other = hub.viewer({ id: 'u_other', level: 'admin' });

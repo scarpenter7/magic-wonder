@@ -2450,6 +2450,16 @@ function whoPlays(p: Player): string {
   return `${esc(seat.name)}${online.present().has(seat.who) ? '' : ' · away'}`;
 }
 
+/**
+ * A hero the game waits for, with who plays them: "Tovak (Hedi)" (Sam, 2026-12-29). Only the hero where no one else is
+ * to be named: a game on one screen, an AI hero, an open seat, or a player who goes by the hero's own name.
+ */
+function withPlayer(p: Player): string {
+  const seat = online?.info.seats[p.id];
+  const name = seat && seat.kind !== 'ai' && seat.who !== null ? seat.name.trim() : '';
+  return !name || [p.name, p.hero].some((x) => x.toLowerCase() === name.toLowerCase()) ? p.name : `${p.name} (${name})`;
+}
+
 /** Three counts for a hero: cards in hand, still to draw, and discarded. The hero whose hand is on screen can open the piles from them. */
 function pileChips(p: Player, own: boolean, w: (name: string, value: number, flag?: string) => string): string {
   const set = p.tacticStore.length ? ` ${p.tacticStore.length} of them ${p.tacticStore.length === 1 ? 'is' : 'are'} set aside under Sparing Power.` : '';
@@ -3560,7 +3570,7 @@ function draw(): void {
   const tactic = p.tactic ? TACTICS[s.time].find((t) => t.number === p.tactic)!.name : '';
   const prompt = replay ? `Replay: ${esc(p.name)}'s last turn`
     : mine && !human ? esc(online!.status())
-    : !human ? (control(pid) === 'ai' || !online ? `${esc(p.name)} is thinking…` : online.info.seats[pid].kind === 'remote' && online.info.seats[pid].who === null ? `${esc(p.name)}'s seat is open — waiting for a player` : `Waiting for ${esc(p.name)}`)
+    : !human ? (control(pid) === 'ai' || !online ? `${esc(p.name)} is thinking…` : online.info.seats[pid].kind === 'remote' && online.info.seats[pid].who === null ? `${esc(p.name)}'s seat is open — waiting for a player` : `Waiting for ${esc(withPlayer(p))}`)
     : s.mindRead ? (s.mindRead.queue.length ? `${esc(s.players[s.mindRead.by].name)} cast ${s.mindRead.steal ? 'Mind Steal' : 'Mind Read'}: give up a ${s.mindRead.color} card` : 'Mind Steal: keep one of the cards given up?')
     : s.endOfTurn?.owed ? `Your deck ran out with ${s.endOfTurn.owed} more to draw: use Long Night and go on drawing, or end the turn`
     : s.bannerQueue?.length ? 'A new Round begins: take a Banner back into your deck, or leave them with your Units'
@@ -5331,7 +5341,7 @@ function onlineBox(): string {
 }
 /** What was last shown of the online game's state, to open its panel when that changes (G54). */
 let onlineSeen: string | null = null;
-/** The online game in one short line, for its folded heading: "Your game · 2 here", "Playing · waiting for Krang". */
+/** The online game in one short line, for its folded heading: "Your game · 2 here", "Playing · waiting for Krang (Sam)". */
 function onlineSummary(): string {
   const s = online!;
   if (!s.healthy() || s.note) return `<span class="bad">${esc(s.note || s.status())}</span>`;
@@ -5339,7 +5349,7 @@ function onlineSummary(): string {
   const st = game?.state;
   const now = st && st.phase !== 'gameOver' ? currentPlayerId(st) : null;
   const turn = now !== null && now !== undefined ? st!.players[now] : null;
-  const waiting = turn && control(turn.id) !== 'local' ? ` · waiting for ${esc(turn.name)}` : '';
+  const waiting = turn && control(turn.id) !== 'local' ? ` · waiting for ${esc(withPlayer(turn))}` : '';
   return `${who} · ${s.present().size} here${waiting}`;
 }
 
