@@ -14,7 +14,7 @@ class Page {
   loads = 0;
   hooks: Hooks = {
     load: () => { this.loads++; },
-    apply: (entry: Entry) => { const g = this.session.game!; if (entry.type === 'undo') g.undo(); else g.act(entry); return 0; },
+    apply: (entry: Entry) => { const g = this.session.game!; if (entry.type === 'undo') g.undo(entry); else g.act(entry); return 0; },
     changed: () => {},
   };
   constructor(public net: Net, public claude: Any) {}

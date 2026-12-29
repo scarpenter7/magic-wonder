@@ -23,7 +23,7 @@ describe('online play on screen', () => {
     const net = (await connect(hub.viewer({ id, guest: true })))!;
     const page = { net, session: null as Session | null, games: [] as import('../src/net/protocol').GameInfo[] };
     net.watchGames((g) => { page.games = g; });
-    const hooks = { load() {}, changed() {}, apply(e: Entry) { const g = page.session!.game!; if (e.type === 'undo') g.undo(); else g.act(e); return 0; } };
+    const hooks = { load() {}, changed() {}, apply(e: Entry) { const g = page.session!.game!; if (e.type === 'undo') g.undo(e); else g.act(e); return 0; } };
     return { page, hooks };
   }
 
@@ -108,7 +108,7 @@ describe('online play on screen', () => {
     const hostPage = hub.viewer({ id: 'u_owner', level: 'admin' });
     const hostNet = (await connect(hostPage))!;
     let host!: Session;
-    const hostHooks = { load() {}, changed() {}, apply(e: Entry) { if (e.type === 'undo') host.game!.undo(); else host.game!.act(e); return 0; } };
+    const hostHooks = { load() {}, changed() {}, apply(e: Entry) { if (e.type === 'undo') host.game!.undo(e); else host.game!.act(e); return 0; } };
     host = Session.host(hostNet, hostHooks, { seats: [{ hero: 'Krang', kind: 'local', who: null, name: '' }, { hero: 'Wolfhawk', kind: 'remote', who: null, name: '' }], seed: 4, rounds: 2 }, 'Sam');
 
     (globalThis as { claude?: unknown }).claude = hub.viewer({ id: 'u_friend', guest: true });
@@ -150,7 +150,7 @@ describe('online play on screen', () => {
     expect(host.log.length).toBe(before + 1);
     // What the host takes back leaves this page's log as well, and played again it stands there once.
     const log = () => document.querySelector('.log')!.innerHTML.split('<br>');
-    const send = async (e: Entry) => { if (e.type === 'undo') host.game!.undo(); else host.game!.act(e); host.local(e); await vi.advanceTimersByTimeAsync(700); };
+    const send = async (e: Entry) => { if (e.type === 'undo') host.game!.undo(e); else host.game!.act(e); host.local(e); await vi.advanceTimersByTimeAsync(700); };
     // (The guest's own turn first, where theirs is the first: a card played sideways, and the end of it.)
     for (let i = 0; i < 20 && host.control(currentPlayerId(host.game!.state)!) !== 'local'; i++) {
       const tab = document.querySelector('.hand .card .sidetab');

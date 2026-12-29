@@ -54,7 +54,7 @@ export function actionHelp(a: Action | { type: 'undo' }, s: GameState, p: Player
           ...extra,
           'You are done acting this turn. Cards played go to your discard pile; Move, Influence and mana tokens left over are lost.',
           'Then come the things that happen at the end of a turn: a reward to choose, a crystal from a mine you stand on, a Level reached. Before you draw, you may discard any cards you do not want from your hand.',
-          'End turn is the last button: it draws your cards and passes play. This step cannot be taken back.',
+          'End turn is the last button: it draws your cards and passes play. Until then this step can be taken back with Undo, unless it rolls or draws something: then it is marked with a padlock.',
         ],
       };
     }

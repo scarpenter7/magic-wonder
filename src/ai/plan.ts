@@ -271,7 +271,7 @@ export class Planner {
         const r = applyAction(s, a);
         s = r.state;
         // What follows a reveal is planned again once it is seen.
-        if (r.irreversible) break;
+        if (r.irreversible || a.type === 'endTurn') break;
       }
       return true;
     } catch {

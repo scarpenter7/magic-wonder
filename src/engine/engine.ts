@@ -2264,10 +2264,15 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
       passTurn(state, rng);
       irreversible = true;
       break;
-    case 'endTurn':
+    case 'endTurn': {
+      // Finishing the actions stays open to Undo while the hero still has the turn to end and nothing came to light:
+      // no die rolled, no Artifact or Skill drawn, no card drawn (Sam, 2026-12-28).
+      const unseen = () => `${state.rngState}.${state.decks.artifacts.length}.${p.skillDeck.length}`;
+      const before = unseen();
       beginEndOfTurn(state, p, rng);
-      irreversible = true;
+      irreversible = unseen() !== before || !state.endOfTurn || !!state.endOfTurn.owed;
       break;
+    }
     case 'claim': {
       // A choice made at the end of the turn can be taken back until the turn is finished, as long as it turns
       // nothing new face up. So an offer is topped up only when the turn is finished, unless a later choice this
@@ -2482,7 +2487,7 @@ export interface TurnEntry {
   fixed: boolean;
   /** What the move is, told by the cards, Units and offers it names rather than their places (see `actionKey`). */
   key: string;
-  /** For a fixed move: what it brought to light (see `revealOf`), which must come out the same if moves are taken back. */
+  /** For a fixed move, and the end of the actions: what it brought to light (see `revealOf`), which must come out the same if moves are taken back. */
   reveal: string;
   /** Whose move it was: a turn's moves can begin with another hero's choice of a die (see `Game.undo`). */
   actor: number | null;
@@ -2497,6 +2502,13 @@ export interface TurnEntry {
 export type UndoPlan =
   | { ok: true; index: number; entries: TurnEntry[]; state: GameState }
   | { ok: false; why: 'empty' | 'fixed' | 'needs' | 'reveal'; index: number | null; blocker: number | null };
+
+/**
+ * Taking a move back, as an online game's record says it. Without `end`, Undo as it was until 2026-12-28, when
+ * finishing the actions always stood: games already played, and pages not reloaded since, mean that by it. With
+ * `end`, Undo as it is now, said only where the two would take back different moves.
+ */
+export interface UndoEntry { type: 'undo'; end?: true }
 
 /** How many of the latest moves Undo tries before it gives up (each try plays the moves after it again). */
 const UNDO_TRIES = 8;
@@ -2557,6 +2569,9 @@ export function revealOf(before: GameState, after: GameState, actor: number): st
   return JSON.stringify(keys.filter((k) => a[k] !== b[k]).map((k) => [k, a[k] ?? null, b[k] ?? null]));
 }
 
+/** Whether a move of the turn stays, whatever Undo takes back (`old`: as Undo worked until 2026-12-28). */
+const stands = (e: TurnEntry, old: boolean): boolean => e.fixed || (old && e.action.type === 'endTurn');
+
 /**
  * Wraps the pure engine with take-backs. A turn's moves are kept until play passes to another hero (or the round or
  * the phase of the game moves on). Undo takes back the latest move it can: a move that revealed something stays, and
@@ -2587,7 +2602,7 @@ export class Game {
     const passes = actor === null || actor === undefined || currentPlayerId(after) !== actor || after.round !== before.round || after.phase !== before.phase;
     const fixed = result.irreversible && !result.passed;
     if (fixed && passes) this.turn = [];
-    else this.turn.push({ action, before, after, fixed, key: actionKey(before, action), reveal: fixed ? revealOf(before, after, actor!) : '', actor: actor ?? null });
+    else this.turn.push({ action, before, after, fixed, key: actionKey(before, action), reveal: fixed || action.type === 'endTurn' ? revealOf(before, after, actor!) : '', actor: actor ?? null });
     this.state = after;
     this.lastFixed = result.irreversible;
     this.plan = undefined;
@@ -2595,24 +2610,29 @@ export class Game {
 
   /** What Undo would do now (worked out once per move): only the moves of the hero who is to act are theirs to take back. */
   undoPlan(): UndoPlan {
-    if (this.plan) return this.plan;
+    return (this.plan ??= this.planFrom(this.own()));
+  }
+
+  /** Where the moves of the hero who is to act begin among the turn's moves. */
+  private own(): number {
     const now = currentPlayerId(this.state);
     let own = this.turn.length;
     while (own > 0 && this.turn[own - 1].actor === now) own--;
-    return (this.plan = this.planFrom(own));
+    return own;
   }
 
-  private planFrom(first: number): UndoPlan {
+  /** `old`: as Undo worked until 2026-12-28 (see `UndoEntry`). */
+  private planFrom(first: number, old = false): UndoPlan {
     const t = this.turn;
     if (t.length <= first) return { ok: false, why: 'empty', index: null, blocker: null };
     let refused: UndoPlan | null = null;
     let tries = 0;
     for (let i = t.length - 1; i >= first && tries < UNDO_TRIES; i--) {
-      if (t[i].fixed) continue;
-      tries++;
+      if (stands(t[i], old)) continue;
+      if (t[i].action.type !== 'endTurn') tries++;
       // The latest move: simply go back to before it.
       if (i === t.length - 1) return { ok: true, index: i, entries: t.slice(0, i), state: t[i].before };
-      const tried = this.without(i);
+      const tried = this.without(i, old);
       if (tried.ok) return tried;
       refused ??= tried;
     }
@@ -2623,18 +2643,35 @@ export class Game {
     return this.undoPlan().ok;
   }
 
-  /**
-   * Whether the record of an online game may say Undo here. Until 2026-12-28 a hero could also take back the die the
-   * hero before them had just chosen with Mana Steal, and games played then must still come out as they were played.
-   */
-  couldUndo(): boolean {
-    return this.canUndo() || this.planFrom(0).ok;
+  /** How the record of an online game says what Undo would do now (null: nothing). */
+  undoEntry(): UndoEntry | null {
+    const now = this.undoPlan();
+    if (!now.ok) return null;
+    const old = this.planFrom(this.own(), true);
+    return old.ok && old.index === now.index ? { type: 'undo' } : { type: 'undo', end: true };
   }
 
-  /** Take back a move. Returns which of the turn's moves it was, and how many moves it replaced from there on. */
-  undo(): { index: number; action: Action; replaced: number } {
-    const own = this.undoPlan();
-    const plan = own.ok ? own : this.planFrom(0);
+  /** Whether a player may make this take-back now. */
+  mayUndo(entry: UndoEntry): boolean {
+    return entry.end ? this.canUndo() : this.planFrom(this.own(), true).ok;
+  }
+
+  /**
+   * Whether the record of an online game may say this take-back here. Until 2026-12-28 a hero could also take back the
+   * die the hero before them had just chosen with Mana Steal, and games played then must still come out as they were
+   * played.
+   */
+  couldUndo(entry: UndoEntry = { type: 'undo' }): boolean {
+    return this.mayUndo(entry) || (!entry.end && this.planFrom(0, true).ok);
+  }
+
+  /**
+   * Take back a move: what Undo would do now, or what a line of an online game's record stands for (`entry`). Returns
+   * which of the turn's moves it was, and how many moves it replaced from there on.
+   */
+  undo(entry?: UndoEntry): { index: number; action: Action; replaced: number } {
+    let plan = !entry || entry.end ? this.undoPlan() : this.planFrom(this.own(), true);
+    if (!plan.ok && entry && !entry.end) plan = this.planFrom(0, true);
     if (!plan.ok) throw new Error('Nothing to undo');
     const replaced = this.turn.length - plan.index;
     const action = this.turn[plan.index].action;
@@ -2646,7 +2683,7 @@ export class Game {
   }
 
   /** The turn played again without its move at `index`. */
-  private without(index: number): UndoPlan {
+  private without(index: number, old: boolean): UndoPlan {
     const t = this.turn;
     const out = t.slice(0, index);
     let s = t[index].before;
@@ -2659,10 +2696,10 @@ export class Game {
       if (!a || actor === null || actor === undefined) return { ok: false, why: 'needs', index, blocker: k };
       const r = applyAction(s, a, true);
       const fixed = r.irreversible && !r.passed;
-      if (fixed !== e.fixed) return { ok: false, why: 'reveal', index, blocker: k };
-      const reveal = e.fixed ? revealOf(s, r.state, actor) : '';
-      if (reveal !== e.reveal) return { ok: false, why: 'reveal', index, blocker: k };
-      out.push({ action: a, before: s, after: r.state, fixed: e.fixed, key: e.key, reveal, actor });
+      const reveal = fixed || a.type === 'endTurn' ? revealOf(s, r.state, actor) : '';
+      const again: TurnEntry = { action: a, before: s, after: r.state, fixed, key: e.key, reveal, actor };
+      if (stands(again, old) !== stands(e, old) || (stands(e, old) && reveal !== e.reveal)) return { ok: false, why: 'reveal', index, blocker: k };
+      out.push(again);
       s = r.state;
     }
     return { ok: true, index, entries: out, state: s };

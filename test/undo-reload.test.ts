@@ -290,7 +290,7 @@ describe('Undo after a reload in an online game', () => {
     const hub = new Hub();
     const hostNet = (await connect(hub.viewer({ id: 'u_other', level: 'admin' })))!;
     let host!: Session;
-    host = Session.host(hostNet, { load() {}, changed() {}, apply(e: Entry) { if (e.type === 'undo') host.game!.undo(); else host.game!.act(e); return 0; } }, { seats: [{ hero: 'Krang', kind: 'local', who: null, name: '' }, { hero: 'Wolfhawk', kind: 'remote', who: null, name: '' }], seed: 4, rounds: 2 }, 'Kim');
+    host = Session.host(hostNet, { load() {}, changed() {}, apply(e: Entry) { if (e.type === 'undo') host.game!.undo(e); else host.game!.act(e); return 0; } }, { seats: [{ hero: 'Krang', kind: 'local', who: null, name: '' }, { hero: 'Wolfhawk', kind: 'remote', who: null, name: '' }], seed: 4, rounds: 2 }, 'Kim');
     let page = hub.viewer({ id: 'u_friend', guest: true });
     const open = async () => {
       document.body.innerHTML = '<div id="app"></div>';

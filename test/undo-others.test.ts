@@ -38,7 +38,7 @@ describe('Undo takes back only the moves of the hero who is to act', () => {
       expect(g.state.players[thief].stolenDie).toBe(die);
       // An online game in which it was taken back before this was put right still comes out as it was played.
       expect(resolve(g, canon({ type: 'undo' }), true)).toEqual({ type: 'undo' });
-      g.undo();
+      g.undo({ type: 'undo' });
       expect(g.state).toEqual(before);
     });
   }

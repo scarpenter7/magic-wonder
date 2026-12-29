@@ -344,7 +344,10 @@ describe('turn rules', () => {
     g.undo();
     expect(g.state).toEqual(before);
     g.act(g.legal().find((a) => a.type === 'rest')!);
+    // The end of the actions turns nothing up; the end of the turn draws the next cards.
     g.act({ type: 'endTurn' });
+    expect(g.canUndo()).toBe(true);
+    g.act({ type: 'finishTurn' });
     expect(g.canUndo()).toBe(false);
   });
 

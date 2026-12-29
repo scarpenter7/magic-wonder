@@ -37,7 +37,7 @@ describe('a fight\'s summary in an online game', () => {
     let games: GameInfo[] = [];
     net.watchGames((g) => { games = g; });
     let guest!: Session;
-    const hooks = { load() {}, changed() {}, apply(e: Entry) { if (e.type === 'undo') guest.game!.undo(); else guest.game!.act(e); return 0; } };
+    const hooks = { load() {}, changed() {}, apply(e: Entry) { if (e.type === 'undo') guest.game!.undo(e); else guest.game!.act(e); return 0; } };
     await vi.advanceTimersByTimeAsync(100);
     guest = Session.join(net, hooks, games[0], 'Robin');
     guest.take(1);
