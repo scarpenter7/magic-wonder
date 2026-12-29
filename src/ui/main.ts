@@ -2290,10 +2290,21 @@ const dice = (s: GameState): string => {
     const taken = d.takenBy !== null || mine;
     const why = !taken ? manaOff(s, p, d.color, true) : '';
     // A die kept with Mana Steal is shown with its hero (stolenDie), so its place here says where it went.
-    const thief = s.players.find((x) => x.stolenDie === i);
-    return `<span data-key="die-${i}" data-state="${d.color}-${d.takenBy !== null}"${why ? ' data-off="1"' : ''}${mine ? ' data-held="1"' : none && !taken ? ' data-noleft="1"' : ''} ${tip(`<b class="ttitle">${cap(d.color)} die</b>${line(kw(`One of the mana dice in the Source. ${mine ? `In use for ${held!.name}, whose choices are still open. Closing them puts it back.` : taken ? (thief ? `${thief.name} took it with Mana Steal. ${thief.stolenUsed ? 'It has been used, and comes back here, rolled again, when this turn ends.' : `It stays with ${thief.name} until used.`}` : 'Already taken this turn.') : why ? why : none ? `Free, but ${p.name} has no Source dice left to use this turn.` : `Free to use as ${d.color} mana.`}`))}`)}>${crossed(dieSvg(d.color, taken, 30), why)}</span>`;
+    const thief = s.players.find((x) => stolenOf(s, x)?.index === i);
+    return `<span data-key="die-${i}" data-state="${d.color}-${d.takenBy !== null}"${why ? ' data-off="1"' : ''}${mine ? ' data-held="1"' : none && !taken ? ' data-noleft="1"' : ''} ${tip(`<b class="ttitle">${cap(d.color)} die</b>${line(kw(`One of the mana dice in the Source. ${mine ? `In use for ${held!.name}, whose choices are still open. Closing them puts it back.` : taken ? (thief ? `${thief.name} took it with Mana Steal. ${stolenOf(s, thief)!.used ? 'It has been used, and comes back here, rolled again, when this turn ends.' : `It stays with ${thief.name} until used.`}` : 'Already taken this turn.') : why ? why : none ? `Free, but ${p.name} has no Source dice left to use this turn.` : `Free to use as ${d.color} mana.`}`))}`)}>${crossed(dieSvg(d.color, taken, 30), why)}</span>`;
   }).join('');
 };
+/**
+ * Which die a hero took with Mana Steal, and whether it was used. Once the actions are finished the game lets go of a
+ * used one, but it lies there as used until play passes (`shownDice`), and so it still shows with the hero till then.
+ */
+function stolenOf(s: GameState, p: Player): { index: number; color: string; used: boolean } | null {
+  if (p.stolenDie !== null) return s.source[p.stolenDie] ? { index: p.stolenDie, color: s.source[p.stolenDie].color, used: p.stolenUsed } : null;
+  if (s.endOfTurn?.playerId !== p.id || !s.endOfTurn.dice) return null;
+  const was = [...(game?.moves ?? [])].reverse().find((m) => m.action.type === 'endTurn' && m.actor === p.id)?.before.players[p.id];
+  const die = was?.stolenUsed ? s.endOfTurn.dice.find((d) => d.index === was.stolenDie) : undefined;
+  return die ? { ...die, used: true } : null;
+}
 /**
  * The die a hero holds with the Mana Steal tactic (Sam, 2026-12-28: "it should clearly show somewhere, perhaps in the
  * mana section that you have stolen a mana die"), or '' without one: beside their mana tokens above the hand (`pool`),
@@ -2301,15 +2312,16 @@ const dice = (s: GameState): string => {
  * never one of the dice counted beside the Source. Once used it is shown as used until it goes back.
  */
 function stolenDie(s: GameState, p: Player, pool: boolean): string {
-  if (p.stolenDie === null || !s.source[p.stolenDie]) return '';
-  const { color } = s.source[p.stolenDie];
-  const mine = !p.stolenUsed && !!held?.stolen && currentPlayerId(s) === p.id;
-  const spent = p.stolenUsed || mine;
-  const word = p.stolenUsed ? 'Used' : mine ? 'In use' : 'Stolen';
+  const die = stolenOf(s, p);
+  if (!die) return '';
+  const { color, used } = die;
+  const mine = !used && !!held?.stolen && currentPlayerId(s) === p.id;
+  const spent = used || mine;
+  const word = used ? 'Used' : mine ? 'In use' : 'Stolen';
   const about = mine ? `In use for ${held!.name}, whose choices are still open. Closing them puts it back.`
-    : p.stolenUsed ? 'Used this turn. When the turn ends it is rolled again and goes back to the Source.'
+    : used ? 'Used this turn. When the turn ends it is rolled again and goes back to the Source.'
     : `${p.name} took this die from the Source with Mana Steal. It gives one ${color} mana, on one turn of ${p.name}'s this Round, on top of the die a turn allows from the Source. Then it is rolled again and goes back.`;
-  return `<span class="${pool ? 'stolendie' : 'chip stolenchip'}${spent ? ' spent' : ''}" data-key="${pool ? '' : 'p'}stolen-${p.id}" data-state="${color}-${p.stolenUsed}" data-stolen="${p.stolenUsed ? 'used' : mine ? 'held' : 'ready'}" aria-label="${word === 'Stolen' ? `Stolen ${color} die` : `Stolen ${color} die, ${word.toLowerCase()}`}" ${tip(`<b class="ttitle">Stolen ${color} die</b>${line(kw(about))}`)}>${dieSvg(color, spent, pool ? 30 : 17)}<b>${word}</b></span>`;
+  return `<span class="${pool ? 'stolendie' : 'chip stolenchip'}${spent ? ' spent' : ''}" data-key="${pool ? '' : 'p'}stolen-${p.id}" data-state="${color}-${used}" data-stolen="${used ? 'used' : mine ? 'held' : 'ready'}" aria-label="${word === 'Stolen' ? `Stolen ${color} die` : `Stolen ${color} die, ${word.toLowerCase()}`}" ${tip(`<b class="ttitle">Stolen ${color} die</b>${line(kw(about))}`)}>${dieSvg(color, spent, pool ? 30 : 17)}<b>${word}</b></span>`;
 }
 const mana = (rec: Record<string, number>, term: string, key: string, size = 16, off: (color: string) => string = () => ''): string =>
   Object.entries(rec).filter(([, n]) => n > 0).map(([c, n]) => `<span class="mana${off(c) ? ' off' : ''}" data-kw="${c === 'gold' || c === 'black' ? c : term}"${off(c) ? ` title="${esc(off(c))}"` : ''}${watch(`${key}-${c}`, n, 'pop')}>${crossed(crystalSvg(c, size), off(c))}${size > 16 ? `<b>${n}</b>` : `×${n}`}</span>`).join(' ') || '<span class="dim">none</span>';
@@ -3588,7 +3600,7 @@ function draw(): void {
     const ownRes = (name: string, value: number, flag = '') => watch(`res-${own!.id}-${name}`, value, flag);
     // The die kept with Mana Steal stands among the hero's mana, there to be used (drawn, as the Source is, after the
     // choices under it, which may have spoken for it).
-    const counters = (): string => (own ? `${chip('move', `Move ${own.movePoints}`, 'move', 'big', ownRes('move', own.movePoints))}${influenceChip(s, own, ownRes('influence', own.influencePoints))}${own.healPoints ? chip('heal', `Healing ${own.healPoints}`, 'heal', 'big', ownRes('heal', own.healPoints, 'pop')) : ''}<span class="poolbox" data-pool="mana"><span class="lbl" data-kw="token">Mana</span>${own.stolenDie !== null && !Object.values(ownTokens!).some((n) => n > 0) ? '' : mana(ownTokens!, 'token', `t${own.id}`, 30, (c) => manaOff(s, own, c))}${stolenDie(s, own, true)}</span><span class="poolbox" data-pool="crystals"><span class="lbl" data-kw="crystal">Crystals</span>${mana(own.crystals, 'crystal', `tc${own.id}`, 30)}</span>` : '');
+    const counters = (): string => (own ? `${chip('move', `Move ${own.movePoints}`, 'move', 'big', ownRes('move', own.movePoints))}${influenceChip(s, own, ownRes('influence', own.influencePoints))}${own.healPoints ? chip('heal', `Healing ${own.healPoints}`, 'heal', 'big', ownRes('heal', own.healPoints, 'pop')) : ''}<span class="poolbox" data-pool="mana"><span class="lbl" data-kw="token">Mana</span>${stolenOf(s, own) && !Object.values(ownTokens!).some((n) => n > 0) ? '' : mana(ownTokens!, 'token', `t${own.id}`, 30, (c) => manaOff(s, own, c))}${stolenDie(s, own, true)}</span><span class="poolbox" data-pool="crystals"><span class="lbl" data-kw="crystal">Crystals</span>${mana(own.crystals, 'crystal', `tc${own.id}`, 30)}</span>` : '');
     // The Source is shared, so its dice show above the hand whoever's turn it is, beside the Mana and Crystals (G29).
     // (Drawn after the choices under it, which may have spoken for a die: `held`.)
     const source = (): string => `<span class="srcbox poolbox"><span class="lbl" data-kw="source">${extraOf('icon-die') ? iconSvg('die', 16) : ''}Source</span>${sourceCount(s)}<span class="dice">${dice(s)}</span></span>`;

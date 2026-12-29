@@ -137,16 +137,24 @@ describe('the die taken with Mana Steal', () => {
     expect(says(mine())).toBe('blue Stolen');
   });
 
-  it('once used it never looks free again: not after Finish actions, nor once that is taken back', async () => {
+  it('used, it stays in sight as used after Finish actions, through a reload and Undo, until play passes', async () => {
     await open(game({ hand: ['stamina', 'march', 'rage'] }));
     half(0, 'strong');
     click('.paypop button', 'Stolen die');
-    click('[data-act]', 'Finish actions');
-    // Until the turn passes the die may still lie with its hero, but then as used.
-    expect(mine()?.dataset.stolen ?? 'gone').toMatch(/^(used|gone)$/);
-    expect(beside(0)?.dataset.stolen ?? 'gone').toMatch(/^(used|gone)$/);
-    const undo = document.getElementById('undo') as HTMLButtonElement;
-    if (!undo.disabled) { undo.click(); expect(says(mine())).toMatch(/^blue (Used|Stolen)$/); }
+    for (let again = 0; again < 2; again++) {
+      click('[data-act]', 'Finish actions');
+      expect(says(mine())).toBe('blue Used');
+      expect(says(beside(0))).toBe('blue Used');
+      expect(await told(document.querySelector('.dice [data-key="die-0"]'))).toContain('Sam took it with Mana Steal. It has been used');
+      await load();
+      expect(says(mine())).toBe('blue Used');
+      if (!again) { document.getElementById('undo')!.click(); expect(says(mine())).toBe('blue Used'); }
+    }
+    click('[data-act]', 'End turn');
+    document.getElementById('ready')?.click();
+    expect(beside(0)).toBeNull();
+    expect(mine()).toBeNull();
+    expect(await told(document.querySelector('.dice [data-key="die-0"]'))).not.toContain('Mana Steal');
   });
 
   it('while a card paid with it still asks something it is in use, and comes back when that is closed', async () => {
