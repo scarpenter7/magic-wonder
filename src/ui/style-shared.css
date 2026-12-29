@@ -1283,6 +1283,10 @@ polygon.hex.dare:hover { fill: #ff3b2f5c; }
   background: #1b1410f6; border: 1px solid #ff8a70; border-radius: 10px; box-shadow: 0 8px 26px #000c; zoom: var(--ts); cursor: default; }
 .dareask .daretok { line-height: 0; flex: none; } .dareask .daretext { display: flex; flex-direction: column; min-width: 0; } .dareask .daretext b { font-size: 15px; } .dareask .daretext small { opacity: .8; }
 .dareask button { white-space: nowrap; flex: none; }
+/* The pop-up of an unexplored tile (tileask.ts), beside the tile wherever the map has it. */
+.mapwrap > .tileask { position: absolute; left: 0; top: 0; z-index: 6; cursor: default; }
+.tileask .askbox { width: 232px; display: flex; flex-direction: column; gap: 7px; padding: 9px 11px 11px; background: #1b1410f6; color: #f4ead6; border: 1px solid #d9b35a; border-radius: 10px; box-shadow: 0 8px 26px #000c; zoom: var(--ts); }
+.tileask small { font-size: 13px; line-height: 1.35; } .tileask button.primary { white-space: nowrap; justify-content: center; }
 /* G129: the way of paying to take unless there is a reason not to (a mana token, lost when the turn ends). */
 /* G135: in a fight, what can help in the phase being played glows round its edge: a card in hand, a Unit and a Skill
    in their tabs. The glow is the set's accent, breathing slowly; with animations off it is a still outline. A card
@@ -1524,6 +1528,8 @@ body[data-theme="midjourney"] :is(.hv-cards h2, .hv-skills h3) { font-family: 'M
 }
 @media (max-width: 560px) { .heroview { padding: 0; } .hv-panel { border-radius: 0; height: 100%; } .hv-body { padding: 12px; } .hv-tab { padding-right: 9px; } .hv-swap .face { width: 140px; } .hv-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } }
 /* The space under the mouse (hexover.ts): a solid pale line with a dark edge, still and unlit. The selected space glows. */
+#map .maybe, #map .ghost { stroke-linejoin: round; }
+#map .maybe.asked, #map .ghost.asked { stroke: #fffaf0; stroke-width: 2.2; stroke-dasharray: none; stroke-opacity: 1; }
 #map .hexover polygon { fill: none; stroke-linejoin: round; }
 #map .hexover .edge { stroke: #140c04; stroke-width: 5.2; stroke-opacity: .85; }
 #map .hexover .line { stroke: #fffaf0; stroke-width: 2.2; }

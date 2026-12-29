@@ -30,7 +30,7 @@ describe('G123: every button in the turn panel and the combat screen has an icon
         if (ready) { ready.click(); continue; }
         expect([step, unmarked()]).toEqual([step, []]);
         for (const b of document.querySelectorAll('.turnbox button, .combatscreen button')) seen.add(b.textContent!.replace(/[\d▸✓]/g, '').trim().split(/[ :]/)[0]);
-        const buttons = [...document.querySelectorAll<HTMLElement>('[data-act], [data-move], [data-explore], button.branch[data-pick], [data-siteopt], [data-accept], [data-take-to], .tabcards [data-tabuse]')];
+        const buttons = [...document.querySelectorAll<HTMLElement>('[data-act], [data-move], [data-explore], [data-explore-go]:not([disabled]), button.branch[data-pick], [data-siteopt], [data-accept], [data-take-to], .tabcards [data-tabuse]')];
         const cards = [...document.querySelectorAll<HTMLElement>('.hand .zone:not(.none), .hand [data-side], [data-tick]')];
         const targets = [...buttons, ...cards];
         if (targets.length) targets[rand(targets.length)].dispatchEvent(new MouseEvent('click', { bubbles: true }));

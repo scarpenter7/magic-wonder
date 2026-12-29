@@ -153,7 +153,7 @@ describe('Undo after a reload', () => {
       for (let round = 0; round < Number(process.env.RELOAD_ROUNDS ?? 5); round++) {
         for (let n = 0; n < 9; n++) {
           click(document.getElementById('ready') ?? document.body);
-          const can = [...document.querySelectorAll<HTMLElement>('[data-act], [data-accept], [data-fightok], [data-move], [data-explore], .hand .zone:not(.none), .sidemenu button, button.branch')].filter((b) => !(b as HTMLButtonElement).disabled);
+          const can = [...document.querySelectorAll<HTMLElement>('[data-act], [data-accept], [data-fightok], [data-move], [data-explore], [data-explore-go]:not([disabled]), .hand .zone:not(.none), .sidemenu button, button.branch')].filter((b) => !(b as HTMLButtonElement).disabled);
           if (!can.length) break;
           click(rng.next() < 0.1 && undoButton() && !undoButton()!.disabled ? undoButton() : any(can));
         }

@@ -38,7 +38,7 @@ h2 { font: 700 12px system-ui; text-transform: uppercase; letter-spacing: .07em;
 .chip svg { opacity: .85; } .chip.bad { border-color: #a8452f; color: #ffb4a4; } .chip.day { border-color: #e3ad4e; color: #ffe2a0; } .chip.night { border-color: #7a7fd0; color: #c9ccff; }
 .chip.big { font-size: 14px; font-weight: 600; padding: 3px 11px; } .chip.pool { border-color: var(--accent); }
 .chip.skill { border-color: #6a5a8a; } .chip.skill.used { opacity: .5; text-decoration: line-through; } .chip.tac { margin-left: 6px; border-color: #5a6a8a; font-size: 11px; }
-[data-kw], [data-tip] { cursor: help; } button[data-terms], [data-move], [data-explore], .card:not(.dead) { cursor: pointer; }
+[data-kw], [data-tip] { cursor: help; } button[data-terms], [data-move], [data-beside], .card:not(.dead) { cursor: pointer; }
 .mana { display: inline-flex; align-items: center; white-space: nowrap; } .lbl { color: var(--muted); font-size: 12px; margin-left: 8px; }
 .actions { display: flex; flex-direction: column; gap: 4px; }
 .player { padding: 7px 0; border-top: 1px solid var(--line); } .player:first-of-type { border-top: 0; padding-top: 0; }
@@ -108,7 +108,7 @@ tr.gone { opacity: .4; } .state { color: var(--accent); font-size: 11px; }
 /* the map */
 .hex { fill: transparent; stroke: #0006; stroke-width: 1; } .hex.go { fill: #ffe9a022; stroke: #ffe08a; stroke-width: 2.6; animation: glow 1.6s ease-in-out infinite; } .hex.go:hover { fill: #ffe9a055; }
 @keyframes glow { 50% { stroke: #fff6d0; fill: #ffe9a038; } }
-.ghost { fill: #8fa8c022; stroke: #cfe2f5; stroke-width: 1.6; stroke-dasharray: 5 4; } .ghost:hover { fill: #cfe2f544; }
+.ghost { fill: #8fa8c022; stroke: #cfe2f5; stroke-width: 1.6; stroke-dasharray: 5 4; } .ghost:hover, .ghost.asked { fill: #cfe2f555; }
 .mcost { pointer-events: none; } .mcost circle { fill: #1b1410d9; stroke: #ffe08a; stroke-width: .8; } .mcost text { fill: #ffe9a0; font: 700 7.5px system-ui; }
 .turnring { fill: none; stroke: #fff; stroke-width: 1.6; animation: ring 1.4s ease-in-out infinite; } @keyframes ring { 50% { stroke-opacity: .25; } }
 svg text { font: 10px system-ui, sans-serif; text-anchor: middle; pointer-events: none; fill: #111; }
@@ -178,7 +178,7 @@ polygon.hex.sel { stroke: #fff; stroke-width: 3.5; stroke-dasharray: none; }
 .mcost.far circle { fill: #1b1410b8; stroke-dasharray: 2 1.4; } .mcost.far text { fill: #ffe9a0d9; }
 
 /* The shape the land can still take: room for tiles, and the coast no tile may cross */
-.maybe { fill: #ffffff07; stroke: none; } .maybe:hover { fill: #ffffff16; }
+.maybe { fill: #ffffff07; stroke: none; } .maybe:hover, .maybe.asked { fill: #ffffff24; }
 .tileline { fill: none; stroke: #e6eefc; stroke-opacity: .5; stroke-width: 1.3; stroke-dasharray: 2.5 5; stroke-linecap: round; pointer-events: none; }
 .coast { fill: none; stroke: #ff8f73; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; } .coast.under { stroke: #1a0d0acc; stroke-width: 5; pointer-events: none; }
 

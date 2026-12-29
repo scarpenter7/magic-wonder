@@ -19,7 +19,7 @@ describe('UI', () => {
     const rand = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
     let clicks = 0;
     for (let step = 0; step < 3000 && !document.querySelector('#again'); step++) {
-      const buttons = [...document.querySelectorAll<HTMLElement>('[data-act], [data-move], [data-explore], [data-accept]')];
+      const buttons = [...document.querySelectorAll<HTMLElement>('[data-act], [data-move], [data-explore], [data-explore-go]:not([disabled]), [data-accept]')];
       // With little else to do: half a card, its Sideways tab, or a step of a choice that is under way.
       const cards = [...document.querySelectorAll<HTMLElement>('.hand .zone:not(.none), .hand [data-side], button.branch[data-pick]')];
       const targets = [...buttons, ...(buttons.length < 3 ? cards : [])];
@@ -429,7 +429,7 @@ describe('UI', () => {
     expect([...document.querySelectorAll('#map use[href^="#a-t-midjourney-prop-"]')].every((u) => u.getAttribute('href')!.includes('prop-mountain'))).toBe(true);
     // Beyond the land it paints the sea past the coast, and fog on every space a tile can still be laid.
     expect(document.querySelectorAll('#map rect[fill="url(#gp-g-midjourney-tile-sea)"]').length).toBeGreaterThan(0);
-    const fogged = document.querySelectorAll('#map polygon.fog').length;
+    const fogged = document.querySelectorAll('#map polygon.fog').length * 7;
     expect(fogged).toBeGreaterThan(0);
     expect(document.querySelectorAll('#map rect[fill^="url(#gp-g-midjourney-tile-co"]').length).toBeGreaterThanOrEqual(fogged);
     // Its smaller pictures are in their places: gems on the dice, the sun or moon by the Round, a card back by each offer.
@@ -917,7 +917,7 @@ describe('UI', () => {
     const ui = await import('../src/ui/main');
     ui.startGame([{ name: 'Sam', hero: 'Tovak', controller: 'human' }, { name: 'Bot', hero: 'Arythea', controller: 'ai' }], 7, 2);
     // Three tiles lie at the start: the portal and the two beyond it. Three more places touch them inside the wedge.
-    expect(document.querySelectorAll('#map polygon.maybe, #map polygon.ghost').length).toBe(3 * 7);
+    expect(document.querySelectorAll('#map polygon.maybe, #map polygon.ghost').length).toBe(3);
     expect(document.querySelector('#map path.tileline')!.getAttribute('d')!.length).toBeGreaterThan(100);
     const coast = document.querySelector('#map path.coast:not(.under)')!;
     expect(coast.getAttribute('d')!.split('M').length - 1).toBeGreaterThan(10);

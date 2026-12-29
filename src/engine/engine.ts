@@ -117,12 +117,11 @@ const RITUAL = 'krang-shamanic-ritual';
 const DISGUISE = 'krang-arcane-disguise';
 
 /** What exploring costs this hero: 1 less with Feral Allies, and 1 less at night with Hawk Eyes. */
-function exploreCost(state: GameState, p: Player): number {
+export function exploreCost(state: GameState, p: Player): number {
   if (state.rules < 3) return EXPLORE_COST;
   return Math.max(0, EXPLORE_COST - (hasSkill(p, FERAL_ALLIES) ? 1 : 0) - (state.time === 'night' && hasSkill(p, HAWK_EYES) ? 1 : 0));
 }
 
-/** The tile places this hero can explore now: where the next tile may legally go (exploreSlots), within reach. */
 /** What cannot be gained once the turn's action is done: Move, Influence, and attacks and blocks outside a fight. */
 const AFTER_ACTION_BARRED = new Set<Op['op']>(['move', 'influence', 'attack', 'block', 'moveInCombat']);
 
@@ -139,12 +138,15 @@ const quietUse = (ops: Op[]): boolean => ops.some((o) => o.op === 'heal') || !op
 /** Whether the hero may still rest: nothing done yet this turn but, from rules 7, healing and special effects. */
 const mayRest = (state: GameState, p: Player): boolean => p.actionsTaken === (state.rules >= 7 ? p.quiet ?? 0 : 0);
 
-function exploreTargets(state: GameState, p: Player): [number, number][] {
-  if (p.movePoints < exploreCost(state, p)) return [];
+/** The tile places next to this hero: where the next tile may legally go (exploreSlots), within reach. */
+export function tilesBeside(state: GameState, p: Player): [number, number][] {
   // Space Bending reaches a tile from two spaces away.
   const reach = p.spaceBending ? 2 : 1;
   return exploreSlots(state).filter(([i, j]) => slotHexes(i, j).some(([q, r]) => distance(p.q, p.r, q, r) <= reach && distance(p.q, p.r, q, r) > 0));
 }
+
+/** Those this hero can explore now. */
+const exploreTargets = (state: GameState, p: Player): [number, number][] => (p.movePoints < exploreCost(state, p) ? [] : tilesBeside(state, p));
 
 /** How to pay an altar's tribute: tokens first, then a Source die, then crystals. Null if it cannot be met. */
 function altarPayment(state: GameState, p: Player, color: BasicColor): Payment[] | null {

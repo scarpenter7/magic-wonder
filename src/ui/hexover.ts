@@ -1,4 +1,6 @@
 /**
+ * The space under the mouse, or the whole tile where the land is not explored yet (Sam, 2026-12-29).
+ *
  * The space under the mouse (Sam, 2026-12-28): a clear, solid border round it, on every terrain and in every set of
  * visuals. It is a plain line with a dark edge, still and without light, so that it is never taken for the selected
  * space, which glows; a selected space keeps its own look under the mouse too.
@@ -10,13 +12,14 @@
 /** The outline, on the map above every space's own border and beneath all that stands on the land. */
 export const hexOver = (): string => '<g class="hexover" pointer-events="none"><polygon class="edge"/><polygon class="line"/></g>';
 
-/** The space the mouse is over, by "q,r", and where the mouse is. */
+/** What the mouse is over, a space by "q,r" or a tile place by "tile i,j", and where the mouse is. */
 let over: string | null = null;
 let at: { x: number; y: number } | null = null;
 
 const spaceAt = (target: EventTarget | Element | null): string | null => {
   if (!(target instanceof Element) || !target.closest('#map')) return null;
-  const on = target.closest<SVGElement>('[data-hex], [data-tokhex]');
+  const on = target.closest<SVGElement>('[data-hex], [data-tokhex], [data-tile]');
+  if (on?.dataset.tile !== undefined) return `tile ${on.dataset.tile}`;
   return on ? on.dataset.hex ?? on.dataset.tokhex ?? null : null;
 };
 
@@ -24,7 +27,7 @@ const spaceAt = (target: EventTarget | Element | null): string | null => {
 export function drawHexOver(): void {
   const mark = document.querySelector('#map > .hexover');
   if (!mark) return;
-  const space = over === null ? null : document.querySelector(`#map polygon.hex[data-hex="${over}"]`);
+  const space = over === null ? null : document.querySelector(over.startsWith('tile ') ? `#map polygon[data-tile="${over.slice(5)}"]` : `#map polygon.hex[data-hex="${over}"]`);
   const points = space && !space.classList.contains('sel') ? space.getAttribute('points')! : '';
   for (const p of mark.children) if ((p.getAttribute('points') ?? '') !== points) p.setAttribute('points', points);
 }

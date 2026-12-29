@@ -52,6 +52,10 @@ describe('the tutorial shows what the real game shows (Sam, 2026-12-28)', () => 
           const ask = document.querySelector<HTMLElement>('[data-dare-go]');
           if (ask && !lit().includes(ask)) ask.click();
           document.querySelector<HTMLElement>('[data-dare-no]')?.click();
+          // (So does an unexplored tile: its pop-up offers Explore, which here is one of the other choices.)
+          const lay = document.querySelector<HTMLElement>('[data-explore-go]:not([disabled])');
+          if (lay && !lit().includes(lay)) { lay.click(); expect(document.querySelector('.coach .stray'), step.title).not.toBeNull(); }
+          document.querySelector<HTMLElement>('[data-explore-no]')?.click();
           expect(at(), `${step.title}: ${words(b)}`).toBe(i);
           expect(JSON.parse(sessionStorage.getItem('mw-lesson')!).state, `${step.title}: ${words(b)}`).toEqual(state);
           if (b.isConnected) expect(document.querySelector('.coach .stray'), `${step.title}: ${words(b)}`).not.toBeNull();

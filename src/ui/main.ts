@@ -22,6 +22,7 @@ import { payRank, preferTokens } from './payorder';
 import { cardHelp, helpsPhase } from './phasehelp';
 import { TITLES, cellHelp, columnHelp, scoreLines, type ScoreKey } from './scorehelp';
 import { noRoom, noRoomHelp, noRoomNote } from './noroom';
+import { askSpot, ringOf, tileOffer } from './tileask';
 import { barShares, enemyBar, settleBars, type EnemyBar } from './combatbars';
 import { fightEnded, fightLines, fightView } from './fightreport';
 import { APP_ICON } from './appicon';
@@ -45,7 +46,7 @@ import { canon, type Entry, type GameInfo, type Net, type Seat } from '../net/pr
 import { Session, freshGame, resolve, type Hooks } from '../net/session';
 import {
   BASIC_DECK, CARDS, SPELLS, CHAOS_WHEEL, ENEMY, Game, HEROES, bondsFree, commandFree, LEVEL_FAME, RUIN, SKILL, SKILL_EFFECTS, TACTICS, UNIT, commandTokens, createGame, currentPlayerId, deckFor, isNight, enemyAbilities, upgrade, takeUp,
-  AUTO_SKILLS, BASIC_COLORS, owesCard, passingThrough, summonerOf, withdrawal, applyAction, damagePreview, moveCost, diceAllowed, exploreSlots, nextTileKind, legalActions, reputationModifier, levelStats, type EnemyGroup, enemyArmor, enemyAttack, enemyResists, unitResists, unitBonus, neighbors, scoreGame, shownDice, slotHexes, slotInWedge, enterCost,
+  AUTO_SKILLS, BASIC_COLORS, owesCard, passingThrough, summonerOf, withdrawal, applyAction, damagePreview, moveCost, diceAllowed, exploreCost, exploreSlots, tilesBeside, nextTileKind, legalActions, reputationModifier, levelStats, type EnemyGroup, enemyArmor, enemyAttack, enemyResists, unitResists, unitBonus, neighbors, scoreGame, shownDice, slotHexes, slotInWedge, enterCost,
   type Action, type Combat, type CombatEnemy, type GameState, type Hex, type Op, type TurnEntry, type Payment, type Player, type PlayerSetup,
 } from '../engine';
 
@@ -1523,6 +1524,7 @@ function showView(el: HTMLElement, wrap: HTMLElement, b: number[], moving = fals
   const scale = Math.min(pw / b[2], ph / b[3]);
   // What the whole panel shows, when its shape is not quite the view's.
   const seen = [b[0] + (b[2] - pw / scale) / 2, b[1] + (b[3] - ph / scale) / 2, pw / scale, ph / scale];
+  placeAsk(wrap, seen, scale);
   // Corners are put on a whole pixel of the screen, wherever the panel itself begins: half a pixel off, all would be blurred.
   const dpr = window.devicePixelRatio || 1;
   const panel = wrap.getBoundingClientRect();
@@ -1641,7 +1643,7 @@ function showPlace(k: string, s: GameState): void {
   if (!s.hexes[k]) return;
   if (s.combat) combatHidden = fightId(s);
   pile = null; pileHero = null;
-  recruiting = null; buying = null; learningOpen = false; preparing = false; daring = null;
+  recruiting = null; buying = null; learningOpen = false; preparing = false; daring = null; asking = null;
   if (replay && replay.k < replay.rec.steps.length) {
     if (replayTimer) clearTimeout(replayTimer);
     replay.paused = true;
@@ -1696,7 +1698,7 @@ function wireMap(): void {
   // extends a selection, so the drag always pans and any selected text stays as it was. Once the pointer has moved
   // far enough to be a drag, the map takes it, so the pan goes on even off the map; a mere click keeps its target.
   wrap.addEventListener('pointerdown', (e) => {
-    if ((e.target as Element).closest('.mapctl, .inspect, .coach, .pileview, .combatscreen, input, select, textarea')) return;
+    if ((e.target as Element).closest('.mapctl, .inspect, .tileask, .coach, .pileview, .combatscreen, input, select, textarea')) return;
     if (e.button !== 0) return;
     e.preventDefault();
     start = { x: e.clientX, y: e.clientY, cx: view.cx, cy: view.cy, id: e.pointerId };
@@ -1900,6 +1902,11 @@ export function frontier(s: GameState): { open: [number, number][]; outlines: st
   return { open: [...open.values()], outlines, coast, sea: [...sea.values()], ocean: [...ocean.values()], beach, shore, sides };
 }
 
+/** The outline of a whole tile place, as a polygon's points. */
+const tileRing = (i: number, j: number): string =>
+  ringOf(slotHexes(i, j).map(([q, r]) => { const [x, y] = px(q, r); return geo().shape.map(([dx, dy]) => [x + dx, y + dy] as [number, number]); }))
+    .map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+
 export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead: number | null): string {
   const hexes = Object.values(s.hexes);
   const moves = new Map(legal.filter((a) => a.type === 'move').map((a: any) => [`${a.q},${a.r}`, a]));
@@ -1946,10 +1953,6 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
   if (extraOf('tile-sea')) ground += `<g pointer-events="none" opacity="${extraOf('tile-ocean') ? '.72' : '.9'}">${edge.sea.map(([q, r]) => fogPatch('tile-sea', q, r, ...px(q, r), dusk)).join('')}</g>`;
   ground += beachArt(edge.beach, dusk);
   if (foggy) ground += `<g pointer-events="none">${edge.open.flatMap(([i, j]) => slotHexes(i, j)).map(([q, r]) => fogPatch(fog, q, r, ...px(q, r), dusk)).join('')}</g>`;
-  for (const [i, j] of edge.open) {
-    if (canExplore.has(`${i},${j}`)) continue;
-    for (const [q, r] of slotHexes(i, j)) { const [x, y] = px(q, r); over += `<polygon class="maybe${foggy}" ${maybe} points="${corners(x, y)}"/>`; }
-  }
   for (const n of shut) {
     const help = noRoomHelp(n);
     const why = tip(`<b class="ttitle">${esc(help.title)}</b>${help.lines.map((l) => line(kw(l))).join('')}`);
@@ -1964,11 +1967,13 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
   // Where the set paints a beach, the beach is the coast: no line is drawn, and pointing at the shore explains it (G30).
   if (edge.coast && extraOf('tile-beach')) over += `<path class="coasthit" d="${edge.coast}" fill="none" stroke="transparent" stroke-width="12" pointer-events="stroke" ${coastTip}/>`;
   else if (edge.coast) over += `<path class="coast under" d="${edge.coast}"/><path class="coast" d="${edge.coast}" ${coastTip}/>`;
-  if (interactive) {
-    const unknown = tip(`<b class="ttitle">Unexplored land</b>${line(kw('Click to explore: pay 2 Move and the next map tile is laid here.'))}${line(`${LOCK} ${kw('Turning over a tile cannot be undone.')}`)}`);
-    explores.forEach((e, k) => {
-      for (const [q, r] of slotHexes(e.i, e.j)) { const [x, y] = px(q, r); over += `<polygon class="ghost${foggy}" data-explore="${k}" ${unknown} points="${corners(x, y)}"/>`; }
-    });
+  // Each place is one shape, the whole tile (Sam, 2026-12-29): it lights up as one and is clicked as one.
+  const unknown = (): string => tip(`<b class="ttitle">Unexplored land</b>${line(kw(`Click to explore: pay ${exploreCost(s, s.players[pid!])} Move and the next map tile is laid here.`))}${line(`${LOCK} ${kw('Turning over a tile cannot be undone.')}`)}`);
+  const near = new Set(interactive && pid !== null && s.phase === 'turns' ? tilesBeside(s, s.players[pid]).map(String) : []);
+  for (const [i, j] of edge.open) {
+    const at = `${i},${j}`;
+    const now = canExplore.has(at);
+    over += `<polygon class="${now ? 'ghost' : 'maybe'}${foggy}${interactive && asking === at ? ' asked' : ''}" data-tile="${at}"${now ? ` data-explore="${explores.findIndex((e) => `${e.i},${e.j}` === at)}"` : ''}${near.has(at) ? ' data-beside' : ''} ${now ? unknown() : maybe} points="${tileRing(i, j)}"/>`;
   }
   // The painted ground reaches softly past its spaces, onto the fog; the drawn ground keeps to them, over the outlines.
   const painted = !!theme().set;
@@ -3269,6 +3274,30 @@ function dareAsk(s: GameState, legal: Action[]): string {
   if (!a || !id) { daring = null; return ''; }
   return `<div class="dareask" role="dialog" aria-label="Challenge" data-key="dareask"><span class="daretok">${tokenPic(id, 40)}</span><span class="daretext"><b>Challenge the ${esc(ENEMY[id].name)}?</b><small>${kw('This is your action for the turn.')}</small></span><button class="primary" data-dare-go>${buttonIcon('swords')}Challenge${fixedOf(a) ? LOCK : ''}</button><button data-dare-no>${buttonIcon('cancel')}Cancel</button></div>`;
 }
+/** The unexplored tile the player clicked, by its place "i,j", while its pop-up is open (Sam, 2026-12-29). */
+let asking: string | null = null;
+/** The pop-up of an unexplored tile next to the hero: exploring it, or what is still wanting for that. */
+function tileAsk(s: GameState, legal: Action[], human: boolean): string {
+  const pid = currentPlayerId(s);
+  const offer = asking !== null && human && !replay && !s.combat && s.phase === 'turns' && pid !== null ? tileOffer(s, pid, asking, legal) : null;
+  // Not next to the hero, or not now: there is nothing to offer.
+  if (!offer) { asking = null; return ''; }
+  const { go, cost, have, acted } = offer;
+  const kind = nextTileKind(s) === 'core' ? 'Core' : 'Countryside';
+  return `<div class="tileask" role="dialog" aria-label="Explore" data-tileask="${asking}"><div class="askbox"><div class="ihead"><b>Unexplored land</b><button data-explore-no title="Close (Esc)">✕</button></div>
+    <small>${kw(go ? `Lay the next ${kind} tile here. Turning over a tile cannot be undone.` : acted ? 'You have already acted or rested this turn, and exploring comes before that. You can explore here next turn.' : `Exploring takes ${cost} Move, and you have ${have}. Play cards for ${cost - have} more.`)}</small>
+    <button class="primary" data-explore-go${go ? '' : ' disabled'}>${buttonIcon('map')}Explore · ${cost} Move${go ? LOCK : ''}</button></div></div>`;
+}
+/** Stand that pop-up by its tile, wherever the map now has it. `b` and `scale`: the land the panel shows, and pixels to a unit of it. */
+function placeAsk(wrap: HTMLElement, b: number[], scale: number): void {
+  const box = wrap.querySelector<HTMLElement>(':scope > .tileask');
+  if (!box) return;
+  const at = box.dataset.tileask!.split(',').map(Number);
+  const pts = slotHexes(at[0], at[1]).flatMap(([q, r]) => { const [x, y] = px(q, r); return geo().shape.map(([dx, dy]) => [(x + dx - b[0]) * scale, (y + dy - b[1]) * scale]); });
+  const [xs, ys] = [pts.map((p) => p[0]), pts.map((p) => p[1])];
+  const [x, y] = askSpot({ left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs), bottom: Math.max(...ys) }, { w: box.offsetWidth, h: box.offsetHeight }, { w: wrap.clientWidth, h: wrap.clientHeight });
+  box.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+}
 function roundBand(s: GameState): string {
   const ending = lastTurns(s);
   if (!ending) return '';
@@ -3716,16 +3745,18 @@ function draw(): void {
         ${human && !replay ? passBox(s, p) : ''}${atSite ? siteBox(s, p, legal, tree) : ''}
         ${rests.length ? `<div class="actions rest">${restRow()}</div>` : ''}
         ${glowHint}${tabHint}
-        ${human && !replay ? `<div class="bar" style="margin-top:8px">${undoButton(game)}<small class="dim">Click a card's upper half for its basic effect, its lower half for its strong one, or its Sideways tab for 1 point. Click a glowing space to move; the dashed ones are further off and are walked to step by step. Click a bright dashed outline at the edge of the land to explore. Point at anything to see what it is. ${LOCK} marks what cannot be undone.</small></div>` : ''}
+        ${human && !replay ? `<div class="bar" style="margin-top:8px">${undoButton(game)}<small class="dim">Click a card's upper half for its basic effect, its lower half for its strong one, or its Sideways tab for 1 point. Click a glowing space to move; the dashed ones are further off and are walked to step by step. Click an unexplored tile next to your hero to explore it. Point at anything to see what it is. ${LOCK} marks what cannot be undone.</small></div>` : ''}
         ${replay ? '<small class="dim">The turn plays back step by step. The game itself has not changed.</small>' : ''}
       </div>`;
   // The lesson's words stand over a pop-up; in a fight, inside the combat screen, beside the enemies they are about (Sam,
   // 2026-12-28: over the side column they were taken for a part of it); otherwise in a corner of the map.
   const coachAt: CoachPlace = (choosing && !popHidden) || !!fight ? 'popup' : s.combat && combatHidden !== fightId(s) ? 'fight' : 'map';
   const scrolledTo = keptScroll();
+  // (Before the map is drawn, which marks the tile asked about.)
+  const askHtml = tileAsk(s, legal, human);
   app().innerHTML = `<div class="layout${replay ? ' replaying' : ''}">
     <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${extraOf(`time-${s.time}`) ? `<span class="chip ${s.time} painted" data-kw="${s.time}">${pictureSvg(extraOf(`time-${s.time}`)!, 20)}${s.time === 'day' ? 'Day' : 'Night'}</span>` : chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}${chip('map', `${s.tileStack.length} tiles left`, 'explore', '', watch('tiles', s.tileStack.length))}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn"><span class="turnpic" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, heroColor(p.hero, p.id), 26)}</span> ${prompt}</span><button class="scorebtn" data-guide-open title="How to win: the score so far, what every point comes from, and what wins games">${scoreMark()}Score</button><button class="encbtn" data-enc-open="" title="Encyclopedia: every monster, site, Unit, card and Skill, to search and read (E)">${bookMark()} Encyclopedia</button>${visualsMenu()}${textMenu()}${animButton()}<button id="reload" title="Reload the page, for instance to get a newer version. The game carries on from where it is.">⟳ Reload</button>${online ? '' : `<button id="menu" title="${tutorial ? 'Leave the tutorial for the first screen.' : 'Back to the first screen. This game is kept, and can be continued from there.'}">Menu</button>`}</div>
-    <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}${roundBand(s)}${dareAsk(s, legal)}${s.combat ? combatScreen(s, human && !replay ? legal : [], fightTop, step && coachAt === 'fight' ? coach('fight') : '') : ''}${replay || s.phase !== 'turns' ? '' : inPlay(p)}<div class="mapctl"><button data-turn="-1" title="Turn the map left by one side (double-click: back to the usual view)" aria-label="Turn the map left">⟲</button><button data-turn="1" title="Turn the map right by one side (double-click: back to the usual view)" aria-label="Turn the map right">⟳</button>${mapTurn ? `<button data-turn="0" class="turnback" title="Turn the map back to the usual view">${mapTurn <= 3 ? mapTurn * 60 : (mapTurn - 6) * 60}° ✕</button>` : ''}<button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, legal)}${step && coachAt === 'map' ? coach('map') : ''}${atSite && recruiting ? recruitView(s, p, legal) : ''}${atSite && buying ? buyView(s, p, legal) : ''}${learnHere && learningOpen ? learningView(s, p, legal) : ''}${!replay && pileHero !== null && s.players[pileHero] && pileHero !== shown?.id ? pileView(s.players[pileHero], false) : shown && !replay ? pileView(shown) : (pileOpen = null, '')}${preparing && prepActs.length ? prepView(p, prepActs, legal) : ''}</div>
+    <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}${roundBand(s)}${dareAsk(s, legal)}${askHtml}${s.combat ? combatScreen(s, human && !replay ? legal : [], fightTop, step && coachAt === 'fight' ? coach('fight') : '') : ''}${replay || s.phase !== 'turns' ? '' : inPlay(p)}<div class="mapctl"><button data-turn="-1" title="Turn the map left by one side (double-click: back to the usual view)" aria-label="Turn the map left">⟲</button><button data-turn="1" title="Turn the map right by one side (double-click: back to the usual view)" aria-label="Turn the map right">⟳</button>${mapTurn ? `<button data-turn="0" class="turnback" title="Turn the map back to the usual view">${mapTurn <= 3 ? mapTurn * 60 : (mapTurn - 6) * 60}° ✕</button>` : ''}<button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, legal)}${step && coachAt === 'map' ? coach('map') : ''}${atSite && recruiting ? recruitView(s, p, legal) : ''}${atSite && buying ? buyView(s, p, legal) : ''}${learnHere && learningOpen ? learningView(s, p, legal) : ''}${!replay && pileHero !== null && s.players[pileHero] && pileHero !== shown?.id ? pileView(s.players[pileHero], false) : shown && !replay ? pileView(shown) : (pileOpen = null, '')}${preparing && prepActs.length ? prepView(p, prepActs, legal) : ''}</div>
     <div class="tray${s.time === 'night' ? ' night' : ''}${handShut ? ' shut' : ''}">${tray}</div>${grips()}
     <div class="side">
       <div class="sidescroll">
@@ -3952,7 +3983,7 @@ function draw(): void {
   }));
   // A click on a space lists what is on it. Where a click means "move here", the right button (or the panel's own
   // Move button) does the listing instead. A click that ends a drag of the map is neither.
-  const look = (k: string | null) => { inspect = k; render(replay ? null : 350); };
+  const look = (k: string | null) => { inspect = k; asking = null; render(replay ? null : 350); };
   app().querySelectorAll<SVGElement>('#map [data-hex]').forEach((el) => {
     el.onclick = () => { if (!dragged) look(inspect === el.dataset.hex ? null : el.dataset.hex!); };
     el.oncontextmenu = (e) => { e.preventDefault(); look(el.dataset.hex!); };
@@ -4093,8 +4124,17 @@ function draw(): void {
     el.onpointerenter = () => foes().forEach((f) => f.classList.add(f.matches('.aim, .aimring') ? 'on' : 'threat'));
     el.onpointerleave = () => foes().forEach((f) => f.classList.remove('threat', 'on'));
   });
-  const explores = legal.filter((a) => a.type === 'explore');
-  app().querySelectorAll<SVGElement>('[data-explore]').forEach((el) => (el.onclick = () => { if (!dragged) act(explores[Number(el.dataset.explore)]); }));
+  // An unexplored tile next to the hero, clicked: its pop-up opens (or closes, clicked again). Any other only closes it.
+  if (human && !replay) app().querySelectorAll<SVGElement>('#map [data-tile]').forEach((el) => (el.onclick = () => {
+    if (dragged) return;
+    const to = el.dataset.beside !== undefined && asking !== el.dataset.tile ? el.dataset.tile! : null;
+    if (to === null && asking === null) return;
+    asking = to;
+    hideTips();
+    render(null);
+  }));
+  app().querySelectorAll<HTMLElement>('[data-explore-go]').forEach((el) => (el.onclick = () => { const a = legal.find((x) => x.type === 'explore' && `${x.i},${x.j}` === asking); if (a) act(a); }));
+  app().querySelectorAll<HTMLElement>('[data-explore-no]').forEach((el) => (el.onclick = () => { asking = null; render(null); }));
   app().querySelectorAll<HTMLElement>('[data-replay]').forEach((el) => (el.onclick = () => startReplay(Number(el.dataset.replay))));
   app().querySelectorAll<HTMLElement>('[data-rp]').forEach((el) => (el.onclick = () => replayControl(el.dataset.rp!)));
   document.getElementById('anim')!.onclick = () => { setAnimations(!animationsOn()); render(replay ? null : 350); };
@@ -4197,6 +4237,8 @@ function perform(a: Action, heard = false): number {
   const fromHand = handOf === pid;
   const snap = capture();
   game.act(a);
+  // (A card played for the Move that was wanting leaves an unexplored tile's pop-up open.)
+  if (!('ops' in a)) asking = null;
   picks = null;
   ticks = null;
   sideMenu = null;
@@ -4552,7 +4594,7 @@ function wireCoach(): void {
     else { arrangeLesson(); tutorial!.i++; }
     // Whatever was opened to look at on the way is closed.
     selectedCard = null; payMenu = null; sideMenu = null; picks = null; tabOpen = null;
-    sharing = null; recruiting = null; siteOpen = null; daring = null;
+    sharing = null; recruiting = null; siteOpen = null; daring = null; asking = null;
     render();
   }));
 }
@@ -4913,6 +4955,7 @@ function show(g: Game): void {
   noHold();
   game = g;
   inspect = null;
+  asking = null;
   picks = null;
   ticks = null;
   sideMenu = null;
@@ -5377,6 +5420,7 @@ if (typeof document !== 'undefined') {
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && game && preparing) { preparing = false; render(null); return; } });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && game && daring !== null) { daring = null; render(null); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && game && asking !== null) { asking = null; render(null); } });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && game && (inspect || sideMenu !== null || payMenu !== null || pile || recruiting || buying || learningOpen)) { if (recruiting) recruiting = null; else if (buying) buying = null; else if (learningOpen) learningOpen = false; else if (pile) pile = null; else { inspect = null; sideMenu = null; payMenu = null; } render(replay ? null : 350); } });
   // A click anywhere else puts the Sideways menu away. Whatever was clicked acts first; the menu is redrawn away
   // only if that did not already redraw the screen.

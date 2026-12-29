@@ -82,7 +82,7 @@ describe('online play on screen', () => {
         // A fight of this screen's hero ends in its summary, which is confirmed first.
         const over = document.querySelector('[data-fightok]');
         if (over) { click(over); await vi.advanceTimersByTimeAsync(120); continue; }
-        const buttons = [...document.querySelectorAll<HTMLElement>('[data-act], [data-move], [data-explore], [data-defend], [data-accept]')];
+        const buttons = [...document.querySelectorAll<HTMLElement>('[data-act], [data-move], [data-explore], [data-explore-go]:not([disabled]), [data-defend], [data-accept]')];
         const cards = [...document.querySelectorAll<HTMLElement>('.hand .zone:not(.none), .hand [data-side], button.branch[data-pick]')];
         const targets = [...buttons, ...(buttons.length < 3 ? cards : [])];
         if (targets.length) { click(targets[rand(targets.length)]); mine++; }
@@ -138,7 +138,7 @@ describe('online play on screen', () => {
     // Until it is the guest's turn nothing on screen can be clicked; then their own hero's choices appear.
     let waited = 0;
     for (let i = 0; i < 300 && !document.querySelector('[data-act]'); i++) {
-      expect(document.querySelectorAll('[data-act], [data-move], [data-explore]').length).toBe(0);
+      expect(document.querySelectorAll('[data-act], [data-move], [data-explore], [data-explore-go]').length).toBe(0);
       if (hostStep()) waited++;
       await vi.advanceTimersByTimeAsync(700);
     }
@@ -175,7 +175,7 @@ describe('online play on screen', () => {
     hub.close(hostPage);
     await vi.advanceTimersByTimeAsync(6000);
     expect(document.querySelector('.onlinegame')!.textContent).toContain('Waiting for a player who can save the game');
-    expect(document.querySelectorAll('[data-act], [data-move], [data-explore]').length).toBe(0);
+    expect(document.querySelectorAll('[data-act], [data-move], [data-explore], [data-explore-go]').length).toBe(0);
     click(document.getElementById('quit'));
     expect(text()).toContain('Continue as Wolfhawk');
     expect(text()).toContain('nobody there right now');
