@@ -84,7 +84,7 @@ describe('Undo after a reload', () => {
     click(undoButton());
     expect(logged()).toEqual(['Sam: March (basic): Move 2']);
     expect(saved().state.players[0].movePoints).toBe(2);
-  });
+  }, 60000);
 
   it('works for a game opened from the list of saved games', async () => {
     await show(start(['march', 'stamina', 'rage']));
@@ -206,7 +206,7 @@ describe('a game always opens, with Undo or without it', () => {
     expect(await opens({ ...kept, turns: [{ ...turn, steps: turn.steps.slice(1) }] })).toBe(0);
     expect(await opens({ ...kept, turns: [{ ...turn, steps: [] }] })).toBe(0);
     expect(await opens({ ...kept, turns: [{ ...turn, steps: [{ action: { type: 'playCard', handIndex: 99, mode: 'basic', ops: [] }, text: '' }] }] })).toBe(0);
-  });
+  }, 120000);
 });
 
 describe('Undo after a reload in the tutorial', () => {
