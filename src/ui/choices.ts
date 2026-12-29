@@ -156,7 +156,7 @@ export function decisionPath(a: Action, s: GameState): string[] {
 }
 
 /** Dice of the Source that decisions taken so far have already spoken for, while the rest of the action is still open. */
-export interface HeldDice { /** Which dice, by their place in the Source. */ dice: number[]; /** How many of them count against the dice the turn allows. */ used: number; /** Further dice the decisions allow. */ extra: number }
+export interface HeldDice { /** Which dice, by their place in the Source. */ dice: number[]; /** How many of them count against the dice the turn allows. */ used: number; /** Further dice the decisions allow. */ extra: number; /** The die kept with Mana Steal, which counts against nothing. */ stolen?: true }
 
 /**
  * The Source dice settled by the decisions of `trail`, for an action that begins with them (Sam, 2026-12-28: a die that
@@ -177,6 +177,8 @@ export function heldDice(a: Action, trail: string[], s: GameState): HeldDice {
   for (const o of a.ops) {
     if ((o.op === 'pay' || o.op === 'polarize') && (o.payment.from === 'die' || o.payment.from === 'blackDie')) {
       if (said(opText(o, s, p))) { out.dice.push(o.payment.index); out.used++; }
+    } else if ((o.op === 'pay' || o.op === 'polarize') && o.payment.from === 'stolen') {
+      if (said(opText(o, s, p))) out.stolen = true;
     // Mana Draw and Mana Claim take a die beside the one the turn allows.
     } else if (o.op === 'setDie' || o.op === 'manaClaim') {
       if (said(steps([o], s, p)[0])) out.dice.push(o.index);

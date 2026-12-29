@@ -486,7 +486,9 @@ export function manaMotion(step: CardStep, dice: { color: string }[], reverse = 
     let colour: string;
     switch (pay.from) {
       case 'die': case 'stolen': case 'blackDie':
-        from = rectOf(`die-${pay.index}`, false);
+        // A stolen die leaves from where it is shown: beside the hero's mana, or else beside their name.
+        from = pay.from === 'stolen' ? [`stolen-${id}`, `pstolen-${id}`].map((key) => rectOf(key, false)).find(onScreen) : undefined;
+        from ??= rectOf(`die-${pay.index}`, false);
         colour = pay.from === 'blackDie' ? 'black' : dice[pay.index]?.color === 'gold' || dice[pay.index]?.color === 'black' ? dice[pay.index].color : pay.as;
         break;
       case 'crystal': from = rectOf(`tc${id}-${pay.color}`, true) ?? rectOf(`c${id}-${pay.color}`, true); colour = pay.color; break;

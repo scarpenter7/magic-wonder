@@ -1126,6 +1126,14 @@ button.selfwound::before { content: ''; display: inline-block; width: .62em; hei
 .res .srcleft b { font-size: 15px; line-height: 1; }
 .res .srcleft.none { color: #e8dcc6; background: #5a4f43; border-color: #ffffff2a; }
 .res .dice [data-held] > svg { animation: none !important; }
+/* The die a hero keeps with Mana Steal (Sam, 2026-12-28): among the mana above the hand in a gold frame with its name,
+   and small beside the hero's name; once used, grey and still until it goes back to the Source. */
+.res .stolendie { display: inline-flex; align-items: center; gap: 6px; margin: -1px -5px -1px 2px; padding: 1px 8px 1px 2px; border-radius: 7px; border: 1px solid #e9c25a; background: #e9c25a26; color: #ffe7a6; }
+.res .stolendie b, .stolenchip b { font: 700 13px system-ui; letter-spacing: .02em; }
+.res .stolendie.spent { border: 1px dashed #ffffff4d; background: none; color: #cfc4b2; }
+.player .phead > .pname > .chip.stolenchip { margin: 0; padding: 0 7px 0 2px; gap: 4px; height: 22px; box-sizing: border-box; border-color: #e9c25a; color: #ffe7a6; }
+.stolenchip b { font-size: 11.5px; }
+.stolenchip.spent { border-style: dashed; opacity: .7; }
 .res .dice [data-noleft] > svg, .res .dice [data-noleft] > .manaoff > svg { opacity: .45; filter: saturate(.45); animation: none !important; }
 
 
