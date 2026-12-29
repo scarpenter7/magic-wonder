@@ -44,7 +44,7 @@ import { diff, patch, type Delta } from './delta';
 import { canon, type Entry, type GameInfo, type Net, type Seat } from '../net/protocol';
 import { Session, freshGame, resolve, type Hooks } from '../net/session';
 import {
-  BASIC_DECK, CARDS, SPELLS, CHAOS_WHEEL, ENEMY, Game, HEROES, bondsFree, commandFree, LEVEL_FAME, RUIN, SKILL, SKILL_EFFECTS, TACTICS, UNIT, commandTokens, createGame, currentPlayerId, deckFor, isNight, enemyAbilities, upgrade,
+  BASIC_DECK, CARDS, SPELLS, CHAOS_WHEEL, ENEMY, Game, HEROES, bondsFree, commandFree, LEVEL_FAME, RUIN, SKILL, SKILL_EFFECTS, TACTICS, UNIT, commandTokens, createGame, currentPlayerId, deckFor, isNight, enemyAbilities, upgrade, takeUp,
   AUTO_SKILLS, BASIC_COLORS, owesCard, passingThrough, summonerOf, withdrawal, applyAction, damagePreview, moveCost, diceAllowed, exploreSlots, nextTileKind, legalActions, reputationModifier, levelStats, type EnemyGroup, enemyArmor, enemyAttack, enemyResists, unitResists, unitBonus, neighbors, scoreGame, slotHexes, slotInWedge, enterCost,
   type Action, type Combat, type CombatEnemy, type GameState, type Hex, type Op, type TurnEntry, type Payment, type Player, type PlayerSetup,
 } from '../engine';
@@ -380,7 +380,7 @@ const SAVE = 'mw-save';
 const RESTORING = 'mw-restoring';
 /** Which online game this screen was in, so that a reload goes back to it. */
 const ONLINE = 'mw-online';
-interface Kept { v: 1; id?: string; created?: number; state: GameState; log: string[]; ai: typeof aiOptions; turns?: KeptTurn[]; /** Heroes whose last turn could not be kept with the save (G64). */ turnsLost?: number[]; /** What each player has seen in their Skills and Units tabs (G82). */ seen?: Record<string, Seen> }
+interface Kept { v: 1; id?: string; created?: number; state: GameState; log: string[]; ai: typeof aiOptions; turns?: KeptTurn[]; /** What Undo can go back over, where the turn under way (`turns`) does not say it. */ undo?: KeptMoves; /** Heroes whose last turn could not be kept with the save (G64). */ turnsLost?: number[]; /** What each player has seen in their Skills and Units tabs (G82). */ seen?: Record<string, Seen> }
 /**
  * A turn kept with the game, so Replay still works after a reload: where it began and what was done, without the
  * states in between, which are worked out again from the actions.
@@ -397,6 +397,46 @@ function turnBack(k: KeptTurn): TurnRecord | null {
     const steps = k.steps.map((x) => { const text = describeFor(x.action, s); s = applyAction(s, x.action, true).state; return { action: x.action, state: s, text, cardId: x.cardId }; });
     return { pid: k.pid, round: k.round, start, steps, ended: !!k.ended };
   } catch { return null; }
+}
+/** Moves kept for Undo: the game before the first of them (as what differs from the kept game), and the moves. */
+interface KeptMoves { start?: GameState; from?: Delta; moves: Action[] }
+/**
+ * The moves Undo can go back over are those of the hero to act (`Game.undoPlan`). They are nearly always the last ones
+ * of the turn kept for Replay, and then nothing more is kept; otherwise (a tactic just chosen, say) they are kept too.
+ */
+function keepMoves(g: Game): KeptMoves | undefined {
+  const now = currentPlayerId(g.state);
+  let first = g.moves.length;
+  while (first > 0 && g.moves[first - 1].actor === now) first--;
+  const own = g.moves.slice(first);
+  if (!own.length) return undefined;
+  const at = recording ? recording.steps.length - own.length : -1;
+  if (recording && at >= 0 && (at ? recording.steps[at - 1].state : recording.start) === own[0].before && own.every((m, i) => recording!.steps[at + i].state === m.after)) return undefined;
+  return { from: diff(g.state, own[0].before), moves: own.map((m) => m.action) };
+}
+/**
+ * Moves made again from where they began, by the rules, so that Undo knows them, and what each of them revealed, as if
+ * the page had never been left. Null if they no longer lead to the game as it was kept: it is then opened without Undo.
+ */
+function playedAgain(start: GameState | undefined, moves: readonly Action[], end: GameState): { game: Game; start: GameState; states: GameState[] } | null {
+  try {
+    if (!start || !moves.length) return null;
+    const from = upgrade(start);
+    const g = new Game(from);
+    const states = moves.map((a) => { g.act(a); return g.state; });
+    if (canon(g.state) !== canon(end)) return null;
+    // (What Undo would do is worked out here already: should that fail, it must not be while the game is being drawn.)
+    g.undoPlan();
+    return { game: g, start: from, states };
+  } catch { return null; }
+}
+/** What the log says of the moves that Undo can go back over, found again after a reload (see `say`). */
+function sayAgain(g: Game): void {
+  const before = (recording?.steps.length ?? 0) - g.moves.length;
+  g.moves.forEach((m, i) => {
+    const mine = recording && before + i >= 0 && recording.pid === currentPlayerId(m.before);
+    saidOf.set(m.before, movesLines(m.before, m.action, m.after, mine ? { start: recording!.start, steps: recording!.steps.slice(0, before + i) } : null));
+  });
 }
 let keptState: GameState | null = null;
 /** Heroes whose last turn came back from a save without what it takes to replay it: their Replay button says so. */
@@ -428,7 +468,7 @@ function metaOf(kept: Kept & { id: string; created: number }): SaveMeta {
 const LESSON = 'mw-lesson';
 function keepLesson(): void {
   try {
-    if (game && tutorial && !online) sessionStorage.setItem(LESSON, JSON.stringify({ step: tutorial.i, title: TUTORIAL[tutorial.i].title, steps: TUTORIAL.length, state: game.state, log: log.slice(-60) }));
+    if (game && tutorial && !online) sessionStorage.setItem(LESSON, JSON.stringify({ step: tutorial.i, title: TUTORIAL[tutorial.i].title, steps: TUTORIAL.length, state: game.state, log: log.slice(-60), ...(game.moves.length ? { undo: { start: game.moves[0].before, moves: game.moves.map((m) => m.action), at: game.moves.map((m) => lessonAt.get(m.before) ?? null) } } : {}) }));
     else sessionStorage.removeItem(LESSON);
   } catch { /* no storage: a reload then ends the lesson */ }
 }
@@ -436,10 +476,13 @@ function keepLesson(): void {
 /** Go on with the lesson that was on screen before a reload; false if there is none, or if the lesson has changed since. */
 function resumeLesson(): boolean {
   try {
-    const kept = JSON.parse(sessionStorage.getItem(LESSON) ?? 'null') as { step: number; title: string; steps: number; state: GameState; log: string[] } | null;
+    const kept = JSON.parse(sessionStorage.getItem(LESSON) ?? 'null') as { step: number; title: string; steps: number; state: GameState; log: string[]; undo?: KeptMoves & { at?: (number | null)[] } } | null;
     sessionStorage.removeItem(LESSON);
     if (!kept || kept.steps !== TUTORIAL.length || TUTORIAL[kept.step]?.title !== kept.title || !kept.state?.players?.length) return false;
-    openLesson(kept.step, kept.state, Array.isArray(kept.log) ? kept.log : []);
+    const again = kept.undo && Array.isArray(kept.undo.moves) ? playedAgain(kept.undo.start, kept.undo.moves, kept.state) : null;
+    // (Undo goes back to the step each move was made in.)
+    again?.game.moves.forEach((m, i) => { const at = kept.undo!.at?.[i]; if (typeof at === 'number') lessonAt.set(m.before, at); });
+    openLesson(kept.step, again?.game ?? new Game(kept.state), Array.isArray(kept.log) ? kept.log : []);
     return true;
   } catch { tutorial = null; game = null; return false; }
 }
@@ -456,7 +499,8 @@ function keepGame(): void {
   const base = game.state;
   const turns = [...Object.values(lastTurn).map((r) => keepTurn(r)), ...(recording ? [keepTurn(recording, true)] : [])]
     .map(({ start, ...k }): KeptTurn => ({ ...k, from: diff(base, start) }));
-  const kept: Kept & { id: string; created: number } = { v: 1 as const, id: slot.id, created: slot.created, state: base, log: log.slice(-60), ai: aiOptions, turns, seen: Object.fromEntries(seen) };
+  const undo = keepMoves(game);
+  const kept: Kept & { id: string; created: number } = { v: 1 as const, id: slot.id, created: slot.created, state: base, log: log.slice(-60), ai: aiOptions, turns, ...(undo ? { undo } : {}), seen: Object.fromEntries(seen) };
   try { localStorage.setItem(SAVE, JSON.stringify(kept)); } catch {
     // Too much to keep: the game first, without the turns to replay, which the Replay buttons then say.
     try { localStorage.setItem(SAVE, JSON.stringify({ ...kept, turns: [], turnsLost: turns.map((k) => k.pid) })); } catch { /* storage full or unavailable: the slot below still has it */ }
@@ -472,8 +516,15 @@ function readKept(x: unknown): Kept | null {
     if (!kept || kept.v !== 1 || !s || !Array.isArray(s.players) || !s.players.length || typeof s.hexes !== 'object' || !['tactics', 'turns'].includes(s.phase)) return null;
     // Turns kept as differences are made whole against the game exactly as it was saved, before anything is upgraded.
     if (Array.isArray(kept.turns)) kept.turns = kept.turns.map((k) => (k && !k.start && k.from !== undefined ? { ...k, start: patch(s, k.from), from: undefined } : k));
-    // A game kept by an older page goes on with the cards and Skills it began with.
-    kept.state = upgrade(s);
+    // (What is kept for Undo, too. If that cannot be read, the game opens without it.)
+    try {
+      const u = kept.undo;
+      const start = u?.start ?? (u?.from !== undefined ? patch(s, u.from) : undefined);
+      kept.undo = u && start && Array.isArray(u.moves) ? { start: takeUp(start), moves: u.moves } : undefined;
+    } catch { kept.undo = undefined; }
+    // A game kept by an older page goes on with the cards and Skills it began with; one of rules 8 lets heroes pass.
+    kept.state = takeUp(upgrade(s));
+    if (Array.isArray(kept.turns)) kept.turns = kept.turns.map((k) => (k?.start ? { ...k, start: takeUp(k.start) } : k));
     if (typeof kept.id !== 'string' || !/^[A-Za-z0-9_-]{1,60}$/.test(kept.id)) delete kept.id;
     if (typeof kept.created !== 'number' || !Number.isFinite(kept.created)) delete kept.created;
     return kept;
@@ -588,9 +639,22 @@ function continueGame(kept: Kept): void {
     else lastTurn[r.pid] = r;
     back.push({ kept: k, rec: r });
   }
+  // Undo goes back over the moves of the turn under way, as before the page was left (Sam, 2026-12-28).
+  const undo = kept.undo && playedAgain(kept.undo.start, kept.undo.moves, kept.state);
+  if (undo) game = undo.game;
+  else if (recording) {
+    const again = playedAgain(recording.start, recording.steps.map((x) => x.action), kept.state);
+    if (again) {
+      game = again.game;
+      // One and the same turn for Undo and for Replay.
+      recording.start = again.start;
+      recording.steps.forEach((x, i) => { x.state = again.states[i]; });
+    }
+  }
   // The log is put right if it can be, and never at the cost of the game.
   const told = [...log];
   try { nameOldCards(tidyLog(back)); } catch { log = told; }
+  try { sayAgain(game!); } catch { /* Undo then leaves the lines in the log */ }
   // What each player had already seen in their tabs (G82); a hero not in it sees all at first sight.
   seen = new Map();
   for (const [id, x] of Object.entries(kept.seen && typeof kept.seen === 'object' ? kept.seen : {})) {
@@ -4011,6 +4075,8 @@ function draw(): void {
       unsay(moves.slice(k), []);
       const at = recording ? (recording.start === game!.state ? 0 : recording.steps.findIndex((x) => x.state === game!.state) + 1) : 0;
       if (recording && (at || recording.start === game!.state)) recording.steps.length = at;
+      // (A move made before a reload: the turn's record began after it.)
+      else recording = null;
     };
     if (from) {
       game = new Game(from);
@@ -4451,14 +4517,15 @@ if (typeof window !== 'undefined') window.addEventListener('resize', () => { if 
 guideSource(() => ({ state: game?.state ?? null, portrait: (id, size) => (game ? heroPortrait(game.state.players[id].hero, heroColor(game.state.players[id].hero, id), size) : '') }));
 
 /** Begin the guided playthrough: one hero, a prepared position, and the coach at step one (or where a reload left it). */
-export function startTutorial(): void { openLesson(0, tutorialGame(), []); }
-function openLesson(step: number, state: GameState, said: string[]): void {
+export function startTutorial(): void { openLesson(0, new Game(tutorialGame()), []); }
+function openLesson(step: number, g: Game, said: string[]): void {
   if (online) leaveOnline(false, false);
-  show(new Game(state));
+  show(g);
   tutorial = { i: step };
   lessonFolds.clear();
   sharing = null;
   log = saidBetter(said);
+  sayAgain(g);
   viewer = 0;
   render();
 }

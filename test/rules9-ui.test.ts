@@ -101,8 +101,8 @@ describe('rules 9 on the screen', () => {
     expect(tipOf('1,0')).toMatch(/would provoke the Prowlers.*this step is closed/);
   });
 
-  it('a game begun under rules 8 shows none of it', async () => {
-    await show(table(undefined, 8));
+  it('a game begun under rules older than 8 shows none of it (one of rules 8 goes on under rules 9: undo-reload.test.ts)', async () => {
+    await show(table(undefined, 7));
     expect($('polygon.hex[data-hex="1,0"]')!.dataset.move).toBeUndefined();
     expect($('.mpass')).toBeNull();
     expect(tipOf('1,0')).not.toContain('Pass through');

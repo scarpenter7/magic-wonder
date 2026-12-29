@@ -8,7 +8,7 @@ import type { Element, EnemyAbility, EnemyGroup } from './enemies';
  * (Sam, 2026-12-26): 22 rules brought into line with it, and monasteries sell Advanced Actions. 9: heroes walk
  * through each other's spaces (Sam, 2026-12-28). (All three are listed in the
  * README under "Rules versions". A game keeps the set it began with: an online game is replayed from its record, line
- * by line.)
+ * by line. The one exception: a game of rules 8 played at one screen goes on under rules 9, see `takeUp`.)
  */
 export const RULES = 9;
 

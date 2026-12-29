@@ -119,6 +119,14 @@ export function upgrade(state: GameState): GameState {
   return s;
 }
 
+/**
+ * A game played at one screen and kept under rules 8 goes on under rules 9 (Sam, 2026-12-28: heroes may walk through
+ * each other in games already saved too). Rules 9 only open steps that were closed, so whatever was done before comes
+ * out the same. Older games stay as they are: they know no Forced Withdrawal for a hero whose turn ends on another's
+ * space. Never for an online game, whose record is played again from its first line.
+ */
+export const takeUp = (state: GameState): GameState => (state.rules === 8 ? { ...state, rules: 9 } : state);
+
 /** Night rules: at night, or anywhere fought in the dark. */
 export const isNight = (state: GameState): boolean => state.time === 'night' || !!state.combat?.nightRules;
 
