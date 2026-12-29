@@ -112,7 +112,7 @@ export const GLOSSARY: Record<string, Term> = {
   spent: { name: 'Spent', match: 'spent(?! resting)|ready|readied|readies', text: 'A Unit that has used an ability is spent and cannot act again until it is readied, normally at the start of the next Round.' },
   crystal: { name: 'Crystal', match: 'crystals?', text: 'Stored mana. Crystals stay with you between turns, up to three of each colour. At the end of a turn any beyond three are lost. Spend one as mana of its colour.' },
   token: { name: 'Mana token', match: 'mana tokens?|(?<=\\b(?:red|blue|green|white|gold|black|those) )tokens?|tokens?(?= of (?:that|any|its|one|the same) colou?rs?)|(?<=The )tokens?(?= must be spent)', text: 'Loose mana of one colour. It must be used this turn; whatever is left vanishes when the turn ends.' },
-  source: { name: 'Source', match: 'source', text: 'The shared mana dice. On your turn you may take one die and use it as mana of its colour. It is rolled again when your turn ends.' },
+  source: { name: 'Source', match: 'source', text: 'The shared mana dice. On your turn you may take one die and use it as mana of its colour. It is rolled again when your turn has ended and the next one begins.' },
   gold: { name: 'Gold mana', match: 'gold', text: 'Wild mana. By day it stands in for red, blue, green or white. It cannot be used at night.' },
   black: { name: 'Black mana', match: 'black', text: 'Night mana. It powers the strong effect of Spells, and only at night (or underground). It cannot be used by day.' },
   mana: { name: 'Mana', match: 'mana', text: 'Powers the strong effect of a card. It must match the card\'s colour and can come from a Source die, a crystal or a mana token.' },

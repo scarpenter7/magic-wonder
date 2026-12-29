@@ -14,7 +14,7 @@ import {
 } from './state';
 import {
   BASIC_COLORS, DIE_FACES,
-  type Action, type BasicColor, type Combat, type CombatEnemy, type Effect, type GameState, type Hex, type Op, type Payment,
+  type Action, type BasicColor, type Combat, type CombatEnemy, type Die, type Effect, type GameState, type Hex, type Op, type Payment,
   type FightReport, type FoughtEnemy, type Hurt, type PendingChoice, type Player, type PlayerUnit,
 } from './types';
 import type { Element } from './enemies';
@@ -1395,8 +1395,24 @@ function beginEndOfTurn(state: GameState, p: Player, rng: Rng): void {
   const owes = owesCard(state, p);
   if (!bent) p.extraTurn = false;
   if (state.rules >= 8) withdraw(state, p);
+  const held = state.source.flatMap((d, index) => (d.takenBy === p.id ? [{ index, color: d.color }] : []));
   clearTurn(state, p, rng, bent);
   endTurnHere(state, p, rng, { again, bent, owes });
+  const dice = held.filter(({ index }) => state.source[index].takenBy === null);
+  if (state.endOfTurn && dice.length) state.endOfTurn.dice = dice;
+}
+
+/**
+ * The Source as the players see it. The dice a turn used lie there as they were until play passes to the next turn,
+ * and only then show what they rolled (Sam, 2026-12-29: so that the end of the actions can be taken back).
+ */
+export function shownDice(state: GameState): Die[] {
+  const used = state.endOfTurn?.dice;
+  if (!used) return state.source;
+  return state.source.map((d, i) => {
+    const was = used.find((u) => u.index === i);
+    return was ? { color: was.color, takenBy: state.endOfTurn!.playerId, noReroll: false } : d;
+  });
 }
 
 /** Everything that lasts for the turn alone goes: cards played, points, mana tokens, dice taken, and what effects were still good for. */
@@ -1604,7 +1620,7 @@ export function siteHandBonus(state: GameState, p: Player): number {
 
 /** The end of the end of turn: top up the offers cards were taken from, draw up to the hand limit, and pass. */
 function finishEndOfTurn(state: GameState, rng: Rng): void {
-  const { playerId, again, refill = [], noDraw } = state.endOfTurn!;
+  const { playerId, again, refill = [], noDraw, dice } = state.endOfTurn!;
   const p = state.players[playerId];
   // (On a last turn the cards drawn could not be played, so Long Night has nothing to add.)
   const last = lastTurn(state);
@@ -1623,7 +1639,7 @@ function finishEndOfTurn(state: GameState, rng: Rng): void {
   // Long Night, from rules 7: with the deck run out in the middle of the draw, the hero may refill it and draw on.
   const short = want - (p.hand.length - held);
   if (state.rules >= 7 && short > 0 && !last && longNightReady(state, p)) {
-    state.endOfTurn = { playerId, again, owed: short };
+    state.endOfTurn = { playerId, again, owed: short, ...(dice ? { dice } : {}) };
     return;
   }
   passTurn(state, rng);
@@ -2266,11 +2282,12 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
       break;
     case 'endTurn': {
       // Finishing the actions stays open to Undo while the hero still has the turn to end and nothing came to light:
-      // no die rolled, no Artifact or Skill drawn, no card drawn (Sam, 2026-12-28).
-      const unseen = () => `${state.rngState}.${state.decks.artifacts.length}.${p.skillDeck.length}`;
-      const before = unseen();
+      // no crystal rolled, no Artifact or Skill drawn, no card drawn (Sam, 2026-12-28). The dice used are rolled
+      // here, but shown only once the turn passes (`shownDice`).
+      const seen = () => `${p.crystalRolls?.seq}.${state.decks.artifacts.length}.${p.skillDeck.length}`;
+      const before = seen();
       beginEndOfTurn(state, p, rng);
-      irreversible = unseen() !== before || !state.endOfTurn || !!state.endOfTurn.owed;
+      irreversible = seen() !== before || !state.endOfTurn || !!state.endOfTurn.owed;
       break;
     }
     case 'claim': {
@@ -2459,6 +2476,7 @@ export function viewFor(state: GameState, playerId: number) {
   }
   return {
     ...rest,
+    source: shownDice(state).map((d) => ({ ...d })),
     hexes,
     tilesRemaining: tileStack.length,
     nextTileKind: nextTileKind(state),
@@ -2504,11 +2522,14 @@ export type UndoPlan =
   | { ok: false; why: 'empty' | 'fixed' | 'needs' | 'reveal'; index: number | null; blocker: number | null };
 
 /**
- * Taking a move back, as an online game's record says it. Without `end`, Undo as it was until 2026-12-28, when
- * finishing the actions always stood: games already played, and pages not reloaded since, mean that by it. With
- * `end`, Undo as it is now, said only where the two would take back different moves.
+ * Taking a move back, as an online game's record says it: which ends of the actions Undo may take back. Games already
+ * played, and pages not reloaded since, go by the first two, so each keeps its meaning, and a later one is said only
+ * where the earlier ones would take back another move.
+ * Without `end`: none (Undo until 2026-12-28). `true`: one that rolled no die (the first hours of 2026-12-29).
+ * `'dice'`: one that rolled only the dice the turn used, which nobody has seen yet (Undo now).
  */
-export interface UndoEntry { type: 'undo'; end?: true }
+export interface UndoEntry { type: 'undo'; end?: true | 'dice' }
+type UndoEnd = UndoEntry['end'];
 
 /** How many of the latest moves Undo tries before it gives up (each try plays the moves after it again). */
 const UNDO_TRIES = 8;
@@ -2569,8 +2590,9 @@ export function revealOf(before: GameState, after: GameState, actor: number): st
   return JSON.stringify(keys.filter((k) => a[k] !== b[k]).map((k) => [k, a[k] ?? null, b[k] ?? null]));
 }
 
-/** Whether a move of the turn stays, whatever Undo takes back (`old`: as Undo worked until 2026-12-28). */
-const stands = (e: TurnEntry, old: boolean): boolean => e.fixed || (old && e.action.type === 'endTurn');
+/** Whether a move of the turn stays, whatever Undo takes back (`end`: which ends of the actions do not, see `UndoEntry`). */
+const stands = (e: TurnEntry, end: UndoEnd): boolean =>
+  e.fixed || (e.action.type === 'endTurn' && end !== 'dice' && (end === undefined || e.before.rngState !== e.after.rngState));
 
 /**
  * Wraps the pure engine with take-backs. A turn's moves are kept until play passes to another hero (or the round or
@@ -2610,7 +2632,7 @@ export class Game {
 
   /** What Undo would do now (worked out once per move): only the moves of the hero who is to act are theirs to take back. */
   undoPlan(): UndoPlan {
-    return (this.plan ??= this.planFrom(this.own()));
+    return (this.plan ??= this.planFrom(this.own(), 'dice'));
   }
 
   /** Where the moves of the hero who is to act begin among the turn's moves. */
@@ -2621,18 +2643,18 @@ export class Game {
     return own;
   }
 
-  /** `old`: as Undo worked until 2026-12-28 (see `UndoEntry`). */
-  private planFrom(first: number, old = false): UndoPlan {
+  /** `end`: which ends of the actions may go (see `UndoEntry`). */
+  private planFrom(first: number, end: UndoEnd): UndoPlan {
     const t = this.turn;
     if (t.length <= first) return { ok: false, why: 'empty', index: null, blocker: null };
     let refused: UndoPlan | null = null;
     let tries = 0;
     for (let i = t.length - 1; i >= first && tries < UNDO_TRIES; i--) {
-      if (stands(t[i], old)) continue;
+      if (stands(t[i], end)) continue;
       if (t[i].action.type !== 'endTurn') tries++;
       // The latest move: simply go back to before it.
       if (i === t.length - 1) return { ok: true, index: i, entries: t.slice(0, i), state: t[i].before };
-      const tried = this.without(i, old);
+      const tried = this.without(i, end);
       if (tried.ok) return tried;
       refused ??= tried;
     }
@@ -2647,13 +2669,16 @@ export class Game {
   undoEntry(): UndoEntry | null {
     const now = this.undoPlan();
     if (!now.ok) return null;
-    const old = this.planFrom(this.own(), true);
-    return old.ok && old.index === now.index ? { type: 'undo' } : { type: 'undo', end: true };
+    for (const end of [undefined, true] as const) {
+      const then = this.planFrom(this.own(), end);
+      if (then.ok && then.index === now.index) return end ? { type: 'undo', end } : { type: 'undo' };
+    }
+    return { type: 'undo', end: 'dice' };
   }
 
   /** Whether a player may make this take-back now. */
   mayUndo(entry: UndoEntry): boolean {
-    return entry.end ? this.canUndo() : this.planFrom(this.own(), true).ok;
+    return this.planFrom(this.own(), entry.end).ok;
   }
 
   /**
@@ -2662,7 +2687,7 @@ export class Game {
    * played.
    */
   couldUndo(entry: UndoEntry = { type: 'undo' }): boolean {
-    return this.mayUndo(entry) || (!entry.end && this.planFrom(0, true).ok);
+    return this.mayUndo(entry) || (!entry.end && this.planFrom(0, undefined).ok);
   }
 
   /**
@@ -2670,8 +2695,8 @@ export class Game {
    * which of the turn's moves it was, and how many moves it replaced from there on.
    */
   undo(entry?: UndoEntry): { index: number; action: Action; replaced: number } {
-    let plan = !entry || entry.end ? this.undoPlan() : this.planFrom(this.own(), true);
-    if (!plan.ok && entry && !entry.end) plan = this.planFrom(0, true);
+    let plan = entry ? this.planFrom(this.own(), entry.end) : this.undoPlan();
+    if (!plan.ok && entry && !entry.end) plan = this.planFrom(0, undefined);
     if (!plan.ok) throw new Error('Nothing to undo');
     const replaced = this.turn.length - plan.index;
     const action = this.turn[plan.index].action;
@@ -2683,7 +2708,7 @@ export class Game {
   }
 
   /** The turn played again without its move at `index`. */
-  private without(index: number, old: boolean): UndoPlan {
+  private without(index: number, end: UndoEnd): UndoPlan {
     const t = this.turn;
     const out = t.slice(0, index);
     let s = t[index].before;
@@ -2698,7 +2723,7 @@ export class Game {
       const fixed = r.irreversible && !r.passed;
       const reveal = fixed || a.type === 'endTurn' ? revealOf(s, r.state, actor) : '';
       const again: TurnEntry = { action: a, before: s, after: r.state, fixed, key: e.key, reveal, actor };
-      if (stands(again, old) !== stands(e, old) || (stands(e, old) && reveal !== e.reveal)) return { ok: false, why: 'reveal', index, blocker: k };
+      if (stands(again, end) !== stands(e, end) || (stands(e, end) && reveal !== e.reveal)) return { ok: false, why: 'reveal', index, blocker: k };
       out.push(again);
       s = r.state;
     }
