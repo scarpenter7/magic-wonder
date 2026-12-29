@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createGame, currentPlayerId, exploreCost, exploreSlots, legalActions, slotHexes, tilesBeside, type GameState } from '../src/engine';
+import { applyAction, createGame, currentPlayerId, exploreCost, exploreSlots, legalActions, slotHexes, tilesBeside, type GameState } from '../src/engine';
 import { askSpot, ringOf, tileOffer } from '../src/ui/tileask';
 
 // Sam, 2026-12-29: "When hovering over a unexplored tile, don't make individual hexes highlight, make the whole tile
@@ -16,8 +16,9 @@ const saved = () => JSON.parse(localStorage.getItem('mw-save')!).state as GameSt
 
 /** A turn under way, the hero standing beside one or two of the open places, with `move` Move in hand. */
 function beside(move: number, change?: (s: GameState) => void): GameState {
-  const s = createGame({ seed: 7, players: [{ name: 'Sam', hero: 'Tovak', controller: 'human' }], totalRounds: 4 });
-  s.phase = 'turns'; s.tacticsQueue = []; s.players[0].tactic = 1; s.turnOrder = [0]; s.turnIndex = 0;
+  let s = createGame({ seed: 7, players: [{ name: 'Sam', hero: 'Tovak', controller: 'human' }], totalRounds: 4 });
+  while (s.phase === 'tactics') s = applyAction(s, legalActions(s)[0]).state;
+  s = structuredClone(s);
   const p = s.players[0];
   const spot = Object.values(s.hexes).find((h) => {
     if (h.enemy || h.site || h.terrain === 'lake' || h.terrain === 'mountain') return false;
