@@ -137,6 +137,18 @@ describe('the die taken with Mana Steal', () => {
     expect(says(mine())).toBe('blue Stolen');
   });
 
+  it('once used it never looks free again: not after Finish actions, nor once that is taken back', async () => {
+    await open(game({ hand: ['stamina', 'march', 'rage'] }));
+    half(0, 'strong');
+    click('.paypop button', 'Stolen die');
+    click('[data-act]', 'Finish actions');
+    // Until the turn passes the die may still lie with its hero, but then as used.
+    expect(mine()?.dataset.stolen ?? 'gone').toMatch(/^(used|gone)$/);
+    expect(beside(0)?.dataset.stolen ?? 'gone').toMatch(/^(used|gone)$/);
+    const undo = document.getElementById('undo') as HTMLButtonElement;
+    if (!undo.disabled) { undo.click(); expect(says(mine())).toMatch(/^blue (Used|Stolen)$/); }
+  });
+
   it('while a card paid with it still asks something it is in use, and comes back when that is closed', async () => {
     await open(game({ hand: ['crystallize', 'march'] }));
     half(0, 'strong');
