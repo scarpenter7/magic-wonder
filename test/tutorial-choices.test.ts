@@ -116,8 +116,10 @@ describe('the tutorial shows what the real game shows (Sam, 2026-12-28)', () => 
     expect(log().length).toBeLessThan(walked.length);
     until('Mana');
     expect(log()).toEqual(walked);
-    // With the end of the turn, which cannot be taken back by itself, goes the step before it.
+    // The end of the actions goes first, then the step before it.
     until('Fresh cards');
+    click(document.getElementById('undo'));
+    expect(title()).toBe('End the turn');
     click(document.getElementById('undo'));
     expect(title()).toBe('Recruit');
     // Whoever takes the blow was being asked: blocking it instead puts the question away.

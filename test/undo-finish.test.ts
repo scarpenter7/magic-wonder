@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Game, applyAction, createGame, currentPlayerId, legalActions, type Action, type GameState } from '../src/engine';
+import { Game, applyAction, createGame, currentPlayerId, legalActions, shownDice, viewFor, type Action, type GameState } from '../src/engine';
 import { connect } from '../src/net/platform';
 import { canon, type Entry, type GameInfo } from '../src/net/protocol';
 import { Session, freshGame, resolve } from '../src/net/session';
@@ -21,6 +21,9 @@ function start(set: (s: GameState) => void = () => {}): GameState {
   s = structuredClone(s);
   s.turnIndex = s.turnOrder.indexOf(0);
   s.time = 'day';
+  // (Nobody holds a die from Mana Steal, unless a test says so.)
+  for (const d of s.source) d.takenBy = null;
+  for (const p of s.players) p.stolenDie = null;
   Object.assign(s.players[0], { hand: ['swiftness', 'march', 'rage', 'improvisation', 'mana-draw'], deck: Array(11).fill('march'), discard: [] });
   set(s);
   return s;
@@ -45,7 +48,7 @@ describe('taking back the end of the actions', () => {
     expect(g.canUndo()).toBe(false);
   });
 
-  it('also while holding a die from Mana Steal that is not used yet, and not once it is', () => {
+  it('also while holding a die from Mana Steal, used or not', () => {
     const steal = (s: GameState) => { Object.assign(s.source[0], { color: 'white', takenBy: 0 }); s.players[0].tactic = 3; s.players[0].stolenDie = 0; };
     const first = start(steal);
     const g = new Game(first);
@@ -55,13 +58,45 @@ describe('taking back the end of the actions', () => {
     g.undo();
     g.undo();
     expect(g.state).toBe(first);
+    // Used, it is rolled, but nobody sees that before the turn has passed.
     const used = new Game(start((s) => { steal(s); s.players[0].stolenUsed = true; }));
     used.act(basic(used, 'swiftness'));
     used.act({ type: 'endTurn' });
-    expect(used.lastFixed).toBe(true);
+    expect(used.lastFixed).toBe(false);
+    expect(shownDice(used.state)[0]).toMatchObject({ color: 'white', takenBy: 0 });
   });
 
-  it('is not open once a die was rolled, a Skill or an Artifact was drawn, or the turn has passed', () => {
+  it('with Source dice used: they show what they rolled only once the turn has passed', () => {
+    const dice = (s: GameState) => { Object.assign(s.source[1], { color: 'gold', takenBy: 0 }); Object.assign(s.source[2], { color: 'blue', takenBy: 0, noReroll: true }); };
+    const first = start(dice);
+    const g = new Game(first);
+    g.act(basic(g, 'swiftness'));
+    g.act({ type: 'endTurn' });
+    expect(shownDice(g.state)).toEqual(shownDice(first).map((d) => ({ ...d, noReroll: false })));
+    expect(viewFor(g.state, 1).source).toEqual(shownDice(g.state));
+    const rolled = g.state.source.map((d) => d.color);
+    expect(g.undoEntry()).toEqual({ type: 'undo', end: 'dice' });
+    // What pages said in the hours before this keeps its meaning: such an end of the actions stood, the card before it went.
+    const old = new Game(first);
+    old.act(basic(old, 'march'));
+    old.act(basic(old, 'swiftness'));
+    old.act({ type: 'endTurn' });
+    old.undo({ type: 'undo', end: true });
+    expect(old.state.endOfTurn).not.toBeNull();
+    expect(old.state.players[0].hand).toContain('swiftness');
+    g.undo();
+    expect(shownDice(g.state)).toBe(g.state.source);
+    expect(g.state.source[1]).toMatchObject({ color: 'gold', takenBy: 0 });
+    // Finished again, the same dice come up, and the next hero sees them.
+    g.act({ type: 'endTurn' });
+    g.act({ type: 'finishTurn' });
+    expect(currentPlayerId(g.state)).not.toBe(0);
+    expect(shownDice(g.state).map((d) => d.color)).toEqual(rolled);
+    expect(g.state.source.every((d) => d.takenBy === null)).toBe(true);
+    expect(g.canUndo()).toBe(false);
+  });
+
+  it('is not open once a crystal was rolled, a Skill or an Artifact was drawn, or the turn has passed', () => {
     const ends = (set: (s: GameState) => void, before?: (g: Game) => Action): Game => {
       const g = new Game(start(set));
       g.act(before ? before(g) : basic(g, 'swiftness'));
@@ -156,6 +191,27 @@ describe('taking back the end of the actions on the screen', () => {
     const turn = saved().turns.find((t: { pid: number }) => t.pid === 0);
     expect(turn.steps.map((x: { action: Action }) => x.action.type)).toEqual(['playCard', 'playCard', 'endTurn', 'finishTurn']);
     expect(turn.ended).toBe(true);
+  }, 30000);
+
+  it('shows the die used as used until the turn passes, and rolled then', async () => {
+    await show(start((s) => { s.players[0].hand = ['march', 'march', 'march', 'march', 'march']; s.source.forEach((d) => { d.color = 'green'; }); }));
+    const shown = () => [...document.querySelectorAll<HTMLElement>('[data-key^="die-"]')].map((d) => d.dataset.state);
+    click(document.querySelector('.hand .card[data-cardid="march"] .zone.strong'));
+    if (!saved().log.length) click(document.querySelector('.paypop button'));
+    const used = saved().state.source.findIndex((d: { takenBy: number | null }) => d.takenBy === 0);
+    expect(used).toBeGreaterThanOrEqual(0);
+    expect(shown()[used]).toBe('green-true');
+    expect(button(/Finish actions/)!.querySelector('.lock')).toBeNull();
+    click(button(/Finish actions/));
+    expect(saved().state.source[used].takenBy).toBeNull();
+    expect(shown()[used]).toBe('green-true');
+    click(undoButton());
+    expect(shown()[used]).toBe('green-true');
+    expect(saved().state.endOfTurn).toBeNull();
+    click(button(/Finish actions/));
+    click(button(/End turn/));
+    click(document.getElementById('ready'));
+    expect(shown()[used]).toBe(`${saved().state.source[used].color}-false`);
   }, 30000);
 
   it('keeps the padlock where a die would be rolled', async () => {
