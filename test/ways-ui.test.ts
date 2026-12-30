@@ -55,7 +55,7 @@ describe('the Move it takes, on the screen', () => {
     // Where no walk leads: a cross, and why.
     point(hex('1,0'));
     expect(mark()).toBe('✕');
-    expect(words()).toMatch(/^No way in \| A lake can be entered only/);
+    expect(words()).toBe('No way onto this lake');
     // One mark at a time, and none where the hero stands.
     expect(document.querySelectorAll('#map .mcost').length).toBe(1);
     point(hex('0,0'));
