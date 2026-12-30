@@ -2631,11 +2631,14 @@ export interface TurnEntry {
  * What Undo would do now. `ok`: it takes back the move at `index` of the turn's moves, and the moves after it are
  * played again (`entries`, `state`). Otherwise why not: `empty`, nothing done yet this turn; `fixed`, every move
  * since the turn began revealed something; `needs`, the move at `blocker` cannot be made without the one at
- * `index`; `reveal`, without it the move at `blocker` would bring something else to light.
+ * `index`; `reveal`, without it the move at `blocker` would bring something else to light; `tied`, the move at `index`
+ * only carries out what the play at `source` gave, and that has to stay, because of the move at `blocker`.
+ * `taken`: every move that goes, `index` the first of them: a play can go together with what was done with it.
+ * `tied`: a move that stays for that reason, whatever `why` says of a later one.
  */
 export type UndoPlan =
-  | { ok: true; index: number; entries: TurnEntry[]; state: GameState }
-  | { ok: false; why: 'empty' | 'fixed' | 'needs' | 'reveal'; index: number | null; blocker: number | null };
+  | { ok: true; index: number; taken: number[]; entries: TurnEntry[]; state: GameState }
+  | { ok: false; why: 'empty' | 'fixed' | 'needs' | 'reveal' | 'tied'; index: number | null; blocker: number | null; source?: number; tied?: { index: number; source: number } };
 
 /**
  * Taking a move back, as an online game's record says it: which moves Undo may take back that it once could not. Games
@@ -2643,9 +2646,11 @@ export type UndoPlan =
  * where the earlier ones would take back another move.
  * Without `end`: none (Undo until 2026-12-28). `true`: one that rolled no die (the first hours of 2026-12-29).
  * `'dice'`: one that rolled only the dice the turn used, which nobody has seen yet (until 2026-12-30).
- * `'known'`: that too, and also entering a site where nothing new came to light (`ApplyResult.known`; Undo now).
+ * `'known'`: that too, and also entering a site where nothing new came to light (`ApplyResult.known`; for the rest of
+ * 2026-12-30).
+ * `'whole'`: the same moves, but never a part of what a play gave while the rest of it stays (`UndoPlan.tied`; Undo now).
  */
-export interface UndoEntry { type: 'undo'; end?: true | 'dice' | 'known' }
+export interface UndoEntry { type: 'undo'; end?: true | 'dice' | 'known' | 'whole' }
 type UndoEnd = UndoEntry['end'];
 
 /**
@@ -2721,13 +2726,93 @@ export function revealOf(before: GameState, after: GameState, actor: number): st
 
 /** Whether a move of the turn stays, whatever Undo takes back (`end`: which moves Undo takes back all the same, see `UndoEntry`). */
 const stands = (e: TurnEntry, end: UndoEnd): boolean =>
-  (e.fixed && !(e.known && end === 'known')) || (e.action.type === 'endTurn' && (end === undefined || (end === true && e.before.rngState !== e.after.rngState)));
+  (e.fixed && !(e.known && (end === 'known' || end === 'whole'))) || (e.action.type === 'endTurn' && (end === undefined || (end === true && e.before.rngState !== e.after.rngState)));
+
+// What a play gave can be spent by moves of their own: Healing on a Wound or a Unit, Attack on an enemy, Move on a step.
+// Past a move that stays, Undo must not take such a move back and leave the play lying there half used (Sam,
+// 2026-12-30: Refreshing Walk's Healing came back, its Move could not, for the ruins had been entered with it).
+
+/** Points a move spends. */
+interface Spends {
+  of: 'healing' | 'harvest' | 'again' | 'attack' | 'block' | 'move' | 'influence';
+  /** How many there are of them, and whether whatever it takes to spend them this way is there. */
+  pool: (state: GameState, p: Player) => [points: number, way: boolean];
+  /** It empties the pool: every play that filled it has its share in the move. */
+  all?: true;
+  /** A move of the hero's own (a step, a purchase), not just what is left to do of a play: it may go alone while the points can still be spent. */
+  own?: true;
+}
+const sum = (q: Record<Element, number>): number => q.physical + q.fire + q.ice + q.coldFire;
+const moveHeld = (s: GameState, p: Player): number => p.movePoints + (s.combat?.moveLeft ?? 0);
+const influenceHeld = (s: GameState, p: Player): number => p.influencePoints + (s.combat?.influenceLeft ?? 0);
+const HEALS: Spends = { of: 'healing', pool: (_, p) => [p.healPoints, true] };
+const BLOCKS: Spends = {
+  of: 'block',
+  all: true,
+  pool: ({ combat: c }) => [c ? sum(c.points.block) + c.blockArmor + c.blockFireAttack + c.blockExtras.length + Number(c.blockDestroys) + Number(c.featureBlock) + Number(c.blockIgnoresSwift) : 0, true],
+};
+const BUYS: Spends = { of: 'influence', own: true, pool: (s, p) => [influenceHeld(s, p), true] };
+const SPENDS: Partial<Record<Action['type'], Spends>> = {
+  healWound: HEALS,
+  healUnit: HEALS,
+  harvest: { of: 'harvest', pool: (_, p) => [p.harvest, true] },
+  again: { of: 'again', pool: (_, p) => [p.again?.left ?? 0, true] },
+  attack: { of: 'attack', all: true, pool: ({ combat: c }) => [c ? sum(c.points.ranged) + sum(c.points.siege) + sum(c.points.melee) : 0, true] },
+  block: BLOCKS,
+  shortBlock: BLOCKS,
+  agility: { of: 'move', all: true, pool: (s, p) => [moveHeld(s, p), !!p.agility] },
+  cumber: { of: 'move', all: true, pool: (s, p) => [moveHeld(s, p), true] },
+  wings: { of: 'move', pool: (s, p) => [moveHeld(s, p), (s.combat?.wings ?? 0) > 0] },
+  parley: { of: 'influence', all: true, pool: (s, p) => [influenceHeld(s, p), !!p.diplomacy] },
+  move: { of: 'move', own: true, pool: (s, p) => [moveHeld(s, p), !!p.flight] },
+  buyHealing: BUYS,
+  recruit: BUYS,
+  buy: BUYS,
+};
+/** Moves that give something to spend later. (Others only carry points over, as a fight does when it begins.) */
+const GIVES = new Set<Action['type']>(['playCard', 'useUnit', 'useSkill', 'again', 'buyHealing', 'agility', 'parley']);
+
+/** The plays whose points the move at `i` of the turn spends, latest first. */
+function giversOf(t: readonly TurnEntry[], i: number, spends = SPENDS[t[i].action.type]): number[] {
+  if (!spends) return [];
+  const of = (s: GameState) => spends.pool(s, s.players[t[i].actor!]);
+  const out = new Set<number>();
+  let points = true;
+  let way = true;
+  for (let k = i - 1; k >= 0 && (points || way); k--) {
+    if (t[k].actor !== t[i].actor) break;
+    const [had, could] = of(t[k].before);
+    const [has, can] = of(t[k].after);
+    if ((points && has > had) || (way && can && !could)) {
+      if (GIVES.has(t[k].action.type)) out.add(k);
+      // The Attack phase begins: Move kept for the fight has become Attack.
+      else if (t[k].action.type === 'endPhase' && SPENDS.agility !== spends) for (const g of giversOf(t.slice(0, k + 1), k, SPENDS.agility)) out.add(g);
+    }
+    if (had === 0) points = false;
+    if (can && !could) way = false;
+  }
+  return [...out].sort((a, b) => b - a);
+}
+
+/** The points given in a turn that nothing was done with: lost on the way, or still there. */
+function idle(t: readonly TurnEntry[], spends: Spends): number {
+  let out = 0;
+  for (const e of t) {
+    if (e.actor === null || (e.action.type === 'explore' ? 'move' : SPENDS[e.action.type]?.of) === spends.of) continue;
+    const [had] = spends.pool(e.before, e.before.players[e.actor]);
+    const [has] = spends.pool(e.after, e.after.players[e.actor]);
+    if (has < had) out += had - has;
+  }
+  const last = t[t.length - 1];
+  return last && last.actor !== null ? out + spends.pool(last.after, last.after.players[last.actor])[0] : 0;
+}
 
 /**
  * Wraps the pure engine with take-backs. A turn's moves are kept until play passes to another hero (or the round or
  * the phase of the game moves on). Undo takes back the latest move it can: a move that revealed something stays, and
  * a move before it can still be taken back as long as every move after it can be made again and each reveal comes
- * out exactly as it did (Sam, 2026-12-10: see the cards drawn, then still change what was done before).
+ * out exactly as it did (Sam, 2026-12-10: see the cards drawn, then still change what was done before). What a play
+ * gave goes back only if the whole play can (Sam, 2026-12-30), see `partOf`.
  */
 export class Game {
   private turn: TurnEntry[] = [];
@@ -2829,7 +2914,7 @@ export class Game {
 
   /** What Undo would do now (worked out once per move): only the moves of the hero who is to act are theirs to take back. */
   undoPlan(): UndoPlan {
-    return (this.plan ??= this.planFrom(this.own(), 'known'));
+    return (this.plan ??= this.planFrom(this.own(), 'whole'));
   }
 
   /** Where the moves of the hero who is to act begin among the turn's moves. */
@@ -2844,18 +2929,21 @@ export class Game {
   private planFrom(first: number, end: UndoEnd): UndoPlan {
     const t = this.turn;
     if (t.length <= first) return { ok: false, why: 'empty', index: null, blocker: null };
-    let refused: UndoPlan | null = null;
+    let refused: Extract<UndoPlan, { ok: false }> | null = null;
+    let tied: { index: number; source: number } | undefined;
     let tries = 0;
     for (let i = t.length - 1; i >= first && tries < UNDO_TRIES; i--) {
       if (stands(t[i], end)) continue;
       if (t[i].action.type !== 'endTurn' && !t[i].known) tries++;
       // The latest move: simply go back to before it.
-      if (i === t.length - 1) return { ok: true, index: i, entries: t.slice(0, i), state: t[i].before };
-      const tried = this.without(i, end);
+      if (i === t.length - 1) return { ok: true, index: i, taken: [i], entries: t.slice(0, i), state: t[i].before };
+      const tried = end === 'whole' ? this.partOf(i, end) : this.without([i], end);
       if (tried.ok) return tried;
+      if (tried.why === 'tied') tied ??= { index: i, source: tried.source! };
       refused ??= tried;
     }
-    return refused ?? { ok: false, why: 'fixed', index: null, blocker: t.length - 1 };
+    if (refused) return tied ? { ...refused, tied } : refused;
+    return { ok: false, why: 'fixed', index: null, blocker: t.length - 1 };
   }
 
   canUndo(): boolean {
@@ -2866,11 +2954,11 @@ export class Game {
   undoEntry(): UndoEntry | null {
     const now = this.undoPlan();
     if (!now.ok) return null;
-    for (const end of [undefined, true, 'dice'] as const) {
+    for (const end of [undefined, true, 'dice', 'known'] as const) {
       const then = this.planFrom(this.own(), end);
-      if (then.ok && then.index === now.index) return end ? { type: 'undo', end } : { type: 'undo' };
+      if (then.ok && then.taken.join() === now.taken.join()) return end ? { type: 'undo', end } : { type: 'undo' };
     }
-    return { type: 'undo', end: 'known' };
+    return { type: 'undo', end: 'whole' };
   }
 
   /** Whether a player may make this take-back now. */
@@ -2907,12 +2995,75 @@ export class Game {
     return { index: plan.index, action, replaced };
   }
 
-  /** The turn played again without its move at `index`. */
-  private without(index: number, end: UndoEnd): UndoPlan {
+  /**
+   * The turn without its move at `i`, some move after which stays. Where that move only spends what a play gave, both go
+   * at once, or neither (Sam, 2026-12-30: no card may be taken back in pieces). A step or a purchase is a move of the
+   * hero's own and still goes alone, while its points can be spent again as things stand now; where they would be lost
+   * (a fight has begun, say), it is held to the same rule.
+   */
+  private partOf(i: number, end: UndoEnd): UndoPlan {
     const t = this.turn;
-    const out = t.slice(0, index);
+    const alone = this.without([i], end);
+    const spends = SPENDS[t[i].action.type];
+    if (!alone.ok || !spends) return alone;
+    const givers = giversOf(t, i);
+    if (!givers.length) return alone;
+    if (spends.own && this.canRepeat(alone.state, t[i])) return alone;
+    let why: { source: number; blocker: number | null } | null = null;
+    for (const some of this.withGivers(i, new Set())) {
+      const source = Math.max(...some.filter((k) => k !== i));
+      const standing = some.find((k) => stands(t[k], end));
+      if (standing !== undefined) { why ??= { source: standing, blocker: standing }; continue; }
+      const both = this.without(some, end, true);
+      if (!both.ok) { why ??= { source, blocker: both.blocker }; continue; }
+      if (this.whole(both, i)) return both;
+      why ??= { source, blocker: null };
+    }
+    return { ok: false, why: 'tied', index: i, source: why?.source ?? givers[0], blocker: why?.blocker ?? null };
+  }
+
+  /** The sets of plays that could go for the points of the move at `i` to go with it, in the order to try them. */
+  private withGivers(i: number, seen: Set<number>): number[][] {
+    const t = this.turn;
+    const spends = SPENDS[t[i].action.type];
+    const givers = spends ? giversOf(t, i).filter((g) => !seen.has(g)) : [];
+    if (!spends || !givers.length) return [[i]];
+    const deeper = new Set([...seen, i]);
+    const each = givers.map((g) => this.withGivers(g, deeper));
+    // (One play is enough if it paid for the move by itself; otherwise the ones before it have to go as well.)
+    const upTo = givers.map((_, n) => each.slice(0, n + 1).map((sets) => sets[0]).flat());
+    const some = spends.all ? [upTo[upTo.length - 1]] : [...each.flat(), ...upTo.slice(1)];
+    if (!spends.own) return some;
+    return [...(seen.size ? [[i]] : []), ...some.map((x) => [i, ...x])];
+  }
+
+  /** Whether the move at `i` is among what a plan takes away, and no play it leaves behind has given more for nothing than before. */
+  private whole(plan: Extract<UndoPlan, { ok: true }>, i: number): boolean {
+    const gone = new Set(plan.taken);
+    return gone.has(i) && plan.taken.every((k) => {
+      const spends = SPENDS[this.turn[k].action.type];
+      if (!spends || !giversOf(this.turn, k).some((g) => !gone.has(g))) return true;
+      if (spends.own && this.canRepeat(plan.state, this.turn[k])) return true;
+      return !spends.all && idle(plan.entries, spends) <= idle(this.turn, spends);
+    });
+  }
+
+  /** Whether what a move spent could be spent the same way as things stand in `state`. */
+  private canRepeat(state: GameState, e: TurnEntry): boolean {
+    if (currentPlayerId(state) !== e.actor) return false;
+    const a = e.action;
+    return legalActions(state).some((x) => x.type === a.type && (a.type === 'move' ? !!(x as typeof a).fly === !!a.fly : actionKey(state, x) === e.key));
+  }
+
+  /** The turn played again without its moves at `out`. `parts`: a move that only spends what a play gave goes too if it can no longer be made. */
+  private without(out: number[], end: UndoEnd, parts = false): UndoPlan {
+    const t = this.turn;
+    const index = Math.min(...out);
+    const taken = new Set(out);
+    const entries = t.slice(0, index);
     let s = t[index].before;
     for (let k = index + 1; k < t.length; k++) {
+      if (taken.has(k)) continue;
       const e = t[k];
       const actor = currentPlayerId(s);
       const legal = legalActions(s);
@@ -2920,15 +3071,16 @@ export class Game {
       const a = legal.find((x) => JSON.stringify(x) === same && actionKey(s, x) === e.key) ?? legal.find((x) => x.type === e.action.type && actionKey(s, x) === e.key)
         // (A play of a form no longer offered, in the record of a game begun before.)
         ?? pastActions(s).find((x) => x.type === e.action.type && actionKey(s, x) === e.key);
+      if (!a && parts && !stands(e, end) && SPENDS[e.action.type] && !SPENDS[e.action.type]!.own) { taken.add(k); continue; }
       if (!a || actor === null || actor === undefined) return { ok: false, why: 'needs', index, blocker: k };
       const r = applyAction(s, a, true);
       const fixed = r.irreversible && !r.passed;
       const reveal = fixed || a.type === 'endTurn' ? revealOf(s, r.state, actor) : '';
       const again: TurnEntry = { action: a, before: s, after: r.state, fixed, ...(r.known ? { known: true as const } : {}), key: e.key, reveal, actor };
       if (stands(again, end) !== stands(e, end) || (stands(e, end) && reveal !== e.reveal)) return { ok: false, why: 'reveal', index, blocker: k };
-      out.push(again);
+      entries.push(again);
       s = r.state;
     }
-    return { ok: true, index, entries: out, state: s };
+    return { ok: true, index, taken: [...taken].sort((a, b) => a - b), entries, state: s };
   }
 }
