@@ -3362,6 +3362,16 @@ function moveName(e: TurnEntry): string {
   return card ? `${card} (${text})` : text;
 }
 
+/** The card, Unit or Skill that a move used, by name alone. */
+function playedName(e: TurnEntry): string {
+  const a = e.action;
+  const p = e.before.players[currentPlayerId(e.before) ?? 0];
+  if (a.type === 'playCard') return CARDS[p.hand[a.handIndex]].name;
+  if (a.type === 'useUnit') return UNIT[p.units[a.unit].id].name;
+  if (a.type === 'useSkill') return SKILL[a.skill].name;
+  return `"${moveName(e)}"`;
+}
+
 /** What a move that stays brought to light: the enemies met in the place entered, by name. */
 function shownBy(e: Game['moves'][number]): string {
   const met = e.action.type === 'enterSite' ? e.after.combat?.enemies.map((x) => ENEMY[x.enemyId].name) ?? [] : [];
@@ -3379,10 +3389,17 @@ function undoWords(g: Game): { what: string | null; why: string | null } {
   if (plan.why === 'empty') return { what: null, why: null };
   if (plan.why === 'fixed') return { what: null, why: `Nothing to take back: ${moveName(m[plan.blocker!])} ${shownBy(m[plan.blocker!])}, and what was done before it this turn cannot go either.` };
   const x = moveName(m[plan.index!]);
+  // (Sam, 2026-12-30: Refreshing Walk's Healing came back while its Move could not. A card goes whole or not at all.)
+  if (plan.why === 'tied') {
+    const from = playedName(m[plan.source!]);
+    const because = plan.blocker === null ? 'has to stay' : plan.blocker === plan.source ? shownBy(m[plan.blocker]) : `has to stay because of "${moveName(m[plan.blocker])}"`;
+    return { what: null, why: `Cannot take back "${x}" by itself: it came from ${from}, which ${because}.` };
+  }
+  const too = plan.tied ? ` "${moveName(m[plan.tied.index])}" came from ${playedName(m[plan.tied.source])}, which stays, so it stays too.` : '';
   const y = moveName(m[plan.blocker!]);
   // (Sam, 2026-12-30: a den entered stays only for the monster it turned up, so the reason names it.)
-  if (plan.why === 'needs' && m[plan.blocker!].action.type === 'enterSite' && m[plan.blocker!].fixed && !m[plan.blocker!].known) return { what: null, why: `Cannot take back ${x}: ${y} came after it and ${shownBy(m[plan.blocker!])}.` };
-  return { what: null, why: plan.why === 'needs' ? `Cannot take back ${x}: ${y} needs it.` : `Cannot take back ${x}: without it, ${y} would turn up something different.` };
+  if (plan.why === 'needs' && m[plan.blocker!].action.type === 'enterSite' && m[plan.blocker!].fixed && !m[plan.blocker!].known) return { what: null, why: `Cannot take back ${x}: ${y} came after it and ${shownBy(m[plan.blocker!])}.${too}` };
+  return { what: null, why: (plan.why === 'needs' ? `Cannot take back ${x}: ${y} needs it.` : `Cannot take back ${x}: without it, ${y} would turn up something different.`) + too };
 }
 
 /** The Undo button, with the reason beside it when it cannot be used. */
