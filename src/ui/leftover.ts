@@ -104,10 +104,10 @@ export function influenceUses(s: GameState, legal: Action[], here: { place: stri
 }
 
 /** The warning. `act`: the number of the action it is about; `words`: what its button says. */
-export function leftoverHtml(l: Left, o: { act: number; words: string; ends: boolean; fixed: boolean; move: string[]; influence: string[]; icon: (what: 'move' | 'influence') => string }): string {
+export function leftoverHtml(l: Left, o: { act: number; words: string; ends: boolean; fixed: boolean; brings: string[]; move: string[]; influence: string[]; icon: (what: 'move' | 'influence') => string }): string {
   const part = (what: 'move' | 'influence', n: number, uses: string[]): string => (n ? `<section class="pstep now" data-left="${what}"><h3>${o.icon(what)}<span class="ask">${what === 'move' ? 'Move' : 'Influence'} ${n}</span></h3><ul class="leftuses">${uses.map((x) => `<li>${kw(x)}</li>`).join('')}</ul></section>` : '');
   return `<div class="choices cardpanel leftover at-side" data-leftover role="alertdialog" aria-label="You still have ${esc(amounts(l))}">
     <div class="phead2"><div><b>You still have ${esc(amounts(l))}</b><small>${o.ends ? 'What you do not use is lost when you finish your actions.' : 'Announcing takes your whole turn, and what you have now is lost.'}</small></div></div>
     <div class="psteps">${part('move', l.move, o.move)}${part('influence', l.influence, o.influence)}</div>
-    <div class="pfoot"><span class="psum"><small>${o.fixed ? `${LOCK} Cannot be undone` : 'Undo can still take this back until you end your turn'}</small></span><button class="primary go" data-keepplaying title="Back to your turn: nothing has been done (Esc)">Keep playing</button><button class="go" data-act="${o.act}" data-leaveanyway>${esc(o.words)} anyway${o.fixed ? LOCK : ''}</button></div></div>`;
+    <div class="pfoot"><span class="psum"><small>${o.fixed ? `${LOCK} Cannot be undone${o.brings.length ? `. ${o.brings.map(esc).join('. ')}` : ''}` : 'Undo can still take this back until you end your turn'}</small></span><button class="primary go" data-keepplaying title="Back to your turn: nothing has been done (Esc)">Keep playing</button><button class="go" data-act="${o.act}" data-leaveanyway>${esc(o.words)} anyway${o.fixed ? LOCK : ''}</button></div></div>`;
 }
