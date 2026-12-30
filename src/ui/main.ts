@@ -39,9 +39,9 @@ import { rectOf, stillMap } from './stills';
 import { reachable, type Reach } from './reach';
 import { FAMILIES, LOCK, decisionPath, distinct, heldDice, openingPath, setView, treeView, type Family, type HeldDice, type Leaf } from './choices';
 import { panelHtml, panelView, type PanelView } from './panel';
+import { healUses, influenceUses, leftover, leftoverHtml, manaUses, moveUses } from './leftover';
 import { Turns, pastTurns, rewindHtml, rewound, turnPlace, type PastTurn } from './rewind';
 import { followWholeLog, linesAsTurns, moreEarly, noEarly, olderLines, openWholeLog, readEarly, type Early, type LogBlock, type LogLook } from './wholelog';
-import { influenceUses, leftover, leftoverHtml, moveUses } from './leftover';
 import { comes, lockButton, lockWarnHtml, lockWarnings, setLockWarnings, type LockWarning } from './lockwarn';
 import { explained, manaRules, newRules, newsLine, safer, tollCount, tollNote, woundCount, woundNews, woundWarning } from './woundwarn';
 import { flightWhy, flightWords, isFlight, isFreeRecruit } from './flight';
@@ -185,7 +185,7 @@ let glory: { acts: Action[]; index: number | null } | null = null;
 let rewinding: { to: number | null } | null = null;
 /** The rewind whose banner this player has put away. */
 let rewindRead = '';
-/** The end of the turn that would lose Move or Influence, while the player is asked about it (leftover.ts), and the state it was asked in. */
+/** The end of the turn that would lose something not used yet (Move, Healing, mana), while the player is asked about it (leftover.ts), and the state it was asked in. */
 let leaving: { a: Action; at: GameState } | null = null;
 /**
  * A click that cannot be taken back, while the player is warned of it (lockwarn.ts): what it says, the state it was made
@@ -3942,14 +3942,16 @@ function draw(): void {
     if (dice.dice.length || dice.extra || dice.stolen) held = { ...dice, name: panel.title };
   }
   panelKey = panel?.key ?? '';
-  // Points left over as the turn ends are asked about, until something else is taken up or the game has moved on.
+  // What is left over as the turn ends is asked about, until something else is taken up or the game has moved on.
   if (leaving && (leaving.at !== s || !human || replay || panel || aiming || glory)) leaving = null;
   if (warned && (warned.at !== s || !human || replay)) warned = null;
   const leave = leaving && legal.find((a) => a.type === leaving!.a.type);
-  const left = leave && leftover(leave, s, legal, influenceShown(s, p));
+  const left = leave && leftover(leave, s, legal, influenceShown(s, p), () => siteOptions(s, p, legal));
   const leaveHtml = left ? leftoverHtml(left, {
     act: legal.indexOf(leave), words: leave.type === 'endTurn' ? endTurnWords(s) : 'Announce', ends: leave.type === 'endTurn', fixed: fixedOf(leave), brings: noWayBack(s, [leave]) ?? [],
-    move: left.move ? moveUses(s, legal) : [], influence: left.influence ? influenceUses(s, legal, siteOptions(s, p, legal)) : [], icon: (what) => iconSvg(what, 22),
+    move: left.move ? moveUses(s, legal) : [], influence: left.influence ? influenceUses(s, legal, siteOptions(s, p, legal)) : [],
+    heal: left.heal ? healUses(s, legal) : [], mana: manaUses(s, legal, left.mana), icon: (what) => iconSvg(what, 22),
+    gem: (color, n) => mana({ [color]: n }, 'token', 'left', 22, (c) => manaOff(s, p, c)),
   }) : '';
   // A flight about to begin: the map is shown as it will be with the card played, where it can land.
   aiming = aiming && legal.find((a) => JSON.stringify(a) === JSON.stringify(aiming)) || null;
@@ -4153,7 +4155,7 @@ function draw(): void {
   // `told`: the panel it was clicked on says what Wounds it costs.
   const act = (a: Action, then?: () => void, asked = false, told = false) => {
     // (What the lesson does not ask for is not played there anyway.)
-    if (leftover(a, s, legal, influenceShown(s, p)) && !(tutorial && !lessonWants(a)) && !fightDue()) {
+    if (leftover(a, s, legal, influenceShown(s, p), () => siteOptions(s, p, legal)) && !(tutorial && !lessonWants(a)) && !fightDue()) {
       dropChoice();
       leaving = { a, at: s };
       listOpened = Date.now();
