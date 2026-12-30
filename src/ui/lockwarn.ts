@@ -10,6 +10,7 @@ import { CARDS, ENEMY, currentPlayerId, nextTileKind, type Action, type GameStat
 import { LOCK } from './choices';
 import { SITE_INFO, kw } from './glossary';
 import { cap, esc } from './text';
+import { dieRisk, explained, woundCount, type WoundWarning } from './woundwarn';
 
 const KEEP = 'mw-lockwarn';
 let off = false;
@@ -43,8 +44,8 @@ const NONE = 'Your draw pile is empty, so no card is drawn';
 /** What chance or the other heroes have to say in an effect. */
 function opWords(o: Op, s: GameState): string {
   switch (o.op) {
-    case 'rollWound': return 'A die is rolled: red or black gives you a Wound';
-    case 'rollWounds': return `${o.n === 1 ? 'A die is' : `${o.n} dice are`} rolled: each red or black gives you a Wound`;
+    case 'rollWound': return dieRisk(1);
+    case 'rollWounds': return dieRisk(o.n);
     case 'rollCrystals': return `${o.n === 1 ? 'A die is' : `${o.n} dice are`} rolled for crystals`;
     case 'dieCrystal': return `The ${s.source[o.index].color} die in the Source is rolled again`;
     case 'manaStorm': return 'The dice in the Source are rolled again';
@@ -144,16 +145,39 @@ export function comes(before: GameState, a: Action, after: GameState): string[] 
 export interface LockWarning {
   /** What was clicked, in words. */
   what: string;
-  /** What it brings to light. */
-  brings: string[];
+  /** What it brings to light, where it cannot be undone; null where it can. */
+  brings: string[] | null;
+  /** The Wounds it costs, where it costs any (woundwarn.ts), and what else would pay for it without. */
+  wounds?: WoundWarning | null;
+  safer?: string[];
+  /** The picture of a Wound. */
+  icon?: string;
 }
 
 /** The warning. Its last button does what was clicked; the other leaves everything as it was. */
 export function lockWarnHtml(w: LockWarning): string {
-  const brings = [...new Set(w.brings)];
+  if (w.wounds) return woundWarnHtml(w, w.wounds);
+  const brings = [...new Set(w.brings ?? [])];
   return `<div class="choices cardpanel lockwarn" data-lockwarn role="alertdialog" aria-modal="true" aria-label="This cannot be undone">
     <div class="phead2"><div><b>${PLAIN_LOCK} This cannot be undone</b><small>${esc(w.what)}</small></div></div>
     <ul class="ptips">${(brings.length ? brings : ['Something new comes to light']).map((x) => `<li>${kw(esc(cap(x)))}</li>`).join('')}</ul>
     <p class="lwnote">Undo will not take it back afterwards, nor the moves it needs.</p>
     <div class="pfoot"><label class="lwoff"><input type="checkbox" data-lockoff${lockWarnings() ? '' : ' checked'}> Don't warn me again<small>Turn it back on with Warnings, at the top of the screen</small></label><button class="primary go" data-lockback title="Nothing has been done (Esc)">Go back</button><button class="go" data-lockgo>Do it anyway</button></div></div>`;
+}
+
+/**
+ * The warning before a Wound (Sam, 2026-12-30: "a warning on spending mana. This should not come as a surprise to the
+ * player"). It cannot be switched off with the other. Where the click cannot be undone either, this one says both.
+ */
+function woundWarnHtml(w: LockWarning, hurt: WoundWarning): string {
+  const title = hurt.n ? `This gives you ${woundCount(hurt.n)}` : 'This may give you a Wound';
+  const list = (words: string[]): string => words.map((x) => `<li>${explained(cap(x))}</li>`).join('');
+  const brings = w.brings && [...new Set(w.brings)].filter((x) => !hurt.why.includes(x));
+  return `<div class="choices cardpanel lockwarn woundwarn" data-woundwarn${w.brings ? ' data-lockwarn' : ''} role="alertdialog" aria-modal="true" aria-label="${title}">
+    <div class="phead2"><div><b>${w.icon ?? ''} ${title}</b><small>${esc(w.what)}</small></div></div>
+    <ul class="ptips why">${list(hurt.why)}</ul>
+    ${hurt.then.length ? `<ul class="ptips">${list(hurt.then)}</ul>` : ''}
+    ${w.safer?.length ? `<p class="lwnote safer"><b>Without ${hurt.n > 1 ? 'all of them' : 'the Wound'}:</b> go back and pay with ${esc(w.safer.join(', or '))} instead.</p>` : ''}
+    ${brings ? `<p class="lwnote"><b>${PLAIN_LOCK} It cannot be undone either.</b>${brings.length ? ` ${brings.map((x) => kw(esc(cap(x)))).join('. ')}.` : ''}</p>` : ''}
+    <div class="pfoot"><button class="primary go" data-lockback title="Nothing has been done (Esc)">Go back</button><button class="go" data-lockgo>${hurt.n ? `Take the Wound${hurt.n > 1 ? 's' : ''}` : 'Do it anyway'}</button></div></div>`;
 }

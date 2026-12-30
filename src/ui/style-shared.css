@@ -1656,3 +1656,15 @@ small .lock { margin: -3px 2px -3px 0; } small .lock svg { width: 16px; height: 
   .mapbanner b { font-size: 22px; } .mapbanner span { font-size: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .choices.cardpanel { animation: none; } }
+
+/* No Wound comes as a surprise (Sam, 2026-12-30; woundwarn.ts): what would cost one, and why one was taken, in red. */
+.lockpop > .choices.cardpanel.woundwarn { border-color: #ff5a4a; } .woundwarn .phead2 b { color: #ffd9d2; }
+.woundwarn .ptips.why { background: #c2271b38; border-left-color: #ff5a4a; color: #ffe1dc; font-weight: 600; } .woundwarn .ptips { list-style: disc; }
+.woundwarn .safer { color: #cfe9b8; }
+.cardpanel .ptips.tolls { background: #c2271b38; border-left-color: #ff5a4a; color: #ffe1dc; }
+.pwound { flex: none; display: flex; align-items: center; gap: 12px; margin: 6px 16px 8px; padding: 9px 13px; border: 2px solid #ff5a4a; border-radius: 8px; background: #7a1a12e0; color: #ffe1dc; font-size: 16px; line-height: 1.35; } .pwound > svg { flex: none; } .pwound b { display: block; font-size: 17px; color: #fff; } .pwound p { margin: 0; }
+small.costswound { display: block; color: #ffb3a6 !important; font-weight: 700; }
+.chip.tollchip { background: #7a1a12e0; border-color: #ff5a4a; color: #ffe1dc; font-weight: 700; } .chip.tollchip svg { flex: none; }
+.woundnotes { position: absolute; z-index: 40; top: 12px; left: 50%; transform: translateX(-50%); width: min(600px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow-y: auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 2px solid #ff5a4a; border-radius: 10px; background: #3a0f0af2; color: #ffe1dc; font-size: 16px; line-height: 1.35; box-shadow: 0 6px 24px #000a; }
+.woundnote { display: flex; align-items: center; gap: 12px; } .woundnote > svg { flex: none; } .woundnote b { display: block; font-size: 18px; color: #fff; } .woundnote p { margin: 2px 0 0; }
+.woundnotes > button { align-self: flex-end; min-width: 90px; }

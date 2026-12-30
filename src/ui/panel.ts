@@ -6,13 +6,14 @@
  *
  * Here the decisions are worked out and written; main.ts says where the panel stands and what its buttons do.
  */
-import { CARDS, ENEMY, SKILL, currentPlayerId, terrainCost, type Action, type BasicColor, type GameState, type Terrain } from '../engine';
+import { CARDS, ENEMY, SKILL, currentPlayerId, terrainCost, tollsOf, type Action, type BasicColor, type GameState, type Terrain } from '../engine';
 import { LOCK, PAY_NOTHING, anyOrder, isPay, question, spends, type Leaf } from './choices';
 import { FLIPS_BACK, against, enemyAfter, hints } from './hints';
 import { closedWords, type Closed } from './options';
 import { actionIcon } from './acticons';
 import { cap, esc, opText } from './text';
 import { kw } from './glossary';
+import { explained, manaRules, paymentsOf, tollNote, woundCount, woundWarning, type WoundWarning } from './woundwarn';
 
 export interface PanelOption {
   label: string;
@@ -23,6 +24,8 @@ export interface PanelOption {
   cost: string;
   /** It brings all that the others bring, and more. */
   best?: true;
+  /** The Wounds that every way on from it costs for the mana it pays. */
+  wound?: string;
   /** Every way on from it cannot be taken back. */
   fixed: boolean;
   /** All decisions taken once it is chosen; those made after it stay where they still can be. */
@@ -48,9 +51,19 @@ export interface PanelView {
   tips: string[];
   /** What comes with it whatever is chosen, and is no choice itself: "take a Wound", "pay green crystal". */
   sure: string[];
+  /** The Wounds that the action all the answers add up to costs, or may. */
+  wounds: WoundWarning | null;
+  /** Rivals' Skills and Spells that make some of the mana on offer cost a Wound. */
+  rules: string[];
   /** Whatever is chosen, it cannot be taken back. */
   locked: boolean;
 }
+
+/** What is played, by name. */
+const NAME = (a: Action, s: GameState): string => {
+  const p = s.players[currentPlayerId(s)!];
+  return a.type === 'useSkill' ? SKILL[a.skill].name : a.type === 'playCard' ? CARDS[p.hand[a.handIndex]].name : '';
+};
 
 /** An answer that leaves the rest undone: "no more enemies", where another could be added. */
 const NO_MORE = 'No more';
@@ -144,6 +157,13 @@ export function panelView(given: Leaf[], picks: string[], s: GameState): PanelVi
   };
   const plain = (x: string): string => { const m = /^(.*) is turned face down$/.exec(x); const id = m && Object.keys(FLIPS_BACK).find((k) => SKILL[k].name === m[1]); if (id) return FLIPS_BACK[id]; const side = /^the next card played sideways gives (\d), or (\d) if it is (\w+)$/.exec(x); return side ? `gives ${side[1]}, or ${side[2]} with a ${side[3]} card` : x; };
   /** What an answer uses up, or what else is worth knowing of it. */
+  const rules = given.some((l) => paymentsOf(l.a).length) ? manaRules(s, p).filter((r) => r.left.length) : [];
+  /** The Wounds for mana that no way on from these avoids. */
+  const toll = (group: Leaf[]): string => {
+    if (!rules.length) return '';
+    const each = group.map((l) => tollsOf(s, p, paymentsOf(l.a)));
+    return tollNote(each.reduce((x, y) => (y.length < x.length ? y : x)));
+  };
   const costs = (k: string, a: Action, then: string): string => {
     const had = /^pay (\w+) (crystal|token)$/.exec(k);
     if (had) return had[2] === 'crystal' ? `You have ${p.crystals[had[1] as BasicColor]}` : 'Lost anyway when your turn ends';
@@ -181,7 +201,7 @@ export function panelView(given: Leaf[], picks: string[], s: GameState): PanelVi
       }
       const enemy = s.combat ? enemyIn(group) : undefined;
       const cost = [enemy !== undefined && only ? enemyAfter(only.a, enemy, s) : '', costs(k, group[0].a, then)].filter(Boolean).join('. ');
-      return { label: k, text, then, cost, fixed: group.every((l) => l.fixed), path, on: chosen === k, only, card: a0(group[0]) ? cardIn(k) : undefined, ...(enemy !== undefined ? { enemy } : {}), ...(one ? { ground: one.terrains[0] } : {}) };
+      return { label: k, text, then, cost, fixed: group.every((l) => l.fixed), ...(toll(group) ? { wound: toll(group) } : {}), path, on: chosen === k, only, card: a0(group[0]) ? cardIn(k) : undefined, ...(enemy !== undefined ? { enemy } : {}), ...(one ? { ground: one.terrains[0] } : {}) };
     });
     if (named.includes(PAY_NOTHING)) for (const o of options) o.text = o.label === PAY_NOTHING ? 'No, nothing more' : `Yes, ${o.label.slice(4)}`;
     // Where what is asked next differs from one answer to the other, it is told now ("Attack 3 or Ice Attack 4").
@@ -251,7 +271,8 @@ export function panelView(given: Leaf[], picks: string[], s: GameState): PanelVi
   const asked1 = new Set(steps.flatMap((st) => st.options.map((o) => o.label)));
   const [any] = all;
   sure.unshift(...any.path.slice(1).filter((x) => isPay(x) && x !== PAY_NOTHING && !asked1.has(x) && all.every((l) => l.path.includes(x))));
-  return { steps, done: asks ? leaves[0] : null, trail, on: leaves[0].a, tips: hints(given.map((l) => l.a), s), sure, locked: given.every((l) => l.fixed) };
+  const done = asks ? leaves[0] : null;
+  return { steps, done, wounds: done && woundWarning(s, [done.a], NAME(done.a, s)), rules: rules.map((r) => `${r.name}: ${r.about.charAt(0).toLowerCase()}${r.about.slice(1)}`), trail, on: leaves[0].a, tips: hints(given.map((l) => l.a), s), sure, locked: given.every((l) => l.fixed) };
 }
 
 /** What main.ts draws with: the pictures it knows how to make, and how a path becomes a button's number. */
@@ -269,6 +290,8 @@ export interface PanelParts {
   pick: (path: string[]) => number;
   card: (id: string) => string;
   enemy: (i: number) => string;
+  /** The picture of a Wound. */
+  wound: string;
   /** The die or crystal a payment names. */
   mana: (label: string) => string;
 }
@@ -281,7 +304,7 @@ export function panelHtml(v: PanelView, o: PanelParts): string {
   // (Its words are plain: the help of a term would open over the button that does it, just as the pointer stands on it.)
   const opt = (x: PanelOption, ahead: boolean): string => {
     const lock = x.fixed && !v.locked ? LOCK : '';
-    const then = `${x.then ? `<small class="gets">${esc(cap(x.then))}</small>` : ''}${[[x.cost, lock && 'Cannot be undone'].filter(Boolean).join('. ')].filter(Boolean).map((w) => `<small>${esc(w)}</small>`).join('')}`;
+    const then = `${x.then ? `<small class="gets">${esc(cap(x.then))}</small>` : ''}${x.wound ? `<small class="costswound">${esc(x.wound)}</small>` : ''}${[[x.cost, lock && 'Cannot be undone'].filter(Boolean).join('. ')].filter(Boolean).map((w) => `<small>${esc(w)}</small>`).join('')}`;
     const attrs = ahead ? 'disabled' : `data-pick="${o.pick(x.path)}" aria-pressed="${x.on}"`;
     if (x.card && !ahead) return `<button class="opt cardopt${x.on ? ' on' : ''}" ${attrs} aria-label="${esc(x.text)}" data-optcard="${esc(x.card)}" data-terms>${o.card(x.card)}${lock}${then}</button>`;
     const picture = x.enemy !== undefined ? `<span class="optpic">${o.enemy(x.enemy)}</span>` : '';
@@ -293,6 +316,6 @@ export function panelHtml(v: PanelView, o: PanelParts): string {
   const sum = v.done ? cap(v.trail.slice(v.done.a.type === 'yield' || v.done.a.type === 'mindSteal' || v.done.a.type === 'chooseCrystal' ? 0 : 1).filter((x) => x !== NO_MORE).join(', ')) : open?.ask ?? '';
   return `<div class="choices cardpanel at-${o.place}" data-panel="${esc(o.key)}" role="dialog" aria-label="${esc(o.title)}">
     <div class="phead2"><div><b>${esc(o.title)}</b>${o.sub ? `<small>${kw(o.sub)}</small>` : ''}</div><button data-panelhide title="Put the panel away to see what is behind it. What you have chosen is kept.">Hide ▾</button></div>
-    ${tips ? `<ul class="ptips">${tips}</ul>` : ''}<div class="psteps n${v.steps.length}">${steps}</div>
+    ${v.rules.length ? `<ul class="ptips tolls" data-tolls>${v.rules.map((x) => `<li>${explained(x)}</li>`).join('')}</ul>` : ''}${tips ? `<ul class="ptips">${tips}</ul>` : ''}<div class="psteps n${v.steps.length}">${steps}</div>${v.wounds ? `<div class="pwound" data-pwound role="alert">${o.wound}<div><b>${v.wounds.n ? `This gives you ${woundCount(v.wounds.n)}` : 'This may give you a Wound'}</b>${[...v.wounds.why, ...v.wounds.then].map((x) => `<p>${explained(x)}</p>`).join('')}</div></div>` : ''}
     <div class="pfoot"><span class="psum" role="status">${v.done ? kw(sum) : esc(sum)}${v.done?.fixed ? `<small>${LOCK} Cannot be undone</small>` : ''}</span>${cancel}${v.done ? `<button class="primary go" data-act="${v.done.index}" data-panelgo>${esc(o.go)}${v.done.fixed ? LOCK : ''}</button>` : `<button class="primary go" disabled>${esc(o.go)}</button>`}</div></div>`;
 }
