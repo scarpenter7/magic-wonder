@@ -30,3 +30,5 @@ export const go = (more: MouseEventInit = {}): void => press(goButton(), more);
 export const cancel = (): void => press(document.querySelector('[data-closechoices]'));
 /** What is said at the top, before the first question. */
 export const tips = (): string[] => [...panel()!.querySelectorAll('.ptips li')].map((x) => x.textContent!);
+/** Where Move or Influence is left, the end of the turn is asked about first (src/ui/leftover.ts): the answer is to end it. */
+export const endAnyway = (): void => press(document.querySelector('[data-leftover] [data-leaveanyway]'));

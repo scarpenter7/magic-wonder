@@ -66,6 +66,10 @@ describe('Move or Influence left over as the turn ends', () => {
     await show(turn((p) => { p.movePoints = 3; }));
     click(end());
     expect(anyway()!.textContent).toContain('Finish actions anyway');
+    // It is the very action the turn box offers, and its padlock says the same.
+    expect(anyway()!.getAttribute('data-act')).toBe(end()!.getAttribute('data-act'));
+    expect(!!anyway()!.querySelector('.lock')).toBe(!!end()!.querySelector('.lock'));
+    expect(warning()!.querySelector('.psum')!.textContent).toBe('Undo can still take this back until you end your turn');
     click(anyway());
     expect(saved().endOfTurn).not.toBeNull();
     expect(mine().movePoints).toBe(0);

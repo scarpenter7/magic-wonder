@@ -3819,9 +3819,10 @@ function draw(): void {
   panelKey = panel?.key ?? '';
   // Points left over as the turn ends are asked about, until something else is taken up or the game has moved on.
   if (leaving && (leaving.at !== s || !human || replay || panel || aiming || glory)) leaving = null;
-  const left = leaving && leftover(leaving.a, s, legal, influenceShown(s, p));
+  const leave = leaving && legal.find((a) => a.type === leaving!.a.type);
+  const left = leave && leftover(leave, s, legal, influenceShown(s, p));
   const leaveHtml = left ? leftoverHtml(left, {
-    act: legal.indexOf(leaving!.a), words: leaving!.a.type === 'endTurn' ? endTurnWords(s) : 'Announce', ends: leaving!.a.type === 'endTurn', fixed: fixedOf(leaving!.a),
+    act: legal.indexOf(leave), words: leave.type === 'endTurn' ? endTurnWords(s) : 'Announce', ends: leave.type === 'endTurn', fixed: fixedOf(leave),
     move: left.move ? moveUses(s, legal) : [], influence: left.influence ? influenceUses(s, legal, siteOptions(s, p, legal)) : [], icon: (what) => iconSvg(what, 22),
   }) : '';
   // A flight about to begin: the map is shown as it will be with the card played, where it can land.
