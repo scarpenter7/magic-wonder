@@ -249,6 +249,7 @@ describe('the whole log at one screen', () => {
     kept.log.unshift('Bo: March (basic): Move 2');
     expect(kept.log).toHaveLength(60);
     delete kept.past;
+    localStorage.clear();
     localStorage.setItem('mw-save', JSON.stringify(kept));
     await load();
     const old = saved().log as string[];
