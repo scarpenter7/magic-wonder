@@ -7,10 +7,10 @@
  * its other options are found, each with why it cannot be used. Where there are any, the list is always opened first,
  * and they stand in it as disabled buttons. Nothing here changes what the rules allow.
  */
-import { CARDS, UNIT, currentPlayerId, movedOut, tooLate, unitAbilitiesOf, unitBonus, type Action, type BasicColor, type Effect, type GameState, type Op, type Player } from '../engine';
+import { CARDS, UNIT, currentPlayerId, movedOut, stillBrings, tooLate, unitAbilitiesOf, unitBonus, type Action, type BasicColor, type Effect, type GameState, type Op, type Player } from '../engine';
 import { applyOps, blackPayments, resolutions } from '../engine/effects';
 import { cardOf, fork, skillEffectOf } from '../engine/state';
-import { cap, effectText } from './text';
+import { cap, effectText, opText } from './text';
 
 export interface Closed { text: string; why: string }
 /**
@@ -57,15 +57,30 @@ export function noMoreMove(e: Effect, s: GameState, p: Player): boolean {
   if (!movedOut(s, p)) return false;
   const walks = (x: Effect): boolean => {
     if (WALKS.has(x.kind)) return true;
-    // After a fight or a rest, Move closes the whole of what it is a part of; after dealing with the locals the rest can still count.
-    if (x.kind === 'all') return x.effects.some(walks) && (p.actionDone || p.rested || x.effects.every((y) => walks(y) || idle(y)));
+    // What comes with the Move can still count: Refreshing Walk heals.
+    if (x.kind === 'all') return x.effects.some(walks) && (p.actionDone || p.rested ? !can(x, s, p) : x.effects.every((y) => walks(y) || idle(y)));
     if (x.kind === 'choice') return x.options.some(walks) && x.options.every((y) => walks(y) || idle(y));
     if (x.kind === 'payFor') return Object.values(x.options).every(walks);
     return x.kind === 'byTime' && walks(s.time === 'night' ? x.night : x.day);
   };
   // What brings nothing now either: what is for a fight, and Healing with nothing to heal.
-  const idle = (x: Effect): boolean => x.kind === 'ambush' || (x.kind === 'all' && !x.effects.length) || (x.kind === 'heal' && !!x.optional && !can(x, s, p)) || whyNot(x, s, p) === ONLY_IN_FIGHT;
+  const idle = (x: Effect): boolean => x.kind === 'ambush' || (x.kind === 'all' && !x.effects.length) || (x.kind === 'heal' && !!x.optional && !can(x, s, p)) || (x.kind === 'tempo' && x.where === 'bottom' && !p.deck.length) || whyNot(x, s, p) === ONLY_IN_FIGHT;
   return walks(e);
+}
+
+/**
+ * Said of a card half that can be played, but gives only a part of what it says because the hero's moving, or the turn's
+ * action, is over: what it gives now, where that is one thing, and why the rest is gone. null where nothing is.
+ */
+export function partOnly(e: Effect, s: GameState, p: Player, acts: Extract<Action, { ops: Op[] }>[]): { gives: string; why: string; /** For the card itself, on one line. */ brief: string } | null {
+  if (!movedOut(s, p) || !acts.length) return null;
+  let gone: Op[] = [];
+  try { gone = resolutions(s, p, e).flatMap((ops) => { const left = stillBrings(p, ops); return left && left !== ops ? ops.filter((o) => !left.includes(o)) : []; }); } catch { return null; }
+  const why = gone.some((o) => o.op === 'move') ? NO_MORE_MOVE : gone.some((o) => o.op === 'influence') ? `Influence is of no use ${p.rested ? 'after resting' : "after this turn's action"}` : '';
+  if (!why) return null;
+  const gives = new Set(acts.map((a) => a.ops.filter((o) => o.op !== 'pay').map((o) => opText(o, s, p)).join(', ')));
+  const only = gives.size === 1 ? `Now only: ${[...gives][0]}` : '';
+  return { gives: only, why, brief: only && only.length <= 24 ? only : `Not for ${why === NO_MORE_MOVE ? 'Move' : 'Influence'} any more` };
 }
 
 /** Why an effect cannot be used now, whatever mana there is; '' where only mana can be what is missing. */

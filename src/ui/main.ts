@@ -19,7 +19,7 @@ import { applySizes, fitVictory, grips, onResize } from './resize';
 import { actionIcon, buttonIcon, setIconState } from './acticons';
 import { cityGuards, cityTrade } from './cityinfo';
 import { payRank, preferTokens } from './payorder';
-import { NO_MORE_MOVE, noMoreMove, optionLists } from './options';
+import { NO_MORE_MOVE, noMoreMove, optionLists, partOnly } from './options';
 import { cardHelp, helpsPhase } from './phasehelp';
 import { TITLES, cellHelp, columnHelp, scoreLines, type ScoreKey } from './scorehelp';
 import { noRoom, noRoomHelp, noRoomNote } from './noroom';
@@ -874,14 +874,14 @@ const line = (html: string, cls = ''): string => `<div class="tline ${cls}">${ht
 const tokenPic = (id: string, size = 28, revealed = true): string => `<svg class="art tokpic" width="${size}" height="${size}" viewBox="-11 -11 22 22">${enemyToken(id, 10, revealed, revealed)}</svg>`;
 
 /** What one half of a card in hand does, in full, with what it costs (G22: in place of an enlarged copy of the card). */
-function halfTip(id: string, mode: 'basic' | 'strong', can = true, why = 'Cannot be played this way right now'): string {
+function halfTip(id: string, mode: 'basic' | 'strong', can = true, why = 'Cannot be played this way right now', part: ReturnType<typeof partOnly> = null): string {
   const def = CARDS[id];
   const type = def.type ?? 'basic';
   const colour = def.color ?? '';
   const cost = type === 'spell'
     ? (mode === 'basic' ? `Costs 1 ${colour} mana.` : `Costs 1 ${colour} and 1 black mana; black mana can be used only at night.`)
     : mode === 'strong' ? (type === 'artifact' ? 'The card is thrown away once it is used.' : colour ? `Costs 1 ${colour} mana.` : '') : '';
-  return `<b class="ttitle">${esc(def.name)}: ${mode === 'basic' ? 'basic' : 'strong'} effect</b>${line(kw(effectText(def[mode], false)))}${cost ? line(kw(cost), 'dim') : ''}<div class="tipnote">${can ? 'Click to play the card this way.' : `${why}.`}</div>`;
+  return `<b class="ttitle">${esc(def.name)}: ${mode === 'basic' ? 'basic' : 'strong'} effect</b>${line(kw(effectText(def[mode], false)))}${cost ? line(kw(cost), 'dim') : ''}${part ? `<div class="tipnote" data-part>${part.gives ? `${kw(part.gives)}. ` : ''}${part.why}.</div>` : ''}<div class="tipnote">${can ? 'Click to play the card this way.' : `${why}.`}</div>`;
 }
 /** Both halves of a card in hand that cannot be played now, in full. */
 function wholeTip(id: string, note: string): string {
@@ -2594,7 +2594,7 @@ function decisions(s: GameState, p: Player, acts: Action[], scope: string, leave
   const sub = again ? `Time ${times - again.left + 1} of ${times}. You see what each brings before you choose the next.`
     : a.type === 'chooseCrystal' ? (p.crystalRolls?.rolls.includes('gold') && !p.crystalChoices.length ? 'The die came up gold: the colour is yours to choose.' : 'More than one colour was lost, and you may keep one of them.')
     : a.type === 'yield' ? `${s.players[s.mindRead!.by].name} named ${s.mindRead!.color}: one card of that colour goes to your discard pile.`
-    : a.type === 'playCard' && (a.mode === 'basic' || a.mode === 'strong') ? cap(effectText(CARDS[p.hand[a.handIndex]][a.mode], true))
+    : a.type === 'playCard' && (a.mode === 'basic' || a.mode === 'strong') ? `${cap(effectText(CARDS[p.hand[a.handIndex]][a.mode], true))}${((part) => (part ? `. ${part.gives ? `${part.gives}. ` : ''}${part.why}.` : ''))(leaves.some((x) => x.lists?.length) ? null : partOnly(CARDS[p.hand[a.handIndex]][a.mode], s, p, acts.filter((x) => x.type === 'playCard')))}`
     : a.type === 'useSkill' ? SKILL[a.skill].effect : '';
   const go = again || a.type === 'mindSteal' ? 'Do this' : a.type === 'chooseCrystal' ? 'Take it' : a.type === 'yield' ? 'Give it up' : `${a.type === 'playCard' ? 'Play' : 'Use'} ${title}`;
   // The map or the enemies stay in sight where they are part of the decision. (In a lesson whose coach has had to take
@@ -3863,6 +3863,8 @@ function draw(): void {
       || (diceAllowed(s, p) && s.source.some((d) => d.takenBy === null && (d.color === c || (day && d.color === 'gold'))));
     const why = acts.length ? '' : noMoreMove(CARDS[id][mode], s, p) ? NO_MORE_MOVE : mode === 'strong' && colour && !hasMana(colour) ? `No ${colour} mana` : flightWhy(CARDS[id][mode], s, p) || 'Not possible right now';
     const lock = acts.length && acts.every(fixedOf) ? LOCK : '';
+    // Playable for a part of it: what that is, and why the rest is gone (Refreshing Walk after a fight).
+    const part = partOnly(effect, s, p, acts);
     const menu = '';
     if (asks && payMenu === i && payMode === mode) {
       const buttons = [...ways].sort((x, y) => rank(x[1]) - rank(y[1])).map(([, list], n) => {
@@ -3879,7 +3881,7 @@ function draw(): void {
       const named = mode === 'strong' && CARDS[id].type === 'spell' ? SPELLS.find((x) => x.id === id)?.nightName ?? CARDS[id].name : CARDS[id].name;
       payPop = `<div class="paypop" data-paypop="${i}" role="menu"><span class="ask">Pay for ${esc(named)}${CARDS[id].type === 'spell' ? '' : `'s ${mode} effect`} with</span>${buttons}</div>`;
     }
-    return `<div class="zone ${mode}${asks && payMenu === i && payMode === mode ? ' paying' : ''}${acts.length ? '' : ' none'}${s.combat && acts.some((a) => helpsPhase(a, s)) ? ' helps' : ''}" data-zone="${n}"${asks ? ` data-asks="${i}"` : ''} ${tip(halfTip(id, mode, acts.length > 0, why === NO_MORE_MOVE ? why : undefined))}></div>${halfNote(mode, why || lock, why ? 'bad' : 'fixed')}${menu}`;
+    return `<div class="zone ${mode}${asks && payMenu === i && payMode === mode ? ' paying' : ''}${acts.length ? '' : ' none'}${s.combat && acts.some((a) => helpsPhase(a, s)) ? ' helps' : ''}" data-zone="${n}"${asks ? ` data-asks="${i}"` : ''} ${tip(halfTip(id, mode, acts.length > 0, why === NO_MORE_MOVE ? why : undefined, part))}></div>${halfNote(mode, why || (part ? `<span>${esc(part.brief)}</span>${lock}` : lock), why ? 'bad' : part ? 'part' : 'fixed')}${menu}`;
   };
   // Turning a card sideways: one click when there is a single use for it, a short menu on the card otherwise.
   const sideTab = (i: number): string => {

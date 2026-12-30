@@ -69,10 +69,11 @@ describe('after dealing with the locals', () => {
 
   it('a card that also does something that still counts can be played for that', () => {
     // Refreshing Walk heals while there is a Wound to heal; without one it only walks.
-    expect(words(recruited((p) => { p.hand = ['refreshing-walk', 'wound']; }), 'refreshing-walk', 'basic')).toEqual(['move 2 + heal 1']);
+    expect(words(recruited((p) => { p.hand = ['refreshing-walk', 'wound']; }), 'refreshing-walk', 'basic')).toEqual(['heal 1']);
     expect(words(recruited((p) => { p.hand = ['refreshing-walk']; }), 'refreshing-walk', 'basic')).toEqual([]);
     // Steady Tempo goes back to the deck.
-    expect(words(recruited((p) => { p.hand = ['steady-tempo']; }), 'steady-tempo', 'basic')).toEqual(['tempo + move 2']);
+    expect(words(recruited((p) => { p.hand = ['steady-tempo']; }), 'steady-tempo', 'basic')).toEqual(['tempo']);
+    expect(words(recruited((p) => { p.hand = ['steady-tempo']; p.deck = []; }), 'steady-tempo', 'basic')).toEqual([]);
     // One effect of several.
     expect(words(recruited((p) => { p.hand = ['pure-magic']; }), 'pure-magic', 'basic')).toEqual(['influence 4']);
     expect(words(recruited((p) => { p.hand = ['improvisation', 'rage']; }), 'improvisation', 'basic')).toEqual(['discard + influence 3']);
@@ -102,6 +103,88 @@ describe('after dealing with the locals', () => {
     const s = village((p) => { p.hand = ['march', 'refreshing-walk']; });
     expect(plays(s, 'march').map((a) => a.mode)).toEqual(['sidewaysMove', 'sidewaysInfluence', 'basic', 'strong']);
     expect(words(s, 'refreshing-walk', 'basic')).toEqual(['move 2']);
+  });
+});
+
+// "Yes, fix it, go live" (Sam, 2026-12-30), to: after a fight, Refreshing Walk is blocked completely, though its healing
+// should be allowed (Ultimate Edition, p. 6: healing, and Move and Influence effects, may be played after the action too).
+describe('after a fight or a rest', () => {
+  for (const what of ['actionDone', 'rested'] as const) {
+    it(`a card that gives more than Move or Influence is had for the rest of it (${what})`, () => {
+      const s = after(what, (p) => { p.hand = ['refreshing-walk', 'wound', 'wound', 'steady-tempo', 'endless-bag-of-gold', 'ruthless-coercion']; p.units = [{ id: 'peasants', spent: true, wounds: 0, damaged: false }]; });
+      expect([words(s, 'refreshing-walk', 'basic'), words(s, 'refreshing-walk', 'strong')]).toEqual([['heal 1'], ['heal 2']]);
+      expect([words(s, 'steady-tempo', 'basic'), words(s, 'steady-tempo', 'strong')]).toEqual([['tempo'], ['tempo']]);
+      expect([words(s, 'endless-bag-of-gold', 'basic'), words(s, 'endless-bag-of-gold', 'strong')]).toEqual([['fame 2'], ['fame 3']]);
+      expect([words(s, 'ruthless-coercion', 'basic'), words(s, 'ruthless-coercion', 'strong')]).toEqual([[], ['reputation -1 + readyUnit']]);
+      expect(legalActions(s).some((a) => a.type === 'playCard' && a.mode.startsWith('sideways'))).toBe(false);
+      // The Wound goes, and no Move is shown as gained.
+      let t = run(s, plays(s, 'refreshing-walk', 'basic')[0]);
+      expect(t.players[0].movePoints).toBe(0);
+      expect(t.players[0].hand.filter((x) => x === 'wound').length).toBe(1);
+      t = run(s, plays(s, 'endless-bag-of-gold', 'basic')[0]);
+      expect([t.players[0].fame - s.players[0].fame, t.players[0].influencePoints]).toEqual([2, 0]);
+      t = run(s, plays(s, 'ruthless-coercion', 'strong')[0]);
+      expect([t.players[0].units[0].spent, t.players[0].influencePoints]).toEqual([false, 0]);
+    });
+
+    it(`nothing is offered that would bring nothing (${what})`, () => {
+      const none = (tweak: (p: Player) => void) => expect(legalActions(after(what, tweak)).filter((a) => a.type === 'playCard')).toEqual([]);
+      none((p) => { p.hand = ['refreshing-walk', 'march', 'promise']; });
+      none((p) => { p.hand = ['steady-tempo']; p.deck = []; p.crystals.blue = 0; });
+      none((p) => { p.hand = ['ruthless-coercion', 'intimidate', 'noble-manners', 'heroic-tale', 'diplomacy', 'learning']; });
+      expect(plays(after(what, (p) => { p.hand = ['concentration', 'march']; }), 'concentration', 'strong')).toEqual([]);
+      // Thrown away for Maximal Effect, Steady Tempo has nothing to go back to the deck with.
+      none((p) => { p.hand = ['maximal-effect', 'steady-tempo']; p.crystals = { red: 1, blue: 0, green: 0, white: 0 }; p.deck = []; });
+    });
+
+    it(`no card, Unit or Skill gives Move, Influence or anything for a fight (${what})`, () => {
+      const barred = new Set(['move', 'influence', 'attack', 'block', 'moveInCombat', 'moveBonus', 'terrainOnce', 'harvest', 'flight', 'spaceBending']);
+      const look = (tweak: (p: Player) => void): void => {
+        for (const time of ['day', 'night'] as const) {
+          const s = after(what, (p, x) => { p.level = 5; p.blackTokens = 1; tweak(p); x.time = time; });
+          for (const a of legalActions(s)) if ('ops' in a) { expect(a.ops.some((o) => barred.has(o.op)), JSON.stringify(a)).toBe(false); expect(legalActions(run(s, a)).length).toBeGreaterThan(0); }
+        }
+      };
+      for (const id of Object.keys(CARDS)) if (id !== 'wound') look((p) => { p.hand = [id, 'wound', 'refreshing-walk', 'pure-magic']; p.units = [{ id: 'peasants', spent: true, wounds: 1, damaged: false }]; });
+      for (const id of Object.keys(UNIT)) look((p) => { p.hand = ['wound']; p.units = [{ id, spent: false, wounds: 0, damaged: false }]; });
+      for (const id of Object.keys(SKILL)) look((p) => { p.hand = ['wound', 'march']; p.skills = [{ id, flipped: false, usedThisTurn: false }]; });
+    });
+
+    it(`a card that makes another stronger is had for it as well (${what})`, () => {
+      const s = after(what, (p) => { p.hand = ['concentration', 'refreshing-walk', 'wound', 'wound']; });
+      expect(words(s, 'concentration', 'strong')).toEqual(['playExtra + heal 2']);
+      // Maximal Effect heals as long as there is something to heal, and then it is over.
+      let t = after(what, (p) => { p.hand = ['maximal-effect', 'refreshing-walk', 'wound', 'wound']; });
+      t = run(t, plays(t, 'maximal-effect', 'basic')[0]);
+      expect([t.players[0].hand, t.players[0].movePoints, t.players[0].again]).toEqual([[], 0, undefined]);
+      expect(legalActions(t)).toContainEqual({ type: 'endTurn' });
+    });
+  }
+
+  it('it is sent and kept in the record as what it gave', () => {
+    const s = after('actionDone', (p) => { p.hand = ['refreshing-walk', 'wound']; });
+    const a = plays(s, 'refreshing-walk', 'basic')[0];
+    const g = new Game(s);
+    expect(resolve(g, canon(a))).toEqual(a);
+    g.act(resolve(g, canon(a), true) as Action);
+    expect(g.state.players[0].hand).toEqual([]);
+    // As it was sent before today, after dealing with the locals, it still replays, Move and all.
+    const r = recruited((p) => { p.hand = ['refreshing-walk', 'wound']; });
+    const old = { type: 'playCard', handIndex: 0, mode: 'basic', ops: [{ op: 'move', n: 2 }, { op: 'heal', n: 1 }] } as Action;
+    expect(resolve(new Game(r), canon(old))).toBeNull();
+    expect(applyAction(r, resolve(new Game(r), canon(old), true) as Action).state.players[0]).toMatchObject({ hand: [], movePoints: r.players[0].movePoints + 2 });
+  });
+
+  it('a computer hero heals with it, and does not waste the cards that bring it nothing', () => {
+    const end = (hand: string[]): GameState => {
+      let s = after('actionDone', (p) => { p.hand = hand; });
+      const ai = new AiHero({ level: 'hard', maxMs: 300, seed: 3 });
+      for (let i = 0; i < 20 && !s.endOfTurn && currentPlayerId(s) === 0; i++) { const r = applyAction(s, ai.choose(s)); ai.observe(r.irreversible); s = r.state; }
+      return s;
+    };
+    const s = end(['refreshing-walk', 'wound', 'march']);
+    expect(s.players[0].hand).toEqual(['march']);
+    expect(end(['refreshing-walk', 'march']).players[0].hand).toEqual(['refreshing-walk', 'march']);
   });
 });
 
@@ -138,9 +221,9 @@ describe('the reason', () => {
     const fresh = village();
     expect(noMoreMove(CARDS.march.basic, fresh, me(fresh))).toBe(false);
   });
-  it('and after a fight or a rest, where Move closes the whole of what it is in', () => {
+  it('and after a fight or a rest, where Influence is of no use either', () => {
     for (const what of ['actionDone', 'rested'] as const) {
-      const s = after(what, (p) => { p.hand = ['march', 'refreshing-walk', 'rage', 'wound']; });
+      const s = after(what, (p) => { p.hand = ['march', 'refreshing-walk', 'rage', 'promise', 'noble-manners', 'intimidate', 'improvisation']; });
       expect(legalActions(s).filter((a) => a.type === 'playCard')).toEqual([]);
       expect(noMoreMove(CARDS.march.basic, s, me(s))).toBe(true);
       expect(noMoreMove(CARDS['refreshing-walk'].basic, s, me(s))).toBe(true);
@@ -202,6 +285,24 @@ describe('on screen', () => {
     expect(tipOf('march')).toBe(`${NO_MORE_MOVE}.`);
     expect(tipOf('swiftness')).toBe(`${NO_MORE_MOVE}, and the rest of this card is of no use right now.`);
     expect(tipOf('rage')).toBe('Nothing to do with this card right now.');
+  });
+
+  it('after a fight a card played for a part of it says what it gives now, and why the rest is gone', async () => {
+    await show(after('actionDone', (p) => { p.hand = ['refreshing-walk', 'wound', 'endless-bag-of-gold', 'steady-tempo']; }));
+    const { showTip } = await import('../src/ui/tooltip');
+    const tipOf = (id: string) => { showTip(card(id).querySelector('.zone.basic') as HTMLElement); return document.getElementById('tip')!.querySelector('[data-part]')!.textContent; };
+    expect([why('refreshing-walk', 'basic'), why('refreshing-walk', 'strong')]).toEqual(['Now only: Heal 1', 'Now only: Heal 2']);
+    expect(tipOf('refreshing-walk')).toBe(`Now only: Heal 1. ${NO_MORE_MOVE}.`);
+    expect(tipOf('endless-bag-of-gold')).toBe("Now only: Fame +2. Influence is of no use after this turn's action.");
+    expect(card('refreshing-walk').querySelector('.sidetab')).toBeNull();
+    click(card('refreshing-walk').querySelector('.zone.basic'));
+    expect([mine().movePoints, mine().hand]).toEqual([0, ['endless-bag-of-gold', 'steady-tempo']]);
+    // What is too long for the card is said in the tip beside it.
+    expect(why('steady-tempo', 'basic')).toBe('Not for Move any more');
+    expect(tipOf('steady-tempo')).toBe(`Now only: at end of turn it goes under the deck. ${NO_MORE_MOVE}.`);
+    // Steady Tempo asks, as it does after dealing with the locals: its Move stands there closed.
+    click(card('steady-tempo').querySelector('.zone.basic'));
+    expect(closed()).toEqual([['Move 2', NO_MORE_MOVE]]);
   });
 
   it('a Skill and a Unit that only give Move say it too', async () => {
