@@ -1621,7 +1621,8 @@ body.still .choices.cardpanel, body.still .mapbanner { animation: none; }
 small .lock { margin: -3px 2px -3px 0; } small .lock svg { width: 16px; height: 16px; }
 .zinfo .lock svg, .sidetab .lock svg { width: 15px; height: 15px; } .sidetab .lock { vertical-align: -3px; }
 .tacticpick { position: relative; } .tacticpick > .lock { position: absolute; top: 5px; right: 5px; margin: 0; } .rewardpick > .lock { margin: 0; } .rewardpick > .lock svg { width: 24px; height: 24px; } .tacticpick > .lock svg { width: 21px; height: 21px; }
-.mlock circle { fill: #ffe11a; stroke: #1d1203; stroke-width: .9; } .mlock path { stroke: #1d1203; stroke-width: 1; } .mlock rect { fill: #1d1203; }
+/* (On the map as well, whatever kind of space its cost is written on.) */
+.mcost .mlock circle { fill: #ffe11a; fill-opacity: 1; stroke: #1d1203; stroke-width: .9; stroke-dasharray: none; } .mcost .mlock path { stroke: #1d1203; stroke-width: 1; } .mcost .mlock rect { fill: #1d1203; }
 /* The warning before anything that cannot be undone (lockwarn.ts). It lies over everything, what was clicked included. */
 .lockpop { position: fixed; inset: 0; z-index: 46; display: flex; align-items: center; justify-content: center; padding: 20px; background: #0a060380; }
 .lockpop > .choices.cardpanel { position: relative; inset: auto; width: min(560px, 100%); max-height: 100%; border-color: #ffe11a; }
