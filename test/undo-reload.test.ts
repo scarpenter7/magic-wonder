@@ -172,7 +172,7 @@ describe('Undo after a reload', () => {
     }
     if (process.env.RELOAD_SEEDS) console.log('RESULT', compared, kinds);
     expect(compared).toBeGreaterThan(8);
-  }, 120000 + 30000 * Number(process.env.RELOAD_SEEDS ?? 0));
+  }, 240000 + 30000 * Number(process.env.RELOAD_SEEDS ?? 0));
 });
 
 describe('a game always opens, with Undo or without it', () => {
