@@ -19,7 +19,7 @@ import { applySizes, fitVictory, grips, onResize } from './resize';
 import { actionIcon, buttonIcon, setIconState } from './acticons';
 import { cityGuards, cityTrade } from './cityinfo';
 import { payRank, preferTokens } from './payorder';
-import { optionLists } from './options';
+import { NO_MORE_MOVE, noMoreMove, optionLists } from './options';
 import { cardHelp, helpsPhase } from './phasehelp';
 import { TITLES, cellHelp, columnHelp, scoreLines, type ScoreKey } from './scorehelp';
 import { noRoom, noRoomHelp, noRoomNote } from './noroom';
@@ -49,11 +49,12 @@ import { standingAt } from './standing';
 import { actionHelp, type Help } from './actionhelp';
 import { cutCards, wireCutCards } from './cardcut';
 import { diff, patch, type Delta } from './delta';
+import { skillEffectOf } from '../engine/state';
 import { canon, type Entry, type GameInfo, type Net, type Seat } from '../net/protocol';
 import { Session, type Hooks } from '../net/session';
 import {
   BASIC_DECK, CARDS, SPELLS, CHAOS_WHEEL, ENEMY, Game, HEROES, bondsFree, commandFree, LEVEL_FAME, RUIN, SKILL, SKILL_EFFECTS, TACTICS, UNIT, commandTokens, createGame, currentPlayerId, deckFor, isNight, enemyAbilities, upgrade, takeUp,
-  AUTO_SKILLS, BASIC_COLORS, owesCard, passingThrough, summonerOf, withdrawal, applyAction, damagePreview, moveCost, diceAllowed, exploreCost, exploreSlots, tilesBeside, nextTileKind, legalActions, reputationModifier, levelStats, type EnemyGroup, enemyArmor, enemyAttack, enemyResists, unitResists, unitBonus, neighbors, scoreGame, shownDice, slotHexes, slotInWedge, enterCost,
+  AUTO_SKILLS, BASIC_COLORS, unitAbilitiesOf, owesCard, passingThrough, summonerOf, withdrawal, applyAction, damagePreview, moveCost, diceAllowed, exploreCost, exploreSlots, tilesBeside, nextTileKind, legalActions, reputationModifier, levelStats, type EnemyGroup, enemyArmor, enemyAttack, enemyResists, unitResists, unitBonus, neighbors, scoreGame, shownDice, slotHexes, slotInWedge, enterCost,
   type PastLine, type Action, type Combat, type CombatEnemy, type GameState, type Hex, type Op, type TurnEntry, type Payment, type Player, type PlayerSetup,
 } from '../engine';
 
@@ -836,14 +837,14 @@ const line = (html: string, cls = ''): string => `<div class="tline ${cls}">${ht
 const tokenPic = (id: string, size = 28, revealed = true): string => `<svg class="art tokpic" width="${size}" height="${size}" viewBox="-11 -11 22 22">${enemyToken(id, 10, revealed, revealed)}</svg>`;
 
 /** What one half of a card in hand does, in full, with what it costs (G22: in place of an enlarged copy of the card). */
-function halfTip(id: string, mode: 'basic' | 'strong', can = true): string {
+function halfTip(id: string, mode: 'basic' | 'strong', can = true, why = 'Cannot be played this way right now'): string {
   const def = CARDS[id];
   const type = def.type ?? 'basic';
   const colour = def.color ?? '';
   const cost = type === 'spell'
     ? (mode === 'basic' ? `Costs 1 ${colour} mana.` : `Costs 1 ${colour} and 1 black mana; black mana can be used only at night.`)
     : mode === 'strong' ? (type === 'artifact' ? 'The card is thrown away once it is used.' : colour ? `Costs 1 ${colour} mana.` : '') : '';
-  return `<b class="ttitle">${esc(def.name)}: ${mode === 'basic' ? 'basic' : 'strong'} effect</b>${line(kw(effectText(def[mode], false)))}${cost ? line(kw(cost), 'dim') : ''}<div class="tipnote">${can ? 'Click to play the card this way.' : 'Cannot be played this way right now.'}</div>`;
+  return `<b class="ttitle">${esc(def.name)}: ${mode === 'basic' ? 'basic' : 'strong'} effect</b>${line(kw(effectText(def[mode], false)))}${cost ? line(kw(cost), 'dim') : ''}<div class="tipnote">${can ? 'Click to play the card this way.' : `${why}.`}</div>`;
 }
 /** Both halves of a card in hand that cannot be played now, in full. */
 function wholeTip(id: string, note: string): string {
@@ -2513,7 +2514,9 @@ function tabView(s: GameState, who: Player, own: boolean, legal: Action[]): stri
       : `<span class="healtag" ${tip(`<b class="ttitle">Wounded</b>${line(kw(healWhy))}`)}>Needs ${lvl} Healing${own && who.healPoints > 0 && !s.combat ? ` · you have ${who.healPoints}` : ''}</span>`;
     const bar = barred && !u.bonded ? `<span class="unitbar" ${tip(`<b class="ttitle">Cannot be used here</b>${line(kw(barWhy))}`)}>${placeIcon(barred, 44) || iconSvg('dungeon', 44)}</span>` : '';
     const key = `unit-${who.id}-${i}-${u.id}`;
-    return `<div class="unitslot${acts.length ? ' usable' : ''}${s.combat && acts.some((a) => helpsPhase(a, s)) ? ' helps' : ''}${bar ? ' barred' : ''}${tabOpen === `unit-${i}` ? ' sel' : ''}"${acts.length ? ` data-tabuse="unit-${i}" role="button" tabindex="0"` : ''}>${unitFace(u.id, { cls: 'card', unit: u, owner: { hero: who.hero, color }, terms: true, boost: boostOf(s, who, u), attrs: `data-key="${key}" data-state="${u.spent}-${u.wounds}-${boostOf(s, who, u).n}" ${tip(unitFace(u.id, { cls: 'big', terms: true, unit: u, owner: { hero: who.hero, color }, boost: boostOf(s, who, u) }) + unitNotes(u.id, u))}` })}${acts.length ? `<span class="usetag">Use${acts.every(fixedOf) ? LOCK : ''}</span>` : ''}${bar}${heal}</div>`;
+    // A ready Unit that could only give Move says why it cannot be used.
+    const stuck = own && !acts.length && !u.spent && !u.wounds && noMoreMove({ kind: 'choice', options: unitAbilitiesOf(s, u.id).map((x) => x.effect) }, s, who) ? `<div class="tipnote">${NO_MORE_MOVE}.</div>` : '';
+    return `<div class="unitslot${acts.length ? ' usable' : ''}${s.combat && acts.some((a) => helpsPhase(a, s)) ? ' helps' : ''}${bar ? ' barred' : ''}${tabOpen === `unit-${i}` ? ' sel' : ''}"${acts.length ? ` data-tabuse="unit-${i}" role="button" tabindex="0"` : ''}>${unitFace(u.id, { cls: 'card', unit: u, owner: { hero: who.hero, color }, terms: true, boost: boostOf(s, who, u), attrs: `data-key="${key}" data-state="${u.spent}-${u.wounds}-${boostOf(s, who, u).n}" ${tip(unitFace(u.id, { cls: 'big', terms: true, unit: u, owner: { hero: who.hero, color }, boost: boostOf(s, who, u) }) + unitNotes(u.id, u) + stuck)}` })}${acts.length ? `<span class="usetag">Use${acts.every(fixedOf) ? LOCK : ''}</span>` : ''}${bar}${heal}</div>`;
   }).join('');
   return `<div class="tabcards units">${cards || `<span class="dim">${esc(who.name)} has no Units. Recruit them at villages, keeps, mage towers, monasteries and cities.</span>`}</div>`;
 }
@@ -2526,6 +2529,7 @@ function skillWhyNot(s: GameState, who: Player, k: Player['skills'][number]): st
   // (Rules 6: the Skills that only give Move or Influence are used as the turn begins, without a click.)
   if (k.usedThisTurn) return s.rules >= 6 && AUTO_SKILLS.has(k.id) && currentPlayerId(s) === who.id ? 'Used by itself as your turn began' : 'Used this turn';
   if (currentPlayerId(s) !== who.id && !def.interactive) return 'Only on your turn';
+  if (currentPlayerId(s) === who.id && noMoreMove(skillEffectOf(s, k.id), s, who)) return NO_MORE_MOVE;
   if (s.combat && /outside combat/i.test(def.effect)) return 'Not during combat';
   if (!s.combat && /^(?:in the )?(?:block|attack|ranged)/i.test(def.effect)) return 'Only in a fight';
   if (/\bheal\b/i.test(def.effect) && !who.hand.includes('wound') && !who.units.some((u) => u.wounds > 0)) return 'No Wounds to heal';
@@ -3789,7 +3793,7 @@ function draw(): void {
     const day = s.time === 'day';
     const hasMana = (c: keyof Player['crystals']): boolean => p.crystals[c] > 0 || p.tokens[c] > 0 || (day && p.goldTokens > 0)
       || (diceAllowed(s, p) && s.source.some((d) => d.takenBy === null && (d.color === c || (day && d.color === 'gold'))));
-    const why = acts.length ? '' : mode === 'strong' && colour && !hasMana(colour) ? `No ${colour} mana` : flightWhy(CARDS[id][mode], s, p) || 'Not possible right now';
+    const why = acts.length ? '' : noMoreMove(CARDS[id][mode], s, p) ? NO_MORE_MOVE : mode === 'strong' && colour && !hasMana(colour) ? `No ${colour} mana` : flightWhy(CARDS[id][mode], s, p) || 'Not possible right now';
     const lock = acts.length && acts.every(fixedOf) ? LOCK : '';
     const menu = '';
     if (asks && payMenu === i && payMode === mode) {
@@ -3806,7 +3810,7 @@ function draw(): void {
       const named = mode === 'strong' && CARDS[id].type === 'spell' ? SPELLS.find((x) => x.id === id)?.nightName ?? CARDS[id].name : CARDS[id].name;
       payPop = `<div class="paypop" data-paypop="${i}" role="menu"><span class="ask">Pay for ${esc(named)}${CARDS[id].type === 'spell' ? '' : `'s ${mode} effect`} with</span>${buttons}</div>`;
     }
-    return `<div class="zone ${mode}${asks && payMenu === i && payMode === mode ? ' paying' : ''}${acts.length ? '' : ' none'}${s.combat && acts.some((a) => helpsPhase(a, s)) ? ' helps' : ''}" data-zone="${n}"${asks ? ` data-asks="${i}"` : ''} ${tip(halfTip(id, mode, acts.length > 0))}></div>${halfNote(mode, why || lock, why ? 'bad' : 'fixed')}${menu}`;
+    return `<div class="zone ${mode}${asks && payMenu === i && payMode === mode ? ' paying' : ''}${acts.length ? '' : ' none'}${s.combat && acts.some((a) => helpsPhase(a, s)) ? ' helps' : ''}" data-zone="${n}"${asks ? ` data-asks="${i}"` : ''} ${tip(halfTip(id, mode, acts.length > 0, why === NO_MORE_MOVE ? why : undefined))}></div>${halfNote(mode, why || lock, why ? 'bad' : 'fixed')}${menu}`;
   };
   // Turning a card sideways: one click when there is a single use for it, a short menu on the card otherwise.
   const sideTab = (i: number): string => {
@@ -3822,7 +3826,8 @@ function draw(): void {
   let glowing = 0;
   const hand = shown ? shown.hand.map((id, i) => {
     const usable = human && cardActs(i).length > 0;
-    const note = !human || usable || id === 'wound' ? '' : 'Nothing to do with this card right now.';
+    const stuck = !human || usable || id === 'wound' ? 0 : (['basic', 'strong'] as const).filter((mode) => noMoreMove(CARDS[id][mode], s, p)).length;
+    const note = !human || usable || id === 'wound' ? '' : stuck ? `${NO_MORE_MOVE}${stuck < 2 ? ', and the rest of this card is of no use right now' : ''}.` : 'Nothing to do with this card right now.';
     const areas = usable && id !== 'wound' ? `${zone(i, id, 'basic')}${zone(i, id, 'strong')}${sideTab(i)}` : '';
     // G135: in a fight, a card one of whose halves can do something for the phase being played glows round its edge;
     // one that could only be turned sideways for it shows that on its Sideways tab. Wounds never glow.

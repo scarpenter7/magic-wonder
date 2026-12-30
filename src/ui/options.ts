@@ -7,7 +7,7 @@
  * its other options are found, each with why it cannot be used. Where there are any, the list is always opened first,
  * and they stand in it as disabled buttons. Nothing here changes what the rules allow.
  */
-import { CARDS, UNIT, currentPlayerId, unitAbilitiesOf, unitBonus, type Action, type BasicColor, type Effect, type GameState, type Op, type Player } from '../engine';
+import { CARDS, UNIT, currentPlayerId, movedOut, tooLate, unitAbilitiesOf, unitBonus, type Action, type BasicColor, type Effect, type GameState, type Op, type Player } from '../engine';
 import { applyOps, blackPayments, resolutions } from '../engine/effects';
 import { cardOf, fork, skillEffectOf } from '../engine/state';
 import { cap, effectText } from './text';
@@ -48,9 +48,31 @@ function worth(e: Effect, n: number, also = false): Effect {
 const NOT_IN_FIGHT = 'Not during a fight';
 const ONLY_IN_FIGHT = 'Only in a fight';
 
+/** Said of Move, in all its forms, once the hero has dealt with the locals, fought or rested (Sam, 2026-12-30). */
+export const NO_MORE_MOVE = "You can't move any more this turn";
+const WALKS = new Set<Effect['kind']>(['move', 'moveByUnits', 'moveBonus', 'terrain', 'terrainOnce', 'terrainChoice', 'lakes', 'harvest', 'flight', 'spaceBending', 'agility']);
+
+/** Whether an effect cannot be used now for want of a walk to use it on: it gives Move, and nothing else that counts now. */
+export function noMoreMove(e: Effect, s: GameState, p: Player): boolean {
+  if (!movedOut(s, p)) return false;
+  const walks = (x: Effect): boolean => {
+    if (WALKS.has(x.kind)) return true;
+    // After a fight or a rest, Move closes the whole of what it is a part of; after dealing with the locals the rest can still count.
+    if (x.kind === 'all') return x.effects.some(walks) && (p.actionDone || p.rested || x.effects.every((y) => walks(y) || idle(y)));
+    if (x.kind === 'choice') return x.options.some(walks) && x.options.every((y) => walks(y) || idle(y));
+    if (x.kind === 'payFor') return Object.values(x.options).every(walks);
+    return x.kind === 'byTime' && walks(s.time === 'night' ? x.night : x.day);
+  };
+  // What brings nothing now either: what is for a fight, and Healing with nothing to heal.
+  const idle = (x: Effect): boolean => x.kind === 'ambush' || (x.kind === 'all' && !x.effects.length) || (x.kind === 'heal' && !!x.optional && !can(x, s, p)) || whyNot(x, s, p) === ONLY_IN_FIGHT;
+  return walks(e);
+}
+
 /** Why an effect cannot be used now, whatever mana there is; '' where only mana can be what is missing. */
 function whyNot(e: Effect, s: GameState, p: Player): string {
   const phase = s.combat?.phase;
+  if (noMoreMove(e, s, p)) return NO_MORE_MOVE;
+  if (e.kind === 'influence' && !phase && (p.actionDone || p.rested)) return p.rested ? 'Not after resting' : "Not after this turn's action";
   switch (e.kind) {
     case 'move': case 'influence': case 'lakes': case 'terrain': case 'moveByUnits': return phase ? NOT_IN_FIGHT : '';
     case 'heal': return phase ? NOT_IN_FIGHT : 'No Wounds to heal';
@@ -76,7 +98,7 @@ function whyNot(e: Effect, s: GameState, p: Player): string {
 }
 
 /** Whether the rules allow it now, and it does something. */
-const can = (e: Effect, s: GameState, p: Player): boolean => { try { return resolutions(s, p, e).some((ops) => ops.some((o) => o.op !== 'pay')); } catch { return true; } };
+const can = (e: Effect, s: GameState, p: Player): boolean => { try { return resolutions(s, p, e).some((ops) => ops.some((o) => o.op !== 'pay') && !tooLate(s, p, ops)); } catch { return true; } };
 
 const orList = (words: string[]): string => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} or ${words[words.length - 1]}`);
 
