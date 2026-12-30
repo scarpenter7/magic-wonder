@@ -86,7 +86,8 @@ describe('online play on screen', () => {
         // there is to click, the question would be passed by, and the turns would hardly end.)
         const asked = document.querySelectorAll('[data-keepplaying], [data-leaveanyway]');
         if (asked.length) { click(asked[rand(asked.length)]); await vi.advanceTimersByTimeAsync(120); continue; }
-        const buttons = [...document.querySelectorAll<HTMLElement>('[data-act], [data-move], [data-explore], [data-explore-go]:not([disabled]), [data-defend], [data-accept]')];
+        // (A new level's Skill, and a Unit won, are picked before the button that takes them is there.)
+        const buttons = [...document.querySelectorAll<HTMLElement>('[data-act], [data-move], [data-explore], [data-explore-go]:not([disabled]), [data-defend], [data-accept], [data-levelskill], [data-rewardunit]')];
         const cards = [...document.querySelectorAll<HTMLElement>('.hand .zone:not(.none), .hand [data-side], button.branch[data-pick]')];
         const targets = [...buttons, ...(buttons.length < 3 ? cards : [])];
         if (targets.length) { click(targets[rand(targets.length)]); mine++; }
