@@ -23,9 +23,19 @@ beforeEach(() => {
   vi.resetModules();
   localStorage.clear();
   sessionStorage.clear();
+  history.replaceState(null, '', '/');
   seed = 7;
   delete (globalThis as { claude?: unknown }).claude;
 });
+/** The page is loaded on the game this browser keeps. (On Game Juggler it waits in the list of saved games.) */
+async function open(): Promise<void> {
+  document.body.innerHTML = '<div id="app"></div>';
+  history.replaceState(null, '', '/');
+  vi.resetModules();
+  await import('../src/ui/main');
+  if ($('#start')) { click($('[data-do="continue"]')); await vi.advanceTimersByTimeAsync(50); }
+  if ($('#ready')) click($('#ready'));
+}
 /** Some moves at this screen, whoever's turn it is. */
 async function wander(moves: number): Promise<void> {
   for (let i = 0; i < moves; i++) {
@@ -43,7 +53,7 @@ async function wander(moves: number): Promise<void> {
 describe('Rewind at one screen', () => {
   it('has nothing to go back to before the first move', async () => {
     localStorage.setItem('mw-save', JSON.stringify({ v: 1, state: createGame({ seed: 5, players: [{ name: 'Sam', hero: 'Tovak', controller: 'human' }] }), log: [], ai: { playouts: 60, maxMs: 300 } }));
-    await import('../src/ui/main');
+    await open();
     expect($('#rewind')).toHaveProperty('disabled', true);
   });
 
@@ -60,8 +70,7 @@ describe('Rewind at one screen', () => {
       each(g);
     }
     localStorage.setItem('mw-save', JSON.stringify({ v: 1, state: g.state, log: [], ai: { playouts: 60, maxMs: 300 }, past: { start, lines: g.history.lines } }));
-    await import('../src/ui/main');
-    if ($('#ready')) click($('#ready'));
+    await open();
     return g;
   }
 
@@ -94,10 +103,7 @@ describe('Rewind at one screen', () => {
     const told = logged().slice(1);
 
     // The page is loaded anew: the game, the banner and the way back are still there.
-    document.body.innerHTML = '<div id="app"></div>';
-    vi.resetModules();
-    await import('../src/ui/main');
-    if ($('#ready')) click($('#ready'));
+    await open();
     expect(canon(saved().state)).toBe(back);
     click($('[data-rewindback]'));
     if ($('#ready')) click($('#ready'));
@@ -155,6 +161,7 @@ describe('Rewind online', () => {
     await vi.advanceTimersByTimeAsync(80);
     if (mine === 'creator') {
       choose($('[data-row="1"] .ctl'), 'remote');
+      ($('#seed') as HTMLInputElement).value = '4';
       click($('#start'));
       await vi.advanceTimersByTimeAsync(150);
       there = Session.join(net, hooks, games[0], 'Robin');
@@ -182,7 +189,8 @@ describe('Rewind online', () => {
 
   it('the creator rewinds from the list; everyone is told who did it', async () => {
     const { hub, there, play } = await table('creator');
-    await play(40);
+    const { pastTurns } = await import('../src/ui/rewind');
+    for (let i = 0; i < 6 && pastTurns(there.game!).length < 6; i++) await play(20);
     expect($('#rewind')).toHaveProperty('disabled', false);
     click($('#rewind'));
     click(all('[data-rewindto]')[2]);
