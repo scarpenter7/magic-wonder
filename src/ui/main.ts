@@ -12,7 +12,7 @@ import { DEFAULT_THEME, THEMES, applyTheme, artSet, heroColor, heroColors, setTh
 import { TUTORIAL, tutorialGame, type TutorialStep } from './tutorial';
 import { SCORE_PARTS, guideSource } from './guide';
 import { ELEMENT, REWARD_NAME, actionText, cap, effectText, endTurnWords, esc, logParts, logText, logWords, opText, payText } from './text';
-import { hideTips, installTips, refreshTip, reputationTrack, resetTips, setHeroHelp, tip } from './tooltip';
+import { hideTips, installTips, refreshTip, reputationTrack, resetTips, setHeroHelp, showTip, tip } from './tooltip';
 import './encyclopedia';
 import { openHero } from './heroview';
 import { applySizes, fitVictory, grips, onResize } from './resize';
@@ -23,6 +23,7 @@ import { NO_MORE_MOVE, noMoreMove, optionLists } from './options';
 import { cardHelp, helpsPhase } from './phasehelp';
 import { TITLES, cellHelp, columnHelp, scoreLines, type ScoreKey } from './scorehelp';
 import { noRoom, noRoomHelp, noRoomNote } from './noroom';
+import { TILE_NAMES, coreRules, tilesHelp, tilesLeft, type TileKind, type TileRules } from './tilesleft';
 import { askSpot, ringOf, tileOffer } from './tileask';
 import { barFill, enemyBar, settleBars, type EnemyBar } from './combatbars';
 import { fightEnded, fightLines, fightView } from './fightreport';
@@ -1849,6 +1850,11 @@ function wireMap(): void {
     b.onclick = (e) => { if (e.detail < 2) turnMap(Number(b.dataset.turn) as -1 | 0 | 1); };
     b.ondblclick = () => turnMap(0);
   });
+  // The numbers of tiles left do nothing but explain themselves, to the keyboard as to the pointer.
+  wrap.querySelectorAll<HTMLElement>('[data-tilesleft]').forEach((b) => {
+    // (Only where the keyboard brought the focus: a click or a tap has its own ways with tips, and must not put away the next one.)
+    b.onfocus = () => { if (!b.matches(':focus-visible')) return; showTip(b); b.onblur = () => { b.onblur = null; hideTips(); }; };
+  });
   wrap.querySelectorAll<HTMLElement>('[data-zoom]').forEach((b) => (b.onclick = () => {
     const k = b.dataset.zoom!;
     if (k === 'in') zoom(1 / 1.3);
@@ -2026,6 +2032,25 @@ export function frontier(s: GameState): { open: [number, number][]; outlines: st
   return { open: [...open.values()], outlines, coast, sea: [...sea.values()], ocean: [...ocean.values()], beach, shore, sides };
 }
 
+/** Rules of placement as a tip lists them (tilesleft.ts). */
+const rulesList = (r: TileRules): string => (r.rules.length ? `${line(kw(r.intro))}<ul class="tilerules">${r.rules.map((x) => `<li>${kw(x)}</li>`).join('')}</ul>` : '');
+/** A whole tile as a small picture: seven spaces, in the paint its kind lies under on the map while unexplored, or in a colour of its own. */
+function tileMark(kind: TileKind): string {
+  const cells = slotHexes(0, 0).map(([q, r]) => geo().px(q, r));
+  const [cx, cy] = cells[0];
+  const paint = extraOf(`tile-${kind}`);
+  const spaces = cells.map(([x, y]) => `<polygon points="${geo().shape.map(([dx, dy]) => `${(x - cx + dx).toFixed(1)},${(y - cy + dy).toFixed(1)}`).join(' ')}"${paint ? ` style="fill:url(#gp-${paint})"` : ''}/>`).join('');
+  return `<svg class="tilemark" viewBox="-104 -104 208 208" aria-hidden="true">${spaces}</svg>`;
+}
+/** How many tiles of each kind are left, under the map's own buttons (Sam, 2026-12-30). */
+function tilesBox(s: GameState): string {
+  return `<div class="tilesleft" role="group" aria-label="Map tiles left">${(['countryside', 'core'] as const).map((kind) => {
+    const n = tilesLeft(s, kind);
+    const help = tilesHelp(s, kind);
+    return `<button class="tilecount ${kind}${n ? '' : ' none'}" data-tilesleft="${kind}" aria-label="${help.title}" ${tip(`<b class="ttitle">${help.title}</b>${help.lines.map((l) => line(kw(l))).join('')}${rulesList(help)}`)}>${tileMark(kind)}<span>${TILE_NAMES[kind]}</span><b${watch(`tiles-${kind}`, n)}>${n}</b></button>`;
+  }).join('')}</div>`;
+}
+
 /** The outline of a whole tile place, as a polygon's points. */
 const tileRing = (i: number, j: number): string =>
   ringOf(slotHexes(i, j).map(([q, r]) => { const [x, y] = px(q, r); return geo().shape.map(([dx, dy]) => [x + dx, y + dy] as [number, number]); }))
@@ -2065,7 +2090,10 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
   // Where the land may still grow, drawn under everything else: each place a tile can yet be laid, in outline.
   const canExplore = new Set(interactive ? explores.map((e) => `${e.i},${e.j}`) : []);
   const next = nextTileKind(s);
-  const maybe = tip(`<b class="ttitle">Room for a map tile</b>${line(kw(`The next ${next === 'core' ? 'Core' : 'Countryside'} tile can be laid here. To explore, stand on a space next to this outline and pay 2 Move. ${s.tileStack.length ? `${s.tileStack.length} ${s.tileStack.length === 1 ? 'tile is' : 'tiles are'} left.` : 'The tile deck is empty: a tile left out at the start fills this hole.'}`))}`);
+  const nextName = TILE_NAMES[next ?? 'countryside'];
+  // Where a Core tile comes next, every place for it gives the stricter rules it is laid by.
+  const core = next === 'core' ? rulesList(coreRules(s)) : '';
+  const maybe = tip(`<b class="ttitle">Room for a map tile</b>${line(kw(`The next ${nextName} tile can be laid here. To explore, stand on a space next to this outline and pay 2 Move.${s.tileStack.length ? '' : ' The tile deck is empty: a tile left out at the start fills this hole.'}`))}${core}`);
   // Where the set paints it, sea lies beyond the coast and fog over the land still to come: the fog of the kind of tile that is next.
   const dusk = night ? 'fill="#0a1440" opacity=".34"' : '';
   const fog = `tile-${next ?? 'countryside'}`;
@@ -2093,7 +2121,7 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
   if (edge.coast && extraOf('tile-beach')) over += `<path class="coasthit" d="${edge.coast}" fill="none" stroke="transparent" stroke-width="12" pointer-events="stroke" ${coastTip}/>`;
   else if (edge.coast) over += `<path class="coast under" d="${edge.coast}"/><path class="coast" d="${edge.coast}" ${coastTip}/>`;
   // Each place is one shape, the whole tile (Sam, 2026-12-29): it lights up as one and is clicked as one.
-  const unknown = (): string => tip(`<b class="ttitle">Unexplored land</b>${line(kw(`Click to explore: pay ${exploreCost(s, s.players[pid!])} Move and the next map tile is laid here.`))}${line(`${LOCK} ${kw('Turning over a tile cannot be undone.')}`)}`);
+  const unknown = (): string => tip(`<b class="ttitle">Unexplored land</b>${line(kw(`Click to explore: pay ${exploreCost(s, s.players[pid!])} Move and the next ${nextName} tile is laid here.`))}${core}${line(`${LOCK} ${kw('Turning over a tile cannot be undone.')}`)}`);
   const near = new Set(interactive && pid !== null && s.phase === 'turns' ? tilesBeside(s, s.players[pid]).map(String) : []);
   for (const [i, j] of edge.open) {
     const at = `${i},${j}`;
@@ -2839,7 +2867,7 @@ function playerBox(s: GameState, p: Player, current: boolean, own = false, place
   const note = (text: string, about: string) => `<span class="chip" ${tip(`<b class="ttitle">${esc(text)}</b>${line(kw(about))}`)}>${esc(text)}</span>`;
   const ce = s.center;
   const lasting = [
-    ...(replay || s.phase !== 'turns' ? [] : manaRules(s, p, false)).filter((r) => r.left.length).map((r) => `<span class="chip bad tollchip" data-toll ${tip(`<b class="ttitle">${esc(r.name)}</b>${line(explained(r.about))}`)}>${iconSvg('wound', 14)}${esc(`${r.name.replace(/^.*'s (?=Mana )/, '')}: ${r.left.length > 3 ? `any mana but ${(['red', 'blue', 'green', 'white', 'gold', 'black'] as const).filter((c) => !r.left.includes(c)).join(', ')}` : r.left.join(', ')}`)}</span>`),
+    ...(replay || s.phase !== 'turns' ? [] : manaRules(s, p, false)).filter((r) => r.left.length).map((r) => `<span class="chip bad tollchip" data-toll ${tip(`<b class="ttitle">${esc(r.name)}</b>${line(explained(r.about))}`)}>${iconSvg('wound', 14)}${esc(`${r.name.replace(/^.*'s (?=Mana )/, '')}: ${r.left.length > 3 ? `any mana but ${(['red', 'blue', 'green', 'white', 'gold', 'black'] as const).filter((c) => !r.left.includes(c)).join(' or ')}` : r.left.join(', ')}`)}</span>`),
     ce.exploit?.owner === p.id ? note(`Mana Exploit: ${ce.exploit.color}`, `Until ${p.name}'s next turn, the others take a Wound for using mana of any colour but ${ce.exploit.color}, once for each colour.`) : '',
     ce.weather === p.id ? note('Prayer of Weather', `Until ${p.name}'s next turn, terrain costs ${p.name} 2 less Move and everyone else 1 more.`) : '',
     ce.freeze === p.id ? note('Source Freeze', `Until ${p.name}'s next turn, the others cannot take their Source die. Then ${p.name} gains a crystal of a colour in the Source.`) : '',
@@ -4072,8 +4100,8 @@ function draw(): void {
   // (Before the map is drawn, which marks the tile asked about.)
   const askHtml = tileAsk(s, legal, human);
   app().innerHTML = `<div class="layout${replay ? ' replaying' : ''}">
-    <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${extraOf(`time-${s.time}`) ? `<span class="chip ${s.time} painted" data-kw="${s.time}">${pictureSvg(extraOf(`time-${s.time}`)!, 20)}${s.time === 'day' ? 'Day' : 'Night'}</span>` : chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}${chip('map', `${s.tileStack.length} tiles left`, 'explore', '', watch('tiles', s.tileStack.length))}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn"><span class="turnpic" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, heroColor(p.hero, p.id), 26)}</span> ${prompt}</span><button class="scorebtn" data-guide-open title="How to win: the score so far, what every point comes from, and what wins games">${scoreMark()}Score</button><button class="encbtn" data-enc-open="" title="Encyclopedia: every monster, site, Unit, card and Skill, to search and read (E)">${bookMark()} Encyclopedia</button>${visualsMenu()}${textMenu()}${animButton()}${lockButton()}${rewindButton()}<button id="reload" title="Reload the page, for instance to get a newer version. The game carries on from where it is.">⟳ Reload</button>${online ? '' : `<button id="menu" title="${tutorial ? 'Leave the tutorial for the first screen.' : 'Back to the first screen. This game is kept, and can be continued from there.'}">Menu</button>`}</div>
-    <div class="mapwrap${s.time === 'night' ? ' night' : ''}${aimed ? ' aiming' : ''}">${aimed ? mapSvg(aimed, landings, human, null) : mapSvg(s, legal, human, replay ? pid : null)}${human && !replay ? mapBanner(s, p) : ''}${roundBand(s)}${rewindBand()}${woundNotesHtml(shown)}${dareAsk(s, legal)}${askHtml}${s.combat ? combatScreen(s, human && !replay ? legal : [], fightTop, step && coachAt === 'fight' ? coach('fight') : '') : ''}${replay || s.phase !== 'turns' ? '' : inPlay(p)}<div class="mapctl"><button data-turn="-1" title="Turn the map left by one side (double-click: back to the usual view)" aria-label="Turn the map left">⟲</button><button data-turn="1" title="Turn the map right by one side (double-click: back to the usual view)" aria-label="Turn the map right">⟳</button>${mapTurn ? `<button data-turn="0" class="turnback" title="Turn the map back to the usual view">${mapTurn <= 3 ? mapTurn * 60 : (mapTurn - 6) * 60}° ✕</button>` : ''}<button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, aimed ? legal.filter((a) => a.type !== 'move') : legal)}${step && coachAt === 'map' ? coach('map') : ''}${atSite && recruiting ? recruitView(s, p, legal) : ''}${glory ? gloryView(s, p, legal) : ''}${panel && (panel.at === 'map' || panel.hidden) ? panel.html : ''}${atSite && buying ? buyView(s, p, legal) : ''}${learnHere && learningOpen ? learningView(s, p, legal) : ''}${!replay && pileHero !== null && s.players[pileHero] && pileHero !== shown?.id ? pileView(s.players[pileHero], false) : shown && !replay ? pileView(shown) : (pileOpen = null, '')}${preparing && prepActs.length ? prepView(p, prepActs, legal) : ''}</div>
+    <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${extraOf(`time-${s.time}`) ? `<span class="chip ${s.time} painted" data-kw="${s.time}">${pictureSvg(extraOf(`time-${s.time}`)!, 20)}${s.time === 'day' ? 'Day' : 'Night'}</span>` : chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn"><span class="turnpic" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, heroColor(p.hero, p.id), 26)}</span> ${prompt}</span><button class="scorebtn" data-guide-open title="How to win: the score so far, what every point comes from, and what wins games">${scoreMark()}Score</button><button class="encbtn" data-enc-open="" title="Encyclopedia: every monster, site, Unit, card and Skill, to search and read (E)">${bookMark()} Encyclopedia</button>${visualsMenu()}${textMenu()}${animButton()}${lockButton()}${rewindButton()}<button id="reload" title="Reload the page, for instance to get a newer version. The game carries on from where it is.">⟳ Reload</button>${online ? '' : `<button id="menu" title="${tutorial ? 'Leave the tutorial for the first screen.' : 'Back to the first screen. This game is kept, and can be continued from there.'}">Menu</button>`}</div>
+    <div class="mapwrap${s.time === 'night' ? ' night' : ''}${aimed ? ' aiming' : ''}">${aimed ? mapSvg(aimed, landings, human, null) : mapSvg(s, legal, human, replay ? pid : null)}${human && !replay ? mapBanner(s, p) : ''}${roundBand(s)}${rewindBand()}${woundNotesHtml(shown)}${dareAsk(s, legal)}${askHtml}${s.combat ? combatScreen(s, human && !replay ? legal : [], fightTop, step && coachAt === 'fight' ? coach('fight') : '') : ''}${replay || s.phase !== 'turns' ? '' : inPlay(p)}<div class="mapctl"><button data-turn="-1" title="Turn the map left by one side (double-click: back to the usual view)" aria-label="Turn the map left">⟲</button><button data-turn="1" title="Turn the map right by one side (double-click: back to the usual view)" aria-label="Turn the map right">⟳</button>${mapTurn ? `<button data-turn="0" class="turnback" title="Turn the map back to the usual view">${mapTurn <= 3 ? mapTurn * 60 : (mapTurn - 6) * 60}° ✕</button>` : ''}<button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button>${tilesBox(s)}</div>${said}${hexPanel(s, aimed ? legal.filter((a) => a.type !== 'move') : legal)}${step && coachAt === 'map' ? coach('map') : ''}${atSite && recruiting ? recruitView(s, p, legal) : ''}${glory ? gloryView(s, p, legal) : ''}${panel && (panel.at === 'map' || panel.hidden) ? panel.html : ''}${atSite && buying ? buyView(s, p, legal) : ''}${learnHere && learningOpen ? learningView(s, p, legal) : ''}${!replay && pileHero !== null && s.players[pileHero] && pileHero !== shown?.id ? pileView(s.players[pileHero], false) : shown && !replay ? pileView(shown) : (pileOpen = null, '')}${preparing && prepActs.length ? prepView(p, prepActs, legal) : ''}</div>
     <div class="tray${s.time === 'night' ? ' night' : ''}${handShut ? ' shut' : ''}">${tray}</div>${grips()}
     <div class="side">${panel && panel.at === 'side' && !panel.hidden ? panel.html : leaveHtml}
       <div class="sidescroll">

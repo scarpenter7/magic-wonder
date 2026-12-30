@@ -1656,6 +1656,19 @@ small .lock { margin: -3px 2px -3px 0; } small .lock svg { width: 16px; height: 
   .mapbanner b { font-size: 22px; } .mapbanner span { font-size: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .choices.cardpanel { animation: none; } }
+/* ---- How many map tiles of each kind are left (Sam, 2026-12-30): under the map's own buttons, and over them where those
+   stand at the foot of the map, so that the two go together wherever they are and in every size of text. */
+.mapctl > .tilesleft { position: absolute; right: 0; top: calc(100% + 6px); display: flex; gap: 4px; }
+.mapwrap:has(> .rewindband) > .mapctl > .tilesleft, .mapwrap:has(> .mapbanner) > .mapctl > .tilesleft { top: auto; bottom: calc(100% + 6px); }
+.mapctl .tilecount { display: flex; align-items: center; gap: 6px; padding: 2px 9px 2px 5px; font-size: 12.5px; white-space: nowrap; cursor: help; }
+.mapctl .tilecount b { font-size: 16px; line-height: 1.2; min-width: 1ch; text-align: right; font-variant-numeric: tabular-nums; }
+.mapctl .tilecount.none > * { opacity: .55; }
+.tilecount .tilemark { width: 28px; height: 28px; flex: none; }
+.tilecount .tilemark polygon { stroke: #1a130bcc; stroke-width: 5; stroke-linejoin: round; }
+.tilecount.countryside .tilemark polygon { fill: #6fa04c; } .tilecount.core .tilemark polygon { fill: #a9713a; }
+/* On a small map they keep to the picture and the number, so as to hide little of the land. */
+@container (max-width: 700px) or (max-height: 280px) { .mapctl .tilecount > span { display: none; } .mapctl .tilecount { padding-right: 8px; } }
+.tilerules { margin: 3px 0 0; padding-left: 17px; } .tilerules li { margin-top: 4px; }
 
 /* No Wound comes as a surprise (Sam, 2026-12-30; woundwarn.ts): what would cost one, and why one was taken, in red. */
 .lockpop > .choices.cardpanel.woundwarn { border-color: #ff5a4a; } .woundwarn .phead2 b { color: #ffd9d2; }
@@ -1667,4 +1680,4 @@ small.costswound { display: block; color: #ffb3a6 !important; font-weight: 700; 
 .chip.tollchip { background: #7a1a12e0; border-color: #ff5a4a; color: #ffe1dc; font-weight: 700; } .chip.tollchip svg { flex: none; }
 .woundnotes { position: absolute; z-index: 40; top: 12px; left: 50%; transform: translateX(-50%); width: min(600px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow-y: auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 2px solid #ff5a4a; border-radius: 10px; background: #3a0f0af2; color: #ffe1dc; font-size: 16px; line-height: 1.35; box-shadow: 0 6px 24px #000a; }
 .woundnote { display: flex; align-items: center; gap: 12px; } .woundnote > svg { flex: none; } .woundnote b { display: block; font-size: 18px; color: #fff; } .woundnote p { margin: 2px 0 0; }
-.woundnotes > button { align-self: flex-end; min-width: 90px; }
+.woundnotes > button { align-self: flex-end; min-width: 90px; justify-content: center; text-align: center; }

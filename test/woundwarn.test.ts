@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyAction, createGame, currentPlayerId, legalActions, tollsOf, woundsOf, type Action, type GameState, type Payment, type Player } from '../src/engine';
 import { newRules, manaRules, paymentsOf, tollCount, woundNews, woundWarning } from '../src/ui/woundwarn';
 import { preferTokens } from '../src/ui/payorder';
+import { placeTile } from '../src/engine/state';
+import { Rng } from '../src/engine/rng';
 import { AiHero } from '../src/ai/ai';
 
 // "When you play refreshing walk strong side, it GIVES you another wound?!?!?! Why?" ... "confirmed mana exploit was
@@ -112,7 +114,7 @@ describe('why a Wound was taken', () => {
   });
 
   it('a Wound for mana that knocks the hero out in a fight says so', () => {
-    const s = turn((p) => { p.hand = ['refreshing-walk', 'rage', 'march']; p.crystals = { red: 1, blue: 0, green: 0, white: 0 }; });
+    const s = turn((p) => { p.hand = ['refreshing-walk', 'determination', 'march']; p.crystals = { red: 0, blue: 1, green: 0, white: 0 }; });
     const h = Object.values(s.hexes).find((x) => Math.max(Math.abs(x.q), Math.abs(x.r), Math.abs(x.q + x.r)) === 1 && !x.site)!;
     Object.assign(h, { enemy: 'prowlers', rampaging: true, terrain: 'plains' });
     let f = applyAction(s, legalActions(s).find((a) => a.type === 'challenge')!).state;
@@ -161,6 +163,55 @@ describe('the notes agree with the game', () => {
     }
     expect(seen).toBeGreaterThan(10);
   }, 60_000);
+});
+
+/**
+ * The very turn it was reported from (a player's saved game, read on 2026-12-30): Arythea in Round 4, at night, after
+ * Tovak's Mana Exploit had named white. The hero, cards, dice, crystals, Units and the tile explored are the save's; the
+ * land around it, which the save's reading does not give, is laid here so that the same tile can be explored.
+ */
+function reported(): GameState {
+  let s = createGame({ seed: 450585, players: [{ name: 'Player 1', hero: 'Arythea', controller: 'human' }, { name: 'Rival 1', hero: 'Tovak', controller: 'ai' }] });
+  while (s.phase === 'tactics') s = applyAction(s, legalActions(s)[0]).state;
+  s = structuredClone(s);
+  const at = s.tileStack.findIndex((x) => x.id === 'core-4');
+  const core4 = at >= 0 ? s.tileStack.splice(at, 1)[0] : s.spareTiles.core.find((x) => x.id === 'core-4')!;
+  const land = [...s.tileStack].reverse().filter((x) => x.kind === 'countryside');
+  const rng = new Rng(s);
+  ([[2, 0], [1, 1], [2, 1], [3, 0]] as const).forEach(([i, j], k) => placeTile(s, land[k], i, j, rng));
+  s.tileStack = [core4];
+  Object.assign(s, { round: 4, time: 'night', rngState: -1180796161, turnOrder: [0, 1], turnIndex: 0 });
+  s.source = (['white', 'white', 'green', 'green'] as const).map((color) => ({ ...s.source[0], color, takenBy: null }));
+  Object.assign(s.hexes['4,-9'], { terrain: 'plains', site: 'keep', owner: 0 });
+  delete s.hexes['4,-9'].garrison; delete s.hexes['4,-9'].enemy;
+  Object.assign(s.players[0], {
+    q: 4, r: -9, fame: 13, level: 3, armor: 3, reputation: 1, handLimit: 5, tactic: 2, movePoints: 0, influencePoints: 0, healPoints: 0,
+    skills: [{ id: 'arythea-hot-swordsmanship', flipped: false, usedThisTurn: false }],
+    hand: ['wound', 'stamina', 'determination', 'concentration', 'march', 'refreshing-walk'],
+    deck: ['swiftness', 'stamina', 'tranquility', 'wound', 'battle-versatility', 'crystallize', 'swiftness', 'wound', 'rage', 'wound', 'promise', 'march'],
+    discard: ['threaten', 'improvisation', 'mana-draw'], crystals: { red: 1, blue: 0, green: 1, white: 0 },
+    units: [{ id: 'peasants', spent: false, wounds: 1, damaged: false }, { id: 'utem-crossbowmen', spent: false, wounds: 0, damaged: false }],
+  });
+  s.center.exploit = { owner: 1, color: 'white', hit: {} };
+  return s;
+}
+/** Up to the moment before Refreshing Walk: Stamina for Move 2, then the tile explored. */
+function reportedTurn(): GameState {
+  let s = reported();
+  s = applyAction(s, legalActions(s).find((a) => a.type === 'playCard' && a.handIndex === 1 && a.mode === 'basic')!).state;
+  s = applyAction(s, legalActions(s).find((a) => a.type === 'explore' && a.i === 3 && a.j === 1)!).state;
+  return s;
+}
+
+describe('the turn it was reported from', () => {
+  it.each([['the green Source die', 'die', 2], ['a green crystal', 'crystal', undefined]] as const)('paid with %s: a Wound, warned of and explained', (_, from, index) => {
+    const s = reportedTurn();
+    const a = legalActions(s).find((x): x is Extract<Action, { type: 'playCard' }> => x.type === 'playCard' && x.handIndex === 4 && x.mode === 'strong' && x.ops.some((o) => o.op === 'pay' && o.payment.from === from && (index === undefined || (o.payment as { index: number }).index === index)))!;
+    const r = applyAction(s, a).state;
+    expect([inHand(s), inHand(r), r.players[0].healPoints]).toEqual([1, 2, 2]);
+    expect(woundWarning(s, [a], 'Refreshing Walk')).toEqual({ n: 1, why: ["Rival 1's Mana Exploit gives you a Wound for using green mana"], then: ['Healing 2 then waits for you to spend, on Wounds in your hand or on a wounded Unit'] });
+    expect(woundNews(s, a, r, 'Refreshing Walk', true)[0].why).toEqual(["Rival 1's Mana Exploit, for using green mana"]);
+  });
 });
 
 describe('what pays', () => {
@@ -260,5 +311,18 @@ describe('on screen', () => {
     expect(warning()).toBeNull();
     expect(inHand(saved())).toBe(0);
     expect(document.querySelector('[data-woundnote]')).toBeNull();
+  });
+
+  it('on the turn it was reported from: the rule in force, the warning, and why the Wound came', async () => {
+    await show(reportedTurn());
+    expect(text('[data-owntoll]')).toBe('Any mana but white gives you a Wound');
+    click(half('refreshing-walk', 'strong'));
+    const ways = [...document.querySelectorAll('.paypop [data-zone]')];
+    expect(ways.length).toBeGreaterThan(1);
+    expect(ways.every((x) => x.querySelector('.costswound')?.textContent === 'Gives you a Wound (Mana Exploit)')).toBe(true);
+    click(ways[0]);
+    expect(warning()!.textContent).toContain("Rival 1's Mana Exploit gives you a Wound for using green mana");
+    click(warning()!.querySelector('[data-lockgo]'));
+    expect(document.querySelector('[data-woundnote]')!.textContent).toContain("Rival 1's Mana Exploit, for using green mana");
   });
 });
