@@ -126,6 +126,23 @@ describe('Rewind at one screen', () => {
     expect($('.rewindband')).toBeNull();
   }, 60000);
 
+  it('to the very start of the game: it can be taken back too, a reload in between or not (seen on the live site)', async () => {
+    await played(2, (g) => g.history.lines.length > 12 && !g.state.combat && !g.state.fought, 12);
+    const end = canon(saved().state);
+    for (const again of [false, true]) {
+      click($('#rewind'));
+      click(all('[data-rewindto]').at(-1));
+      click($('[data-rewindgo]'));
+      if ($('#ready')) click($('#ready'));
+      if (again) await open();
+      expect(saved().state.players.every((p: { tactic?: number }) => !p.tactic)).toBe(true);
+      expect($('#rewind')).toHaveProperty('disabled', true);
+      click($('[data-rewindback]'));
+      if ($('#ready')) click($('#ready'));
+      expect(canon(saved().state)).toBe(end);
+    }
+  }, 60000);
+
   it('a very long game keeps its newer turns, and still fits a saved game', async () => {
     const g = await played(4, (x) => JSON.stringify(x.history.lines).length > 100_000, 2);
     expect(g.state.phase).not.toBe('gameOver');

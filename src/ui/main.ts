@@ -5333,9 +5333,13 @@ const isComputer = (pid: number): boolean => (online ? online.info.seats[pid]?.k
 /** Who may go back: at one screen whoever plays there; online the game's creator alone. */
 const mayAskRewind = (): boolean => !!game && !tutorial && !replay && (!online || online.isCreator());
 /** Why they cannot just now ('' if they can). Online, the creator's page has to be the one keeping the game: that page alone writes its record. */
-function rewindWhy(): string {
+function rewindWait(): string {
   if (online && !(online.inCharge() && online.mayAct())) return online.info.status === 'over' && !online.inCharge() ? 'This game is over and closed: it can be taken back only until its creator leaves it' : 'In a moment: your page is just taking the game up';
-  return game!.standing().length ? '' : 'Nothing has been played yet';
+  return '';
+}
+/** Why there is no turn to pick now. (A rewind to the very start leaves none, and can still be taken back.) */
+function rewindWhy(): string {
+  return rewindWait() || (game!.standing().length ? '' : 'Nothing has been played yet');
 }
 /** The turns so far, worked out once for each line of the history. */
 let turnsSeen: { g: Game; n: number; turns: PastTurn[] } | null = null;
@@ -5413,12 +5417,12 @@ function rewindBand(): string {
   if (!r || rewindRead === rewindId(r.at)) return '';
   const who = !online ? '' : online.isCreator() ? 'You' : esc(creatorName());
   const what = r.back ? (who ? `${who} took the rewind back` : 'The rewind was taken back') : who ? `${who} rewound the game` : 'The game was rewound';
-  const undo = !r.back && mayAskRewind() && !rewindWhy() ? '<button data-rewindback title="Everything that was taken back is there again, as if nothing had happened">Take the rewind back</button>' : '';
+  const undo = !r.back && mayAskRewind() && !rewindWait() ? '<button data-rewindback title="Everything that was taken back is there again, as if nothing had happened">Take the rewind back</button>' : '';
   return `<div class="rewindband" role="status" data-key="rewindband"><b>${what}</b><span>${r.back ? 'The game goes on where it was before' : `Back to ${esc(rewindTo(game!, r))}`}</span><div>${undo}<button data-rewindread>OK</button></div></div>`;
 }
 /** Take the game back to where it stood after so many lines of its history. */
 function goBack(to: number): void {
-  if (!game || !mayAskRewind() || rewindWhy() || !game.mayRewind(to)) return;
+  if (!game || !mayAskRewind() || rewindWait() || !game.mayRewind(to)) return;
   if (online) { try { localStorage.setItem(REWOUND, JSON.stringify({ id: online.info.id, at: game.history.lines.length, to })); } catch { /* not kept */ } }
   game.rewind(to);
   online?.local({ type: 'rewind', to });
