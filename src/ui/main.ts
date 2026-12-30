@@ -1116,7 +1116,8 @@ function hexTip(s: GameState, h: Hex, told = false): string {
   if (here.length) out += line(`Here: ${here.map((p) => `<b>${esc(p.name)}</b>`).join(', ')}`);
   const closed = closedBy(s, h);
   if (closed) out += line(kw(closed), 'bad');
-  out += line(cost === null ? 'Cannot be entered.' : kw(`Entering costs ${cost} Move right now.`), 'dim');
+  if (cost !== null) out += line(kw(`Entering costs ${cost} Move right now.`), 'dim');
+  else if (walker === null) out += line('Cannot be entered.', 'dim');
   return `${sceneOf(h)}<b class="ttitle">${esc(title)}</b>${wayOf(s, `${h.q},${h.r}`, told)}${out}`;
 }
 
@@ -2316,7 +2317,7 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
     // Where a hero stands in the middle of the space it goes to their side, as the costs in reach do.
     const [dx, dy] = over.startsWith('tile ') ? [0, 0] : s.players.some((p) => `${p.q},${p.r}` === over) ? [20 * Math.min(1.15, textScale()), g.costY + 18] : [0, g.costY];
     const wide = 5 + mark.note.length * 4.6;
-    return `<g class="mcost way${mark.fight ? ' fight' : ''}${mark.text === '✕' ? ' none' : ''}" transform="translate(${(x + dx).toFixed(1)} ${(y + dy).toFixed(1)}) scale(${textScale()})"><circle r="6.6"/><text y="2.9">${mark.text}</text>${mark.note ? `<g transform="translate(0 13)"><rect x="${(-wide / 2).toFixed(1)}" y="-5.4" width="${wide.toFixed(1)}" height="10.8" rx="5.4"/><text class="note" y="2.3">${mark.note}</text></g>` : ''}</g>`;
+    return `<g class="mcost way${mark.fight ? ' fight' : ''}${mark.text === '✕' ? ' none' : ''}" transform="translate(${(x + dx).toFixed(1)} ${(y + dy).toFixed(1)}) scale(${(textScale() * 1.3).toFixed(2)})"><circle r="6.6"/><text y="2.9">${mark.text}</text>${mark.note ? `<g transform="translate(0 13)"><rect x="${(-wide / 2).toFixed(1)}" y="-5.4" width="${wide.toFixed(1)}" height="10.8" rx="5.4"/><text class="note" y="2.3">${mark.note}</text></g>` : ''}</g>`;
   };
   return `${out}${onHeroes}<g class="lookcost" pointer-events="none">${inspect !== null ? wayMarkOf(inspect) : ''}</g>${hexCost()}</svg>`;
 }

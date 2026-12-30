@@ -188,7 +188,7 @@ describe('in words', () => {
     expect(said(keep, far)).toBe('4 Move to get here | You have 3: 1 more needed. | Arriving is an assault on the keep: it starts a fight and costs 1 Reputation.');
   });
   it('says why no walk leads there', () => {
-    expect(said(table((g) => bare(g, near, { terrain: 'lake' })), near)).toBe('No way in | A lake can be entered only with a card or Skill that allows it.');
+    expect(said(table((g) => bare(g, near, { terrain: 'lake' })), near)).toBe('No way onto this lake');
     // Shut in by water on every side.
     const shut = table((g) => { for (const [q, r] of neighbors(0, 0)) if (g.hexes[`${q},${r}`]) g.hexes[`${q},${r}`].terrain = 'lake'; });
     expect(said(shut, far)).toBe('No way there yet | Lakes, mountains or unexplored land lie in between.');

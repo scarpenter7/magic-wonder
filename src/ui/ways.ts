@@ -237,7 +237,8 @@ export function wayWords(s: GameState, w: Ways, k: string, told = false): WayWor
         lines: [!by ? 'No way leads to a space beside it now.' : by.steps === 0 ? 'You are already beside it.' : `${by.cost} Move gets you beside it${fights(by) ? ', but that starts a fight' : ''}.`, ...(by && by.steps ? [balance(w, by.cost)] : [])],
       };
     }
-    case 'ground': return { head: 'No way in', lines: [`A ${h.terrain} can be entered only with a card or Skill that allows it.`], tone: 'no' };
+    // (What could carry a hero there is said with the terrain.)
+    case 'ground': return { head: `No way onto this ${h.terrain}`, lines: [], tone: 'no' };
     case 'hero': return { head: 'No way in right now', lines: [`${s.players[bar.who].name} is here${isAssault(h, p) ? ', at home in this keep' : ''}.`], tone: 'no' };
     case 'fight': {
       const foe = s.hexes[bar.foe];
