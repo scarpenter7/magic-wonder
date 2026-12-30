@@ -76,7 +76,7 @@ async function open(state: GameState): Promise<void> {
 }
 /** Past the Tactics, to the first hero's turn. */
 function toTurn(s: GameState): GameState {
-  while (s.phase === 'tactics') s = applyAction(s, legalActions(s)[0]);
+  while (s.phase === 'tactics') s = applyAction(s, legalActions(s)[0]).state;
   return s;
 }
 
