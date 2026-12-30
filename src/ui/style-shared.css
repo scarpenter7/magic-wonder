@@ -1617,6 +1617,24 @@ body.still .choices.cardpanel, body.still .mapbanner { animation: none; }
 .leftover .leftuses { margin: 0; padding-left: 20px; font-size: 16px; line-height: 1.4; } .leftover .leftuses li + li { margin-top: 4px; }
 .leftover .pfoot .skillnote { white-space: normal; }
 .leftover .leftgems { display: inline-flex; gap: 8px; margin-left: 6px; vertical-align: middle; }
+/* The padlock on what cannot be undone (Sam, 2026-12-30: "brighter so it's more noticeable"): dark on a bright yellow
+   plate with a dark edge and a light rim, so that it stands out on dark, golden and painted grounds alike. */
+.lock { display: inline-flex; flex: none; vertical-align: -4px; margin: -3px 0 -3px 5px; line-height: 0; filter: drop-shadow(0 0 1px #fff8) drop-shadow(0 1px 2px #000b); }
+.lock .plate { fill: #ffe11a; stroke: #1d1203; stroke-width: 1.4; } .lock path { stroke: #1d1203; } .lock .body { fill: #1d1203; }
+small .lock { margin: -3px 2px -3px 0; } small .lock svg { width: 16px; height: 16px; }
+.zinfo .lock svg, .sidetab .lock svg { width: 15px; height: 15px; } .sidetab .lock { vertical-align: -3px; }
+.tacticpick { position: relative; } .tacticpick > .lock { position: absolute; top: 5px; right: 5px; margin: 0; } .rewardpick > .lock { margin: 0; } .rewardpick > .lock svg { width: 24px; height: 24px; } .tacticpick > .lock svg { width: 21px; height: 21px; }
+/* (On the map as well, whatever kind of space its cost is written on.) */
+.mcost .mlock circle { fill: #ffe11a; fill-opacity: 1; stroke: #1d1203; stroke-width: .9; stroke-dasharray: none; } .mcost .mlock path { stroke: #1d1203; stroke-width: 1; } .mcost .mlock rect { fill: #1d1203; }
+/* The warning before anything that cannot be undone (lockwarn.ts). It lies over everything, what was clicked included. */
+.lockpop { position: fixed; inset: 0; z-index: 46; display: flex; align-items: center; justify-content: center; padding: 20px; background: #0a060380; }
+.lockpop > .choices.cardpanel { position: relative; inset: auto; width: min(560px, 100%); max-height: 100%; border-color: #ffe11a; }
+.lockwarn .phead2 b { display: flex; align-items: center; gap: 10px; } .lockwarn .phead2 .lock { margin: 0; } .lockwarn .phead2 .lock svg { width: 30px; height: 30px; }
+.lockwarn .phead2 small { font-size: 16px; color: #e6d9b8; } .lockwarn .ptips { list-style: disc; } .lockwarn .lwnote { flex: none; margin: 0 16px 12px; font-size: 15px; line-height: 1.35; color: #cdbf9f; }
+.lockwarn .lwoff { flex: 1 1 100%; display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 9px; font-size: 16px; cursor: pointer; } .lockwarn .lwoff input { width: 19px; height: 19px; margin: 0; accent-color: #ffe11a; } .lockwarn .lwoff small { grid-column: 2; font-size: 13.5px; color: #cdbf9f; }
+.lockwarn .pfoot button.go { flex: 1 1 180px; text-align: center; }
+.lockpop.withcoach { padding-top: 150px; } .lockpop ~ .coach.out { z-index: 47; left: 50%; top: 10px; transform: translateX(-50%); }
+#lockwarn .lock { margin: -4px 3px -4px 0; } #lockwarn .lock svg { width: 15px; height: 15px; } #lockwarn[aria-pressed="false"] .lock { filter: grayscale(1); opacity: .6; }
 /* Put away: a small bar keeps it one click off. */
 .panelbar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 41; display: flex; align-items: center; gap: 9px; max-width: calc(100% - 20px); padding: 8px 12px; background: #1b1410f6; color: #f4ead6; border: 2px solid var(--accent, #e9c25a); border-radius: 10px; box-shadow: 0 8px 26px #000c; cursor: default; font-size: 15px; zoom: var(--ts, 1); }
 .panelbar b { font: 700 17px var(--serif, Georgia, serif); }
@@ -1635,7 +1653,7 @@ body.still .choices.cardpanel, body.still .mapbanner { animation: none; }
   .choices.cardpanel, .side > .choices.cardpanel { position: fixed; inset: auto 6px 6px 6px; width: auto; max-height: 62vh; box-shadow: 0 -8px 40px #000d; }
   .cardpanel .popts { grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr)) !important; }
   .panelbar { position: fixed; }
-  .rewindpop { padding: 6px; } .rewindpop > .choices.cardpanel { inset: auto; max-height: 100%; }
+  .rewindpop, .lockpop { padding: 6px; } .rewindpop > .choices.cardpanel, .lockpop > .choices.cardpanel { position: relative; inset: auto; max-height: 100%; }
   .mapbanner b { font-size: 22px; } .mapbanner span { font-size: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .choices.cardpanel { animation: none; } }

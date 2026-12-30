@@ -268,7 +268,7 @@ export function influenceUses(s: GameState, legal: Action[], here: Here): string
 }
 
 /** The warning. `act`: the number of the action it is about; `words`: what its button says; `gem`: so much mana of a color, drawn. */
-export function leftoverHtml(l: Left, o: { act: number; words: string; ends: boolean; fixed: boolean; move: string[]; influence: string[]; heal: string[]; mana: { colors: ManaColor[]; text: string }[]; icon: (what: 'move' | 'influence' | 'heal') => string; gem: (color: ManaColor, n: number) => string }): string {
+export function leftoverHtml(l: Left, o: { act: number; words: string; ends: boolean; fixed: boolean; brings: string[]; move: string[]; influence: string[]; heal: string[]; mana: { colors: ManaColor[]; text: string }[]; icon: (what: 'move' | 'influence' | 'heal') => string; gem: (color: ManaColor, n: number) => string }): string {
   const section = (what: string, icon: string, title: string, lines: string[]): string => `<section class="pstep now" data-left="${what}"><h3>${icon}<span class="ask">${title}</span></h3><ul class="leftuses">${lines.map((x) => `<li>${x}</li>`).join('')}</ul></section>`;
   const part = (what: 'move' | 'influence' | 'heal', name: string, n: number, uses: string[]): string => (n ? section(what, o.icon(what), `${name} ${n}`, uses.map((x) => kw(x))) : '');
   const n = manaCount(l);
@@ -278,6 +278,6 @@ export function leftoverHtml(l: Left, o: { act: number; words: string; ends: boo
   return `<div class="choices cardpanel leftover at-side" data-leftover role="alertdialog" aria-label="You still have ${esc(amounts(l))}">
     <div class="phead2"><div><b>You still have ${esc(amounts(l))}</b><small>${o.ends ? 'What you do not use is lost when you finish your actions.' : 'Announcing takes your whole turn, and what you have now is lost.'}${n ? ' Crystals are kept.' : ''}</small></div></div>
     <div class="psteps">${part('move', 'Move', l.move, o.move)}${part('influence', 'Influence', l.influence, o.influence)}${part('heal', 'Healing', l.heal, o.heal)}${manaPart}${readyPart}</div>
-    <div class="pfoot"><span class="psum"><small>${o.fixed ? `${LOCK} Cannot be undone` : 'Undo can still take this back until you end your turn'}</small></span><button class="primary go" data-keepplaying title="Back to your turn: nothing has been done (Esc)">Keep playing</button><button class="go" data-act="${o.act}" data-leaveanyway>${esc(o.words)} anyway${o.fixed ? LOCK : ''}</button></div></div>`;
+    <div class="pfoot"><span class="psum"><small>${o.fixed ? `${LOCK} Cannot be undone${o.brings.length ? `. ${o.brings.map(esc).join('. ')}` : ''}` : 'Undo can still take this back until you end your turn'}</small></span><button class="primary go" data-keepplaying title="Back to your turn: nothing has been done (Esc)">Keep playing</button><button class="go" data-act="${o.act}" data-leaveanyway>${esc(o.words)} anyway${o.fixed ? LOCK : ''}</button></div></div>`;
 }
 const cap = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);

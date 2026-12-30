@@ -35,7 +35,7 @@ h2::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg
 .topbar { grid-column: 1; grid-row: 1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: var(--panel); border: 1px solid var(--rim); border-radius: 6px; padding: 6px 12px; box-shadow: var(--frame); }
 .topbar .round { font: 700 16px var(--serif); color: #f6e2ae; } .topbar .source { color: var(--muted); margin-left: 6px; } .topbar .dice { display: flex; gap: 3px; }
 .topbar .turn { margin-left: auto; display: flex; align-items: center; gap: 6px; font: 700 15px var(--serif); color: #f6e2ae; }
-.topbar #anim, .topbar #reload, .topbar #rewind, .topbar #menu { padding: 2px 9px; font-size: 12px; color: #d9c9a0; }
+.topbar #anim, .topbar #lockwarn, .topbar #reload, .topbar #rewind, .topbar #menu { padding: 2px 9px; font-size: 12px; color: #d9c9a0; }
 /* The map lies on an old chart; night dims it to moonlit blue. */
 .mapwrap { position: relative; touch-action: none; cursor: grab; grid-column: 1; grid-row: 2; overflow: hidden; min-height: 300px; border: 1px solid var(--rim); border-radius: 6px; box-shadow: inset 0 0 0 1px #000a, inset 0 0 0 3px #4d3b22, inset 0 0 70px 10px #2a1c0c, 0 6px 18px #000b;
   background: var(--grain), radial-gradient(ellipse at 45% 40%, #dccb9c, #b9a272 55%, #7d6842); }
@@ -233,9 +233,7 @@ button.sidetab { position: absolute; right: 4px; top: 4px; display: none; paddin
 .card:hover > .sidetab, .card.sel > .sidetab, .card.menu > .sidetab { display: block; } button.sidetab.open { background: #4a3a1c; } button.sidetab:hover { background: #4a3a1c; }
 @media (hover: none) { .card > .zinfo { display: none !important; } .card > .sidetab { display: block; } }
 
-/* The padlock on what cannot be undone */
-.lock { display: inline-flex; vertical-align: -1px; margin-left: 4px; color: #ffb37a; } button.primary .lock { color: #6a2a08; } small .lock { margin: 0 1px; }
-.mlock circle { fill: #1b1410; stroke: #ffb37a; stroke-width: .7; } .mlock path { stroke: #ffb37a; stroke-width: .9; } .mlock rect { fill: #ffb37a; }
+/* (The padlock on what cannot be undone looks the same in every set: style-shared.css.) */
 
 /* The ladder of levels, in the tip on a hero's Fame and Level */
 .lvls { display: grid; gap: 1px; margin-top: 6px; font-size: 12px; } .lv { display: grid; grid-template-columns: 34px 62px 1fr; gap: 6px; padding: 1px 4px; border-radius: 4px; }
@@ -507,9 +505,6 @@ body.cardtex .card.halves { --split: 68%; }
 .mcost.far circle { fill: url(#g-medal); fill-opacity: .82; }
 .mcost.fight circle { stroke: #ff6a52; }
 .mfight rect { fill: url(#g-ribbon); stroke: #f3d98a; stroke-width: .7; } .mfight text { paint-order: stroke; stroke: #4a0a05; stroke-width: .8px; }
-.mlock.painted circle { fill: url(#g-medal); stroke: #ffb37a; stroke-width: .6; }
-body.plock .lock svg { display: none; }
-body.plock .lock::before { content: ''; display: inline-block; width: 12px; height: 13px; background: var(--icon-lock) center / contain no-repeat; filter: drop-shadow(0 1px 1px #000a); }
 svg.picon { overflow: visible; filter: drop-shadow(0 1px 1px #0009); vertical-align: middle; }
 /* Painted icons carry detail, so they are shown a little larger than the drawn ones they replace (G4). */
 .chip svg.picon, .pilebtn svg.picon, .stat svg.picon { width: 18px; height: 18px; margin: -3px 0 -3px -2px; }
