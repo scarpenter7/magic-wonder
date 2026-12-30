@@ -81,6 +81,8 @@ export function setHeroHelp(fn: (hero: string) => string | null): void { heroHel
 function contentFor(anchor: Element): string | null {
   // While a panel of decisions is open, a card in hand is an answer to click: its help would open over the panel.
   if (document.body.classList.contains('panelopen') && anchor.closest('.tray .hand')) return null;
+  // Its answers say what they do themselves (a card among them can still be read large).
+  if (anchor.matches('.cardpanel .opt, .cardpanel .closedopt, .cardpanel .pfoot *')) return null;
   const key = anchor.getAttribute('data-kw');
   if (key && GLOSSARY[key]) return `<div class="tipbox term"><b>${GLOSSARY[key].name}</b>${kw(GLOSSARY[key].text, key)}${key === 'reputation' ? reputationTrack() : ''}</div>`;
   const hero = anchor.getAttribute('data-herotip');
@@ -210,6 +212,9 @@ function dock(level: number): Corner | null {
     const avoid: Box[] = [anchor.getBoundingClientRect()];
     const panel = document.querySelector('.inspect');
     if (panel) avoid.push(panel.getBoundingClientRect());
+    // Never over the button that does what a panel of decisions says.
+    const foot = document.querySelector('.cardpanel .pfoot');
+    if (foot) avoid.push(foot.getBoundingClientRect());
     const at = (corner: Corner): [number, number] => [
       corner[1] === 'r' ? R.right - pad - w : R.left + pad,
       // A tip taller than the map keeps its corner and runs past the far edge, as far as the window allows.

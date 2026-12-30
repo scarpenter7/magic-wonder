@@ -85,6 +85,15 @@ describe('the panel', () => {
     expect(saved().combat!.enemies[1].attackBonus).toBe(-1);
   });
 
+  it('shows no help of its own over an answer: it would cover the last button while the pointer is on the answer', async () => {
+    await show(at(null, (p) => { p.hand = ['march', 'wound']; p.skills = [skill('braevalar-regenerate')]; }));
+    useSkill();
+    const { showTip } = await import('../src/ui/tooltip');
+    showTip(option('Green crystal'));
+    expect(document.getElementById('tip')?.textContent ?? '').toBe('');
+    expect(option('Green crystal').querySelector('[data-kw]:not(.lock)')).toBeNull();
+  });
+
   it('says of an element which enemies halve it', async () => {
     await show(at('attack', (p) => { p.hand = ['march']; p.skills = [skill('arythea-hot-swordsmanship')]; }));
     useSkill();

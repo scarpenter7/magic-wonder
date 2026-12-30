@@ -13,6 +13,9 @@ async function playSome(enough = 2): Promise<void> {
     const ready = document.getElementById('ready');
     if (ready) { click(ready); continue; }
     if (replays().filter((r) => r.on).length >= enough) return;
+    // The panel of a card that asks something: its first open answer to each question, then its last button.
+    const next = document.querySelector<HTMLElement>('.cardpanel [data-panelgo]') ?? document.querySelector<HTMLElement>('.cardpanel .pstep.now .opt:not(.ahead)');
+    if (next) { click(next); continue; }
     const b = [...document.querySelectorAll<HTMLElement>('[data-act]')];
     const pick = b.find((x) => /^Tactic/.test(x.textContent ?? '') || x.classList.contains('tacticpick')) ?? b.find((x) => /^Move/.test((x.textContent ?? '').trim())) ?? b.find((x) => /End turn|Finish actions|Level up|Claim your/.test(x.textContent ?? ''));
     if (pick) { click(pick); continue; }
