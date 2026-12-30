@@ -153,5 +153,7 @@ describe('their place on the map', () => {
     const css = readFileSync('src/ui/style-shared.css', 'utf8');
     expect(css).toMatch(/\.mapctl > \.tilesleft \{ position: absolute; right: 0; top: calc\(100% \+ 6px\)/);
     for (const band of ['rewindband', 'mapbanner']) expect(css).toContain(`.mapwrap:has(> .${band}) > .mapctl > .tilesleft`);
+    // On a small map, only the picture and the number.
+    expect(css).toMatch(/@container \(max-width: 700px\) or \(max-height: 280px\) \{ \.mapctl \.tilecount > span \{ display: none; \}/);
   });
 });
