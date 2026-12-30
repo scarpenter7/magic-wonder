@@ -125,17 +125,15 @@ export function exploreCost(state: GameState, p: Player): number {
 /** What cannot be gained once the turn's action is done: Move, Influence, and attacks and blocks outside a fight. */
 const AFTER_ACTION_BARRED = new Set<Op['op']>(['move', 'influence', 'attack', 'block', 'moveInCombat']);
 
-/** A card, Unit or Skill use that still means something after the turn's action (G106): no sideways play, nothing barred. */
-function afterAction(a: Action): boolean {
-  if (a.type === 'playCard') return !a.mode.startsWith('sideways') && !a.ops.some((o) => AFTER_ACTION_BARRED.has(o.op));
-  if (a.type === 'useUnit' || a.type === 'useSkill') return !a.ops.some((o) => AFTER_ACTION_BARRED.has(o.op));
-  return false;
-}
-
 /** What Move is, and what only a walk can use: nothing of it is left once the hero has dealt with the locals. */
 const FOR_WALKING = new Set<Op['op']>(['move', 'moveBonus', 'terrain', 'terrainOnce', 'harvest', 'flight', 'spaceBending']);
 /** Steps that are no gain by themselves: what is given up for the rest, and what waits for a fight that cannot come any more. */
 const NO_GAIN = new Set<Op['op']>(['pay', 'discard', 'throwAway', 'playExtra', 'playWound', 'using', 'shifted', 'again', 'agility', 'ambush']);
+/** What a use that also gives Move or Influence can still be made for once the turn's action is done. */
+const STILL_COUNTS = new Set<Op['op']>(['heal', 'healUnit', 'fame', 'readyUnit', 'draw', 'crystal', 'token', 'specialToken', 'tempo']);
+/** Steady Tempo goes under the deck only if there is a deck to go under, and nowhere once it is thrown away (Maximal Effect). */
+const nowhere = (p: Player, o: Op, ops: Op[]): boolean =>
+  o.op === 'tempo' && ((o.where === 'bottom' && !p.deck.length) || !!p.again || ops.some((x) => x.op === 'throwAway'));
 
 /** Whether this hero has dealt with the locals or done the turn's action, or rested: no walking on this turn. */
 export const movedOut = (state: GameState, p: Player): boolean => !state.combat && (p.interacted || p.actionDone || p.rested);
@@ -147,11 +145,42 @@ export const movedOut = (state: GameState, p: Player): boolean => !state.combat 
  * back to the deck) they stay open. A gold Master of Chaos turns the same way whatever it is used for.
  */
 const onlyWalks = (p: Player, ops: Op[]): boolean =>
-  p.interacted && ops.some((o) => FOR_WALKING.has(o.op)) && ops.every((o) => FOR_WALKING.has(o.op) || NO_GAIN.has(o.op) || (o.op === 'chaos' && o.to === 'gold'));
+  p.interacted && ops.some((o) => FOR_WALKING.has(o.op)) && ops.every((o) => FOR_WALKING.has(o.op) || NO_GAIN.has(o.op) || nowhere(p, o, ops) || (o.op === 'chaos' && o.to === 'gold'));
+
+/**
+ * What these steps still bring, outside a fight, a hero who has dealt with the locals, done the turn's action or rested;
+ * null where that is nothing. The rulebook lets effects be played after the action too, Move and Influence among them
+ * (Ultimate Edition, p. 6), but there is no use for those points any more. So a card that gives them along with something
+ * that does count is had for the rest (Sam, 2026-12-30): Refreshing Walk heals, Steady Tempo goes back to the deck,
+ * Ruthless Coercion readies Units, the Endless Bag of Gold gives its Fame. The points themselves are not given, so that
+ * nothing is shown as gained that is lost at once.
+ */
+export function stillBrings(p: Player, ops: Op[]): Op[] | null {
+  if (p.actionDone || p.rested) {
+    if (!ops.some((o) => AFTER_ACTION_BARRED.has(o.op))) return ops;
+    const rest = ops.filter((o) => !AFTER_ACTION_BARRED.has(o.op) && !FOR_WALKING.has(o.op));
+    return rest.some((o) => STILL_COUNTS.has(o.op) && !nowhere(p, o, ops)) ? rest : null;
+  }
+  if (!p.interacted || !ops.some((o) => FOR_WALKING.has(o.op))) return ops;
+  return onlyWalks(p, ops) ? null : ops.filter((o) => !FOR_WALKING.has(o.op));
+}
+
+/** These uses, each cut down to what it still brings, without those that bring nothing; what comes to the same is offered once. */
+function cutDown<A extends Action>(p: Player, actions: A[]): A[] {
+  const cut = new Set<string>();
+  return actions.flatMap((a) => {
+    if (!('ops' in a)) return [a];
+    const ops = stillBrings(p, a.ops);
+    if (ops === null) return [];
+    if (ops === a.ops) return [a];
+    const less = { ...a, ops };
+    const key = JSON.stringify(less);
+    return cut.has(key) ? [] : (cut.add(key), [less]);
+  });
+}
 
 /** Whether a way to use a card, Unit or Skill is closed because the hero's moving, or the turn's action, is over. */
-export const tooLate = (state: GameState, p: Player, ops: Op[]): boolean =>
-  !state.combat && (p.actionDone || p.rested ? ops.some((o) => AFTER_ACTION_BARRED.has(o.op)) : onlyWalks(p, ops));
+export const tooLate = (state: GameState, p: Player, ops: Op[]): boolean => !state.combat && stillBrings(p, ops) === null;
 
 /** A card or Unit use that leaves the hero free to rest this turn (rules 7): one that heals, or only does something special. */
 const quietUse = (ops: Op[]): boolean => ops.some((o) => o.op === 'heal') || !ops.some((o) => AFTER_ACTION_BARRED.has(o.op));
@@ -730,15 +759,14 @@ function againActions(state: GameState, p: Player): Action[] {
   const { card, strong } = p.again!;
   const def = cardOf(state, card);
   const actions = resolutions(state, p, strong ? def.strong : def.basic).map((ops): Action => ({ type: 'again', ops: structuredClone(ops) }));
-  const done = p.rested || p.actionDone;
-  return heightened(state, p, actions.filter((a) => a.type === 'again' && !(done && a.ops.some((o) => AFTER_ACTION_BARRED.has(o.op)))));
+  return heightened(state, p, p.rested || p.actionDone ? cutDown(p, actions) : actions);
 }
 
 /** Those offered: once the hero cannot move any more, none that only gives Move, unless the card has nothing else to do. */
 function againOffered(state: GameState, p: Player): Action[] {
   const actions = againActions(state, p);
-  const useful = past.all ? actions : actions.filter((a) => !('ops' in a) || !onlyWalks(p, a.ops));
-  return useful.length ? useful : actions;
+  const useful = cutDown(p, actions);
+  return past.all ? [...actions, ...useful] : useful.length ? useful : actions;
 }
 
 /** The plays that games already played may hold in their record, though the rules no longer offer them (see `past`). */
@@ -835,8 +863,10 @@ export function legalActions(state: GameState): Action[] {
   if (p.rested || p.actionDone) {
     // After the turn's action (a fight, dealing with locals) or a rest the hero cannot move, interact or take another
     // action, but cards, Units and Skills still work for what applies then: Heal above all, and special effects
-    // such as mana and crystals (G106). Puppet Master may still keep the token of an enemy brought down this turn.
-    const after = [...cardActions(state, p), ...unitActions(state, p), ...skillActions(state, p)].filter(afterAction);
+    // such as mana and crystals (G106). A use that gives Move or Influence besides is had for the rest of it; nothing is
+    // turned sideways. Puppet Master may still keep the token of an enemy brought down this turn.
+    const after = cutDown(p, [...cardActions(state, p), ...unitActions(state, p), ...skillActions(state, p)]
+      .filter((a) => (a.type === 'playCard' ? !a.mode.startsWith('sideways') : a.type === 'useUnit' || a.type === 'useSkill')));
     const refill: Action[] = state.rules >= 7 && longNightReady(state, p) ? [{ type: 'longNight' }] : [];
     return [...rightMoment, ...refill, ...after, ...healUnitActions(p), { type: 'endTurn' }];
   }
@@ -863,7 +893,7 @@ export function legalActions(state: GameState): Action[] {
 
   const plays = [...cardActions(state, p), ...unitActions(state, p), ...skillActions(state, p)];
   // (Games already played hold Move played after dealing with the locals in their record.)
-  actions.push(...(p.interacted && !past.all ? plays.filter((a) => !('ops' in a) || !onlyWalks(p, a.ops)) : plays), ...healUnitActions(p));
+  actions.push(...(past.all && p.interacted ? plays : []), ...cutDown(p, plays), ...healUnitActions(p));
   // Nothing but Wounds left after a card that healed: the hero may still rest, and recovers slowly.
   if (hasCards && !playable && mayRest(state, p)) actions.push({ type: 'slowRecovery' });
 
