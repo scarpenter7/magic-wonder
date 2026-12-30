@@ -25,7 +25,7 @@ export interface Hooks {
 }
 
 /** The ways a record says that a move was taken back (see `UndoEntry` in the engine). */
-const UNDO: Record<string, UndoEntry> = Object.fromEntries(([{ type: 'undo' }, { type: 'undo', end: true }, { type: 'undo', end: 'dice' }] as UndoEntry[]).map((e) => [canon(e), e]));
+const UNDO: Record<string, UndoEntry> = Object.fromEntries(([{ type: 'undo' }, { type: 'undo', end: true }, { type: 'undo', end: 'dice' }, { type: 'undo', end: 'known' }] as UndoEntry[]).map((e) => [canon(e), e]));
 /** How long the lease on keeping a game lasts, and how often it is renewed. */
 export const LEASE_MS = 10_000;
 const RENEW_MS = 3000;

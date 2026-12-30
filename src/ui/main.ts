@@ -3287,6 +3287,12 @@ function moveName(e: TurnEntry): string {
   return card ? `${card} (${text})` : text;
 }
 
+/** What a move that stays brought to light: the enemies met in the place entered, by name. */
+function shownBy(e: Game['moves'][number]): string {
+  const met = e.action.type === 'enterSite' ? e.after.combat?.enemies.map((x) => ENEMY[x.enemyId].name) ?? [] : [];
+  return met.length ? `turned up ${met.join(' and ')}` : 'revealed something';
+}
+
 /**
  * What Undo would take back, or why it cannot (Sam, 2026-12-10: a move that revealed something stays, the moves
  * before it can still go; when none can, say why). `why` is null when nothing has been done this turn.
@@ -3296,9 +3302,11 @@ function undoWords(g: Game): { what: string | null; why: string | null } {
   const m = g.moves;
   if (plan.ok) return { what: moveName(m[plan.index]), why: null };
   if (plan.why === 'empty') return { what: null, why: null };
-  if (plan.why === 'fixed') return { what: null, why: `Nothing to take back: ${moveName(m[plan.blocker!])} revealed something, and what was done before it this turn cannot go either.` };
+  if (plan.why === 'fixed') return { what: null, why: `Nothing to take back: ${moveName(m[plan.blocker!])} ${shownBy(m[plan.blocker!])}, and what was done before it this turn cannot go either.` };
   const x = moveName(m[plan.index!]);
   const y = moveName(m[plan.blocker!]);
+  // (Sam, 2026-12-30: a den entered stays only for the monster it turned up, so the reason names it.)
+  if (plan.why === 'needs' && m[plan.blocker!].action.type === 'enterSite' && m[plan.blocker!].fixed && !m[plan.blocker!].known) return { what: null, why: `Cannot take back ${x}: ${y} came after it and ${shownBy(m[plan.blocker!])}.` };
   return { what: null, why: plan.why === 'needs' ? `Cannot take back ${x}: ${y} needs it.` : `Cannot take back ${x}: without it, ${y} would turn up something different.` };
 }
 
@@ -3654,7 +3662,7 @@ function draw(): void {
   // Which actions cannot be taken back, found by trying each on the rules. They are marked with a padlock.
   const tried = new Map<Action, boolean>();
   fixedOf = (a: Action): boolean => {
-    if (!tried.has(a)) { let fixed = false; try { fixed = applyAction(s, a, true).irreversible; } catch { /* not an action for now */ } tried.set(a, fixed); }
+    if (!tried.has(a)) { let fixed = false; try { const r = applyAction(s, a, true); fixed = r.irreversible && !r.known; } catch { /* not an action for now */ } tried.set(a, fixed); }
     return tried.get(a)!;
   };
   // A card is played by where it is clicked: the upper half for its basic effect, the lower half for its strong
