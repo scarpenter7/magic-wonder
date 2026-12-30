@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ENEMY, blockMeasure, defeatMeasure, enemyArmor, legalActions, type Combat, type GameState } from '../src/engine';
-import { barShares, enemyBar, settleBars } from '../src/ui/combatbars';
+import { ENEMY, applyAction, blockMeasure, defeatMeasure, enemyArmor, legalActions, type Combat, type GameState } from '../src/engine';
+import { barFill, enemyBar, settleBars } from '../src/ui/combatbars';
 
 /** The tutorial's fight, in the phase asked for. */
 async function tutorialFight(phase: Combat['phase']): Promise<GameState> {
@@ -37,26 +37,21 @@ describe('the combat bars count as the rules count (Sam, 2026-12-07)', () => {
     expect(b.parts).toEqual([{ el: 'physical', n: 2, half: false }, { el: 'fire', n: 5, half: true }]);
     expect(b.notes).toEqual(['Fire Attack 5 counts as 2: resisted']);
     expect(b.help.join(' ')).toMatch(/It takes \d+: its Armor\..*comes to 4: Attack 2 and Fire Attack 5 \(halved\)\..*It resists Fire/);
-    expect(barShares(b).ghost).toBeNull();
     // Ranged and Siege Attack count in the Attack phase as well.
     c.points.ranged.ice = 3;
     expect(enemyBar(c, 0)!.have).toBe(7);
   });
 
-  it('the threshold moves when the Armor is lowered, and the fill when a resistance is lost', async () => {
+  it('the bar is measured afresh when the Armor is lowered, and when a resistance is lost', async () => {
     const { c } = await fight('attack', FIRE_PROOF);
     const armor = ENEMY[FIRE_PROOF].armor;
     Object.assign(c.points.melee, { fire: 4 });
-    const before = barShares(enemyBar(c, 0)!);
+    expect(barFill(enemyBar(c, 0)!)).toBeCloseTo(2 / armor, 5);
     c.enemies[0].armorMod = -2;
     const lowered = enemyBar(c, 0)!;
     expect(lowered).toMatchObject({ need: armor - 2, base: armor, have: 2 });
     expect(lowered.notes[0]).toBe(`Armor lowered from ${armor} to ${armor - 2}`);
-    const after = barShares(lowered);
-    // The bar keeps its length, so the threshold is seen to move; a faint mark stays where it stood.
-    expect(lowered.scale).toBe(enemyBar({ ...c, enemies: [{ ...c.enemies[0], armorMod: 0 }] } as Combat, 0)!.scale);
-    expect(after.mark).toBeLessThan(before.mark);
-    expect(after.ghost).toBeCloseTo(before.mark, 5);
+    expect(barFill(lowered)).toBeCloseTo(Math.min(1, 2 / (armor - 2)), 5);
     // Never below 1, as the rules have it.
     c.enemies[0].armorMod = -99;
     expect(enemyBar(c, 0)!.need).toBe(1);
@@ -143,6 +138,52 @@ describe('the combat bars count as the rules count (Sam, 2026-12-07)', () => {
     }
   });
 
+  it('exactly full at exactly enough, and what is over is a number of its own (Sam, 2026-12-30)', async () => {
+    const need = ENEMY[PLAIN].armor;
+    for (const phase of ['ranged', 'attack'] as const) {
+      const { c } = await fight(phase, PLAIN, PLAIN);
+      const pool = phase === 'ranged' ? c.points.ranged : c.points.melee;
+      const name = ENEMY[PLAIN].name;
+      pool.physical = need - 1;
+      expect(barFill(enemyBar(c, 0)!)).toBeCloseTo((need - 1) / need, 5);
+      expect(enemyBar(c, 0)!).toMatchObject({ enough: false, over: 0, overNote: '' });
+      pool.physical = need;
+      expect(barFill(enemyBar(c, 0)!)).toBe(1);
+      expect(enemyBar(c, 0)!).toMatchObject({ enough: true, over: 0, overNote: '' });
+      pool.physical = need + 2;
+      expect(barFill(enemyBar(c, 0)!)).toBe(1);
+      expect(enemyBar(c, 0)!).toMatchObject({ have: need + 2, over: 2, overNote: `Overflow is wasted if you defeat ${name} alone. It can still count toward defeating several together.` });
+      // Alone in the fight, or beside one that no attack reaches in this phase, there is nothing to strike together.
+      c.enemies[1].defeated = true;
+      expect(enemyBar(c, 0)!.overNote).toBe(`Overflow is wasted when you defeat ${name}.`);
+      c.enemies[1] = { ...c.enemies[1], enemyId: WALLED, defeated: false, siteFortified: true };
+      expect(/together/.test(enemyBar(c, 0)!.overNote)).toBe(phase === 'attack');
+    }
+    // Counted after halving, as the bar is.
+    const { c } = await fight('attack', FIRE_PROOF);
+    const armor = ENEMY[FIRE_PROOF].armor;
+    c.points.melee.fire = 2 * armor + 3;
+    expect(enemyBar(c, 0)!).toMatchObject({ have: armor + 1, over: 1 });
+    // Block: over for one enemy is lost, whoever else attacks.
+    const b = (await fight('block', PLAIN, PLAIN)).c;
+    b.points.block.physical = ENEMY[PLAIN].attack!.value + 1;
+    expect(barFill(enemyBar(b, 0)!)).toBe(1);
+    expect(enemyBar(b, 0)!).toMatchObject({ over: 1, overNote: 'Overflow is wasted: a Block stops one enemy only.' });
+  });
+
+  it('what is over is lost by the rules: defeating or blocking one enemy uses up everything gathered', async () => {
+    for (const phase of ['ranged', 'attack', 'block'] as const) {
+      const { s, c } = await fight(phase, PLAIN, PLAIN);
+      const pool = phase === 'ranged' ? 'ranged' : phase === 'attack' ? 'melee' : 'block';
+      c.points[pool].physical = 30;
+      const a = legalActions(s).find((x) => (phase === 'block' ? x.type === 'block' && x.target === 0 : x.type === 'attack' && x.targets.length === 1 && x.targets[0] === 0))!;
+      const after = applyAction(s, a).state.combat!;
+      expect(after.phase).toBe(phase);
+      expect(enemyBar(after, 1)).toMatchObject({ have: 0, over: 0 });
+      for (const left of Object.values(after.points)) expect(left).toEqual({ physical: 0, fire: 0, ice: 0, coldFire: 0 });
+    }
+  });
+
   it('the sums are the rules\' own', async () => {
     const { c } = await fight('attack', FIRE_PROOF);
     Object.assign(c.points.melee, { physical: 1, fire: 3 });
@@ -186,7 +227,7 @@ describe('the combat bars on the screen', () => {
       expect([...icy.querySelectorAll('.cbfill > .cbseg')].map((x) => x.getAttribute('data-element'))).toEqual(['fire']);
       expect([...icy.querySelectorAll('.cbfill > .cbhalf > .cbseg')].map((x) => x.getAttribute('data-element'))).toEqual(['physical']);
       expect(icy.querySelector('.cbnote')!.textContent).toBe('Physical Block 3 counts as 1: its attack is Ice');
-      expect(icy.querySelector<HTMLElement>('.cbmark')!.style.left).toMatch(/%$/);
+      expect(icy.querySelector('.cbover')).toBeNull();
       // Pointing at it opens no panel: the combat screen shows everything.
       expect(icy.hasAttribute('data-tip')).toBe(false);
       // The bar stands in the enemy's own row, to the right of its figures and traits (Sam, 2026-12-08).
@@ -200,6 +241,19 @@ describe('the combat bars on the screen', () => {
     expect(bars.map((b) => b.dataset.bar)).toEqual(['0-attack', '1-attack']);
     for (const b of bars) expect(b.classList.contains('enough')).toBe(Number(b.dataset.have) >= Number(b.dataset.need));
     expect(bars[0].querySelector('.cbok')).not.toBeNull();
+    // Exactly enough: the bar is full to its end, and nothing is over.
+    expect(bars[0].querySelector<HTMLElement>('.cbfill')!.style.width).toBe('100%');
+    expect(bars[0].querySelector('.cbover, .cbwaste')).toBeNull();
+  });
+
+  for (const phase of ['ranged', 'attack', 'block'] as const) it(`${phase}: what is over is written beside the count, and what becomes of it under the bar`, async () => {
+    await show(phase, 'midjourney', (c) => { const pool = phase === 'ranged' ? c.points.ranged : phase === 'attack' ? c.points.melee : c.points.block; pool.coldFire = 9; });
+    const bar = document.querySelector<HTMLElement>('.cerow[data-key="ce-0"] .cbar')!;
+    const need = Number(bar.dataset.need);
+    expect(bar.querySelector<HTMLElement>('.cbfill')!.style.width).toBe('100%');
+    expect(bar.querySelector('.cbnum')!.textContent).toBe(`9/${need}✓`);
+    expect(bar.querySelector('.cbover')!.textContent).toBe(`+${9 - need} overflow`);
+    expect(bar.querySelector('.cbwaste')!.textContent).toMatch(phase === 'block' ? /^Overflow is wasted: a Block stops one enemy only\.$/ : new RegExp(`^Overflow is wasted if you defeat ${ENEMY[ICY].name} alone\\.`));
   });
 
   it('the choice is one button under the bar: Defeat X where the bar is full, and it glows; none elsewhere', async () => {
@@ -252,34 +306,33 @@ describe('the combat bars on the screen', () => {
     expect(document.querySelector('.cbar')).toBeNull();
   });
 
-  it('a bar moves from where it stood: the fill grows and the threshold slides', () => {
-    const draw = (fill: string, mark: string): HTMLElement => {
-      document.body.innerHTML = `<div class="cbar" data-bar="0-attack"><span class="cbtrack"><span class="cbfill" style="width:${fill}"></span><i class="cbmark" style="left:${mark}"></i></span></div>`;
+  it('a bar moves from where it stood, and flashes when what it takes has changed', () => {
+    const draw = (fill: string, need: number): HTMLElement => {
+      document.body.innerHTML = `<div class="cbar" data-bar="0-attack" data-need="${need}"><span class="cbtrack"><span class="cbfill" style="width:${fill}"></span></span></div>`;
       settleBars(document.body);
       return document.querySelector<HTMLElement>('.cbar')!;
     };
-    const first = draw('20.00%', '80.00%');
-    expect(first.querySelector('.cbmark')!.classList.contains('moved')).toBe(false);
-    // More Attack: the fill ends where it now stands, and the threshold did not move.
-    const more = draw('60.00%', '80.00%');
+    expect(draw('20.00%', 5).classList.contains('moved')).toBe(false);
+    // More Attack: the fill ends where it now stands.
+    const more = draw('60.00%', 5);
     expect(parseFloat(more.querySelector<HTMLElement>('.cbfill')!.style.width)).toBe(60);
     expect(more.querySelector<HTMLElement>('.cbfill')!.style.transition).toBe('');
-    expect(more.querySelector('.cbmark')!.classList.contains('moved')).toBe(false);
-    // Armor lowered: the threshold ends lower, and is marked as having moved.
-    const lowered = draw('60.00%', '48.00%');
-    expect(parseFloat(lowered.querySelector<HTMLElement>('.cbmark')!.style.left)).toBe(48);
-    expect(lowered.querySelector('.cbmark')!.classList.contains('moved')).toBe(true);
+    expect(more.classList.contains('moved')).toBe(false);
+    // Armor lowered: the same points fill it.
+    const lowered = draw('100.00%', 3);
+    expect(parseFloat(lowered.querySelector<HTMLElement>('.cbfill')!.style.width)).toBe(100);
+    expect(lowered.classList.contains('moved')).toBe(true);
+    expect(draw('100.00%', 3).classList.contains('moved')).toBe(false);
     // The fight over, a new one starts fresh.
     document.body.innerHTML = '';
     settleBars(document.body);
-    expect(draw('10.00%', '80.00%').querySelector('.cbmark')!.classList.contains('moved')).toBe(false);
+    expect(draw('10.00%', 5).classList.contains('moved')).toBe(false);
   });
 
   it('the movement is the stylesheet\'s, and stops with animations off', () => {
     const css = readFileSync('src/ui/style-shared.css', 'utf8');
     expect(css).toMatch(/\.cbar \.cbfill \{[^}]*transition: width/);
-    expect(css).toMatch(/\.cbar \.cbmark \{[^}]*transition: left/);
-    expect(css).toMatch(/body\.still \.cbar \.cbfill, body\.still \.cbar \.cbmark \{ transition: none; \}/);
-    expect(css).toMatch(/prefers-reduced-motion: reduce\) \{ \.cbar \.cbfill, \.cbar \.cbmark \{ transition: none;/);
+    expect(css).toMatch(/body\.still \.cbar \.cbfill \{ transition: none; \}/);
+    expect(css).toMatch(/prefers-reduced-motion: reduce\) \{ \.cbar \.cbfill \{ transition: none;/);
   });
 });
