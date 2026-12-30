@@ -647,6 +647,8 @@ describe('UI', () => {
         expect(lit.length, title).toBe(1);
         expect(lit[0].matches('.tabcards [data-tabuse], polygon[data-move]'), title).toBe(true);
         click(lit[0]);
+        // What else the Unit could do is closed in this phase, so it asks (Sam, 2026-12-29).
+        if (step.opened) { expect(todo(), title).toBe(step.opened); expect(step.opened, title).toContain(pulsing()[0].textContent!.trim()); click(pulsing()[0]); }
       } else {
         // A button, with the words the coach gives it.
         expect(lit.length, title).toBe(1);

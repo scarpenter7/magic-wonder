@@ -6,8 +6,9 @@ import { CARDS, ENEMY, SKILL, UNIT, applyAction, currentPlayerId, unitAbilitiesO
 import { MODE, actionText, afterOp, cap, esc, opText, payText } from './text';
 import { kw } from './glossary';
 import { actionIcon, buttonIcon } from './acticons';
+import { closedWords, optionLists, type OptionList } from './options';
 
-export interface Leaf { a: Action; index: number; text: string; path: string[]; /** Taking it cannot be undone. */ fixed?: boolean }
+export interface Leaf { a: Action; index: number; text: string; path: string[]; /** Taking it cannot be undone. */ fixed?: boolean; /** The lists on its way that hold an option closed now (options.ts). */ lists?: OptionList[] }
 
 /** The mark for something that cannot be taken back. Pointing at it says what that means. */
 export const LOCK = '<span class="lock" data-kw="noUndo"><svg viewBox="0 0 12 14" width="9" height="11" aria-label="Cannot be undone"><path d="M3.2 6.2V4.3a2.8 2.8 0 0 1 5.6 0v1.9" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="1.4" y="6" width="9.2" height="7" rx="1.6" fill="currentColor"/></svg></span>';
@@ -298,6 +299,21 @@ export interface TreeView {
 }
 
 /**
+ * The decisions that take themselves when a card half, a Skill or a Unit is clicked: those with a single answer, up to
+ * the first list with an option that is closed now. That list is always opened, whatever it still offers. Null: there is
+ * nothing to ask, and the click plays the one action there is.
+ */
+export function openingPath(acts: Action[], s: GameState): string[] | null {
+  const lists = acts.map((a) => optionLists(a, s));
+  if (acts.length === 1 && !lists[0].length) return null;
+  const all = acts.map((a) => decisionPath(a, s));
+  const first = Math.min(...lists.flat().map((x) => x.depth));
+  let shared = 0;
+  while (shared < first && all.every((path) => path.length > shared + 1 && path[shared] === all[0][shared])) shared++;
+  return all[0].slice(0, shared);
+}
+
+/**
  * The buttons for a set of actions, given the decisions taken so far. `first` is the number the first branch
  * button gets, so that several trees can share one screen. `foldable`: going back from the first step leads
  * somewhere (the list folds up again), so the back button is offered even there.
@@ -311,8 +327,12 @@ export function treeView(given: Leaf[], picks: string[], heading: string, first 
   let leaves = all.filter((l) => taken.every((label, k) => l.path[k] === label));
   let depth = taken.length;
   const trail = [...taken];
-  // A decision with only one answer is taken for the player and shown as part of the way so far.
-  while (leaves.length > 1 && leaves.every((l) => l.path.length > depth + 1 && l.path[depth] === leaves[0].path[depth])) trail.push(leaves[0].path[depth++]);
+  /** The options closed at the step now asked; and whether an answer leads on to a list of its own that has some. */
+  const listAt = (l: Leaf, at: number) => l.lists?.find((x) => x.depth === at);
+  const leadsOn = (l: Leaf) => !!l.lists?.some((x) => !x.after && x.depth > depth);
+  // A decision with only one answer is taken for the player and shown as part of the way so far. (Not where the other
+  // answers are only closed for now: they are shown, each with why.)
+  while (leaves.length > 1 && !listAt(leaves[0], depth) && leaves.every((l) => l.path.length > depth + 1 && l.path[depth] === leaves[0].path[depth])) trail.push(leaves[0].path[depth++]);
   const longest = Math.max(...leaves.map((l) => l.path.length));
   // Every button carries the mark of what it does before its words (G123).
   // A button that defeats an enemy glows (Sam, 2026-12-07): it is offered only when the Attack gathered is enough.
@@ -335,7 +355,7 @@ export function treeView(given: Leaf[], picks: string[], heading: string, first 
   // Two decisions are never run together on one button, however few the buttons would be: which card to discard
   // is asked, and then what for. Only an answer that settles everything is a button at once, and then it says
   // what follows from it.
-  const stepwise = [...groups.values()].some((g) => g.length > 1);
+  const stepwise = [...groups.values()].some((g) => g.length > 1 || leadsOn(g[0]));
   const acts: TreeView['acts'] = [];
   const leafButton = (l: Leaf, text: string) => { acts.push({ index: l.index, path: l.path }); return button(l, text); };
   if (depth >= longest || !stepwise) {
@@ -353,14 +373,19 @@ export function treeView(given: Leaf[], picks: string[], heading: string, first 
     ask = q.ask;
     const short = q.short;
     for (const [label, group] of groups) {
-      if (group.length === 1) {
+      if (group.length === 1 && !leadsOn(group[0])) {
         buttons += leafButton(group[0], depth === 0 ? group[0].text : settled(short(label), group[0], depth, !!ask));
       } else {
         targets.push([...trail, label]);
-        buttons += `<button class="branch${group.every((l) => l.a.type === 'attack') ? ' defeat' : ''}${label.includes(SELF_WOUND) ? ' selfwound' : ''}" data-pick="${first + targets.length - 1}" data-terms title="${group.length} ways">${actionIcon(short(label), group[0].a)}${kw(short(label))}${group.every((l) => l.fixed) ? LOCK : ''} <span class="more">▸</span></button>`;
+        buttons += `<button class="branch${group.every((l) => l.a.type === 'attack') ? ' defeat' : ''}${label.includes(SELF_WOUND) ? ' selfwound' : ''}" data-pick="${first + targets.length - 1}" data-terms${group.length > 1 ? ` title="${group.length} ways"` : ''}>${actionIcon(short(label), group[0].a)}${kw(short(label))}${group.every((l) => l.fixed) ? LOCK : ''} <span class="more">▸</span></button>`;
       }
     }
   }
+  // What the card, Skill or Unit says it can do besides, and why not now. Where the options come after a card to give up
+  // and each such card is a button that says all it does, they stand beside those buttons.
+  const beside = stepwise || depth === 0 ? undefined : leaves[0].lists?.find((x) => x.after && x.depth > depth);
+  const closed = (listAt(leaves[0], depth) ?? (beside && leaves.every((l) => JSON.stringify(l.lists) === JSON.stringify(leaves[0].lists)) ? beside : undefined))?.closed ?? [];
+  buttons += closed.map((x) => `<button class="closedopt" disabled>${actionIcon(x.text)}<span>${esc(closedWords(x))}<small>${esc(x.why)}</small></span></button>`).join('');
   let crumbs = '';
   if (trail.length) {
     // Going back undoes the last decision the player took themself: the last step at which there was more than

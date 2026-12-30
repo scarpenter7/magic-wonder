@@ -19,6 +19,7 @@ import { applySizes, fitVictory, grips, onResize } from './resize';
 import { actionIcon, buttonIcon, setIconState } from './acticons';
 import { cityGuards, cityTrade } from './cityinfo';
 import { payRank, preferTokens } from './payorder';
+import { optionLists } from './options';
 import { cardHelp, helpsPhase } from './phasehelp';
 import { TITLES, cellHelp, columnHelp, scoreLines, type ScoreKey } from './scorehelp';
 import { noRoom, noRoomHelp, noRoomNote } from './noroom';
@@ -35,7 +36,7 @@ import { drawHexOver, hexOver, restHexOver } from './hexover';
 import { drawHeroLink, restHeroLink } from './herolink';
 import { rectOf, stillMap } from './stills';
 import { reachable, type Reach } from './reach';
-import { FAMILIES, LOCK, decisionPath, distinct, heldDice, setView, treeView, type Family, type HeldDice, type Leaf } from './choices';
+import { FAMILIES, LOCK, decisionPath, distinct, heldDice, openingPath, setView, treeView, type Family, type HeldDice, type Leaf } from './choices';
 import { connect } from '../net/platform';
 import { showCode, type Account } from '../net/account';
 import { Saves, newSaveId, type SaveMeta } from './saves';
@@ -231,6 +232,25 @@ document.addEventListener('click', (e) => {
     return;
   }
   lastClick = { x: e.clientX, y: e.clientY };
+}, true);
+
+/**
+ * A click that opened a list of options was one click (Sam, 2026-12-29): the second of a double click, landing on the
+ * list that has just come up under the pointer, does not choose from it. Nor does it take what cannot be undone after a
+ * step within a list; what can be undone may be clicked as fast as one likes.
+ */
+let listOpened = 0;
+let stepTaken = 0;
+let listClick = { x: 0, y: 0 };
+document.addEventListener('click', (e) => {
+  const option = (e.target as Element | null)?.closest?.('.choices [data-act], .choices [data-pick]');
+  const since = Math.max(listOpened, option?.querySelector('.lock') ? stepTaken : 0);
+  if (option && e.detail > 0 && Date.now() - since < 500 && Math.hypot(e.clientX - listClick.x, e.clientY - listClick.y) < 10) {
+    e.stopPropagation();
+    e.preventDefault();
+    return;
+  }
+  listClick = { x: e.clientX, y: e.clientY };
 }, true);
 
 /** Whether an action on offer can be undone once taken. Set afresh each time the screen is drawn. */
@@ -3453,8 +3473,6 @@ function draw(): void {
   // What there is to say of a half while it is pointed at (Sam, 2026-12-28): why it cannot be played now, or that it
   // cannot be taken back. It stands on the card's picture, never on its words; the lit half needs no name.
   const halfNote = (mode: 'basic' | 'strong', words: string, cls: string): string => (words ? `<span class="zinfo for-${mode} ${cls}">${words}</span>` : '');
-  const paths = new Map<Action, string[]>();
-  const pathOf = (a: Action): string[] => { if (!paths.has(a)) paths.set(a, decisionPath(a, s)); return paths.get(a)!; };
   /** The mana an action is paid with: its leading payments, and the words for them in its path. */
   // Only what the card itself costs (Sam, 2026-12-08): a Spell's mana of its colour, and black for its strong side; an
   // Action's mana for its strong side. Mana an effect asks for besides (the Spell Magic Talent takes, Mana Bolt's
@@ -3584,7 +3602,7 @@ function draw(): void {
   const tabHint = tabKinds.length ? `<small class="tabhint dim" data-tabhint>Use ${tabKinds.join(' and ')} from ${tabKinds.length > 1 ? 'their tabs' : 'the tab'} below.</small>` : '';
   const rests = human ? legal.filter((a) => a.type === 'rest') : [];
   // A long list of choices is offered a decision at a time; a list of combinations as things to tick.
-  const leaf = (a: Action): Leaf => ({ a, index: legal.indexOf(a), text: describeFor(a, s), path: decisionPath(a, s), fixed: fixedOf(a) });
+  const leaf = (a: Action): Leaf => ({ a, index: legal.indexOf(a), text: describeFor(a, s), path: decisionPath(a, s), fixed: fixedOf(a), lists: optionLists(a, s) });
   pickTargets = [];
   held = null;
   const tree = (acts: Action[], scope: string, heading = '', foldable = false): string => {
@@ -3953,17 +3971,14 @@ function draw(): void {
       return render();
     }
     payMenu = null;
-    if (z.acts.length === 1) return act(z.acts[0]);
+    // Played at once only where there is nothing to choose: a card with other options, closed for now, shows them.
+    const path = openingPath(z.acts, s);
+    if (!path) return act(z.acts[0]);
     selectedCard = z.card;
     selectedPart = z.mode;
     sideMenu = null;
-    picks = null;
-    if (z.acts.length) {
-      const all = z.acts.map(pathOf);
-      let shared = 0;
-      while (all.every((path) => path.length > shared + 1 && path[shared] === all[0][shared])) shared++;
-      if (shared) picks = { scope: `card-${z.card}`, path: all[0].slice(0, shared) };
-    }
+    picks = path.length ? { scope: `card-${z.card}`, path } : null;
+    listOpened = Date.now();
     render();
   }));
   // The pay pop-up stands just above its card, centred on it where the tray allows.
@@ -4003,6 +4018,7 @@ function draw(): void {
   app().querySelectorAll<HTMLElement>('[data-pick]').forEach((el) => (el.onclick = () => {
     const to = pickTargets[Number(el.dataset.pick)];
     picks = to && to.path.length ? to : null;
+    stepTaken = Date.now();
     render();
   }));
   app().querySelectorAll<HTMLElement>('[data-tick]').forEach((el) => (el.onclick = () => {
@@ -4068,14 +4084,13 @@ function draw(): void {
     const key = el.dataset.tabuse!;
     tabOpen = tabOpen === key ? null : key;
     picks = null;
-    // A Skill or Unit with a single use is used at once.
+    // A Skill or Unit with a single use is used at once; one whose other uses are closed for now shows them.
     const acts = tabActs(key);
-    if (tabOpen && acts.length === 1) { tabOpen = null; return act(acts[0]); }
     if (tabOpen && acts.length) {
-      const all = acts.map((a) => decisionPath(a, game!.state));
-      let shared = 0;
-      while (all.every((path) => path.length > shared + 1 && path[shared] === all[0][shared])) shared++;
-      if (shared) picks = { scope: key, path: all[0].slice(0, shared) };
+      const path = openingPath(acts, game!.state);
+      if (!path) { tabOpen = null; return act(acts[0]); }
+      if (path.length) picks = { scope: key, path };
+      listOpened = Date.now();
     }
     render();
   }));
@@ -4083,16 +4098,14 @@ function draw(): void {
   app().querySelectorAll<HTMLElement>('[data-readyskill]').forEach((el) => (el.onclick = () => {
     const r = ready.find((x) => x.id === el.dataset.readyskill);
     if (!r) return;
-    if (r.acts.length === 1) return act(r.acts[0]);
+    const path = openingPath(r.acts, game!.state);
+    if (!path) return act(r.acts[0]);
     if (handShut) foldHand(false);
     handTab = 'skills';
     tabHero = null;
     tabOpen = `skill-${r.id}`;
-    picks = null;
-    const all = r.acts.map((a) => decisionPath(a, game!.state));
-    let shared = 0;
-    while (all.every((path) => path.length > shared + 1 && path[shared] === all[0][shared])) shared++;
-    if (shared) picks = { scope: tabOpen, path: all[0].slice(0, shared) };
+    picks = path.length ? { scope: tabOpen, path } : null;
+    listOpened = Date.now();
     render();
   }));
   // G101: the combat screen can be hidden to see the map, and brought back with nothing in the fight changed.

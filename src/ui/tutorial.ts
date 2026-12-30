@@ -319,12 +319,12 @@ export const TUTORIAL: TutorialStep[] = [
     text: 'Two Wounds are now in your hand. A Wound is a dead card: it cannot be played, not even sideways, and it stays in your hand from turn to turn, so you draw fewer new cards. Take as many Wounds in one fight as your hand limit, 5 for now, and you are knocked out: every other card in your hand is discarded. Two are bearable. Next you strike back.',
   },
   {
-    title: 'Strike the last one', card: 'rage', want: (a, s) => plays('rage', 'basic')(a, s),
+    title: 'Strike the last one', card: 'rage', opened: 'Now choose what it does: click Attack 2.', want: (a, s) => plays('rage', 'basic')(a, s),
     todo: 'Click the upper half of Rage.',
-    text: 'The Wolf Riders have Armor 4. You may take one die from the Source each turn, and yours went on the shot. So play the upper half of Rage, which is free: Attack 2.',
+    text: 'The Wolf Riders have Armor 4. You may take one die from the Source each turn, and yours went on the shot. So play the upper half of Rage, which is free: Attack 2. Its other effect, Block 2, is greyed, with the reason: you are past the Block phase.',
   },
   {
-    title: 'Units fight too', tab: 'units', spot: '.tabcards.units .unitslot.usable', want: (a) => a.type === 'useUnit' && a.ops.some((o) => o.op === 'attack'),
+    title: 'Units fight too', tab: 'units', spot: '.tabcards.units .unitslot.usable', opened: 'Now choose what they do: click Attack 2.', want: (a) => a.type === 'useUnit' && a.ops.some((o) => o.op === 'attack'),
     todo: 'Click the Peasants, below.',
     text: 'Two more points are needed, and your Peasants can add Attack 2, since they did not take the blow. Units are used from the Units tab beside your hand, which is open now.',
   },
