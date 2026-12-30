@@ -290,7 +290,8 @@ function subsets<T>(items: T[]): T[][] {
  * Forms a play no longer takes, but that games already played hold in their record. While `past.all` is set the rules
  * list plays as they were until 2026-12-29: Sword of Justice discards its cards, a crystal still to be chosen waits for
  * the end of the fight, a flight can be begun with nowhere to land, and (until 2026-12-30) Move can be played after
- * dealing with the locals. `past.repeats` (the AI plans with it): Maximal Effect names everything it does at once.
+ * dealing with the locals. `past.repeats` (the AI weighs plays with it, see src/ai/repeats.ts): Maximal Effect names
+ * everything it does at once.
  */
 export const past = { all: false, repeats: false };
 export function asPast<T>(which: 'all' | 'repeats', look: () => T): T {

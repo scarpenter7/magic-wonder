@@ -101,7 +101,7 @@ describe('Maximal Effect', () => {
     expect(b.players[0].hand.length).toBe(4);
   });
 
-  it('is planned by computer heroes in one go', () => {
+  it('is weighed whole by computer heroes, which is no longer a way to play it', () => {
     const s = at(null, (p) => { p.hand = ['maximal-effect', 'tranquility', 'wound']; });
     expect(asPast('repeats', () => plays(s, 'maximal-effect', 'basic').some((a) => a.ops.filter((o) => o.op === 'draw').length === 3))).toBe(true);
     expect(plays(s, 'maximal-effect', 'basic').some((a) => a.ops.filter((o) => o.op === 'draw').length === 3)).toBe(false);
