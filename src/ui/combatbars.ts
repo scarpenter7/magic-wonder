@@ -1,8 +1,9 @@
 // The combat screen's bars (Sam, 2026-12-07): on each enemy, how the points gathered stand against what it takes in
 // the phase being played. Ranged & Siege and Attack: Attack against its Armor. Block: Block against its attack. The
 // bar grows with the points, counted as the rules count them (an element the enemy resists, or a Block of the wrong
-// element, counts for half); the threshold moves when the need changes (Armor lowered by a Spell or a Skill, a Swift
-// enemy made slow, a rival's Nature's Vengeance). The sums are the rules' own: defeatMeasure and blockMeasure, the
+// element, counts for half), and is exactly full when they are enough (Sam, 2026-12-30). What is gathered beyond that
+// is a number of its own, the overflow, with a line on what becomes of it. The bar's length is the need, so it is drawn
+// afresh when that changes (Armor lowered by a Spell or a Skill, a Swift enemy made slow, a rival's Nature's Vengeance). The sums are the rules' own: defeatMeasure and blockMeasure, the
 // same that decide whether the Defeat and Block buttons are offered.
 import { ENEMY, attackerDef, baseDef, blockMeasure, defeatMeasure, enemyAttack, enemyResists, type Combat, type Element, type Measure } from '../engine';
 
@@ -24,8 +25,10 @@ export interface EnemyBar {
   need: number;
   /** What it takes with nothing changed: the Armor or attack printed on the token. */
   base: number;
-  /** The length of the bar in points: room for the threshold with some to spare. */
-  scale: number;
+  /** The points beyond the need, counted as the bar counts them. */
+  over: number;
+  /** What becomes of them, or '' when there are none. */
+  overNote: string;
   /** The points behind `have`: those in full first, then those halved. */
   parts: BarPart[];
   /** What the halved points come to together. */
@@ -33,7 +36,7 @@ export interface EnemyBar {
   /** No attack can reach it in this phase. */
   barred: boolean;
   enough: boolean;
-  /** Short lines under the bar: only what changes the count or the threshold. */
+  /** Short lines under the bar: only what changes the count or the need. */
   notes: string[];
   /** The whole sum in words, for whoever points at the bar. */
   title: string;
@@ -52,8 +55,15 @@ function partsOf(m: Measure): BarPart[] {
   return [...of(m.full, false), ...of(m.halved, true)];
 }
 
-/** Room for the threshold with a quarter to spare, and for every point gathered. */
-const scaleFor = (need: number, base: number, have: number): number => Math.max(Math.ceil(Math.max(need, base) * 1.25), have, 1);
+/**
+ * What becomes of the Attack beyond an enemy's Armor. Defeating it uses up everything gathered, in the Ranged & Siege
+ * phase as in the Attack phase, so what is over is lost; only striking several enemies at once puts it to use, which is
+ * said while another enemy can be struck together with this one.
+ */
+function overAttack(c: Combat, i: number, name: string): string {
+  const others = c.enemies.some((x, j) => j !== i && !x.defeated && !defeatMeasure(c, [i, j]).barred);
+  return others ? `Overflow is wasted if you defeat ${name} alone. It can still count toward defeating several together.` : `Overflow is wasted when you defeat ${name}.`;
+}
 
 /** The bar for one enemy in the phase being played, or null when there is nothing to measure. */
 export function enemyBar(c: Combat, i: number): EnemyBar | null {
@@ -70,6 +80,8 @@ export function enemyBar(c: Combat, i: number): EnemyBar | null {
     const halved = parts.filter((p) => p.half);
     const halfWorth = Math.floor(sum(halved) / 2);
     const enough = !m.barred && m.have >= m.need;
+    const over = enough ? m.have - m.need : 0;
+    const overNote = over ? overAttack(c, i, name) : '';
     const notes: string[] = [];
     const help: string[] = [];
     if (m.barred) notes.push('Doubly fortified: no attack reaches it before the Attack phase');
@@ -87,10 +99,10 @@ export function enemyBar(c: Combat, i: number): EnemyBar | null {
       }
       if (c.doublePhysical && c.phase === 'attack') help.push('Physical Attack counts double in this Attack phase.');
       if (c.allColdFire) help.push('Every Attack counts as Cold Fire.');
-      help.push(enough ? 'Enough to defeat it.' : `${m.need - m.have} more to defeat it.`);
+      help.push(enough ? `Enough to defeat it${over ? `, with ${over} over. ${overNote}` : '.'}` : `${m.need - m.have} more to defeat it.`);
       if (c.enemies.filter((x) => !x.defeated).length > 1) help.push('The same Attack counts toward every enemy: to defeat several together it must reach their Armor added up.');
     }
-    return { kind, label, have: m.barred ? 0 : m.have, need: m.need, base, scale: scaleFor(m.need, base, m.barred ? 0 : m.have), parts: m.barred ? [] : parts, halfWorth: m.barred ? 0 : halfWorth, barred: m.barred, enough, notes, title: `${label} against ${name}`, help };
+    return { kind, label, have: m.barred ? 0 : m.have, need: m.need, base, over, overNote, parts: m.barred ? [] : parts, halfWorth: m.barred ? 0 : halfWorth, barred: m.barred, enough, notes, title: `${label} against ${name}`, help };
   }
   if (c.phase === 'block') {
     const m = blockMeasure(c, i);
@@ -102,6 +114,9 @@ export function enemyBar(c: Combat, i: number): EnemyBar | null {
     const halved = parts.filter((p) => p.half);
     const halfWorth = Math.floor(sum(halved) / 2);
     const enough = m.have >= m.need;
+    const over = enough ? m.have - m.need : 0;
+    // (A Block stops one enemy's attack and is used up by it, whatever it comes to.)
+    const overNote = over ? 'Overflow is wasted: a Block stops one enemy only.' : '';
     const element = attack.element === 'physical' ? '' : attack.element === 'fire' ? 'Fire' : attack.element === 'ice' ? 'Ice' : 'Cold Fire';
     const full = attack.element === 'fire' ? 'Ice and Cold Fire Block' : attack.element === 'ice' ? 'Fire and Cold Fire Block' : 'Cold Fire Block';
     const notes: string[] = [];
@@ -113,28 +128,24 @@ export function enemyBar(c: Combat, i: number): EnemyBar | null {
     ];
     if (halved.length) help.push(`Against ${attack.element === 'ice' ? 'an' : 'a'} ${element} attack only ${full} ${attack.element === 'coldFire' ? 'counts' : 'count'} in full: other Block is added up, halved and rounded down.`);
     if (c.featureBlock) help.push('Cold Toughness adds Ice Block for each of this enemy\'s abilities, resistances and attack elements.');
-    help.push(enough ? 'Enough to block it.' : `${m.need - m.have} more to block it.`);
-    return { kind: 'block', label: 'Block', have: m.have, need: m.need, base, scale: scaleFor(m.need, base, m.have), parts, halfWorth, barred: false, enough, notes, title: `Block against ${name}`, help };
+    help.push(enough ? `Enough to block it${over ? `, with ${over} over. ${overNote}` : '.'}` : `${m.need - m.have} more to block it.`);
+    return { kind: 'block', label: 'Block', have: m.have, need: m.need, base, over, overNote, parts, halfWorth, barred: false, enough, notes, title: `Block against ${name}`, help };
   }
   return null;
 }
 
-/** Where the bar's fill ends and where its threshold stands, as shares of its length. */
-export const barShares = (b: EnemyBar): { fill: number; mark: number; ghost: number | null } => ({
-  fill: Math.min(1, b.have / b.scale),
-  mark: Math.min(1, b.need / b.scale),
-  ghost: b.base !== b.need ? Math.min(1, b.base / b.scale) : null,
-});
+/** How much of the bar is filled: all of it exactly when the points are enough. */
+export const barFill = (b: EnemyBar): number => (b.need > 0 ? Math.min(1, b.have / b.need) : 1);
 
 // ---------------------------------------------------------------- movement between redraws
 
 /** Where each bar stood when it was last drawn, by its key, so that the next drawing moves from there. */
-const stood = new Map<string, { fill: string; mark: string }>();
+const stood = new Map<string, { fill: string; need: string }>();
 
 /**
  * After a redraw: each bar starts from where it last stood and moves to where it stands now (the stylesheet's
- * transition carries it; with animations off there is none and it simply stands there). Bars of a fight that is over
- * are forgotten.
+ * transition carries it; with animations off there is none and it simply stands there). One whose need changed flashes
+ * its frame. Bars of a fight that is over are forgotten.
  */
 export function settleBars(root: ParentNode): void {
   const seen = new Set<string>();
@@ -142,23 +153,19 @@ export function settleBars(root: ParentNode): void {
     const key = bar.dataset.bar!;
     seen.add(key);
     const fill = bar.querySelector<HTMLElement>('.cbfill');
-    const mark = bar.querySelector<HTMLElement>('.cbmark');
-    if (!fill || !mark) continue;
-    const now = { fill: fill.style.width, mark: mark.style.left };
+    if (!fill) continue;
+    const now = { fill: fill.style.width, need: bar.dataset.need ?? '' };
     const was = stood.get(key);
     stood.set(key, now);
-    if (!was || (was.fill === now.fill && was.mark === now.mark)) continue;
+    if (!was) continue;
+    if (was.need !== now.need) bar.classList.add('moved');
+    if (was.fill === now.fill) continue;
     fill.style.transition = 'none';
-    mark.style.transition = 'none';
     fill.style.width = was.fill;
-    mark.style.left = was.mark;
     // Read a measure so that the starting place is taken, then let go.
     void fill.offsetWidth;
     fill.style.transition = '';
-    mark.style.transition = '';
     fill.style.width = now.fill;
-    mark.style.left = now.mark;
-    if (was.mark !== now.mark) { mark.classList.remove('moved'); void mark.offsetWidth; mark.classList.add('moved'); }
   }
   for (const key of [...stood.keys()]) if (!seen.has(key)) stood.delete(key);
 }

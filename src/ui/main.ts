@@ -24,7 +24,7 @@ import { cardHelp, helpsPhase } from './phasehelp';
 import { TITLES, cellHelp, columnHelp, scoreLines, type ScoreKey } from './scorehelp';
 import { noRoom, noRoomHelp, noRoomNote } from './noroom';
 import { askSpot, ringOf, tileOffer } from './tileask';
-import { barShares, enemyBar, settleBars, type EnemyBar } from './combatbars';
+import { barFill, enemyBar, settleBars, type EnemyBar } from './combatbars';
 import { fightEnded, fightLines, fightView } from './fightreport';
 import { APP_ICON } from './appicon';
 import { sidewaysCard, sidewaysPlay, sidewaysWords } from './sideways';
@@ -3145,31 +3145,31 @@ const fightId = (s: GameState): string => (s.combat ? `${s.round}.${s.turnIndex}
 
 /**
  * An enemy's bar for the phase being played (Sam, 2026-12-07): the points gathered against it, each element in its
- * own colour and what counts for half hatched, up to a threshold that stands where the need is. It opens no panel
- * when pointed at (the combat screen shows everything; Sam, 2026-12-06): what changes the count or the threshold is
- * written under it, and the whole sum is its description for a screen reader. `go`: the enemy can be defeated or
+ * own colour and what counts for half hatched, in a bar that is full when they are enough; what is over is a number
+ * beside the count, with a line on what becomes of it (Sam, 2026-12-30). It opens no panel when pointed at (the combat
+ * screen shows everything; Sam, 2026-12-06): what changes the count or the need is written under it, and the whole sum
+ * is its description for a screen reader. `go`: the enemy can be defeated or
  * blocked now, and the bar glows (Sam, 2026-12-08).
  */
 function enemyBarHtml(c: Combat, i: number, b: EnemyBar, go: boolean): string {
-  const pct = (share: number): string => `${(share * 100).toFixed(2)}%`;
-  const at = barShares(b);
   const full = b.parts.filter((p) => !p.half);
   const half = b.parts.filter((p) => p.half);
   const seg = (p: { el: string; n: number }): string => `<i class="cbseg" data-element="${p.el}" style="flex-grow:${p.n}"></i>`;
   const fill = `${full.map(seg).join('')}${b.halfWorth ? `<i class="cbhalf" style="flex-grow:${b.halfWorth}">${half.map(seg).join('')}</i>` : ''}`;
   const icon = b.kind === 'attack' ? attackIcon('physical', 18) : iconSvg(b.kind === 'siege' ? 'siege' : b.kind === 'ranged' ? 'ranged' : 'block', 18);
-  return `<div class="cbar ${b.kind}${b.enough ? ' enough' : ''}${b.barred ? ' barred' : ''}${go ? ` go ${b.kind === 'block' ? 'blockit' : 'defeat'}` : ''}" data-bar="${i}-${c.phase}" data-have="${b.have}" data-need="${b.need}" role="meter" aria-valuemin="0" aria-valuenow="${b.have}" aria-valuemax="${b.need}" aria-label="${esc(b.title)}: ${b.have} of ${b.need}" aria-description="${esc(b.help.join(' '))}">
+  const notes = [...(b.over ? [`<span class="cbwaste">${kw(esc(b.overNote))}</span>`] : []), ...b.notes.map((n) => `<span>${kw(esc(n))}</span>`)];
+  return `<div class="cbar ${b.kind}${b.enough ? ' enough' : ''}${b.barred ? ' barred' : ''}${go ? ` go ${b.kind === 'block' ? 'blockit' : 'defeat'}` : ''}" data-bar="${i}-${c.phase}" data-have="${b.have}" data-need="${b.need}" data-over="${b.over}" role="meter" aria-valuemin="0" aria-valuenow="${Math.min(b.have, b.need)}" aria-valuemax="${b.need}" aria-label="${esc(b.title)}: ${b.have} of ${b.need}" aria-description="${esc(b.help.join(' '))}">
     <span class="cblabel">${icon}${esc(b.label)}</span>
-    <b class="cbnum">${b.barred ? '—' : `${b.have}<i>/</i>${b.need}`}${b.enough ? '<span class="cbok" aria-hidden="true">✓</span>' : ''}</b>
-    <span class="cbtrack" style="--n:${b.scale}"><span class="cbfill" style="width:${pct(at.fill)}">${fill}</span>${at.ghost !== null ? `<i class="cbghost" style="left:${pct(at.ghost)}"></i>` : ''}<i class="cbmark" style="left:${pct(at.mark)}"></i></span>
-    ${b.notes.length ? `<small class="cbnote">${b.notes.map((n) => `<span>${kw(esc(n))}</span>`).join('')}</small>` : ''}
+    <span class="cbcount"><b class="cbnum">${b.barred ? '—' : `${b.have}<i>/</i>${b.need}`}${b.enough ? '<span class="cbok" aria-hidden="true">✓</span>' : ''}</b>${b.over ? `<b class="cbover">+${b.over} overflow</b>` : ''}</span>
+    <span class="cbtrack" style="--n:${b.need}"><span class="cbfill" style="width:${(barFill(b) * 100).toFixed(2)}%">${fill}</span></span>
+    ${notes.length ? `<small class="cbnote">${notes.join('')}</small>` : ''}
   </div>`;
 }
 
 const CHECK = '<svg class="bicon check" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2.8 8.6l3.4 3.4L13.4 4.6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 /**
- * The choice under an enemy's bar (Sam, 2026-12-08), one button where there is one thing to do. Its threshold met:
+ * The choice under an enemy's bar (Sam, 2026-12-08), one button where there is one thing to do. Its bar full:
  * "Defeat X", or "Defend ✓" in the block phase, and the bar glows. Not met: in the Ranged & Siege phase "Skip X", or
  * "End ranged phase" for the last enemy left; in the Attack phase "Let X live"; in the block phase the attack is taken,
  * into the hand, or by a Unit (a Unit that resists it and comes out unhurt offered first, others that resist it after

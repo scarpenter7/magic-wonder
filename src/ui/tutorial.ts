@@ -223,7 +223,7 @@ export const TUTORIAL: TutorialStep[] = [
   },
   {
     title: 'Combat', spot: '.combatscreen .phases, .combatscreen .cerow',
-    text: 'A fight opens on the combat screen, over the map. Its four phases are listed across the top, and the one being played is lit: Ranged and Siege, Block, Damage, Attack. The Prowlers have a row: their picture, what they do, and a bar of what you have gathered against them, with a mark where it is enough. This panel takes you through every phase.',
+    text: 'A fight opens on the combat screen, over the map. Its four phases are listed across the top, and the one being played is lit: Ranged and Siege, Block, Damage, Attack. The Prowlers have a row: their picture, what they do, and a bar of what you have gathered against them, which is full when it is enough. This panel takes you through every phase.',
   },
   {
     title: 'Ranged phase', button: 'End ranged phase', want: (a) => a.type === 'endPhase',
@@ -240,7 +240,7 @@ export const TUTORIAL: TutorialStep[] = [
     // As in any game, the phase ends by itself once no attack is left to settle.
     then: (a) => a.type === 'endPhase',
     todo: 'Click Defend, under the bar.',
-    text: 'You have Block 5 against an attack of 4: the bar has passed its mark and glows. The one point left over is lost. An attack that is blocked does nothing to you, so there will be no damage to deal with, and the fight goes straight on to your own Attack.',
+    text: 'You have Block 5 against an attack of 4: the bar is full and glows. The one point of overflow is wasted. An attack that is blocked does nothing to you, so there will be no damage to deal with, and the fight goes straight on to your own Attack.',
   },
   {
     title: 'Strike back', card: 'rage', want: plays('rage', 'strong'),
@@ -250,7 +250,7 @@ export const TUTORIAL: TutorialStep[] = [
   {
     title: 'Beat them', button: 'Defeat Prowlers', want: (a) => a.type === 'attack',
     todo: 'Click Defeat Prowlers, under the bar.',
-    text: 'Attack 4 against Armor 3: the bar has passed its mark, and that is enough.',
+    text: 'Attack 4 against Armor 3: the bar is full, and that is enough.',
   },
   {
     title: 'What the fight brought', spot: '.fightpop [data-fightok]', confirm: true,
@@ -298,7 +298,7 @@ export const TUTORIAL: TutorialStep[] = [
   {
     title: 'Shoot first', button: 'Defeat Prowlers', want: (a, s) => a.type === 'attack' && a.targets.length === 1 && s.combat!.enemies[a.targets[0]].enemyId === 'prowlers',
     todo: 'Click Defeat Prowlers, in their row.',
-    text: 'The Prowlers\' bar has passed its mark; the bar of the Wolf Riders stops one short. Beat the Prowlers now, and their attack of 4 never comes.',
+    text: 'The Prowlers\' bar is full; the bar of the Wolf Riders stops one short. Beat the Prowlers now, and their attack of 4 never comes.',
   },
   {
     title: 'No shot left', button: 'End ranged phase', want: (a) => a.type === 'endPhase',

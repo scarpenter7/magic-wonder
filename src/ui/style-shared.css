@@ -1334,13 +1334,14 @@ body:not(.still) button.defeat { animation: defeatglow 1.5s ease-in-out infinite
 #account details.players { margin: 6px 0; }
 #account details.players > summary { cursor: pointer; }
 #account .made { margin: 6px 0; }
-/* The combat screen's bars (Sam, 2026-12-07): on each enemy, the points gathered against it up to a threshold. The
-   label, the track and the count on one line; under them, only what changes the count or the threshold. */
-.cbar { --el-physical: #d9c9a3; --el-fire: #e2603a; --el-ice: #62b8ea; --el-coldFire: #a987ea; --cbline: #ffffff40; --cbmark: #f1e2b6;
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'label num' 'track track' 'note note'; align-items: end; column-gap: 10px; row-gap: 6px;
+/* The combat screen's bars (Sam, 2026-12-07): on each enemy, the points gathered against it, full when they are
+   enough. The label and the count, with what is over, on one line; the track; under it, what becomes of what is over and
+   what changes the count or the need. */
+.cbar { --el-physical: #d9c9a3; --el-fire: #e2603a; --el-ice: #62b8ea; --el-coldFire: #a987ea; --cbline: #ffffff40; --cbflash: #f1e2b6; --cbover: #ffb454;
+  display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; row-gap: 6px;
   padding: 10px 12px; border: 1px solid transparent; border-radius: 10px; }
-.cbar .cblabel { grid-area: label; display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 700; white-space: nowrap; }
-.cbar .cbtrack { grid-area: track; position: relative; height: 24px; border-radius: 8px; border: 1px solid var(--cbline); background-color: #0000005c;
+.cbar .cblabel { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 700; white-space: nowrap; }
+.cbar .cbtrack { flex: 0 0 100%; box-sizing: border-box; position: relative; height: 24px; border-radius: 8px; border: 1px solid var(--cbline); background-color: #0000005c;
   /* A faint line at every point. */
   background-image: repeating-linear-gradient(to right, transparent 0 calc(100% / var(--n) - 1px), #ffffff1f calc(100% / var(--n) - 1px) calc(100% / var(--n)));
   box-shadow: inset 0 1px 3px #000000a0; }
@@ -1353,24 +1354,23 @@ body:not(.still) button.defeat { animation: defeatglow 1.5s ease-in-out infinite
 /* Points that count for half: their colours, hatched and dimmer. */
 .cbar .cbhalf { flex: 1 1 0; min-width: 0; display: flex; position: relative; filter: saturate(.7) brightness(.82); }
 .cbar .cbhalf::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(135deg, #0000 0 4px, #00000070 4px 7px); }
-/* The threshold: a notch through the track, and a faint one where it stood before something moved it. */
-.cbar .cbmark, .cbar .cbghost { position: absolute; top: -6px; bottom: -6px; width: 4px; margin-left: -2px; border-radius: 2px; }
-.cbar .cbmark { background: var(--cbmark); box-shadow: 0 0 0 1px #000000a8, 0 0 6px #000000; transition: left .55s cubic-bezier(.2, .8, .2, 1); }
-.cbar .cbghost { background: none; border-left: 2px dotted color-mix(in srgb, var(--cbmark) 60%, transparent); margin-left: -1px; }
-body:not(.still) .cbar .cbmark.moved { animation: cbmoved 1.1s ease-out; }
-@keyframes cbmoved { 0%, 55% { box-shadow: 0 0 0 1px #000000a8, 0 0 10px 3px var(--cbmark); } }
-body.still .cbar .cbfill, body.still .cbar .cbmark { transition: none; }
-@media (prefers-reduced-motion: reduce) { .cbar .cbfill, .cbar .cbmark { transition: none; animation: none !important; } }
-.cbar .cbnum { grid-area: num; font-size: 22px; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* What it takes has changed (Armor lowered or raised): the frame flashes. */
+body:not(.still) .cbar.moved .cbtrack { animation: cbmoved 1.1s ease-out; }
+@keyframes cbmoved { 0%, 55% { border-color: var(--cbflash); box-shadow: 0 0 0 1px #000000a8, 0 0 10px 3px var(--cbflash); } }
+body.still .cbar .cbfill { transition: none; }
+@media (prefers-reduced-motion: reduce) { .cbar .cbfill { transition: none; } .cbar .cbtrack { animation: none !important; } }
+.cbar .cbcount { margin-left: auto; display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 9px; }
+/* The points beyond what it takes: a number of its own, so that the bar can be full at exactly enough. */
+.cbar .cbover { padding: 3px 8px; border-radius: 999px; background: var(--cbover); color: #221302; font-size: 14px; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cbar .cbnum { font-size: 22px; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cbar .cbnum i { font-style: normal; opacity: .55; margin: 0 2px; }
 .cbar .cbok { margin-left: 5px; color: #8fdc7c; }
 .cbar.enough .cbtrack { border-color: var(--goglow, #8fdc7c); box-shadow: inset 0 1px 3px #000000a0, 0 0 8px color-mix(in srgb, var(--goglow, #8fdc7c) 50%, transparent); }
-.cbar.enough .cbmark { background: color-mix(in srgb, var(--goglow, #8fdc7c) 55%, #ffffff); }
 .cbar.enough .cbok { color: var(--goglow, #8fdc7c); }
 .cbar.barred .cbtrack { background-image: repeating-linear-gradient(135deg, #ffffff14 0 5px, transparent 5px 10px); opacity: .7; }
-.cbar.barred .cbmark { display: none; }
-.cbar .cbnote { grid-area: note; display: flex; flex-direction: column; gap: 1px; font-size: 12.5px; line-height: 1.3; opacity: .85; }
-/* A bar whose threshold is met glows, breathing (Sam, 2026-12-07/08): ember when the enemy can be defeated, green when
+.cbar .cbnote { flex: 0 0 100%; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 12.5px; line-height: 1.3; opacity: .85; }
+.cbar .cbnote .cbwaste { color: var(--cbover); }
+/* A full bar glows, breathing (Sam, 2026-12-07/08): ember when the enemy can be defeated, green when
    it can be blocked. With animations off it is a still glow. */
 .cbar.go.defeat { --goglow: #ff9a3d; }
 .cbar.go.blockit { --goglow: #8fdc7c; }

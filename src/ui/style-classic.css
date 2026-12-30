@@ -303,7 +303,7 @@ body.still .pileview.opening, body.still .pileview.opening .pilecards .card, bod
 .noroom { fill: transparent; stroke: none; }
 svg text.noroomnote { font: italic 500 13.5px system-ui, sans-serif; fill: #c3cee0; opacity: .85; }
 /* The combat bars in the hand-drawn set: flat, in the panel's own lines. */
-.cbar { --cbline: var(--line); --cbmark: #ece6d8; }
+.cbar { --cbline: var(--line); --cbflash: #ece6d8; }
 .cbar .cbtrack { background-color: #0c0e13; box-shadow: none; }
 .cbar .cbfill { box-shadow: none; }
 .cbar .cbnote { color: var(--muted); }
