@@ -3395,6 +3395,7 @@ function undoWords(g: Game): { what: string | null; why: string | null } {
     const because = plan.blocker === null ? 'has to stay' : plan.blocker === plan.source ? shownBy(m[plan.blocker]) : `has to stay because of "${moveName(m[plan.blocker])}"`;
     return { what: null, why: `Cannot take back "${x}" by itself: it came from ${from}, which ${because}.` };
   }
+  if (plan.why === 'lost') return { what: null, why: `Cannot take back ${x}: the Healing of what was played after it would be lost.` };
   const too = plan.tied ? ` "${moveName(m[plan.tied.index])}" came from ${playedName(m[plan.tied.source])}, which stays, so it stays too.` : '';
   const y = moveName(m[plan.blocker!]);
   // (Sam, 2026-12-30: a den entered stays only for the monster it turned up, so the reason names it.)

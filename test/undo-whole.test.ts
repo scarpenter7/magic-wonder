@@ -198,6 +198,22 @@ describe('what a play gave goes with it or not at all', () => {
     expect(told(g)).toEqual(['tranquility']);
   });
 
+  it('Healing that a later play had put to use is not lost to a fight begun since', () => {
+    // Potion Making heals the Unit and a Wound; with no Unit wounded, Refreshing Walk then heals the other Wound by itself.
+    const g = turn(['march', 'refreshing-walk', 'wound', 'wound'], { skills: [{ id: 'goldyx-potion-making', flipped: false, usedThisTurn: false }] as never }, { '1,0': { site: 'dungeon', terrain: 'hills' } });
+    play(g, 'march', 'basic');
+    make(g, 'useSkill');
+    make(g, 'healUnit');
+    make(g, 'healWound');
+    play(g, 'refreshing-walk', 'basic');
+    expect(me(g).hand).toEqual([]);
+    walk(g, 1, 0);
+    make(g, 'enterSite');
+    // Without Potion Making its Healing would have waited, with the Unit wounded again, and ended as the fight began.
+    expect(g.undoPlan()).toMatchObject({ ok: false, why: 'needs', index: 5, blocker: 6 });
+    expect(told(g)).toEqual(['march', 'goldyx-potion-making', 'healUnit', 'healWound', 'refreshing-walk', 'move', 'enterSite']);
+  });
+
   it('a step still goes back alone while its Move can be walked again', () => {
     const g = turn(['march', 'tranquility']);
     play(g, 'march', 'basic');
@@ -224,7 +240,9 @@ describe('every kind of play', () => {
       if (currentPlayerId(s) !== t[k].actor) return true;
     }
   };
-  const healing = (t: readonly TurnEntry[]): number => t.reduce((n, e) => n + (e.action.type === 'healWound' || e.action.type === 'healUnit' ? 0 : Math.max(0, e.before.players[e.actor!].healPoints - e.after.players[e.actor!].healPoints)), t.length ? t[t.length - 1].after.players[t[0].actor!].healPoints : 0);
+  /** Healing that came to nothing: lost on the way, or left with no way to spend it. */
+  const healing = (t: readonly TurnEntry[], s: GameState): number => t.reduce((n, e) => n + (e.action.type === 'healWound' || e.action.type === 'healUnit' ? 0 : Math.max(0, e.before.players[e.actor!].healPoints - e.after.players[e.actor!].healPoints)), t.length && !legalActions(s).some((a) => a.type === 'healWound' || a.type === 'healUnit') ? s.players[t[0].actor!].healPoints : 0);
+  const gave = (e: TurnEntry, op: string) => 'ops' in e.action && (e.action as Play).ops.some((o) => o.op === op);
 
   it('at random: Undo never leaves a play behind with what it gave taken back (UNDO_SEEDS for more)', () => {
     const cards = ['refreshing-walk', 'regeneration', 'restoration', 'tranquility', 'golden-grail', 'march', 'stamina', 'rage', 'swift-bolt', 'agility', 'ice-shield', 'savage-harvesting', 'concentration', 'improvisation', 'determination', 'in-need'];
@@ -252,10 +270,11 @@ describe('every kind of play', () => {
           left = left.filter((_, i) => !taken.includes(i));
           reached++;
         }
+        expect(healing(h.moves, h.state), `seed ${seed}: ${told(g).join(', ')}`).toBeLessThanOrEqual(healing(t, g.state));
         t.forEach((e, i) => {
           if (left.includes(i) || !PARTS.has(e.action.type)) return;
           const words = `seed ${seed}: ${told(g).join(', ')}, without ${e.action.type}`;
-          if (e.action.type.startsWith('heal')) expect(healing(h.moves), words).toBeLessThanOrEqual(healing(t));
+          if (e.action.type.startsWith('heal')) expect(t.some((m, k) => k < i && !left.includes(k) && gave(m, 'heal')), words).toBe(true);
           else expect(left.filter((k) => k < i && ['playCard', 'useUnit', 'useSkill'].includes(t[k].action.type) && 'ops' in t[k].action && (t[k].action as Play).ops.some((o) => o.op === e.action.type) && needs(t, i, k)), words).toEqual([]);
         });
       }

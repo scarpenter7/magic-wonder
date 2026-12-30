@@ -2633,12 +2633,13 @@ export interface TurnEntry {
  * since the turn began revealed something; `needs`, the move at `blocker` cannot be made without the one at
  * `index`; `reveal`, without it the move at `blocker` would bring something else to light; `tied`, the move at `index`
  * only carries out what the play at `source` gave, and that has to stay, because of the move at `blocker`.
+ * `lost`, without the move at `index` the Healing of a play after it would come to nothing.
  * `taken`: every move that goes, `index` the first of them: a play can go together with what was done with it.
  * `tied`: a move that stays for that reason, whatever `why` says of a later one.
  */
 export type UndoPlan =
   | { ok: true; index: number; taken: number[]; entries: TurnEntry[]; state: GameState }
-  | { ok: false; why: 'empty' | 'fixed' | 'needs' | 'reveal' | 'tied'; index: number | null; blocker: number | null; source?: number; tied?: { index: number; source: number } };
+  | { ok: false; why: 'empty' | 'fixed' | 'needs' | 'reveal' | 'tied' | 'lost'; index: number | null; blocker: number | null; source?: number; tied?: { index: number; source: number } };
 
 /**
  * Taking a move back, as an online game's record says it: which moves Undo may take back that it once could not. Games
@@ -2937,7 +2938,8 @@ export class Game {
       if (t[i].action.type !== 'endTurn' && !t[i].known) tries++;
       // The latest move: simply go back to before it.
       if (i === t.length - 1) return { ok: true, index: i, taken: [i], entries: t.slice(0, i), state: t[i].before };
-      const tried = end === 'whole' ? this.partOf(i, end) : this.without([i], end);
+      let tried = end === 'whole' ? this.partOf(i, end) : this.without([i], end);
+      if (end === 'whole' && tried.ok && this.losesHealing(tried)) tried = { ok: false, why: 'lost', index: i, blocker: null };
       if (tried.ok) return tried;
       if (tried.why === 'tied') tied ??= { index: i, source: tried.source! };
       refused ??= tried;
@@ -3020,6 +3022,14 @@ export class Game {
       why ??= { source, blocker: null };
     }
     return { ok: false, why: 'tied', index: i, source: why?.source ?? givers[0], blocker: why?.blocker ?? null };
+  }
+
+  /**
+   * Healing heals the Wounds in hand at once while no Unit is wounded, and otherwise waits to be spent. So with a Unit
+   * wounded again, a play after the moves taken back can find its Healing waiting, and a fight begun since would end it.
+   */
+  private losesHealing(plan: Extract<UndoPlan, { ok: true }>): boolean {
+    return idle(plan.entries, HEALS) > idle(this.turn, HEALS) && !legalActions(plan.state).some((a) => a.type === 'healWound' || a.type === 'healUnit');
   }
 
   /** The sets of plays that could go for the points of the move at `i` to go with it, in the order to try them. */
