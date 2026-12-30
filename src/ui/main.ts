@@ -3167,10 +3167,10 @@ function render(aiDelay: number | null = 350): void {
   const asked = coachAsked;
   const moved = forgetChoices();
   draw();
-  // (Timed once it is drawn: the second click of a double click waits for that.)
-  if (moved) phaseMoved = Date.now();
   // The lesson moved on: what was pointed at for the step before no longer stands over what the next one is about.
   if (tutorial && coachAsked !== asked) hideTips(); else refreshTip();
+  // (Timed once it is drawn: the second click of a double click waits for that.)
+  if (moved) phaseMoved = Date.now();
   if (aiDelay !== null) scheduleAi(aiDelay);
 }
 
