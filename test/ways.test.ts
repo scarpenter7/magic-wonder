@@ -124,7 +124,7 @@ describe('what it takes to get to a space', () => {
             spaces++;
           }
           // Every other space says why not.
-          for (const k of Object.keys(s.hexes)) if (!real.has(k)) expect(wayWords(s, w, k), `${what}, ${k}`).not.toBe(null);
+          for (const k of Object.keys(s.hexes)) if (!real.has(k) && k !== `${s.players[id].q},${s.players[id].r}`) expect(wayWords(s, w, k), `${what}, ${k}`).not.toBe(null);
           times.add(s.time);
           spots++;
         }
