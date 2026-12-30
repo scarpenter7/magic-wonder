@@ -82,6 +82,10 @@ describe('online play on screen', () => {
         // A fight of this screen's hero ends in its summary, which is confirmed first.
         const over = document.querySelector('[data-fightok]');
         if (over) { click(over); await vi.advanceTimersByTimeAsync(120); continue; }
+        // Points left over as the turn ends are asked about: now one answer, now the other. (Left to chance among all
+        // there is to click, the question would be passed by, and the turns would hardly end.)
+        const asked = document.querySelectorAll('[data-keepplaying], [data-leaveanyway]');
+        if (asked.length) { click(asked[rand(asked.length)]); await vi.advanceTimersByTimeAsync(120); continue; }
         const buttons = [...document.querySelectorAll<HTMLElement>('[data-act], [data-move], [data-explore], [data-explore-go]:not([disabled]), [data-defend], [data-accept]')];
         const cards = [...document.querySelectorAll<HTMLElement>('.hand .zone:not(.none), .hand [data-side], button.branch[data-pick]')];
         const targets = [...buttons, ...(buttons.length < 3 ? cards : [])];

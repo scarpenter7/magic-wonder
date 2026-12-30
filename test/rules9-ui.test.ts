@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyAction, createGame, currentPlayerId, legalActions, neighbors, type Action, type GameState, type Hex, type Player } from '../src/engine';
+import { endAnyway } from './panel';
 
 // Rules 9 on the screen (Sam, 2026-12-28, "Yes, allow passing", told that the game would warn before a turn ends on
 // another hero's space): the map marks the space, pointing at it and its panel say what stopping there costs, and so do
@@ -77,6 +78,9 @@ describe('rules 9 on the screen', () => {
     const end = $('button[data-act] [data-withdraw]')!;
     expect(text(end)).toBe('You cannot stay here: back to safe ground, 1 Wound');
     end.closest<HTMLElement>('button')!.click();
+    // (There is Move left: the question about it says the same.)
+    expect(text($('[data-leftover] [data-withdraw]')!)).toBe('You cannot stay here: back to safe ground, 1 Wound');
+    endAnyway();
     vi.advanceTimersByTime(9000);
     const after = JSON.parse(localStorage.getItem('mw-save')!).state as GameState;
     expect([after.players[id].q, after.players[id].r]).toEqual([0, 0]);

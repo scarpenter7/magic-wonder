@@ -6,7 +6,7 @@ import type { Entry } from '../src/net/protocol';
 import { Session } from '../src/net/session';
 import { decisionPath, heldDice } from '../src/ui/choices';
 import { Hub } from './fakeclaude';
-import { cancel, panel } from './panel';
+import { cancel, endAnyway, panel } from './panel';
 
 // Sam, 2026-12-28: "With mana steal, it should clearly show somewhere, perhaps in the mana section that you have stolen
 // a mana die".
@@ -144,6 +144,7 @@ describe('the die taken with Mana Steal', () => {
     click('.paypop button', 'Stolen die');
     for (let again = 0; again < 2; again++) {
       click('[data-act]', 'Finish actions');
+      endAnyway();
       expect(says(mine())).toBe('blue Used');
       expect(says(beside(0))).toBe('blue Used');
       expect(await told(document.querySelector('.dice [data-key="die-0"]'))).toContain('Sam took it with Mana Steal. It has been used');

@@ -5,6 +5,7 @@ import { connect } from '../src/net/platform';
 import { canon, type Entry, type GameInfo } from '../src/net/protocol';
 import { Session, freshGame, resolve } from '../src/net/session';
 import { Hub } from './fakeclaude';
+import { endAnyway } from './panel';
 
 // "White player is stuck after undoing and cannot do anything!!!" and "it's possible he accidentally clicked end turn
 // when he meant to click undo. Shouldn't you be able to undo out of this though??" (Sam, 2026-12-28, of an online game
@@ -168,6 +169,7 @@ describe('taking back the end of the actions on the screen', () => {
     click(document.querySelector('.hand .card[data-cardid="swiftness"] .zone.basic'));
     expect(button(/Finish actions/)!.querySelector('.lock')).toBeNull();
     click(button(/Finish actions/));
+    endAnyway();
     expect(saved().state.endOfTurn).not.toBeNull();
     expect(button(/End turn/)!.querySelector('.lock')).not.toBeNull();
     document.body.innerHTML = '<div id="app"></div>';
@@ -184,9 +186,11 @@ describe('taking back the end of the actions on the screen', () => {
     // The turn played on from there is one turn for Replay.
     click(document.querySelector('.hand .card[data-cardid="swiftness"] .zone.basic'));
     click(button(/Finish actions/));
+    endAnyway();
     click(undoButton());
     click(document.querySelector('.hand .card[data-cardid="march"] .zone.basic'));
     click(button(/Finish actions/));
+    endAnyway();
     click(button(/End turn/));
     const turn = saved().turns.find((t: { pid: number }) => t.pid === 0);
     expect(turn.steps.map((x: { action: Action }) => x.action.type)).toEqual(['playCard', 'playCard', 'endTurn', 'finishTurn']);
@@ -203,12 +207,14 @@ describe('taking back the end of the actions on the screen', () => {
     expect(shown()[used]).toBe('green-true');
     expect(button(/Finish actions/)!.querySelector('.lock')).toBeNull();
     click(button(/Finish actions/));
+    endAnyway();
     expect(saved().state.source[used].takenBy).toBeNull();
     expect(shown()[used]).toBe('green-true');
     click(undoButton());
     expect(shown()[used]).toBe('green-true');
     expect(saved().state.endOfTurn).toBeNull();
     click(button(/Finish actions/));
+    endAnyway();
     click(button(/End turn/));
     click(document.getElementById('ready'));
     expect(shown()[used]).toBe(`${saved().state.source[used].color}-false`);
@@ -277,6 +283,7 @@ describe('taking back the end of the actions in an online game', () => {
     const two = canon(host.game!.state);
     expect(hand()).toBe(had - 2);
     click(button(/Finish actions/));
+    endAnyway();
     await vi.advanceTimersByTimeAsync(300);
     expect(host.game!.state.endOfTurn).not.toBeNull();
     expect(undoButton().disabled).toBe(false);
@@ -291,6 +298,7 @@ describe('taking back the end of the actions in an online game', () => {
     sideways();
     await vi.advanceTimersByTimeAsync(300);
     click(button(/Finish actions/));
+    endAnyway();
     await vi.advanceTimersByTimeAsync(300);
     click(button(/End turn/));
     await vi.advanceTimersByTimeAsync(300);

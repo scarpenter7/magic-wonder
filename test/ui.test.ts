@@ -174,7 +174,8 @@ describe('UI', () => {
     for (let i = 0; i < 400 && (!replayOf(0) || replayOf(0).disabled || replayOf(1).disabled); i++) {
       const mine = buttons();
       const card = document.querySelector<HTMLElement>('.hand .card:not(.dead)');
-      const end = mine.find((b) => b.textContent!.startsWith('End turn')) ?? mine.find((b) => !b.closest('.choices'));
+      // (Move or Influence left over is asked about first: it is let go here.)
+      const end = document.querySelector<HTMLElement>('[data-leaveanyway]') ?? mine.find((b) => b.textContent!.startsWith('End turn')) ?? mine.find((b) => !b.closest('.choices'));
       // A turn can only end once a card has been played, so play one if there is no other way on.
       if (end) end.click();
       else if (mine.length) mine[0].click();

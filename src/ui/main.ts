@@ -11,7 +11,7 @@ import { bandSvg, bookMark, coverSvg, wholeOf, wholeSvg, extraOf, fitted, fogPat
 import { DEFAULT_THEME, THEMES, applyTheme, artSet, heroColor, heroColors, setTheme, theme } from './theme';
 import { TUTORIAL, tutorialGame, type TutorialStep } from './tutorial';
 import { SCORE_PARTS, guideSource } from './guide';
-import { ELEMENT, REWARD_NAME, actionText, cap, effectText, esc, logParts, logText, logWords, opText, payText } from './text';
+import { ELEMENT, REWARD_NAME, actionText, cap, effectText, endTurnWords, esc, logParts, logText, logWords, opText, payText } from './text';
 import { hideTips, installTips, refreshTip, reputationTrack, resetTips, setHeroHelp, tip } from './tooltip';
 import './encyclopedia';
 import { openHero } from './heroview';
@@ -39,6 +39,7 @@ import { reachable, type Reach } from './reach';
 import { FAMILIES, LOCK, decisionPath, distinct, heldDice, openingPath, setView, treeView, type Family, type HeldDice, type Leaf } from './choices';
 import { panelHtml, panelView, type PanelView } from './panel';
 import { pastTurns, rewindHtml, rewound, turnPlace, type PastTurn } from './rewind';
+import { influenceUses, leftover, leftoverHtml, moveUses } from './leftover';
 import { flightWhy, flightWords, isFlight, isFreeRecruit } from './flight';
 import { connect } from '../net/platform';
 import { showCode, type Account } from '../net/account';
@@ -177,8 +178,11 @@ let glory: { acts: Action[]; index: number | null } | null = null;
 let rewinding: { to: number | null } | null = null;
 /** The rewind whose banner this player has put away. */
 let rewindRead = '';
+/** The end of the turn that would lose Move or Influence, while the player is asked about it (leftover.ts), and the state it was asked in. */
+let leaving: { a: Action; at: GameState } | null = null;
 /** Put away whatever a card, Skill or Unit was asking: nothing has been played. */
 function dropChoice(): void {
+  leaving = null;
   selectedCard = null;
   tabOpen = null;
   picks = null;
@@ -270,7 +274,7 @@ let listOpened = 0;
 let stepTaken = 0;
 let listClick = { x: 0, y: 0 };
 document.addEventListener('click', (e) => {
-  const option = (e.target as Element | null)?.closest?.('.choices [data-act], .choices [data-pick], .choices [data-rewindgo], .choices [data-rewindlist]');
+  const option = (e.target as Element | null)?.closest?.('.choices [data-act], .choices [data-pick], .choices [data-keepplaying], .choices [data-rewindgo], .choices [data-rewindlist]');
   const since = Math.max(listOpened, option?.querySelector('.lock') ? stepTaken : 0);
   if (option && e.detail > 0 && Date.now() - since < 500 && Math.hypot(e.clientX - listClick.x, e.clientY - listClick.y) < 10) {
     e.stopPropagation();
@@ -2895,6 +2899,9 @@ function influenceAt(p: Player, h: Hex): number | null {
   return p.influencePoints + m + (h.site === 'city' ? h.shields?.[p.id] ?? 0 : 0);
 }
 
+/** The Influence the counter shows (influenceChip): what there is to spend here, or what was gathered where nobody deals. */
+const influenceShown = (s: GameState, p: Player): number => (dealsHere(s, p) ? influenceAt(p, s.hexes[`${p.q},${p.r}`]) ?? p.influencePoints : p.influencePoints);
+
 interface SiteOption { key: string; label: string; cost: string; acts: Action[]; why: string; term?: string; about: string }
 
 /** Everything a hero may do with the locals where they stand, each with its cost, and why it cannot be done when it cannot. */
@@ -3843,6 +3850,14 @@ function draw(): void {
     if (dice.dice.length || dice.extra || dice.stolen) held = { ...dice, name: panel.title };
   }
   panelKey = panel?.key ?? '';
+  // Points left over as the turn ends are asked about, until something else is taken up or the game has moved on.
+  if (leaving && (leaving.at !== s || !human || replay || panel || aiming || glory)) leaving = null;
+  const leave = leaving && legal.find((a) => a.type === leaving!.a.type);
+  const left = leave && leftover(leave, s, legal, influenceShown(s, p));
+  const leaveHtml = left ? leftoverHtml(left, {
+    act: legal.indexOf(leave), words: leave.type === 'endTurn' ? endTurnWords(s) : 'Announce', ends: leave.type === 'endTurn', fixed: fixedOf(leave),
+    move: left.move ? moveUses(s, legal) : [], influence: left.influence ? influenceUses(s, legal, siteOptions(s, p, legal)) : [], icon: (what) => iconSvg(what, 22),
+  }) : '';
   // A flight about to begin: the map is shown as it will be with the card played, where it can land.
   aiming = aiming && legal.find((a) => JSON.stringify(a) === JSON.stringify(aiming)) || null;
   const aimed = aiming ? applyAction(s, aiming, true).state : null;
@@ -4021,7 +4036,7 @@ function draw(): void {
     <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${extraOf(`time-${s.time}`) ? `<span class="chip ${s.time} painted" data-kw="${s.time}">${pictureSvg(extraOf(`time-${s.time}`)!, 20)}${s.time === 'day' ? 'Day' : 'Night'}</span>` : chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}${chip('map', `${s.tileStack.length} tiles left`, 'explore', '', watch('tiles', s.tileStack.length))}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn"><span class="turnpic" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, heroColor(p.hero, p.id), 26)}</span> ${prompt}</span><button class="scorebtn" data-guide-open title="How to win: the score so far, what every point comes from, and what wins games">${scoreMark()}Score</button><button class="encbtn" data-enc-open="" title="Encyclopedia: every monster, site, Unit, card and Skill, to search and read (E)">${bookMark()} Encyclopedia</button>${visualsMenu()}${textMenu()}${animButton()}${rewindButton()}<button id="reload" title="Reload the page, for instance to get a newer version. The game carries on from where it is.">⟳ Reload</button>${online ? '' : `<button id="menu" title="${tutorial ? 'Leave the tutorial for the first screen.' : 'Back to the first screen. This game is kept, and can be continued from there.'}">Menu</button>`}</div>
     <div class="mapwrap${s.time === 'night' ? ' night' : ''}${aimed ? ' aiming' : ''}">${aimed ? mapSvg(aimed, landings, human, null) : mapSvg(s, legal, human, replay ? pid : null)}${human && !replay ? mapBanner(s, p) : ''}${roundBand(s)}${rewindBand()}${dareAsk(s, legal)}${askHtml}${s.combat ? combatScreen(s, human && !replay ? legal : [], fightTop, step && coachAt === 'fight' ? coach('fight') : '') : ''}${replay || s.phase !== 'turns' ? '' : inPlay(p)}<div class="mapctl"><button data-turn="-1" title="Turn the map left by one side (double-click: back to the usual view)" aria-label="Turn the map left">⟲</button><button data-turn="1" title="Turn the map right by one side (double-click: back to the usual view)" aria-label="Turn the map right">⟳</button>${mapTurn ? `<button data-turn="0" class="turnback" title="Turn the map back to the usual view">${mapTurn <= 3 ? mapTurn * 60 : (mapTurn - 6) * 60}° ✕</button>` : ''}<button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, aimed ? legal.filter((a) => a.type !== 'move') : legal)}${step && coachAt === 'map' ? coach('map') : ''}${atSite && recruiting ? recruitView(s, p, legal) : ''}${glory ? gloryView(s, p, legal) : ''}${panel && (panel.at === 'map' || panel.hidden) ? panel.html : ''}${atSite && buying ? buyView(s, p, legal) : ''}${learnHere && learningOpen ? learningView(s, p, legal) : ''}${!replay && pileHero !== null && s.players[pileHero] && pileHero !== shown?.id ? pileView(s.players[pileHero], false) : shown && !replay ? pileView(shown) : (pileOpen = null, '')}${preparing && prepActs.length ? prepView(p, prepActs, legal) : ''}</div>
     <div class="tray${s.time === 'night' ? ' night' : ''}${handShut ? ' shut' : ''}">${tray}</div>${grips()}
-    <div class="side">${panel && panel.at === 'side' && !panel.hidden ? panel.html : ''}
+    <div class="side">${panel && panel.at === 'side' && !panel.hidden ? panel.html : leaveHtml}
       <div class="sidescroll">
       ${fold('log', replay ? 'This turn so far' : 'Log', `<div class="log">${logLines(s, steps)}</div>`, { box: true, sum: steps.length ? esc(logWords(steps[0], s)) : '' })}
       ${online && !replay ? onlineBox() : ''}
@@ -4041,7 +4056,17 @@ function draw(): void {
 
   // The sizes the borders were dragged to (resize.ts), kept within their limits for this window.
   applySizes();
-  const act = (a: Action) => { perform(a); };
+  const act = (a: Action) => {
+    // (What the lesson does not ask for is not played there anyway.)
+    if (leftover(a, s, legal, influenceShown(s, p)) && !(tutorial && !lessonWants(a)) && !fightDue()) {
+      dropChoice();
+      leaving = { a, at: s };
+      listOpened = Date.now();
+      hideTips();
+      return render(null);
+    }
+    perform(a);
+  };
   app().querySelectorAll<HTMLElement>('[data-act]').forEach((el) => (el.onclick = () => act(legal[Number(el.dataset.act)])));
   // Every button of the Turn box and the choice menus says on pointing what it does, costs and ends (G73).
   const helpOn = (el: HTMLElement, h: Help | null) => {
@@ -4150,6 +4175,8 @@ function draw(): void {
   document.body.classList.toggle('still', !animationsOn());
   app().querySelectorAll<HTMLElement>('[data-prepview]').forEach((el) => (el.onclick = () => { preparing = true; render(null); }));
   app().querySelectorAll<HTMLElement>('[data-prep-close]').forEach((el) => (el.onclick = () => { preparing = false; render(null); }));
+  app().querySelectorAll<HTMLElement>('[data-leaveanyway]').forEach((el) => (el.onclick = () => { if (leaving) perform(leaving.a); }));
+  app().querySelectorAll<HTMLElement>('[data-keepplaying]').forEach((el) => (el.onclick = () => { leaving = null; hideTips(); render(null); }));
   app().querySelectorAll<HTMLElement>('[data-closechoices]').forEach((el) => (el.onclick = () => { dropChoice(); render(null); }));
   wireRewind();
   wirePanel(panel?.view ?? null);
@@ -5843,7 +5870,7 @@ if (typeof document !== 'undefined') {
     if (!game || replay || e.altKey || e.ctrlKey || e.metaKey) return;
     if (e.key === 'Escape') {
       if (glory && glory.index !== null) { glory.index = null; render(null); return; }
-      const close = document.querySelector<HTMLElement>('.cardpanel [data-closechoices], .panelbar [data-closechoices], .mapbanner [data-closechoices], [data-gloryclose]');
+      const close = document.querySelector<HTMLElement>('.cardpanel [data-closechoices], .panelbar [data-closechoices], .mapbanner [data-closechoices], [data-gloryclose], [data-keepplaying]');
       if (close) { e.stopImmediatePropagation(); hideTips(); close.click(); }
     } else if (e.key === 'Enter' && (e.target === document.body || (e.target as Element | null)?.closest?.('.cardpanel .opt'))) {
       const go = document.querySelector<HTMLElement>('.cardpanel [data-panelgo]');
