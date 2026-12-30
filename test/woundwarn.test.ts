@@ -293,8 +293,8 @@ describe('on screen', () => {
     click(half('crystallize', 'basic'));
     const opt = (re: RegExp) => [...document.querySelectorAll('.cardpanel .opt')].find((x) => re.test(x.textContent!));
     expect(opt(/^Red/)!.querySelector('.costswound')).toBeNull();
-    expect(opt(/^Blue/)!.querySelector('.costswound')!.textContent).toBe('Gives you a Wound (Mana Exploit)');
-    expect(text('[data-tolls]')).toContain("Bo's Mana Exploit: until Bo's next turn");
+    expect(opt(/^Blue/)!.querySelector('.costswound')!.textContent).toBe('Gives you a Wound');
+    expect(text('[data-tolls]')).toContain("Bo's Mana Exploit: any mana but red gives you a Wound");
     click(opt(/^Blue/));
     expect(text('[data-pwound]')).toContain("Bo's Mana Exploit gives you a Wound for using blue mana");
     click(document.querySelector('[data-panelgo]'));

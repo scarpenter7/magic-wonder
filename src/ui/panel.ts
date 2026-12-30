@@ -53,7 +53,7 @@ export interface PanelView {
   sure: string[];
   /** The Wounds that the action all the answers add up to costs, or may. */
   wounds: WoundWarning | null;
-  /** Rivals' Skills and Spells that make some of the mana on offer cost a Wound. */
+  /** Rivals' Skills and Spells that make some of the mana on offer cost a Wound, until `wounds` says so. */
   rules: string[];
   /** Whatever is chosen, it cannot be taken back. */
   locked: boolean;
@@ -162,7 +162,8 @@ export function panelView(given: Leaf[], picks: string[], s: GameState): PanelVi
   const toll = (group: Leaf[]): string => {
     if (!rules.length) return '';
     const each = group.map((l) => tollsOf(s, p, paymentsOf(l.a)));
-    return tollNote(each.reduce((x, y) => (y.length < x.length ? y : x)));
+    // (Whose Skill or Spell it is stands above the question.)
+    return tollNote(each.reduce((x, y) => (y.length < x.length ? y : x))).replace(/ \(.*/, '');
   };
   const costs = (k: string, a: Action, then: string): string => {
     const had = /^pay (\w+) (crystal|token)$/.exec(k);
@@ -272,7 +273,7 @@ export function panelView(given: Leaf[], picks: string[], s: GameState): PanelVi
   const [any] = all;
   sure.unshift(...any.path.slice(1).filter((x) => isPay(x) && x !== PAY_NOTHING && !asked1.has(x) && all.every((l) => l.path.includes(x))));
   const done = asks ? leaves[0] : null;
-  return { steps, done, wounds: done && woundWarning(s, [done.a], NAME(done.a, s)), rules: rules.map((r) => `${r.name}: ${r.about.charAt(0).toLowerCase()}${r.about.slice(1)}`), trail, on: leaves[0].a, tips: hints(given.map((l) => l.a), s), sure, locked: given.every((l) => l.fixed) };
+  return { steps, done, wounds: done && woundWarning(s, [done.a], NAME(done.a, s)), rules: done && toll([done]) ? [] : rules.map((r) => `${r.name}: ${r.short.charAt(0).toLowerCase()}${r.short.slice(1)}`), trail, on: leaves[0].a, tips: hints(given.map((l) => l.a), s), sure, locked: given.every((l) => l.fixed) };
 }
 
 /** What main.ts draws with: the pictures it knows how to make, and how a path becomes a button's number. */
