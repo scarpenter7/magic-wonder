@@ -33,10 +33,11 @@ import { readyKey, readySkills, type ReadySkill } from './readyskills';
 import { applyTextScale, setTextScale, textMenu, textScale } from './textsize';
 import { HERO_TINT } from './entries';
 import { landHolds, layLand, pictureLand, readyLand, setLand, slideLand } from './landpic';
-import { drawHexOver, hexOver, restHexOver } from './hexover';
+import { drawHexOver, hexCost, hexOver, restHexOver, setHexCost } from './hexover';
 import { drawHeroLink, restHeroLink } from './herolink';
 import { rectOf, stillMap } from './stills';
 import { reachable, type Reach } from './reach';
+import { tileWords, wayMark, wayWords, waysFor, type WayWords, type Ways } from './ways';
 import { FAMILIES, LOCK, decisionPath, distinct, heldDice, openingPath, setView, treeView, type Family, type HeldDice, type Leaf } from './choices';
 import { panelHtml, panelView, type PanelView } from './panel';
 import { healUses, influenceUses, leftover, leftoverHtml, manaUses, moveUses } from './leftover';
@@ -1073,9 +1074,20 @@ const cardBack = (deck: string, says: string): string => {
 };
 const deckMark = (...names: string[]): string => names.map((n) => extraOf(`back-${n}`)).filter(Boolean).map((k) => pictureSvg(k!, 15, 21, 'deckmark')).join('');
 
-function hexTip(s: GameState, h: Hex): string {
+/**
+ * The hero whose walks the map tells of (Sam, 2026-12-30; ways.ts): the one whose hand is on screen, on another's turn
+ * as well. Nobody's in a replay, to someone who only watches, or while a flight looks for its landing.
+ */
+let walker: number | null = null;
+const walksOf = (s: GameState): Ways | null => (walker === null || s.phase === 'gameOver' ? null : waysFor(s, walker));
+/** What it takes to get to a space or a tile place, as the first thing its tip and its panel say. */
+const wayBox = (w: WayWords | null): string => (w ? `<div class="tway ${w.tone}" data-way="${w.tone}"><b>${iconSvg('move', 15)} ${esc(w.head)}</b>${w.lines.map((l) => `<span>${kw(l)}</span>`).join('')}</div>` : '');
+/** `told`: a warning over the tip says already what arriving there starts. */
+const wayOf = (s: GameState, k: string, told = false): string => { const w = walksOf(s); return w ? wayBox(wayWords(s, w, k, told)) : ''; };
+
+function hexTip(s: GameState, h: Hex, told = false): string {
   const land = TERRAIN_INFO[h.terrain];
-  const pid = currentPlayerId(s);
+  const pid = walker ?? currentPlayerId(s);
   const cost = pid === null ? null : enterCost(s, s.players[pid], h);
   let title = land.name;
   let out = '';
@@ -1097,7 +1109,7 @@ function hexTip(s: GameState, h: Hex): string {
   const closed = closedBy(s, h);
   if (closed) out += line(kw(closed), 'bad');
   out += line(cost === null ? 'Cannot be entered.' : kw(`Entering costs ${cost} Move right now.`), 'dim');
-  return `${sceneOf(h)}<b class="ttitle">${esc(title)}</b>${out}`;
+  return `${sceneOf(h)}<b class="ttitle">${esc(title)}</b>${wayOf(s, `${h.q},${h.r}`, told)}${out}`;
 }
 
 /**
@@ -1110,7 +1122,7 @@ function hexPanel(s: GameState, legal: Action[]): string {
   const k = `${h.q},${h.r}`;
   const land = TERRAIN_INFO[h.terrain];
   const pid = currentPlayerId(s);
-  const cost = pid === null ? null : enterCost(s, s.players[pid], h);
+  const cost = pid === null ? null : enterCost(s, s.players[walker ?? pid], h);
   const pic = (inner: string): string => `<svg class="art" width="40" height="40" viewBox="-38 -38 76 76">${inner}</svg>`;
   // Under a row, its rules in full. Each highlighted word there can be pointed at for its own meaning.
   const row = (picture: string, name: string, detail: string, about: string, text = '', look = '', under = ''): string =>
@@ -1152,7 +1164,7 @@ function hexPanel(s: GameState, legal: Action[]): string {
   const opening = k !== inspectOpen && canAnimate();
   inspectOpen = k;
   return `<div class="inspect${tutorial ? ' low' : ''}${opening ? ' opening' : ''}" data-inspect="${k}"><div class="ihead"><b>${esc(title)}</b><button data-inspect-close title="Close (Esc)">✕</button></div>
-    ${sceneOf(h)}<div class="irows">${rows.join('')}</div>${rows.length === 1 ? '<small class="dim">Nothing else is here.</small>' : ''}
+    ${wayOf(s, k, !!fight || !!pass)}${sceneOf(h)}<div class="irows">${rows.join('')}</div>${rows.length === 1 ? '<small class="dim">Nothing else is here.</small>' : ''}
     ${fight ? `<div class="twarn"><b>${swords(13)} ${esc(fight.head)}</b>${kw(fight.text)}</div>` : ''}
     ${pass ? `<div class="twarn pass"><b>${esc(pass.head)}</b>${kw(pass.text)}</div>` : closed ? `<div class="twarn pass">${kw(closed)}</div>` : ''}
     ${move ? `<button class="primary${fight ? ' danger' : ''}" data-movehere>${fight ? `${swords(12)} Move here and fight` : 'Move here'}${cost !== null ? ` · ${cost} Move` : ''}</button>` : walkTo ? `<button class="primary${fight ? ' danger' : ''}" data-movehere>${fight ? `${swords(12)} Walk here and fight` : 'Walk here'} · ${walkTo.cost} Move in ${walkTo.path.length} steps</button>` : ''}
@@ -2101,12 +2113,13 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
   focus = px(centre.q, centre.r);
   let out = `<svg id="map" viewBox="${box.map((n) => n.toFixed(0)).join(' ')}" preserveAspectRatio="xMidYMid meet">`;
   // Where the land may still grow, drawn under everything else: each place a tile can yet be laid, in outline.
+  const roads = walksOf(s);
   const canExplore = new Set(interactive ? explores.map((e) => `${e.i},${e.j}`) : []);
   const next = nextTileKind(s);
   const nextName = TILE_NAMES[next ?? 'countryside'];
   // Where a Core tile comes next, every place for it gives the stricter rules it is laid by.
   const core = next === 'core' ? rulesList(coreRules(s)) : '';
-  const maybe = tip(`<b class="ttitle">Room for a map tile</b>${line(kw(`The next ${nextName} tile can be laid here. To explore, stand on a space next to this outline and pay 2 Move.${s.tileStack.length ? '' : ' The tile deck is empty: a tile left out at the start fills this hole.'}`))}${core}`);
+  const maybe = (at: string): string => tip(`<b class="ttitle">Room for a map tile</b>${roads ? wayBox(tileWords(s, roads, at)) : ''}${line(kw(`The next ${nextName} tile can be laid here. To explore, stand on a space next to this outline and pay 2 Move.${s.tileStack.length ? '' : ' The tile deck is empty: a tile left out at the start fills this hole.'}`))}${core}`);
   // Where the set paints it, sea lies beyond the coast and fog over the land still to come: the fog of the kind of tile that is next.
   const dusk = night ? 'fill="#0a1440" opacity=".34"' : '';
   const fog = `tile-${next ?? 'countryside'}`;
@@ -2139,7 +2152,7 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
   for (const [i, j] of edge.open) {
     const at = `${i},${j}`;
     const now = canExplore.has(at);
-    over += `<polygon class="${now ? 'ghost' : 'maybe'}${foggy}${interactive && asking === at ? ' asked' : ''}" data-tile="${at}"${now ? ` data-explore="${explores.findIndex((e) => `${e.i},${e.j}` === at)}"` : ''}${near.has(at) ? ' data-beside' : ''} ${now ? unknown() : maybe} points="${tileRing(i, j)}"/>`;
+    over += `<polygon class="${now ? 'ghost' : 'maybe'}${foggy}${interactive && asking === at ? ' asked' : ''}" data-tile="${at}"${now ? ` data-explore="${explores.findIndex((e) => `${e.i},${e.j}` === at)}"` : ''}${near.has(at) ? ' data-beside' : ''} ${now ? unknown() : maybe(at)} points="${tileRing(i, j)}"/>`;
   }
   // The painted ground reaches softly past its spaces, onto the fog; the drawn ground keeps to them, over the outlines.
   const painted = !!theme().set;
@@ -2171,7 +2184,7 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
     const k = `${h.q},${h.r}`;
     const go = interactive && moves.has(k);
     const dare = dares.has(k);
-    about.set(k, `${tip(alarm(k) + dareTip(k) + hexTip(s, h))} data-hex="${k}"${go ? ` data-move="${k}"` : walk(k) ? ` data-walk="${k}"` : ''}${dare ? ` data-challenge="${k}"` : ''}${fight(k) ? ` data-fight="${fight(k)!.provokes.join(' ')}"` : ''}${passes(k) ? ` data-pass="${passes(k)!.back}"` : ''}`);
+    about.set(k, `${tip(alarm(k) + dareTip(k) + hexTip(s, h, !!fight(k) || !!passes(k)))} data-hex="${k}"${go ? ` data-move="${k}"` : walk(k) ? ` data-walk="${k}"` : ''}${dare ? ` data-challenge="${k}"` : ''}${fight(k) ? ` data-fight="${fight(k)!.provokes.join(' ')}"` : ''}${passes(k) ? ` data-pass="${passes(k)!.back}"` : ''}`);
     const poly = `<polygon data-ground="${h.terrain}" class="hex${lakeCoast.has(k) ? ' coastlake' : ''}${go ? ' go' : walk(k) ? ' go far' : ''}${fight(k) ? ' fight' : ''}${passes(k) ? ' pass' : ''}${dare ? ' dare' : ''}${inspect === k ? ' sel' : ''}" ${about.get(k)} points="${corners(x, y)}"/>`;
     const rank = inspect === k ? 3 : fight(k) || dare ? 2 : go || walk(k) ? 1 : 0;
     if (rank) lit.push([rank, poly]);
@@ -2286,8 +2299,22 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
     const move = ` data-hex="${k}"${interactive && moves.has(k) ? ` data-move="${k}"` : walk(k) ? ` data-walk="${k}"` : ''}`;
     out += `<g transform="translate(${(x + dx).toFixed(1)} ${(y + g.heroY).toFixed(1)})" data-key="hero-${p.id}" data-state="${(x + dx).toFixed(1)},${(y + g.heroY).toFixed(1)}" ${tip(heroTip(s, p, passes(k) ? alarm(k) : ''))}${move}><g class="in${piece.includes('class="heroline"') ? '' : ' outlined'}">${p.id === (lead ?? pid) ? `<ellipse class="turnring" cy="${g.ring[0]}" rx="${g.ring[1]}" ry="${g.ring[2]}"/>` : ''}${piece}</g></g>`;
   });
-  return out + onHeroes + '</svg>';
+  // The space being looked at keeps its mark; the one under the mouse gets its own (hexover.ts).
+  wayMarkOf = (over: string): string => {
+    const mark = roads && wayMark(s, roads, over);
+    if (!mark || (!over.startsWith('tile ') && (moves.has(over) || walk(over)))) return '';
+    const cell = over.startsWith('tile ') ? slotHexes(...(over.slice(5).split(',').map(Number) as [number, number]))[0] : over.split(',').map(Number);
+    const [x, y] = px(cell[0], cell[1]);
+    // Where a hero stands in the middle of the space it goes to their side, as the costs in reach do.
+    const [dx, dy] = over.startsWith('tile ') ? [0, 0] : s.players.some((p) => `${p.q},${p.r}` === over) ? [20 * Math.min(1.15, textScale()), g.costY + 18] : [0, g.costY];
+    const wide = 5 + mark.note.length * 4.6;
+    return `<g class="mcost way${mark.fight ? ' fight' : ''}${mark.text === '✕' ? ' none' : ''}" transform="translate(${(x + dx).toFixed(1)} ${(y + dy).toFixed(1)}) scale(${textScale()})"><circle r="6.6"/><text y="2.9">${mark.text}</text>${mark.note ? `<g transform="translate(0 13)"><rect x="${(-wide / 2).toFixed(1)}" y="-5.4" width="${wide.toFixed(1)}" height="10.8" rx="5.4"/><text class="note" y="2.3">${mark.note}</text></g>` : ''}</g>`;
+  };
+  return `${out}${onHeroes}<g class="lookcost" pointer-events="none">${inspect !== null ? wayMarkOf(inspect) : ''}</g>${hexCost()}</svg>`;
 }
+/** The mark that says what Move a space or tile place takes, drawn on the map; empty where the map marks it already. */
+let wayMarkOf: (over: string) => string = () => '';
+setHexCost((over) => wayMarkOf(over));
 
 // ---------------------------------------------------------------- panels
 
@@ -4115,6 +4142,7 @@ function draw(): void {
   const scrolledTo = keptScroll();
   // (Before the map is drawn, which marks the tile asked about.)
   const askHtml = tileAsk(s, legal, human);
+  walker = aimed ? null : shown?.id ?? null;
   app().innerHTML = `<div class="layout${replay ? ' replaying' : ''}">
     <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${extraOf(`time-${s.time}`) ? `<span class="chip ${s.time} painted" data-kw="${s.time}">${pictureSvg(extraOf(`time-${s.time}`)!, 20)}${s.time === 'day' ? 'Day' : 'Night'}</span>` : chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn"><span class="turnpic" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, heroColor(p.hero, p.id), 26)}</span> ${prompt}</span><button class="scorebtn" data-guide-open title="How to win: the score so far, what every point comes from, and what wins games">${scoreMark()}Score</button><button class="encbtn" data-enc-open="" title="Encyclopedia: every monster, site, Unit, card and Skill, to search and read (E)">${bookMark()} Encyclopedia</button>${visualsMenu()}${textMenu()}${animButton()}${lockButton()}${rewindButton()}<button id="reload" title="Reload the page, for instance to get a newer version. The game carries on from where it is.">⟳ Reload</button>${online ? '' : `<button id="menu" title="${tutorial ? 'Leave the tutorial for the first screen.' : 'Back to the first screen. This game is kept, and can be continued from there.'}">Menu</button>`}</div>
     <div class="mapwrap${s.time === 'night' ? ' night' : ''}${aimed ? ' aiming' : ''}">${aimed ? mapSvg(aimed, landings, human, null) : mapSvg(s, legal, human, replay ? pid : null)}${human && !replay ? mapBanner(s, p) : ''}${roundBand(s)}${rewindBand()}${dareAsk(s, legal)}${askHtml}${s.combat ? combatScreen(s, human && !replay ? legal : [], fightTop, step && coachAt === 'fight' ? coach('fight') : '') : ''}${replay || s.phase !== 'turns' ? '' : inPlay(p)}<div class="mapctl"><button data-turn="-1" title="Turn the map left by one side (double-click: back to the usual view)" aria-label="Turn the map left">⟲</button><button data-turn="1" title="Turn the map right by one side (double-click: back to the usual view)" aria-label="Turn the map right">⟳</button>${mapTurn ? `<button data-turn="0" class="turnback" title="Turn the map back to the usual view">${mapTurn <= 3 ? mapTurn * 60 : (mapTurn - 6) * 60}° ✕</button>` : ''}<button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button>${tilesBox(s)}</div>${said}${hexPanel(s, aimed ? legal.filter((a) => a.type !== 'move') : legal)}${step && coachAt === 'map' ? coach('map') : ''}${atSite && recruiting ? recruitView(s, p, legal) : ''}${glory ? gloryView(s, p, legal) : ''}${panel && (panel.at === 'map' || panel.hidden) ? panel.html : ''}${atSite && buying ? buyView(s, p, legal) : ''}${learnHere && learningOpen ? learningView(s, p, legal) : ''}${!replay && pileHero !== null && s.players[pileHero] && pileHero !== shown?.id ? pileView(s.players[pileHero], false) : shown && !replay ? pileView(shown) : (pileOpen = null, '')}${preparing && prepActs.length ? prepView(p, prepActs, legal) : ''}</div>

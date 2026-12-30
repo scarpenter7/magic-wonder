@@ -7,10 +7,19 @@
  *
  * It is one outline on the map, put round whichever space the mouse is over, so that only the two spaces it leaves and
  * reaches are drawn again. While the map moves it stays as it is: the space under the mouse moves along with it.
+ *
+ * With the outline goes a small mark, above everything that stands on the space: how much Move it takes to get there
+ * (Sam, 2026-12-30; ways.ts), where the map does not say it already.
  */
 
 /** The outline, on the map above every space's own border and beneath all that stands on the land. */
 export const hexOver = (): string => '<g class="hexover" pointer-events="none"><polygon class="edge"/><polygon class="line"/></g>';
+
+/** The place of that mark, over all that stands on the map. */
+export const hexCost = (): string => '<g class="hexcost" pointer-events="none"></g>';
+/** The mark for a space "q,r" or a tile place "tile i,j", as drawn on the map; empty where there is nothing to add. */
+let costOf: (space: string) => string = () => '';
+export function setHexCost(fn: (space: string) => string): void { costOf = fn; }
 
 /** What the mouse is over, a space by "q,r" or a tile place by "tile i,j", and where the mouse is. */
 let over: string | null = null;
@@ -30,6 +39,12 @@ export function drawHexOver(): void {
   const space = over === null ? null : document.querySelector(over.startsWith('tile ') ? `#map polygon[data-tile="${over.slice(5)}"]` : `#map polygon.hex[data-hex="${over}"]`);
   const points = space && !space.classList.contains('sel') ? space.getAttribute('points')! : '';
   for (const p of mark.children) if ((p.getAttribute('points') ?? '') !== points) p.setAttribute('points', points);
+  const cost = document.querySelector<SVGElement>('#map > .hexcost');
+  if (!cost) return;
+  const says = over !== null && points ? costOf(over) : '';
+  if ((cost.dataset.says ?? '') === says) return;
+  cost.dataset.says = says;
+  cost.innerHTML = says;
 }
 
 /** The map has come to rest: the mouse may be over another space than when it set off. */

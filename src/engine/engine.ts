@@ -57,7 +57,7 @@ const cityConquered = (hex: Hex): boolean => hex.site === 'city' && hex.owner !=
 const sharedSpace = (hex: Hex): boolean => hex.site === 'portal' || cityConquered(hex);
 
 /** Whether another hero stands on a space that heroes may not share. */
-const occupied = (state: GameState, p: Player, hex: Hex): boolean =>
+export const occupied = (state: GameState, p: Player, hex: Hex): boolean =>
   !sharedSpace(hex) && state.players.some((o) => o.id !== p.id && o.q === hex.q && o.r === hex.r);
 
 /**
@@ -68,7 +68,7 @@ export const passingThrough = (state: GameState, p: Player): boolean =>
   state.rules >= 9 && !!state.hexes[key(p.q, p.r)] && occupied(state, p, state.hexes[key(p.q, p.r)]);
 
 /** Moving onto another's keep, an unconquered keep or mage tower, or a defended city is an assault. */
-function isAssault(hex: Hex, p: Player): boolean {
+export function isAssault(hex: Hex, p: Player): boolean {
   if (hex.site === 'keep') return hex.owner !== p.id;
   if (hex.site === 'city') return !cityConquered(hex);
   return hex.site === 'mageTower' && hex.owner === undefined;
@@ -691,6 +691,36 @@ function stepsFrom(p: Player): [number, number][] {
   return [...near, ...far];
 }
 
+/**
+ * The next steps on foot, each with its Move: the spaces next to the hero (and, under Space Bending, those two away)
+ * that the hero has the Move for.
+ */
+export function footSteps(state: GameState, p: Player): Map<string, number> {
+  const walk = new Map<string, number>();
+  const beside = p.spaceBending ? [] : adjacentEnemies(state, p.q, p.r);
+  for (const [q, r] of stepsFrom(p)) {
+    const hex = state.hexes[key(q, r)];
+    if (!hex || hex.enemy) continue;
+    const cost = enterCost(state, p, hex);
+    if (cost === null || cost > p.movePoints) continue;
+    // Another hero's space can be walked through from rules 9 on (before that it was closed), but not where the step
+    // would start a fight there: into a keep whose owner is at home, or past a rampaging enemy.
+    if (occupied(state, p, hex) && (state.rules < 9 || isAssault(hex, p) || adjacentEnemies(state, q, r).some((e) => beside.includes(e)))) continue;
+    walk.set(key(q, r), cost);
+  }
+  return walk;
+}
+
+/**
+ * The rampaging enemies a step on foot from where the hero stands to (q, r) provokes: those beside both spaces.
+ * (Nobody is provoked by a hero stepping through bent space.)
+ */
+export function provokedBy(state: GameState, p: Player, q: number, r: number): string[] {
+  if (p.spaceBending) return [];
+  const before = adjacentEnemies(state, p.q, p.r);
+  return adjacentEnemies(state, q, r).filter((k) => before.includes(k));
+}
+
 // ---------------------------------------------------------------- legal actions
 
 const crystalChoice = (p: Player): Action[] => (p.crystalChoices[0] ?? BASIC_COLORS).map((color) => ({ type: 'chooseCrystal', color }));
@@ -883,19 +913,7 @@ export function legalActions(state: GameState): Action[] {
     }
   }
 
-  // On foot: the spaces next to the hero (and, under Space Bending, those two away).
-  const walk = new Map<string, number>();
-  const beside = p.spaceBending ? [] : adjacentEnemies(state, p.q, p.r);
-  for (const [q, r] of stepsFrom(p)) {
-    const hex = state.hexes[key(q, r)];
-    if (!hex || hex.enemy) continue;
-    const cost = enterCost(state, p, hex);
-    if (cost === null || cost > p.movePoints) continue;
-    // Another hero's space can be walked through from rules 9 on (before that it was closed), but not where the step
-    // would start a fight there: into a keep whose owner is at home, or past a rampaging enemy.
-    if (occupied(state, p, hex) && (state.rules < 9 || isAssault(hex, p) || adjacentEnemies(state, q, r).some((e) => beside.includes(e)))) continue;
-    walk.set(key(q, r), cost);
-  }
+  const walk = footSteps(state, p);
   // Through the air or under the ground: Flight, Wings of Wind, Underground Travel. A space is offered one way
   // only: by flight, unless walking there is cheaper.
   const fly = flyTargets(state, p);
@@ -1433,7 +1451,7 @@ function endCrystal(state: GameState, p: Player, color: BasicColor): void {
 }
 
 /** Whether a turn cannot end on this space: a lake or a mountain, or (rules 9) where another hero stands. */
-const noStanding = (state: GameState, p: Player, hex: Hex): boolean => closedGround(p, hex.terrain) || (state.rules >= 9 && occupied(state, p, hex));
+export const noStanding = (state: GameState, p: Player, hex: Hex): boolean => closedGround(p, hex.terrain) || (state.rules >= 9 && occupied(state, p, hex));
 
 /**
  * Forced Withdrawal (rules 8; rulebook, p. 11): a hero whose turn ends where nobody can stand, such as a lake crossed
@@ -2076,7 +2094,7 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
       p.actionsTaken++;
       break;
     case 'move': {
-      const before = adjacentEnemies(state, p.q, p.r);
+      const beside = provokedBy(state, p, action.q, action.r);
       const [fromQ, fromR] = [p.q, p.r];
       if (state.rules >= 8) (p.trail ??= []).push(key(fromQ, fromR));
       const flight = action.fly ? p.flight : null;
@@ -2100,8 +2118,8 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
       p.r = action.r;
       p.actionsTaken++;
       // Skirting a rampaging enemy (adjacent before and after the step) provokes it and ends movement.
-      // (Nobody is provoked by a hero in flight, underground, or stepping through bent space.)
-      const provoked = action.fly || p.spaceBending ? [] : rampagers(state, adjacentEnemies(state, p.q, p.r).filter((k) => before.includes(k)));
+      // (Nor is anyone provoked by a hero in flight or underground.)
+      const provoked = action.fly ? [] : rampagers(state, beside);
       const dest = state.hexes[key(p.q, p.r)];
       if (isAssault(dest, p)) {
         // Every assault costs Reputation. Provoked rampaging enemies join in, outside the walls.

@@ -2,7 +2,7 @@
 // to get there, and the steps that do it. Worked out by trying the moves on the rules themselves, so whatever
 // the rules say about terrain, night, skills and enemies holds here too.
 
-import { applyAction, currentPlayerId, legalActions, withdrawal, type Action, type GameState } from '../engine';
+import { applyAction, currentPlayerId, legalActions, moveCost, withdrawal, type Action, type GameState } from '../engine';
 
 export interface Reach {
   /** Move spent to get there, in all. */
@@ -28,7 +28,6 @@ export function reachable(s: GameState): Map<string, Reach> {
   const reach = new Map<string, Reach>();
   const pid = currentPlayerId(s);
   if (pid !== null && s.phase === 'turns' && !s.combat) {
-    const start = s.players[pid].movePoints;
     const open: { state: GameState; cost: number; path: Action[]; fixed: boolean }[] = [{ state: s, cost: 0, path: [], fixed: false }];
     let tried = 0;
     while (open.length && tried < 400) {
@@ -38,15 +37,19 @@ export function reachable(s: GameState): Map<string, Reach> {
       for (const a of legalActions(at.state)) {
         if (a.type !== 'move') continue;
         const k = `${a.q},${a.r}`;
-        if (reach.has(k)) continue;
+        // Where the way found first provokes somebody, another that costs no more and provokes fewer takes its place.
+        const was = reach.get(k);
+        if (was && !was.provokes.length) continue;
         tried++;
         let next: GameState;
         let fixed = at.fixed;
         try { const done = applyAction(at.state, a, true); next = done.state; fixed ||= done.irreversible; } catch { continue; }
-        const cost = start - next.players[pid].movePoints;
+        // (A fight takes whatever Move is left, so what the step costs is asked, not read off what remains.)
+        const cost = at.cost + moveCost(at.state, a);
         const fight = !!next.combat;
         // Enemies that stand on the map and are in the fight were provoked; the rest defend the place walked into.
         const provokes = fight ? [...new Set(next.combat!.enemies.map((e) => e.hexKey).filter((x): x is string => x !== null && x !== k))] : [];
+        if (was && (cost > was.cost || provokes.length >= was.provokes.length)) continue;
         const assault = fight && (!!next.combat!.site || next.combat!.enemies.some((e) => e.hexKey === null || e.hexKey === k));
         reach.set(k, { cost, path: [...at.path, a], fight, provokes, assault, fixed, back: fight ? 0 : withdrawal(next, next.players[pid]) });
         // A walk goes on from there only if nothing has happened that stops it.
