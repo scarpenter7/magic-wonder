@@ -216,11 +216,16 @@ function foldHand(shut: boolean): void {
 /**
  * Folding or opening moves the cards and the map under a pointer that has not moved, so the second click of a double
  * click would play a card, or walk the hero. That one click is let go by. (Clicks from the keyboard have no `detail`.)
+ * So is the second click of a double click that ended a phase of a fight (`phaseMoved`): the next phase puts its own
+ * choice where the last one's was, and "End ranged phase" clicked twice would take the attack and end the block phase.
+ * (Only on an enemy's own choices: Undo can be clicked as fast as one likes.)
  */
 let handMoved = 0;
+let phaseMoved = 0;
 let lastClick = { x: 0, y: 0 };
 document.addEventListener('click', (e) => {
-  if (e.detail > 0 && Date.now() - handMoved < 500 && Math.hypot(e.clientX - lastClick.x, e.clientY - lastClick.y) < 10) {
+  const row = (e.target as Element | null)?.closest?.('.ceacts');
+  if (e.detail > 0 && Date.now() - Math.max(handMoved, row ? phaseMoved : 0) < 500 && Math.hypot(e.clientX - lastClick.x, e.clientY - lastClick.y) < 10) {
     e.stopPropagation();
     e.preventDefault();
     return;
@@ -1140,6 +1145,26 @@ function acceptedIn(s: GameState): Map<number, Plan> {
   if (accepted.key !== key) { accepted = { key, set: new Map() }; confirming = null; sharing = null; }
   return accepted.set;
 }
+/** The phases of a fight, in the order they are played. */
+const FIGHT_PHASES: Combat['phase'][] = ['ranged', 'block', 'damage', 'attack'];
+/** The phase of the fight that was last on screen; empty outside a fight. */
+let phaseShown = '';
+/**
+ * Choices made on screen (attacks taken, enemies passed over) belong to one visit to one phase. The key they are kept
+ * under is the same when Undo goes back to an earlier phase and forward again, and when the same enemies are fought
+ * again in the Round; the block phase then found every attack "taken" already and ended by itself, unasked (Sam,
+ * 2026-12-29). So once the game stands before the phase they were made in, or outside any fight, they are gone. Every
+ * change to the game is drawn, and this comes first when it is (`render`). Returns whether another phase is up now.
+ */
+function forgetChoices(): boolean {
+  const phase = game?.state.combat?.phase;
+  const at = phase ? FIGHT_PHASES.indexOf(phase) : -1;
+  if (at < FIGHT_PHASES.indexOf('block')) { accepted = { key: '', set: new Map() }; confirming = null; sharing = null; }
+  if (at < FIGHT_PHASES.indexOf(skipped.phase)) skipped = { key: '', phase: 'ranged', set: new Set() };
+  const moved = phaseShown !== (phase ?? '');
+  phaseShown = phase ?? '';
+  return moved;
+}
 /** How the rules engine tells Units apart when damage is assigned: identical Units are one choice. */
 const unitKind = (u: Player['units'][number]): string => (u.banner || u.bonded ? `${u.id} ${u.banner ?? ''} ${u.bonded ? 'b' : ''}` : u.id);
 /** The damage-phase action that gives the damage to a Unit of this kind, or to the hero when there is none. */
@@ -1444,10 +1469,10 @@ function settleBlock(): void {
  * The enemies passed over in this Ranged & Siege or Attack phase (Sam, 2026-12-08): "Skip X", "Let X live". A choice on
  * screen only, as the attacks taken in the block phase are; it is undone by clicking it again.
  */
-let skipped: { key: string; set: Set<number> } = { key: '', set: new Set() };
+let skipped: { key: string; phase: Combat['phase']; set: Set<number> } = { key: '', phase: 'ranged', set: new Set() };
 function skippedIn(s: GameState): Set<number> {
   const key = fightKey(s);
-  if (skipped.key !== key) skipped = { key, set: new Set() };
+  if (skipped.key !== key) skipped = { key, phase: s.combat?.phase ?? 'ranged', set: new Set() };
   return skipped.set;
 }
 /** The enemies still to be dealt with in the phase being played: each has its own choice on the combat screen. */
@@ -3140,7 +3165,10 @@ function render(aiDelay: number | null = 350): void {
   applyTheme();
   applyTextScale();
   const asked = coachAsked;
+  const moved = forgetChoices();
   draw();
+  // (Timed once it is drawn: the second click of a double click waits for that.)
+  if (moved) phaseMoved = Date.now();
   // The lesson moved on: what was pointed at for the step before no longer stands over what the next one is about.
   if (tutorial && coachAsked !== asked) hideTips(); else refreshTip();
   if (aiDelay !== null) scheduleAi(aiDelay);
