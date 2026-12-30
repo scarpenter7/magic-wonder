@@ -1681,3 +1681,16 @@ body[data-css="storybook"] .wl-panel { background: var(--grain, none), linear-gr
 .wl-body:focus-visible { box-shadow: inset 0 0 0 2px var(--e-acc); }
 @media (max-width: 700px) { .wholelog { padding: 6px; font-size: calc(16px * var(--ts, 1)); } .wl-head, .wl-bar { padding-inline: 12px; } .wl-body.log { padding-inline: 12px; } .wl-rhead { margin-inline: -12px; padding-inline: 12px; } .wl-turn h4 small { margin-left: 0; } }
 @media (prefers-reduced-motion: reduce) { .wholelog { animation: none; } }
+/* ---- How many map tiles of each kind are left (Sam, 2026-12-30): under the map's own buttons, and over them where those
+   stand at the foot of the map, so that the two go together wherever they are and in every size of text. */
+.mapctl > .tilesleft { position: absolute; right: 0; top: calc(100% + 6px); display: flex; gap: 4px; }
+.mapwrap:has(> .rewindband) > .mapctl > .tilesleft, .mapwrap:has(> .mapbanner) > .mapctl > .tilesleft { top: auto; bottom: calc(100% + 6px); }
+.mapctl .tilecount { display: flex; align-items: center; gap: 6px; padding: 2px 9px 2px 5px; font-size: 12.5px; white-space: nowrap; cursor: help; }
+.mapctl .tilecount b { font-size: 16px; line-height: 1.2; min-width: 1ch; text-align: right; font-variant-numeric: tabular-nums; }
+.mapctl .tilecount.none > * { opacity: .55; }
+.tilecount .tilemark { width: 28px; height: 28px; flex: none; }
+.tilecount .tilemark polygon { stroke: #1a130bcc; stroke-width: 5; stroke-linejoin: round; }
+.tilecount.countryside .tilemark polygon { fill: #6fa04c; } .tilecount.core .tilemark polygon { fill: #a9713a; }
+/* On a small map they keep to the picture and the number, so as to hide little of the land. */
+@container (max-width: 700px) or (max-height: 280px) { .mapctl .tilecount > span { display: none; } .mapctl .tilecount { padding-right: 8px; } }
+.tilerules { margin: 3px 0 0; padding-left: 17px; } .tilerules li { margin-top: 4px; }

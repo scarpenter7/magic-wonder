@@ -36,7 +36,7 @@ export function noRoomNote(n: NoRoom): string[] {
 /** The rule in full: a title and the sentences under it. */
 export function noRoomHelp(n: NoRoom): { title: string; lines: string[] } {
   if (n.why === 'coast') {
-    return { title: 'No Core tile on the coast', lines: ['The next tile is a Core tile, and a Core tile is never laid on the coast: the tile places along either shore of the land.'] };
+    return { title: 'No Core tile on the coast', lines: ['The next tile is a Core tile, and a Core tile is never laid on the coast: the tile places along either shore of the land.', 'It must also touch at least two tiles already on the map.'] };
   }
   return {
     title: 'No tile can be laid here yet',
@@ -45,6 +45,7 @@ export function noRoomHelp(n: NoRoom): { title: string; lines: string[] } {
         ? 'The next tile is a Core tile, which must be laid beside at least two tiles already on the map. This place touches only one.'
         : 'A Countryside tile must touch two tiles already on the map, or one tile that itself touches two. This place touches a single tile at the end of a row.',
       'It opens when another tile is laid next to it.',
+      ...(n.kind === 'core' ? ['A Core tile is never laid on the coast either.'] : []),
     ],
   };
 }
