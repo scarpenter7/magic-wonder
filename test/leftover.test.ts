@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyAction, createGame, legalActions, type Action, type GameState, type Player } from '../src/engine';
-import { leftover, influenceUses, moveUses } from '../src/ui/leftover';
+import { healUses, influenceUses, leftover, manaUses, moveUses, type Left } from '../src/ui/leftover';
 
 // "When ending turn, if there are leftover movement or influence, display a warning panel and ask for confirmation."
 // (Sam, 2026-12-29). And of panels: "try to think about what would be useful for the user to know before making
-// decisions" (2026-12-30): it says what is left, and what that could still do from here.
+// decisions" (2026-12-30): it says what is left, and what that could still do from here. Then (2026-12-30): "add to it any
+// leftover heal points that haven't been used. Add anything to that warning that includes things that haven't been spent
+// that will disappear at the end of your turn (like mana too)".
 
 function turn(tweak: (p: Player, s: GameState) => void = () => undefined, time: 'day' | 'night' = 'day'): GameState {
   let s = createGame({ seed: 7, players: [{ name: 'Sam', hero: 'Tovak', controller: 'human' }, { name: 'Bo', hero: 'Goldyx', controller: 'human' }] });
@@ -35,7 +37,7 @@ const mine = () => saved().players[0];
 const end = () => [...document.querySelectorAll('.turnbox [data-act]')].find((b) => /Finish actions|End turn|End your last turn|Level up|Announce/.test(b.textContent!));
 const warning = () => document.querySelector<HTMLElement>('[data-leftover]');
 const title = () => warning()!.querySelector('.phead2 b')!.textContent;
-const uses = (what: 'move' | 'influence') => [...warning()!.querySelectorAll(`[data-left="${what}"] li`)].map((x) => x.textContent!);
+const uses = (what: 'move' | 'influence' | 'heal' | 'mana' | 'ready') => [...warning()!.querySelectorAll(`[data-left="${what}"] li`)].map((x) => x.textContent!);
 const anyway = () => warning()!.querySelector('[data-leaveanyway]');
 const keep = () => warning()!.querySelector('[data-keepplaying]');
 
@@ -194,13 +196,13 @@ describe('what it says can still be done', () => {
 });
 
 describe('when it is asked', () => {
-  const asks = (s: GameState, a: Action) => leftover(a, s, legalActions(s), s.players[0].influencePoints);
+  const asks = (s: GameState, a: Action) => leftover(a, s, legalActions(s), s.players[0].influencePoints, () => null);
   const END: Action = { type: 'endTurn' };
   const ANNOUNCE: Action = { type: 'announceEndOfRound' };
 
   it('announcing the end of the Round also ends the turn, and loses what a Skill had brought', async () => {
     const s = turn((p) => { p.deck = []; p.cardsUsed = p.actionsTaken = 0; p.movePoints = 2; });
-    expect(asks(s, ANNOUNCE)).toEqual({ move: 2, influence: 0 });
+    expect(asks(s, ANNOUNCE)).toMatchObject({ move: 2, influence: 0 });
     await show(s);
     click(end());
     expect(anyway()!.textContent).toContain('Announce anyway');
@@ -219,13 +221,130 @@ describe('when it is asked', () => {
   it('not after a rest or the turn\'s action, when the points are of no more use', () => {
     expect(asks(turn((p) => { p.movePoints = 2; p.rested = true; }), END)).toBeNull();
     expect(asks(turn((p) => { p.movePoints = 2; p.actionDone = true; }), END)).toBeNull();
-    expect(asks(turn((p) => { p.movePoints = 2; }), END)).toEqual({ move: 2, influence: 0 });
+    expect(asks(turn((p) => { p.movePoints = 2; }), END)).toMatchObject({ move: 2, influence: 0 });
     // Dealing with the locals leaves Influence that can still be spent.
-    expect(asks(turn((p) => { p.influencePoints = 2; p.interacted = true; }), END)).toEqual({ move: 0, influence: 2 });
+    expect(asks(turn((p) => { p.influencePoints = 2; p.interacted = true; }), END)).toMatchObject({ move: 0, influence: 2 });
   });
 
   it('never for anything but the end of the turn', () => {
     const s = turn((p) => { p.movePoints = 9; p.influencePoints = 9; });
     for (const a of legalActions(s)) if (a.type !== 'endTurn') expect(asks(s, a), a.type).toBeNull();
+  });
+});
+
+describe('Healing, mana and what was made ready', () => {
+  const END: Action = { type: 'endTurn' };
+  const noDeal = () => null;
+  const asked = (s: GameState): Left | null => leftover(END, s, legalActions(s), s.players[0].influencePoints, noDeal);
+  const ready = (s: GameState): Record<string, string> => Object.fromEntries((asked(s)?.ready ?? []).map((x) => [x.name, x.text]));
+  const unit = (id: string, more: Partial<Player['units'][number]> = {}) => ({ id, spent: false, wounds: 0, damaged: false, ...more });
+  const manaSaid = (s: GameState): string[] => manaUses(s, legalActions(s), asked(s)!.mana).map((x) => `${x.colors.join('+')}: ${x.text}`);
+  /** A rampaging orc next to the hero, to challenge. */
+  const orc = (p: Player, s: GameState): void => { const h = s.hexes[`${p.q + 1},${p.r}`]; Object.assign(h, { terrain: 'plains', rampaging: 'orc', enemy: 'prowlers' }); delete h.site; };
+
+  it('all of it stands in one warning, each with what it could still do, and one word ends the turn', async () => {
+    await show(turn((p) => { Object.assign(p, { movePoints: 2, healPoints: 2, units: [unit('peasants', { wounds: 1 })] }); p.hand.push('wound'); p.tokens.red = 1; p.tokens.green = 2; }));
+    click(end());
+    expect(title()).toBe('You still have Move 2, Healing 2 and 3 mana');
+    expect(warning()!.querySelector('.phead2 small')!.textContent).toBe('What you do not use is lost when you finish your actions. Crystals are kept.');
+    expect(uses('heal')).toEqual(['1 Wound in your hand can be healed, for 1 Healing', 'Peasants (1 Healing) can be healed']);
+    expect(uses('mana')).toEqual(['Red: nothing you have can use it now', 'Green: can power March']);
+    expect(warning()!.querySelectorAll('[data-left="mana"] .leftgems .mana').length).toBe(2);
+    expect(document.querySelectorAll('[data-leaveanyway]').length).toBe(1);
+    click(anyway());
+    expect(saved().endOfTurn).not.toBeNull();
+    expect(mine()).toMatchObject({ movePoints: 0, healPoints: 0, tokens: { red: 0, green: 0 } });
+    // Undo brings all of it back.
+    click(document.getElementById('undo'));
+    expect(mine()).toMatchObject({ movePoints: 2, healPoints: 2, tokens: { red: 1, green: 2 } });
+  });
+
+  it('Healing and mana are asked about after a fight or a rest too, when Move and Influence are not', async () => {
+    for (const how of ['actionDone', 'rested'] as const) {
+      const s = turn((p) => { Object.assign(p, { movePoints: 2, influencePoints: 2, healPoints: 1, [how]: true }); p.tokens.white = 1; });
+      expect(asked(s)).toEqual({ move: 0, influence: 0, heal: 1, mana: { white: 1 }, ready: [] });
+    }
+    await show(turn((p) => { Object.assign(p, { healPoints: 1, actionDone: true }); p.hand.push('wound'); }));
+    click(end());
+    expect(title()).toBe('You still have Healing 1');
+    expect(uses('heal')).toEqual(['1 Wound in your hand can be healed, for 1 Healing']);
+  });
+
+  it('crystals are kept, and so is a stolen die: neither is asked about', () => {
+    expect(asked(turn((p, s) => { p.crystals.red = 2; p.stolenDie = 0; s.source[0].takenBy = p.id; }))).toBeNull();
+  });
+
+  it('says so where Healing has no use, and how much a Unit would need', () => {
+    const heal = (s: GameState) => healUses(s, legalActions(s));
+    expect(heal(turn((p) => { p.healPoints = 1; }))).toEqual(['You have no Wounds in hand and no wounded Units']);
+    expect(heal(turn((p) => { p.healPoints = 1; p.units = [unit('utem-guardsmen', { wounds: 1 })]; }))).toEqual(['Healing Utem Guardsmen takes 2 (you have 1)']);
+    expect(heal(turn((p) => { p.healPoints = 1; p.units = [unit('utem-guardsmen', { wounds: 1 })]; p.hand.push('tranquility'); }))).toEqual(['Healing Utem Guardsmen takes 2 (you have 1); a card can still add some']);
+    // Golden Grail pays for each point spent.
+    expect(heal(turn((p) => { p.healPoints = 2; p.healFame = 2; p.hand.push('wound', 'wound'); }))).toEqual(['2 Wounds in your hand can be healed, for 1 Healing each', 'Each point spent also brings 1 Fame']);
+  });
+
+  it('says what each color of mana could power, and that Crystallize would keep it', () => {
+    expect(manaSaid(turn((p) => { p.tokens.blue = 1; p.tokens.red = 1; p.hand = ['stamina', 'crystallize']; }))).toEqual(['red: can become a crystal with Crystallize', 'blue: can power Stamina; can become a crystal with Crystallize']);
+    expect(manaSaid(turn((p) => { p.tokens.red = 1; p.tokens.white = 1; p.hand = []; }))).toEqual(['red+white: nothing you have can use it now']);
+  });
+
+  it('gold at night and black by day are of no use, and gold by day stands for any color', () => {
+    expect(manaSaid(turn((p) => { p.goldTokens = 1; }, 'night'))).toEqual(['gold: gold mana is of no use at night']);
+    expect(manaSaid(turn((p) => { p.blackTokens = 1; }))).toEqual(['black: black mana is of no use by day']);
+    expect(manaSaid(turn((p) => { p.goldTokens = 1; p.hand = ['march', 'stamina']; }))).toEqual(['gold: can power March or Stamina']);
+  });
+
+  it('while a fight can still start, says what the mana could power in it', () => {
+    const hand = ['rage'];
+    expect(manaSaid(turn((p) => { p.tokens.red = 1; p.hand = [...hand]; }))).toEqual(['red: nothing you have can use it now']);
+    expect(manaSaid(turn((p, s) => { p.tokens.red = 1; p.hand = [...hand]; orc(p, s); }))).toEqual(['red: in a fight, can power Rage']);
+    expect(manaSaid(turn((p, s) => { p.tokens.red = 1; p.hand = [...hand]; p.actionDone = true; orc(p, s); }))).toEqual(['red: nothing you have can use it now']);
+  });
+
+  it('a flight not made is named, with how many spaces it can land on, until the hero cannot move', () => {
+    const flight: Player['flight'] = { max: 2, cost: 'skill' };
+    expect(ready(turn((p) => { p.flight = flight; }))).toEqual({ Flight: expect.stringMatching(/^\d+ spaces to land on, lit on the map$/) });
+    expect(asked(turn((p) => { p.flight = flight; p.interacted = true; }))).toBeNull();
+    expect(asked(turn((p) => { p.flight = flight; p.actionDone = true; }))).toBeNull();
+  });
+
+  it('what only a fight can use is named while one can start, and not otherwise', () => {
+    const set = (p: Player): void => { Object.assign(p, { ambush: { attack: 1, block: 2 }, agility: { ranged: false }, diplomacy: 'physical', unitsResistAll: true, gloryAll: true, units: [unit('peasants')] }); };
+    expect(asked(turn(set))).toBeNull();
+    expect(Object.keys(ready(turn((p, s) => { set(p); orc(p, s); })))).toEqual(['Ambush', 'Agility', 'Diplomacy', 'Altem Guardians', 'Banner of Glory']);
+    expect(asked(turn((p, s) => { set(p); orc(p, s); p.actionDone = true; }))).toBeNull();
+    // Leadership and Deadly Aim are made ready within a fight only, so nothing is left for them after it.
+    expect(asked(turn((p) => { p.unitBoost = { block: 3, attack: 2, ranged: 1 }; p.cardAttackBonus = { ranged: 1, melee: 2 }; p.actionDone = true; }))).toBeNull();
+  });
+
+  it('a cheaper recruit is named where a Unit can be had, and not elsewhere', async () => {
+    const cheap = (p: Player): void => { p.recruitDiscount = { amount: 2, reputation: -1 }; p.courtesyFame = 1; p.recruitReputation = 1; };
+    expect(asked(turn(cheap))).toBeNull();
+    await show(village((p) => { cheap(p); p.influencePoints = 2; }));
+    click(end());
+    expect(title()).toBe('You still have Influence 2 and 3 unused effects');
+    expect(uses('ready')).toEqual(['Ruthless Coercion: the next Unit costs 2 less Influence, and Reputation \u22121', 'Heroic Tale: each Unit you recruit this turn brings Reputation +1', 'Noble Manners: dealing with the locals here brings Fame +1']);
+  });
+
+  it('what waits for the next step or card is named while there is one', () => {
+    const next = (p: Player): void => { p.terrain.once = { by: 1, min: 2 }; p.moveBonus = { persistent: false }; p.harvest = 1; };
+    expect(Object.keys(ready(turn(next)))).toEqual(['Druidic Paths', 'Tirelessness', 'Savage Harvesting']);
+    expect(asked(turn((p) => { next(p); p.hand = []; }))).toBeNull();
+    expect(ready(turn((p) => { p.sidewaysBoost = { value: 2, advancedValue: 3 }; }))).toEqual({ 'Sideways card': 'the next card played sideways gives 2 in place of 1' });
+    expect(ready(turn((p) => { p.learning = { cost: 6, to: 'discard' }; }))).toEqual({ Learning: 'an Advanced Action for 6 Influence, wherever you are (you have 0)' });
+    expect(Object.keys(ready(turn((p) => { p.shapeshift = true; })))).toEqual(['Shapeshift']);
+  });
+
+  it('endless mana and further dice are named where something can use them, after a rest too', () => {
+    const more = (p: Player, s: GameState): void => { p.endless = ['green']; p.extraDice = 1; s.source.forEach((d) => { d.color = 'green'; }); };
+    expect(ready(turn((p, s) => { more(p, s); }))).toEqual({ 'Endless green mana': expect.any(String), 'Mana Draw': '1 more mana die from the Source can be used this turn' });
+    expect(asked(turn((p, s) => { more(p, s); p.hand = []; }))).toBeNull();
+    // The usual die of the turn is not something gathered.
+    expect(asked(turn((_p, s) => { s.source.forEach((d) => { d.color = 'green'; }); }))).toBeNull();
+    expect(Object.keys(ready(turn((p, s) => { more(p, s); p.rested = true; p.hand = ['tranquility', 'wound']; })))).toEqual(['Endless green mana', 'Mana Draw']);
+  });
+
+  it('what pays off by the end of the turn itself is not asked about', () => {
+    expect(asked(turn((p) => { Object.assign(p, { crystalsReturn: true, shedWounds: true, timeBending: true, tempo: [{ card: 'march', where: 'top' }], spaceBending: true, goldAnytime: true }); }))).toBeNull();
   });
 });
