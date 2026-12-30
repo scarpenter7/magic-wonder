@@ -634,6 +634,8 @@ body .face .sidemenu .kw, body.cardtex .face .sidemenu .kw, .sidemenu .kw { colo
 .hand .card > .zinfo, .face.fullface > .zinfo { position: absolute; z-index: 6; top: var(--notetop, 44px); left: 50%; transform: translateX(-50%); width: max-content; pointer-events: none; box-shadow: 0 1px 4px #000c; }
 .hand .card > .zone.basic:hover ~ .zinfo.for-basic, .hand .card > .zone.strong:hover ~ .zinfo.for-strong { display: inline-flex; }
 .zinfo.fixed .lock { margin: 0; }
+/* A reason longer than the card is wide takes two lines: on the first card of the hand its start would be cut off. */
+.hand .card > .zinfo.bad, .face.fullface > .zinfo.bad { max-width: calc(100% - 8px); box-sizing: border-box; white-space: normal; text-align: center; justify-content: center; line-height: 1.25; }
 /* The pay pop-up (G61, Sam 2026-12-08): just above the card clicked, wider than a card, outside the hand so the hand's
    scrolling never cuts it. Placed by script; its arrow points at the card. */
 .tray .paypop { position: absolute; z-index: 40; display: flex; flex-direction: column; align-items: stretch; gap: 4px; width: max-content; min-width: 220px; max-width: min(380px, calc(100% - 12px)); padding: 8px; background: #1b1410; border: 1.5px solid var(--accent, #e9c25a); border-radius: 9px; box-shadow: 0 10px 26px #000c; }

@@ -20,7 +20,7 @@ function helps(op: SkillAct['ops'][number], s: GameState, p: Player, legal: Acti
   const c = s.combat;
   if (op.op === 'attack') return !!c && (c.phase === 'attack' || (c.phase === 'ranged' && op.kind !== 'melee'));
   if (op.op === 'block') return !!c && c.phase === 'block';
-  if (MOVES.has(op.op)) return !c && !p.actionDone;
+  if (MOVES.has(op.op)) return !c && !p.actionDone && !p.interacted;
   if (INFLUENCES.has(op.op)) return !c && legal.some((a) => SPENDS_INFLUENCE.has(a.type));
   if (HEALS.has(op.op)) return !c && p.hand.includes('wound');
   if (op.op === 'healUnit') return p.units.some((u) => u.wounds > 0);
