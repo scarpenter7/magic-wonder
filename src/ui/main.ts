@@ -43,7 +43,8 @@ import { panelHtml, panelView, type PanelView } from './panel';
 import { healUses, influenceUses, leftover, leftoverHtml, manaUses, moveUses } from './leftover';
 import { Turns, pastTurns, rewindHtml, rewound, turnPlace, type PastTurn } from './rewind';
 import { followWholeLog, linesAsTurns, moreEarly, noEarly, olderLines, openWholeLog, readEarly, type Early, type LogBlock, type LogLook } from './wholelog';
-import { comes, lockButton, lockWarnHtml, lockWarnings, setLockWarnings } from './lockwarn';
+import { comes, lockButton, lockWarnHtml, lockWarnings, setLockWarnings, type LockWarning } from './lockwarn';
+import { explained, manaRules, newRules, newsLine, safer, tollCount, tollNote, woundCount, woundNews, woundWarning } from './woundwarn';
 import { flightWhy, flightWords, isFlight, isFreeRecruit } from './flight';
 import { connect } from '../net/platform';
 import { showCode, type Account } from '../net/account';
@@ -58,7 +59,7 @@ import { Session, type Hooks } from '../net/session';
 import {
   BASIC_DECK, CARDS, SPELLS, CHAOS_WHEEL, ENEMY, Game, HEROES, bondsFree, commandFree, LEVEL_FAME, RUIN, SKILL, SKILL_EFFECTS, TACTICS, UNIT, commandTokens, createGame, currentPlayerId, deckFor, isNight, enemyAbilities, upgrade, takeUp,
   AUTO_SKILLS, BASIC_COLORS, unitAbilitiesOf, owesCard, passingThrough, summonerOf, withdrawal, applyAction, damagePreview, moveCost, diceAllowed, exploreCost, exploreSlots, tilesBeside, nextTileKind, legalActions, reputationModifier, levelStats, type EnemyGroup, enemyArmor, enemyAttack, enemyResists, unitResists, unitBonus, neighbors, scoreGame, shownDice, slotHexes, slotInWedge, enterCost,
-  type PastLine, type Action, type Combat, type CombatEnemy, type GameState, type Hex, type Op, type TurnEntry, type Payment, type Player, type PlayerSetup,
+  type PastLine, type Action, type Combat, type CombatEnemy, type GameState, type Hex, type Op, type TurnEntry, type Payment, type Player, type PlayerSetup, tollsOf,
 } from '../engine';
 
 // ---------------------------------------------------------------- session state
@@ -191,7 +192,12 @@ let leaving: { a: Action; at: GameState } | null = null;
  * A click that cannot be taken back, while the player is warned of it (lockwarn.ts): what it says, the state it was made
  * in, and what it goes on to do. Everything under the warning stays as it was, so going back is back to the same choice.
  */
-let warned: { at: GameState; what: string; brings: string[]; go: () => void } | null = null;
+let warned: (LockWarning & { at: GameState; go: () => void }) | null = null;
+/**
+ * What this screen's heroes are told about Wounds (woundwarn.ts): one they took and why, or a rival's Mana Exploit or
+ * Mana Curse that has just begun. It stands over the map until it is closed, or its hero has acted since.
+ */
+let woundNotes: { pid: number; title: string; lines: string[] }[] = [];
 /** Put away whatever a card, Skill or Unit was asking: nothing has been played. */
 function dropChoice(): void {
   leaving = null;
@@ -389,6 +395,8 @@ function movesLines(before: GameState, a: Action, after: GameState, turn: Pick<T
   // A fight that ended says what it brought. (A turn that ends lets go of its fight, and the log keeps what was said.)
   const fought = fightLog(after);
   if (fought.join('\n') !== fightLog(before).join('\n')) out.push(...fought);
+  // A Wound taken in any other way says why (Sam, 2026-12-30).
+  for (const w of woundNews(before, a, after, playName(a, before), false)) out.push(`${after.players[w.pid].name}: ${newsLine(w)}`);
   const searched = searchWords(a, before, after);
   if (searched) out.push(`${who}: Mana Search rolled ${searched}`);
   return out;
@@ -2628,6 +2636,7 @@ function decisions(s: GameState, p: Player, acts: Action[], scope: string, leave
     key: scope, title, sub, place: at, go, hidden, cancel: !forced, undo: !!forced && !!game?.canUndo(), pick: (path) => toPick(scope, path),
     card: (id) => cardFace(id, { cls: 'card', attrs: tip(cardFace(id, { cls: 'big', terms: true })) }),
     enemy: (i) => enemyPicture(s.combat!.enemies[i].enemyId),
+    wound: iconSvg('wound', 30),
     mana: (label) => {
       const [, color, what] = /^pay (\w+)(?: Source)? (die|crystal|mana token)/i.exec(label) ?? [];
       return what === 'die' ? dieSvg(color, false, 24) : what === 'crystal' ? crystalSvg(color as 'red', 24) : what ? `<span class="tok" style="background:${manaColor(color as 'red')}"></span>` : '';
@@ -2764,7 +2773,7 @@ let tabOpen: string | null = null;
 /** What a Skill or Unit in the tab can do now: `skill-<id>` or `unit-<index>`. */
 function tabActs(key: string): Action[] {
   if (!game) return [];
-  const legal = preferTokens(game.legal());
+  const legal = preferTokens(game.legal(), tollCount(game.state));
   return legal.filter((a) => (a.type === 'useSkill' && `skill-${a.skill}` === key) || (a.type === 'useUnit' && `unit-${a.unit}` === key));
 }
 
@@ -2910,6 +2919,7 @@ function playerBox(s: GameState, p: Player, current: boolean, own = false, place
   const note = (text: string, about: string) => `<span class="chip" ${tip(`<b class="ttitle">${esc(text)}</b>${line(kw(about))}`)}>${esc(text)}</span>`;
   const ce = s.center;
   const lasting = [
+    ...(replay || s.phase !== 'turns' ? [] : manaRules(s, p, false)).filter((r) => r.left.length).map((r) => `<span class="chip bad tollchip" data-toll ${tip(`<b class="ttitle">${esc(r.name)}</b>${line(explained(r.about))}`)}>${iconSvg('wound', 14)}${esc(`${r.name.replace(/^.*'s (?=Mana )/, '')}: ${r.left.length > 3 ? `any mana but ${(['red', 'blue', 'green', 'white', 'gold', 'black'] as const).filter((c) => !r.left.includes(c)).join(' or ')}` : r.left.join(', ')}`)}</span>`),
     ce.exploit?.owner === p.id ? note(`Mana Exploit: ${ce.exploit.color}`, `Until ${p.name}'s next turn, the others take a Wound for using mana of any colour but ${ce.exploit.color}, once for each colour.`) : '',
     ce.weather === p.id ? note('Prayer of Weather', `Until ${p.name}'s next turn, terrain costs ${p.name} 2 less Move and everyone else 1 more.`) : '',
     ce.freeze === p.id ? note('Source Freeze', `Until ${p.name}'s next turn, the others cannot take their Source die. Then ${p.name} gains a crystal of a colour in the Source.`) : '',
@@ -3755,7 +3765,7 @@ function draw(): void {
   // What is offered: the legal actions, with mana tokens paying before crystals (G129).
   // The tutorial offers all of them too (Sam, 2026-12-28: "highlight the option to select and not hide the choices that
   // are available in the real game"): the coach lights its own (lessonAim), and only that one is played (perform).
-  const legal = human ? preferTokens(game.legal()) : [];
+  const legal = human ? preferTokens(game.legal(), tollCount(s)) : [];
   offered = legal;
   // Whose hand is on screen: the acting human, or the last human to look while an AI moves. Nobody's during a replay.
   // (G130: where only one hero is played at this screen, it is theirs from the start, before their first turn too.)
@@ -3837,6 +3847,7 @@ function draw(): void {
       default: return 'Black die from the Source';
     }
   };
+  const tolls = tollCount(s);
   const zone = (i: number, id: string, mode: 'basic' | 'strong'): string => {
     const acts = cardActs(i).filter((a) => a.mode === mode);
     const n = zones.push({ card: i, acts, mode }) - 1;
@@ -3844,7 +3855,7 @@ function draw(): void {
     const ways = new Map<string, Action[]>();
     for (const a of acts) { const key = paid(a).map((pay) => payText(pay, s)).join(' + '); if (!ways.has(key)) ways.set(key, [] as Action[]); ways.get(key)!.push(a); }
     // Mana tokens first (they are lost when the turn ends, G129), then the Source, and your own crystals last.
-    const rank = (list: Action[]): number => payRank(paid(list[0]));
+    const rank = (list: Action[]): number => (tolls?.(paid(list[0])) ?? 0) * 100 + payRank(paid(list[0]));
     const effect = CARDS[id][mode];
     // Where the mana paid decides the effect (Pure Magic, Crystallize), the effect's own steps ask; otherwise a half
     // that is paid for asks how to pay when clicked (G61), with one button for each way, and nothing crowds the card
@@ -3867,10 +3878,11 @@ function draw(): void {
         const k = zones.push({ card: i, acts: list, mode }) - 1;
         const pays = paid(list[0]);
         // The first way, where it is a mana token, is the one to take unless there is a reason not to.
-        const first = n === 0 && pays.every((pay) => pay.from === 'token' || pay.from === 'goldToken' || pay.from === 'blackToken');
+        const costs = tolls ? tollNote(tollsOf(s, p, pays)) : '';
+        const first = n === 0 && !costs && pays.every((pay) => pay.from === 'token' || pay.from === 'goldToken' || pay.from === 'blackToken');
         // Two payments (a Spell's colour and black) name each briefly; one says more.
         const words = pays.length > 1 ? pays.map(payLabel).map((w) => w.replace(/ \((?:lost at end of turn|you have \d+)\)$/, '').replace(/; lost at end of turn\)$/, ')')) : pays.map(payLabel);
-        return `<button data-zone="${k}"${first ? ' class="paydefault" data-paydefault' : ''}>${pays.map((pay) => payIcon(pay).replace(/<i>.*?<\/i>/g, '')).join('')}<span>${esc(words.join(' + '))}</span>${list.every(fixedOf) ? LOCK : ''}</button>`;
+        return `<button data-zone="${k}"${first ? ' class="paydefault" data-paydefault' : ''}>${pays.map((pay) => payIcon(pay).replace(/<i>.*?<\/i>/g, '')).join('')}<span>${esc(words.join(' + '))}${costs ? `<small class="costswound">${esc(costs)}</small>` : ''}</span>${list.every(fixedOf) ? LOCK : ''}</button>`;
       }).join('');
       // G61, Sam 2026-12-08: a pop-up just above the card, wider than the card and outside the hand so nothing clips it.
       const named = mode === 'strong' && CARDS[id].type === 'spell' ? SPELLS.find((x) => x.id === id)?.nightName ?? CARDS[id].name : CARDS[id].name;
@@ -4050,7 +4062,7 @@ function draw(): void {
     const ownRes = (name: string, value: number, flag = '') => watch(`res-${own!.id}-${name}`, value, flag);
     // The die kept with Mana Steal stands among the hero's mana, there to be used (drawn, as the Source is, after the
     // choices under it, which may have spoken for it).
-    const counters = (): string => (own ? `${chip('move', `Move ${own.movePoints}`, 'move', 'big', ownRes('move', own.movePoints))}${influenceChip(s, own, ownRes('influence', own.influencePoints))}${own.healPoints ? chip('heal', `Healing ${own.healPoints}`, 'heal', 'big', ownRes('heal', own.healPoints, 'pop')) : ''}<span class="poolbox" data-pool="mana"><span class="lbl" data-kw="token">Mana</span>${stolenOf(s, own) && !Object.values(ownTokens!).some((n) => n > 0) ? '' : mana(ownTokens!, 'token', `t${own.id}`, 30, (c) => manaOff(s, own, c))}${stolenDie(s, own, true)}</span><span class="poolbox" data-pool="crystals"><span class="lbl" data-kw="crystal">Crystals</span>${mana(own.crystals, 'crystal', `tc${own.id}`, 30)}</span>` : '');
+    const counters = (): string => (own ? `${chip('move', `Move ${own.movePoints}`, 'move', 'big', ownRes('move', own.movePoints))}${influenceChip(s, own, ownRes('influence', own.influencePoints))}${own.healPoints ? chip('heal', `Healing ${own.healPoints}`, 'heal', 'big', ownRes('heal', own.healPoints, 'pop')) : ''}<span class="poolbox" data-pool="mana"><span class="lbl" data-kw="token">Mana</span>${stolenOf(s, own) && !Object.values(ownTokens!).some((n) => n > 0) ? '' : mana(ownTokens!, 'token', `t${own.id}`, 30, (c) => manaOff(s, own, c))}${stolenDie(s, own, true)}</span><span class="poolbox" data-pool="crystals"><span class="lbl" data-kw="crystal">Crystals</span>${mana(own.crystals, 'crystal', `tc${own.id}`, 30)}</span>${s.phase === 'turns' ? manaRules(s, own).filter((r) => r.left.length).map((r) => `<span class="chip big tollchip" data-owntoll ${tip(`<b class="ttitle">${esc(r.name)}</b>${line(explained(r.about))}`)}>${iconSvg('wound', 18)}${esc(r.short)}</span>`).join('') : ''}` : '');
     // The Source is shared, so its dice show above the hand whoever's turn it is, beside the Mana and Crystals (G29).
     // (Drawn after the choices under it, which may have spoken for a die: `held`.)
     const source = (): string => `<span class="srcbox poolbox"><span class="lbl" data-kw="source">${extraOf('icon-die') ? iconSvg('die', 16) : ''}Source</span>${sourceCount(s)}<span class="dice">${dice(s)}</span></span>`;
@@ -4145,7 +4157,7 @@ function draw(): void {
   walker = aimed ? null : shown?.id ?? null;
   app().innerHTML = `<div class="layout${replay ? ' replaying' : ''}">
     <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${extraOf(`time-${s.time}`) ? `<span class="chip ${s.time} painted" data-kw="${s.time}">${pictureSvg(extraOf(`time-${s.time}`)!, 20)}${s.time === 'day' ? 'Day' : 'Night'}</span>` : chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn"><span class="turnpic" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, heroColor(p.hero, p.id), 26)}</span> ${prompt}</span><button class="scorebtn" data-guide-open title="How to win: the score so far, what every point comes from, and what wins games">${scoreMark()}Score</button><button class="encbtn" data-enc-open="" title="Encyclopedia: every monster, site, Unit, card and Skill, to search and read (E)">${bookMark()} Encyclopedia</button>${visualsMenu()}${textMenu()}${animButton()}${lockButton()}${rewindButton()}<button id="reload" title="Reload the page, for instance to get a newer version. The game carries on from where it is.">⟳ Reload</button>${online ? '' : `<button id="menu" title="${tutorial ? 'Leave the tutorial for the first screen.' : 'Back to the first screen. This game is kept, and can be continued from there.'}">Menu</button>`}</div>
-    <div class="mapwrap${s.time === 'night' ? ' night' : ''}${aimed ? ' aiming' : ''}">${aimed ? mapSvg(aimed, landings, human, null) : mapSvg(s, legal, human, replay ? pid : null)}${human && !replay ? mapBanner(s, p) : ''}${roundBand(s)}${rewindBand()}${dareAsk(s, legal)}${askHtml}${s.combat ? combatScreen(s, human && !replay ? legal : [], fightTop, step && coachAt === 'fight' ? coach('fight') : '') : ''}${replay || s.phase !== 'turns' ? '' : inPlay(p)}<div class="mapctl"><button data-turn="-1" title="Turn the map left by one side (double-click: back to the usual view)" aria-label="Turn the map left">⟲</button><button data-turn="1" title="Turn the map right by one side (double-click: back to the usual view)" aria-label="Turn the map right">⟳</button>${mapTurn ? `<button data-turn="0" class="turnback" title="Turn the map back to the usual view">${mapTurn <= 3 ? mapTurn * 60 : (mapTurn - 6) * 60}° ✕</button>` : ''}<button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button>${tilesBox(s)}</div>${said}${hexPanel(s, aimed ? legal.filter((a) => a.type !== 'move') : legal)}${step && coachAt === 'map' ? coach('map') : ''}${atSite && recruiting ? recruitView(s, p, legal) : ''}${glory ? gloryView(s, p, legal) : ''}${panel && (panel.at === 'map' || panel.hidden) ? panel.html : ''}${atSite && buying ? buyView(s, p, legal) : ''}${learnHere && learningOpen ? learningView(s, p, legal) : ''}${!replay && pileHero !== null && s.players[pileHero] && pileHero !== shown?.id ? pileView(s.players[pileHero], false) : shown && !replay ? pileView(shown) : (pileOpen = null, '')}${preparing && prepActs.length ? prepView(p, prepActs, legal) : ''}</div>
+    <div class="mapwrap${s.time === 'night' ? ' night' : ''}${aimed ? ' aiming' : ''}">${aimed ? mapSvg(aimed, landings, human, null) : mapSvg(s, legal, human, replay ? pid : null)}${human && !replay ? mapBanner(s, p) : ''}${roundBand(s)}${rewindBand()}${woundNotesHtml(shown)}${dareAsk(s, legal)}${askHtml}${s.combat ? combatScreen(s, human && !replay ? legal : [], fightTop, step && coachAt === 'fight' ? coach('fight') : '') : ''}${replay || s.phase !== 'turns' ? '' : inPlay(p)}<div class="mapctl"><button data-turn="-1" title="Turn the map left by one side (double-click: back to the usual view)" aria-label="Turn the map left">⟲</button><button data-turn="1" title="Turn the map right by one side (double-click: back to the usual view)" aria-label="Turn the map right">⟳</button>${mapTurn ? `<button data-turn="0" class="turnback" title="Turn the map back to the usual view">${mapTurn <= 3 ? mapTurn * 60 : (mapTurn - 6) * 60}° ✕</button>` : ''}<button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button>${tilesBox(s)}</div>${said}${hexPanel(s, aimed ? legal.filter((a) => a.type !== 'move') : legal)}${step && coachAt === 'map' ? coach('map') : ''}${atSite && recruiting ? recruitView(s, p, legal) : ''}${glory ? gloryView(s, p, legal) : ''}${panel && (panel.at === 'map' || panel.hidden) ? panel.html : ''}${atSite && buying ? buyView(s, p, legal) : ''}${learnHere && learningOpen ? learningView(s, p, legal) : ''}${!replay && pileHero !== null && s.players[pileHero] && pileHero !== shown?.id ? pileView(s.players[pileHero], false) : shown && !replay ? pileView(shown) : (pileOpen = null, '')}${preparing && prepActs.length ? prepView(p, prepActs, legal) : ''}</div>
     <div class="tray${s.time === 'night' ? ' night' : ''}${handShut ? ' shut' : ''}">${tray}</div>${grips()}
     <div class="side">${panel && panel.at === 'side' && !panel.hidden ? panel.html : leaveHtml}
       <div class="sidescroll">
@@ -4168,7 +4180,8 @@ function draw(): void {
   // The sizes the borders were dragged to (resize.ts), kept within their limits for this window.
   applySizes();
   // `then`: what an enemy's row goes on to. `asked`: the click has been asked about already, in words that say this too.
-  const act = (a: Action, then?: () => void, asked = false) => {
+  // `told`: the panel it was clicked on says what Wounds it costs.
+  const act = (a: Action, then?: () => void, asked = false, told = false) => {
     // (What the lesson does not ask for is not played there anyway.)
     if (leftover(a, s, legal, influenceShown(s, p), () => siteOptions(s, p, legal)) && !(tutorial && !lessonWants(a)) && !fightDue()) {
       dropChoice();
@@ -4178,9 +4191,9 @@ function draw(): void {
       return render(null);
     }
     const go = (): void => { perform(a); then?.(); };
-    if (asked || !warnFirst([a], go, !!then)) go();
+    if (asked || !warnFirst([a], go, !!then, told)) go();
   };
-  app().querySelectorAll<HTMLElement>('[data-act]').forEach((el) => (el.onclick = () => act(legal[Number(el.dataset.act)])));
+  app().querySelectorAll<HTMLElement>('[data-act]').forEach((el) => (el.onclick = () => act(legal[Number(el.dataset.act)], undefined, false, el.matches('[data-panelgo]') && !!panel?.view.wounds)));
   // Every button of the Turn box and the choice menus says on pointing what it does, costs and ends (G73).
   const helpOn = (el: HTMLElement, h: Help | null) => {
     if (!h || el.hasAttribute('data-tip')) return;
@@ -4290,6 +4303,7 @@ function draw(): void {
   app().querySelectorAll<HTMLElement>('[data-prep-close]').forEach((el) => (el.onclick = () => { preparing = false; render(null); }));
   app().querySelectorAll<HTMLElement>('[data-leaveanyway]').forEach((el) => (el.onclick = () => { if (leaving) perform(leaving.a); }));
   app().querySelectorAll<HTMLElement>('[data-keepplaying]').forEach((el) => (el.onclick = () => { leaving = null; hideTips(); render(null); }));
+  app().querySelectorAll<HTMLElement>('[data-woundnoteok]').forEach((el) => (el.onclick = () => { woundNotes = woundNotes.filter((x) => x.pid !== shown?.id); hideTips(); render(null); }));
   app().querySelectorAll<HTMLElement>('[data-lockgo]').forEach((el) => (el.onclick = () => { const w = warned; warned = null; hideTips(); if (w && game?.state === w.at) w.go(); else render(null); }));
   app().querySelectorAll<HTMLElement>('[data-lockback]').forEach((el) => { el.onclick = () => { warned = null; hideTips(); render(null); }; el.focus?.({ preventScroll: true }); });
   app().querySelectorAll<HTMLInputElement>('[data-lockoff]').forEach((el) => (el.onchange = () => setLockWarnings(!el.checked)));
@@ -4592,6 +4606,7 @@ function draw(): void {
     // The step that was taken back is no longer part of the turn; it is played backwards.
     if (tutorial) lessonUnsaid();
     else { retrace(game!, taken); unsay(moves.slice(taken.index), game!.moves.slice(taken.index)); }
+    woundNotes = woundNotes.filter((x) => x.pid !== actor);
     noHold();
     const undone = taken.action;
     selectedCard = null;
@@ -4646,17 +4661,22 @@ function noWayBack(s: GameState, acts: Action[], row = false): string[] | null {
   } catch { return null; }
   return fixed ? brings : null;
 }
-/** Warn before these actions, if one of them cannot be taken back and the player wants to be told; `go` is what the click was for. */
-function warnFirst(acts: Action[], go: () => void, row = false): boolean {
-  if (!game || replay || !lockWarnings() || fightDue()) return false;
+/**
+ * Warn before these actions, if one of them cannot be taken back and the player wants to be told, or if they cost the
+ * hero a Wound; `go` is what the click was for. `told`: the Wound has been said where it was clicked.
+ */
+function warnFirst(acts: Action[], go: () => void, row = false, told = false): boolean {
+  if (!game || replay || fightDue()) return false;
   // (What the lesson does not ask for is not played there anyway.)
   if (tutorial && !lessonWants(acts[0])) return false;
   const s = game.state;
-  const brings = noWayBack(s, acts, row);
-  if (!brings) return false;
+  const brings = lockWarnings() ? noWayBack(s, acts, row) : null;
   const last = acts[acts.length - 1];
   const name = playName(acts[0], s);
-  warned = { at: s, what: `${name && acts[0].type === 'playCard' ? `${name}: ` : ''}${describeFor(acts.length > 1 && last.type === 'move' ? last : acts[0], s)}`, brings, go };
+  // A Wound it would cost is said too, whatever the player wants to be told of Undo (Sam, 2026-12-30).
+  const hurt = woundWarning(s, acts, name);
+  if (!brings && (!hurt || told)) return false;
+  warned = { at: s, what: `${name && acts[0].type === 'playCard' ? `${name}: ` : ''}${describeFor(acts.length > 1 && last.type === 'move' ? last : acts[0], s)}`, brings, go, wounds: hurt, safer: hurt ? safer(acts[0], game.legal(), s) : [], icon: iconSvg('wound', 34) };
   listOpened = Date.now();
   hideTips();
   render(null);
@@ -4706,6 +4726,7 @@ function perform(a: Action, heard = false): number {
   if (!heard) online?.local(a);
   const after = game.state;
   say(before, a, after);
+  tellWounds(before, a, after);
   // G104: a reward that rolled for crystals says what each die showed and what it gave, in the log and on screen.
   const rolled = after.players[pid].crystalRolls;
   if (rolled && rolled.seq !== before.players[pid].crystalRolls?.seq) {
@@ -4739,6 +4760,26 @@ function perform(a: Action, heard = false): number {
   // The next hero waits for the motion to finish; planning a turn would otherwise freeze it half way.
   scheduleAi(Math.max(350, ms));
   return ms;
+}
+
+/** Tell this screen's heroes of the Wounds an action gave them, and of a rival's Skill or Spell that will give more. */
+function tellWounds(before: GameState, a: Action, after: GameState): void {
+  const by = currentPlayerId(before);
+  woundNotes = woundNotes.filter((x) => x.pid !== by && after.round === before.round);
+  const local = (pid: number): boolean => control(pid) === 'local';
+  for (const w of woundNews(before, a, after, playName(a, before), true)) if (local(w.pid)) woundNotes.push({ pid: w.pid, title: `You took ${woundCount(w.n)}`, lines: w.why });
+  // (Healing that waits to be spent, as a Unit is wounded too, is easily taken for none.)
+  if (by !== null && local(by) && 'ops' in a && a.ops.some((o) => o.op === 'heal')) {
+    const p = after.players[by];
+    if (p.healPoints > before.players[by].healPoints && p.hand.includes('wound')) woundNotes.push({ pid: by, title: `Healing ${p.healPoints} is waiting for you`, lines: ['No Wound has been healed yet, because you also have a wounded Unit: choose which to heal, in your hand or on the Unit', 'What is left is lost when your turn ends'] });
+  }
+  for (const p of after.players) if (p.id !== by && local(p.id)) for (const r of newRules(before, after, p)) woundNotes.push({ pid: p.id, title: `${r.name} is in force`, lines: [r.about] });
+}
+/** Those of the hero whose hand is on screen, over the map. */
+function woundNotesHtml(who: Player | null): string {
+  const mine = woundNotes.filter((x) => x.pid === who?.id);
+  if (!mine.length || replay) return '';
+  return `<div class="woundnotes" role="status" data-key="woundnotes">${mine.map((x) => `<div class="woundnote" data-woundnote>${iconSvg(x.title.startsWith('Healing') ? 'heal' : 'wound', 30)}<div><b>${esc(x.title)}</b>${x.lines.map((l) => `<p>${explained(cap(l))}</p>`).join('')}</div></div>`).join('')}<button data-woundnoteok>OK</button></div>`;
 }
 
 /** Whether an action is the one the lesson asks for now, or the second that the same click brings. */
@@ -5413,6 +5454,7 @@ function show(g: Game): void {
   if (aiTimer) clearTimeout(aiTimer);
   if (replayTimer) clearTimeout(replayTimer);
   noHold();
+  woundNotes = [];
   game = g;
   inspect = null;
   asking = null;

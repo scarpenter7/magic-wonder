@@ -2,7 +2,7 @@ import { CARDS, EXPLORE_COST, HEALING_COST, MAX_CRYSTALS, WOUND, levelFor, level
 import type { EnemyGroup } from './enemies';
 import {
   CHAOS, applyOps, asPast, past, attackerDef, baseDef, blackPayments, canBlock, canBlockShort, canDefeat, cumbersomeHere, dropNonWounds, enemyAbilities, enemyAttack, enemyResists,
-  mindReadCards, mindReadSettle, mindReadYield, mindStealPicks, paymentOptions, paymentSets, resolutions, rollCrystals, standBack, standIn, standing,
+  mindReadCards, mindReadSettle, mindReadYield, mindStealPicks, noteWound, notingWounds, paymentOptions, paymentSets, resolutions, rollCrystals, standBack, standIn, standing, type WoundNote,
 } from './effects';
 import { distance, key, neighbors, slotHexes } from './hex';
 import { Rng } from './rng';
@@ -1461,6 +1461,7 @@ function withdraw(state: GameState, p: Player): void {
   while (p.trail?.length && noStanding(state, p, state.hexes[key(p.q, p.r)])) {
     [p.q, p.r] = p.trail.pop()!.split(',').map(Number);
     p.hand.push(WOUND);
+    noteWound(p.id, { by: 'withdrawal' });
     p.woundsThisTurn++;
   }
 }
@@ -1856,6 +1857,12 @@ export interface ApplyResult {
    */
   known?: true;
 }
+
+/**
+ * The Wounds this action gives, to whom and why, those of a fight aside: tried out, and nothing is changed. (Where dice
+ * or a random crystal decide, this knows how they will fall: it is for telling what happened, not what will.)
+ */
+export const woundsOf = (state: GameState, action: Action): WoundNote[] => notingWounds(() => { applyAction(state, action, true); });
 
 const RANDOM_OPS = new Set(['meltdown', 'mindRead', 'draw', 'rollWound', 'rollCrystals', 'dieCrystal', 'woundDraw', 'takeOffer', 'undiscardRandom', 'healingRitual', 'manaStorm', 'rollWounds']);
 

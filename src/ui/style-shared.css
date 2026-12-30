@@ -1539,6 +1539,17 @@ body[data-theme="midjourney"] :is(.hv-cards h2, .hv-skills h3) { font-family: 'M
 #map .hexover polygon { fill: none; stroke-linejoin: round; }
 #map .hexover .edge { stroke: #140c04; stroke-width: 5.2; stroke-opacity: .85; }
 #map .hexover .line { stroke: #fffaf0; stroke-width: 2.2; }
+/* ---- What it takes to get to a space (Sam, 2026-12-30; ways.ts): first in its tip and its panel, and a mark on the map
+   for the space under the mouse or looked at. Gold: the Move is there; amber: some is wanting, or not this turn; grey: no way. */
+.tway { display: flex; flex-direction: column; gap: 1px; flex: none; margin: 6px 0; padding: 5px 9px 6px; border-left: 3px solid #e8c46a; border-radius: 4px; background: #e8c46a22; color: #f4ead2; line-height: 1.35; }
+.tway > b { display: flex; align-items: center; gap: 5px; font-size: 1.12em; color: #ffe9a0; }
+.tway > span { font-size: .95em; }
+.tway.short { border-left-color: #ff9d45; background: #ff9d451f; } .tway.short > b { color: #ffc58a; }
+.tway.no { border-left-color: #a9a294; background: #a9a2941f; } .tway.no > b { color: #ddd6c6; }
+.mcost.way circle, .mcost.way.none circle { fill: #1b1410; fill-opacity: 1; stroke: #fffaf0; stroke-width: 1; stroke-dasharray: none; } .mcost.way text { fill: #fff6d8; }
+.mcost.way.fight circle { fill: #5a120b; stroke: #ff8a70; }
+.mcost.way.none circle { stroke: #b9b2a4; } .mcost.way.none text { fill: #d8d1c2; }
+.mcost.way rect { fill: #1b1410; stroke: #ffb066; stroke-width: .8; } .mcost.way text.note { fill: #ffd9ae; stroke: none; font: 800 5.8px system-ui; letter-spacing: .04em; text-anchor: middle; }
 /* A hero pointed at on the map or in the Heroes list (herolink.ts): the same pale line round both. */
 .heroline { display: none; }
 #map .linked .heroline { display: inline; }
@@ -1695,14 +1706,15 @@ body[data-css="storybook"] .wl-panel { background: var(--grain, none), linear-gr
 /* On a small map they keep to the picture and the number, so as to hide little of the land. */
 @container (max-width: 700px) or (max-height: 280px) { .mapctl .tilecount > span { display: none; } .mapctl .tilecount { padding-right: 8px; } }
 .tilerules { margin: 3px 0 0; padding-left: 17px; } .tilerules li { margin-top: 4px; }
-/* ---- What it takes to get to a space (Sam, 2026-12-30; ways.ts): first in its tip and its panel, and a mark on the map
-   for the space under the mouse or looked at. Gold: the Move is there; amber: some is wanting, or not this turn; grey: no way. */
-.tway { display: flex; flex-direction: column; gap: 1px; flex: none; margin: 6px 0; padding: 5px 9px 6px; border-left: 3px solid #e8c46a; border-radius: 4px; background: #e8c46a22; color: #f4ead2; line-height: 1.35; }
-.tway > b { display: flex; align-items: center; gap: 5px; font-size: 1.12em; color: #ffe9a0; }
-.tway > span { font-size: .95em; }
-.tway.short { border-left-color: #ff9d45; background: #ff9d451f; } .tway.short > b { color: #ffc58a; }
-.tway.no { border-left-color: #a9a294; background: #a9a2941f; } .tway.no > b { color: #ddd6c6; }
-.mcost.way circle, .mcost.way.none circle { fill: #1b1410; fill-opacity: 1; stroke: #fffaf0; stroke-width: 1; stroke-dasharray: none; } .mcost.way text { fill: #fff6d8; }
-.mcost.way.fight circle { fill: #5a120b; stroke: #ff8a70; }
-.mcost.way.none circle { stroke: #b9b2a4; } .mcost.way.none text { fill: #d8d1c2; }
-.mcost.way rect { fill: #1b1410; stroke: #ffb066; stroke-width: .8; } .mcost.way text.note { fill: #ffd9ae; stroke: none; font: 800 5.8px system-ui; letter-spacing: .04em; text-anchor: middle; }
+
+/* No Wound comes as a surprise (Sam, 2026-12-30; woundwarn.ts): what would cost one, and why one was taken, in red. */
+.lockpop > .choices.cardpanel.woundwarn { border-color: #ff5a4a; } .woundwarn .phead2 b { color: #ffd9d2; }
+.woundwarn .ptips.why { background: #c2271b38; border-left-color: #ff5a4a; color: #ffe1dc; font-weight: 600; } .woundwarn .ptips { list-style: disc; }
+.woundwarn .safer { color: #cfe9b8; }
+.cardpanel .ptips.tolls { background: #c2271b38; border-left-color: #ff5a4a; color: #ffe1dc; }
+.pwound { flex: none; display: flex; align-items: center; gap: 12px; margin: 6px 16px 6px; padding: 6px 13px; border: 2px solid #ff5a4a; border-radius: 8px; background: #7a1a12e0; color: #ffe1dc; font-size: 16px; line-height: 1.35; } .pwound > svg { flex: none; } .pwound b { display: block; font-size: 17px; color: #fff; } .pwound p { margin: 0; }
+small.costswound { display: block; color: #ffb3a6 !important; font-weight: 700; }
+.chip.tollchip { background: #7a1a12e0; border-color: #ff5a4a; color: #ffe1dc; font-weight: 700; } .chip.tollchip svg { flex: none; }
+.woundnotes { position: absolute; z-index: 40; top: 12px; left: 50%; transform: translateX(-50%); width: min(600px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow-y: auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 2px solid #ff5a4a; border-radius: 10px; background: #3a0f0af2; color: #ffe1dc; font-size: 16px; line-height: 1.35; box-shadow: 0 6px 24px #000a; }
+.woundnote { display: flex; align-items: center; gap: 12px; } .woundnote > svg { flex: none; } .woundnote b { display: block; font-size: 18px; color: #fff; } .woundnote p { margin: 2px 0 0; }
+.woundnotes > button { align-self: flex-end; min-width: 90px; justify-content: center; text-align: center; }
