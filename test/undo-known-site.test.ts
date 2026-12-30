@@ -175,7 +175,7 @@ describe('records of online games', () => {
     ];
     vi.useFakeTimers();
     const hub = new Hub();
-    const hooks = (of: () => Session) => ({ load() {}, changed() {}, apply(e: Entry) { const g = of().game!; if (e.type === 'undo') g.undo(e); else g.act(e); return 0; } });
+    const hooks = (of: () => Session) => ({ load() {}, changed() {}, apply(e: Entry) { const g = of().game!; if (e.type === 'undo') g.undo(e); else if (e.type === 'rewind') g.rewind(e.to); else g.act(e); return 0; } });
     const hostNet = (await connect(hub.viewer({ id: 'u_owner', level: 'admin' })))!;
     let host!: Session;
     host = Session.host(hostNet, hooks(() => host), { seats: ['Krang', 'Tovak'].map((hero, i) => ({ hero, kind: i ? 'remote' as const : 'local' as const, who: null, name: '' })), seed: 3232, rounds: 4 }, 'Kim');
