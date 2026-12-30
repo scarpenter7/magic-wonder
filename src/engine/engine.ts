@@ -2772,7 +2772,7 @@ const stands = (e: TurnEntry, end: UndoEnd): boolean =>
 
 /** Points a move spends. */
 interface Spends {
-  of: 'healing' | 'harvest' | 'again' | 'attack' | 'block' | 'move' | 'influence';
+  of: 'healing' | 'harvest' | 'crystal' | 'again' | 'attack' | 'block' | 'move' | 'influence';
   /** How many there are of them, and whether whatever it takes to spend them this way is there. */
   pool: (state: GameState, p: Player) => [points: number, way: boolean];
   /** It empties the pool: every play that filled it has its share in the move. */
@@ -2793,6 +2793,7 @@ const BUYS: Spends = { of: 'influence', own: true, pool: (s, p) => [influenceHel
 const SPENDS: Partial<Record<Action['type'], Spends>> = {
   healWound: HEALS,
   healUnit: HEALS,
+  chooseCrystal: { of: 'crystal', pool: (_, p) => [p.pendingCrystals, true] },
   harvest: { of: 'harvest', pool: (_, p) => [p.harvest, true] },
   again: { of: 'again', pool: (_, p) => [p.again?.left ?? 0, true] },
   attack: { of: 'attack', all: true, pool: ({ combat: c }) => [c ? sum(c.points.ranged) + sum(c.points.siege) + sum(c.points.melee) : 0, true] },

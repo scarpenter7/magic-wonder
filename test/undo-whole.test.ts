@@ -178,6 +178,20 @@ describe('what a play gave goes with it or not at all', () => {
     expect(g.undoPlan()).toMatchObject({ ok: false, why: 'tied', index: 1, source: 0, blocker: 0 });
   });
 
+  it('the colour chosen for a crystal stays with the card that rolled it', () => {
+    let g: Game | null = null;
+    for (let seed = 1; seed < 200 && !g; seed++) {
+      const t = turn(['endless-gem-pouch', 'tranquility'], {}, { '1,0': orc });
+      t.state.rngState = seed;
+      play(t, 'endless-gem-pouch', 'basic');
+      if (me(t).pendingCrystals === 1) g = t;
+    }
+    make(g!, 'chooseCrystal');
+    expect(g!.undoPlan()).toMatchObject({ ok: true, index: 1 });
+    play(g!, 'tranquility', 'basic', draws);
+    expect(g!.undoPlan()).toMatchObject({ ok: false, why: 'tied', index: 1, source: 0 });
+  });
+
   it('an attack goes with every card behind it, a block with the card that made it', () => {
     const g = turn(['rage', 'swift-bolt', 'determination', 'tranquility'], {}, { '1,0': orc });
     g.act({ type: 'challenge', targets: ['1,0'] });
@@ -229,7 +243,7 @@ describe('what a play gave goes with it or not at all', () => {
 });
 
 describe('every kind of play', () => {
-  const PARTS = new Set(['healWound', 'healUnit', 'again', 'harvest', 'agility', 'parley', 'wings', 'cumber', 'attack', 'block', 'shortBlock']);
+  const PARTS = new Set(['healWound', 'healUnit', 'chooseCrystal', 'again', 'harvest', 'agility', 'parley', 'wings', 'cumber', 'attack', 'block', 'shortBlock']);
   /** Without the turn's move `g`, could its move `i` still be made? */
   const needs = (t: readonly TurnEntry[], i: number, g: number): boolean => {
     let s = t[g].before;
@@ -275,7 +289,7 @@ describe('every kind of play', () => {
           if (left.includes(i) || !PARTS.has(e.action.type)) return;
           const words = `seed ${seed}: ${told(g).join(', ')}, without ${e.action.type}`;
           if (e.action.type.startsWith('heal')) expect(t.some((m, k) => k < i && !left.includes(k) && gave(m, 'heal')), words).toBe(true);
-          else expect(left.filter((k) => k < i && ['playCard', 'useUnit', 'useSkill'].includes(t[k].action.type) && 'ops' in t[k].action && (t[k].action as Play).ops.some((o) => o.op === e.action.type) && needs(t, i, k)), words).toEqual([]);
+          else expect(left.filter((k) => k < i && ['playCard', 'useUnit', 'useSkill'].includes(t[k].action.type) && 'ops' in t[k].action && (t[k].action as Play).ops.some((o) => o.op === e.action.type || (e.action.type === 'chooseCrystal' && /rollCrystals|dieCrystal/.test(o.op))) && needs(t, i, k)), words).toEqual([]);
         });
       }
     }
