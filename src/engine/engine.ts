@@ -132,6 +132,27 @@ function afterAction(a: Action): boolean {
   return false;
 }
 
+/** What Move is, and what only a walk can use: nothing of it is left once the hero has dealt with the locals. */
+const FOR_WALKING = new Set<Op['op']>(['move', 'moveBonus', 'terrain', 'terrainOnce', 'harvest', 'flight', 'spaceBending']);
+/** Steps that are no gain by themselves: what is given up for the rest, and what waits for a fight that cannot come any more. */
+const NO_GAIN = new Set<Op['op']>(['pay', 'discard', 'throwAway', 'playExtra', 'playWound', 'using', 'shifted', 'again', 'agility', 'ambush']);
+
+/** Whether this hero has dealt with the locals or done the turn's action, or rested: no walking on this turn. */
+export const movedOut = (state: GameState, p: Player): boolean => !state.combat && (p.interacted || p.actionDone || p.rested);
+
+/**
+ * Whether these steps give nothing but Move to a hero who has dealt with the locals, and so cannot move any more (Sam,
+ * 2026-12-30: "it should block the player from playing move cards since they can't move. That includes cards played
+ * sideways"). With something else in them that still counts (Refreshing Walk with a Wound to heal, Steady Tempo going
+ * back to the deck) they stay open. A gold Master of Chaos turns the same way whatever it is used for.
+ */
+const onlyWalks = (p: Player, ops: Op[]): boolean =>
+  p.interacted && ops.some((o) => FOR_WALKING.has(o.op)) && ops.every((o) => FOR_WALKING.has(o.op) || NO_GAIN.has(o.op) || (o.op === 'chaos' && o.to === 'gold'));
+
+/** Whether a way to use a card, Unit or Skill is closed because the hero's moving, or the turn's action, is over. */
+export const tooLate = (state: GameState, p: Player, ops: Op[]): boolean =>
+  !state.combat && (p.actionDone || p.rested ? ops.some((o) => AFTER_ACTION_BARRED.has(o.op)) : onlyWalks(p, ops));
+
 /** A card or Unit use that leaves the hero free to rest this turn (rules 7): one that heals, or only does something special. */
 const quietUse = (ops: Op[]): boolean => ops.some((o) => o.op === 'heal') || !ops.some((o) => AFTER_ACTION_BARRED.has(o.op));
 
@@ -683,6 +704,13 @@ function againActions(state: GameState, p: Player): Action[] {
   return heightened(state, p, actions.filter((a) => a.type === 'again' && !(done && a.ops.some((o) => AFTER_ACTION_BARRED.has(o.op)))));
 }
 
+/** Those offered: once the hero cannot move any more, none that only gives Move, unless the card has nothing else to do. */
+function againOffered(state: GameState, p: Player): Action[] {
+  const actions = againActions(state, p);
+  const useful = past.all ? actions : actions.filter((a) => !('ops' in a) || !onlyWalks(p, a.ops));
+  return useful.length ? useful : actions;
+}
+
 /** The plays that games already played may hold in their record, though the rules no longer offer them (see `past`). */
 export const pastActions = (state: GameState): Action[] => asPast('all', () => legalActions(state));
 
@@ -713,7 +741,7 @@ export function legalActions(state: GameState): Action[] {
   // A crystal to choose is chosen at once, in a fight too (Sam, 2026-12-29: its mana may be wanted there).
   if (p.pendingCrystals > 0 && !past.all) return crystalChoice(p);
   // Maximal Effect goes on with the card thrown away before anything else is done.
-  if (p.again) return [...againActions(state, p), ...(state.rules >= 7 && p.drawOwed && longNightReady(state, p) ? [{ type: 'longNight' } as Action] : [])];
+  if (p.again) return [...againOffered(state, p), ...(state.rules >= 7 && p.drawOwed && longNightReady(state, p) ? [{ type: 'longNight' } as Action] : [])];
 
   const c = state.combat;
   if (c) {
@@ -803,7 +831,9 @@ export function legalActions(state: GameState): Action[] {
   // that, as in any turn: below.)
   if (hasCards && !playable && freshTurn && state.rules < 8) return [...actions, { type: 'slowRecovery' }];
 
-  actions.push(...cardActions(state, p), ...unitActions(state, p), ...skillActions(state, p), ...healUnitActions(p));
+  const plays = [...cardActions(state, p), ...unitActions(state, p), ...skillActions(state, p)];
+  // (Games already played hold Move played after dealing with the locals in their record.)
+  actions.push(...(p.interacted && !past.all ? plays.filter((a) => !('ops' in a) || !onlyWalks(p, a.ops)) : plays), ...healUnitActions(p));
   // Nothing but Wounds left after a card that healed: the hero may still rest, and recovers slowly.
   if (hasCards && !playable && mayRest(state, p)) actions.push({ type: 'slowRecovery' });
 
