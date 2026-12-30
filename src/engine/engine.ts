@@ -2603,6 +2603,18 @@ export type UndoPlan =
 export interface UndoEntry { type: 'undo'; end?: true | 'dice' }
 type UndoEnd = UndoEntry['end'];
 
+/**
+ * Taking the whole game back to an earlier turn, other heroes' turns included (Sam, 2026-12-30). `to`: the game goes on
+ * from where it stood after the first `to` lines of its history. Nothing leaves the history: this is one more line of
+ * it, so every page that reads it comes out the same, and going back to just before this line takes it back.
+ */
+export interface RewindEntry { type: 'rewind'; to: number }
+
+/** One line of a game's history, and the hero who was to act when it was made (null for a rewind). */
+export interface PastLine { entry: Action | UndoEntry | RewindEntry; actor: number | null }
+/** A line that still stands: where it is in the history, and the one before it that stands. */
+interface Standing { line: PastLine; at: number; before: Standing | null }
+
 /** How many of the latest moves Undo tries before it gives up (each try plays the moves after it again). */
 const UNDO_TRIES = 8;
 
@@ -2677,7 +2689,73 @@ export class Game {
   private plan: UndoPlan | undefined;
   /** Whether the latest move revealed something or passed play. */
   lastFixed = false;
-  constructor(public state: GameState) {}
+  /** Every line since the game began (or was opened) here, taken back or not, and the game they began from. */
+  private past: PastLine[] = [];
+  private from: GameState;
+  /** For each number of lines, the last one that still stands after so many. */
+  private tips: (Standing | null)[] = [null];
+  constructor(public state: GameState) { this.from = state; }
+
+  /** The game's history: where it begins, and all its lines. */
+  get history(): { start: GameState; lines: readonly PastLine[] } {
+    return { start: this.from, lines: this.past };
+  }
+
+  /** The lines that still stand, oldest first, each with its place in the history. */
+  standing(after = this.past.length): { at: number; line: PastLine }[] {
+    const out: { at: number; line: PastLine }[] = [];
+    for (let s = this.tips[after]; s; s = s.before) out.push({ at: s.at, line: s.line });
+    return out.reverse();
+  }
+
+  private note(entry: PastLine['entry'], actor: number | null): void {
+    const line = { entry, actor };
+    this.tips.push(entry.type === 'rewind' ? this.tips[entry.to] : { line, at: this.past.length, before: this.tips[this.past.length] });
+    this.past.push(line);
+  }
+
+  /** The game as it stood after so many lines of its history. */
+  stoodAt(after: number): Game {
+    const g = new Game(this.from);
+    for (const { line } of this.standing(after)) if (line.entry.type === 'undo') g.undo(line.entry); else g.act(line.entry as Action, true);
+    return g;
+  }
+
+  /** Whether the history has such a point to go back to. */
+  mayRewind(to: number): boolean {
+    return Number.isInteger(to) && to >= 0 && to < this.past.length;
+  }
+
+  /** Go back to where the game stood after the first `to` lines of its history. What Undo can take back there comes back too. */
+  rewind(to: number): void {
+    if (!this.mayRewind(to)) throw new Error('Nothing to go back to');
+    const then = this.stoodAt(to);
+    this.note({ type: 'rewind', to }, null);
+    this.turn = then.turn;
+    this.state = then.state;
+    this.lastFixed = false;
+    this.plan = undefined;
+  }
+
+  /** A game with this history, as it stands at its end. */
+  static retold(start: GameState, lines: readonly PastLine[]): Game {
+    const g = new Game(start);
+    for (const { entry, actor } of lines) {
+      if (entry.type === 'rewind' && !g.mayRewind(entry.to)) throw new Error('Nothing to go back to');
+      g.note(entry, actor);
+    }
+    const then = g.stoodAt(lines.length);
+    g.turn = then.turn;
+    g.state = then.state;
+    return g;
+  }
+
+  /** Take over the history of the same game told from further back. */
+  recall(other: Game): void {
+    this.from = other.from;
+    this.past = other.past;
+    this.tips = other.tips;
+  }
 
   /** The moves of the turn so far, oldest first. */
   get moves(): readonly TurnEntry[] {
@@ -2688,16 +2766,18 @@ export class Game {
     return legalActions(this.state);
   }
 
-  act(action: Action): void {
+  /** `again`: the move was made before, by the rules, and is only made once more. */
+  act(action: Action, again = false): void {
     const before = this.state;
     const actor = currentPlayerId(before);
-    const result = applyAction(before, action);
+    const result = applyAction(before, action, again);
     const after = result.state;
     const passes = actor === null || actor === undefined || currentPlayerId(after) !== actor || after.round !== before.round || after.phase !== before.phase;
     const fixed = result.irreversible && !result.passed;
     if (fixed && passes) this.turn = [];
     else this.turn.push({ action, before, after, fixed, key: actionKey(before, action), reveal: fixed || action.type === 'endTurn' ? revealOf(before, after, actor!) : '', actor: actor ?? null });
     this.state = after;
+    this.note(action, actor ?? null);
     this.lastFixed = result.irreversible;
     this.plan = undefined;
   }
@@ -2767,6 +2847,8 @@ export class Game {
    * which of the turn's moves it was, and how many moves it replaced from there on.
    */
   undo(entry?: UndoEntry): { index: number; action: Action; replaced: number } {
+    const said = entry ?? this.undoEntry() ?? { type: 'undo' as const };
+    const actor = currentPlayerId(this.state);
     let plan = entry ? this.planFrom(this.own(), entry.end) : this.undoPlan();
     if (!plan.ok && entry && !entry.end) plan = this.planFrom(0, undefined);
     if (!plan.ok) throw new Error('Nothing to undo');
@@ -2774,6 +2856,7 @@ export class Game {
     const action = this.turn[plan.index].action;
     this.turn = plan.entries;
     this.state = plan.state;
+    this.note(said, actor);
     this.lastFixed = false;
     this.plan = undefined;
     return { index: plan.index, action, replaced };

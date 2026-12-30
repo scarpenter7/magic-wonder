@@ -78,7 +78,7 @@ describe('the die taken with Mana Steal', () => {
     let guest!: Session;
     net.watchGames((g) => { games = g; });
     await vi.advanceTimersByTimeAsync(100);
-    guest = Session.join(net, { load() {}, changed() {}, apply(e: Entry) { const g = guest.game!; if (e.type === 'undo') g.undo(); else g.act(e); return 0; } }, games[0], 'Robin');
+    guest = Session.join(net, { load() {}, changed() {}, apply(e: Entry) { const g = guest.game!; if (e.type === 'undo') g.undo(); else if (e.type === 'rewind') g.rewind(e.to); else g.act(e); return 0; } }, games[0], 'Robin');
     guest.take(1);
     await vi.advanceTimersByTimeAsync(200);
     document.getElementById('go')!.click();

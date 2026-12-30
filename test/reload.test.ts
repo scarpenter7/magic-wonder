@@ -202,7 +202,7 @@ describe('carrying a game across a reload', () => {
     const hostPage = hub.viewer({ id: 'u_other', level: 'admin' });
     const hostNet = (await connect(hostPage))!;
     let host!: Session;
-    host = Session.host(hostNet, { load() {}, changed() {}, apply(e: Entry) { if (e.type === 'undo') host.game!.undo(e); else host.game!.act(e); return 0; } }, { seats: [{ hero: 'Krang', kind: 'local', who: null, name: '' }, { hero: 'Wolfhawk', kind: 'remote', who: null, name: '' }], seed: 4, rounds: 2 }, 'Kim');
+    host = Session.host(hostNet, { load() {}, changed() {}, apply(e: Entry) { if (e.type === 'undo') host.game!.undo(e); else if (e.type === 'rewind') host.game!.rewind(e.to); else host.game!.act(e); return 0; } }, { seats: [{ hero: 'Krang', kind: 'local', who: null, name: '' }, { hero: 'Wolfhawk', kind: 'remote', who: null, name: '' }], seed: 4, rounds: 2 }, 'Kim');
     localStorage.clear();
     vi.resetModules();
     document.body.innerHTML = '<div id="app"></div>';

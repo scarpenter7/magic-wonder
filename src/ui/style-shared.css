@@ -1594,6 +1594,22 @@ body.still .choices.cardpanel, body.still .mapbanner { animation: none; }
 .cardpanel .pfoot button { font-size: 16px; padding: 9px 16px; } .cardpanel .pfoot button.go { font-weight: 700; min-width: 150px; justify-content: center; }
 .side > .cardpanel .popts { grid-template-columns: 1fr; } .side > .cardpanel .cards .popts { justify-content: center; }
 .side > .cardpanel .pfoot button.go { flex: 1 1 auto; } .side > .cardpanel .psum { flex-basis: 100%; }
+/* Taking the game back to an earlier turn (rewind.ts): the turns so far, what goes, and the banner that tells everyone. */
+.rewindpop { position: fixed; inset: 0; z-index: 44; display: flex; align-items: center; justify-content: center; padding: 20px; background: #0a0603c4; }
+.rewindpop > .choices.cardpanel { position: relative; inset: auto; width: min(680px, 100%); max-height: 100%; }
+.rewind .rwlist { display: flex; flex-direction: column; gap: 6px; }
+.rewind .rwturn { display: flex; align-items: center; justify-content: flex-start; gap: 12px; width: 100%; margin: 0; padding: 7px 12px; text-align: left; white-space: normal; font-size: 16px; line-height: 1.25; border-radius: 8px; color: #fff8ea; background: #3a2f1c; border: 1.5px solid #8a744a; box-shadow: none; }
+.rewind button.rwturn:hover { background: #4b3c22; border-color: var(--accent, #e9c25a); }
+.rewind .rwturn.goes { background: #3a1d18; border-color: #a2503c; }
+.rewind .rwwho { flex: none; display: flex; } .rewind .rwtext { min-width: 0; } .rewind .rwtext small { display: block; margin-top: 2px; font-size: 14px; font-weight: 400; line-height: 1.3; color: #d8c9a6; }
+.rewind .rwplayer { font-weight: 400; color: #d8c9a6; } .rewind .rwplayer::before { content: "· "; }
+.rewind .rwnow { font-style: normal; font-size: 13px; padding: 1px 7px; margin-left: 4px; border-radius: 9px; background: var(--accent, #e9c25a); color: #241803; }
+.rewind .ptips { list-style: disc; } .rewind .ptips li.old { color: #ffb37a; font-weight: 700; } .rewind .psum:empty { flex: 1 1 0; }
+.rewindband { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 9; width: max-content; max-width: min(620px, calc(100% - 20px)); padding: 8px 20px 10px; text-align: center; background: #1b1410f6; color: #f4ead6; border: 2px solid var(--accent, #e9c25a); border-radius: 12px; box-shadow: 0 8px 26px #000c; cursor: default; zoom: var(--ts, 1); }
+.rewindband b { display: block; font: 700 22px/1.15 var(--serif, Georgia, serif); color: #ffe9a8; } .rewindband span { font-size: 16px; line-height: 1.3; }
+.rewindband > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 7px; } .rewindband button { font-size: 15px; padding: 5px 14px; }
+.mapwrap:has(> .rewindband) > .roundband { top: auto; bottom: 8px; }
+.mapwrap:has(> .rewindband) > .mapctl { top: auto; bottom: 8px; }
 /* Put away: a small bar keeps it one click off. */
 .panelbar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 41; display: flex; align-items: center; gap: 9px; max-width: calc(100% - 20px); padding: 8px 12px; background: #1b1410f6; color: #f4ead6; border: 2px solid var(--accent, #e9c25a); border-radius: 10px; box-shadow: 0 8px 26px #000c; cursor: default; font-size: 15px; zoom: var(--ts, 1); }
 .panelbar b { font: 700 17px var(--serif, Georgia, serif); }
@@ -1612,6 +1628,7 @@ body.still .choices.cardpanel, body.still .mapbanner { animation: none; }
   .choices.cardpanel, .side > .choices.cardpanel { position: fixed; inset: auto 6px 6px 6px; width: auto; max-height: 62vh; box-shadow: 0 -8px 40px #000d; }
   .cardpanel .popts { grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr)) !important; }
   .panelbar { position: fixed; }
+  .rewindpop { padding: 6px; } .rewindpop > .choices.cardpanel { inset: auto; max-height: 100%; }
   .mapbanner b { font-size: 22px; } .mapbanner span { font-size: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .choices.cardpanel { animation: none; } }

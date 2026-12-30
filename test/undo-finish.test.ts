@@ -124,7 +124,7 @@ describe('taking back the end of the actions', () => {
     const lines: string[] = [];
     const info = { seed: 3, rounds: 6, rules: 9, seats: ['Norowas', 'Krang', 'Tovak'].map((hero) => ({ hero, kind: 'local', who: null, name: hero })) } as unknown as Parameters<typeof freshGame>[0];
     const g = freshGame(info);
-    const say = (e: Entry): void => { lines.push(canon(e)); if (e.type === 'undo') g.undo(e); else g.act(e); };
+    const say = (e: Entry): void => { lines.push(canon(e)); if (e.type === 'undo') g.undo(e); else if (e.type === 'rewind') g.rewind(e.to); else g.act(e); };
     while (g.state.phase === 'tactics') say(g.legal()[0]);
     const side = () => g.legal().find((a) => a.type === 'playCard' && a.mode === 'sidewaysMove')!;
     say(side());
@@ -139,7 +139,7 @@ describe('taking back the end of the actions', () => {
     expect(g.state).toBe(two);
     const replay = (all: string[]): Game => {
       const b = freshGame(info);
-      for (const l of all) { const e = resolve(b, l, true)!; expect(e, l).not.toBeNull(); if (e.type === 'undo') b.undo(e); else b.act(e); }
+      for (const l of all) { const e = resolve(b, l, true)!; expect(e, l).not.toBeNull(); if (e.type === 'undo') b.undo(e); else if (e.type === 'rewind') b.rewind(e.to); else b.act(e); }
       return b;
     };
     expect(canon(replay(lines).state)).toBe(canon(two));
@@ -229,7 +229,7 @@ describe('taking back the end of the actions in an online game', () => {
     localStorage.clear();
     sessionStorage.clear();
     const hub = new Hub();
-    const hooks = (of: () => Session) => ({ load() {}, changed() {}, apply(e: Entry) { const g = of().game!; if (e.type === 'undo') g.undo(e); else g.act(e); return 0; } });
+    const hooks = (of: () => Session) => ({ load() {}, changed() {}, apply(e: Entry) { const g = of().game!; if (e.type === 'undo') g.undo(e); else if (e.type === 'rewind') g.rewind(e.to); else g.act(e); return 0; } });
     const hostNet = (await connect(hub.viewer({ id: 'u_owner', level: 'admin' })))!;
     let host!: Session;
     host = Session.host(hostNet, hooks(() => host), { seats: ['Krang', 'Norowas', 'Tovak'].map((hero, i) => ({ hero, kind: i ? 'remote' as const : 'local' as const, who: null, name: '' })), seed: 4, rounds: 2 }, 'Kim');

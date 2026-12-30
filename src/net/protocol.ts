@@ -6,10 +6,16 @@
 // A player whose turn it is sends their actions to that page, which checks each against the rules before adding it
 // to the record. Nothing a page hears from another is trusted until the rules accept it.
 
-import { HEROES, type Action, type UndoEntry } from '../engine';
+import { HEROES, type Action, type RewindEntry, type UndoEntry } from '../engine';
 
-/** One line of the record: an action, or taking the last one back. */
-export type Entry = Action | UndoEntry;
+/**
+ * What this version of the page can read of a game's record, told to the others: 1 since a record can take the game back
+ * to an earlier turn (2026-12-30). A page left open from before stops at such a line until it is reloaded.
+ */
+export const READS = 1;
+
+/** One line of the record: an action, taking the last one back, or taking the whole game back to an earlier turn. */
+export type Entry = Action | UndoEntry | RewindEntry;
 
 /** Who sits where. A `local` seat is played at the host's own screen; a `remote` one by whoever holds `who`. */
 export interface Seat { hero: string; kind: 'local' | 'ai' | 'remote'; who: string | null; name: string }
@@ -59,6 +65,8 @@ export interface Beacon {
   ask?: number;
   /** The game's creator, caught up to this many lines: asks the page keeping the game to hand it back. */
   bid?: number;
+  /** What this page can read of a record (see `READS`). Pages from before there was such a number say nothing. */
+  reads?: number;
 }
 
 /** Who holds the lease on keeping a game, as the store says: their key, and the number they took it under. */
@@ -132,6 +140,7 @@ export function readBeacon(raw: unknown): Beacon | null {
   if (Number.isInteger(d.need) && d.need! >= 0) out.need = d.need;
   if (Number.isInteger(d.ask)) out.ask = d.ask;
   if (Number.isInteger(d.bid) && d.bid! >= 0) out.bid = d.bid;
+  if (Number.isInteger(d.reads) && d.reads! >= 0) out.reads = d.reads;
   const info = d.info ? readInfo(d.info) : null;
   if (info && info.id === d.g) out.info = info;
   const tail = d.tail && lines(d.tail.e);

@@ -13,7 +13,7 @@ class Page {
   session!: Session;
   hooks: Hooks = {
     load: () => {},
-    apply: (entry: Entry) => { const g = this.session.game!; if (entry.type === 'undo') g.undo(entry); else g.act(entry); return 0; },
+    apply: (entry: Entry) => { const g = this.session.game!; if (entry.type === 'undo') g.undo(entry); else if (entry.type === 'rewind') g.rewind(entry.to); else g.act(entry); return 0; },
     changed: () => {},
   };
   constructor(public net: Net, public conn: ReturnType<TreeHub['page']>) {}

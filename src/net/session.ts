@@ -11,7 +11,7 @@
 // they alone may delete the game.
 
 import { Game, RULES, createGame, currentPlayerId, pastActions, type UndoEntry } from '../engine';
-import { CHUNK, MAX_SEND, canon, chain, cleanName, fit, newId, tailOf, type Beacon, type Claim, type Entry, type GameInfo, type Net, type Seat } from './protocol';
+import { CHUNK, MAX_SEND, READS, canon, chain, cleanName, fit, newId, tailOf, type Beacon, type Claim, type Entry, type GameInfo, type Net, type Seat } from './protocol';
 
 export interface Hooks {
   /** Put this game on screen as it stands (a start, or a catch-up too long to play step by step). */
@@ -51,8 +51,15 @@ export function freshGame(info: GameInfo): Game {
   return new Game(createGame({ rules: info.rules ?? 1, seed: info.seed, players: info.seats.map((s, i) => ({ name: names[i], hero: s.hero, controller: 'human' as const })), totalRounds: info.rounds }));
 }
 
+/** How a record says that the game was taken back to an earlier turn (see `RewindEntry` in the engine). */
+const REWIND = /^\{"to":(\d{1,6}),"type":"rewind"\}$/;
+
 /** The action this line stands for, if the rules allow it now (`kept`: a line of the game's record, already played). */
 export function resolve(game: Game, line: string, kept = false): Entry | null {
+  // Only the game's creator may take the game back to an earlier turn, and only at their own page, while it keeps the
+  // game: it writes such a line itself. Sent in by anyone, creator or not, it is refused like any move that is not theirs.
+  const back = REWIND.exec(line);
+  if (back) return kept && game.mayRewind(Number(back[1])) ? { type: 'rewind', to: Number(back[1]) } : null;
   const undo = Object.hasOwn(UNDO, line) ? UNDO[line] : null;
   if (undo) return (kept ? game.couldUndo(undo) : game.mayUndo(undo)) ? undo : null;
   // (A game begun before a play changed its form still holds it in the old one.)
@@ -250,6 +257,9 @@ export class Session {
 
   isCreator(): boolean { return this.info.host === this.net.key; }
 
+  /** The creator has the say over the game once their page keeps it (a few seconds after they come back). */
+  inCharge(): boolean { return this.role === 'host' && this.isCreator(); }
+
   /** Who decides for this hero from where this page sits: this screen, an AI run here, or someone elsewhere. */
   control(pid: number): 'local' | 'ai' | 'remote' {
     const seat = this.info.seats[pid];
@@ -270,6 +280,12 @@ export class Session {
   /** The keys of the players who have this game open now. */
   present(): Set<string> {
     return new Set(this.net.peers().filter((p) => p.beacon?.g === this.info.id).map((p) => p.key));
+  }
+
+  /** Who is here on a page from before this version, which cannot read all that a record may say now, by name. */
+  olderPages(): string[] {
+    const old = this.net.peers().filter((p) => p.beacon?.g === this.info.id && !(p.me && p.sameTab) && (p.beacon.reads ?? 0) < READS);
+    return [...new Set(old.map((p) => (p.key === this.net.key ? 'you, in another tab' : this.info.seats.find((s) => s.who === p.key)?.name ?? (p.beacon!.nick || 'someone who watches'))))];
   }
 
   /** The page keeping the game now, as far as this page can tell: the one holding the lease, if it is here. */
@@ -596,7 +612,9 @@ export class Session {
   private record(line: string): void {
     this.hash = chain(this.hash, line);
     this.dirty.add(Math.floor((this.log.length - 1) / CHUNK));
-    if (this.game?.state.phase === 'gameOver' && this.info.status !== 'over') { this.info.status = 'over'; this.save(); }
+    const over = this.game?.state.phase === 'gameOver';
+    // (A finished game taken back to an earlier turn is in play again.)
+    if (this.game && over !== (this.info.status === 'over')) { this.info.status = over ? 'over' : 'playing'; this.save(); }
     this.tell();
     void this.flush();
   }
@@ -776,7 +794,7 @@ export class Session {
         this.resync();
         return false;
       }
-      if (entry.type === 'undo') this.game!.undo(entry); else this.game!.act(entry);
+      if (entry.type === 'undo') this.game!.undo(entry); else if (entry.type === 'rewind') this.game!.rewind(entry.to); else this.game!.act(entry);
       this.log.push(line);
       this.acked++;
     }
@@ -820,7 +838,7 @@ export class Session {
 
   private tell(): void {
     if (this.closed) return;
-    const b: Beacon = { g: this.info.id, k: this.net.key };
+    const b: Beacon = { g: this.info.id, k: this.net.key, reads: READS };
     if (this.nick) b.nick = cleanName(this.nick, '');
     if (this.role === 'host') {
       Object.assign(b, { host: this.epoch, n: this.log.length, h: this.hash, hb: this.beat, tail: tailOf(this.log), info: this.info });
