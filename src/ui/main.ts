@@ -40,6 +40,7 @@ import { FAMILIES, LOCK, decisionPath, distinct, heldDice, openingPath, setView,
 import { panelHtml, panelView, type PanelView } from './panel';
 import { pastTurns, rewindHtml, rewound, turnPlace, type PastTurn } from './rewind';
 import { influenceUses, leftover, leftoverHtml, moveUses } from './leftover';
+import { comes, lockButton, lockWarnHtml, lockWarnings, setLockWarnings } from './lockwarn';
 import { flightWhy, flightWords, isFlight, isFreeRecruit } from './flight';
 import { connect } from '../net/platform';
 import { showCode, type Account } from '../net/account';
@@ -180,6 +181,11 @@ let rewinding: { to: number | null } | null = null;
 let rewindRead = '';
 /** The end of the turn that would lose Move or Influence, while the player is asked about it (leftover.ts), and the state it was asked in. */
 let leaving: { a: Action; at: GameState } | null = null;
+/**
+ * A click that cannot be taken back, while the player is warned of it (lockwarn.ts): what it says, the state it was made
+ * in, and what it goes on to do. Everything under the warning stays as it was, so going back is back to the same choice.
+ */
+let warned: { at: GameState; what: string; brings: string[]; go: () => void } | null = null;
 /** Put away whatever a card, Skill or Unit was asking: nothing has been played. */
 function dropChoice(): void {
   leaving = null;
@@ -274,9 +280,11 @@ let listOpened = 0;
 let stepTaken = 0;
 let listClick = { x: 0, y: 0 };
 document.addEventListener('click', (e) => {
-  const option = (e.target as Element | null)?.closest?.('.choices [data-act], .choices [data-pick], .choices [data-keepplaying], .choices [data-rewindgo], .choices [data-rewindlist]');
+  const option = (e.target as Element | null)?.closest?.('.choices [data-act], .choices [data-pick], .choices [data-keepplaying], .choices [data-rewindgo], .choices [data-rewindlist], .lockpop');
   const since = Math.max(listOpened, option?.querySelector('.lock') ? stepTaken : 0);
-  if (option && e.detail > 0 && Date.now() - since < 500 && Math.hypot(e.clientX - listClick.x, e.clientY - listClick.y) < 10) {
+  // (The warning of what cannot be undone waits longer for what the browser itself calls a second click: a slow double
+  // click may be set to nearly a second.)
+  if (option && e.detail > 0 && Date.now() - since < (option.matches('.lockpop') && e.detail > 1 ? 1000 : 500) && Math.hypot(e.clientX - listClick.x, e.clientY - listClick.y) < 10) {
     e.stopPropagation();
     e.preventDefault();
     return;
@@ -2173,9 +2181,7 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
       out += `<g data-key="ruin-${k}" data-ruintoken="${!token ? 'down' : token.kind}" data-state="${!token ? 'down' : h.ruin.token}" ${tip(ruinTokenTip(h, !!fight(k)))}${move}><g class="in">${lying}</g></g>`;
     }
     // A padlock beside the cost where going there cannot be taken back: something would be revealed, or a fight begun.
-    const lock = extraOf('icon-lock');
-    const padlock = lock ? `<g class="mlock painted" transform="translate(6.8 -5.5)"><circle r="4.4"/>${fitted(lock, 0, 0, 7.2)}</g>`
-      : '<g class="mlock" transform="translate(6.5 -5.5)"><circle r="4.2"/><path d="M-1.6-.4v-1a1.6 1.6 0 0 1 3.2 0v1" fill="none"/><rect x="-2.3" y="-.5" width="4.6" height="3.4" rx=".7"/></g>';
+    const padlock = '<g class="mlock" transform="translate(7 -6)"><circle r="5"/><path d="M-1.7-.6v-1.1a1.7 1.7 0 0 1 3.4 0v1.1" fill="none"/><rect x="-2.7" y="-.7" width="5.4" height="3.9" rx=".8"/></g>';
     // Another hero stands in the middle of the space: the cost and what follows are drawn over them, at the side and at their feet.
     const crowd = (go || walk(k)) && !!heroesIn(s, h, pid);
     const costAt = crowd ? `${20 * Math.min(1.15, textScale())} ${g.costY + 18}` : `0 ${g.costY}`;
@@ -2577,10 +2583,14 @@ function showLandings(): void {
 }
 
 /** The landing is picked: the card or Skill is played, and the hero flies there. */
-function flyTo(k: string): void {
+function flyTo(k: string, sure = false): void {
   const a = aiming;
   if (!game || !a) return;
   const before = game.state;
+  if (!sure) {
+    const land = legalActions(applyAction(before, a, true).state).find((x) => x.type === 'move' && x.fly && `${x.q},${x.r}` === k);
+    if (land && warnFirst([a, land], () => flyTo(k, true))) return;
+  }
   const ms = perform(a);
   const ready = game.state;
   if (ready === before) return;
@@ -2641,7 +2651,7 @@ function wirePanel(v: PanelView | null): void {
   const all = (at: string): HTMLElement[] => [...app().querySelectorAll<HTMLElement>(at)];
   const open = !!v && panelHidden !== panelKey;
   // In a narrow window it is a sheet at the foot of the screen, clear of the map's own frame.
-  if (window.innerWidth <= 900) all('.cardpanel, .panelbar').forEach((el) => app().append(el));
+  if (window.innerWidth <= 900) all('.cardpanel, .panelbar').forEach((el) => { if (!el.closest('.lockpop, .rewindpop')) app().append(el); });
   document.body.classList.toggle('panelopen', open);
   all('[data-panelhide]').forEach((el) => (el.onclick = () => { panelHidden = panelKey; hideTips(); render(null); }));
   all('[data-panelshow]').forEach((el) => (el.onclick = () => { panelHidden = ''; render(null); }));
@@ -3187,7 +3197,7 @@ function rowChoice(s: GameState, c: Combat, i: number, b: EnemyBar | null, legal
     if (e.defeated) return none;
     const ranged = c.phase === 'ranged';
     const a = legal.find((x) => x.type === 'attack' && x.targets.length === 1 && x.targets[0] === i);
-    if (a) return { go: true, html: btn('rowgo defeat', `data-act="${legal.indexOf(a)}" data-rowact`, buttonIcon('swords'), `Defeat ${name}`, fixedOf(a)) };
+    if (a) return { go: true, html: btn('rowgo defeat', `data-act="${legal.indexOf(a)}" data-rowact`, buttonIcon('swords'), `Defeat ${name}`, fixedOf(a) || (skippedIn(s).size > 0 && !!noWayBack(s, [a], true))) };
     if (skippedIn(s).has(i)) return { go: false, html: btn('passed', `data-skip="${i}" title="Take it back: deal with it in this phase after all"`, '', `✓ ${ranged ? 'Skipped in this phase' : 'Left alive'} <i class="undoit">✕</i>`) };
     const end = legal.find((x) => x.type === 'endPhase');
     if (!unsettledIn(s).some((j) => j !== i)) {
@@ -3557,7 +3567,7 @@ function dareAsk(s: GameState, legal: Action[]): string {
   const id = s.hexes[daring]?.enemy;
   // No longer possible (the action is taken, the hero moved away): the question goes.
   if (!a || !id) { daring = null; return ''; }
-  return `<div class="dareask" role="dialog" aria-label="Challenge" data-key="dareask"><span class="daretok">${tokenPic(id, 40)}</span><span class="daretext"><b>Challenge the ${esc(ENEMY[id].name)}?</b><small>${kw('This is your action for the turn.')}</small></span><button class="primary" data-dare-go>${buttonIcon('swords')}Challenge${fixedOf(a) ? LOCK : ''}</button><button data-dare-no>${buttonIcon('cancel')}Cancel</button></div>`;
+  return `<div class="dareask" role="dialog" aria-label="Challenge" data-key="dareask"><span class="daretok">${tokenPic(id, 40)}</span><span class="daretext"><b>Challenge the ${esc(ENEMY[id].name)}?</b><small>${kw(`This is your action for the turn.${fixedOf(a) ? ` It cannot be undone. ${noWayBack(s, [a])?.join('. ') ?? ''}` : ''}`)}</small></span><button class="primary" data-dare-go>${buttonIcon('swords')}Challenge${fixedOf(a) ? LOCK : ''}</button><button data-dare-no>${buttonIcon('cancel')}Cancel</button></div>`;
 }
 /** The unexplored tile the player clicked, by its place "i,j", while its pop-up is open (Sam, 2026-12-29). */
 let asking: string | null = null;
@@ -3693,9 +3703,12 @@ function draw(): void {
   shown?.hand.forEach((id, i) => { if (!firstIndex.has(id)) firstIndex.set(id, i); });
   const cardActs = (i: number) => (human ? legal.filter((a): a is Extract<Action, { type: 'playCard' }> => a.type === 'playCard' && a.handIndex === firstIndex.get(p.hand[i])) : []);
   // Which actions cannot be taken back, found by trying each on the rules. They are marked with a padlock.
+  let aimed: GameState | null = null;
+  let landings: Action[] = [];
   const tried = new Map<Action, boolean>();
   fixedOf = (a: Action): boolean => {
-    if (!tried.has(a)) { let fixed = false; try { const r = applyAction(s, a, true); fixed = r.irreversible && !r.known; } catch { /* not an action for now */ } tried.set(a, fixed); }
+    // (A flight's landings are looked at from where the card or Skill for it has been played.)
+    if (!tried.has(a)) { let fixed = false; try { const r = applyAction(aimed && landings.includes(a) ? aimed : s, a, true); fixed = r.irreversible && !r.known; } catch { /* not an action for now */ } tried.set(a, fixed); }
     return tried.get(a)!;
   };
   // A card is played by where it is clicked: the upper half for its basic effect, the lower half for its strong
@@ -3860,16 +3873,17 @@ function draw(): void {
   panelKey = panel?.key ?? '';
   // Points left over as the turn ends are asked about, until something else is taken up or the game has moved on.
   if (leaving && (leaving.at !== s || !human || replay || panel || aiming || glory)) leaving = null;
+  if (warned && (warned.at !== s || !human || replay)) warned = null;
   const leave = leaving && legal.find((a) => a.type === leaving!.a.type);
   const left = leave && leftover(leave, s, legal, influenceShown(s, p));
   const leaveHtml = left ? leftoverHtml(left, {
-    act: legal.indexOf(leave), words: leave.type === 'endTurn' ? endTurnWords(s) : 'Announce', ends: leave.type === 'endTurn', fixed: fixedOf(leave),
+    act: legal.indexOf(leave), words: leave.type === 'endTurn' ? endTurnWords(s) : 'Announce', ends: leave.type === 'endTurn', fixed: fixedOf(leave), brings: noWayBack(s, [leave]) ?? [],
     move: left.move ? moveUses(s, legal) : [], influence: left.influence ? influenceUses(s, legal, siteOptions(s, p, legal)) : [], icon: (what) => iconSvg(what, 22),
   }) : '';
   // A flight about to begin: the map is shown as it will be with the card played, where it can land.
   aiming = aiming && legal.find((a) => JSON.stringify(a) === JSON.stringify(aiming)) || null;
-  const aimed = aiming ? applyAction(s, aiming, true).state : null;
-  const landings = aimed ? legalActions(aimed).filter((a) => a.type === 'move' && a.fly) : [];
+  aimed = aiming ? applyAction(s, aiming, true).state : null;
+  landings = aimed ? legalActions(aimed).filter((a) => a.type === 'move' && a.fly) : [];
   if (glory && !glory.acts.every((g) => legal.some((a) => JSON.stringify(a) === JSON.stringify(g)))) glory = null;
   // Resting is a way to spend the turn, not a way to play one card: one button, then which card to give up.
   const restRow = (): string => {
@@ -3884,7 +3898,7 @@ function draw(): void {
   const tacticActs = human && !replay ? plain.filter((a) => a.type === 'chooseTactic') : [];
   const tacticOf = (a: Action) => TACTICS[s.time].find((x) => x.number === (a as { tactic: number }).tactic)!;
   const tacticCards = tacticActs.length && tacticActs.every((a) => tacticPicture(tacticOf(a).name))
-    ? tacticActs.map((a) => { const t = tacticOf(a); return `<div class="tacticpick" data-act="${legal.indexOf(a)}" role="button" tabindex="0">${pictureSvg(tacticPicture(t.name)!, 120, 68)}<b><i>${t.number}</i>${esc(t.name)}</b><small>${kw(t.effect)}</small></div>`; })
+    ? tacticActs.map((a) => { const t = tacticOf(a); return `<div class="tacticpick" data-act="${legal.indexOf(a)}" role="button" tabindex="0">${pictureSvg(tacticPicture(t.name)!, 120, 68)}${fixedOf(a) ? LOCK : ''}<b><i>${t.number}</i>${esc(t.name)}</b><small>${kw(t.effect)}</small></div>`; })
     : [];
   // Preparation's card is picked from the whole draw pile, laid out face up (G56).
   const prepActs = human && !replay ? plain.filter((a): a is Extract<Action, { type: 'prepare' }> => a.type === 'prepare') : [];
@@ -4036,12 +4050,12 @@ function draw(): void {
       </div>`;
   // The lesson's words stand over a pop-up; in a fight, inside the combat screen, beside the enemies they are about (Sam,
   // 2026-12-28: over the side column they were taken for a part of it); otherwise in a corner of the map.
-  const coachAt: CoachPlace = (choosing && !popHidden) || !!fight ? 'popup' : s.combat && combatHidden !== fightId(s) ? 'fight' : 'map';
+  const coachAt: CoachPlace = (choosing && !popHidden) || !!fight || !!warned ? 'popup' : s.combat && combatHidden !== fightId(s) ? 'fight' : 'map';
   const scrolledTo = keptScroll();
   // (Before the map is drawn, which marks the tile asked about.)
   const askHtml = tileAsk(s, legal, human);
   app().innerHTML = `<div class="layout${replay ? ' replaying' : ''}">
-    <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${extraOf(`time-${s.time}`) ? `<span class="chip ${s.time} painted" data-kw="${s.time}">${pictureSvg(extraOf(`time-${s.time}`)!, 20)}${s.time === 'day' ? 'Day' : 'Night'}</span>` : chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}${chip('map', `${s.tileStack.length} tiles left`, 'explore', '', watch('tiles', s.tileStack.length))}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn"><span class="turnpic" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, heroColor(p.hero, p.id), 26)}</span> ${prompt}</span><button class="scorebtn" data-guide-open title="How to win: the score so far, what every point comes from, and what wins games">${scoreMark()}Score</button><button class="encbtn" data-enc-open="" title="Encyclopedia: every monster, site, Unit, card and Skill, to search and read (E)">${bookMark()} Encyclopedia</button>${visualsMenu()}${textMenu()}${animButton()}${rewindButton()}<button id="reload" title="Reload the page, for instance to get a newer version. The game carries on from where it is.">⟳ Reload</button>${online ? '' : `<button id="menu" title="${tutorial ? 'Leave the tutorial for the first screen.' : 'Back to the first screen. This game is kept, and can be continued from there.'}">Menu</button>`}</div>
+    <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${extraOf(`time-${s.time}`) ? `<span class="chip ${s.time} painted" data-kw="${s.time}">${pictureSvg(extraOf(`time-${s.time}`)!, 20)}${s.time === 'day' ? 'Day' : 'Night'}</span>` : chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}${chip('map', `${s.tileStack.length} tiles left`, 'explore', '', watch('tiles', s.tileStack.length))}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn"><span class="turnpic" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, heroColor(p.hero, p.id), 26)}</span> ${prompt}</span><button class="scorebtn" data-guide-open title="How to win: the score so far, what every point comes from, and what wins games">${scoreMark()}Score</button><button class="encbtn" data-enc-open="" title="Encyclopedia: every monster, site, Unit, card and Skill, to search and read (E)">${bookMark()} Encyclopedia</button>${visualsMenu()}${textMenu()}${animButton()}${lockButton()}${rewindButton()}<button id="reload" title="Reload the page, for instance to get a newer version. The game carries on from where it is.">⟳ Reload</button>${online ? '' : `<button id="menu" title="${tutorial ? 'Leave the tutorial for the first screen.' : 'Back to the first screen. This game is kept, and can be continued from there.'}">Menu</button>`}</div>
     <div class="mapwrap${s.time === 'night' ? ' night' : ''}${aimed ? ' aiming' : ''}">${aimed ? mapSvg(aimed, landings, human, null) : mapSvg(s, legal, human, replay ? pid : null)}${human && !replay ? mapBanner(s, p) : ''}${roundBand(s)}${rewindBand()}${dareAsk(s, legal)}${askHtml}${s.combat ? combatScreen(s, human && !replay ? legal : [], fightTop, step && coachAt === 'fight' ? coach('fight') : '') : ''}${replay || s.phase !== 'turns' ? '' : inPlay(p)}<div class="mapctl"><button data-turn="-1" title="Turn the map left by one side (double-click: back to the usual view)" aria-label="Turn the map left">⟲</button><button data-turn="1" title="Turn the map right by one side (double-click: back to the usual view)" aria-label="Turn the map right">⟳</button>${mapTurn ? `<button data-turn="0" class="turnback" title="Turn the map back to the usual view">${mapTurn <= 3 ? mapTurn * 60 : (mapTurn - 6) * 60}° ✕</button>` : ''}<button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, aimed ? legal.filter((a) => a.type !== 'move') : legal)}${step && coachAt === 'map' ? coach('map') : ''}${atSite && recruiting ? recruitView(s, p, legal) : ''}${glory ? gloryView(s, p, legal) : ''}${panel && (panel.at === 'map' || panel.hidden) ? panel.html : ''}${atSite && buying ? buyView(s, p, legal) : ''}${learnHere && learningOpen ? learningView(s, p, legal) : ''}${!replay && pileHero !== null && s.players[pileHero] && pileHero !== shown?.id ? pileView(s.players[pileHero], false) : shown && !replay ? pileView(shown) : (pileOpen = null, '')}${preparing && prepActs.length ? prepView(p, prepActs, legal) : ''}</div>
     <div class="tray${s.time === 'night' ? ' night' : ''}${handShut ? ' shut' : ''}">${tray}</div>${grips()}
     <div class="side">${panel && panel.at === 'side' && !panel.hidden ? panel.html : leaveHtml}
@@ -4059,12 +4073,13 @@ function draw(): void {
       <div class="rewardpanel"><div class="rewardhead"><h2>${esc(cap(prompt.replace(/^End of turn: /, '')))}</h2><button data-rewardhide title="Put it away to look at the map or your hand (Esc). It comes back from the button in the bottom right corner.">Hide ▾</button></div>
       ${rewardView(s, p, plain.filter((a) => a.type === 'claim'), legal)}
       <div class="rewardfoot">${game.canUndo() ? '<button data-rewardundo>Undo</button>' : ''}<small class="dim">Point at a card to see it whole. ${LOCK} marks a choice that cannot be undone.</small></div></div></div>` : ''}${fight ? `<div class="rewardpop fightpop${step ? ' withcoach' : ''}" data-key="fight-pop" role="dialog" aria-modal="true" aria-label="What the fight brought">
-      <div class="rewardpanel">${fightView(fight, s.players[fight.playerId], { picture: enemyPicture, mark: (site) => `<span class="frmark">${siteMark(site, 58)}</span>`, confirm: replay ? (replay.k < replay.rec.steps.length ? 'Go on with the replay' : 'Close') : 'Confirm', whose: replay || humans > 1 ? `<span class="chip big">${heroPortrait(p.hero, heroColor(p.hero, p.id), 22)} ${esc(s.players[fight.playerId].name)}</span>` : '' })}</div></div>` : ''}${step && coachAt === 'popup' ? coach('popup') : ''}${rewindPop(s)}`;
+      <div class="rewardpanel">${fightView(fight, s.players[fight.playerId], { picture: enemyPicture, mark: (site) => `<span class="frmark">${siteMark(site, 58)}</span>`, confirm: replay ? (replay.k < replay.rec.steps.length ? 'Go on with the replay' : 'Close') : 'Confirm', whose: replay || humans > 1 ? `<span class="chip big">${heroPortrait(p.hero, heroColor(p.hero, p.id), 22)} ${esc(s.players[fight.playerId].name)}</span>` : '' })}</div></div>` : ''}${warned ? `<div class="lockpop${step ? ' withcoach' : ''}" data-key="lock-pop">${lockWarnHtml(warned)}</div>` : ''}${step && coachAt === 'popup' ? coach('popup') : ''}${rewindPop(s)}`;
   // One way back to a choice put away (G103): the button in the turn panel. No second, floating one.
 
   // The sizes the borders were dragged to (resize.ts), kept within their limits for this window.
   applySizes();
-  const act = (a: Action) => {
+  // `then`: what an enemy's row goes on to. `asked`: the click has been asked about already, in words that say this too.
+  const act = (a: Action, then?: () => void, asked = false) => {
     // (What the lesson does not ask for is not played there anyway.)
     if (leftover(a, s, legal, influenceShown(s, p)) && !(tutorial && !lessonWants(a)) && !fightDue()) {
       dropChoice();
@@ -4073,7 +4088,8 @@ function draw(): void {
       hideTips();
       return render(null);
     }
-    perform(a);
+    const go = (): void => { perform(a); then?.(); };
+    if (asked || !warnFirst([a], go, !!then)) go();
   };
   app().querySelectorAll<HTMLElement>('[data-act]').forEach((el) => (el.onclick = () => act(legal[Number(el.dataset.act)])));
   // Every button of the Turn box and the choice menus says on pointing what it does, costs and ends (G73).
@@ -4105,10 +4121,10 @@ function draw(): void {
     helpOn(undoBtn, what ? { ...help, lines: [`Takes back: ${what}.`, ...help.lines] } : help);
   }
   // G33: defending an enemy, or accepting its attack, may settle the last one, which ends the block phase.
-  app().querySelectorAll<HTMLElement>('[data-defend]').forEach((el) => (el.onclick = () => { act(legal[Number(el.dataset.act)]); settleFight(); }));
+  app().querySelectorAll<HTMLElement>('[data-defend]').forEach((el) => (el.onclick = () => { act(legal[Number(el.dataset.act)], settleFight); }));
   // An enemy's choice on the combat screen (Sam, 2026-12-08): a defeat, or passing the last one over; then the phase
   // ends by itself if nothing is left to deal with.
-  app().querySelectorAll<HTMLElement>('[data-rowact]').forEach((el) => (el.onclick = () => { act(legal[Number(el.dataset.act)]); settleFight(); }));
+  app().querySelectorAll<HTMLElement>('[data-rowact]').forEach((el) => (el.onclick = () => { act(legal[Number(el.dataset.act)], settleFight); }));
   // Passing an enemy over in this phase, or taking that back.
   app().querySelectorAll<HTMLElement>('[data-skip]').forEach((el) => (el.onclick = () => {
     if (!game) return;
@@ -4185,6 +4201,11 @@ function draw(): void {
   app().querySelectorAll<HTMLElement>('[data-prep-close]').forEach((el) => (el.onclick = () => { preparing = false; render(null); }));
   app().querySelectorAll<HTMLElement>('[data-leaveanyway]').forEach((el) => (el.onclick = () => { if (leaving) perform(leaving.a); }));
   app().querySelectorAll<HTMLElement>('[data-keepplaying]').forEach((el) => (el.onclick = () => { leaving = null; hideTips(); render(null); }));
+  app().querySelectorAll<HTMLElement>('[data-lockgo]').forEach((el) => (el.onclick = () => { const w = warned; warned = null; hideTips(); if (w && game?.state === w.at) w.go(); else render(null); }));
+  app().querySelectorAll<HTMLElement>('[data-lockback]').forEach((el) => { el.onclick = () => { warned = null; hideTips(); render(null); }; el.focus?.({ preventScroll: true }); });
+  app().querySelectorAll<HTMLInputElement>('[data-lockoff]').forEach((el) => (el.onchange = () => setLockWarnings(!el.checked)));
+  const lockSwitch = document.getElementById('lockwarn');
+  if (lockSwitch) lockSwitch.onclick = () => { setLockWarnings(!lockWarnings()); hideTips(); render(replay ? null : 350); document.getElementById('lockwarn')?.focus({ preventScroll: true }); };
   app().querySelectorAll<HTMLElement>('[data-closechoices]').forEach((el) => (el.onclick = () => { dropChoice(); render(null); }));
   wireRewind();
   wirePanel(panel?.view ?? null);
@@ -4220,11 +4241,11 @@ function draw(): void {
       picks = null;
       return render();
     }
-    payMenu = null;
-    if (isFlight(z.acts) || isFreeRecruit(z.acts)) return openOnMap(z.acts);
+    if (isFlight(z.acts) || isFreeRecruit(z.acts)) { payMenu = null; return openOnMap(z.acts); }
     // Played at once only where there is nothing to choose: a card with other options, closed for now, shows them.
     const path = openingPath(z.acts, s);
     if (!path) return act(z.acts[0]);
+    payMenu = null;
     dropChoice();
     selectedCard = z.card;
     selectedPart = z.mode;
@@ -4412,7 +4433,7 @@ function draw(): void {
   app().querySelectorAll<SVGElement>('[data-walk]').forEach((el) => (el.onclick = () => { if (!dragged) walkTo(el.dataset.walk!); }));
   // G133: a rampaging enemy beside the hero is challenged by clicking it; one confirm, as the choice cannot be a slip.
   app().querySelectorAll<SVGElement>('#map [data-challenge]').forEach((el) => (el.onclick = () => { if (dragged) return; daring = el.dataset.challenge!; hideTips(); render(null); }));
-  app().querySelectorAll<HTMLElement>('[data-dare-go]').forEach((el) => (el.onclick = () => { const a = legal.find((x) => x.type === 'challenge' && x.targets.length === 1 && x.targets[0] === daring); if (a && tutorial && !lessonWants(a)) return strayed(); daring = null; if (a) act(a); else render(null); }));
+  app().querySelectorAll<HTMLElement>('[data-dare-go]').forEach((el) => (el.onclick = () => { const a = legal.find((x) => x.type === 'challenge' && x.targets.length === 1 && x.targets[0] === daring); if (a && tutorial && !lessonWants(a)) return strayed(); daring = null; if (a) act(a, undefined, true); else render(null); }));
   app().querySelectorAll<HTMLElement>('[data-dare-no]').forEach((el) => (el.onclick = () => { daring = null; render(null); }));
   // Pointing at a space where a fight would start picks out the enemies that would be provoked.
   app().querySelectorAll<SVGElement>('#map [data-fight]').forEach((el) => {
@@ -4433,7 +4454,7 @@ function draw(): void {
     hideTips();
     render(null);
   }));
-  app().querySelectorAll<HTMLElement>('[data-explore-go]').forEach((el) => (el.onclick = () => { const a = legal.find((x) => x.type === 'explore' && `${x.i},${x.j}` === asking); if (a) act(a); }));
+  app().querySelectorAll<HTMLElement>('[data-explore-go]').forEach((el) => (el.onclick = () => { const a = legal.find((x) => x.type === 'explore' && `${x.i},${x.j}` === asking); if (a) act(a, undefined, true); }));
   app().querySelectorAll<HTMLElement>('[data-explore-no]').forEach((el) => (el.onclick = () => { asking = null; render(null); }));
   app().querySelectorAll<HTMLElement>('[data-replay]').forEach((el) => (el.onclick = () => startReplay(Number(el.dataset.replay))));
   app().querySelectorAll<HTMLElement>('[data-rp]').forEach((el) => (el.onclick = () => replayControl(el.dataset.rp!)));
@@ -4497,6 +4518,7 @@ function walkTo(k: string): void {
   if (!game || replay) return;
   const steps = [...(reachable(game.state).get(k)?.path ?? [])];
   if (tutorial && steps.length > 1) return strayed();
+  if (!steps.length) return;
   const stride = (): void => {
     const next = steps.shift();
     if (!next || !game || replay) return;
@@ -4504,7 +4526,50 @@ function walkTo(k: string): void {
     const reached = game.state;
     if (steps.length) setTimeout(() => { if (game?.state === reached && !replay) stride(); }, Math.max(240, Math.round(ms * 0.82)));
   };
-  stride();
+  if (!warnFirst(steps, stride)) stride();
+}
+
+/**
+ * What these actions, one after another, would do that cannot be taken back: null where there is nothing of the kind, or
+ * only the end of the turn, which every turn has. `row`: made in an enemy's row of a fight, where the phase ends by
+ * itself once nothing is left to deal with (settleFight).
+ */
+function noWayBack(s: GameState, acts: Action[], row = false): string[] | null {
+  const brings: string[] = [];
+  let fixed = false;
+  let t = s;
+  const pid = currentPlayerId(s);
+  const take = (a: Action): void => {
+    const r = applyAction(t, a, true);
+    const ends = a.type === 'finishTurn' || a.type === 'forfeit' || (a.type === 'endTurn' && (!r.state.endOfTurn || !!r.state.endOfTurn.owed || currentPlayerId(r.state) !== pid));
+    if (r.irreversible && !r.known && !ends) { fixed = true; brings.push(...comes(t, a, r.state)); }
+    t = r.state;
+  };
+  try {
+    acts.forEach(take);
+    const c = t.combat;
+    if (row && !tutorial && c && (c.phase === 'ranged' || c.phase === 'attack') && fightKey(t) === fightKey(s) && !unsettledIn(t).length) {
+      const end = legalActions(t).find((a) => a.type === 'endPhase');
+      if (end) take(end);
+    }
+  } catch { return null; }
+  return fixed ? brings : null;
+}
+/** Warn before these actions, if one of them cannot be taken back and the player wants to be told; `go` is what the click was for. */
+function warnFirst(acts: Action[], go: () => void, row = false): boolean {
+  if (!game || replay || !lockWarnings() || fightDue()) return false;
+  // (What the lesson does not ask for is not played there anyway.)
+  if (tutorial && !lessonWants(acts[0])) return false;
+  const s = game.state;
+  const brings = noWayBack(s, acts, row);
+  if (!brings) return false;
+  const last = acts[acts.length - 1];
+  const name = playName(acts[0], s);
+  warned = { at: s, what: `${name && acts[0].type === 'playCard' ? `${name}: ` : ''}${describeFor(acts.length > 1 && last.type === 'move' ? last : acts[0], s)}`, brings, go };
+  listOpened = Date.now();
+  hideTips();
+  render(null);
+  return true;
 }
 
 /** What each crystal roll gave, in words (G104): "Gold (choose a crystal colour), Black (+1 Fame instead of a crystal)". */
@@ -4703,6 +4768,8 @@ function detour(step: TutorialStep, s: GameState): { todo: string; at: string } 
  */
 function lessonAim(step: TutorialStep, s: GameState): { at: Element[]; todo?: string } {
   const all = (at: string): HTMLElement[] => [...document.querySelectorAll<HTMLElement>(at)];
+  // (The warning stands over everything else.)
+  if (warned) return { at: all('[data-lockgo]'), todo: 'It cannot be undone, so you are asked first. Click Do it anyway.' };
   const away = detour(step, s);
   if (away) return { at: all(away.at), todo: away.todo };
   if (step.confirm) return { at: all(step.spot!) };
@@ -4824,7 +4891,7 @@ function pinTodo(): void {
 /** A pop-up makes room for the coach above it. */
 function placeCoach(): void {
   const panel = document.querySelector<HTMLElement>('.coach.out');
-  const pop = document.querySelector<HTMLElement>('.rewardpop.withcoach');
+  const pop = document.querySelector<HTMLElement>('.lockpop.withcoach') ?? document.querySelector<HTMLElement>('.rewardpop.withcoach');
   const foot = pop && panel ? panel.getBoundingClientRect().bottom : 0;
   if (pop && foot > 0) pop.style.paddingTop = `${Math.ceil(foot) + 12}px`;
 }
@@ -5862,6 +5929,13 @@ function wireOnline(): void {
 
 // Esc puts the space panel away.
 if (typeof document !== 'undefined') {
+  // The warning of what cannot be undone: Esc goes back, and Enter only presses the button it stands on.
+  document.addEventListener('keydown', (e) => {
+    const back = document.querySelector<HTMLElement>('.lockpop [data-lockback]');
+    if (!back || document.getElementById('encyclopedia')) return;
+    if (e.key === 'Escape') { e.stopImmediatePropagation(); back.click(); }
+    else if (e.key === 'Enter' && !(e.target as Element | null)?.closest?.('.lockpop')) { e.stopImmediatePropagation(); e.preventDefault(); }
+  }, true);
   // Esc puts the reward pop-up away too; it comes back from its button.
   document.addEventListener('keydown', (e) => {
     const pop = document.querySelector<HTMLElement>('.rewardpop [data-rewardhide], .fightpop [data-fightok]');

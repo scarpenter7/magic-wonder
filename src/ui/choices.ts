@@ -11,8 +11,12 @@ import { closedWords, optionLists, type OptionList } from './options';
 
 export interface Leaf { a: Action; index: number; text: string; path: string[]; /** Taking it cannot be undone. */ fixed?: boolean; /** The lists on its way that hold an option closed now (options.ts). */ lists?: OptionList[] }
 
-/** The mark for something that cannot be taken back. Pointing at it says what that means. */
-export const LOCK = '<span class="lock" data-kw="noUndo"><svg viewBox="0 0 12 14" width="9" height="11" aria-label="Cannot be undone"><path d="M3.2 6.2V4.3a2.8 2.8 0 0 1 5.6 0v1.9" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="1.4" y="6" width="9.2" height="7" rx="1.6" fill="currentColor"/></svg></span>';
+/**
+ * The mark for something that cannot be taken back: a dark padlock on a bright yellow plate with a dark edge, so that it
+ * stands out on dark and on golden buttons alike, in every look (Sam, 2026-12-30: "brighter so it's more noticeable").
+ * Pointing at it says what it means.
+ */
+export const LOCK = '<span class="lock" data-kw="noUndo"><svg viewBox="0 0 18 18" width="18" height="18" aria-label="Cannot be undone"><rect class="plate" x="1" y="1" width="16" height="16" rx="4.5"/><path d="M6.4 8.4V6.6a2.6 2.6 0 0 1 5.2 0v1.8" fill="none" stroke-width="1.8"/><rect class="body" x="4.7" y="8" width="8.6" height="6.4" rx="1.4"/></svg></span>';
 
 /** A payment, not a cheaper way ("pay 1 less for forests this turn": Druidic Paths). */
 export const isPay = (label: string): boolean => /^pay (?!\d)/.test(label);
