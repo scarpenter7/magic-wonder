@@ -4,6 +4,7 @@ import { Fight } from './combat';
 import { determinize } from './hidden';
 import { Planner, idleCost, turnStart, type Candidate, type Effort, type TurnStart } from './plan';
 import { planByPlayouts } from './playouts';
+import { asPlayed, finishRepeats } from './repeats';
 import { context, judge } from './value';
 
 export { determinize };
@@ -87,14 +88,17 @@ function think(state: GameState, pid: number, legal: Action[], options: AiOption
   if (world.endOfTurn) return [choices.claim(world, p, legal, context(world, pid))];
   if (world.pendingTactic) return [choices.tacticChoice(world, p, legal)];
   if (world.phase === 'tactics') return [choices.tactic(world, p, legal)];
-  // (A seat taken over in the middle of a player's Maximal Effect.)
-  if (p.again) return [choices.fallback(legal)];
   if (legal.every((a) => a.type === 'chooseCrystal')) return [choices.crystal(p, legal)];
   const first = choices.opening(world, p, legal);
   if (first) return [first];
 
   const effort = effortOf(options);
   const ctx = context(world, pid);
+  // In the middle of a Maximal Effect, something having come to light (or the seat having been a player's).
+  if (p.again) {
+    const line = finishRepeats(world, (s) => (s.combat ? new Fight(ctx, (x) => judge(x, ctx), { nodes: 60, tricks: 1, deadline: effort.deadline }).solve(s).value : judge(s, ctx)));
+    return line.length ? line : [choices.fallback(legal)];
+  }
   // A turn is planned several times over (after each thing that comes to light): what it began with is kept.
   if ((p.actionsTaken === 0 && !world.combat) || !memory.began) memory.began = turnStart(world, pid);
   const began = memory.began;
@@ -118,8 +122,12 @@ export class AiHero {
   constructor(private options: AiOptions = {}) {}
 
   choose(state: GameState): Action {
-    // (It weighs Maximal Effect whole: everything the card thrown away will do, named at once.)
-    return asPast('repeats', () => this.next(state));
+    // It weighs Maximal Effect whole, everything the card thrown away will do named at once, and plays it one time
+    // after another, as the rules have it.
+    const steps = asPlayed(state, asPast('repeats', () => this.next(state)));
+    if (steps) { this.plan.unshift(...steps.slice(1)); return steps[0]; }
+    this.plan = [];
+    return this.next(state);
   }
 
   private next(state: GameState): Action {

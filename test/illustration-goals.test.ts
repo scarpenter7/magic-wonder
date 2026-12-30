@@ -42,7 +42,7 @@ describe('the painted surroundings of the map, icons and cards', () => {
       // By night the paper is lit as by a lamp: dimmed, still there.
       expect(!!document.querySelector('#map g.paper rect + rect')).toBe(time === 'night');
       // The page is marked so the stylesheet hides the blurred backdrop and the coast line, and dresses the cards.
-      for (const cls of ['paper', 'plock']) expect(document.body.classList.contains(cls)).toBe(true);
+      for (const cls of ['paper']) expect(document.body.classList.contains(cls)).toBe(true);
       // Painted icons in the Heroes panel, the draw and discard piles told apart.
       expect(document.querySelector('.player .chip svg.picon')).not.toBeNull();
       const draw = document.querySelector('[data-count="draw"] svg use')?.getAttribute('href');

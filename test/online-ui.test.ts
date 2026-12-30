@@ -16,6 +16,7 @@ describe('online play on screen', () => {
     vi.useFakeTimers();
     vi.resetModules();
     localStorage.clear();
+    localStorage.removeItem('mw-lockwarn');
   });
 
   /** A guest somewhere else, without a screen. */
@@ -82,9 +83,9 @@ describe('online play on screen', () => {
         // A fight of this screen's hero ends in its summary, which is confirmed first.
         const over = document.querySelector('[data-fightok]');
         if (over) { click(over); await vi.advanceTimersByTimeAsync(120); continue; }
-        // Points left over as the turn ends are asked about: now one answer, now the other. (Left to chance among all
+        // Points left over as the turn ends are asked about, and so is what cannot be undone: now one answer, now the other. (Left to chance among all
         // there is to click, the question would be passed by, and the turns would hardly end.)
-        const asked = document.querySelectorAll('[data-keepplaying], [data-leaveanyway]');
+        const asked = document.querySelectorAll('[data-keepplaying], [data-leaveanyway], [data-lockback], [data-lockgo]');
         if (asked.length) { click(asked[rand(asked.length)]); await vi.advanceTimersByTimeAsync(120); continue; }
         // (A new level's Skill, and a Unit won, are picked before the button that takes them is there.)
         const buttons = [...document.querySelectorAll<HTMLElement>('[data-act], [data-move], [data-explore], [data-explore-go]:not([disabled]), [data-defend], [data-accept], [data-levelskill], [data-rewardunit]')];
@@ -151,6 +152,9 @@ describe('online play on screen', () => {
     expect(document.querySelector('.turn')!.textContent).toMatch(/Wolfhawk|Choose a tactic/);
     const before = host.log.length;
     click(document.querySelector('[data-act]'));
+    // (Nothing goes to the others while the question is up.)
+    const asks = document.querySelector('[data-lockgo]');
+    if (asks) { await vi.advanceTimersByTimeAsync(600); expect(host.log.length).toBe(before); click(document.querySelector('[data-lockgo]')); }
     await vi.advanceTimersByTimeAsync(600);
     expect(host.log.length).toBe(before + 1);
     // What the host takes back leaves this page's log as well, and played again it stands there once.
@@ -163,6 +167,7 @@ describe('online play on screen', () => {
       const end = acts.find((x) => /End turn|Finish actions/.test(x.textContent!));
       if (end || !tab) click(end ?? acts[0]);
       else { click(tab); click(document.querySelector('.sidemenu button')); }
+      document.querySelector<HTMLElement>('[data-lockgo]')?.click();
       await vi.advanceTimersByTimeAsync(2000);
     }
     expect(host.control(currentPlayerId(host.game!.state)!)).toBe('local');

@@ -26,6 +26,8 @@ describe('the tutorial shows what the real game shows (Sam, 2026-12-28)', () => 
     document.body.innerHTML = '<div id="app"></div>';
     vi.useFakeTimers();
     localStorage.clear();
+    // (The lesson warns of what cannot be undone, as any game does, and the coach points at the answer.)
+    localStorage.removeItem('mw-lockwarn');
     sessionStorage.clear();
   });
 
@@ -34,6 +36,7 @@ describe('the tutorial shows what the real game shows (Sam, 2026-12-28)', () => 
     vi.resetModules();
     const lesson = await import('../src/ui/main');
     lesson.startTutorial();
+    const warned: string[] = [];
     const steps: { title: string; state: GameState; tab: string; summary: boolean; shown: string[] }[] = [];
     const at = () => Number(document.querySelector('.coach .n')!.textContent!.match(/(\d+) of/)![1]) - 1;
     const lit = () => all('.spot:not(.look)');
@@ -67,9 +70,11 @@ describe('the tutorial shows what the real game shows (Sam, 2026-12-28)', () => 
         if (name) expect(words(lit()[0]), step.title).toContain(name);
       }
       const go = lit()[0];
+      if (document.querySelector('[data-lockwarn]')) { warned.push(step.title); expect(go).toBe(document.querySelector('[data-lockgo]')); }
       click(go?.matches('.lvlup') ? document.querySelector('.skillpick, .rewardpick') : go);
     }
     expect(steps.length).toBe(TUTORIAL.length);
+    expect(warned).toEqual(['Claim the Level', 'The den']);
 
     // The same states, each opened as a game of the player's own.
     const wrong: Record<string, unknown> = {};
