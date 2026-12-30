@@ -12,7 +12,7 @@ import { DEFAULT_THEME, THEMES, applyTheme, artSet, heroColor, heroColors, setTh
 import { TUTORIAL, tutorialGame, type TutorialStep } from './tutorial';
 import { SCORE_PARTS, guideSource } from './guide';
 import { ELEMENT, REWARD_NAME, actionText, cap, effectText, endTurnWords, esc, logParts, logText, logWords, opText, payText } from './text';
-import { hideTips, installTips, refreshTip, reputationTrack, resetTips, setHeroHelp, showTip, tip } from './tooltip';
+import { hideTips, installTips, keepTip, refreshTip, reputationTrack, resetTips, setHeroHelp, showTip, tip } from './tooltip';
 import './encyclopedia';
 import { openHero } from './heroview';
 import { applySizes, fitVictory, grips, onResize } from './resize';
@@ -39,8 +39,9 @@ import { rectOf, stillMap } from './stills';
 import { reachable, type Reach } from './reach';
 import { FAMILIES, LOCK, decisionPath, distinct, heldDice, openingPath, setView, treeView, type Family, type HeldDice, type Leaf } from './choices';
 import { panelHtml, panelView, type PanelView } from './panel';
-import { pastTurns, rewindHtml, rewound, turnPlace, type PastTurn } from './rewind';
 import { healUses, influenceUses, leftover, leftoverHtml, manaUses, moveUses } from './leftover';
+import { Turns, pastTurns, rewindHtml, rewound, turnPlace, type PastTurn } from './rewind';
+import { followWholeLog, linesAsTurns, moreEarly, noEarly, olderLines, openWholeLog, readEarly, type Early, type LogBlock, type LogLook } from './wholelog';
 import { comes, lockButton, lockWarnHtml, lockWarnings, setLockWarnings } from './lockwarn';
 import { flightWhy, flightWords, isFlight, isFreeRecruit } from './flight';
 import { connect } from '../net/platform';
@@ -135,6 +136,8 @@ let pileHero: number | null = null;
 /** The human player currently allowed to see the screen; a different human gets a hand-off cover first. */
 let viewer: number | null = null;
 let log: string[] = [];
+/** What the whole log tells of turns that the game's history does not reach back to. */
+let early: Early = noEarly();
 let aiTimer: ReturnType<typeof setTimeout> | null = null;
 
 const app = (): HTMLElement => document.getElementById('app')!;
@@ -216,8 +219,8 @@ const folded = new Set<string>((() => { try { const kept = JSON.parse(localStora
 /** The mark on the score buttons: the painted laurel of Fame where the set has it, else a star. */
 const scoreMark = (): string => (extraOf('icon-fame') ? `${iconSvg('fame', 16)} ` : '★ ');
 
-function fold(id: string, title: string, body: string, o: { box?: boolean; cls?: string; sum?: string; term?: string } = {}): string {
-  return `<div class="${o.box ? 'box ' : ''}fold${folds().has(id) ? ' closed' : ''}${o.cls ? ` ${o.cls}` : ''}" data-fold="${id}"><h2 class="foldhead" title="Click to fold away or open"><span class="arrow"></span><span${o.term ? ` data-kw="${o.term}"` : ''}>${title}</span>${o.sum ? `<small class="sum">${o.sum}</small>` : ''}</h2><div class="foldbody">${body}</div></div>`;
+function fold(id: string, title: string, body: string, o: { box?: boolean; cls?: string; sum?: string; term?: string; /** A button in the heading. */ button?: string } = {}): string {
+  return `<div class="${o.box ? 'box ' : ''}fold${folds().has(id) ? ' closed' : ''}${o.cls ? ` ${o.cls}` : ''}" data-fold="${id}"><h2 class="foldhead" title="Click to fold away or open"><span class="arrow"></span><span${o.term ? ` data-kw="${o.term}"` : ''}>${title}</span>${o.sum ? `<small class="sum">${o.sum}</small>` : ''}${o.button ?? ''}</h2><div class="foldbody">${body}</div></div>`;
 }
 
 /** What is folded away in the lesson: its own, all open as it begins, and not kept, so that a game of the player's own stays as they left it. */
@@ -448,7 +451,7 @@ const SAVE = 'mw-save';
 const RESTORING = 'mw-restoring';
 /** Which online game this screen was in, so that a reload goes back to it. */
 const ONLINE = 'mw-online';
-interface Kept { v: 1; id?: string; created?: number; state: GameState; log: string[]; ai: typeof aiOptions; turns?: KeptTurn[]; /** What Undo can go back over, where the turn under way (`turns`) does not say it. */ undo?: KeptMoves; /** The turns the game can be taken back to. */ past?: KeptPast; /** Heroes whose last turn could not be kept with the save (G64). */ turnsLost?: number[]; /** What each player has seen in their Skills and Units tabs (G82). */ seen?: Record<string, Seen> }
+interface Kept { v: 1; id?: string; created?: number; state: GameState; log: string[]; ai: typeof aiOptions; turns?: KeptTurn[]; /** What Undo can go back over, where the turn under way (`turns`) does not say it. */ undo?: KeptMoves; /** The turns the game can be taken back to. */ past?: KeptPast; /** Turns before those, in words, for the whole log. */ early?: Early; /** Heroes whose last turn could not be kept with the save (G64). */ turnsLost?: number[]; /** What each player has seen in their Skills and Units tabs (G82). */ seen?: Record<string, Seen> }
 /**
  * A turn kept with the game, so Replay still works after a reload: where it began and what was done, without the
  * states in between, which are worked out again from the actions.
@@ -517,19 +520,36 @@ function keepPast(g: Game): KeptPast | undefined {
     const all = past();
     if (JSON.stringify(all).length <= PAST_ROOM) return all;
     // A very long game lets go of the older half of its turns: the game cannot be taken back that far any more.
+    // (The whole log still tells them, in words.)
     const turns = pastTurns(g);
-    const to = turns[turns.length >> 1].to;
+    const half = turns.length >> 1;
+    const to = turns[half].to;
+    const told = moreEarly(early, [...openingBlock(g), ...blocksOf(g, turns.slice(0, half))].map(({ kind, pid, round, time, lines }) => ({ kind, pid, round, time, lines })));
     g.recall(Game.retold(g.stoodAt(to).state, g.standing().filter((x) => x.at >= to).map((x) => x.line)));
+    early = told;
     return past();
   } catch { return undefined; }
 }
-/** The history kept with a game, if it still leads to the game as it was kept; without it, the turns so far cannot be gone back to. */
-function recallPast(g: Game, kept: KeptPast | undefined): void {
+/** The history kept with a game, if it still leads to the game as it was kept; without it (false), the turns so far cannot be gone back to. */
+function recallPast(g: Game, kept: KeptPast | undefined): boolean {
   try {
-    if (!kept?.start || !Array.isArray(kept.lines) || !kept.lines.length) return;
+    if (!kept?.start || !Array.isArray(kept.lines) || !kept.lines.length) return false;
     const then = Game.retold(takeUp(upgrade(kept.start)), kept.lines);
-    if (canon(then.state) === canon(g.state)) g.recall(then);
-  } catch { /* the game opens without it */ }
+    if (canon(then.state) !== canon(g.state)) return false;
+    g.recall(then);
+    return true;
+  } catch { return false; /* the game opens without it */ }
+}
+/**
+ * What the whole log has to tell from before the history begins: what was kept for it, or, for a game begun before the
+ * history was kept (2026-12-30), the lines that its log still had.
+ */
+function earlyOf(g: Game, kept: Early | null, whole: boolean): Early {
+  if (atStart(g.history.start)) return noEarly();
+  if (kept && whole) return kept;
+  const old = olderLines(log, pastTurns(g).flatMap(toldTurn));
+  const more = moreEarly(kept ?? noEarly(), linesAsTurns(old.lines, g.state.players.map((p) => p.name)));
+  return { ...more, cut: more.cut || old.cut };
 }
 let keptState: GameState | null = null;
 /** Heroes whose last turn came back from a save without what it takes to replay it: their Replay button says so. */
@@ -561,7 +581,7 @@ function metaOf(kept: Kept & { id: string; created: number }): SaveMeta {
 const LESSON = 'mw-lesson';
 function keepLesson(): void {
   try {
-    if (game && tutorial && !online) sessionStorage.setItem(LESSON, JSON.stringify({ step: tutorial.i, title: TUTORIAL[tutorial.i].title, steps: TUTORIAL.length, state: game.state, log: log.slice(-60), ...(game.moves.length ? { undo: { start: game.moves[0].before, moves: game.moves.map((m) => m.action), at: game.moves.map((m) => lessonAt.get(m.before) ?? null) } } : {}) }));
+    if (game && tutorial && !online) sessionStorage.setItem(LESSON, JSON.stringify({ step: tutorial.i, title: TUTORIAL[tutorial.i].title, steps: TUTORIAL.length, state: game.state, log: log.slice(-400), ...(game.moves.length ? { undo: { start: game.moves[0].before, moves: game.moves.map((m) => m.action), at: game.moves.map((m) => lessonAt.get(m.before) ?? null) } } : {}) }));
     else sessionStorage.removeItem(LESSON);
   } catch { /* no storage: a reload then ends the lesson */ }
 }
@@ -594,7 +614,7 @@ function keepGame(): void {
     .map(({ start, ...k }): KeptTurn => ({ ...k, from: diff(base, start) }));
   const undo = keepMoves(game);
   const past = keepPast(game);
-  const kept: Kept & { id: string; created: number } = { v: 1 as const, id: slot.id, created: slot.created, state: base, log: log.slice(-60), ai: aiOptions, turns, ...(undo ? { undo } : {}), ...(past ? { past } : {}), seen: Object.fromEntries(seen) };
+  const kept: Kept & { id: string; created: number } = { v: 1 as const, id: slot.id, created: slot.created, state: base, log: log.slice(-60), ai: aiOptions, turns, ...(undo ? { undo } : {}), ...(past ? { past } : {}), ...(early.turns.length || early.cut ? { early } : {}), seen: Object.fromEntries(seen) };
   try { localStorage.setItem(SAVE, JSON.stringify(kept)); } catch {
     // Too much to keep: the game first, without the turns to replay, which the Replay buttons then say.
     try { localStorage.setItem(SAVE, JSON.stringify({ ...kept, past: undefined, turns: [], turnsLost: turns.map((k) => k.pid) })); } catch { /* storage full or unavailable: the slot below still has it */ }
@@ -746,10 +766,11 @@ function continueGame(kept: Kept): void {
       recording.steps.forEach((x, i) => { x.state = again.states[i]; });
     }
   }
-  recallPast(game!, kept.past);
+  const whole = recallPast(game!, kept.past);
   // The log is put right if it can be, and never at the cost of the game.
   const told = [...log];
   try { nameOldCards(tidyLog(back)); } catch { log = told; }
+  try { early = earlyOf(game!, readEarly(kept.early, kept.state.players.length), whole); } catch { early = { turns: [], cut: true }; }
   try { sayAgain(game!); } catch { /* Undo then leaves the lines in the log */ }
   // What each player had already seen in their tabs (G82); a hero not in it sees all at first sight.
   seen = new Map();
@@ -2816,12 +2837,16 @@ function namesIn(s: GameState, html: string): string {
 function logLines(s: GameState, lines: string[]): string {
   const shown = new Map<string, string>();
   const faceTip = (key: string, face: () => string): string => { if (!shown.has(key)) shown.set(key, tip(face())); return shown.get(key)!; };
-  return lines.map((said) => logParts(said, s).map(({ text, at, card, unit }) => {
+  return lines.map((said) => logLine(s, said, faceTip)).join('<br>');
+}
+/** One line of it. `faceTip` attaches a card or a Unit, by a key of its own, to its name. */
+function logLine(s: GameState, said: string, faceTip: (key: string, face: () => string) => string): string {
+  return logParts(said, s).map(({ text, at, card, unit }) => {
     if (at) return `<span class="placelink" role="button" tabindex="0" data-place="${at}" title="Show it on the map">${esc(text)}</span>`;
     if (card) return `<span class="cardname" ${faceTip(card, () => cardFace(card, { cls: 'big', terms: true }))}>${esc(text)}</span>`;
     if (unit) return `<span class="cardname" ${faceTip(`unit ${unit}`, () => unitFace(unit, { cls: 'big', terms: true }) + unitNotes(unit))}>${esc(text)}</span>`;
     return namesIn(s, esc(text));
-  }).join('')).join('<br>');
+  }).join('');
 }
 
 const ORDINAL = ['1st', '2nd', '3rd', '4th', '5th', '6th'];
@@ -3466,6 +3491,7 @@ function render(aiDelay: number | null = 350): void {
   if (tutorial && coachAsked !== asked) hideTips(); else refreshTip();
   // (Timed once it is drawn: the second click of a double click waits for that.)
   if (moved) phaseMoved = Date.now();
+  followWholeLog();
   if (aiDelay !== null) scheduleAi(aiDelay);
 }
 
@@ -4095,7 +4121,7 @@ function draw(): void {
     <div class="tray${s.time === 'night' ? ' night' : ''}${handShut ? ' shut' : ''}">${tray}</div>${grips()}
     <div class="side">${panel && panel.at === 'side' && !panel.hidden ? panel.html : leaveHtml}
       <div class="sidescroll">
-      ${fold('log', replay ? 'This turn so far' : 'Log', `<div class="log">${logLines(s, steps)}</div>`, { box: true, sum: steps.length ? esc(logWords(steps[0], s)) : '' })}
+      ${fold('log', replay ? 'This turn so far' : 'Log', `<div class="log">${logLines(s, steps)}</div>`, { box: true, sum: steps.length ? esc(logWords(steps[0], s)) : '', button: replay ? '' : '<button class="logopen" data-logopen title="Every move since the game began, in a large panel, turn by turn">Whole log</button>' })}
       ${online && !replay ? onlineBox() : ''}
       ${fold('heroes', 'Heroes', heroOrder(s).map((o) => playerBox(s, s.players[o.id], o.id === pid, o.id === shown?.id, o)).join(''), { box: true, sum: heroOrder(s).map((o) => (o.id === pid ? `<b class="sumnow" data-who="${o.id}" style="--hero:${heroColor(s.players[o.id].hero, o.id)}">▶ ${esc(s.players[o.id].name)} ${s.players[o.id].fame}</b>` : `<span data-who="${o.id}">${esc(s.players[o.id].name)} ${s.players[o.id].fame}</span>`)).join(' · ') })}
       <div class="box offers">${offers}</div>
@@ -4344,6 +4370,8 @@ function draw(): void {
     el.onclick = () => { if (!dragged) look(inspect === el.dataset.hex ? null : el.dataset.hex!); };
     el.oncontextmenu = (e) => { e.preventDefault(); look(el.dataset.hex!); };
   });
+  // (The heading it stands in folds the small log away on a click.)
+  app().querySelectorAll<HTMLElement>('[data-logopen]').forEach((el) => (el.onclick = (e) => { e.stopPropagation(); hideTips(); openWholeLog(wholeLog, logOf()); }));
   // A space named in the log: shown on the map, by a click or from the keyboard, which stays on that link.
   app().querySelectorAll<HTMLElement>('.log [data-place]').forEach((el, i) => {
     const go = () => { showPlace(el.dataset.place!, s); app().querySelectorAll<HTMLElement>('.log [data-place]')[i]?.focus({ preventScroll: true }); };
@@ -5383,6 +5411,7 @@ function show(g: Game): void {
   selectedCard = null;
   rewinding = null;
   log = [];
+  early = noEarly();
 }
 
 // ---------------------------------------------------------------- playing online
@@ -5424,10 +5453,81 @@ function relive(g: Game, tell = false): void {
   } catch { recording = null; lastTurn = {}; }
 }
 
+/** Whether a game stands at its very beginning. */
+const atStart = (st: GameState): boolean => st.round === 1 && st.phase === 'tactics' && st.players.every((x) => x.tactic === null);
 /** The log's first line, where the game begins with the choice of tactics. */
-function firstLine(st: GameState): void {
-  if (st.round === 1 && st.phase === 'tactics' && st.players.length > 1 && st.players.every((x) => x.tactic === null)) log.push(`Drawn by lot, the order to choose tactics: ${st.tacticsQueue.map((id) => st.players[id].name).join(', then ')}`);
+const firstWords = (st: GameState): string[] => (atStart(st) && st.players.length > 1 ? [`Drawn by lot, the order to choose tactics: ${st.tacticsQueue.map((id) => st.players[id].name).join(', then ')}`] : []);
+function firstLine(st: GameState): void { log.push(...firstWords(st)); }
+
+// ---------------------------------------------------------------- the whole log, turn by turn (wholelog.ts)
+
+/** What the log says of a turn, in the very words of the small log. Worked out once for as long as nothing is added to it. */
+const turnTold = new WeakMap<PastTurn, { last: number; lines: string[] }>();
+function toldTurn(t: PastTurn): string[] {
+  const was = turnTold.get(t);
+  if (was?.last === t.last) return was.lines;
+  const steps: TurnStep[] = [];
+  const lines: string[] = [];
+  for (const { action, before, after } of t.steps) {
+    const pid = currentPlayerId(before)!;
+    lines.push(...movesLines(before, action, after, t.kind === 'turn' && pid === t.pid ? { start: t.steps[0].before, steps } : null));
+    steps.push({ action, state: after, text: '', cardId: 'handIndex' in action ? before.players[pid].hand[action.handIndex] : undefined });
+  }
+  turnTold.set(t, { last: t.last, lines });
+  return lines;
 }
+/** These turns as blocks of the whole log: the tactics of a Round are one, and a rewind is told where the game went on from it. */
+function blocksOf(g: Game, turns: PastTurn[], end = false): LogBlock[] {
+  const out: LogBlock[] = [];
+  const back = g.history.lines.flatMap(({ entry }, at) => (entry.type === 'rewind' ? [{ at, again: g.history.lines[entry.to].entry.type === 'rewind' }] : []));
+  const told = (after: number, before: number, round: number, time: GameState['time']): void => {
+    const r = back.filter((x) => x.at > after && x.at < before).pop();
+    const who = online ? creatorName() : 'The players';
+    if (r) out.push({ key: `n${r.at}`, kind: 'game', pid: null, round, time, lines: [r.again ? `${who} took the rewind back: the game goes on where it was` : `${who} rewound the game to here`] });
+  };
+  let last = turns.length && !end ? turns[0].to : -1;
+  for (const t of turns) {
+    if (!t.steps.length) continue;
+    told(last, t.to, t.round, t.time);
+    last = t.last;
+    const lines = toldTurn(t);
+    const was = out[out.length - 1];
+    if (t.kind === 'tactic' && was?.kind === 'tactics' && was.round === t.round) was.lines = [...was.lines, ...lines];
+    else out.push({ key: `t${t.to}`, kind: t.kind === 'tactic' ? 'tactics' : t.kind, pid: t.kind === 'tactic' ? null : t.pid, round: t.round, time: t.time, lines, under: t.kind === 'turn' && !t.over });
+  }
+  if (end) told(last, Infinity, g.state.round, g.state.time);
+  return out;
+}
+const openingBlock = (g: Game): LogBlock[] => { const lines = firstWords(g.history.start); return lines.length ? [{ key: 'start', kind: 'game', pid: null, round: 1, time: g.history.start.time, lines }] : []; };
+/** Which game's log it is, as long as it is on screen. */
+const logOf = (): string => online?.info.id ?? slot?.id ?? (tutorial ? 'lesson' : '');
+/** The log is on screen: not on the hand-over between players, in a replay or at the final score. */
+const logShown = (): boolean => !!game && !replay && !!app().querySelector('[data-logopen]');
+const wholeLog = {
+  mark: (): string => (logShown() ? [logOf(), game!.history.lines.length, log.length, early.turns.length, tutorial?.i ?? ''].join('|') : ''),
+  look(): LogLook | null {
+    if (!logShown()) return null;
+    const g = game!;
+    const s = g.state;
+    const turns = turnsSoFar();
+    // (A lesson sets its positions up as it goes, and what was done before the last of them is known from its log alone.)
+    const before = tutorial ? { turns: linesAsTurns(olderLines(log, turns.flatMap(toldTurn)).lines, s.players.map((p) => p.name)), cut: false } : early;
+    const seat = (pid: number) => online?.info.seats[pid];
+    const faces = new Map<string, string>();
+    return {
+      s,
+      blocks: [...before.turns.map((t, i) => ({ ...t, key: `e${i}` })), ...openingBlock(g), ...blocksOf(g, turns, true)],
+      begins: tutorial ? 'The lesson began here.' : before.cut ? "The game's first moves were not kept, so the log begins here." : 'The game began here.',
+      line: (said) => logLine(s, said, (key, face) => { if (!faces.has(key)) faces.set(key, keepTip(`log-${key}`, face())); return faces.get(key)!; }),
+      color: (pid) => heroColor(s.players[pid].hero, pid),
+      portrait: (pid) => heroPortrait(s.players[pid].hero, heroColor(s.players[pid].hero, pid), 23),
+      player: (pid) => { const x = seat(pid); return x && x.kind !== 'ai' && x.who !== null && x.name !== s.players[pid].name ? x.name : ''; },
+    };
+  },
+  place: (k: string): void => { if (game) showPlace(k, game.state); },
+  // (The states of every move are not kept in memory for a panel that is gone.)
+  closed: (): void => { if (!rewinding) turnsSeen = null; },
+};
 
 // ---------------------------------------------------------------- taking the game back to an earlier turn (rewind.ts)
 
@@ -5443,13 +5543,11 @@ function rewindWait(): string {
 function rewindWhy(): string {
   return rewindWait() || (game!.standing().length ? '' : 'Nothing has been played yet');
 }
-/** The turns so far, worked out once for each line of the history. */
-let turnsSeen: { g: Game; n: number; turns: PastTurn[] } | null = null;
+/** The turns so far, each worked out once. */
+let turnsSeen: { g: Game; turns: Turns } | null = null;
 function turnsSoFar(): PastTurn[] {
-  const g = game!;
-  const n = g.history.lines.length;
-  if (turnsSeen?.g !== g || turnsSeen.n !== n) turnsSeen = { g, n, turns: pastTurns(g) };
-  return turnsSeen.turns;
+  if (turnsSeen?.g !== game || !turnsSeen!.turns.follow(game!)) turnsSeen = { g: game!, turns: new Turns(game!) };
+  return turnsSeen!.turns.list;
 }
 const rewindMark = '<svg class="bicon" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 3v10L1.8 8zM14.4 3v10L8.2 8z" fill="currentColor"/></svg>';
 const rewindButton = (): string => { if (!mayAskRewind()) return ''; const why = rewindWhy(); return `<button id="rewind"${why ? ' disabled' : ''} title="${why || `Take the game back to an earlier turn, other heroes' turns included.${online ? ' Only you can: you created this game.' : ''}`}">${rewindMark} Rewind</button>`; };
@@ -5507,7 +5605,7 @@ function rewindTo(g: Game, r: { at: number; to: number; back: boolean }): string
   const id = rewindId(r.at);
   if (backWords.id !== id) {
     const then = g.stoodAt(r.at + 1).state;
-    const t = { to: r.to, pid: then.mindRead?.by ?? currentPlayerId(then) ?? 0, round: then.round, time: then.time, kind: then.bannerQueue?.length ? 'banners' : then.phase === 'tactics' ? 'tactic' : 'turn', steps: [], over: false } as PastTurn;
+    const t = { to: r.to, pid: then.mindRead?.by ?? currentPlayerId(then) ?? 0, round: then.round, time: then.time, kind: then.bannerQueue?.length ? 'banners' : then.phase === 'tactics' ? 'tactic' : 'turn', steps: [], over: false, last: r.to } as PastTurn;
     backWords = { id, words: turnPlace(then, t) };
   }
   return backWords.words;
@@ -5533,9 +5631,10 @@ function goBack(to: number): void {
 /** The game on screen has been taken back: everything the screen kept of the moves that went is forgotten. */
 function afterRewind(): void {
   const g = game!;
-  const was = { slot, viewer, map: { ...view } };
+  const was = { slot, viewer, map: { ...view }, early };
   show(g);
   slot = was.slot;
+  early = was.early;
   viewer = was.viewer;
   view = was.map;
   // (What was settled, passed over, hidden or read in a fight belongs to that fight, which may now be fought again.)

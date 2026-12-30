@@ -1,6 +1,6 @@
 /* The encyclopedia. Always on; colours follow the visuals in use (the storybook look overrides them below). */
 
-.enc, .heroview, .encpage {
+.enc, .heroview, .encpage, .wholelog {
   --e-back: #05070bcc; --e-bg: #161a22; --e-side: #1b1f29; --e-line: #353c4c; --e-tile: #222734; --e-tile-hover: #2a3040; --e-ink: var(--ink, #ece6d8);
   --e-muted: var(--muted, #9c978a); --e-acc: var(--accent, #e3ad4e); --e-head: #f6e7c4; --e-font: var(--serif, Georgia, serif); --e-chip: #2a3040;
 }
@@ -8,7 +8,7 @@
   position: fixed; inset: 0; z-index: 45; background: var(--e-back); display: flex; align-items: stretch; justify-content: center; padding: 18px;
   color: var(--e-ink); font: 14px/1.4 system-ui, sans-serif; animation: enc-in .14s ease-out;
 }
-body[data-css="storybook"] :is(.enc, .heroview, .encpage) {
+body[data-css="storybook"] :is(.enc, .heroview, .encpage, .wholelog) {
   --e-back: #0a0603d9; --e-bg: #241a11; --e-side: #1c140c; --e-line: #5a4526; --e-tile: #00000038; --e-tile-hover: #00000066; --e-head: #f6e2b0; --e-chip: #3b2b1a;
 }
 @keyframes enc-in { from { opacity: 0; } to { opacity: 1; } }
@@ -1657,6 +1657,31 @@ small .lock { margin: -3px 2px -3px 0; } small .lock svg { width: 16px; height: 
   .mapbanner b { font-size: 22px; } .mapbanner span { font-size: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .choices.cardpanel { animation: none; } }
+/* The whole log (wholelog.ts): every move of the game over the board, a block for each player's turn, by Round. */
+.foldhead .logopen { order: 2; margin-left: auto; padding: 2px 9px; font: 600 12px/1.3 system-ui, sans-serif; letter-spacing: 0; text-transform: none; white-space: nowrap; align-self: center; } .foldhead .sum + .logopen { margin-left: 8px; } .fold:not(.closed) > .foldhead .logopen { order: 2; margin-left: auto; }
+.wholelog { position: fixed; inset: 0; z-index: 44; display: flex; align-items: center; justify-content: center; padding: 18px; background: var(--e-back); color: var(--e-ink); animation: enc-in .14s ease-out; font: calc(17px * var(--ts, 1))/1.45 system-ui, sans-serif; }
+body.still .wholelog { animation: none; }
+.wl-panel { width: min(1000px, 100%); height: 100%; display: flex; flex-direction: column; min-height: 0; overflow: hidden; background: var(--e-bg); border: 1px solid var(--e-acc); border-radius: 12px; box-shadow: 0 20px 70px #000d; outline: none; }
+body[data-css="storybook"] .wl-panel { background: var(--grain, none), linear-gradient(#2e2216, #1d150d); border-color: #a5803f; border-radius: 8px; box-shadow: inset 0 0 0 1px #000a, inset 0 0 0 3px #4d3b22, 0 20px 70px #000d; }
+.wl-head { flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 13px 18px 8px; }
+.wl-head h2 { margin: 0; font: 700 1.45em/1.15 var(--e-font); color: var(--e-head); text-transform: none; letter-spacing: 0; } .wl-head small { display: block; margin-top: 3px; font-size: .86em; color: #cdbf9f; } .wl-head button { flex: none; font-size: .94em; padding: 7px 15px; }
+.wl-bar { flex: none; display: flex; flex-direction: column; gap: 7px; padding: 4px 18px 11px; border-bottom: 1px solid var(--e-line); }
+.wl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .wl-row > span { min-width: 3.2em; font-size: .86em; color: #cdbf9f; }
+.wl-row button { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 3px 12px; font-size: .88em; border-radius: 999px; } .wl-row button b { color: var(--hero); } .wl-row button svg { height: 1.5em; width: auto; }
+.wl-row button[aria-pressed="true"] { border-color: var(--e-acc); box-shadow: inset 0 0 0 1.5px var(--e-acc); }
+.wl-body.log { flex: 1 1 auto; min-height: 0; max-height: none; overflow: auto; overflow-anchor: none; overscroll-behavior: contain; padding: 0 18px 22px; font-size: 1em; color: var(--e-ink); outline: none; scrollbar-color: #8a6c3c #1c150e; }
+.wl-rhead { position: sticky; top: 0; z-index: 2; display: flex; align-items: baseline; gap: 10px; margin: 0 -18px; padding: 10px 18px 7px; background: var(--e-side); border-bottom: 1px solid var(--e-line); }
+.wl-rhead h3 { margin: 0; font: 700 1.25em/1.15 var(--e-font); color: var(--e-head); } .wl-rhead small { font-size: .88em; color: #cdbf9f; }
+.wl-round + .wl-round { margin-top: 26px; }
+.wl-turn { margin-top: 16px; padding: 9px 14px 11px; border-left: 5px solid var(--hero, var(--e-line)); border-radius: 0 8px 8px 0; background: var(--e-tile); }
+.wl-turn h4 { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 9px; margin: 0 0 5px; font: 700 1.08em/1.25 var(--e-font); color: var(--e-head); } .wl-turn h4 b { color: var(--hero, var(--e-head)); }
+.wl-turn h4 .wl-player { font: 400 .85em system-ui, sans-serif; color: #d8c9a6; } .wl-turn h4 small { margin-left: auto; font: 400 .8em system-ui, sans-serif; color: #cdbf9f; }
+.wl-turn h4 i { padding: 1px 8px; border-radius: 9px; background: var(--e-acc); color: #241803; font: 600 .76em system-ui, sans-serif; }
+.wl-turn p { margin: 0; padding: 1px 0; overflow-wrap: anywhere; } .wl-turn.wl-game { background: none; border-left-style: dashed; padding-block: 2px; font-style: italic; color: #cdbf9f; }
+.wl-begins { margin-top: 24px; text-align: center; font-style: italic; color: #cdbf9f; }
+.wl-body:focus-visible { box-shadow: inset 0 0 0 2px var(--e-acc); }
+@media (max-width: 700px) { .wholelog { padding: 6px; font-size: calc(16px * var(--ts, 1)); } .wl-head, .wl-bar { padding-inline: 12px; } .wl-body.log { padding-inline: 12px; } .wl-rhead { margin-inline: -12px; padding-inline: 12px; } .wl-turn h4 small { margin-left: 0; } }
+@media (prefers-reduced-motion: reduce) { .wholelog { animation: none; } }
 /* ---- How many map tiles of each kind are left (Sam, 2026-12-30): under the map's own buttons, and over them where those
    stand at the foot of the map, so that the two go together wherever they are and in every size of text. */
 .mapctl > .tilesleft { position: absolute; right: 0; top: calc(100% + 6px); display: flex; gap: 4px; }
