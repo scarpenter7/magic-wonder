@@ -1088,7 +1088,7 @@ const deckMark = (...names: string[]): string => names.map((n) => extraOf(`back-
  */
 let walker: number | null = null;
 const walksOf = (s: GameState): Ways | null => (walker === null || s.phase === 'gameOver' ? null : waysFor(s, walker));
-/** What it takes to get to a space or a tile place, as the first thing its tip and its panel say. */
+/** What it takes to get to a space or a tile place: the first thing its tip and its panel say, and the last a token there says. */
 const wayBox = (w: WayWords | null): string => (w ? `<div class="tway ${w.tone}" data-way="${w.tone}"><b>${iconSvg('move', 15)} ${esc(w.head)}</b>${w.lines.map((l) => `<span>${kw(l)}</span>`).join('')}</div>` : '');
 /** `told`: a warning over the tip says already what arriving there starts. */
 const wayOf = (s: GameState, k: string, told = false): string => { const w = walksOf(s); return w ? wayBox(wayWords(s, w, k, told)) : ''; };
@@ -2220,7 +2220,7 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
       const r = 13;
       const step = tokens.length <= 2 ? 2 * r - 2 : Math.max(17, Math.min(2 * r - 4, 62 / (tokens.length - 1)));
       const tx = -((tokens.length - 1) * step) / 2 + i * step;
-      out += `<g transform="translate(${tx.toFixed(1)} ${h.site ? (theme().layout === 'flat' ? -17 : -22) : 3})" data-key="${g.key}" data-tokhex="${k}" data-enemy="${g.enemyId}" data-state="${g.revealed ? 'up' : 'down'}" ${tip(g.revealed ? (h.enemy === g.enemyId ? dareTip(k) : '') + enemyCard(g.enemyId, undefined, g.guard ? h.site : undefined) : hiddenTip(g.enemyId, g.guard ? h.site : undefined))}${move}><g class="in">${enemyToken(g.enemyId, r, g.revealed)}</g></g>`;
+      out += `<g transform="translate(${tx.toFixed(1)} ${h.site ? (theme().layout === 'flat' ? -17 : -22) : 3})" data-key="${g.key}" data-tokhex="${k}" data-enemy="${g.enemyId}" data-state="${g.revealed ? 'up' : 'down'}" ${tip(g.revealed ? (h.enemy === g.enemyId ? dareTip(k) : '') + enemyCard(g.enemyId, undefined, g.guard ? h.site : undefined) + wayOf(s, k) : hiddenTip(g.enemyId, g.guard ? h.site : undefined) + wayOf(s, k))}${move}><g class="in">${enemyToken(g.enemyId, r, g.revealed)}</g></g>`;
     });
     // G113 (Sam, 2026-12-05; this brings back what G40 took off the map): a ruins space shows what its token is,
     // at the top of the space where a site's guards stand, clear of the hero and the ruins themselves. Unknown: the
@@ -2250,7 +2250,7 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
           return `<g transform="${at}" data-guard="${grp}">${enemyToken(id, r - 1, false)}</g>`;
         }).join('');
       }
-      out += `<g data-key="ruin-${k}" data-ruintoken="${!token ? 'down' : token.kind}" data-state="${!token ? 'down' : h.ruin.token}" ${tip(ruinTokenTip(h, !!fight(k)))}${move}><g class="in">${lying}</g></g>`;
+      out += `<g data-key="ruin-${k}" data-ruintoken="${!token ? 'down' : token.kind}" data-state="${!token ? 'down' : h.ruin.token}" ${tip(ruinTokenTip(h, !!fight(k)) + wayOf(s, k))}${move}><g class="in">${lying}</g></g>`;
     }
     // A padlock beside the cost where going there cannot be taken back: something would be revealed, or a fight begun.
     const padlock = '<g class="mlock" transform="translate(7 -6)"><circle r="5"/><path d="M-1.7-.6v-1.1a1.7 1.7 0 0 1 3.4 0v1.1" fill="none"/><rect x="-2.7" y="-.7" width="5.4" height="3.9" rx=".8"/></g>';

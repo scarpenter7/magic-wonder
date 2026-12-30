@@ -41,6 +41,7 @@ describe('the Move it takes, on the screen', () => {
     vi.useFakeTimers();
     vi.resetModules();
     localStorage.clear();
+    sessionStorage.clear();
   });
 
   it('with no Move in hand, pointing at any space says it, on the map and in words', async () => {
@@ -61,6 +62,25 @@ describe('the Move it takes, on the screen', () => {
     point(hex('0,0'));
     expect(mark()).toBe('');
     expect(words()).toBe('');
+  });
+
+  it('a token in the middle of a space says it too', async () => {
+    await show(table((s) => { bare(s, '2,-2', { rampaging: 'orc', enemy: 'prowlers' }); bare(s, '2,-1', { site: 'keep', garrison: [{ enemyId: 'gargoyle', revealed: false }] }); }));
+    point($('#map [data-tokhex="2,-2"] .in')!);
+    expect(text($('#tip'))).toContain('Prowlers');
+    expect(mark()).toBe('✕');
+    expect(words()).toBe('No way in: an enemy holds this space | 2 Move gets you beside it. | You have 0: 2 more needed.');
+    point($('#map [data-tokhex="2,-1"] .in')!);
+    expect(mark()).toBe('4NEED 4 MORE');
+    expect(words()).toContain('4 Move to get here');
+  });
+
+  it('the tutorial shows it as a game does', async () => {
+    await import('../src/ui/main');
+    document.getElementById('tutorial')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    const marks = [...document.querySelectorAll('polygon.hex')].map((h) => { point(h); return mark(); });
+    expect(marks.filter((m) => m === '').length).toBe(1);
+    expect(marks.filter((m) => /^\d+NEED \d+ MORE$/.test(m)).length).toBeGreaterThan(8);
   });
 
   it('a click opens the panel with the same, and the space keeps its mark while it is looked at', async () => {
