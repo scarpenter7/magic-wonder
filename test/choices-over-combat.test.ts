@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { legalActions } from '../src/engine';
+import { answers, closed, panel } from './panel';
 
 const click = (el: Element | null | undefined) => el!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
@@ -26,7 +27,7 @@ describe('a card\'s choices show over the combat screen (Sam, 2026-12-06: Battle
   });
 
   for (const look of ['drawn', 'midjourney']) {
-    it(`Battle Versatility's strong effect asks which of its attacks, in the hand panel, during a fight (${look})`, async () => {
+    it(`Battle Versatility's strong effect asks which of its attacks, on the panel panel, during a fight (${look})`, async () => {
       localStorage.setItem('mw-visuals', look);
       const { orcFight } = await import('./orcfight');
       let s = orcFight();
@@ -47,13 +48,10 @@ describe('a card\'s choices show over the combat screen (Sam, 2026-12-06: Battle
       expect(document.querySelectorAll('.combatscreen .cenemy [data-kw]').length).toBeGreaterThan(2);
       click(document.querySelector('.hand .card[data-cardid="battle-versatility"] .zone.strong'));
       // How to pay first, where there is more than one way; then which attack.
-      const pay = document.querySelector('.paypop button');
-      if (pay) click(pay);
-      const bar = document.querySelector('.tray > .choices')!;
-      expect(bar).not.toBeNull();
-      const offered = [...bar.querySelectorAll('button[data-act], button.branch')].map((b) => b.textContent!.replace('▸', '').trim());
-      for (const want of ['Attack 4', 'Fire Attack 3', 'Ranged Attack 3', 'Siege Attack 2']) expect(offered.some((t) => t.startsWith(want))).toBe(true);
-      expect(offered.some((t) => t.startsWith('Block'))).toBe(false);
+      // The panel takes the side column, so that the enemies stay in view (Sam, 2026-12-29).
+      expect(panel()!.parentElement!.matches('.side')).toBe(true);
+      expect(answers(/What should it do/)).toEqual(['Attack 4', 'Fire Attack 3', 'Ranged Attack 3', 'Siege Attack 2']);
+      expect(closed(/What should it do/)).toEqual([['Block 4', 'Only in the Block phase'], ['Fire Block 3', 'Only in the Block phase']]);
     });
   }
 });

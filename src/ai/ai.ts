@@ -1,4 +1,4 @@
-import { currentPlayerId, legalActions, type Action, type GameState } from '../engine';
+import { asPast, currentPlayerId, legalActions, type Action, type GameState } from '../engine';
 import * as choices from './choices';
 import { Fight } from './combat';
 import { determinize } from './hidden';
@@ -87,6 +87,8 @@ function think(state: GameState, pid: number, legal: Action[], options: AiOption
   if (world.endOfTurn) return [choices.claim(world, p, legal, context(world, pid))];
   if (world.pendingTactic) return [choices.tacticChoice(world, p, legal)];
   if (world.phase === 'tactics') return [choices.tactic(world, p, legal)];
+  // (A seat taken over in the middle of a player's Maximal Effect.)
+  if (p.again) return [choices.fallback(legal)];
   if (legal.every((a) => a.type === 'chooseCrystal')) return [choices.crystal(p, legal)];
   const first = choices.opening(world, p, legal);
   if (first) return [first];
@@ -116,6 +118,11 @@ export class AiHero {
   constructor(private options: AiOptions = {}) {}
 
   choose(state: GameState): Action {
+    // (It weighs Maximal Effect whole: everything the card thrown away will do, named at once.)
+    return asPast('repeats', () => this.next(state));
+  }
+
+  private next(state: GameState): Action {
     const legal = legalActions(state).map((a) => JSON.stringify(a));
     const next = this.plan[0];
     if (!next || !legal.includes(JSON.stringify(next))) this.plan = planTurn(state, this.options, this.memory);

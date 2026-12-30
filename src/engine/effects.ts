@@ -286,6 +286,20 @@ function subsets<T>(items: T[]): T[][] {
   return out;
 }
 
+/**
+ * Forms a play no longer takes, but that games already played hold in their record. While `past.all` is set the rules
+ * list plays as they were until 2026-12-29: Sword of Justice discards its cards, a crystal still to be chosen waits for
+ * the end of the fight, and a flight can be begun with nowhere to land. `past.repeats` (the AI plans with it): Maximal
+ * Effect names everything it does at once.
+ */
+export const past = { all: false, repeats: false };
+export function asPast<T>(which: 'all' | 'repeats', look: () => T): T {
+  const was = { ...past };
+  past.repeats = true;
+  if (which === 'all') past.all = true;
+  try { return look(); } finally { Object.assign(past, was); }
+}
+
 /** How many ways of repeating an effect are followed further: beyond this the list is long enough, and slow to make. */
 const REPEAT_LIMIT = 48;
 
@@ -416,11 +430,12 @@ export function resolutions(state: GameState, p: Player, effect: Effect): Op[][]
       const { kind: _k, perEmptyCommand, ...boost } = effect;
       // Wolf's Howl: 1 more for each Command token with no Unit under it.
       if (perEmptyCommand) boost.value += Math.max(0, commandTokens(p) - p.units.filter((u) => !u.bonded).length);
-      return p.sidewaysBoost ? [] : [[{ op: 'sideways', ...boost }]];
+      // (Sword of Justice settles what a sideways card gives: nothing to add to it.)
+      return p.sidewaysBoost || p.swordSide ? [] : [[{ op: 'sideways', ...boost }]];
     }
     case 'woundDraw': return !phase && p.hand.includes(WOUND) ? [[{ op: 'woundDraw' }]] : [];
     case 'ifLeastFame': {
-      const least = state.players.length > 1 && state.players.every((o) => o.id === p.id || o.fame > p.fame);
+      const least = state.players.length === 1 ? !!effect.solo && !past.all : state.players.every((o) => o.id === p.id || o.fame > p.fame);
       return least ? resolutions(state, p, effect.effect) : [[]];
     }
     case 'influencePerWound': {
@@ -756,7 +771,11 @@ export function resolutions(state: GameState, p: Player, effect: Effect): Op[][]
         const after = fork(state);
         const ap = after.players[p.id];
         ap.hand.splice(handIndex, 1);
-        for (const ops of repeated(after, ap, inner, effect.times)) out.push([{ op: 'throwAway', handIndex }, ...ops]);
+        const all = repeated(after, ap, inner, effect.times);
+        // One time at a time, so that what the first brings is seen before the next is chosen (Sam, 2026-12-29). Where
+        // there is nothing to choose, all of it is done at once.
+        if (past.repeats || all.length < 2) for (const ops of all) out.push([{ op: 'throwAway', handIndex }, ...ops]);
+        else for (const ops of resolutions(after, ap, inner)) out.push([{ op: 'throwAway', handIndex }, ...ops, { op: 'again', card: cardId, strong: effect.strong, left: effect.times - 1 }]);
       });
       return out;
     }
@@ -953,6 +972,8 @@ export function resolutions(state: GameState, p: Player, effect: Effect): Op[][]
     case 'swordDiscard': {
       if (phase !== 'attack') return [];
       const fame: Op = { op: 'famePerEnemy' };
+      // Cards played sideways give the Attack, one by one (Sam, 2026-12-29); before, they were all named and discarded here.
+      if (!past.all) return [[{ op: 'swordSide', n: effect.amount }, fame]];
       const cards = p.hand.map((cardId, i) => (cardId === WOUND ? -1 : i)).filter((i) => i >= 0);
       const seen = new Set<string>();
       const out: Op[][] = [[fame]];
@@ -1258,6 +1279,8 @@ export function applyOps(state: GameState, p: Player, ops: Op[], preview = false
         break;
       }
       case 'throwAway': p.hand.splice(o.handIndex, 1); break;
+      case 'again': p.again = { card: o.card, strong: o.strong, left: o.left }; break;
+      case 'swordSide': p.swordSide = o.n; break;
       case 'playExtra': p.playArea.push(...p.hand.splice(o.handIndex, 1)); break;
       case 'terrain':
         Object.assign(p.terrain.set, o.set ?? {});

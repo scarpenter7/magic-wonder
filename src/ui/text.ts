@@ -117,6 +117,8 @@ export function opText(o: Op, s: GameState, p: Player): string {
     case 'setDie': { const shown = s.source[o.index]?.color; return `set ${shown ? `the ${shown}` : 'a'} Source die to ${o.color} for 2 ${o.color} tokens`; }
     case 'dieCrystal': return `crystal from the ${s.source[o.index].color} die`;
     case 'discard': return `discard ${CARDS[p.hand[o.handIndex]]?.name ?? 'a card'}`;
+    case 'again': return `${CARDS[o.card].name}'s effect ${o.left > 1 ? `${o.left} more times` : 'once more'}`;
+    case 'swordSide': return `cards played sideways give Attack ${o.n} each until the fight ends`;
     case 'throwAway': return `throw away ${CARDS[p.hand[o.handIndex]]?.name ?? 'a card'}`;
     case 'playExtra': return `with ${CARDS[p.hand[o.handIndex]]?.name ?? 'another card'}`;
     case 'wound': return 'take a Wound';
@@ -211,7 +213,7 @@ export function opText(o: Op, s: GameState, p: Player): string {
     case 'recruitDiscount': return `next Unit costs ${o.amount} less (Reputation ${o.reputation} if used)`;
     case 'terrainOnce': return `first space over ${o.min} Move costs ${o.by} less`;
     case 'noRecruit': return 'recruit no Units this turn';
-    case 'sideways': return 'next sideways card is worth more';
+    case 'sideways': return `the next card played sideways gives ${o.value}${o.colorValue ? `, or ${o.colorValue} if it is ${o.color}` : o.advancedValue ? `, or ${o.advancedValue} if it is an Advanced Action, Spell or Artifact` : o.noDiceValue ? `, or ${o.noDiceValue} if you use no Source die this turn` : ''}`;
   }
 }
 
@@ -365,7 +367,7 @@ function effectWords(e: Effect, brief = false): string {
     case 'enemiesNoAttack': return `stop up to ${e.max} enemies attacking this combat`;
     case 'shedWounds': return 'throw away every Wound received this turn, at its end';
     case 'readyAll': return 'ready all your Units, outside combat';
-    case 'swordDiscard': return `discard any number of cards for Attack ${e.amount} each; Fame +1 for each enemy defeated this turn`;
+    case 'swordDiscard': return `cards played sideways give Attack ${e.amount} each until the fight ends; Fame +1 for each enemy defeated this turn`;
     case 'swordStrong': return "double your physical attacks in the Attack phase and take away enemies' Physical Resistance; Fame +1 for each enemy defeated this turn";
     case 'tempo': return e.where === 'top' ? 'put it back on top of the deck at end of turn, if you like' : 'put it under the deck at end of turn, if you like';
     case 'crystalsReturn': return 'get back the crystals spent this turn, at its end';
@@ -539,6 +541,7 @@ export function actionText(a: Action, s: GameState): string {
     case 'rest': return `Rest (discard ${CARDS[p.hand[a.handIndex]].name} and all Wounds in hand)`;
     case 'slowRecovery': return 'Slow recovery (discard one Wound)';
     case 'move': return `${a.fly ? 'Fly' : 'Move'} to ${placeWords(s.hexes[`${a.q},${a.r}`])}`;
+    case 'again': return `${CARDS[p.again!.card].name}: ${opsText(a.ops, s, p)}`;
     case 'agility': return a.to === 'melee' ? `Agility: spend ${c!.moveLeft} Move as Attack ${c!.moveLeft}` : `Agility: spend ${c!.moveLeft - (c!.moveLeft % 2)} Move as Ranged Attack ${Math.floor(c!.moveLeft / 2)}`;
     case 'wings': return `Wings of Night: ${enemyName(a.target)} does not attack (${c!.wings} Move)`;
     case 'yield': return `${s.mindRead!.steal ? 'Mind Steal' : 'Mind Read'}: give up ${CARDS[p.hand[a.handIndex]].name}`;

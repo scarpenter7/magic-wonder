@@ -10,7 +10,7 @@
 // game takes the role back when they are there, so that their say over the seats (and the lobby) works as before;
 // they alone may delete the game.
 
-import { Game, RULES, createGame, currentPlayerId, type UndoEntry } from '../engine';
+import { Game, RULES, createGame, currentPlayerId, pastActions, type UndoEntry } from '../engine';
 import { CHUNK, MAX_SEND, canon, chain, cleanName, fit, newId, tailOf, type Beacon, type Claim, type Entry, type GameInfo, type Net, type Seat } from './protocol';
 
 export interface Hooks {
@@ -55,7 +55,8 @@ export function freshGame(info: GameInfo): Game {
 export function resolve(game: Game, line: string, kept = false): Entry | null {
   const undo = Object.hasOwn(UNDO, line) ? UNDO[line] : null;
   if (undo) return (kept ? game.couldUndo(undo) : game.mayUndo(undo)) ? undo : null;
-  return game.legal().find((a) => canon(a) === line) ?? null;
+  // (A game begun before a play changed its form still holds it in the old one.)
+  return game.legal().find((a) => canon(a) === line) ?? (kept ? pastActions(game.state).find((a) => canon(a) === line) : undefined) ?? null;
 }
 
 export class Session {

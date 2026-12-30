@@ -250,9 +250,9 @@ export const SKILL_EFFECTS: Record<string, Effect> = {
   'braevalar-secret-ways': all(choice(all(), { kind: 'lakes', color: 'blue', cost: 2 }), move(1)), // and, in the engine: mountains for 5
   'braevalar-regenerate': { kind: 'payFor', options: {
     green: all({ kind: 'heal', amount: 1 }, { kind: 'draw', amount: 1 }),
-    red: all({ kind: 'heal', amount: 1 }, { kind: 'ifLeastFame', effect: { kind: 'draw', amount: 1 } }),
-    blue: all({ kind: 'heal', amount: 1 }, { kind: 'ifLeastFame', effect: { kind: 'draw', amount: 1 } }),
-    white: all({ kind: 'heal', amount: 1 }, { kind: 'ifLeastFame', effect: { kind: 'draw', amount: 1 } }),
+    red: all({ kind: 'heal', amount: 1 }, { kind: 'ifLeastFame', solo: true, effect: { kind: 'draw', amount: 1 } }),
+    blue: all({ kind: 'heal', amount: 1 }, { kind: 'ifLeastFame', solo: true, effect: { kind: 'draw', amount: 1 } }),
+    white: all({ kind: 'heal', amount: 1 }, { kind: 'ifLeastFame', solo: true, effect: { kind: 'draw', amount: 1 } }),
   } },
   // Rules 2: the Skills that were missing, the interactive ones among them.
   'arythea-power-of-pain': { kind: 'woundSideways', value: 2 },

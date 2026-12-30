@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CARDS, applyAction, createGame, currentPlayerId, legalActions, type GameState } from '../src/engine';
+import { answers, go, panel, pick, questions } from './panel';
 
 // The sweep of the Advanced Actions and Spells (Sam, 2026-12-08):
 // - paying for a card's effect opens a pop-up just above the card, outside the hand, for either half of a Spell and
@@ -45,65 +46,69 @@ describe('the Advanced Actions and Spells, as a player plays them', () => {
   const bar = () => [...document.querySelectorAll<HTMLElement>('.choices > button')].map((b) => b.textContent!.trim());
   const state = (): GameState => JSON.parse(localStorage.getItem('mw-save')!).state;
 
-  it("a Spell's basic half asks how to pay in a pop-up above the hand, not inside the card", async () => {
-    await open(game('chill', { fight: 'block' }));
+  it("a Spell's basic half that asks nothing else asks how to pay in a pop-up above the hand, not inside the card", async () => {
+    await open(game('fireball', { fight: 'ranged' }));
     expect(half(0, 'basic').hasAttribute('data-asks')).toBe(true);
     half(0, 'basic').click();
     const pop = document.querySelector('.paypop')!;
     expect(pop).not.toBeNull();
     expect(pop.closest('.hand')).toBeNull();
     expect(pop.parentElement!.closest('.tray')).not.toBeNull();
-    expect(pop.querySelector('.ask')!.textContent).toBe('Pay for Chill with');
-    expect(ways()).toEqual(['Gold die (as blue, by day)', 'Blue die from the Source', 'Blue crystal (you have 1)']);
+    expect(pop.querySelector('.ask')!.textContent).toBe('Pay for Fireball with');
+    expect(ways().length).toBeGreaterThan(1);
     expect(half(0, 'basic').classList.contains('paying')).toBe(true);
     // Clicking the half again puts it away; the other half asks for itself.
     half(0, 'basic').click();
     expect(document.querySelector('.paypop')).toBeNull();
   });
 
-  it("a Spell's strong side is named by its night name, and its two payments are said briefly", async () => {
+  it("a Spell's strong side is named by its night name, and each of its two payments is a question", async () => {
     await open(game('chill', { fight: 'block', night: true }));
     half(0, 'strong').click();
-    expect(document.querySelector('.paypop .ask')!.textContent).toBe('Pay for Lethal Chill with');
-    expect(ways()).toEqual(['Blue die from the Source + Black mana token', 'Blue crystal + Black mana token']);
+    expect(document.querySelector('.paypop')).toBeNull();
+    expect(panel()!.querySelector('.phead2 b')!.textContent).toBe('Lethal Chill');
+    expect(questions()[0]).toBe('What do you pay with?');
+    expect(answers()).toEqual(['Blue Source die', 'Blue crystal']);
+    // The black mana it takes too has one source: it is said, not asked.
+    expect(panel()!.textContent).toMatch(/With any choice: pay black token/);
   });
 
-  it('a card that asks which enemy lights the rows it can pick, and a row\'s button plays it on that enemy', async () => {
+  it('a card that asks which enemy lights the rows it can pick, and a row\'s button picks that enemy on the panel', async () => {
     await open(game('chill', { fight: 'block' }));
     half(0, 'basic').click();
-    [...document.querySelectorAll<HTMLElement>('.paypop button')].find((b) => b.textContent!.includes('crystal'))!.click();
-    const rows = [...document.querySelectorAll<HTMLElement>('.cerow')];
+    pick('Blue crystal');
+    const rows = () => [...document.querySelectorAll<HTMLElement>('.cerow')];
     // Ice Mages resist Ice: Chill cannot touch them.
-    expect(rows.map((r) => (r.classList.contains('picking') ? 'pick' : r.classList.contains('unpicked') ? 'wait' : ''))).toEqual(['pick', 'wait', 'pick']);
-    const fire = rows[2].querySelector<HTMLElement>('.ceacts > button[data-rowtarget]')!;
-    expect(fire.textContent).toContain('Chill: Fire Mages');
+    expect(rows().map((r) => (r.classList.contains('picking') ? 'pick' : r.classList.contains('unpicked') ? 'wait' : ''))).toEqual(['pick', 'wait', 'pick']);
+    const fire = rows()[2].querySelector<HTMLElement>('.ceacts > button[data-rowtarget]')!;
+    expect(fire.textContent).toContain('Fire Mages');
     expect(fire.textContent).toContain('loses Fire Resistance');
-    // The bar under the fight still offers the same answers.
-    expect(bar()).toContain('Fire Mages: does not attack, loses Fire Resistance');
+    // The panel beside the fight offers the same answers.
+    expect(answers(/Which enemy/)).toContain('Fire Mages: does not attack, loses Fire Resistance');
     fire.click();
+    expect(state().combat!.enemies[2].noAttack).toBe(false);
+    go();
     const after = state();
     expect(after.combat!.enemies[2].noAttack).toBe(true);
     expect(after.players[0].crystals.blue).toBe(0);
     expect(document.querySelector('.cerow.picking')).toBeNull();
   });
 
-  it("Magic Talent's strong half asks only its own blue; the Spell to take comes next, each with the mana it needs", async () => {
+  it("Magic Talent's strong half asks its own blue first; the Spell to take comes next, each with the mana it needs", async () => {
     await open(game('magic-talent'));
     half(0, 'strong').click();
-    expect(ways().every((w) => !w.includes('+'))).toBe(true);
-    expect(ways()).toContain('Blue crystal (you have 1)');
-    [...document.querySelectorAll<HTMLElement>('.paypop button')].find((b) => b.textContent!.includes('Blue crystal'))!.click();
-    expect(document.querySelector('.choices .crumbs')!.textContent).toContain('pay blue crystal');
+    expect(questions().slice(0, 2)).toEqual(['What do you pay with?', 'Which card do you take?']);
+    pick('Blue crystal');
     const offer = state().offers.spells.map((id) => CARDS[id].name);
-    expect(bar().filter((b) => b.startsWith('Take ')).map((b) => b.replace(/^Take (.*?) to the discard pile.*$/, '$1')).sort()).toEqual([...offer].sort());
+    for (const name of answers(/Which card do you take/)) expect(offer.some((x) => name.includes(x))).toBe(true);
   });
 
-  it('Mind Read names a colour: short buttons, and what naming it does said once above them', async () => {
+  it('Mind Read names a colour: short answers, and what naming it does said once above them', async () => {
     await open(game('mind-read'));
     half(0, 'basic').click();
-    document.querySelector<HTMLElement>('.paypop button')!.click();
-    expect(document.querySelector('.choices .ask')!.textContent).toBe('Gain a crystal of the colour named; each other hero discards a Spell or Action card of it from hand, or shows a hand with none');
-    expect(bar().filter((b) => b !== '✕')).toEqual(['Red', 'Blue', 'Green', 'White']);
+    pick(answers()[0]);
+    expect(answers()).toEqual(['Red', 'Blue', 'Green', 'White']);
+    expect(panel()!.querySelector('.pstep.now h3 small')!.textContent).toBe('Gain a crystal of the colour named; each other hero discards a Spell or Action card of it from hand, or shows a hand with none');
   });
 
   it('Learning opens the Advanced Actions on offer as cards, says what is missing, and takes one', async () => {

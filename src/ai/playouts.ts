@@ -225,7 +225,7 @@ function playout(start: GameState, pid: number, rng: Rng, maxSteps: number, pref
     const follow = planned && legal.find((x) => JSON.stringify(x) === JSON.stringify(planned));
     if (!follow) opening.length = 0;
     // In a fight, mostly follow the combat policy; elsewhere, and now and then in fights, try things.
-    const free = () => (s.combat && rng.next() < 0.85 ? combatPolicy(s, legal, rng) : pick(legal, s, rng, goal));
+    const free = () => (s.combat && legal.some((a) => a.type === 'endPhase' || a.type === 'assignDamage') && rng.next() < 0.85 ? combatPolicy(s, legal, rng) : pick(legal, s, rng, goal));
     const action = follow ?? (legal.length === 1 ? legal[0] : free());
     line.push(action);
     const ending = !!s.endOfTurn;

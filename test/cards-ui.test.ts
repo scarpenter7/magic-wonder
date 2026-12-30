@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CARDS, Game, createGame, currentPlayerId, type GameState } from '../src/engine';
+import { answers, cancel, go, goButton, panel, pick, questions } from './panel';
 
 const click = (el: Element | null | undefined) => el!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 const hover = (el: Element | null | undefined) => el!.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 10, clientY: 10 }));
@@ -86,31 +87,40 @@ describe('the cards in hand', () => {
     click(card('promise').querySelector('.zone.strong'));
     expect([...document.querySelectorAll('.paypop button')].map((b) => b.textContent)).toEqual(['White die from the Source']);
     click(document.querySelector('.topbar'));
-    // A half that leaves something to decide carries on with the steps once paid for, already past what was settled.
+    // A half that leaves something to decide opens the panel (Sam, 2026-12-29: "a full pop up panel that is more
+    // noticeable to guide you through the intermediate decisions"), what pays for it among its questions.
     click(card('improvisation').querySelector('.zone.strong'));
-    click(document.querySelector('.paypop button'));
-    expect(document.querySelector('.choices .crumbs')!.textContent).toContain('Strong');
-    expect(document.querySelector('.choices .ask')!.textContent).toBe('Discard');
-    // One decision to a button: first the card to discard, then what to gain for it.
-    expect([...document.querySelectorAll('.choices button:not(.back):not(.closex)')].map((b) => b.textContent!.replace('▸', '').trim())).toEqual(['Rage', 'Promise']);
-    expect(document.querySelector('.choices button[data-act]')).toBeNull();
-    click([...document.querySelectorAll('.choices button.branch')].find((b) => b.textContent!.startsWith('Rage')));
-    expect([...document.querySelectorAll('.choices button[data-act]')].map((b) => b.textContent)).toEqual(['Move 5', 'Influence 5']);
-    expect(document.querySelector('.choices .crumbs')!.textContent).toContain('discard Rage');
-    // Only that half's choices are on offer: nothing of the basic effect, of playing it sideways, or of resting.
-    expect(document.querySelector('.choices')!.textContent).not.toMatch(/Basic|Sideways|Rest/);
+    expect(document.querySelector('.paypop')).toBeNull();
+    expect(panel()!.querySelector('.phead2 b')!.textContent).toBe('Improvisation');
+    expect(questions()).toEqual(['Which card do you discard?', 'What should it do?']);
+    // The mana, with one way to pay it, is said and not asked.
+    expect(panel()!.querySelector('.ptips')!.textContent).toMatch(/pay red/);
+    // Every decision is in view; the second waits for the first, and nothing is done until the last button.
+    expect(answers()).toEqual(['Rage', 'Promise']);
+    expect(goButton()).toBeNull();
+    pick('Rage');
+    expect(answers()).toEqual(['Move 5', 'Influence 5']);
+    pick('Move 5');
+    expect(goButton()!.textContent).toBe('Play Improvisation');
+    // Another answer can be taken for one given before, and what follows it is kept.
+    pick('Promise');
+    expect(goButton()).not.toBeNull();
+    expect(panel()!.querySelector('.psum')!.textContent).toContain('iscard Promise, Move 5');
+    expect(kept().players[pid].hand).toContain('promise');
+    // Only that half's choices are on offer: nothing of playing it sideways, or of resting.
+    expect(panel()!.textContent).not.toMatch(/Sideways|Rest\b/);
     click(card('improvisation').querySelector('.zone.basic'));
-    // The half itself is a step already taken, with nothing before it to go back to.
-    expect(document.querySelector('.choices .crumbs')!.textContent).toBe('Basic');
-    expect(document.querySelector('.choices .back')).toBeNull();
-    expect(document.querySelector('.choices')!.textContent).not.toMatch(/Strong|Sideways|Rest/);
+    expect(questions()).toEqual(['Which card do you discard?', 'What should it do?']);
+    // A card in hand answers it too.
+    click(card('rage'));
+    expect(panel()!.querySelector('.opt.on')!.getAttribute('aria-label')).toBe('Rage');
     // Rage attacks or blocks, and there is no fight: that half does nothing when clicked.
-    click(document.querySelector('.choices .closex'));
+    cancel();
     click(card('rage').querySelector('.zone.basic'));
-    expect(document.querySelector('.choices')).toBeNull();
+    expect(panel()).toBeNull();
     click(card('improvisation').querySelector('.zone.basic'));
-    click(document.querySelector('.choices .closex'));
-    expect(document.querySelector('.choices')).toBeNull();
+    cancel();
+    expect(panel()).toBeNull();
     // The tab on the card drops a menu of what to turn it sideways for, and nothing else of the card.
     expect(document.querySelector('.sidemenu')).toBeNull();
     click(card('promise').querySelector('.sidetab'));
@@ -147,21 +157,20 @@ describe('the cards in hand', () => {
       s.players[me].crystals.green = 0;
       s.source.forEach((d, i) => { d.color = (['blue', 'gold', 'red'] as const)[i % 3]; });
     });
-    const buttons = () => [...document.querySelectorAll('.choices button:not(.back):not(.closex)')].map((b) => b.textContent!.replace('▸', '').trim());
-    const crumbs = () => [...document.querySelectorAll('.choices .crumbs > span')].map((x) => x.textContent);
     // Two dice, two buttons, each saying which die it is.
     click(card('stamina').querySelector('.zone.strong'));
     expect([...document.querySelectorAll('.paypop button')].map((b) => b.textContent)).toEqual(['Blue die from the Source', 'Gold die (as blue, by day)']);
     click(document.querySelector('.topbar'));
     // Crystallize, strong: a crystal of any colour. The lower half asks first what to pay with.
     click(card('crystallize').querySelector('.zone.strong'));
-    expect([...document.querySelectorAll('.paypop button')].map((b) => b.textContent)).toEqual(['Blue die from the Source', 'Gold die (as blue, by day)']);
-    click(document.querySelector('.paypop button'));
-    // Then the colour of the crystal: each colour once, and none of them already among the steps taken.
-    expect(crumbs()).toEqual(['Strong', 'pay blue Source die']);
-    expect(buttons()).toEqual(['Red crystal', 'Blue crystal', 'Green crystal', 'White crystal']);
-    click([...document.querySelectorAll('.choices button[data-act]')].find((b) => b.textContent === 'Green crystal'));
-    expect(document.querySelector('.choices')).toBeNull();
+    expect(questions()).toEqual(['What do you pay with?', 'Which crystal do you want?']);
+    expect(answers()).toEqual(['Blue Source die', 'Gold Source die as blue']);
+    pick('Blue Source die');
+    // Then the colour of the crystal: each colour once.
+    expect(answers()).toEqual(['Red crystal', 'Blue crystal', 'Green crystal', 'White crystal']);
+    pick('Green crystal');
+    go();
+    expect(panel()).toBeNull();
     expect(kept().players[pid].crystals.green).toBe(1);
     expect(kept().source.filter((d) => d.takenBy !== null).map((d) => d.color)).toEqual(['blue']);
   });

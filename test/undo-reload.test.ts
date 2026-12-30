@@ -6,6 +6,7 @@ import { canon, type Entry } from '../src/net/protocol';
 import { Session } from '../src/net/session';
 import { Hub } from './fakeclaude';
 import { orcFight } from './orcfight';
+import { go, option, panel } from './panel';
 
 // "undo's cannot be performed after a reload, that's a problem" (Sam, 2026-12-28): the save held the game but not the
 // moves Undo goes back over. What could be taken back before a reload can be taken back after it, and nothing else can.
@@ -16,7 +17,7 @@ const undoButton = () => document.getElementById('undo') as HTMLButtonElement | 
 const saved = () => JSON.parse(localStorage.getItem('mw-save')!);
 const play = (card: string, choice?: RegExp) => {
   click(document.querySelector(`.hand .card[data-cardid="${card}"] .zone.basic`));
-  if (choice) click([...document.querySelectorAll<HTMLElement>('[data-act]')].find((b) => choice.test(b.textContent ?? '')));
+  if (choice) { if (panel()) { click(option(choice)); go(); } else click([...document.querySelectorAll<HTMLElement>('[data-act]')].find((b) => choice.test(b.textContent ?? ''))); }
 };
 /** The page is loaded anew, on whatever the browser kept. */
 async function reload(): Promise<void> {

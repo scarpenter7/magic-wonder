@@ -2,7 +2,8 @@
 // play the card, what to pay with, what to discard, what to gain) is offered one decision at a time, as a path
 // through a tree: every button is the answer to one question, never to two at once.
 
-import { CARDS, ENEMY, SKILL, UNIT, applyAction, currentPlayerId, unitAbilitiesOf, type Action, type GameState, type Op, type Player } from '../engine';
+import { CARDS, ENEMY, SKILL, UNIT, applyAction, currentPlayerId, unitAbilitiesOf, type Action, type Effect, type GameState, type Op, type Player } from '../engine';
+import { skillEffectOf } from '../engine/state';
 import { MODE, actionText, afterOp, cap, esc, opText, payText } from './text';
 import { kw } from './glossary';
 import { actionIcon, buttonIcon } from './acticons';
@@ -12,6 +13,9 @@ export interface Leaf { a: Action; index: number; text: string; path: string[]; 
 
 /** The mark for something that cannot be taken back. Pointing at it says what that means. */
 export const LOCK = '<span class="lock" data-kw="noUndo"><svg viewBox="0 0 12 14" width="9" height="11" aria-label="Cannot be undone"><path d="M3.2 6.2V4.3a2.8 2.8 0 0 1 5.6 0v1.9" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="1.4" y="6" width="9.2" height="7" rx="1.6" fill="currentColor"/></svg></span>';
+
+/** A payment, not a cheaper way ("pay 1 less for forests this turn": Druidic Paths). */
+export const isPay = (label: string): boolean => /^pay (?!\d)/.test(label);
 
 const ORDINAL = ['1st', '2nd', '3rd', '4th', '5th', '6th'];
 const tokenStep = (k: number, colour: string): string => `${ORDINAL[k] ?? `${k + 1}th`} mana token: ${colour}`;
@@ -58,6 +62,21 @@ function ability(ops: Op[], s: GameState, p: Player, note = ''): string[] {
   return [`${steps(ops.slice(paid), s, p).join(', ') || 'no effect'}${note ? ` (${note})` : ''}`, ...steps(ops.slice(0, paid), s, p)];
 }
 
+/** Whether an effect holds "by paying a blue mana, lakes can be crossed too". */
+const hasLakes = (e: Effect): boolean => JSON.stringify(e).includes('"kind":"lakes"');
+/** The answer that pays nothing more, where a further mana could be added for more. */
+export const PAY_NOTHING = 'pay nothing more';
+/** The further mana, or none, before what comes of it. */
+function lakesPath(ops: Op[], s: GameState, p: Player): string[] {
+  const at = ops.findIndex((o, i) => o.op === 'terrain' && o.set?.lake !== undefined && ops[i + 1]?.op === 'pay');
+  let own = 0;
+  while (ops[own]?.op === 'pay') own++;
+  if (at < 0) return [...steps(ops.slice(0, own), s, p), PAY_NOTHING, ...steps(ops.slice(own), s, p)];
+  let end = at + 1;
+  while (ops[end]?.op === 'pay') end++;
+  return [...steps(ops.slice(0, own), s, p), ...steps(ops.slice(at + 1, end), s, p), ...steps([...ops.slice(own, at), ops[at], ...ops.slice(end)], s, p)];
+}
+
 /** The words that mark an ability that wounds its own Unit; buttons carrying them are marked (G116). */
 export const SELF_WOUND = 'this Unit is wounded';
 
@@ -90,21 +109,19 @@ export function decisionPath(a: Action, s: GameState): string[] {
         if (cast) {
           effect = cast.strong ? CARDS[cast.id].strong : CARDS[cast.id].basic;
         }
-        // Several cards given up in one play (Sword of Justice): one answer names them all.
-        if (effect?.kind === 'swordDiscard') {
+        // Several cards given up in one play (Sword of Justice, in games of before 2026-12-29): one answer names them all.
+        if (effect?.kind === 'swordDiscard' && a.ops.some((o) => o.op === 'discard')) {
           const given = a.ops.filter((o): o is Extract<Op, { op: 'discard' }> => o.op === 'discard').map((o) => CARDS[rest.hand[o.handIndex]]?.name ?? 'a card').reverse();
           const after = steps(a.ops.filter((o) => o.op !== 'discard'), s, rest);
           return [MODE[a.mode], given.length ? `discard ${given.join(' and ')}` : 'discard nothing', ...after];
         }
-        // The same for Crystallize: the colour of the crystal first, then the mana of that colour to make it from.
+        // The same for Crystallize. The mana comes first, as it decides the rest (Sam, 2026-12-30: "not only should you
+        // pick the mana first, but the panel should tell you before you pick which mana to pay the benefits").
         const bought = effect?.kind === 'payFor' || (effect?.kind === 'crystallize' && !effect.free);
         const price = bought ? a.ops.map((o) => o.op).lastIndexOf('pay') : -1;
-        if (price >= 0) {
-          const pay = a.ops[price] as Extract<Op, { op: 'pay' }>;
-          const colour = 'as' in pay.payment ? pay.payment.as : 'color' in pay.payment ? pay.payment.color : 'black';
-          const gain = steps(a.ops.slice(price + 1), s, rest).join(', ') || 'no effect';
-          return [MODE[a.mode], ...steps(a.ops.slice(0, price), s, rest), effect!.kind === 'payFor' ? `${gain}, for ${colour} mana` : gain, ...steps([pay], s, rest)];
-        }
+        if (price >= 0) return [MODE[a.mode], ...steps(a.ops.slice(0, price + 1), s, rest), steps(a.ops.slice(price + 1), s, rest).join(', ') || 'no effect'];
+        // Song of Wind: a blue mana more, or none, for crossing lakes.
+        if (effect && hasLakes(effect)) return [MODE[a.mode], ...lakesPath(a.ops, s, rest)];
         // A Spell taken from the offer for mana of its colour (Magic Talent): which Spell first, then what it is paid with.
         const taken = effect?.kind === 'gainFromOffer' && effect.cost === 'mana' ? a.ops.findIndex((o) => o.op === 'takeOffer') : -1;
         // The mana for Magic Talent's own strong side comes first: it is asked on the card, before the Spell (Sam, 2026-12-08).
@@ -138,7 +155,21 @@ export function decisionPath(a: Action, s: GameState): string[] {
         }
         return [UNIT[p.units[a.unit].id].name, ...ability(a.ops, s, p, note)];
       }
-      case 'useSkill': return [SKILL[a.skill].name, ...ability(a.ops, s, p)];
+      case 'useSkill': {
+        const e = skillEffectOf(s, a.skill);
+        const name = SKILL[a.skill].name;
+        // The mana first, where it decides what the Skill does (Regenerate, Universal Power, Secret Ways).
+        if (e.kind === 'payFor') {
+          const paid = a.ops.findIndex((o) => o.op !== 'pay');
+          const at = paid < 0 ? a.ops.length : paid;
+          return [name, ...steps(a.ops.slice(0, at), s, p), steps(a.ops.slice(at), s, p).join(', ') || 'no effect'];
+        }
+        if (hasLakes(e)) return [name, ...lakesPath(a.ops, s, p)];
+        // (Arcane Disguise: what it does before what it costs, that it is turned face down.)
+        return [name, ...ability([...a.ops.filter((o) => o.op !== 'flip'), ...a.ops.filter((o) => o.op === 'flip')], s, p)];
+      }
+      // Maximal Effect: what the card thrown away does this time.
+      case 'again': { const ops = steps(a.ops, s, p); return [CARDS[p.again!.card].name, ...(ops.length ? ops : ['no effect'])]; }
       case 'recruit': return a.disband === undefined ? whole() : [`Recruit ${UNIT[s.offers.units[a.index]].name} (${UNIT[s.offers.units[a.index]].cost})`, `disbanding ${UNIT[p.units[a.disband].id].name}`];
       case 'buy': return a.item === 'spell' ? [`Buy ${CARDS[s.offers.spells[a.index!]].name} (7 Influence)`, `pay ${payText(a.payment!, s)}`] : whole();
       case 'claim': {
@@ -200,9 +231,10 @@ export function distinct(leaves: Leaf[], s: GameState): Leaf[] {
   const state = (l: Leaf): string => { if (!after.has(l)) { let out = `? ${l.index}`; try { out = JSON.stringify(applyAction(s, l.a, true).state); } catch { /* not an action for now */ } after.set(l, out); } return after.get(l)!; };
   const apart = (l: Leaf, other: Leaf): boolean => {
     const from = l.path.findIndex((label, i) => label !== other.path[i]);
-    if (from < 0 || !l.path[from].startsWith('pay ') || !other.path[from]?.startsWith('pay ')) return false;
+    if (from < 0 || !isPay(l.path[from]) || !isPay(other.path[from] ?? '')) return false;
     const next = l.path[from + 1];
-    return !!next && !next.startsWith('pay ') && leaves.some((x) => x.path[from + 1] !== next && l.path.slice(0, from + 1).every((label, i) => x.path[i] === label));
+    // (Pure Magic: the second mana decides what the first one is for, so either may come first.)
+    return !!next && leaves.some((x) => x.path[from + 1] !== next && l.path.slice(0, from + 1).every((label, i) => x.path[i] === label));
   };
   const seen = new Map<string, Leaf[]>();
   return leaves.filter((l) => {
@@ -225,10 +257,10 @@ const ASK: Record<string, string> = { pay: 'Pay with', discard: 'Discard', 'thro
  * the question "Discard" with the answers "Stamina" and "Promise"; "2nd mana token: red" and "2nd mana token:
  * blue" become "2nd mana token" with "Red" and "Blue".
  */
-function question(labels: string[]): { ask: string; short: (label: string) => string } {
+export function question(labels: string[]): { ask: string; short: (label: string) => string } {
   const up = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
   if (labels.length > 1) {
-    const word = WORDS.find((w) => labels.every((label) => label.startsWith(`${w} `)));
+    const word = WORDS.find((w) => labels.every((label) => (w === 'pay' ? isPay(label) : label.startsWith(`${w} `))));
     if (word) return { ask: ASK[word], short: (label) => up(label.slice(word.length + 1)) };
     const cut = labels[0].indexOf(': ');
     const head = cut > 0 && cut <= 24 ? labels[0].slice(0, cut + 2) : '';
@@ -255,7 +287,7 @@ function orderings(items: string[]): string[][] {
  * any colour and a white one only by white. So each such action is also offered under every order its tokens can
  * be picked in: whatever the first pick, every colour is still there for the next.
  */
-function anyOrder(leaves: Leaf[]): Leaf[] {
+export function anyOrder(leaves: Leaf[]): Leaf[] {
   const run = (l: Leaf): [number, number] | null => {
     const from = l.path.findIndex((label) => TOKEN_STEP.test(label));
     if (from < 0) return null;
@@ -303,10 +335,14 @@ export interface TreeView {
  * the first list with an option that is closed now. That list is always opened, whatever it still offers. Null: there is
  * nothing to ask, and the click plays the one action there is.
  */
+/** A step that gives up a card, or plays one along: never taken unseen, even where there is only one card for it. */
+export const spends = (label: string): boolean => /^(?:discard|throw away|with) (?!a Wound|every )/.test(label);
+
 export function openingPath(acts: Action[], s: GameState): string[] | null {
   const lists = acts.map((a) => optionLists(a, s));
-  if (acts.length === 1 && !lists[0].length) return null;
   const all = acts.map((a) => decisionPath(a, s));
+  // (Mana a Skill takes is never spent unseen: the panel says what other mana would have brought.)
+  if (acts.length === 1 && !lists[0].length) return all[0].some(spends) || (acts[0].type === 'useSkill' && all[0].some(isPay)) ? all[0].slice(0, 1) : null;
   const first = Math.min(...lists.flat().map((x) => x.depth));
   let shared = 0;
   while (shared < first && all.every((path) => path.length > shared + 1 && path[shared] === all[0][shared])) shared++;
@@ -344,8 +380,8 @@ export function treeView(given: Leaf[], picks: string[], heading: string, first 
     const rest = l.path.slice(at + 1);
     if (!rest.length) return cap(answer);
     if (asked) return `${cap(answer)} → ${rest.join(', ')}`;
-    const pays = rest.filter((label) => label.startsWith('pay '));
-    const others = rest.filter((label) => !label.startsWith('pay '));
+    const pays = rest.filter(isPay);
+    const others = rest.filter((label) => !isPay(label));
     return `${cap([answer, ...others].join(', '))}${pays.length ? ` (${pays.join(', ')})` : ''}`;
   };
   let buttons = '';

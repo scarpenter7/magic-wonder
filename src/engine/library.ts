@@ -159,7 +159,7 @@ export const ARTIFACTS: ArtifactDef[] = [
   Ar('Sapphire Ring', 'Gain a blue mana token and a blue crystal. Fame +1.', 'Endless blue and black mana this turn. Fame +1 per blue Spell cast.'),
   Ar('Diamond Ring', 'Gain a white mana token and a white crystal. Fame +1.', 'Endless white and black mana this turn. Fame +1 per white Spell cast.'),
   Ar('Emerald Ring', 'Gain a green mana token and a green crystal. Fame +1.', 'Endless green and black mana this turn. Fame +1 per green Spell cast.'),
-  Ar('Sword of Justice', 'Discard any number of cards for Attack 3 each. Fame +1 per enemy defeated this turn.', 'Physical attacks count double in the Attack phase and enemies lose Physical Resistance. Fame +1 per enemy defeated this turn.'),
+  Ar('Sword of Justice', 'Cards you play sideways in the Attack phase give Attack 3 each. Fame +1 per enemy defeated this turn.', 'Physical attacks count double in the Attack phase and enemies lose Physical Resistance. Fame +1 per enemy defeated this turn.'),
   Ar('Horn of Wrath', 'Siege Attack 6. Roll a mana die: black or red means a Wound.', 'Siege Attack 6, plus up to 6 more; roll a die per extra point and take a Wound for each black or red.'),
   Ar('Golden Grail', 'Heal 2. Fame +1 per point of this Healing spent.', 'Heal 6. Draw a card for each Wound healed from hand this turn.'),
   Ar('Endless Bag of Gold', 'Influence 4. Fame +2.', 'Influence 9. Fame +3.'),

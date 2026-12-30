@@ -767,18 +767,20 @@ describe('rules 2: Artifacts', () => {
     expect([...p.hand, ...p.discard, ...p.deck].filter((x) => x === 'wound').length).toBe(0);
   });
 
-  it('Sword of Justice turns cards into Attack 3 each, doubles physical attacks, and pays Fame for each enemy felled', () => {
+  it('Sword of Justice makes every card played sideways an Attack 3, doubles physical attacks, and pays Fame for each enemy felled', () => {
     let { s, id } = turn(['sword-of-justice', 'march', 'rage', 'wound']);
     s = skipTo(fight(s, 'prowlers', 'golems'), 'attack');
-    const basics = legalActions(s).filter(card(s, 'sword-of-justice', 'basic'));
-    expect(basics.length).toBe(4);
-    let b = applyAction(s, basics.find((a: any) => a.ops.filter((o: Op) => o.op === 'discard').length === 2)!).state;
+    // (Sam, 2026-12-30: "can't we just change the ability to boost sideways cards for attack from +1 to +3?")
+    expect(legalActions(s).filter(card(s, 'sword-of-justice', 'basic')).length).toBe(1);
+    let b = act(s, card(s, 'sword-of-justice', 'basic'));
+    for (const name of ['march', 'rage']) b = act(b, card(b, name, 'sidewaysAttack'));
     expect(b.combat!.points.melee.physical).toBe(6);
     expect(b.players[id].hand.filter((c) => c !== 'wound')).toEqual([]);
-    expect(b.players[id].discard.filter((c) => c !== 'wound').sort()).toEqual(['march', 'rage']);
     const fame = b.players[id].fame;
     b = endPhase(applyAction(b, { type: 'attack', targets: [0] }).state);
     expect(b.players[id].fame).toBe(fame + 2 + 1);
+    // With the fight over, a sideways card is worth what it always is.
+    expect(b.players[id].swordSide).toBeUndefined();
     // Strong: Golems (Armor 5, Physical Resistance) fall to 3 physical points, doubled and unresisted.
     let t = act(s, card(s, 'sword-of-justice', 'strong'));
     t.combat!.points.melee.physical = 2;

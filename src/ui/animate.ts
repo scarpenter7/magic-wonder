@@ -318,7 +318,7 @@ const woundsOf = (p: Player): number => [...p.hand, ...p.deck, ...p.discard].fil
 function emblemFor(step: Step): string {
   const a = step.action;
   switch (a.type) {
-    case 'playCard': {
+    case 'playCard': case 'again': {
       const op = a.ops.find((o) => ['move', 'influence', 'attack', 'block', 'heal'].includes(o.op)) as { op: string; kind?: string } | undefined;
       return !op ? 'special' : op.op === 'attack' ? (op.kind === 'siege' ? 'siege' : op.kind === 'ranged' ? 'ranged' : 'attack') : op.op;
     }

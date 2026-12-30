@@ -1550,3 +1550,68 @@ body[data-theme="midjourney"] :is(.hv-cards h2, .hv-skills h3) { font-family: 'M
 .mapwrap > .herooff { position: absolute; z-index: 6; width: 46px; height: 46px; margin: -23px 0 0 -23px; display: grid; place-items: center; border-radius: 50%; background: #1b1410f0; border: 2px solid #fffaf0; box-shadow: 0 0 0 2px var(--hero), 0 2px 10px #000c; pointer-events: none; box-sizing: border-box; }
 .herooff > svg { width: 36px; height: 36px; }
 .herooff::after { content: ''; position: absolute; left: 50%; top: 50%; margin: -7px 0 0 -5px; border: 7px solid transparent; border-left: 11px solid #fffaf0; border-right: 0; transform: rotate(var(--turn)) translateX(30px); transform-origin: 5px 7px; }
+/* ---- The panel of decisions (panel.ts; Sam, 2026-12-29: "a full pop up panel that is more noticeable to guide you
+   through the intermediate decisions"). It lies over the map, or over the side column where the map or the enemies are
+   part of the decision, so that the hand is always in sight and can be clicked. */
+.choices.cardpanel { position: absolute; left: 10px; right: 10px; top: 10px; bottom: auto; margin: 0; z-index: 41; display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0; padding: 0; max-height: calc(100% - 20px); overflow: hidden; cursor: default; touch-action: auto;
+  background: #1b1410fa; color: #f4ead6; border: 2px solid var(--accent, #e9c25a); border-radius: 12px; box-shadow: 0 0 0 100vmax #0006, 0 18px 50px #000d; animation: rp-up .16s ease-out; }
+body.still .choices.cardpanel, body.still .mapbanner { animation: none; }
+.choices.cardpanel.at-map { width: min(980px, calc(100% - 20px)); margin-inline: auto; }
+.side { position: relative; }
+.side > .choices.cardpanel { inset: 0; max-height: none; width: auto; box-shadow: 0 10px 40px #000c; }
+.cardpanel > * { zoom: var(--ts, 1); }
+.cardpanel .phead2 { flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 12px 16px 8px; }
+.cardpanel .phead2 b { display: block; margin: 0; font: 700 23px/1.15 var(--serif, Georgia, serif); color: #f8ecc8; }
+.cardpanel .phead2 small { display: block; margin-top: 3px; font-size: 14px; line-height: 1.35; color: #cdbf9f; }
+.cardpanel .phead2 button { flex: none; }
+.cardpanel .ptips { flex: none; margin: 0 16px 8px; padding: 8px 12px 8px 28px; background: #e9c25a1f; border-left: 4px solid var(--accent, #e9c25a); border-radius: 6px; font-size: 16px; line-height: 1.4; color: #ffeebb; } .cardpanel .ptips li + li { margin-top: 2px; }
+.cardpanel .psteps { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 14px; padding: 6px 16px 14px; }
+.cardpanel .pstep h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 9px; margin: 0 0 7px; font: 700 17px/1.25 var(--serif, Georgia, serif); color: #f4e6c2; }
+.cardpanel .pstep h3 i { flex: none; align-self: center; width: 23px; height: 23px; display: grid; place-items: center; border-radius: 50%; background: #6b5a3a; color: #fff; font: 700 13px system-ui; }
+.cardpanel .pstep.answered h3 i { background: #4f8f3c; } .cardpanel .pstep.now h3 i { background: var(--accent, #e9c25a); color: #241803; }
+.cardpanel .pstep h3 .ask { all: unset; } .cardpanel .pstep h3 small { font: 400 13.5px/1.3 inherit; font-family: inherit; color: #cdbf9f; font-weight: 400; }
+.cardpanel .popts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 215px), 1fr)); gap: 8px; }
+.cardpanel .cards .popts { display: flex; flex-wrap: wrap; gap: 10px; }
+.cardpanel .popts button { display: flex; align-items: center; justify-content: flex-start; gap: 9px; min-height: 44px; margin: 0; padding: 7px 12px; text-align: left; white-space: normal; font-size: 16px; line-height: 1.25; border-radius: 8px; }
+.cardpanel .popts .opt { color: #fff8ea; background: #3a2f1c; border: 1.5px solid #8a744a; box-shadow: none; }
+.cardpanel .popts .opt:hover:not(:disabled) { background: #4b3c22; border-color: var(--accent, #e9c25a); }
+.cardpanel .popts .opt.best { border-color: #7fd06a; } .cardpanel .popts .opt.best small.gets { color: #b6f0a4; font-weight: 700; }
+.cardpanel .popts .opt.on { background: #5e4a1c; border-color: #ffd970; box-shadow: 0 0 0 2px #ffd970; }
+.cardpanel .popts .opt.ahead { opacity: .5; }
+.cardpanel .popts small { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; line-height: 1.3; color: #d8c9a6; }
+.cardpanel .popts small.gets { color: #ffe3a0; font-size: 14.5px; }
+.cardpanel .popts .closedopt { font-size: 16px; } .cardpanel .popts .closedopt small { color: #f0a48a; }
+.cardpanel .popts .cardopt { flex-direction: column; align-items: center; gap: 5px; width: 130px; padding: 5px; text-align: center; }
+.cardpanel .cardopt .face { zoom: .84; pointer-events: auto; }
+.cardpanel .popts .tok { flex: none; display: inline-block; width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1px #0008; }
+@media (min-width: 901px) {
+  .cardpanel.at-map .psteps { flex-flow: row wrap; gap: 14px 26px; } .cardpanel.at-map .pstep { flex: 1 1 250px; } .cardpanel.at-map .pstep.cards { flex: 0 1 auto; }
+  .cardpanel.at-map .psteps.n2 .cards .popts { max-width: 610px; }
+}
+.cardpanel .optpic { flex: none; width: 46px; height: 46px; border-radius: 6px; overflow: hidden; } .cardpanel .optpic svg, .cardpanel .optpic img { width: 100%; height: 100%; display: block; }
+.cardpanel .pfoot { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 16px 12px; border-top: 1px solid #ffffff24; background: #00000038; }
+.cardpanel .psum { flex: 1 1 190px; min-width: 0; font-size: 16px; line-height: 1.3; } .cardpanel .psum small { display: block; font-size: 13px; color: #ffb37a; }
+.cardpanel .pfoot button { font-size: 16px; padding: 9px 16px; } .cardpanel .pfoot button.go { font-weight: 700; min-width: 150px; justify-content: center; }
+.side > .cardpanel .popts { grid-template-columns: 1fr; } .side > .cardpanel .cards .popts { justify-content: center; }
+.side > .cardpanel .pfoot button.go { flex: 1 1 auto; } .side > .cardpanel .psum { flex-basis: 100%; }
+/* Put away: a small bar keeps it one click off. */
+.panelbar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 41; display: flex; align-items: center; gap: 9px; max-width: calc(100% - 20px); padding: 8px 12px; background: #1b1410f6; color: #f4ead6; border: 2px solid var(--accent, #e9c25a); border-radius: 10px; box-shadow: 0 8px 26px #000c; cursor: default; font-size: 15px; zoom: var(--ts, 1); }
+.panelbar b { font: 700 17px var(--serif, Georgia, serif); }
+/* A card in hand that answers what the panel asks. */
+.tray .hand .card.pickable { cursor: pointer; filter: none; outline: 3px dashed var(--accent, #e9c25a); outline-offset: -1px; } .tray .hand .card.pickable .zone, .tray .hand .card.pickable .sidetab, .tray .hand .card.pickable .zinfo { visibility: hidden; }
+.tray .hand .card.picked { outline: 4px solid #ffd970; transform: translateY(-8px); }
+/* An ability of the map in use, said in large letters over it (Sam, 2026-12-29: "some visible banner above the maps
+   clearly saying in big font"). Where it looks for a landing, only the spaces it reaches are bright. */
+.mapbanner { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 8; width: max-content; max-width: min(860px, calc(100% - 20px)); padding: 8px 20px 9px; text-align: center; background: #1b1410f2; color: #f4ead6; border: 2px solid var(--accent, #e9c25a); border-radius: 12px; box-shadow: 0 8px 26px #000c; cursor: default; zoom: var(--ts, 1); }
+.mapbanner > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 14px; margin-top: 3px; } .mapbanner b { font: 700 30px/1.1 var(--serif, Georgia, serif); color: #ffe9a8; } .mapbanner span { font-size: 16px; line-height: 1.3; } .mapbanner button { font-size: 15px; padding: 4px 14px; }
+.mapwrap:has(> .mapbanner) > .mapctl { top: auto; bottom: 8px; }
+.mapwrap.aiming polygon.hex:not(.go) { fill: #0a0705a6; } .mapwrap.aiming polygon.hex.go { stroke-width: 3.6; stroke-opacity: 1; }
+#map polygon.hex.groundlit { fill: #ffe9a066; stroke: #ffd970; stroke-width: 3.2; }
+@media (max-width: 900px) {
+  .side { position: static; }
+  .choices.cardpanel, .side > .choices.cardpanel { position: fixed; inset: auto 6px 6px 6px; width: auto; max-height: 62vh; box-shadow: 0 -8px 40px #000d; }
+  .cardpanel .popts { grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr)) !important; }
+  .panelbar { position: fixed; }
+  .mapbanner b { font-size: 22px; } .mapbanner span { font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .choices.cardpanel { animation: none; } }

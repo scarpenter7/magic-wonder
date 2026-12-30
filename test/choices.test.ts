@@ -27,7 +27,8 @@ function explore(leaves: Leaf[], picks: string[] = [], seen = new Set<string>())
   // Two buttons that begin with the same answer each carry a second decision along with it.
   const firsts = view.acts.filter((x) => x.path.length > view.depth).map((x) => x.path[view.depth]);
   if (new Set(firsts).size !== firsts.length) odd.push(`two decisions on one button at ${at}`);
-  // Ways of paying, side by side, must all pay for the same thing: what one gets is decided before how to pay.
+  // Ways of paying, side by side, must all pay for the same thing: what one gets is decided before how to pay. Not so where
+  // the mana itself decides it (Sam, 2026-12-30: "you should pick the mana first"): there each way says what it brings.
   const pays = view.acts.filter((x) => x.path[view.depth]?.startsWith('pay '));
   if (pays.length > 1 && new Set(pays.map((x) => x.path.slice(view.depth + 1).join(' > '))).size > 1) odd.push(`payments for different things side by side at ${at}`);
   if (pays.length && pays.length < view.acts.length && view.depth > 0) odd.push(`a payment beside an answer of another kind at ${at}`);
@@ -199,10 +200,11 @@ describe('choosing among many actions', () => {
         paths.forEach((path, i) => { if (paths.indexOf(path) !== i) odd.add(`${key}: two actions read "${path}"`); });
         const walked = explore(leaves);
         expect(sorted(walked.reached)).toEqual(sorted(leaves.map((l) => l.index)));
-        walked.odd.forEach((what) => odd.add(`${key}: ${what}`));
+        walked.odd.filter((what) => !(what.startsWith('payments for different things') && /^(?:Crystallize, basic|Pure Magic|Mana Bolt|Song of Wind, strong)/.test(key))).forEach((what) => odd.add(`${key}: ${what}`));
         if (acts.length > 6) long.set(key, Math.max(long.get(key) ?? 0, acts.length));
         // Never more than a dozen buttons at once, where a flat list ran to scores.
-        if (walked.widest > 12) odd.add(`${key}: ${walked.widest} buttons at once :: ${treeView(leaves, [], '').html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 500)}`);
+        // (Where the mana decides what one gets, every mana there is stands there: tokens, crystals and dice of four colours.)
+        if (walked.widest > (/^(?:Crystallize, basic|Pure Magic|Mana Bolt)/.test(key) ? 16 : 12)) odd.add(`${key}: ${walked.widest} buttons at once :: ${treeView(leaves, [], '').html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 500)}`);
         checked++;
       }
     };

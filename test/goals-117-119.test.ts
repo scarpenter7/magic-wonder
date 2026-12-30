@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Game, createGame, currentPlayerId, type GameState } from '../src/engine';
+import { answers, go, pick } from './panel';
 
 const click = (el: Element | null | undefined) => el!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
@@ -67,10 +68,10 @@ describe('G117-G119 and G110 reopened', () => {
     const usable = [...document.querySelectorAll<HTMLElement>('.tabcards.units [data-tabuse]')];
     expect(usable.length).toBe(1);
     click(usable[0]);
-    // Peasants have several uses out of a fight: their choices open under the tab, with every one of them.
-    const offered = [...document.querySelectorAll('.tray .choices [data-act], .tray .choices button.branch')];
-    expect(offered.length).toBeGreaterThan(1);
-    click(document.querySelector('.tray .choices [data-act]'));
+    // Peasants have several uses out of a fight: the panel asks which, with every one of them.
+    expect(answers()).toEqual(['Influence 2', 'Move 2']);
+    pick('Move 2');
+    go();
     expect(state().players[pid].units[0].spent).toBe(true);
     // And a Skill from its tab.
     click(document.querySelector('.handtabs [data-handtab="skills"]'));

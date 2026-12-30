@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Game, createGame, currentPlayerId, type GameState } from '../src/engine';
+import { answers, go, pick } from './panel';
 
 const click = (el: Element | null | undefined) => el!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 const panel = () => [...document.querySelectorAll<HTMLElement>('.fold[data-fold="heroes"] .player, [data-fold="heroes"] .player')];
@@ -164,11 +165,9 @@ describe('the Heroes panel', () => {
     const slot = document.querySelector('.tabcards .unitslot.usable')!;
     expect(slot.querySelector('.usetag')!.textContent).toContain('Use');
     click(slot);
-    const options = [...document.querySelectorAll<HTMLElement>('.choices [data-act], .choices button.branch')];
-    expect(options.length).toBeGreaterThan(1);
-    // Drill down to the first thing it can do, and do it.
-    for (let i = 0; i < 4 && !document.querySelector('.choices [data-act]'); i++) click(document.querySelector('.choices button.branch'));
-    click(document.querySelector('.choices [data-act]'));
+    expect(answers().length).toBeGreaterThan(1);
+    pick(answers()[0]);
+    go();
     const kept = JSON.parse(localStorage.getItem('mw-save')!).state as GameState;
     expect(kept.players[pid].units[0].spent).toBe(true);
     expect(document.querySelector('.tabcards .face.ucard.spent')).not.toBeNull();

@@ -37,6 +37,8 @@ import { drawHeroLink, restHeroLink } from './herolink';
 import { rectOf, stillMap } from './stills';
 import { reachable, type Reach } from './reach';
 import { FAMILIES, LOCK, decisionPath, distinct, heldDice, openingPath, setView, treeView, type Family, type HeldDice, type Leaf } from './choices';
+import { panelHtml, panelView, type PanelView } from './panel';
+import { flightWhy, flightWords, isFlight, isFreeRecruit } from './flight';
 import { connect } from '../net/platform';
 import { showCode, type Account } from '../net/account';
 import { Saves, newSaveId, type SaveMeta } from './saves';
@@ -160,6 +162,26 @@ let replayTimer: ReturnType<typeof setTimeout> | null = null;
 let caption: { pid: number; text: string } | null = null;
 /** Decisions taken so far in a long list of choices: which list, and the way through it. */
 let picks: { scope: string; path: string[] } | null = null;
+/** The panel of decisions the player has put away to look at what is behind it, until it is brought back (Sam, 2026-12-29). */
+let panelHidden = '';
+/** The panel on screen: which one it is, so that a new one opens in sight. */
+let panelKey = '';
+/** A flight picked from a card or Skill and not begun yet: the spaces it reaches are lit, and it is played with the landing. */
+let aiming: Action | null = null;
+/** How the map stood before the flight's spaces were brought into view. */
+let aimView: typeof view | null = null;
+/** Call to Glory: its ways to recruit for free, shown as the Units for hire are; `index`: the Unit picked, while who leaves for it is asked. */
+let glory: { acts: Action[]; index: number | null } | null = null;
+/** Put away whatever a card, Skill or Unit was asking: nothing has been played. */
+function dropChoice(): void {
+  selectedCard = null;
+  tabOpen = null;
+  picks = null;
+  glory = null;
+  panelHidden = '';
+  if (aiming && aimView) view = aimView;
+  aiming = aimView = null;
+}
 /** At a level-up: the Skill picked so far, before the Advanced Action to go with it. */
 let levelSkill: string | null = null;
 /** The Unit picked to gain as a reward, by its place in the offer, while the Unit to disband for it is chosen. */
@@ -1959,7 +1981,8 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
   const hexes = Object.values(s.hexes);
   const moves = new Map(legal.filter((a) => a.type === 'move').map((a: any) => [`${a.q},${a.r}`, a]));
   // Beyond the next space: everywhere the Move in hand reaches.
-  const far = interactive && moves.size ? reachable(s) : new Map<string, Reach>();
+  // (While a flight looks for its landing, only where it can land.)
+  const far = interactive && moves.size && !aiming ? reachable(s) : new Map<string, Reach>();
   const walk = (k: string): Reach | undefined => (moves.has(k) ? undefined : far.get(k));
   // Spaces where arriving starts a fight: an assault, or a rampaging enemy provoked by passing it.
   const fights = interactive && moves.size ? reachable(s) : new Map<string, Reach>();
@@ -2054,7 +2077,7 @@ export function mapSvg(s: GameState, legal: Action[], interactive: boolean, lead
     const go = interactive && moves.has(k);
     const dare = dares.has(k);
     about.set(k, `${tip(alarm(k) + dareTip(k) + hexTip(s, h))} data-hex="${k}"${go ? ` data-move="${k}"` : walk(k) ? ` data-walk="${k}"` : ''}${dare ? ` data-challenge="${k}"` : ''}${fight(k) ? ` data-fight="${fight(k)!.provokes.join(' ')}"` : ''}${passes(k) ? ` data-pass="${passes(k)!.back}"` : ''}`);
-    const poly = `<polygon class="hex${lakeCoast.has(k) ? ' coastlake' : ''}${go ? ' go' : walk(k) ? ' go far' : ''}${fight(k) ? ' fight' : ''}${passes(k) ? ' pass' : ''}${dare ? ' dare' : ''}${inspect === k ? ' sel' : ''}" ${about.get(k)} points="${corners(x, y)}"/>`;
+    const poly = `<polygon data-ground="${h.terrain}" class="hex${lakeCoast.has(k) ? ' coastlake' : ''}${go ? ' go' : walk(k) ? ' go far' : ''}${fight(k) ? ' fight' : ''}${passes(k) ? ' pass' : ''}${dare ? ' dare' : ''}${inspect === k ? ' sel' : ''}" ${about.get(k)} points="${corners(x, y)}"/>`;
     const rank = inspect === k ? 3 : fight(k) || dare ? 2 : go || walk(k) ? 1 : 0;
     if (rank) lit.push([rank, poly]);
     else out += poly;
@@ -2396,7 +2419,7 @@ const skillsButton = (p: Player): string => {
  * The hand panel's Skills or Units tab (G67): the hero's Skills, or Units as cards, large. The player's own are used
  * from here: a click opens that Skill's or Unit's choices. Another hero's are to look at only.
  */
-function tabView(s: GameState, who: Player, own: boolean, legal: Action[], tree: (acts: Action[], scope: string, heading?: string) => string): string {
+function tabView(s: GameState, who: Player, own: boolean, legal: Action[]): string {
   if (handTab === 'skills') {
     const chaosNote = (k: Player['skills'][number]) => (k.chaos ? `The marker is on ${k.chaos}; the next step takes it to ${CHAOS_WHEEL[(CHAOS_WHEEL.indexOf(k.chaos) + 1) % CHAOS_WHEEL.length]}.${k.idle ? ' Unused last turn: it may be turned one step for nothing.' : ''}` : '');
     const tiles = who.skills.map((k) => {
@@ -2408,8 +2431,7 @@ function tabView(s: GameState, who: Player, own: boolean, legal: Action[], tree:
       // the whole picture and all the words (skilltiles.ts).
       return `<div class="skilltile${k.flipped ? ' used' : ''}${acts.length ? ' usable' : ''}${s.combat && acts.some((a) => helpsPhase(a, s)) ? ' helps' : ''}${tabOpen === `skill-${k.id}` ? ' sel' : ''}" data-key="skill-${who.id}-${k.id}" data-state="${k.flipped}"${acts.length ? ` data-tabuse="skill-${k.id}" role="button" tabindex="0"` : ''} ${wholeTile(`${who.id}-${k.id}`, `${skillTip(k.id, k.flipped, chaosNote(k), 1, 0.5)}${marks}`)}>${skillTip(k.id, k.flipped, chaosNote(k), 1.5, 0)}${marks}</div>`;
     }).join('');
-    const open = own && tabOpen?.startsWith('skill-') ? legal.filter((a) => a.type === 'useSkill' && `skill-${a.skill}` === tabOpen) : [];
-    return `<div class="tabcards skills">${tiles || `<span class="dim">${esc(who.name)} has no Skills yet: the first comes at Level 2.</span>`}</div>${open.length ? `<div class="choices">${tree(open, tabOpen!, `<b>${esc(SKILL[tabOpen!.slice(6)].name)}</b>`)}<button class="closex" data-tabclose title="Close without using it">✕</button></div>` : ''}`;
+    return `<div class="tabcards skills">${tiles || `<span class="dim">${esc(who.name)} has no Skills yet: the first comes at Level 2.</span>`}</div>`;
   }
   const color = heroColor(who.hero, who.id);
   // Units that cannot fight here (a dungeon, a tomb, a monastery being burned) carry the place's mark, ready or not.
@@ -2428,9 +2450,7 @@ function tabView(s: GameState, who: Player, own: boolean, legal: Action[], tree:
     const key = `unit-${who.id}-${i}-${u.id}`;
     return `<div class="unitslot${acts.length ? ' usable' : ''}${s.combat && acts.some((a) => helpsPhase(a, s)) ? ' helps' : ''}${bar ? ' barred' : ''}${tabOpen === `unit-${i}` ? ' sel' : ''}"${acts.length ? ` data-tabuse="unit-${i}" role="button" tabindex="0"` : ''}>${unitFace(u.id, { cls: 'card', unit: u, owner: { hero: who.hero, color }, terms: true, boost: boostOf(s, who, u), attrs: `data-key="${key}" data-state="${u.spent}-${u.wounds}-${boostOf(s, who, u).n}" ${tip(unitFace(u.id, { cls: 'big', terms: true, unit: u, owner: { hero: who.hero, color }, boost: boostOf(s, who, u) }) + unitNotes(u.id, u))}` })}${acts.length ? `<span class="usetag">Use${acts.every(fixedOf) ? LOCK : ''}</span>` : ''}${bar}${heal}</div>`;
   }).join('');
-  const open = own && tabOpen?.startsWith('unit-') ? legal.filter((a) => a.type === 'useUnit' && `unit-${a.unit}` === tabOpen) : [];
-  const unitName = open.length ? UNIT[who.units[Number(tabOpen!.slice(5))]?.id]?.name ?? '' : '';
-  return `<div class="tabcards units">${cards || `<span class="dim">${esc(who.name)} has no Units. Recruit them at villages, keeps, mage towers, monasteries and cities.</span>`}</div>${open.length ? `<div class="choices">${tree(open, tabOpen!, `<b>${esc(unitName)}</b>`)}<button class="closex" data-tabclose title="Close without using it">✕</button></div>` : ''}`;
+  return `<div class="tabcards units">${cards || `<span class="dim">${esc(who.name)} has no Units. Recruit them at villages, keeps, mage towers, monasteries and cities.</span>`}</div>`;
 }
 /** Why a player's Skill cannot be used now (G106): used, always on, not in a fight, nothing to heal, not their turn. */
 function skillWhyNot(s: GameState, who: Player, k: Player['skills'][number]): string {
@@ -2446,6 +2466,171 @@ function skillWhyNot(s: GameState, who: Player, k: Player['skills'][number]): st
   if (/\bheal\b/i.test(def.effect) && !who.hand.includes('wound') && !who.units.some((u) => u.wounds > 0)) return 'No Wounds to heal';
   if (who.actionDone) return 'Not after this turn\'s action';
   return 'Not usable right now';
+}
+/** What a play is called: the card (a Spell by the name of the half cast), the Skill or the Unit. */
+function playName(a: Action, s: GameState): string {
+  const p = s.players[currentPlayerId(s)!];
+  if (a.type === 'useSkill') return SKILL[a.skill].name;
+  if (a.type === 'useUnit') return UNIT[p.units[a.unit].id].name;
+  if (a.type !== 'playCard') return '';
+  const id = p.hand[a.handIndex];
+  return (a.mode === 'strong' && SPELLS.find((x) => x.id === id)?.nightName) || CARDS[id].name;
+}
+
+/** The number a button carries to lead to these decisions. */
+const toPick = (scope: string, path: string[]): number => pickTargets.push({ scope, path }) - 1;
+
+/** The panel for these actions, where it stands and what its last button says. */
+function decisions(s: GameState, p: Player, acts: Action[], scope: string, leaves: Leaf[]): { view: PanelView; key: string; scope: string; title: string; at: 'map' | 'side'; hidden: boolean; html: string } {
+  const a = acts[0];
+  const v = panelView(distinct(leaves, s), picks?.scope === scope ? picks.path : [], s);
+  const again = a.type === 'again' ? p.again! : null;
+  const title = again ? `Maximal Effect: ${CARDS[again.card].name}` : a.type === 'chooseCrystal' ? 'Choose a crystal' : a.type === 'yield' ? (s.mindRead!.steal ? 'Mind Steal' : 'Mind Read') : a.type === 'mindSteal' ? 'Mind Steal' : playName(a, s);
+  const times = again?.strong ? 2 : 3;
+  const sub = again ? `Time ${times - again.left + 1} of ${times}. You see what each brings before you choose the next.`
+    : a.type === 'chooseCrystal' ? (p.crystalRolls?.rolls.includes('gold') && !p.crystalChoices.length ? 'The die came up gold: the colour is yours to choose.' : 'More than one colour was lost, and you may keep one of them.')
+    : a.type === 'yield' ? `${s.players[s.mindRead!.by].name} named ${s.mindRead!.color}: one card of that colour goes to your discard pile.`
+    : a.type === 'playCard' && (a.mode === 'basic' || a.mode === 'strong') ? cap(effectText(CARDS[p.hand[a.handIndex]][a.mode], true))
+    : a.type === 'useSkill' ? SKILL[a.skill].effect : '';
+  const go = again || a.type === 'mindSteal' ? 'Do this' : a.type === 'chooseCrystal' ? 'Take it' : a.type === 'yield' ? 'Give it up' : `${a.type === 'playCard' ? 'Play' : 'Use'} ${title}`;
+  // The map or the enemies stay in sight where they are part of the decision. (In a lesson whose coach has had to take
+  // the side column, the panel leaves it that.)
+  const seen = !!s.combat || acts.some((x) => 'ops' in x && x.ops.some((o) => o.op === 'terrain'));
+  const at = seen && !(tutorial && s.combat && lowFight === fightId(s)) ? 'side' : 'map';
+  const key = `${scope}|${s.round}.${s.turnIndex}|${again?.left ?? p.pendingCrystals}`;
+  if (key !== panelKey) panelHidden = '';
+  const hidden = panelHidden === key;
+  const forced = again || a.type === 'chooseCrystal' || a.type === 'yield' || a.type === 'mindSteal';
+  const html = panelHtml(v, {
+    key: scope, title, sub, place: at, go, hidden, cancel: !forced, undo: !!forced && !!game?.canUndo(), pick: (path) => toPick(scope, path),
+    card: (id) => cardFace(id, { cls: 'card', attrs: tip(cardFace(id, { cls: 'big', terms: true })) }),
+    enemy: (i) => enemyPicture(s.combat!.enemies[i].enemyId),
+    mana: (label) => {
+      const [, color, what] = /^pay (\w+)(?: Source)? (die|crystal|mana token)/i.exec(label) ?? [];
+      return what === 'die' ? dieSvg(color, false, 24) : what === 'crystal' ? crystalSvg(color as 'red', 24) : what ? `<span class="tok" style="background:${manaColor(color as 'red')}"></span>` : '';
+    },
+  });
+  return { view: v, key, scope, title, at, hidden, html };
+}
+
+/** A flight, or Units for free, picked from a card or Skill: what it asks is answered on the map, or as Units are hired. */
+function openOnMap(acts: Action[]): void {
+  dropChoice();
+  sideMenu = null;
+  inspect = null; asking = null; recruiting = null; buying = null; pile = null;
+  if (isFreeRecruit(acts)) glory = { acts, index: null };
+  else { aiming = acts[0]; aimView = { ...view }; }
+  hideTips();
+  if (aiming) showLandings();
+  render(null);
+}
+
+/** Bring every space the flight can end on into view, with the hero. */
+function showLandings(): void {
+  const s = game!.state;
+  const p = s.players[currentPlayerId(s)!];
+  const spots = [[p.q, p.r], ...legalActions(applyAction(s, aiming!, true).state).flatMap((a) => (a.type === 'move' && a.fly ? [[a.q, a.r]] : []))].map(([q, r]) => spaceAt(`${q},${r}`));
+  const wrap = document.querySelector<HTMLElement>('.mapwrap');
+  const aspect = wrap && wrap.clientWidth > 0 && wrap.clientHeight > 0 ? wrap.clientWidth / wrap.clientHeight : 1.5;
+  const [xs, ys] = [spots.map((c) => c[0]), spots.map((c) => c[1])];
+  const pad = 2.6 * geo().column;
+  const w = Math.max(Math.max(...xs) - Math.min(...xs) + pad, (Math.max(...ys) - Math.min(...ys) + pad * 1.9) * aspect, 8 * geo().column);
+  // (The banner takes the top of the map: the spaces stand a little lower than the middle.)
+  view = { auto: false, cx: (Math.max(...xs) + Math.min(...xs)) / 2, cy: (Math.max(...ys) + Math.min(...ys)) / 2 - (w / aspect) * 0.13, w };
+}
+
+/** The landing is picked: the card or Skill is played, and the hero flies there. */
+function flyTo(k: string): void {
+  const a = aiming;
+  if (!game || !a) return;
+  const before = game.state;
+  const ms = perform(a);
+  const ready = game.state;
+  if (ready === before) return;
+  setTimeout(() => {
+    if (!game || game.state !== ready || replay) return;
+    const go = legalActions(ready).find((x) => x.type === 'move' && x.fly && `${x.q},${x.r}` === k);
+    if (go) perform(go);
+  }, Math.max(240, Math.round(ms * 0.6)));
+}
+
+/** Which ability of the map is in use, in large letters over it, and what to click (Sam, 2026-12-29). */
+function mapBanner(s: GameState, p: Player): string {
+  if (s.combat) return '';
+  const say = (name: string, words: string, cancel = false): string => `<div class="mapbanner" role="status" data-mapbanner><b>Using ${esc(name)} map ability</b><div><span>${kw(words)}</span>${cancel ? '<button data-closechoices title="Put the card back: nothing has been played (Esc)">Cancel</button>' : ''}</div></div>`;
+  if (aiming && 'ops' in aiming) {
+    const f = aiming.ops.find((o): o is Extract<Op, { op: 'flight' }> => o.op === 'flight')!;
+    return say(playName(aiming, s), flightWords(f, p), true);
+  }
+  /** What brought it: the latest play of the turn that did. */
+  const by = (op: Op['op'], other: string): string => { const m = [...game!.moves].reverse().find((x) => 'ops' in x.action && x.action.ops.some((o) => o.op === op)); return m ? playName(m.action, m.before) : other; };
+  if (p.flight) return say(by('flight', 'a flight'), `${flightWords(p.flight, p)} Undo takes it back.`);
+  if (p.spaceBending) return say('Space Bending', 'Until your turn ends, spaces two away count as next to you, and nobody is provoked.');
+  return '';
+}
+
+/** Call to Glory: the Units for hire as at any place that recruits, each of them free (Sam, 2026-12-29). */
+function gloryView(s: GameState, p: Player, legal: Action[]): string {
+  if (!glory) return '';
+  const color = heroColor(p.hero, p.id);
+  const ways = glory.acts.flatMap((a) => { const o = 'ops' in a ? a.ops.find((x): x is Extract<Op, { op: 'recruitFree' }> => x.op === 'recruitFree') : undefined; return o ? [{ n: legal.findIndex((x) => JSON.stringify(x) === JSON.stringify(a)), o }] : []; });
+  const name = playName(glory.acts[0], s);
+  const { index } = glory;
+  if (index !== null) {
+    // (Units alike in every way are one choice: the first stands for them.)
+    const choices = p.units.map((u, i) => {
+      const w = ways.find(({ o }) => o.index === index && o.disband === i);
+      const twin = !w && !u.bonded;
+      return twin ? '' : `<div class="recruitcard${w ? ' ok' : ' off'}">${unitFace(u.id, { cls: 'card', unit: u, owner: { hero: p.hero, color }, terms: true })}${w ? `<button class="primary" data-act="${w.n}">${buttonIcon('unit')}Disband ${esc(UNIT[u.id].name)}${fixedOf(legal[w.n]) ? LOCK : ''}</button>` : '<span class="sitewhy">Bound by Bonds of Loyalty</span>'}</div>`;
+    }).join('');
+    return `<div class="pileview recruitview" data-gloryview><div class="pilehead"><b>Disband which Unit to make room for ${esc(UNIT[s.offers.units[index]].name)}?</b><button data-gloryback>\u25c2 Back</button><button data-gloryclose title="Close (Esc)">\u2715</button></div><div class="pilebody"><p class="pilenote">${kw('Every command token holds a Unit. The one you disband leaves for good.')}</p><div class="pilecards">${choices}</div></div></div>`;
+  }
+  const cards = s.offers.units.map((id, i) => {
+    const mine = ways.filter(({ o }) => o.index === i);
+    const plain = mine.find(({ o }) => o.disband === undefined && !o.bonds);
+    const bonds = mine.find(({ o }) => o.bonds);
+    const buttons = [
+      plain ? `<button class="primary" data-act="${plain.n}">${buttonIcon('unit')}Recruit for free${fixedOf(legal[plain.n]) ? LOCK : ''}</button>` : '',
+      mine.some(({ o }) => o.disband !== undefined) ? `<button class="primary" data-glorypick="${i}">${buttonIcon('unit')}Recruit for free, disbanding one of yours</button>` : '',
+      bonds ? `<button data-act="${bonds.n}">${buttonIcon('unit')}Recruit for free under Bonds of Loyalty${fixedOf(legal[bonds.n]) ? LOCK : ''}</button>` : '',
+    ].join('');
+    return `<div class="recruitcard${mine.length ? ' ok' : ' off'}">${unitFace(id, { cls: 'card', terms: true, attrs: tip(unitFace(id, { cls: 'big', terms: true }) + unitNotes(id)) })}${buttons || `<span class="sitewhy">${s.offers.units.indexOf(id) < i ? 'The same Unit is offered twice: recruit the first' : 'No free command token'}</span>`}</div>`;
+  }).join('');
+  return `<div class="pileview recruitview" data-gloryview><div class="pilehead"><b>${esc(name)}: recruit one Unit for free</b><span class="chip">Command tokens free: ${Math.max(0, commandTokens(p) - p.units.length)}</span><button data-gloryclose title="Close without playing the card (Esc)">\u2715</button></div><div class="pilebody"><p class="pilenote">${kw('Any Unit on offer, wherever it is usually recruited, for no Influence.')}</p><div class="pilecards">${cards}</div></div></div>`;
+}
+
+/** The panel's buttons, and the cards in hand and the spaces of the map that answer it. */
+function wirePanel(v: PanelView | null): void {
+  const all = (at: string): HTMLElement[] => [...app().querySelectorAll<HTMLElement>(at)];
+  const open = !!v && panelHidden !== panelKey;
+  // In a narrow window it is a sheet at the foot of the screen, clear of the map's own frame.
+  if (window.innerWidth <= 900) all('.cardpanel, .panelbar').forEach((el) => app().append(el));
+  document.body.classList.toggle('panelopen', open);
+  all('[data-panelhide]').forEach((el) => (el.onclick = () => { panelHidden = panelKey; hideTips(); render(null); }));
+  all('[data-panelshow]').forEach((el) => (el.onclick = () => { panelHidden = ''; render(null); }));
+  all('[data-panelundo]').forEach((el) => (el.onclick = () => document.getElementById('undo')?.click()));
+  all('[data-glorypick]').forEach((el) => (el.onclick = () => { if (glory) glory.index = Number(el.dataset.glorypick); hideTips(); render(null); }));
+  all('[data-gloryback]').forEach((el) => (el.onclick = () => { if (glory) glory.index = null; render(null); }));
+  all('[data-gloryclose]').forEach((el) => (el.onclick = () => { dropChoice(); render(null); }));
+  if (!v) return;
+  // A card to give up, or to play along, may be clicked in the hand itself.
+  const inHand = new Map<string, HTMLElement>();
+  if (open) for (const el of all('.cardpanel .pstep:not(.later) [data-optcard]')) inHand.set(el.dataset.optcard!, el);
+  if (v.steps.some((st) => !st.ahead && st.options.some((x) => x.card && /^(?:discard|throw away|with) |: give up /.test(x.label)))) all('.hand .card[data-cardid]').forEach((el) => {
+    const to = inHand.get(el.dataset.cardid!);
+    if (!to || Number(el.dataset.card) === selectedCard) return;
+    el.classList.add('pickable');
+    if (to.classList.contains('on')) el.classList.add('picked');
+    el.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); to.click(); }, true);
+  });
+  // Pointing at a terrain shows every space of it.
+  all('.cardpanel [data-optground]').forEach((el) => {
+    const spaces = () => app().querySelectorAll(`#map polygon.hex[data-ground="${el.dataset.optground}"]`);
+    const chosen = el.classList.contains('on');
+    if (chosen) spaces().forEach((x) => x.classList.add('groundlit'));
+    el.onpointerenter = () => { app().querySelectorAll('#map .groundlit').forEach((x) => x.classList.remove('groundlit')); spaces().forEach((x) => x.classList.add('groundlit')); };
+    el.onpointerleave = () => { app().querySelectorAll('#map .groundlit').forEach((x) => x.classList.remove('groundlit')); const on = app().querySelector<HTMLElement>('.cardpanel .opt.on[data-optground]')?.dataset.optground; if (on) app().querySelectorAll(`#map polygon.hex[data-ground="${on}"]`).forEach((x) => x.classList.add('groundlit')); };
+  });
 }
 /** The Skill or Unit whose choices are open in the tab (G67). */
 let tabOpen: string | null = null;
@@ -3520,13 +3705,15 @@ function draw(): void {
     // while it is only pointed at.
     // A mana token that is the only way left to pay (G129) is spent without asking: it would be lost with the turn.
     const tokenOnly = ways.size === 1 && paid([...ways.values()][0][0]).length > 0 && paid([...ways.values()][0][0]).every((pay) => pay.from === 'token' || pay.from === 'goldToken' || pay.from === 'blackToken');
-    const asks = acts.length > 0 && !(ways.size === 1 && ways.has('')) && !tokenOnly;
+    // Where more than that is asked, the panel asks this too, as its first question.
+    const deeper = acts.length > 0 && !isFlight(acts) && !isFreeRecruit(acts) && (new Set(acts.map((a) => JSON.stringify(a.ops.slice(paid(a).length)))).size > 1 || acts.some((a) => optionLists(a, s).length));
+    const asks = acts.length > 0 && !(ways.size === 1 && ways.has('')) && !tokenOnly && !deeper;
     const colour = CARDS[id].color;
     // One short line when the half cannot be played (G61): missing mana when that is what stands in the way.
     const day = s.time === 'day';
     const hasMana = (c: keyof Player['crystals']): boolean => p.crystals[c] > 0 || p.tokens[c] > 0 || (day && p.goldTokens > 0)
       || (diceAllowed(s, p) && s.source.some((d) => d.takenBy === null && (d.color === c || (day && d.color === 'gold'))));
-    const why = acts.length ? '' : mode === 'strong' && colour && !hasMana(colour) ? `No ${colour} mana` : 'Not possible right now';
+    const why = acts.length ? '' : mode === 'strong' && colour && !hasMana(colour) ? `No ${colour} mana` : flightWhy(CARDS[id][mode], s, p) || 'Not possible right now';
     const lock = acts.length && acts.every(fixedOf) ? LOCK : '';
     const menu = '';
     if (asks && payMenu === i && payMode === mode) {
@@ -3588,9 +3775,11 @@ function draw(): void {
   // is marked and opens its choices; the turn panel does not list them a second time. It keeps the steps that live
   // nowhere else, and one line pointing at the tabs when something there can be used.
   const tabUses: Action[] = human && !replay ? legal.filter((a) => a.type === 'useUnit' || a.type === 'useSkill') : [];
+  // What must be answered before anything else is asked in the panel of decisions, like a card's own.
+  const mustAnswer: Action[] = human && !replay ? legal.filter((a) => a.type === 'again' || a.type === 'chooseCrystal' || a.type === 'yield' || a.type === 'mindSteal') : [];
   const learnHere = human && !replay && !!p.learning;
   if (!learnHere) learningOpen = false;
-  const others = legal.filter((a) => !['playCard', 'rest', 'move', 'explore'].includes(a.type) && !siteKinds(a) && !tabUses.includes(a) && !(learnHere && a.type === 'buy' && a.learn))
+  const others = legal.filter((a) => !['playCard', 'rest', 'move', 'explore'].includes(a.type) && !siteKinds(a) && !tabUses.includes(a) && !mustAnswer.includes(a) && !(learnHere && a.type === 'buy' && a.learn))
     .filter((a) => !(blockRows && (a.type === 'block' || (a.type === 'endPhase' && unsettled > 0))))
     // Defeating one enemy is its bar on the combat screen (Sam, 2026-12-07); what stays here is striking several
     // together. (Where that is a set to tick, more than three ways, the set stays whole.)
@@ -3612,6 +3801,20 @@ function draw(): void {
     if (dice.dice.length || dice.extra || dice.stolen) held = { ...dice, name: heading.replace(/<[^>]*>/g, '') };
     return view.html;
   };
+  // The panel of decisions (panel.ts): what the card half, Skill or Unit clicked asks, or what has to be answered now.
+  const tabbed = human && !replay && tabOpen && (tabHero === null || tabHero === shown?.id) ? tabUses.filter((a) => (a.type === 'useSkill' ? `skill-${a.skill}` : a.type === 'useUnit' ? `unit-${a.unit}` : '') === tabOpen) : [];
+  const asking2 = mustAnswer.length ? mustAnswer : selected.length ? selected : tabbed;
+  const panel = asking2.length && !aiming && !glory ? decisions(s, p, asking2, mustAnswer.length ? asking2[0].type : selected.length ? `card-${selectedCard}` : tabOpen!, asking2.map(leaf)) : null;
+  if (panel) {
+    const dice = heldDice(panel.view.on, panel.view.trail, s);
+    if (dice.dice.length || dice.extra || dice.stolen) held = { ...dice, name: panel.title };
+  }
+  panelKey = panel?.key ?? '';
+  // A flight about to begin: the map is shown as it will be with the card played, where it can land.
+  aiming = aiming && legal.find((a) => JSON.stringify(a) === JSON.stringify(aiming)) || null;
+  const aimed = aiming ? applyAction(s, aiming, true).state : null;
+  const landings = aimed ? legalActions(aimed).filter((a) => a.type === 'move' && a.fly) : [];
+  if (glory && !glory.acts.every((g) => legal.some((a) => JSON.stringify(a) === JSON.stringify(g)))) glory = null;
   // Resting is a way to spend the turn, not a way to play one card: one button, then which card to give up.
   const restRow = (): string => {
     if (!rests.length) return '';
@@ -3734,9 +3937,8 @@ function draw(): void {
       ? `<span class="tabwho" style="--hero:${heroColor(tabWho.hero, tabWho.id)}">${heroPortrait(tabWho.hero, heroColor(tabWho.hero, tabWho.id), 20)}<b>${esc(tabWho.name)}'s ${handTab === 'skills' ? 'Skills' : 'Units'}</b><small class="dim">to look at</small></span>${tabBtn('skills', 'Skills', tabWho.skills.length)}${tabBtn('units', 'Units', tabWho.units.length)}${cmdNote}${shown ? '<button class="htab home" data-tabhome>◂ My hand</button>' : ''}`
       : `${shown ? tabBtn('hand', 'Hand', shown.hand.length) : ''}${tabBtn('skills', 'Skills', tabWho.skills.length)}${tabBtn('units', 'Units', tabWho.units.length)}${cmdNote}`}</div>` : '';
     const body = handTab !== 'hand' && tabWho
-      ? tabView(s, tabWho, !away && human, legal, tree)
-      : `${selected.length ? `<div class="choices">${tree(selected, `card-${selectedCard}`, `<b>${esc(selectedPart === 'strong' && CARDS[p.hand[selectedCard!]].type === 'spell' ? SPELLS.find((x) => x.id === p.hand[selectedCard!])?.nightName ?? CARDS[p.hand[selectedCard!]].name : CARDS[p.hand[selectedCard!]].name)}</b>`)}<button class="closex" data-closechoices title="Close without playing the card">✕</button></div>` : ''}
-      ${shown ? `<div class="hand" data-handof="${shown.id}">${hand || '<span class="dim">No cards in hand.</span>'}</div>` : ''}${payPop}`;
+      ? tabView(s, tabWho, !away && human, legal)
+      : `${shown ? `<div class="hand" data-handof="${shown.id}">${hand || '<span class="dim">No cards in hand.</span>'}</div>` : ''}${payPop}`;
     tray = `<div class="res">${counters()}${source()}${shown ? pileBar(shown) : ''}</div>${tabs}${body}`;
   }
   const said = caption && (replay || !human) ? `<div class="caption">${heroPortrait(s.players[caption.pid].hero, heroColor(s.players[caption.pid].hero, caption.pid), 24)}<b>${esc(s.players[caption.pid].name)}</b> ${esc(caption.text)}</div>` : '';
@@ -3750,36 +3952,14 @@ function draw(): void {
   // Which enemy, asked on the enemies' own rows (Sam, 2026-12-08): where every answer to the card's next question is
   // one enemy of its own, that enemy's row is lit and its button answers.
   rowPicks = new Map();
-  if (s.combat && human && !replay && selected.length && selectedCard !== null) {
-    const scope = `card-${selectedCard}`;
-    const at = picks?.scope === scope ? picks.path : [];
-    const leaves = distinct(selected.map(leaf), s).filter((l) => l.path.length > at.length && at.every((x, k) => l.path[k] === x));
-    const groups = new Map<string, Leaf[]>();
-    for (const l of leaves) groups.set(l.path[at.length], [...(groups.get(l.path[at.length]) ?? []), l]);
-    const targetOf = (a: Action): number | null => {
-      if (a.type !== 'playCard') return null;
-      const hit = new Set(a.ops.filter((o): o is Extract<Op, { op: 'enemy' }> => o.op === 'enemy').map((o) => o.target));
-      return hit.size === 1 ? [...hit][0] : null;
-    };
-    const aimed = [...groups].map(([seg, ls]) => ({ seg, ls, target: targetOf(ls[0].a) })).filter((g) => g.target !== null && g.ls.every((l) => targetOf(l.a) === g.target));
-    if (aimed.length && new Set(aimed.map((g) => g.target)).size === aimed.length) {
-      const first = selected[0] as Extract<Action, { type: 'playCard' }>;
-      const using = first.ops.find((o): o is Extract<Op, { op: 'using' }> => o.op === 'using');
-      const cardId = p.hand[selectedCard];
-      const title = using?.kind === 'spell' ? (using.strong ? SPELLS.find((x) => x.id === using.id)?.nightName ?? CARDS[using.id].name : CARDS[using.id].name)
-        : using?.kind === 'unit' ? UNIT[using.id]?.name ?? CARDS[cardId].name
-        : first.mode === 'strong' && CARDS[cardId].type === 'spell' ? SPELLS.find((x) => x.id === cardId)?.nightName ?? CARDS[cardId].name : CARDS[cardId].name;
-      for (const g of aimed) {
-        const enemyName = ENEMY[s.combat.enemies[g.target!].enemyId].name;
-        const what = g.seg.startsWith(`${enemyName}: `) ? g.seg.slice(enemyName.length + 2) : g.seg;
-        // One way left (whatever follows by itself): the button plays it, as the bar's does.
-        const done = g.ls.length === 1;
-        let attrs: string;
-        if (done) attrs = `data-act="${g.ls[0].index}"`;
-        else { pickTargets.push({ scope, path: [...at, g.seg] }); attrs = `data-pick="${pickTargets.length - 1}"`; }
-        const fixed = done && g.ls[0].fixed ? LOCK : '';
-        rowPicks.set(g.target!, `<button class="cerowbtn rowgo target" ${attrs} data-rowtarget="${g.target}">${buttonIcon('choose')}<span class="rbt">${esc(title)}: ${esc(enemyName)}<small>${kw(esc(what))}</small></span>${fixed}${done ? '' : ' <span class="more">▸</span>'}</button>`);
-      }
+  if (s.combat && panel) {
+    // (Of several such questions, the one asked now, or the last one answered.)
+    const st = [...panel.view.steps].reverse().find((x) => !x.ahead && x.options.some((o) => o.enemy !== undefined));
+    const aims = st?.options.filter((o) => o.enemy !== undefined) ?? [];
+    if (aims.length && new Set(aims.map((o) => o.enemy)).size === aims.length) for (const o of aims) {
+      const called = ENEMY[s.combat.enemies[o.enemy!].enemyId].name;
+      const what = o.label.startsWith(called) && o.label.includes(': ') ? o.label.slice(o.label.indexOf(': ') + 2) : o.label;
+      rowPicks.set(o.enemy!, `<button class="cerowbtn rowgo target${o.on ? ' on' : ''}" data-pick="${toPick(panel.scope, o.path)}" aria-pressed="${o.on}" data-rowtarget="${o.enemy}">${o.on ? '<b aria-hidden="true">✓</b>' : buttonIcon('choose')}<span class="rbt">${esc(panel.title)}: ${esc(called)}<small>${kw(esc(what))}</small></span>${o.only?.fixed ? LOCK : ''}</button>`);
     }
   }
   const fightTop = s.combat ? {
@@ -3806,9 +3986,9 @@ function draw(): void {
   const askHtml = tileAsk(s, legal, human);
   app().innerHTML = `<div class="layout${replay ? ' replaying' : ''}">
     <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${extraOf(`time-${s.time}`) ? `<span class="chip ${s.time} painted" data-kw="${s.time}">${pictureSvg(extraOf(`time-${s.time}`)!, 20)}${s.time === 'day' ? 'Day' : 'Night'}</span>` : chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}${chip('map', `${s.tileStack.length} tiles left`, 'explore', '', watch('tiles', s.tileStack.length))}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn"><span class="turnpic" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, heroColor(p.hero, p.id), 26)}</span> ${prompt}</span><button class="scorebtn" data-guide-open title="How to win: the score so far, what every point comes from, and what wins games">${scoreMark()}Score</button><button class="encbtn" data-enc-open="" title="Encyclopedia: every monster, site, Unit, card and Skill, to search and read (E)">${bookMark()} Encyclopedia</button>${visualsMenu()}${textMenu()}${animButton()}<button id="reload" title="Reload the page, for instance to get a newer version. The game carries on from where it is.">⟳ Reload</button>${online ? '' : `<button id="menu" title="${tutorial ? 'Leave the tutorial for the first screen.' : 'Back to the first screen. This game is kept, and can be continued from there.'}">Menu</button>`}</div>
-    <div class="mapwrap${s.time === 'night' ? ' night' : ''}">${mapSvg(s, legal, human, replay ? pid : null)}${roundBand(s)}${dareAsk(s, legal)}${askHtml}${s.combat ? combatScreen(s, human && !replay ? legal : [], fightTop, step && coachAt === 'fight' ? coach('fight') : '') : ''}${replay || s.phase !== 'turns' ? '' : inPlay(p)}<div class="mapctl"><button data-turn="-1" title="Turn the map left by one side (double-click: back to the usual view)" aria-label="Turn the map left">⟲</button><button data-turn="1" title="Turn the map right by one side (double-click: back to the usual view)" aria-label="Turn the map right">⟳</button>${mapTurn ? `<button data-turn="0" class="turnback" title="Turn the map back to the usual view">${mapTurn <= 3 ? mapTurn * 60 : (mapTurn - 6) * 60}° ✕</button>` : ''}<button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, legal)}${step && coachAt === 'map' ? coach('map') : ''}${atSite && recruiting ? recruitView(s, p, legal) : ''}${atSite && buying ? buyView(s, p, legal) : ''}${learnHere && learningOpen ? learningView(s, p, legal) : ''}${!replay && pileHero !== null && s.players[pileHero] && pileHero !== shown?.id ? pileView(s.players[pileHero], false) : shown && !replay ? pileView(shown) : (pileOpen = null, '')}${preparing && prepActs.length ? prepView(p, prepActs, legal) : ''}</div>
+    <div class="mapwrap${s.time === 'night' ? ' night' : ''}${aimed ? ' aiming' : ''}">${aimed ? mapSvg(aimed, landings, human, null) : mapSvg(s, legal, human, replay ? pid : null)}${human && !replay ? mapBanner(s, p) : ''}${roundBand(s)}${dareAsk(s, legal)}${askHtml}${s.combat ? combatScreen(s, human && !replay ? legal : [], fightTop, step && coachAt === 'fight' ? coach('fight') : '') : ''}${replay || s.phase !== 'turns' ? '' : inPlay(p)}<div class="mapctl"><button data-turn="-1" title="Turn the map left by one side (double-click: back to the usual view)" aria-label="Turn the map left">⟲</button><button data-turn="1" title="Turn the map right by one side (double-click: back to the usual view)" aria-label="Turn the map right">⟳</button>${mapTurn ? `<button data-turn="0" class="turnback" title="Turn the map back to the usual view">${mapTurn <= 3 ? mapTurn * 60 : (mapTurn - 6) * 60}° ✕</button>` : ''}<button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button></div>${said}${hexPanel(s, aimed ? legal.filter((a) => a.type !== 'move') : legal)}${step && coachAt === 'map' ? coach('map') : ''}${atSite && recruiting ? recruitView(s, p, legal) : ''}${glory ? gloryView(s, p, legal) : ''}${panel && (panel.at === 'map' || panel.hidden) ? panel.html : ''}${atSite && buying ? buyView(s, p, legal) : ''}${learnHere && learningOpen ? learningView(s, p, legal) : ''}${!replay && pileHero !== null && s.players[pileHero] && pileHero !== shown?.id ? pileView(s.players[pileHero], false) : shown && !replay ? pileView(shown) : (pileOpen = null, '')}${preparing && prepActs.length ? prepView(p, prepActs, legal) : ''}</div>
     <div class="tray${s.time === 'night' ? ' night' : ''}${handShut ? ' shut' : ''}">${tray}</div>${grips()}
-    <div class="side">
+    <div class="side">${panel && panel.at === 'side' && !panel.hidden ? panel.html : ''}
       <div class="sidescroll">
       ${fold('log', replay ? 'This turn so far' : 'Log', `<div class="log">${logLines(s, steps)}</div>`, { box: true, sum: steps.length ? esc(logWords(steps[0], s)) : '' })}
       ${online && !replay ? onlineBox() : ''}
@@ -3937,7 +4117,8 @@ function draw(): void {
   document.body.classList.toggle('still', !animationsOn());
   app().querySelectorAll<HTMLElement>('[data-prepview]').forEach((el) => (el.onclick = () => { preparing = true; render(null); }));
   app().querySelectorAll<HTMLElement>('[data-prep-close]').forEach((el) => (el.onclick = () => { preparing = false; render(null); }));
-  app().querySelectorAll<HTMLElement>('[data-closechoices]').forEach((el) => (el.onclick = () => { selectedCard = null; picks = null; render(); }));
+  app().querySelectorAll<HTMLElement>('[data-closechoices]').forEach((el) => (el.onclick = () => { dropChoice(); render(null); }));
+  wirePanel(panel?.view ?? null);
   // Panels fold away and open at a click on their heading; nothing else on screen changes.
   // One hero in the Heroes panel folds or opens by itself (G39).
   app().querySelectorAll<HTMLElement>('[data-pfold]').forEach((el) => (el.onclick = (e) => {
@@ -3971,9 +4152,11 @@ function draw(): void {
       return render();
     }
     payMenu = null;
+    if (isFlight(z.acts) || isFreeRecruit(z.acts)) return openOnMap(z.acts);
     // Played at once only where there is nothing to choose: a card with other options, closed for now, shows them.
     const path = openingPath(z.acts, s);
     if (!path) return act(z.acts[0]);
+    dropChoice();
     selectedCard = z.card;
     selectedPart = z.mode;
     sideMenu = null;
@@ -4082,11 +4265,13 @@ function draw(): void {
   app().querySelectorAll<HTMLElement>('[data-unitheal]').forEach((el) => (el.onclick = (e) => { e.stopPropagation(); act(legal[Number(el.dataset.act)]); }));
   app().querySelectorAll<HTMLElement>('[data-tabuse]').forEach((el) => (el.onclick = () => {
     const key = el.dataset.tabuse!;
-    tabOpen = tabOpen === key ? null : key;
-    picks = null;
+    const again = tabOpen === key;
+    dropChoice();
+    tabOpen = again ? null : key;
     // A Skill or Unit with a single use is used at once; one whose other uses are closed for now shows them.
     const acts = tabActs(key);
     if (tabOpen && acts.length) {
+      if (isFlight(acts)) return openOnMap(acts);
       const path = openingPath(acts, game!.state);
       if (!path) { tabOpen = null; return act(acts[0]); }
       if (path.length) picks = { scope: key, path };
@@ -4098,8 +4283,10 @@ function draw(): void {
   app().querySelectorAll<HTMLElement>('[data-readyskill]').forEach((el) => (el.onclick = () => {
     const r = ready.find((x) => x.id === el.dataset.readyskill);
     if (!r) return;
+    if (isFlight(r.acts)) return openOnMap(r.acts);
     const path = openingPath(r.acts, game!.state);
     if (!path) return act(r.acts[0]);
+    dropChoice();
     if (handShut) foldHand(false);
     handTab = 'skills';
     tabHero = null;
@@ -4148,12 +4335,11 @@ function draw(): void {
   app().querySelectorAll<HTMLElement>('[data-buy-close]').forEach((el) => (el.onclick = () => { buying = null; render(replay ? null : 350); }));
   app().querySelectorAll<HTMLElement>('[data-learnopen]').forEach((el) => (el.onclick = () => { learningOpen = !learningOpen; buying = null; recruiting = null; render(replay ? null : 350); }));
   app().querySelectorAll<HTMLElement>('[data-learn-close]').forEach((el) => (el.onclick = () => { learningOpen = false; render(replay ? null : 350); }));
-  app().querySelectorAll<HTMLElement>('[data-tabclose]').forEach((el) => (el.onclick = () => { tabOpen = null; picks = null; render(); }));
   const closer = app().querySelector<HTMLElement>('[data-inspect-close]');
   if (closer) closer.onclick = () => look(null);
   const mover = app().querySelector<HTMLElement>('[data-movehere]');
   if (mover) mover.onclick = () => { const near = legal.find((a) => a.type === 'move' && `${a.q},${a.r}` === inspect); if (near) act(near); else if (inspect) walkTo(inspect); };
-  app().querySelectorAll<SVGElement>('[data-move]').forEach((el) => (el.onclick = () => { if (!dragged) act(legal.find((a) => a.type === 'move' && `${a.q},${a.r}` === el.dataset.move)!); }));
+  app().querySelectorAll<SVGElement>('[data-move]').forEach((el) => (el.onclick = () => { if (dragged) return; if (aiming) flyTo(el.dataset.move!); else act(legal.find((a) => a.type === 'move' && `${a.q},${a.r}` === el.dataset.move)!); }));
   app().querySelectorAll<SVGElement>('[data-walk]').forEach((el) => (el.onclick = () => { if (!dragged) walkTo(el.dataset.walk!); }));
   // G133: a rampaging enemy beside the hero is challenged by clicking it; one confirm, as the choice cannot be a slip.
   app().querySelectorAll<SVGElement>('#map [data-challenge]').forEach((el) => (el.onclick = () => { if (dragged) return; daring = el.dataset.challenge!; hideTips(); render(null); }));
@@ -4284,11 +4470,10 @@ function perform(a: Action, heard = false): number {
   game.act(a);
   // (A card played for the Move that was wanting leaves an unexplored tile's pop-up open.)
   if (!('ops' in a)) asking = null;
-  picks = null;
+  dropChoice();
   ticks = null;
   sideMenu = null;
   payMenu = null;
-  tabOpen = null;
   recruiting = null;
   buying = null;
   learningOpen = false;
@@ -4459,7 +4644,8 @@ function lessonAim(step: TutorialStep, s: GameState): { at: Element[]; todo?: st
   const does = (el: HTMLElement): boolean => mine(offered[Number(el.dataset.act)]);
   const leads = (el: HTMLElement): boolean => {
     const to = pickTargets[Number(el.dataset.pick)];
-    return !el.classList.contains('back') && !!to?.path.length && offered.some((a) => mine(a) && decisionPath(a, s).length > to.path.length && to.path.every((label, k) => decisionPath(a, s)[k] === label));
+    const last = el.classList.contains('opt') ? 1 : 0;
+    return !el.classList.contains('back') && !el.classList.contains('on') && !!to?.path.length && offered.some((a) => mine(a) && decisionPath(a, s).length + last > to.path.length && to.path.every((label, k) => decisionPath(a, s)[k] === label));
   };
   // A Level brings a free choice: all of it is lit.
   const level = all('.lvlup');
@@ -4471,7 +4657,7 @@ function lessonAim(step: TutorialStep, s: GameState): { at: Element[]; todo?: st
     const found = all(`${open} [data-act]`).filter(does);
     if (!found.length) found.push(...all(`${open} [data-pick]`).filter(leads));
     if (!found.length && open === '.dareask' && offered.some((a) => mine(a) && a.type === 'challenge' && a.targets.length === 1 && a.targets[0] === daring)) found.push(...all('[data-dare-go]'));
-    if (found.length) return { at: found, todo: step.opened ?? `Now click ${named(found[0])}.` };
+    if (found.length) return { at: found, todo: found[0].matches('.cardpanel .opt') || !found[0].closest('.cardpanel') ? step.opened ?? `Now click ${named(found[0])}.` : `Now click ${named(found[0])}.` };
   }
   const halves = all('.hand .zone[data-zone]').filter(zone);
   if (halves.length) return { at: halves };
@@ -4525,7 +4711,8 @@ function keepCoachInSight(aim: Element | undefined): void {
   if (window.innerWidth > 900) {
     const text = panel.querySelector('p')!;
     // The Units for hire fill the map: the coach leaves them the whole of it.
-    if (document.querySelector('.recruitview')) return coachAside(panel);
+    // (So does a panel of decisions.)
+    if (document.querySelector('.recruitview, .cardpanel.at-map')) return coachAside(panel);
     if (!panel.classList.contains('infight')) return;
     // Once it has had to give way, it keeps its new place for the rest of the fight.
     const fits = [...panel.children].every(inSight) && text.clientHeight >= text.scrollHeight - 3;
@@ -5462,6 +5649,18 @@ if (typeof document !== 'undefined') {
     if (!replay || e.altKey || e.ctrlKey || e.metaKey || (e.target as Element | null)?.closest?.('input, select, textarea')) return;
     if (e.key === 'ArrowLeft') { e.preventDefault(); replayControl('prev'); }
     else if (e.key === 'ArrowRight') { e.preventDefault(); replayControl('next'); }
+  });
+  // The panel of decisions: Esc puts it all back, Enter does what the last button says (a button in hand acts for itself).
+  document.addEventListener('keydown', (e) => {
+    if (!game || replay || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === 'Escape') {
+      if (glory && glory.index !== null) { glory.index = null; render(null); return; }
+      const close = document.querySelector<HTMLElement>('.cardpanel [data-closechoices], .panelbar [data-closechoices], .mapbanner [data-closechoices], [data-gloryclose]');
+      if (close) { e.stopImmediatePropagation(); hideTips(); close.click(); }
+    } else if (e.key === 'Enter' && (e.target === document.body || (e.target as Element | null)?.closest?.('.cardpanel .opt'))) {
+      const go = document.querySelector<HTMLElement>('.cardpanel [data-panelgo]');
+      if (go) { e.preventDefault(); go.click(); }
+    }
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && game && preparing) { preparing = false; render(null); return; } });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && game && daring !== null) { daring = null; render(null); } });

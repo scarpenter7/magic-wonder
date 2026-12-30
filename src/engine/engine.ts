@@ -1,7 +1,7 @@
 import { CARDS, EXPLORE_COST, HEALING_COST, MAX_CRYSTALS, WOUND, levelFor, levelStats, reputationModifier } from './content';
 import type { EnemyGroup } from './enemies';
 import {
-  CHAOS, applyOps, attackerDef, baseDef, blackPayments, canBlock, canBlockShort, canDefeat, cumbersomeHere, dropNonWounds, enemyAbilities, enemyAttack, enemyResists,
+  CHAOS, applyOps, asPast, past, attackerDef, baseDef, blackPayments, canBlock, canBlockShort, canDefeat, cumbersomeHere, dropNonWounds, enemyAbilities, enemyAttack, enemyResists,
   mindReadCards, mindReadSettle, mindReadYield, mindStealPicks, paymentOptions, paymentSets, resolutions, rollCrystals, standBack, standIn, standing,
 } from './effects';
 import { distance, key, neighbors, slotHexes } from './hex';
@@ -347,8 +347,28 @@ function interactionActions(state: GameState, p: Player, hex: Hex): Action[] {
 
 // ---------------------------------------------------------------- cards, units and skills
 
+/** Where a flight could end if it were begun now, by space, with what each landing costs in Move. */
+export function flightReach(state: GameState, p: Player, flight: NonNullable<Player['flight']>): Map<string, number> {
+  return flyTargets(state, { ...p, flight });
+}
+
+/** A flight is begun only where it can end: with nowhere to land, the card would be spent for nothing (Sam, 2026-12-29). */
+function landing<T extends Action>(state: GameState, p: Player, actions: T[]): T[] {
+  if (past.all) return actions;
+  const known = new Map<string, boolean>();
+  return actions.filter((a) => {
+    const flight = 'ops' in a ? a.ops.find((o): o is Extract<Op, { op: 'flight' }> => o.op === 'flight') : undefined;
+    if (!flight) return true;
+    const { op: _op, ...f } = flight;
+    const sig = JSON.stringify(f);
+    if (!known.has(sig)) known.set(sig, flightReach(state, p, f).size > 0);
+    return known.get(sig)!;
+  });
+}
+
 /** What a card played sideways gives now, before anything a card or Skill adds to a single Attack, Block or Move. */
 export function sidewaysValue(p: Player, cardId: string): number {
+  if (p.swordSide) return p.swordSide;
   const b = p.sidewaysBoost;
   if (!b) return 1;
   const type = CARDS[cardId].type ?? 'basic';
@@ -433,12 +453,18 @@ function cardActions(state: GameState, p: Player): Action[] {
     }
     if (phase === null && mayRest(state, p)) actions.push({ type: 'rest', handIndex });
   });
+  return landing(state, p, heightened(state, p, actions));
+}
+
+/** What Ambush and Deadly Aim add to the first card that attacks or blocks. */
+function heightened(state: GameState, p: Player, actions: Action[]): Action[] {
+  const phase = state.combat?.phase ?? null;
   // Ambush: the first card that attacks or blocks this turn gives more, whichever comes first.
   const ambush = p.ambush;
   if (ambush && phase) {
     for (const a of actions) {
       // (A card played sideways is played as Attack 1 or Block 1, so from rules 7 it counts too.)
-      if (a.type !== 'playCard' || (state.rules < 7 && a.mode.startsWith('sideways'))) continue;
+      if (a.type !== 'again' && (a.type !== 'playCard' || (state.rules < 7 && a.mode.startsWith('sideways')))) continue;
       const at = a.ops.findIndex((o) => o.op === 'attack' || o.op === 'block');
       if (at >= 0) a.ops = a.ops.map((o, i) => (i !== at ? o : o.op === 'attack' ? { ...o, n: o.n + ambush.attack } : o.op === 'block' ? { ...o, n: o.n + ambush.block } : o));
     }
@@ -448,7 +474,7 @@ function cardActions(state: GameState, p: Player): Action[] {
   if (aim && (phase === 'ranged' || phase === 'attack')) {
     const bonus = phase === 'ranged' ? aim.ranged : aim.melee;
     for (const a of actions) {
-      if (a.type !== 'playCard') continue;
+      if (a.type !== 'playCard' && a.type !== 'again') continue;
       const at = a.ops.findIndex((o) => o.op === 'attack');
       if (at >= 0) a.ops = a.ops.map((o, i) => (i === at && o.op === 'attack' ? { ...o, n: o.n + bonus } : o));
     }
@@ -646,6 +672,20 @@ function stepsFrom(p: Player): [number, number][] {
 
 // ---------------------------------------------------------------- legal actions
 
+const crystalChoice = (p: Player): Action[] => (p.crystalChoices[0] ?? BASIC_COLORS).map((color) => ({ type: 'chooseCrystal', color }));
+
+/** Maximal Effect: what the card thrown away can do this time. */
+function againActions(state: GameState, p: Player): Action[] {
+  const { card, strong } = p.again!;
+  const def = cardOf(state, card);
+  const actions = resolutions(state, p, strong ? def.strong : def.basic).map((ops): Action => ({ type: 'again', ops: structuredClone(ops) }));
+  const done = p.rested || p.actionDone;
+  return heightened(state, p, actions.filter((a) => a.type === 'again' && !(done && a.ops.some((o) => AFTER_ACTION_BARRED.has(o.op)))));
+}
+
+/** The plays that games already played may hold in their record, though the rules no longer offer them (see `past`). */
+export const pastActions = (state: GameState): Action[] => asPast('all', () => legalActions(state));
+
 export function legalActions(state: GameState): Action[] {
   const pid = currentPlayerId(state);
   if (pid === null) return [];
@@ -669,6 +709,11 @@ export function legalActions(state: GameState): Action[] {
   if (state.bannerQueue?.length) return [...bannered(p).map((unit): Action => ({ type: 'takeBanner', unit })), { type: 'keepBanners' }];
   if (state.pendingTactic) return pendingTacticActions(state, p);
   if (state.phase === 'tactics') return state.availableTactics.map((tactic) => ({ type: 'chooseTactic', tactic }));
+
+  // A crystal to choose is chosen at once, in a fight too (Sam, 2026-12-29: its mana may be wanted there).
+  if (p.pendingCrystals > 0 && !past.all) return crystalChoice(p);
+  // Maximal Effect goes on with the card thrown away before anything else is done.
+  if (p.again) return [...againActions(state, p), ...(state.rules >= 7 && p.drawOwed && longNightReady(state, p) ? [{ type: 'longNight' } as Action] : [])];
 
   const c = state.combat;
   if (c) {
@@ -717,7 +762,7 @@ export function legalActions(state: GameState): Action[] {
     return actions;
   }
 
-  if (p.pendingCrystals > 0) return (p.crystalChoices[0] ?? BASIC_COLORS).map((color) => ({ type: 'chooseCrystal', color }));
+  if (p.pendingCrystals > 0) return crystalChoice(p);
   const night = state.time === 'night';
   const unused = !p.tacticFlipped;
   // The end of the Round is announced and no card is left, in hand or deck: the turn is given up (rules 8), unless a
@@ -1153,6 +1198,7 @@ function finishCombat(state: GameState, p: Player, c: Combat, rng: Rng): void {
     otherWounds: c.fameBefore === undefined ? 0 : c.woundsTaken - told.reduce((n, t) => n + (t.hurt?.wounds ?? 0), 0),
   };
   state.fought = report;
+  delete p.swordSide;
   for (const [i, e] of c.enemies.entries()) {
     if (e.summonedId) state.enemyPiles.dungeon.discard.push(e.summonedId);
     const def = baseDef(e);
@@ -1480,6 +1526,8 @@ function clearTurn(state: GameState, p: Player, rng: Rng, bent = false): void {
   p.unitsResistAll = p.diceLocked = p.goldAnytime = false;
   p.recruitFame = p.recruitReputation = 0;
   p.sidewaysBoost = null;
+  delete p.swordSide;
+  delete p.again;
   delete p.trail;
   delete p.autoInfluence;
   delete p.ranOut;
@@ -1766,7 +1814,8 @@ const RANDOM_OPS = new Set(['meltdown', 'mindRead', 'draw', 'rollWound', 'rollCr
 export function applyAction(prev: GameState, action: Action, trusted = false): ApplyResult {
   if (!trusted) {
     const wanted = JSON.stringify(action);
-    if (!legalActions(prev).some((a) => JSON.stringify(a) === wanted)) throw new Error(`Illegal action: ${wanted}`);
+    const offers = (list: Action[]) => list.some((a) => JSON.stringify(a) === wanted);
+    if (!offers(legalActions(prev)) && !offers(pastActions(prev))) throw new Error(`Illegal action: ${wanted}`);
   }
   const state = clone(prev);
   const rng = new Rng(state);
@@ -1870,7 +1919,7 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
       const sideways = action.mode.startsWith('sideways');
       // An Artifact used for its strong effect is thrown away for good.
       if (!(CARDS[cardId].type === 'artifact' && action.mode === 'strong')) p.playArea.push(cardId);
-      if (sideways && p.sidewaysBoost) {
+      if (sideways && p.sidewaysBoost && !p.swordSide) {
         // Who Needs Magic? at full value rules out Source dice for the rest of the turn.
         if (p.sidewaysBoost.noDiceValue && p.diceUsed === 0) p.diceLocked = true;
         p.sidewaysBoost = null;
@@ -1889,9 +1938,27 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
         if (!p.moveBonus.persistent) p.moveBonus = null;
       }
       applyOps(state, p, action.ops);
+      if (p.again && action.ops.some((o) => o.op === 'move')) p.again.moved = true;
       p.cardsUsed++;
       p.actionsTaken++;
       if (state.rules >= 7 && !sideways && quietUse(action.ops)) p.quiet = (p.quiet ?? 0) + 1;
+      irreversible = action.ops.some((o) => RANDOM_OPS.has(o.op));
+      break;
+    }
+    case 'again': {
+      const { left, moved, ...card } = p.again!;
+      const moves = action.ops.some((o) => o.op === 'move');
+      if (p.ambush && c && action.ops.some((o) => o.op === 'attack' || o.op === 'block')) p.ambush = null;
+      if (p.cardAttackBonus && c && action.ops.some((o) => o.op === 'attack')) p.cardAttackBonus = null;
+      if (p.moveBonus && moves && !moved) {
+        p.movePoints++;
+        if (!p.moveBonus.persistent) p.moveBonus = null;
+      }
+      if (left > 1) p.again = { ...card, left: left - 1, ...(moved || moves ? { moved: true } : {}) };
+      else delete p.again;
+      applyOps(state, p, action.ops);
+      // (It is still the one card played: where it did nothing that takes the turn so far, the hero may still rest.)
+      if (state.rules >= 7 && !quietUse(action.ops) && p.quiet && p.actionsTaken === p.quiet) p.quiet--;
       irreversible = action.ops.some((o) => RANDOM_OPS.has(o.op));
       break;
     }
@@ -2379,7 +2446,7 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
   }
   if (state.rules >= 8) {
     // Something played while damage is dealt may change what is left of it.
-    if (c?.phase === 'damage' && (action.type === 'playCard' || action.type === 'useUnit' || action.type === 'useSkill' || action.type === 'wings')) resumeDamage(state, p, c, taken);
+    if (c?.phase === 'damage' && (action.type === 'playCard' || action.type === 'again' || action.type === 'useUnit' || action.type === 'useSkill' || action.type === 'wings')) resumeDamage(state, p, c, taken);
     // The end of the Round is announced only on a deck that was empty as the turn began. (Motivation is used before the turn.)
     if (action.type === 'useSkill' && !action.skill.endsWith(MOTIVATION) && prev.players[p.id].deck.length > 0 && p.deck.length === 0 && state.phase === 'turns') p.ranOut = true;
   }
@@ -2392,6 +2459,9 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
     finishCombat(state, state.players[fight.playerId], fight, rng);
     if (state.rngState !== rolled || piles() !== drawn) irreversible = true;
   }
+  // The card thrown away for Maximal Effect can do no more: that is the end of it.
+  const again = state.players[p.id];
+  if (again.again && !again.pendingCrystals && !againActions(state, again).length) delete again.again;
   // Garrisons next to the hero who just acted are turned face up.
   if (state.phase === 'turns' && revealNearby(state, state.players[p.id])) irreversible = true;
   // Golden Grail draws a card for each Wound healed from hand: cards drawn cannot be put back.
@@ -2719,7 +2789,9 @@ export class Game {
       const actor = currentPlayerId(s);
       const legal = legalActions(s);
       const same = JSON.stringify(e.action);
-      const a = legal.find((x) => JSON.stringify(x) === same && actionKey(s, x) === e.key) ?? legal.find((x) => x.type === e.action.type && actionKey(s, x) === e.key);
+      const a = legal.find((x) => JSON.stringify(x) === same && actionKey(s, x) === e.key) ?? legal.find((x) => x.type === e.action.type && actionKey(s, x) === e.key)
+        // (A play of a form no longer offered, in the record of a game begun before.)
+        ?? pastActions(s).find((x) => x.type === e.action.type && actionKey(s, x) === e.key);
       if (!a || actor === null || actor === undefined) return { ok: false, why: 'needs', index, blocker: k };
       const r = applyAction(s, a, true);
       const fixed = r.irreversible && !r.passed;

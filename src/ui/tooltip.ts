@@ -79,6 +79,8 @@ let heroHelp: (hero: string) => string | null = () => null;
 export function setHeroHelp(fn: (hero: string) => string | null): void { heroHelp = fn; }
 
 function contentFor(anchor: Element): string | null {
+  // While a panel of decisions is open, a card in hand is an answer to click: its help would open over the panel.
+  if (document.body.classList.contains('panelopen') && anchor.closest('.tray .hand')) return null;
   const key = anchor.getAttribute('data-kw');
   if (key && GLOSSARY[key]) return `<div class="tipbox term"><b>${GLOSSARY[key].name}</b>${kw(GLOSSARY[key].text, key)}${key === 'reputation' ? reputationTrack() : ''}</div>`;
   const hero = anchor.getAttribute('data-herotip');

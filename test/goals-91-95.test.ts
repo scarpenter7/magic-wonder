@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { answers } from './panel';
 
 const css = readFileSync('src/ui/style-shared.css', 'utf8');
 
@@ -114,10 +115,10 @@ describe('G93: Skills say when they can help right now', () => {
     expect(chip.textContent).toMatch(/Hot Swordsmanship: Attack 2 or Fire Attack 2.*Use now/);
     expect(document.querySelector('.handtabs [data-handtab="skills"] .usedot.ready')).not.toBeNull();
     expect([...document.querySelectorAll('[data-act] .skillnote')].map((n) => n.textContent)).toContain('Hot Swordsmanship not used this phase');
-    // Two ways to use it: the chip opens them in the Skills.
+    // Two ways to use it: the chip opens them in the panel, over the Skills.
     chip.click();
     expect(document.querySelector('.handtabs [data-handtab="skills"]')!.classList.contains('on')).toBe(true);
-    expect(document.querySelector('.tray .choices')).not.toBeNull();
+    expect(answers()).toEqual(['Attack 2', 'Fire Attack 2']);
     // "Not now" quiets the chips and the note for the rest of the phase.
     document.querySelector<HTMLElement>('[data-readyquiet]')?.click();
     document.querySelector<HTMLElement>('.handtabs [data-handtab="hand"]')!.click();

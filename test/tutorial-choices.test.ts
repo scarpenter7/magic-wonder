@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameState } from '../src/engine';
+import { answers, go, option } from './panel';
 
 const all = (at: string): HTMLElement[] => [...document.querySelectorAll<HTMLElement>(at)];
 const click = (el: Element | null | undefined) => { expect(el).toBeTruthy(); el!.dispatchEvent(new MouseEvent('click', { bubbles: true })); };
@@ -152,8 +153,9 @@ describe('the tutorial shows what the real game shows (Sam, 2026-12-28)', () => 
     until('Heal');
     next();
     expect(todo()).toBe('Now choose what it does: click Heal 1.');
-    expect([...document.querySelectorAll('.choices [data-act]')].map(words)).toEqual(['Heal 1', 'Draw 1']);
-    click([...document.querySelectorAll('.choices [data-act]')].find((b) => words(b) === 'Draw 1'));
+    expect(answers()).toEqual(['Heal 1', 'Draw 1']);
+    click(option('Draw 1'));
+    go();
     expect(title()).toBe('Heal');
     expect(document.querySelector('.coach .stray')).not.toBeNull();
     until('Handy things');

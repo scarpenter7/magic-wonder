@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GLOSSARY } from '../src/ui/glossary';
+import { answers, go, goButton, label, panel, pick, questions } from './panel';
 
 describe('UI', () => {
   beforeEach(() => {
@@ -516,6 +517,14 @@ describe('UI', () => {
     // What to click now pulses; what is only talked about has a quiet ring.
     const pulsing = () => [...document.querySelectorAll<HTMLElement>('.spot:not(.look)')];
     const todo = () => coach()!.querySelector('.todo b')?.textContent ?? '';
+    // The panel a card or Unit opens: the answer to click is lit where there is more than one, then its last button.
+    const takePanel = (opened: string, title: string): void => {
+      expect(panel(), title).not.toBeNull();
+      if (pulsing()[0].matches('.opt')) { expect(todo(), title).toBe(opened); expect(opened, title).toContain(label(pulsing()[0])); click(pulsing()[0]); }
+      expect(pulsing(), title).toEqual([goButton()]);
+      expect(todo(), title).toBe(`Now click ${goButton()!.textContent!.trim()}.`);
+      go();
+    };
     const seen: string[] = [];
     const strayed: string[] = [];
     for (let i = 0; i < 200 && coach(); i++) {
@@ -641,14 +650,14 @@ describe('UI', () => {
           click(pay[0]);
         }
         // A half with two effects asks which.
-        if (step.opened) { expect(todo(), title).toBe(step.opened); expect(step.opened, title).toContain(pulsing()[0].textContent!.trim()); click(pulsing()[0]); }
+        if (step.opened) takePanel(step.opened, title);
       } else if (!step.button) {
         // The one usable Unit (G118: its tab is open, and the turn panel does not list it), or a space on the map.
         expect(lit.length, title).toBe(1);
         expect(lit[0].matches('.tabcards [data-tabuse], polygon[data-move]'), title).toBe(true);
         click(lit[0]);
         // What else the Unit could do is closed in this phase, so it asks (Sam, 2026-12-29).
-        if (step.opened) { expect(todo(), title).toBe(step.opened); expect(step.opened, title).toContain(pulsing()[0].textContent!.trim()); click(pulsing()[0]); }
+        if (step.opened) takePanel(step.opened, title);
       } else {
         // A button, with the words the coach gives it.
         expect(lit.length, title).toBe(1);
@@ -945,25 +954,17 @@ describe('UI', () => {
     expect(card).not.toBeNull();
     // The upper half: the basic effect, and nothing of the rest of the card.
     click(card!.querySelector('.zone.basic'));
-    const buttons = () => [...document.querySelectorAll('.choices button:not(.closex)')].map((b) => b.textContent!.trim());
-    expect(buttons().length).toBeLessThanOrEqual(6);
-    expect(document.querySelector('.choices .crumbs')!.textContent).toContain('Basic');
-    expect(document.querySelector('.choices .ask')!.textContent).toBe('Discard');
-    // Which card to discard is one decision and what to gain for it another: no button answers both.
-    expect(document.querySelector('.choices button[data-act]')).toBeNull();
-    const discards = document.querySelectorAll('.choices button.branch').length;
-    expect(discards).toBeGreaterThanOrEqual(2);
-    click(document.querySelector('.choices button.branch'));
-    // The last step holds the actions themselves; taking one plays the card.
-    const last = [...document.querySelectorAll('.choices button[data-act]')];
-    expect(last.map((b) => b.textContent)).toEqual(['Move 3', 'Influence 3']);
-    click(document.querySelector('.choices .back'));
-    expect(document.querySelectorAll('.choices button.branch').length).toBe(discards);
-    click(document.querySelector('.choices button.branch'));
+    expect(questions()).toEqual(['Which card do you discard?', 'What should it do?']);
+    // Which card to discard is one decision and what to gain for it another: no answer gives both, and nothing is done yet.
+    expect(answers().length).toBeGreaterThanOrEqual(2);
+    expect(goButton()).toBeNull();
+    pick(answers()[0]);
+    expect(answers()).toEqual(['Move 3', 'Influence 3']);
+    pick('Move 3');
     const hand = document.querySelectorAll('.hand .card').length;
-    click(document.querySelector('.choices button[data-act]'));
+    go();
     expect(document.querySelectorAll('.hand .card').length).toBe(hand - 2);
     expect(document.querySelector<HTMLElement>('[data-watch$="-move"]')!.dataset.v).toBe('3');
-    expect(document.querySelector('.choices')).toBeNull();
+    expect(panel()).toBeNull();
   });
 });

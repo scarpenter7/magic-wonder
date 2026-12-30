@@ -71,7 +71,7 @@ export type Effect =
   | { kind: 'moveByUnits'; max: number }
   | { kind: 'influencePerCrystalColor' }
   | { kind: 'woundDraw' }
-  | { kind: 'ifLeastFame'; effect: Effect }
+  | { kind: 'ifLeastFame'; effect: Effect; /** Also with nobody else playing (Braevalar's Regenerate). */ solo?: true }
   | { kind: 'goldAnytime' }
   /** The next card that gives Move (or every other one, if persistent) gives 1 more. */
   | { kind: 'moveBonus'; persistent: boolean }
@@ -259,6 +259,10 @@ export type Op =
   | { op: 'rollWound' }
   | { op: 'rollCrystals'; n: number }
   | { op: 'throwAway'; handIndex: number }
+  /** Maximal Effect, taken one time at a time: the card thrown away still does its effect this many times more (`Player.again`). */
+  | { op: 'again'; card: string; strong: boolean; left: number }
+  /** Sword of Justice: until the fight ends, each card played sideways gives exactly this much Attack. */
+  | { op: 'swordSide'; n: number }
   | { op: 'dieCrystal'; index: number }
   | { op: 'blockFlag'; ignoreSwift?: boolean; armor?: number; destroy?: boolean; fireAttack?: number; resisted?: Resisted }
   | { op: 'unitsResistAll' }
@@ -390,6 +394,8 @@ export type Action =
   | { type: 'plunder' }
   /** Pick the colour for a reward crystal when the die came up gold. */
   | { type: 'chooseCrystal'; color: BasicColor }
+  /** Maximal Effect: what the card thrown away does this time (see `Player.again`). */
+  | { type: 'again'; ops: Op[] }
   /** Activate a ready Unit's ability (index into its ability list). */
   | { type: 'useUnit'; unit: number; ability: number; ops: Op[] }
   | { type: 'useSkill'; skill: string; ops: Op[] }
@@ -560,6 +566,10 @@ export interface Player {
   recruitFame: number;
   recruitReputation: number;
   sidewaysBoost: { value: number; advancedValue?: number; noDiceValue?: number; color?: BasicColor; colorValue?: number } | null;
+  /** Sword of Justice is in play: until the fight ends, a card played sideways gives exactly this much Attack. */
+  swordSide?: number;
+  /** Maximal Effect is being carried out: this card's effect is still to be used `left` times, one after another. */
+  again?: { card: string; strong: boolean; left: number; /** It has given Move already (Tirelessness adds to one card once). */ moved?: true };
   /** No Source dice for the rest of this turn. */
   diceLocked: boolean;
   goldAnytime: boolean;

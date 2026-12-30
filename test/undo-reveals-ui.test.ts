@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyAction, createGame, legalActions, type GameState } from '../src/engine';
+import { go, option, panel } from './panel';
 
 // The Undo button with a card draw in between (Sam, 2026-12-10): it takes back the moves before the draw, and when it
 // cannot, the reason shows beside it.
@@ -24,7 +25,7 @@ async function show(s: GameState) {
 /** Click a card's upper half (its basic effect) and then, if it asks one, the choice whose words match. */
 function playBasic(card: string, choice?: RegExp) {
   click(document.querySelector(`.hand .card[data-cardid="${card}"] .zone.basic`));
-  if (choice) click([...document.querySelectorAll<HTMLElement>('[data-act]')].find((b) => choice.test(b.textContent ?? '')));
+  if (choice) { if (panel()) { click(option(choice)); go(); } else click([...document.querySelectorAll<HTMLElement>('[data-act]')].find((b) => choice.test(b.textContent ?? ''))); }
 }
 
 describe('the Undo button with a card draw in between', () => {

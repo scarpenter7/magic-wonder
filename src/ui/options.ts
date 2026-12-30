@@ -170,7 +170,7 @@ const kept = new WeakMap<GameState, Map<string, OptionList[]>>();
 
 /** Where the options of this action are told apart, for those lists that hold an option closed now. */
 export function optionLists(a: Action, s: GameState): OptionList[] {
-  if (a.type !== 'playCard' && a.type !== 'useUnit' && a.type !== 'useSkill') return [];
+  if (a.type !== 'playCard' && a.type !== 'useUnit' && a.type !== 'useSkill' && a.type !== 'again') return [];
   if (!kept.has(s)) kept.set(s, new Map());
   const known = kept.get(s)!;
   const key = JSON.stringify(a);
@@ -190,6 +190,7 @@ function find(a: Extract<Action, { ops: Op[] }>, s: GameState): OptionList[] {
     const e = skillEffectOf(s, a.skill);
     return e.kind === 'payFor' || a.ops.some((o) => o.op === 'unflip') ? [] : optionsIn(e, s, p, a.ops, 1);
   }
+  if (a.type === 'again') { const card = cardOf(s, p.again!.card); return optionsIn(p.again!.strong ? card.strong : card.basic, s, p, a.ops, 1); }
   if (a.type !== 'playCard' || (a.mode !== 'basic' && a.mode !== 'strong')) return [];
   const id = p.hand[a.handIndex];
   if (!CARDS[id]) return [];

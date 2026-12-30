@@ -6,6 +6,7 @@ import type { Entry } from '../src/net/protocol';
 import { Session } from '../src/net/session';
 import { decisionPath, heldDice } from '../src/ui/choices';
 import { Hub } from './fakeclaude';
+import { cancel, panel } from './panel';
 
 // Sam, 2026-12-28: "With mana steal, it should clearly show somewhere, perhaps in the mana section that you have stolen
 // a mana die".
@@ -160,14 +161,15 @@ describe('the die taken with Mana Steal', () => {
   it('while a card paid with it still asks something it is in use, and comes back when that is closed', async () => {
     await open(game({ hand: ['crystallize', 'march'] }));
     half(0, 'strong');
-    click('.paypop button', 'Stolen die');
-    expect(document.querySelector('.choices')).not.toBeNull();
+    // (Crystallize asks more than this: the panel asks both.)
+    click('.cardpanel .opt', 'Stolen die');
+    expect(panel()).not.toBeNull();
     expect(says(mine())).toBe('blue In use');
     expect(says(beside(0))).toBe('blue In use');
     expect(left()).toBe('1 left');
     expect(document.querySelector('.dice [data-held]')).toBeNull();
     expect(await told(mine())).toContain('In use for Crystallize, whose choices are still open.');
-    document.querySelector<HTMLElement>('[data-closechoices]')!.click();
+    cancel();
     expect(says(mine())).toBe('blue Stolen');
   });
 

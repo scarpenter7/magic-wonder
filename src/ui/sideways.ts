@@ -47,7 +47,8 @@ export function sidewaysPlay(rec: { pid: number; start: GameState; steps: Played
   }
   if (!action.mode.startsWith('sideways') || !cardId) return null;
   const boosts: (SidewaysBoost | null)[] = [];
-  if (p.sidewaysBoost) boosts.push(giver(rec, i, 'sideways', sidewaysValue(p, cardId) - 1));
+  if (p.swordSide) boosts.push(giver(rec, i, 'swordSide', p.swordSide - 1));
+  else if (p.sidewaysBoost) boosts.push(giver(rec, i, 'sideways', sidewaysValue(p, cardId) - 1));
   if (p.ambush && before.rules >= 7 && (got.op === 'attack' || got.op === 'block')) boosts.push(giver(rec, i, 'ambush', p.ambush[got.op]));
   if (p.cardAttackBonus && got.op === 'attack') boosts.push(giver(rec, i, 'cardAttackBonus', p.cardAttackBonus.melee));
   // Tirelessness adds its 1 as the card is played, beside what the action itself says.

@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CARDS, SKILL, UNIT, applyAction, createGame, currentPlayerId, legalActions, type Action, type GameState } from '../src/engine';
 import { decisionPath, heldDice } from '../src/ui/choices';
+import { answers, go, option, panel, pick } from './panel';
 
 // Sam, 2026-12-28: "Make sure that the number of mana source dice available on your turn updates as soon as a strong
 // effect of a card is selected even if the full card hasn't been activated yet because of intermediate decisions made."
@@ -57,8 +58,8 @@ describe('Source dice chosen on the way through a card count at once', () => {
     half(0, 'strong');
     // Nothing is chosen while it asks how to pay.
     expect(left()).toBe('1 left');
-    click('.paypop button', 'Blue die');
-    expect(document.querySelector('.choices')).not.toBeNull();
+    pick('Blue Source die');
+    expect(panel()).not.toBeNull();
     expect(left()).toBe('0 left');
     expect(heldNow()).toEqual([0]);
     // The other dice are marked as they are when none is left, and the die's words say what it is for.
@@ -70,7 +71,7 @@ describe('Source dice chosen on the way through a card count at once', () => {
     expect(document.getElementById('tip')!.textContent).toContain('may still use no dice from the Source this turn.');
     expect(document.getElementById('tip')!.textContent).toContain('One of them is in use for Magic Talent');
     // No Spell is offered for another die.
-    expect(document.querySelector('.choices')!.textContent).not.toContain('Source die as');
+    expect(panel()!.querySelectorAll('.pstep')[2]?.textContent ?? '').not.toContain('Source die as');
     // Closing the choices puts it back.
     document.querySelector<HTMLElement>('[data-closechoices]')!.click();
     expect(left()).toBe('1 left');
@@ -81,13 +82,15 @@ describe('Source dice chosen on the way through a card count at once', () => {
   it('paid with a crystal, the die is still there for the Spell; it goes once a Spell is paid with it', async () => {
     await open(game({ crystals: 1, spells: [spellOf('red'), spellOf('green'), spellOf('white')] }));
     half(0, 'strong');
-    click('.paypop button', 'Blue crystal');
+    pick('Blue crystal');
     expect(left()).toBe('1 left');
     expect(heldNow()).toEqual([]);
-    expect(document.querySelector('.choices')!.textContent).toContain('▸');
-    click('.choices [data-pick]', CARDS[spellOf('red')].name);
+    pick(CARDS[spellOf('red')].name);
     expect(left()).toBe('1 left');
-    click('.choices [data-act]', 'Red Source die');
+    pick('Red Source die');
+    expect(left()).toBe('0 left');
+    expect(state().players[0].diceUsed).toBe(0);
+    go();
     expect(left()).toBe('0 left');
     expect(state().players[0].diceUsed).toBe(1);
   });
@@ -95,9 +98,11 @@ describe('Source dice chosen on the way through a card count at once', () => {
   it('Undo after the card is played puts the die and the count back', async () => {
     await open(game({ hand: ['crystallize', 'march'] }));
     half(0, 'strong');
-    click('.paypop button', 'Blue die');
+    // (The die is the only blue mana: it is said, not asked.)
+    expect(panel()!.querySelector('.ptips')!.textContent).toContain('pay blue Source die');
     expect(left()).toBe('0 left');
-    click('.choices [data-act]', 'Green crystal');
+    pick('Green crystal');
+    go();
     expect(left()).toBe('0 left');
     expect(state().source[0].takenBy).toBe(0);
     document.getElementById('undo')!.click();
@@ -109,16 +114,17 @@ describe('Source dice chosen on the way through a card count at once', () => {
   it("a Spell of the same colour is offered whichever pays for the card: the die for it and the crystal for the Spell, or the other way round", async () => {
     await open(game({ crystals: 1, spells: [spellOf('blue'), spellOf('blue', 1), spellOf('red')] }));
     half(0, 'strong');
-    click('.paypop button', 'Blue die');
-    const ways = () => document.querySelector('.choices')!.textContent!.replace(/\s+/g, ' ');
-    for (const id of [spellOf('blue'), spellOf('blue', 1), spellOf('red')]) expect(ways()).toContain(CARDS[id].name);
-    expect(ways()).toContain('pay blue crystal');
-    expect(ways()).not.toContain('Source die)');
+    pick('Blue Source die');
+    const spells = () => answers(/Which card do you take/).join();
+    for (const id of [spellOf('blue'), spellOf('blue', 1), spellOf('red')]) expect(spells()).toContain(CARDS[id].name);
+    // The blue Spell has one way left to be paid: the crystal, said with it.
+    expect(option(CARDS[spellOf('blue')].name).textContent).toContain('ay blue crystal');
+    expect(option(CARDS[spellOf('blue')].name).textContent).not.toContain('Source die');
     document.querySelector<HTMLElement>('[data-closechoices]')!.click();
     half(0, 'strong');
-    click('.paypop button', 'Blue crystal');
-    for (const id of [spellOf('blue'), spellOf('blue', 1), spellOf('red')]) expect(ways()).toContain(CARDS[id].name);
-    expect(ways()).toContain('pay blue Source die');
+    pick('Blue crystal');
+    for (const id of [spellOf('blue'), spellOf('blue', 1), spellOf('red')]) expect(spells()).toContain(CARDS[id].name);
+    expect(option(CARDS[spellOf('blue')].name).textContent).toContain('ay blue Source die');
   });
 
   it('with a further die allowed, one is left after the first is chosen', async () => {
@@ -127,18 +133,19 @@ describe('Source dice chosen on the way through a card count at once', () => {
     await open(s);
     expect(left()).toBe('2 left');
     half(0, 'strong');
-    click('.paypop button', 'Blue die');
+    pick('Blue Source die');
     expect(left()).toBe('1 left');
-    click('.choices [data-pick]', CARDS[spellOf('red')].name);
-    click('.choices [data-act]', 'Red Source die');
+    pick(CARDS[spellOf('red')].name);
+    pick('Red Source die');
     expect(left()).toBe('0 left');
+    go();
     expect(state().source.filter((d) => d.takenBy === 0).length).toBe(2);
   });
 
   it('playing another card puts the die back', async () => {
     await open(game({ crystals: 1, spells: [spellOf('red'), spellOf('green'), spellOf('white')] }));
     half(0, 'strong');
-    click('.paypop button', 'Blue die');
+    pick('Blue Source die');
     expect(left()).toBe('0 left');
     half(1, 'basic');
     expect(left()).toBe('1 left');
@@ -148,9 +155,9 @@ describe('Source dice chosen on the way through a card count at once', () => {
   it('Mana Draw: the die to be set is in use once chosen, beside the one the turn allows', async () => {
     await open(game({ hand: ['mana-draw', 'march'], crystals: 1 }));
     half(0, 'strong');
-    click('.paypop button', 'White crystal');
+    expect(panel()!.querySelector('.ptips')!.textContent).toContain('pay white crystal');
     expect(left()).toBe('1 left');
-    click('.choices [data-pick]', 'Red');
+    pick(/^Red\b/);
     expect(heldNow()).toEqual([2]);
     expect(left()).toBe('1 left');
   });

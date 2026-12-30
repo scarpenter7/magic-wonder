@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Game, Rng, applyAction, createGame, currentPlayerId, legalActions, type Action, type GameState } from '../src/engine';
 import { actionText, logText, logWords } from '../src/ui/text';
 import { orcFight } from './orcfight';
+import { go, option, panel } from './panel';
 
 // "Seems like there is a duplicated log line here with the influence 5, reputation -1 ... Make sure that is fixed across
 // all logs" (Sam, 2026-12-28). Undo took a play back in the game but left its line in the log, so a play undone and made
@@ -12,7 +13,7 @@ const logged = () => [...document.querySelector('.log')!.innerHTML.split('<br>')
 const undo = () => click(document.getElementById('undo'));
 const play = (card: string, choice?: RegExp) => {
   click(document.querySelector(`.hand .card[data-cardid="${card}"] .zone.basic`));
-  if (choice) click([...document.querySelectorAll<HTMLElement>('[data-act]')].find((b) => choice.test(b.textContent ?? '')));
+  if (choice) { if (panel()) { click(option(choice)); go(); } else click([...document.querySelectorAll<HTMLElement>('[data-act]')].find((b) => choice.test(b.textContent ?? ''))); }
 };
 const saved = () => JSON.parse(localStorage.getItem('mw-save')!);
 
