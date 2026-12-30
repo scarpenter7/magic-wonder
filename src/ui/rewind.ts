@@ -4,7 +4,7 @@
  * so far are listed, newest first; the one picked goes, with every turn after it, and all that goes is shown before
  * anything is done. The game's history keeps it all (`RewindEntry` in the engine), so it can be taken back in turn.
  */
-import { CARDS, ENEMY, Game, SKILL, TACTICS, UNIT, currentPlayerId, type Action, type GameState } from '../engine';
+import { CARDS, ENEMY, Game, SKILL, TACTICS, UNIT, currentPlayerId, type Action, type GameState, type PastLine } from '../engine';
 import { SITE_INFO, kw } from './glossary';
 import { cap, esc } from './text';
 
@@ -18,25 +18,36 @@ export interface PastTurn {
   steps: Step[];
   /** The hero's turn is over: false for the one under way. */
   over: boolean;
+  /** The newest line of the history that belongs to it. */
+  last: number;
 }
 
 const kindOf = (s: GameState): PastTurn['kind'] => (s.bannerQueue?.length ? 'banners' : s.phase === 'tactics' ? 'tactic' : 'turn');
 /** Whose turn a move belongs to: what the others give up to a Mind Read is part of its caster's. */
 const turnOf = (s: GameState): number => s.mindRead?.by ?? currentPlayerId(s) ?? 0;
 
-/** The turns of a game that still stand, oldest first. */
-export function pastTurns(g: Game): PastTurn[] {
-  const out: PastTurn[] = [];
-  const again = new Game(g.history.start);
-  const close = (t: PastTurn): void => {
-    const last = t.steps[t.steps.length - 1];
-    if (!last) { t.over = false; return; }
-    const { before, after } = last;
-    const ended = t.steps.some((x) => x.action.type === 'endTurn' || x.action.type === 'finishTurn');
-    t.over = !after.endOfTurn && !after.mindRead && (ended || kindOf(after) !== t.kind || currentPlayerId(after) !== t.pid || after.round !== before.round || after.turnIndex !== before.turnIndex);
-  };
-  for (const { at, line } of g.standing()) {
-    if (line.entry.type === 'rewind') continue;
+/** The turns of a game that still stand, oldest first, found by playing it once more; what is played after that is only added. */
+export class Turns {
+  readonly list: PastTurn[] = [];
+  private again: Game;
+  private start: GameState;
+  /** How many of the standing lines are in, and the last of them. */
+  private n = 0;
+  private newest: PastLine | null = null;
+  constructor(g: Game) { this.start = g.history.start; this.again = new Game(this.start); this.follow(g); }
+
+  /** Take in what has been played since; false if the game no longer goes on from there (it was taken back to an earlier turn). */
+  follow(g: Game): boolean {
+    if (g.history.start !== this.start) return false;
+    const lines = g.standing();
+    if (this.n && lines[this.n - 1]?.line !== this.newest) return false;
+    for (const { at, line } of lines.slice(this.n)) { this.add(at, line); this.n++; this.newest = line; }
+    return true;
+  }
+
+  private add(at: number, line: PastLine): void {
+    const { again, list: out } = this;
+    if (line.entry.type === 'rewind') return;
     if (line.entry.type === 'undo') {
       const { index, replaced } = again.undo(line.entry);
       // (Undo stays within a turn, save for a die of Mana Steal in games of before 2026-12-28.)
@@ -49,20 +60,28 @@ export function pastTurns(g: Game): PastTurn[] {
         if (gone > 0) out.pop();
       }
       const t = out[out.length - 1];
-      if (t) { t.steps.push(...again.moves.slice(index)); close(t); }
-      continue;
+      if (t) { t.steps.push(...again.moves.slice(index)); t.last = at; close(t); }
+      return;
     }
     const before = again.state;
     again.act(line.entry, true);
     const pid = turnOf(before);
     const kind = kindOf(before);
     let t = out[out.length - 1];
-    if (!t || t.over || t.pid !== pid || t.kind !== kind || t.round !== before.round) out.push(t = { to: at, pid, round: before.round, time: before.time, kind, steps: [], over: false });
+    if (!t || t.over || t.pid !== pid || t.kind !== kind || t.round !== before.round) out.push(t = { to: at, pid, round: before.round, time: before.time, kind, steps: [], over: false, last: at });
     t.steps.push({ action: line.entry, before, after: again.state });
+    t.last = at;
     close(t);
   }
-  return out;
 }
+function close(t: PastTurn): void {
+  const last = t.steps[t.steps.length - 1];
+  if (!last) { t.over = false; return; }
+  const { before, after } = last;
+  const ended = t.steps.some((x) => x.action.type === 'endTurn' || x.action.type === 'finishTurn');
+  t.over = !after.endOfTurn && !after.mindRead && (ended || kindOf(after) !== t.kind || currentPlayerId(after) !== t.pid || after.round !== before.round || after.turnIndex !== before.turnIndex);
+}
+export const pastTurns = (g: Game): PastTurn[] => new Turns(g).list;
 
 /** A turn by its name: "Hedi's turn", "Hedi's tactic". */
 export const turnName = (s: GameState, t: Pick<PastTurn, 'pid' | 'kind'>): string =>
