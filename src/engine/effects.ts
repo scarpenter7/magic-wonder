@@ -1117,7 +1117,53 @@ export function mindReadSettle(state: GameState): void {
   if (m && !m.queue.length && !mindStealPicks(state).length) state.mindRead = null;
 }
 
-function takeWound(state: GameState, p: Player): void {
+/** A Wound for using mana: whose Skill or Spell asks it, and the colour of the mana. */
+export interface Toll { by: 'exploit' | 'curse'; owner: number; color: ManaColor }
+/**
+ * Why heroes took Wounds other than in a fight, for the screen to say: a rival's Mana Exploit or Mana Curse (`Toll`);
+ * what was played says so itself, or a die it rolled does; another hero's Mana Radiance, Mana Meltdown or Healing
+ * Ritual (`owner`); Forced Withdrawal.
+ */
+export type WoundCause = Toll | { by: 'effect' | 'die' | 'withdrawal' } | { by: 'radiance'; owner: number; color: BasicColor } | { by: 'meltdown' | 'ritual'; owner: number };
+export interface WoundNote { player: number; cause: WoundCause }
+/** Where the Wounds of the action being tried are noted (`woundsOf` in engine.ts). Nothing of it is in the game. */
+let noting: WoundNote[] | null = null;
+export const noteWound = (player: number, cause: WoundCause): void => { noting?.push({ player, cause }); };
+export function notingWounds(run: () => void): WoundNote[] {
+  const outer = noting;
+  const out: WoundNote[] = noting = [];
+  try { run(); } finally { noting = outer; }
+  return out;
+}
+
+/** The colour of the mana itself, whatever it is used as. */
+export const manaOf = (state: GameState, pay: Payment): ManaColor =>
+  pay.from === 'token' || pay.from === 'crystal' ? pay.color
+  : pay.from === 'die' || pay.from === 'stolen' ? state.source[pay.index].color
+  : pay.from === 'goldToken' ? 'gold' : 'black';
+
+/**
+ * What using mana of this colour now costs a hero in Wounds. Mana Exploit: one for the first use of each colour other
+ * than the one its owner named. Mana Curse: one, once a turn, for the cursed colour. `had` are colours used in the same
+ * action before it.
+ */
+export function manaTolls(state: GameState, p: Player, used: ManaColor, had: readonly ManaColor[] = []): Toll[] {
+  if (had.includes(used)) return [];
+  const out: Toll[] = [];
+  const exploit = state.center.exploit;
+  if (exploit && exploit.owner !== p.id && used !== exploit.color && !exploit.hit[p.id]?.includes(used)) out.push({ by: 'exploit', owner: exploit.owner, color: used });
+  const curse = (state.curses ?? []).find((c) => c.owner !== p.id && c.color === used);
+  if (curse && !p.curseHits.includes(curse.color)) out.push({ by: 'curse', owner: curse.owner, color: used });
+  return out;
+}
+/** The same for several payments made one after another. */
+export function tollsOf(state: GameState, p: Player, pays: readonly Payment[]): Toll[] {
+  const had: ManaColor[] = [];
+  return pays.flatMap((pay) => { const used = manaOf(state, pay); const out = manaTolls(state, p, used, had); had.push(used); return out; });
+}
+
+function takeWound(state: GameState, p: Player, preview: boolean, cause: WoundCause): void {
+  if (!preview) noteWound(p.id, cause);
   p.hand.push(WOUND);
   p.woundsThisTurn++;
   const c = state.combat;
@@ -1145,10 +1191,7 @@ export function applyOps(state: GameState, p: Player, ops: Op[], preview = false
       case 'pay': {
         const pay = o.payment;
         // The colour of the mana itself, and the basic colour it is used as (none for black).
-        const used: ManaColor =
-          pay.from === 'token' || pay.from === 'crystal' ? pay.color
-          : pay.from === 'die' || pay.from === 'stolen' ? state.source[pay.index].color
-          : pay.from === 'goldToken' ? 'gold' : 'black';
+        const used = manaOf(state, pay);
         const as: BasicColor | null = 'as' in pay ? pay.as : 'color' in pay ? pay.color : null;
         const owes = as !== null && taxed(state, p);
         spend(state, p, pay);
@@ -1158,20 +1201,10 @@ export function applyOps(state: GameState, p: Player, ops: Op[], preview = false
           p.taxState = 2;
           state.center.suppression?.tokens.push(as);
         }
-        // Mana Exploit: a Wound for the first use of each colour other than the one its owner named.
-        const exploit = state.center.exploit;
-        if (exploit && exploit.owner !== p.id && used !== exploit.color) {
-          const hit = (exploit.hit[p.id] ??= []);
-          if (!hit.includes(used)) {
-            hit.push(used);
-            takeWound(state, p);
-          }
-        }
-        // Mana Curse: a Wound, once a turn, for using mana of the cursed colour.
-        for (const curse of state.curses ?? []) {
-          if (curse.owner === p.id || used !== curse.color || p.curseHits.includes(curse.color)) continue;
-          p.curseHits.push(curse.color);
-          takeWound(state, p);
+        for (const toll of manaTolls(state, p, used)) {
+          if (toll.by === 'exploit') (state.center.exploit!.hit[p.id] ??= []).push(used);
+          else p.curseHits.push(used as BasicColor);
+          takeWound(state, p, preview, toll);
         }
         break;
       }
@@ -1241,7 +1274,7 @@ export function applyOps(state: GameState, p: Player, ops: Op[], preview = false
       case 'rollWounds': {
         if (preview) break;
         const rng = new Rng(state);
-        for (let k = 0; k < o.n; k++) { const roll = rng.pick(DIE_FACES); if (roll === 'black' || roll === 'red') takeWound(state, p); }
+        for (let k = 0; k < o.n; k++) { const roll = rng.pick(DIE_FACES); if (roll === 'black' || roll === 'red') takeWound(state, p, preview, { by: 'die' }); }
         break;
       }
       case 'daySight': p.daySight = true; break;
@@ -1259,11 +1292,11 @@ export function applyOps(state: GameState, p: Player, ops: Op[], preview = false
       case 'ignoreReputation': p.ignoreReputation = true; break;
       case 'healUnit': p.units[o.unit].wounds--; break;
       case 'readyUnit': p.units[o.unit].spent = false; break;
-      case 'wound': takeWound(state, p); break;
+      case 'wound': takeWound(state, p, preview, { by: 'effect' }); break;
       case 'rollWound': {
         if (preview) break;
         const roll = new Rng(state).pick(DIE_FACES);
-        if (roll === 'black' || roll === 'red') takeWound(state, p);
+        if (roll === 'black' || roll === 'red') takeWound(state, p, preview, { by: 'die' });
         break;
       }
       case 'rollCrystals': if (!preview) rollCrystals(state, p, o.n, new Rng(state)); break;
@@ -1350,7 +1383,10 @@ export function applyOps(state: GameState, p: Player, ops: Op[], preview = false
         break;
       case 'healingRitual':
         for (let k = 0; k < o.n; k++) p.hand.splice(p.hand.indexOf(WOUND), 1);
-        if (o.to !== null) state.players[o.to].hand.push(WOUND);
+        if (o.to !== null) {
+          state.players[o.to].hand.push(WOUND);
+          if (!preview) noteWound(o.to, { by: 'ritual', owner: p.id });
+        }
         break;
       case 'manaExploit':
         if (o.color === 'black') p.blackTokens++;
@@ -1467,7 +1503,7 @@ export function applyOps(state: GameState, p: Player, ops: Op[], preview = false
           if (other.id === p.id) continue;
           const held = BASIC_COLORS.flatMap((color) => Array<BasicColor>(other.crystals[color]).fill(color));
           // A hero with no crystal to lose takes a Wound instead.
-          if (!held.length) { other.hand.push(WOUND); continue; }
+          if (!held.length) { other.hand.push(WOUND); noteWound(other.id, { by: 'meltdown', owner: p.id }); continue; }
           const color = rng.pick(held);
           other.crystals[color]--;
           lost.push(color);
@@ -1484,8 +1520,10 @@ export function applyOps(state: GameState, p: Player, ops: Op[], preview = false
       case 'radiance':
         for (const other of state.players) {
           for (let k = other.crystals[o.color]; k > 0; k--) {
-            if (other.id === p.id) takeWound(state, p);
-            else other.hand.push(WOUND);
+            const cause: WoundCause = { by: 'radiance', owner: p.id, color: o.color };
+            if (other.id === p.id) { takeWound(state, p, preview, cause); continue; }
+            other.hand.push(WOUND);
+            if (!preview) noteWound(other.id, cause);
           }
         }
         applyOps(state, p, [{ op: 'crystal', color: o.color }, { op: 'crystal', color: o.color }]);

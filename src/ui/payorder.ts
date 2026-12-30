@@ -10,6 +10,9 @@ import type { Action, Payment } from '../engine';
  * - Where a choice is left anyway (a Source die could pay, or two colours could), every way is offered, tokens first,
  *   then dice, then crystals, so that a crystal is spent only when the player picks it on purpose.
  *
+ * Where a rival's Mana Exploit or Mana Curse makes some mana cost a Wound (Sam, 2026-12-30), a way that costs none is
+ * never set aside for one that does, and the ways that cost fewest are offered first.
+ *
  * This is what the screen offers; the rules (and the AI, which is Game Rules') are untouched.
  */
 const FROM = ['token', 'goldToken', 'blackToken', 'die', 'stolen', 'blackDie', 'crystal'];
@@ -31,21 +34,22 @@ const same = (a: Payment, b: Payment): boolean => JSON.stringify(a) === JSON.str
 export const payRank = (pays: Payment[]): number => Math.max(-1, ...pays.map((p) => FROM.indexOf(p.from)));
 
 /** The actions the screen offers, from the legal ones: tokens pay before crystals. The order is otherwise kept. */
-export function preferTokens(legal: Action[]): Action[] {
+export function preferTokens(legal: Action[], wounds?: (pays: Payment[]) => number): Action[] {
   const parts = legal.map(split);
+  const cost = wounds ? parts.map((p) => (p.pays.length ? wounds(p.pays) : 0)) : parts.map(() => 0);
   const groups = new Map<string, number[]>();
   parts.forEach((p, i) => { if (!p.pays.length) return; const g = groups.get(p.rest); if (g) g.push(i); else groups.set(p.rest, [i]); });
   const drop = new Set<number>();
   const order = new Map<number, number[]>();
   for (const members of groups.values()) {
     if (members.length < 2) continue;
-    const worse = (i: number): boolean => members.some((j) => j !== i && parts[j].pays.length === parts[i].pays.length
+    const worse = (i: number): boolean => members.some((j) => j !== i && cost[j] <= cost[i] && parts[j].pays.length === parts[i].pays.length
       && parts[i].pays.every((p, k) => same(p, parts[j].pays[k]) || saves(p, parts[j].pays[k]))
       && parts[i].pays.some((p, k) => saves(p, parts[j].pays[k])));
     const best = members.filter((i) => !worse(i));
     if (best.length === 1) { for (const i of members) if (i !== best[0]) drop.add(i); continue; }
     // A choice is left: all of them, tokens first. They take the places the group had in the list.
-    order.set(members[0], [...members].sort((x, y) => payRank(parts[x].pays) - payRank(parts[y].pays) || x - y));
+    order.set(members[0], [...members].sort((x, y) => cost[x] - cost[y] || payRank(parts[x].pays) - payRank(parts[y].pays) || x - y));
   }
   const placed = new Map<number, number>();
   for (const sorted of order.values()) { const slots = [...sorted].sort((x, y) => x - y); slots.forEach((slot, n) => placed.set(slot, sorted[n])); }
