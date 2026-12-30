@@ -2824,8 +2824,8 @@ function giversOf(t: readonly TurnEntry[], i: number, spends = SPENDS[t[i].actio
     const [has, can] = of(t[k].after);
     if ((points && has > had) || (way && can && !could)) {
       if (GIVES.has(t[k].action.type)) out.add(k);
-      // The Attack phase begins: Move kept for the fight has become Attack.
-      else if (t[k].action.type === 'endPhase' && SPENDS.agility !== spends) for (const g of giversOf(t.slice(0, k + 1), k, SPENDS.agility)) out.add(g);
+      // The Attack phase begins (a phase ended, or the last damage was dealt): Move kept for the fight has become Attack.
+      else if (spends.of === 'attack') for (const g of giversOf(t.slice(0, k + 1), k, SPENDS.agility)) out.add(g);
     }
     if (had === 0) points = false;
     if (can && !could) way = false;

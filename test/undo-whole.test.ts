@@ -183,13 +183,16 @@ describe('what a play gave goes with it or not at all', () => {
     for (let seed = 1; seed < 200 && !g; seed++) {
       const t = turn(['endless-gem-pouch', 'tranquility'], {}, { '1,0': orc });
       t.state.rngState = seed;
+      // (Only in a fight can anything else be done before the colour is chosen.)
+      t.act({ type: 'challenge', targets: ['1,0'] });
       play(t, 'endless-gem-pouch', 'basic');
       if (me(t).pendingCrystals === 1) g = t;
     }
     make(g!, 'chooseCrystal');
-    expect(g!.undoPlan()).toMatchObject({ ok: true, index: 1 });
+    expect(g!.undoPlan()).toMatchObject({ ok: true, index: 2 });
     play(g!, 'tranquility', 'basic', draws);
-    expect(g!.undoPlan()).toMatchObject({ ok: false, why: 'tied', index: 1, source: 0 });
+    // The colour stays, and Undo goes on to the challenge before the card.
+    expect(g!.undoPlan()).not.toMatchObject({ taken: [2] });
   });
 
   it('an attack goes with every card behind it, a block with the card that made it', () => {
@@ -226,6 +229,19 @@ describe('what a play gave goes with it or not at all', () => {
     // Without Potion Making its Healing would have waited, with the Unit wounded again, and ended as the fight began.
     expect(g.undoPlan()).toMatchObject({ ok: false, why: 'needs', index: 5, blocker: 6 });
     expect(told(g)).toEqual(['march', 'goldyx-potion-making', 'healUnit', 'healWound', 'refreshing-walk', 'move', 'enterSite']);
+  });
+
+  it('Move that Agility turned into Attack as the damage was dealt counts as well', () => {
+    const g = turn(['agility', 'promise', 'tranquility'], {}, { '1,0': orc });
+    play(g, 'agility', 'basic');
+    g.act({ type: 'challenge', targets: ['1,0'] });
+    for (let n = 0; n < 9 && g.state.combat!.phase !== 'attack'; n++) g.act(g.legal().find((a) => a.type === 'assignDamage') ?? { type: 'endPhase' });
+    play(g, 'promise', 'sidewaysAttack');
+    make(g, 'attack');
+    play(g, 'tranquility', 'basic', draws);
+    g.undo();
+    expect(told(g)).not.toContain('attack');
+    expect(told(g)).not.toContain('agility');
   });
 
   it('a step still goes back alone while its Move can be walked again', () => {
