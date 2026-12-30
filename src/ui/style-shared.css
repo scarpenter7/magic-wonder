@@ -1594,6 +1594,10 @@ body.still .choices.cardpanel, body.still .mapbanner { animation: none; }
 .cardpanel .pfoot button { font-size: 16px; padding: 9px 16px; } .cardpanel .pfoot button.go { font-weight: 700; min-width: 150px; justify-content: center; }
 .side > .cardpanel .popts { grid-template-columns: 1fr; } .side > .cardpanel .cards .popts { justify-content: center; }
 .side > .cardpanel .pfoot button.go { flex: 1 1 auto; } .side > .cardpanel .psum { flex-basis: 100%; }
+/* Move or Influence left over as the turn ends (leftover.ts): what is left, and what it could still do. */
+.cardpanel.leftover .pstep h3 { align-items: center; }
+.leftover .leftuses { margin: 0; padding-left: 20px; font-size: 16px; line-height: 1.4; } .leftover .leftuses li + li { margin-top: 4px; }
+.leftover .pfoot .skillnote { white-space: normal; }
 /* Put away: a small bar keeps it one click off. */
 .panelbar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 41; display: flex; align-items: center; gap: 9px; max-width: calc(100% - 20px); padding: 8px 12px; background: #1b1410f6; color: #f4ead6; border: 2px solid var(--accent, #e9c25a); border-radius: 10px; box-shadow: 0 8px 26px #000c; cursor: default; font-size: 15px; zoom: var(--ts, 1); }
 .panelbar b { font: 700 17px var(--serif, Georgia, serif); }
