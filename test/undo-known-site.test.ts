@@ -206,6 +206,24 @@ describe('records of online games', () => {
     expect(host.log.at(-1)).toBe('{"end":"known","type":"undo"}');
     expect(canon(host.game!.state)).toBe(before);
     expect(canon(guest.game!.state)).toBe(before);
+
+    // A record that says so can be gone back in as well (Rewind): to where the den was still entered, to further back,
+    // and forward again, on both pages and for one that reads the record anew.
+    const read = () => { const g = freshGame(host.info); for (const l of host.log) { const e = resolve(g, l, true)!; expect(e, l).not.toBeNull(); if (e.type === 'undo') g.undo(e); else if (e.type === 'rewind') g.rewind(e.to); else g.act(e); } return canon(g.state); };
+    const back = async (to: number) => { host.game!.rewind(to); host.local({ type: 'rewind', to }); await vi.advanceTimersByTimeAsync(600); expect(canon(guest.game!.state)).toBe(canon(host.game!.state)); expect(read()).toBe(canon(host.game!.state)); };
+    const undone = host.log.length;
+    await back(6);
+    await back(undone);
+    expect(canon(guest.game!.state)).toBe(before);
+    await back(undone - 1);
+    expect(guest.game!.state.combat?.site?.kind).toBe('den');
+    // Entering it can be taken back there too, as it could the first time.
+    expect(guest.game!.undoEntry()).toEqual(undo);
+    guest.game!.undo(undo);
+    guest.local(undo);
+    await vi.advanceTimersByTimeAsync(600);
+    expect(canon(host.game!.state)).toBe(before);
+    expect(read()).toBe(before);
     expect(hub.errors).toEqual([]);
     vi.useRealTimers();
   });
