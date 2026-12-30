@@ -135,8 +135,9 @@ for (const set of ['midjourney', 'drawn']) {
       const p = s.players[currentPlayerId(s)!];
       // Onto a space beside a place for a tile, with Move for it.
       const { slotHexes, distance } = await import('../src/engine');
-      const [i, j] = exploreSlots(s)[0];
-      const near = Object.values(s.hexes).find((h) => !h.site && !h.enemy && h.terrain !== 'lake' && h.terrain !== 'mountain' && slotHexes(i, j).some(([q, r]) => distance(h.q, h.r, q, r) === 1))!;
+      const beside = (h: { q: number; r: number }) => exploreSlots(s).find(([i, j]) => slotHexes(i, j).some(([q, r]) => distance(h.q, h.r, q, r) === 1));
+      const near = Object.values(s.hexes).find((h) => !h.site && !h.enemy && h.terrain !== 'lake' && beside(h))!;
+      const [i, j] = beside(near)!;
       Object.assign(p, { q: near.q, r: near.r, movePoints: 2 });
       await open(s);
       click($(`#map [data-tile="${i},${j}"]`));
