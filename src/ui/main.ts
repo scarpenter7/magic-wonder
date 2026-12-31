@@ -39,7 +39,8 @@ import { rectOf, stillMap } from './stills';
 import { reachable, type Reach } from './reach';
 import { tileWords, wayMark, wayWords, waysFor, type WayWords, type Ways } from './ways';
 import { FAMILIES, LOCK, decisionPath, distinct, heldDice, openingPath, setView, treeView, type Family, type HeldDice, type Leaf } from './choices';
-import { panelHtml, panelView, type PanelView } from './panel';
+import { panelHtml, panelView, rowWords, type PanelView } from './panel';
+import { deed, headline, iconText, say as sayAll, skillLine } from './phrase';
 import { healUses, influenceUses, leftover, leftoverHtml, manaUses, moveUses } from './leftover';
 import { Turns, pastTurns, rewindHtml, rewound, turnPlace, type PastTurn } from './rewind';
 import { followWholeLog, linesAsTurns, moreEarly, noEarly, olderLines, openWholeLog, readEarly, type Early, type LogBlock, type LogLook } from './wholelog';
@@ -2628,8 +2629,8 @@ function decisions(s: GameState, p: Player, acts: Action[], scope: string, leave
   const sub = again ? `Time ${times - again.left + 1} of ${times}. You see what each brings before you choose the next.`
     : a.type === 'chooseCrystal' ? (p.crystalRolls?.rolls.includes('gold') && !p.crystalChoices.length ? 'The die came up gold: the colour is yours to choose.' : 'More than one colour was lost, and you may keep one of them.')
     : a.type === 'yield' ? `${s.players[s.mindRead!.by].name} named ${s.mindRead!.color}: one card of that colour goes to your discard pile.`
-    : a.type === 'playCard' && (a.mode === 'basic' || a.mode === 'strong') ? `${cap(effectText(CARDS[p.hand[a.handIndex]][a.mode], true))}${((part) => (part ? `. ${part.gives ? `${part.gives}. ` : ''}${part.why}.` : ''))(leaves.some((x) => x.lists?.length) ? null : partOnly(CARDS[p.hand[a.handIndex]][a.mode], s, p, acts.filter((x) => x.type === 'playCard')))}`
-    : a.type === 'useSkill' ? SKILL[a.skill].effect : '';
+    : a.type === 'playCard' && (a.mode === 'basic' || a.mode === 'strong') ? `${headline(CARDS[p.hand[a.handIndex]][a.mode])}${((part) => (part ? `. ${part.gives ? `${part.gives}. ` : ''}${part.why}.` : ''))(leaves.some((x) => x.lists?.length) ? null : partOnly(CARDS[p.hand[a.handIndex]][a.mode], s, p, acts.filter((x) => x.type === 'playCard')))}`
+    : a.type === 'useSkill' ? skillLine(SKILL[a.skill].effect) : '';
   const go = again || a.type === 'mindSteal' ? 'Do this' : a.type === 'chooseCrystal' ? 'Take it' : a.type === 'yield' ? 'Give it up' : `${a.type === 'playCard' ? 'Play' : 'Use'} ${title}`;
   // The map or the enemies stay in sight where they are part of the decision. (In a lesson whose coach has had to take
   // the side column, the panel leaves it that.)
@@ -3071,11 +3072,11 @@ function siteOptions(s: GameState, p: Player, legal: Action[]): { place: string;
   }
   if (site === 'village') {
     const acts = legal.filter((a) => a.type === 'plunder');
-    options.push({ key: 'plunder', label: 'Plunder', cost: `${plunderDraw(p)}, Reputation \u22121`, acts, why: acts.length ? '' : p.plundered ? 'Already plundered this turn' : p.interacted ? 'Not after dealing with the locals' : done || 'Only at the start of your turn', term: 'reputation', about: 'Burn the village\'s goods: draw 2 cards now. Costs 1 Reputation. Only at the start of a turn, before anything else.' });
+    options.push({ key: 'plunder', label: 'Plunder', cost: `Lose 1 Reputation → ${plunderDraw(p)}`, acts, why: acts.length ? '' : p.plundered ? 'Already plundered this turn' : p.interacted ? 'Not after dealing with the locals' : done || 'Only at the start of your turn', term: 'reputation', about: 'Burn the village\'s goods: draw 2 cards now. Costs 1 Reputation. Only at the start of a turn, before anything else.' });
   }
   if (site === 'monastery' && !h.burned) {
     const acts = legal.filter((a) => a.type === 'burnMonastery');
-    options.push({ key: 'burn', label: 'Burn the monastery', cost: 'Reputation \u22123 and a fight', acts, why: acts.length ? '' : p.interacted ? 'Not after dealing with the locals' : done || 'Not possible right now', term: 'reputation', about: 'Fight a violet enemy here. Beaten, the monastery is burned and you gain an Artifact; nobody can recruit or buy here again. Costs 3 Reputation; your action for this turn.' });
+    options.push({ key: 'burn', label: 'Burn the monastery', cost: 'Lose 3 Reputation and fight → win an Artifact', acts, why: acts.length ? '' : p.interacted ? 'Not after dealing with the locals' : done || 'Not possible right now', term: 'reputation', about: 'Fight a violet enemy here. Beaten, the monastery is burned and you gain an Artifact; nobody can recruit or buy here again. Costs 3 Reputation; your action for this turn.' });
   }
   return options.length ? { place, options } : null;
 }
@@ -3083,7 +3084,7 @@ function siteOptions(s: GameState, p: Player, legal: Action[]): { place: string;
 /** What plundering would draw now (G99): two cards, or fewer when the draw pile holds fewer. */
 export function plunderDraw(p: Player): string {
   const n = Math.min(2, p.deck.length);
-  return n === 2 ? 'draw 2 cards' : n === 1 ? 'draw 1 card (only 1 left in your draw pile)' : 'draws nothing (your draw pile is empty)';
+  return n === 2 ? 'draw 2 cards' : n === 1 ? 'draw 1 card (only 1 left in your draw pile)' : 'draw nothing (your draw pile is empty)';
 }
 /** The mark of one of the locals' options (G123). */
 const siteOptIcon = (key: string): string => {
@@ -3116,7 +3117,7 @@ function siteBox(s: GameState, p: Player, legal: Action[], tree: (acts: Action[]
     const attrs = one ? `data-act="${legal.indexOf(o.acts[0])}"` : o.acts.length ? `data-siteopt="${o.key}"` : 'disabled';
     const lock = o.acts.length && o.acts.every(fixedOf) ? LOCK : '';
     const help = tip(`<b class="ttitle">${esc(o.label)}</b>${line(kw(o.about))}${o.why ? line(esc(o.why), 'bad') : ''}`);
-    return `<div class="siteopt${o.acts.length ? '' : ' off'}${siteOpen === o.key ? ' open' : ''}"><button ${attrs} ${help}>${siteOptIcon(o.key)}${esc(o.label)}${lock}${o.acts.length > 1 && !popup ? ' <span class="more">\u25b8</span>' : ''}</button><span class="sitecost">${esc(o.cost)}</span>${o.why ? `<span class="sitewhy">${esc(o.why)}</span>` : ''}</div>`
+    return `<div class="siteopt${o.acts.length ? '' : ' off'}${siteOpen === o.key ? ' open' : ''}"><button ${attrs} ${help}>${siteOptIcon(o.key)}${esc(o.label)}${lock}${o.acts.length > 1 && !popup ? ' <span class="more">\u25b8</span>' : ''}</button><span class="sitecost">${iconText(o.cost, false, 15)}</span>${o.why ? `<span class="sitewhy">${esc(o.why)}</span>` : ''}</div>`
       + (siteOpen === o.key && !popup && o.acts.length > 1 ? `<div class="choices">${tree(o.acts, `site-${o.key}`, `<b>${esc(o.label)}</b>`)}<button class="closex" data-siteclose title="Close">\u2715</button></div>` : '');
   }).join('');
   return `<div class="sitebox" data-key="sitebox"><h3>${placeIcon(h.site!, 20)}At ${esc(site.place)}<span class="siteinf">${inf === null ? 'They will not deal with you' : `Influence to spend: ${inf}`}</span></h3>${rows}</div>`;
@@ -4162,8 +4163,7 @@ function draw(): void {
     const aims = st?.options.filter((o) => o.enemy !== undefined) ?? [];
     if (aims.length && new Set(aims.map((o) => o.enemy)).size === aims.length) for (const o of aims) {
       const called = ENEMY[s.combat.enemies[o.enemy!].enemyId].name;
-      const what = o.label.startsWith(called) && o.label.includes(': ') ? o.label.slice(o.label.indexOf(': ') + 2) : o.label;
-      rowPicks.set(o.enemy!, `<button class="cerowbtn rowgo target${o.on ? ' on' : ''}" data-pick="${toPick(panel.scope, o.path)}" aria-pressed="${o.on}" data-rowtarget="${o.enemy}">${o.on ? '<b aria-hidden="true">✓</b>' : buttonIcon('choose')}<span class="rbt">${esc(panel.title)}: ${esc(called)}<small>${kw(esc(what))}</small></span>${o.only?.fixed ? LOCK : ''}</button>`);
+      rowPicks.set(o.enemy!, `<button class="cerowbtn rowgo target${o.on ? ' on' : ''}" data-pick="${toPick(panel.scope, o.path)}" aria-pressed="${o.on}" data-rowtarget="${o.enemy}">${o.on ? '<b aria-hidden="true">✓</b>' : buttonIcon('choose')}<span class="rbt">${esc(panel.title)}: ${esc(called)}<small>${iconText(rowWords(o.label, called), true, 15)}</small></span>${o.only?.fixed ? LOCK : ''}</button>`);
     }
   }
   const fightTop = s.combat ? {
@@ -4407,6 +4407,8 @@ function draw(): void {
   app().querySelectorAll<HTMLElement>('.hand [data-side]').forEach((el) => (el.onclick = (e) => { e.stopPropagation(); const i = Number(el.dataset.side); sideMenu = sideMenu === i ? null : i; payMenu = null; selectedCard = null; picks = null; render(); }));
   // A card's words that would run past their box are set a little tighter, so none is cut short (G58).
   app().querySelectorAll<HTMLElement>('.hand .card .fx').forEach((fx) => { if (fx.scrollHeight > fx.clientHeight + 1) fx.classList.add('snug'); });
+  // What each card of a panel brings is never below its edge: where the map is low, it stands beside the card.
+  app().querySelectorAll<HTMLElement>('.cardpanel.at-map .psteps').forEach((el) => { if (el.querySelector('.optcap') && el.scrollHeight > el.clientHeight + 1) el.classList.add('tight'); });
   // The halves meet at the line drawn across the card between its two effects (G50): measured from the card itself,
   // through every box the line sits in (the effects' parchment box, since G2), in the card's own pixels, so the hand's
   // size, the text size and the lift on pointing change nothing.
@@ -4700,6 +4702,10 @@ function noWayBack(s: GameState, acts: Action[], row = false): string[] | null {
   } catch { return null; }
   return fixed ? brings : null;
 }
+/** What a click would do, said as the panel says it. */
+function clicked(a: Action, s: GameState, name: string): string {
+  return 'ops' in a ? `${name || cap(decisionPath(a, s)[0])}: ${sayAll(decisionPath(a, s).slice(1))}` : deed(describeFor(a, s));
+}
 /**
  * Warn before these actions, if one of them cannot be taken back and the player wants to be told, or if they cost the
  * hero a Wound; `go` is what the click was for. `told`: the Wound has been said where it was clicked.
@@ -4715,7 +4721,7 @@ function warnFirst(acts: Action[], go: () => void, row = false, told = false): b
   // A Wound it would cost is said too, whatever the player wants to be told of Undo (Sam, 2026-12-30).
   const hurt = woundWarning(s, acts, name);
   if (!brings && (!hurt || told)) return false;
-  warned = { at: s, what: `${name && acts[0].type === 'playCard' ? `${name}: ` : ''}${describeFor(acts.length > 1 && last.type === 'move' ? last : acts[0], s)}`, brings, go, wounds: hurt, safer: hurt ? safer(acts[0], game.legal(), s) : [], icon: iconSvg('wound', 34) };
+  warned = { at: s, what: clicked(acts.length > 1 && last.type === 'move' ? last : acts[0], s, name), brings, go, wounds: hurt, safer: hurt ? safer(acts[0], game.legal(), s) : [], icon: iconSvg('wound', 34) };
   listOpened = Date.now();
   hideTips();
   render(null);

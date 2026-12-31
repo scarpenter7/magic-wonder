@@ -99,7 +99,7 @@ describe('Source dice chosen on the way through a card count at once', () => {
     await open(game({ hand: ['crystallize', 'march'] }));
     half(0, 'strong');
     // (The die is the only blue mana: it is said, not asked.)
-    expect(panel()!.querySelector('.ptips')!.textContent).toContain('pay blue Source die');
+    expect(panel()!.querySelector('.ptips')!.textContent).toContain('pay the blue Source die');
     expect(left()).toBe('0 left');
     pick('Green crystal');
     go();
@@ -118,13 +118,13 @@ describe('Source dice chosen on the way through a card count at once', () => {
     const spells = () => answers(/Which card do you take/).join();
     for (const id of [spellOf('blue'), spellOf('blue', 1), spellOf('red')]) expect(spells()).toContain(CARDS[id].name);
     // The blue Spell has one way left to be paid: the crystal, said with it.
-    expect(option(CARDS[spellOf('blue')].name).textContent).toContain('ay blue crystal');
+    expect(option(CARDS[spellOf('blue')].name).textContent).toContain('ay a blue crystal');
     expect(option(CARDS[spellOf('blue')].name).textContent).not.toContain('Source die');
     document.querySelector<HTMLElement>('[data-closechoices]')!.click();
     half(0, 'strong');
     pick('Blue crystal');
     for (const id of [spellOf('blue'), spellOf('blue', 1), spellOf('red')]) expect(spells()).toContain(CARDS[id].name);
-    expect(option(CARDS[spellOf('blue')].name).textContent).toContain('ay blue Source die');
+    expect(option(CARDS[spellOf('blue')].name).textContent).toContain('ay the blue Source die');
   });
 
   it('with a further die allowed, one is left after the first is chosen', async () => {
@@ -155,7 +155,7 @@ describe('Source dice chosen on the way through a card count at once', () => {
   it('Mana Draw: the die to be set is in use once chosen, beside the one the turn allows', async () => {
     await open(game({ hand: ['mana-draw', 'march'], crystals: 1 }));
     half(0, 'strong');
-    expect(panel()!.querySelector('.ptips')!.textContent).toContain('pay white crystal');
+    expect(panel()!.querySelector('.ptips')!.textContent).toContain('pay a white crystal');
     expect(left()).toBe('1 left');
     pick(/^Red\b/);
     expect(heldNow()).toEqual([2]);

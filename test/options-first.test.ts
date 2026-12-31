@@ -73,7 +73,7 @@ describe('a card shows its options before it does one of them', () => {
     expect(mine().crystals.green).toBe(1);
     expect(open()).toEqual(['Draw 2']);
     expect(closed()).toEqual([['Heal 2', 'Not during a fight']]);
-    expect(list()!.querySelector('.ptips')!.textContent).toContain('pay green crystal');
+    expect(list()!.querySelector('.ptips')!.textContent).toContain('pay a green crystal');
     go();
     expect(mine().hand.length).toBe(3);
     expect(mine().crystals.green).toBe(0);

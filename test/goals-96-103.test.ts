@@ -29,11 +29,11 @@ describe('G99: plundering a village says how many cards it will draw', () => {
     vi.resetModules();
     localStorage.clear();
   });
-  for (const [deck, words] of [[5, 'draw 2 cards'], [1, 'draw 1 card (only 1 left in your draw pile)'], [0, 'draws nothing (your draw pile is empty)']] as const) {
+  for (const [deck, words] of [[5, 'draw 2 cards'], [1, 'draw 1 card (only 1 left in your draw pile)'], [0, 'draw nothing (your draw pile is empty)']] as const) {
     it(`with ${deck} in the draw pile: ${words}`, async () => {
       await open(atVillage(deck));
       const row = [...document.querySelectorAll('.turnbox .sitebox .siteopt')].find((r) => r.textContent!.includes('Plunder'))!;
-      expect(row.textContent).toContain(`${words}, Reputation −1`);
+      expect(row.textContent).toContain(`Lose 1 Reputation → ${words}`);
     });
   }
 });

@@ -183,8 +183,8 @@ describe('Skills', () => {
     // What brings the card stands first and is marked.
     expect(answers()).toEqual(['Green crystal', 'Red crystal', 'Blue crystal', 'White crystal']);
     expect(option('Green crystal').classList.contains('best')).toBe(true);
-    expect(small('Green crystal')).toContain('Heal 1, draw 1');
-    expect(small('Red crystal')).toContain('Heal 1 only');
+    expect(small('Green crystal')).toContain('→ heal 1 and draw a card');
+    expect(small('Red crystal')).toContain('→ heal 1 only');
     expect(small('Green crystal')).toContain('You have 1');
     expect(small('Green crystal')).toContain('Cannot be undone');
     pick('Green crystal');
@@ -214,8 +214,8 @@ describe('Skills', () => {
     await show(at(null, (p) => { p.hand = ['march']; p.skills = [skill('braevalar-secret-ways')]; }));
     useSkill();
     expect(questions()).toEqual(['Do you pay one mana more?']);
-    expect(small('No, nothing more')).toBe('Move 1');
-    expect(small('Yes, blue crystal')).toContain('ross lakes for 2 Move this turn, Move 1');
+    expect(small('No, nothing more')).toBe('Get Move 1');
+    expect(small('Yes, blue crystal')).toContain('→ cross lakes for 2 Move this turn and get Move 1');
   });
 });
 

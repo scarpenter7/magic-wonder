@@ -83,7 +83,7 @@ describe('choosing among many actions', () => {
     const leaves = leavesOf(acts.filter((a) => a.type === 'playCard' && a.mode === 'basic'), all, s);
     const basic = treeView(leaves, [], '<b>Improvisation</b>');
     expect(basic.html).toContain('<span class="crumbs"><span>Basic</span></span>');
-    expect(basic.html).toContain('<span class="ask">Discard</span>');
+    expect(basic.html).toContain('<span class="ask">Which card do you discard?</span>');
     expect(buttons(basic.html)).toEqual(['Determination ▸', 'Crystallize ▸', 'Stamina ▸', 'Promise ▸']);
     // No button there plays the card: what the discard is for is a decision of its own.
     expect(basic.acts).toEqual([]);
@@ -114,7 +114,7 @@ describe('choosing among many actions', () => {
     const half = leavesOf(acts.filter((a) => a.type === 'playCard' && a.mode === 'strong'), all, s);
     const strong = treeView(half, [], '');
     expect(strong.html).toContain('<span class="crumbs"><span>Strong</span><i>›</i><span>pay red crystal</span></span>');
-    expect(strong.html).toContain('<span class="ask">Discard</span>');
+    expect(strong.html).toContain('<span class="ask">Which card do you discard?</span>');
     // Resting: one decision, then the card to give up.
     const rest = leavesOf(all.filter((a) => a.type === 'rest'), all, s);
     expect(rest.map((l) => l.path)).toContainEqual(['Rest', 'discard Stamina']);

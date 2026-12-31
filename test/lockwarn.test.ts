@@ -146,14 +146,14 @@ describe('every way there is to click', () => {
     click(half('tranquility'));
     // Healing can be undone and drawing cannot: only the one chosen asks.
     const pick = (re: RegExp) => click([...document.querySelectorAll('.cardpanel .opt')].find((b) => re.test(b.textContent!)));
-    pick(/draw 1/i);
+    pick(/draw a card/i);
     expect(warning()).toBeNull();
     click(document.querySelector('[data-panelgo]'));
-    expect(what()).toMatch(/^Tranquility: .*draw 1/);
+    expect(what()).toMatch(/^Tranquility: draw a card/);
     expect(brings()).toEqual(['You draw a card']);
     // Going back leaves the panel as it was answered.
     click(back());
-    expect(document.querySelector('.cardpanel .opt.on')!.textContent).toMatch(/draw 1/i);
+    expect(document.querySelector('.cardpanel .opt.on')!.textContent).toMatch(/draw a card/i);
     pick(/heal 1/i);
     click(document.querySelector('[data-panelgo]'));
     expect(warning()).toBeNull();

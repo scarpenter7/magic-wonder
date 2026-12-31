@@ -70,7 +70,7 @@ describe('the Advanced Actions and Spells, as a player plays them', () => {
     expect(questions()[0]).toBe('What do you pay with?');
     expect(answers()).toEqual(['Blue Source die', 'Blue crystal']);
     // The black mana it takes too has one source: it is said, not asked.
-    expect(panel()!.textContent).toMatch(/With any choice: pay black token/);
+    expect(panel()!.textContent).toMatch(/With any choice: pay a black mana token/);
   });
 
   it('a card that asks which enemy lights the rows it can pick, and a row\'s button picks that enemy on the panel', async () => {
@@ -82,7 +82,7 @@ describe('the Advanced Actions and Spells, as a player plays them', () => {
     expect(rows().map((r) => (r.classList.contains('picking') ? 'pick' : r.classList.contains('unpicked') ? 'wait' : ''))).toEqual(['pick', 'wait', 'pick']);
     const fire = rows()[2].querySelector<HTMLElement>('.ceacts > button[data-rowtarget]')!;
     expect(fire.textContent).toContain('Fire Mages');
-    expect(fire.textContent).toContain('loses Fire Resistance');
+    expect(fire.textContent).toContain('Stop it from attacking and take away its Fire Resistance');
     // The panel beside the fight offers the same answers.
     expect(answers(/Which enemy/)).toContain('Fire Mages: does not attack, loses Fire Resistance');
     fire.click();
@@ -108,7 +108,7 @@ describe('the Advanced Actions and Spells, as a player plays them', () => {
     half(0, 'basic').click();
     pick(answers()[0]);
     expect(answers()).toEqual(['Red', 'Blue', 'Green', 'White']);
-    expect(panel()!.querySelector('.pstep.now h3 small')!.textContent).toBe('Gain a crystal of the colour named; each other hero discards a Spell or Action card of it from hand, or shows a hand with none');
+    expect(panel()!.querySelector('.pstep.now h3 small')!.textContent).toBe('You get a crystal of it; each other hero discards a Spell or Action card of it from hand, or shows a hand with none');
   });
 
   it('Learning opens the Advanced Actions on offer as cards, says what is missing, and takes one', async () => {

@@ -94,7 +94,7 @@ describe('the cards in hand', () => {
     expect(panel()!.querySelector('.phead2 b')!.textContent).toBe('Improvisation');
     expect(questions()).toEqual(['Which card do you discard?', 'What should it do?']);
     // The mana, with one way to pay it, is said and not asked.
-    expect(panel()!.querySelector('.ptips')!.textContent).toMatch(/pay red/);
+    expect(panel()!.querySelector('.ptips')!.textContent).toMatch(/pay (?:a|the) red/);
     // Every decision is in view; the second waits for the first, and nothing is done until the last button.
     expect(answers()).toEqual(['Rage', 'Promise']);
     expect(goButton()).toBeNull();
@@ -105,7 +105,7 @@ describe('the cards in hand', () => {
     // Another answer can be taken for one given before, and what follows it is kept.
     pick('Promise');
     expect(goButton()).not.toBeNull();
-    expect(panel()!.querySelector('.psum')!.textContent).toContain('iscard Promise, Move 5');
+    expect(panel()!.querySelector('.psum')!.textContent).toMatch(/^Pay (?:a|the) red .*and discard Promise → get Move 5$/);
     expect(kept().players[pid].hand).toContain('promise');
     // Only that half's choices are on offer: nothing of playing it sideways, or of resting.
     expect(panel()!.textContent).not.toMatch(/Sideways|Rest\b/);
@@ -182,7 +182,7 @@ describe('the cards in hand', () => {
     expect(rest()).toBeDefined();
     expect(turn().textContent).not.toContain('all Wounds in hand');
     click(rest());
-    expect(turn().querySelector('.actions.rest .ask')!.textContent).toBe('Discard');
+    expect(turn().querySelector('.actions.rest .ask')!.textContent).toBe('Which card do you discard?');
     expect([...turn().querySelectorAll('.actions.rest button[data-act]')].map((b) => b.textContent!.trim())).toEqual(['March', 'Improvisation', 'Rage', 'Stamina', 'Promise']);
     // Back out of it, and it is one button again.
     expect(turn().querySelector('.back')).toBeNull();

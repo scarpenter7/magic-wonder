@@ -3,13 +3,16 @@
 import { expect } from 'vitest';
 
 const press = (el: Element | null | undefined, more: MouseEventInit = {}): void => { expect(el).toBeTruthy(); el!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...more })); };
-/** What an answer says, without the small lines under it. */
+/** Which answer it is, without the small lines under it. */
 export const label = (b: Element): string => {
-  if (b.hasAttribute('aria-label') && b.classList.contains('cardopt')) return b.getAttribute('aria-label')!;
+  // (By its short name, "Red crystal", whatever its button says around that: `shown` reads the button itself.)
+  if (b.hasAttribute('data-answer')) return b.getAttribute('data-answer')!;
   const copy = b.cloneNode(true) as Element;
   copy.querySelectorAll('small, svg, .lock').forEach((x) => x.remove());
   return copy.textContent!.replace(/\s+/g, ' ').trim();
 };
+/** What is written on an answer, and in the small lines under it. */
+export const shown = (b: Element): string => { const copy = b.cloneNode(true) as Element; copy.querySelectorAll('small, svg, .lock, .ic').forEach((x) => x.remove()); return copy.textContent!.replace(/\s+/g, ' ').trim(); };
 export const panel = (): HTMLElement | null => document.querySelector('.cardpanel');
 export const questions = (): string[] => [...panel()!.querySelectorAll('.pstep .ask')].map((x) => x.textContent!);
 /** The question to answer next, or the last one where all are answered. */
