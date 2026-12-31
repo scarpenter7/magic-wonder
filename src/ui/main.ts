@@ -3270,7 +3270,7 @@ function enemyBarHtml(c: Combat, i: number, b: EnemyBar, go: boolean): string {
   const seg = (p: { el: string; n: number }): string => `<i class="cbseg" data-element="${p.el}" style="flex-grow:${p.n}"></i>`;
   const fill = `${full.map(seg).join('')}${b.halfWorth ? `<i class="cbhalf" style="flex-grow:${b.halfWorth}">${half.map(seg).join('')}</i>` : ''}`;
   const icon = b.kind === 'attack' ? attackIcon('physical', 18) : iconSvg(b.kind === 'siege' ? 'siege' : b.kind === 'ranged' ? 'ranged' : 'block', 18);
-  const notes = [...(b.over ? [`<span class="cbwaste">${kw(esc(b.overNote))}</span>`] : []), ...b.notes.map((n) => `<span>${kw(esc(n))}</span>`)];
+  const notes = [...(b.over ? [`<span class="cbwaste">${kw(esc(b.overNote))}</span>`] : []), ...b.notes.map((n) => `<span${n === b.lostNote ? ' class="cbwaste cblost"' : ''}>${kw(esc(n))}</span>`)];
   return `<div class="cbar ${b.kind}${b.enough ? ' enough' : ''}${b.barred ? ' barred' : ''}${go ? ` go ${b.kind === 'block' ? 'blockit' : 'defeat'}` : ''}" data-bar="${i}-${c.phase}" data-have="${b.have}" data-need="${b.need}" data-over="${b.over}" role="meter" aria-valuemin="0" aria-valuenow="${Math.min(b.have, b.need)}" aria-valuemax="${b.need}" aria-label="${esc(b.title)}: ${b.have} of ${b.need}" aria-description="${esc(b.help.join(' '))}">
     <span class="cblabel">${icon}${esc(b.label)}</span>
     <span class="cbcount"><b class="cbnum">${b.barred ? '—' : `${b.have}<i>/</i>${b.need}`}${b.enough ? '<span class="cbok" aria-hidden="true">✓</span>' : ''}</b>${b.over ? `<b class="cbover">+${b.over} overflow</b>` : ''}</span>

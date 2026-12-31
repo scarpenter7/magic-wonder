@@ -69,7 +69,7 @@ describe('the combat bars count as the rules count (Sam, 2026-12-07)', () => {
     expect(enemyBar(c, 0)!).toMatchObject({ kind: 'ranged', label: 'Ranged & Siege', have: 5, notes: [] });
     const walled = enemyBar(c, 1)!;
     expect(walled).toMatchObject({ kind: 'siege', label: 'Siege', have: 2, barred: false });
-    expect(walled.notes).toEqual(['Fortified: only Siege Attack counts in this phase']);
+    expect(walled.notes).toEqual(['Fortified: only Siege Attack counts in this phase', `Your 3 Ranged points are lost too if you defeat ${ENEMY[WALLED].name} with Siege.`]);
     c.enemies[1].siteFortified = true;
     const twice = enemyBar(c, 1)!;
     expect(twice).toMatchObject({ barred: true, have: 0, enough: false, parts: [] });
@@ -169,6 +169,45 @@ describe('the combat bars count as the rules count (Sam, 2026-12-07)', () => {
     b.points.block.physical = ENEMY[PLAIN].attack!.value + 1;
     expect(barFill(enemyBar(b, 0)!)).toBe(1);
     expect(enemyBar(b, 0)!).toMatchObject({ over: 1, overNote: 'Overflow is wasted: a Block stops one enemy only.' });
+  });
+
+  it('Fortified: says that the Ranged points gathered are lost with a Siege win, and only while there are some (Sam, 2026-12-31)', async () => {
+    const { s, c } = await fight('ranged', WALLED, PLAIN);
+    const walled = ENEMY[WALLED];
+    c.points.siege.physical = walled.armor;
+    expect(enemyBar(c, 0)!).toMatchObject({ kind: 'siege', enough: true, lostNote: '', notes: ['Fortified: only Siege Attack counts in this phase'] });
+    c.points.ranged.fire = 1;
+    expect(enemyBar(c, 0)!.lostNote).toBe(`Your 1 Ranged point is lost too if you defeat ${walled.name} with Siege.`);
+    c.points.ranged.physical = 3;
+    const b = enemyBar(c, 0)!;
+    expect(b).toMatchObject({ have: walled.armor, over: 0, lostNote: `Your 4 Ranged points are lost too if you defeat ${walled.name} with Siege.` });
+    expect(b.notes).toEqual(['Fortified: only Siege Attack counts in this phase', b.lostNote]);
+    expect(b.help).toContain(b.lostNote);
+    // Before there is Siege enough as well; not against one that Ranged Attack reaches.
+    c.points.siege.physical = 0;
+    expect(enemyBar(c, 0)!.lostNote).toMatch(/^Your 4 Ranged points/);
+    expect(enemyBar(c, 1)!.lostNote).toBe('');
+    // And so it is by the rules.
+    c.points.siege.physical = walled.armor;
+    const a = legalActions(s).find((x) => x.type === 'attack' && x.targets.length === 1 && x.targets[0] === 0)!;
+    expect(applyAction(s, a).state.combat!.points.ranged).toEqual({ physical: 0, fire: 0, ice: 0, coldFire: 0 });
+    // Not where every attack counts as Siege, where none can reach it yet, or in the Attack phase.
+    c.allSiege = true;
+    expect(enemyBar(c, 0)!.lostNote).toBe('');
+    c.allSiege = false;
+    c.enemies[0].siteFortified = true;
+    expect(enemyBar(c, 0)!).toMatchObject({ barred: true, lostNote: '' });
+    c.enemies[0].siteFortified = false;
+    c.phase = 'attack';
+    expect(enemyBar(c, 0)!.lostNote).toBe('');
+  });
+
+  it('overflow of Ranged Attack is not said to help beside a Fortified enemy, where it does not count', async () => {
+    const { c } = await fight('ranged', PLAIN, WALLED);
+    c.points.ranged.physical = ENEMY[PLAIN].armor + 2;
+    expect(enemyBar(c, 0)!.overNote).toBe(`Overflow is wasted when you defeat ${ENEMY[PLAIN].name}.`);
+    c.points.siege.physical = ENEMY[PLAIN].armor + 1;
+    expect(enemyBar(c, 0)!.overNote).toMatch(/together\.$/);
   });
 
   it('what is over is lost by the rules: defeating or blocking one enemy uses up everything gathered', async () => {

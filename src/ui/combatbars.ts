@@ -29,6 +29,8 @@ export interface EnemyBar {
   over: number;
   /** What becomes of them, or '' when there are none. */
   overNote: string;
+  /** Said of a Fortified enemy while Ranged Attack is gathered: defeating it uses that up as well. It is one of `notes`; '' otherwise. */
+  lostNote: string;
   /** The points behind `have`: those in full first, then those halved. */
   parts: BarPart[];
   /** What the halved points come to together. */
@@ -58,10 +60,14 @@ function partsOf(m: Measure): BarPart[] {
 /**
  * What becomes of the Attack beyond an enemy's Armor. Defeating it uses up everything gathered, in the Ranged & Siege
  * phase as in the Attack phase, so what is over is lost; only striking several enemies at once puts it to use, which is
- * said while another enemy can be struck together with this one.
+ * said while some of it counts against this enemy and another together (Ranged Attack does not beside a Fortified one).
  */
-function overAttack(c: Combat, i: number, name: string): string {
-  const others = c.enemies.some((x, j) => j !== i && !x.defeated && !defeatMeasure(c, [i, j]).barred);
+function overAttack(c: Combat, i: number, name: string, need: number): string {
+  const others = c.enemies.some((x, j) => {
+    if (j === i || x.defeated) return false;
+    const both = defeatMeasure(c, [i, j]);
+    return !both.barred && both.have > need;
+  });
   return others ? `Overflow is wasted if you defeat ${name} alone. It can still count toward defeating several together.` : `Overflow is wasted when you defeat ${name}.`;
 }
 
@@ -81,17 +87,22 @@ export function enemyBar(c: Combat, i: number): EnemyBar | null {
     const halfWorth = Math.floor(sum(halved) / 2);
     const enough = !m.barred && m.have >= m.need;
     const over = enough ? m.have - m.need : 0;
-    const overNote = over ? overAttack(c, i, name) : '';
+    const overNote = over ? overAttack(c, i, name, m.need) : '';
+    // Defeating a Fortified enemy with Siege Attack takes the Ranged Attack gathered along with it, though it never counted.
+    const ranged = m.siegeOnly && !m.barred ? ELEMENTS.reduce((n, el) => n + c.points.ranged[el], 0) : 0;
+    const lostNote = ranged ? `Your ${ranged} Ranged ${ranged === 1 ? 'point is' : 'points are'} lost too if you defeat ${name} with Siege.` : '';
     const notes: string[] = [];
     const help: string[] = [];
     if (m.barred) notes.push('Doubly fortified: no attack reaches it before the Attack phase');
     else if (m.siegeOnly) notes.push('Fortified: only Siege Attack counts in this phase');
+    if (lostNote) notes.push(lostNote);
     if (m.need !== base) notes.push(`Armor ${m.need < base ? 'lowered' : 'raised'} from ${base} to ${m.need}`);
     if (halved.length) notes.push(`${and(halved.map((p) => named(p, 'Attack')))} ${halved.length > 1 ? `count as ${halfWorth} together` : `counts as ${halfWorth}`}: resisted`);
     help.push(`It takes ${m.need}: its Armor${m.need !== base ? `, ${m.need < base ? 'lowered' : 'raised'} from ${base}` : ''}.`);
     if (m.barred) help.push('It is fortified twice over (its own walls and the site\'s): no attack reaches it in the Ranged & Siege phase.');
     else {
       if (m.siegeOnly) help.push('It is fortified: only Siege Attack counts against it before the Attack phase.');
+      if (lostNote) help.push(lostNote);
       help.push(`Your ${word} comes to ${m.have}${parts.length > 1 || halved.length ? `: ${and(parts.map((p) => `${EL[p.el]}Attack ${p.n}${p.half ? ' (halved)' : ''}`))}` : ''}.`);
       if (halved.length) {
         const res = enemyResists(e);
@@ -102,7 +113,7 @@ export function enemyBar(c: Combat, i: number): EnemyBar | null {
       help.push(enough ? `Enough to defeat it${over ? `, with ${over} over. ${overNote}` : '.'}` : `${m.need - m.have} more to defeat it.`);
       if (c.enemies.filter((x) => !x.defeated).length > 1) help.push('The same Attack counts toward every enemy: to defeat several together it must reach their Armor added up.');
     }
-    return { kind, label, have: m.barred ? 0 : m.have, need: m.need, base, over, overNote, parts: m.barred ? [] : parts, halfWorth: m.barred ? 0 : halfWorth, barred: m.barred, enough, notes, title: `${label} against ${name}`, help };
+    return { kind, label, have: m.barred ? 0 : m.have, need: m.need, base, over, overNote, lostNote, parts: m.barred ? [] : parts, halfWorth: m.barred ? 0 : halfWorth, barred: m.barred, enough, notes, title: `${label} against ${name}`, help };
   }
   if (c.phase === 'block') {
     const m = blockMeasure(c, i);
@@ -129,7 +140,7 @@ export function enemyBar(c: Combat, i: number): EnemyBar | null {
     if (halved.length) help.push(`Against ${attack.element === 'ice' ? 'an' : 'a'} ${element} attack only ${full} ${attack.element === 'coldFire' ? 'counts' : 'count'} in full: other Block is added up, halved and rounded down.`);
     if (c.featureBlock) help.push('Cold Toughness adds Ice Block for each of this enemy\'s abilities, resistances and attack elements.');
     help.push(enough ? `Enough to block it${over ? `, with ${over} over. ${overNote}` : '.'}` : `${m.need - m.have} more to block it.`);
-    return { kind: 'block', label: 'Block', have: m.have, need: m.need, base, over, overNote, parts, halfWorth, barred: false, enough, notes, title: `Block against ${name}`, help };
+    return { kind: 'block', label: 'Block', have: m.have, need: m.need, base, over, overNote, lostNote: '', parts, halfWorth, barred: false, enough, notes, title: `Block against ${name}`, help };
   }
   return null;
 }
