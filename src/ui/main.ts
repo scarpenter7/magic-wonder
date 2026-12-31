@@ -233,8 +233,8 @@ const folded = new Set<string>((() => { try { const kept = JSON.parse(localStora
 /** The mark on the score buttons: the painted laurel of Fame where the set has it, else a star. */
 const scoreMark = (): string => (extraOf('icon-fame') ? `${iconSvg('fame', 16)} ` : '★ ');
 
-function fold(id: string, title: string, body: string, o: { box?: boolean; cls?: string; sum?: string; term?: string; /** A button in the heading. */ button?: string } = {}): string {
-  return `<div class="${o.box ? 'box ' : ''}fold${folds().has(id) ? ' closed' : ''}${o.cls ? ` ${o.cls}` : ''}" data-fold="${id}"><h2 class="foldhead" title="Click to fold away or open"><span class="arrow"></span><span${o.term ? ` data-kw="${o.term}"` : ''}>${title}</span>${o.sum ? `<small class="sum">${o.sum}</small>` : ''}${o.button ?? ''}</h2><div class="foldbody">${body}</div></div>`;
+function fold(id: string, title: string, body: string, o: { box?: boolean; sum?: string; term?: string; /** A button in the heading. */ button?: string } = {}): string {
+  return `<div class="${o.box ? 'box ' : ''}fold${folds().has(id) ? ' closed' : ''}" data-fold="${id}"><h2 class="foldhead" title="Click to fold away or open"><span class="arrow"></span><span${o.term ? ` data-kw="${o.term}"` : ''}>${title}</span>${o.sum ? `<small class="sum">${o.sum}</small>` : ''}${o.button ?? ''}</h2><div class="foldbody">${body}</div></div>`;
 }
 
 /** What is folded away in the lesson: its own, all open as it begins, and not kept, so that a game of the player's own stays as they left it. */
@@ -4204,13 +4204,12 @@ function draw(): void {
   const askHtml = tileAsk(s, legal, human);
   walker = aimed ? null : shown?.id ?? null;
   app().innerHTML = `<div class="layout${replay ? ' replaying' : ''}">
-    <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${extraOf(`time-${s.time}`) ? `<span class="chip ${s.time} painted" data-kw="${s.time}">${pictureSvg(extraOf(`time-${s.time}`)!, 20)}${s.time === 'day' ? 'Day' : 'Night'}</span>` : chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}<span class="turn"><span class="turnpic" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, heroColor(p.hero, p.id), 26)}</span> ${prompt}</span><button class="scorebtn" data-guide-open title="How to win: the score so far, what every point comes from, and what wins games">${scoreMark()}Score</button><button class="encbtn" data-enc-open="" title="Encyclopedia: every monster, site, Unit, card and Skill, to search and read (E)">${bookMark()} Encyclopedia</button>${visualsMenu()}${textMenu()}${animButton()}${lockButton()}${rewindButton()}<button id="reload" title="Reload the page, for instance to get a newer version. The game carries on from where it is.">⟳ Reload</button>${online ? '' : `<button id="menu" title="${tutorial ? 'Leave the tutorial for the first screen.' : 'Back to the first screen. This game is kept, and can be continued from there.'}">Menu</button>`}</div>
+    <div class="topbar"><b class="round" data-kw="round">Round ${s.round} of ${s.totalRounds}</b>${extraOf(`time-${s.time}`) ? `<span class="chip ${s.time} painted" data-kw="${s.time}">${pictureSvg(extraOf(`time-${s.time}`)!, 20)}${s.time === 'day' ? 'Day' : 'Night'}</span>` : chip(s.time, s.time === 'day' ? 'Day' : 'Night', s.time, s.time)}${s.endAnnouncedBy !== null ? chip('', 'Round ending', 'round', 'bad') : ''}${s.finalTurns !== null ? chip('', 'Final turns', '', 'bad') : ''}${online && !replay ? onlineNotice(mine && !human) : ''}<span class="turn"><span class="turnpic" ${tip(heroTip(s, p))}>${heroPortrait(p.hero, heroColor(p.hero, p.id), 26)}</span> ${prompt}</span><button class="scorebtn" data-guide-open title="How to win: the score so far, what every point comes from, and what wins games">${scoreMark()}Score</button><button class="encbtn" data-enc-open="" title="Encyclopedia: every monster, site, Unit, card and Skill, to search and read (E)">${bookMark()} Encyclopedia</button>${visualsMenu()}${textMenu()}${animButton()}${lockButton()}${rewindButton()}<button id="reload" title="Reload the page, for instance to get a newer version. The game carries on from where it is.">⟳ Reload</button>${online ? (replay ? '' : onlineButtons()) : `<button id="menu" title="${tutorial ? 'Leave the tutorial for the first screen.' : 'Back to the first screen. This game is kept, and can be continued from there.'}">Menu</button>`}</div>
     <div class="mapwrap${s.time === 'night' ? ' night' : ''}${aimed ? ' aiming' : ''}">${aimed ? mapSvg(aimed, landings, human, null) : mapSvg(s, legal, human, replay ? pid : null)}${human && !replay ? mapBanner(s, p) : ''}${roundBand(s)}${rewindBand()}${woundNotesHtml(shown)}${dareAsk(s, legal)}${askHtml}${s.combat ? combatScreen(s, human && !replay ? legal : [], fightTop, step && coachAt === 'fight' ? coach('fight') : '') : ''}${replay || s.phase !== 'turns' ? '' : inPlay(p)}<div class="mapctl"><button data-turn="-1" title="Turn the map left by one side (double-click: back to the usual view)" aria-label="Turn the map left">⟲</button><button data-turn="1" title="Turn the map right by one side (double-click: back to the usual view)" aria-label="Turn the map right">⟳</button>${mapTurn ? `<button data-turn="0" class="turnback" title="Turn the map back to the usual view">${mapTurn <= 3 ? mapTurn * 60 : (mapTurn - 6) * 60}° ✕</button>` : ''}<button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="fit" title="Show the whole map">Whole map</button><button data-zoom="hero" title="Follow the hero whose turn it is">Follow hero</button>${tilesBox(s)}</div>${said}${hexPanel(s, aimed ? legal.filter((a) => a.type !== 'move') : legal)}${step && coachAt === 'map' ? coach('map') : ''}${atSite && recruiting ? recruitView(s, p, legal) : ''}${glory ? gloryView(s, p, legal) : ''}${panel && (panel.at === 'map' || panel.hidden) ? panel.html : ''}${atSite && buying ? buyView(s, p, legal) : ''}${learnHere && learningOpen ? learningView(s, p, legal) : ''}${!replay && pileHero !== null && s.players[pileHero] && pileHero !== shown?.id ? pileView(s.players[pileHero], false) : shown && !replay ? pileView(shown) : (pileOpen = null, '')}${preparing && prepActs.length ? prepView(p, prepActs, legal) : ''}</div>
     <div class="tray${s.time === 'night' ? ' night' : ''}${handShut ? ' shut' : ''}">${tray}</div>${grips()}
     <div class="side">${panel && panel.at === 'side' && !panel.hidden ? panel.html : leaveHtml}
       <div class="sidescroll">
       ${fold('log', replay ? 'This turn so far' : 'Log', `<div class="log">${logLines(s, steps)}</div>`, { box: true, sum: steps.length ? esc(logWords(steps[0], s)) : '', button: replay ? '' : '<button class="logopen" data-logopen title="Every move since the game began, in a large panel, turn by turn">Whole log</button>' })}
-      ${online && !replay ? onlineBox() : ''}
       ${fold('heroes', 'Heroes', heroOrder(s).map((o) => playerBox(s, s.players[o.id], o.id === pid, o.id === shown?.id, o)).join(''), { box: true, sum: heroOrder(s).map((o) => (o.id === pid ? `<b class="sumnow" data-who="${o.id}" style="--hero:${heroColor(s.players[o.id].hero, o.id)}">▶ ${esc(s.players[o.id].name)} ${s.players[o.id].fame}</b>` : `<span data-who="${o.id}">${esc(s.players[o.id].name)} ${s.players[o.id].fame}</span>`)).join(' · ') })}
       <div class="box offers">${offers}</div>
       ${credit()}
@@ -4622,6 +4621,8 @@ function draw(): void {
   if (step) wireCoach();
   const undo = document.getElementById('undo');
   if (online) wireOnline();
+  const gameButton = document.getElementById('gamemenu');
+  if (gameButton) gameButton.onclick = () => { gameMenu = gameMenu === online!.info.id ? null : online!.info.id; hideTips(); render(null); };
   if (undo) undo.onclick = () => {
     // A list only opened is not a move: it closes a step on this screen alone, and nothing goes into the record.
     if (openList) {
@@ -6146,39 +6147,38 @@ function twice(el: HTMLElement, fn: () => void): void {
   };
 }
 
-/** During an online game: how the connection stands, who is here, and the host's say over the seats. */
-function onlineBox(): string {
+// An online game has no panel of its own beside the map (Sam, 2026-12-30: "remove the online panel on the side, I don't
+// see a reason for it"). Leave stands in the top bar where Menu does in other games, with what else only this game can
+// do under Game; who plays each hero, and who is away, is in the Heroes panel, and who is waited for in the turn line.
+
+/** The online game whose Game menu is open, or none. */
+let gameMenu: string | null = null;
+
+/** What the Game menu holds: who plays each hero, and deleting the game, both the creator's alone. Nothing for anyone else. */
+function onlineMenu(): string {
   const s = online!;
-  // The creator has the say over the seats, once their page keeps the game (a few seconds after they come back).
-  const host = s.role === 'host' && s.isCreator();
-  const mine = s.isCreator();
-  const seats = host ? s.info.seats.map((seat, i) => `<div class="bar seatrow"><span>${esc(game!.state.players[i].name)}</span><select data-seat="${i}" title="Who plays this hero"><option value="remote"${seat.kind === 'remote' ? ' selected' : ''}>${seat.kind === 'remote' && seat.who ? esc(seat.name) : 'Open seat'}</option><option value="ai"${seat.kind === 'ai' ? ' selected' : ''}>AI</option><option value="local"${seat.kind === 'local' ? ' selected' : ''}>This screen</option></select></div>`).join('') : '';
-  const body = `<div class="bar"><span class="chip${s.healthy() ? '' : ' bad'}">${esc(s.status())}</span><span class="dim">${s.present().size} here</span></div>
-    ${s.note ? `<p class="warn">${esc(s.note)}</p>` : ''}${seats}
-    <div class="bar" style="margin-top:6px"><button id="quit" title="The game goes on without you; come back to it from Play online">Leave</button>${mine ? '<button id="endgame" title="Delete the game for everyone">Delete it for everyone</button>' : ''}</div>
-    <small class="dim">${mine ? 'The game goes on whoever comes and goes: anyone with a seat can leave and come back at any time, and it waits for whoever\'s turn it is. Only you can delete it.' : 'You can leave and come back to this game at any time, from Play online.'}</small>`;
-  // What needs the player's attention: the connection, a note from the game, who sits where. When it changes while
-  // the panel is folded, the panel opens again so the change is seen (G54).
-  const attention = [s.healthy(), s.status(), s.note ?? '', s.info.seats.map((seat) => `${seat.kind}:${seat.who ?? ''}`).join(',')].join('|');
-  if (onlineSeen !== null && onlineSeen !== attention && folded.has('online')) {
-    folded.delete('online');
-    keepFolds();
-  }
-  onlineSeen = attention;
-  return fold('online', 'Online game', body, { box: true, cls: 'onlinegame', sum: onlineSummary() });
+  if (!s.isCreator()) return '';
+  // The creator has the say over the seats once their page keeps the game (a few seconds after they come back).
+  const seats = s.role === 'host' ? s.info.seats.map((seat, i) => `<div class="bar seatrow"><span>${esc(game!.state.players[i].name)}</span><select data-seat="${i}" title="Who plays this hero"><option value="remote"${seat.kind === 'remote' ? ' selected' : ''}>${seat.kind === 'remote' && seat.who ? esc(seat.name) : 'Open seat'}</option><option value="ai"${seat.kind === 'ai' ? ' selected' : ''}>AI</option><option value="local"${seat.kind === 'local' ? ' selected' : ''}>This screen</option></select></div>`).join('') : '';
+  return `${seats}<div class="bar"><button id="endgame" title="Delete the game for everyone. Only you can: you created it.">Delete it for everyone</button></div>`;
 }
-/** What was last shown of the online game's state, to open its panel when that changes (G54). */
-let onlineSeen: string | null = null;
-/** The online game in one short line, for its folded heading: "Your game · 2 here", "Playing · waiting for Krang (Sam)". */
-function onlineSummary(): string {
+
+/** The online game's buttons in the top bar. */
+function onlineButtons(): string {
+  const menu = onlineMenu();
+  const open = !!menu && gameMenu === online!.info.id;
+  return `${menu ? `<span class="gamewrap"><button id="gamemenu" aria-expanded="${open}" title="More about this online game">Game ▾</button>${open ? `<div class="gamepop" role="group" aria-label="This online game">${menu}</div>` : ''}</span>` : ''}<button id="quit" title="The game goes on without you; come back to it at any time from Play online">Leave</button>`;
+}
+
+/**
+ * A short line in the top bar, only while there is something to say: the connection is in trouble, or the game has a
+ * note for the player (a move that did not arrive). `told`: the turn line beside it says how the connection stands.
+ */
+function onlineNotice(told: boolean): string {
   const s = online!;
-  if (!s.healthy() || s.note) return `<span class="bad">${esc(s.note || s.status())}</span>`;
-  const who = s.isCreator() ? 'Your game' : s.mySeats().length ? 'Playing' : 'Watching';
-  const st = game?.state;
-  const now = st && st.phase !== 'gameOver' ? currentPlayerId(st) : null;
-  const turn = now !== null && now !== undefined ? st!.players[now] : null;
-  const waiting = turn && control(turn.id) !== 'local' ? ` · waiting for ${esc(withPlayer(turn))}` : '';
-  return `${who} · ${s.present().size} here${waiting}`;
+  const trouble = !told && !s.healthy() && (s.gone || s.info.status !== 'over') ? s.status() : '';
+  const words = [trouble, s.note].filter(Boolean).map(esc).join('. ');
+  return words ? `<span class="chip bad onlinenote" role="status">${words}</span>` : '';
 }
 
 function wireOnline(): void {
@@ -6208,6 +6208,10 @@ if (typeof document !== 'undefined') {
     const close = e.key === 'Escape' && !document.getElementById('encyclopedia') ? document.querySelector<HTMLElement>('.rewindpop [data-rewindclose]') : null;
     if (close) { e.stopImmediatePropagation(); close.click(); }
   }, true);
+  // The online game's menu in the top bar.
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && gameMenu !== null && document.querySelector('.gamepop') && !document.getElementById('encyclopedia')) { e.stopImmediatePropagation(); gameMenu = null; render(null); }
+  }, true);
   // While a replay is open, the arrow keys step back and on (G57).
   document.addEventListener('keydown', (e) => {
     if (!replay || e.altKey || e.ctrlKey || e.metaKey || (e.target as Element | null)?.closest?.('input, select, textarea')) return;
@@ -6230,15 +6234,16 @@ if (typeof document !== 'undefined') {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && game && daring !== null) { daring = null; render(null); } });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && game && asking !== null) { asking = null; render(null); } });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && game && (inspect || sideMenu !== null || payMenu !== null || pile || recruiting || buying || learningOpen)) { if (recruiting) recruiting = null; else if (buying) buying = null; else if (learningOpen) learningOpen = false; else if (pile) pile = null; else { inspect = null; sideMenu = null; payMenu = null; } render(replay ? null : 350); } });
-  // A click anywhere else puts the Sideways menu away. Whatever was clicked acts first; the menu is redrawn away
+  // A click anywhere else puts the Sideways menu away, and the online game's. Whatever was clicked acts first; the menu is redrawn away
   // only if that did not already redraw the screen.
   let shut = false;
   document.addEventListener('click', (e) => {
     const on = (e.target as HTMLElement | null)?.closest?.('.sidetab, .sidemenu, .paypop, [data-asks]');
     if (sideMenu !== null && !on) { sideMenu = null; shut = true; }
     if (payMenu !== null && !on) { payMenu = null; shut = true; }
+    if (gameMenu !== null && !(e.target as Element | null)?.closest?.('.gamewrap')) { gameMenu = null; shut = true; }
   }, true);
-  document.addEventListener('click', () => { if (shut && game && document.querySelector('.sidemenu, .paypop')) render(replay ? null : 350); shut = false; });
+  document.addEventListener('click', () => { if (shut && game && document.querySelector('.sidemenu, .paypop, .gamepop')) render(replay ? null : 350); shut = false; });
 }
 
 // The player's saved games, from the shared page's store if there is one; and whatever is waiting is sent before the page goes.

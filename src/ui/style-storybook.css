@@ -35,7 +35,7 @@ h2::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg
 .topbar { grid-column: 1; grid-row: 1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: var(--panel); border: 1px solid var(--rim); border-radius: 6px; padding: 6px 12px; box-shadow: var(--frame); }
 .topbar .round { font: 700 16px var(--serif); color: #f6e2ae; } .topbar .source { color: var(--muted); margin-left: 6px; } .topbar .dice { display: flex; gap: 3px; }
 .topbar .turn { margin-left: auto; display: flex; align-items: center; gap: 6px; font: 700 15px var(--serif); color: #f6e2ae; }
-.topbar #anim, .topbar #lockwarn, .topbar #reload, .topbar #rewind, .topbar #menu { padding: 2px 9px; font-size: 12px; color: #d9c9a0; }
+.topbar #anim, .topbar #lockwarn, .topbar #reload, .topbar #rewind, .topbar #menu, .topbar #quit, .topbar #gamemenu { padding: 2px 9px; font-size: 12px; color: #d9c9a0; }
 /* The map lies on an old chart; night dims it to moonlit blue. */
 .mapwrap { position: relative; touch-action: none; cursor: grab; grid-column: 1; grid-row: 2; overflow: hidden; min-height: 300px; border: 1px solid var(--rim); border-radius: 6px; box-shadow: inset 0 0 0 1px #000a, inset 0 0 0 3px #4d3b22, inset 0 0 70px 10px #2a1c0c, 0 6px 18px #000b;
   background: var(--grain), radial-gradient(ellipse at 45% 40%, #dccb9c, #b9a272 55%, #7d6842); }
@@ -165,7 +165,7 @@ polygon.hex.spot { stroke: #fff; stroke-width: 4; outline: none; } .mapwrap g.sp
 .gamerow { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin: 7px 0; padding: 7px 10px; background: linear-gradient(90deg, #00000055, #00000022); border: 1px solid #4d3b22; border-radius: 8px; }
 .warn { color: #ffb9a8; border-left: 3px solid #b0452f; padding-left: 8px; margin: 8px 0; }
 .lobby .seatname { min-width: 150px; flex: 1; line-height: 1.35; } .lobby #rows .row { padding-right: 10px; }
-.onlinegame .seatrow { justify-content: space-between; margin-top: 4px; } .onlinegame select { font: inherit; font-size: 12.5px; padding: 2px 6px; border: 1px solid #9a7a40; border-radius: 4px; background: #17110b; color: var(--ink); max-width: 150px; }
+.gamepop .seatrow { justify-content: space-between; } .gamepop select { font: inherit; font-size: 12.5px; padding: 2px 6px; border: 1px solid #9a7a40; border-radius: 4px; background: #17110b; color: var(--ink); max-width: 150px; }
 
 /* The panel that lists what is on a map space */
 .inspect { position: absolute; left: 8px; top: 8px; z-index: 5; width: min(270px, calc(100% - 16px)); max-height: calc(100% - 16px); overflow: auto; cursor: default; padding: 8px 10px 9px; background: var(--panel); border: 1px solid #9a7a40; border-radius: 8px; box-shadow: var(--frame), 0 8px 24px #000c; display: flex; flex-direction: column; gap: 6px; }

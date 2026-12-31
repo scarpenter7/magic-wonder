@@ -60,7 +60,7 @@ describe('online play on screen', () => {
 
     click(document.getElementById('go'));
     await vi.advanceTimersByTimeAsync(300);
-    expect(document.querySelector('.onlinegame')).not.toBeNull();
+    expect(document.querySelector('.topbar #quit')).not.toBeNull();
     const guest = page.session;
     expect(guest.game).not.toBeNull();
 
@@ -129,7 +129,7 @@ describe('online play on screen', () => {
     expect(host.info.seats[1].who).toBe('u_friend');
     host.start();
     await vi.advanceTimersByTimeAsync(300);
-    expect(document.querySelector('.onlinegame')).not.toBeNull();
+    expect(document.querySelector('.topbar #quit')).not.toBeNull();
 
     const hostStep = () => {
       const g = host.game!;
@@ -184,7 +184,8 @@ describe('online play on screen', () => {
     host.leave();
     hub.close(hostPage);
     await vi.advanceTimersByTimeAsync(6000);
-    expect(document.querySelector('.onlinegame')!.textContent).toContain('Waiting for a player who can save the game');
+    expect(document.querySelector('.topbar .onlinenote, .turnbox h2')).not.toBeNull();
+    expect(document.querySelector('.topbar')!.textContent).toContain('Waiting for a player who can save the game');
     expect(document.querySelectorAll('[data-act], [data-move], [data-explore], [data-explore-go]').length).toBe(0);
     click(document.getElementById('quit'));
     expect(text()).toContain('Continue as Wolfhawk');
@@ -213,23 +214,114 @@ describe('online play on screen', () => {
     await vi.advanceTimersByTimeAsync(200);
     host.start();
     await vi.advanceTimersByTimeAsync(300);
-    // What the panel's heading and the online box's own line say while each of the others is to move.
+    // What the turn panel's heading and the top bar say while each of the others is to move.
     const said: Record<string, Set<string>> = { Krang: new Set(), Tovak: new Set() };
     for (let i = 0; i < 80 && !(said.Krang.size && said.Tovak.size); i++) {
       const g = host.game!;
       const p = g.state.players[currentPlayerId(g.state)!];
       if (p.hero === 'Wolfhawk') { click(document.querySelector('[data-act]')); await vi.advanceTimersByTimeAsync(700); continue; }
       said[p.hero].add(document.querySelector('.turnbox h2')!.textContent!);
-      said[p.hero].add(document.querySelector('.onlinegame .sum')!.textContent!.split(' · ').pop()!);
+      said[p.hero].add(document.querySelector('.topbar .turn')!.textContent!.trim());
       const legal = g.legal();
       const a = legal.find((x) => x.type === 'endTurn') ?? legal[0];
       g.act(a);
       host.local(a);
       await vi.advanceTimersByTimeAsync(700);
     }
-    expect([...said.Krang]).toEqual([`Waiting for ${called}`, `waiting for ${called}`]);
+    expect([...said.Krang]).toEqual([`Waiting for ${called}`]);
     // Nobody plays an AI hero, so there is no name to add.
-    expect([...said.Tovak]).toEqual(['Waiting for Tovak', 'waiting for Tovak']);
+    expect([...said.Tovak]).toEqual(['Waiting for Tovak']);
+    expect(hub.errors).toEqual([]);
+  }, 60000);
+
+  // Sam, 2026-12-30: "remove the online panel on the side, I don't see a reason for it".
+  it('has no online panel beside the map: the top bar holds Leave, and for the creator who plays each hero and Delete', async () => {
+    const hub = new Hub();
+    (globalThis as { claude?: unknown }).claude = hub.viewer({ id: 'u_owner', level: 'admin' });
+    await import('../src/ui/main');
+    await vi.advanceTimersByTimeAsync(50);
+    choose(document.querySelector('[data-row="1"] .ctl'), 'remote');
+    click(document.getElementById('start'));
+    await vi.advanceTimersByTimeAsync(100);
+    const { page, hooks } = await elsewhere(hub, 'u_friend');
+    await vi.advanceTimersByTimeAsync(100);
+    page.session = Session.join(page.net, hooks, page.games[0], 'Robin');
+    page.session.take(1);
+    await vi.advanceTimersByTimeAsync(300);
+    click(document.getElementById('go'));
+    await vi.advanceTimersByTimeAsync(300);
+
+    const seat = () => document.querySelector<HTMLSelectElement>('.gamepop [data-seat="1"], .gamepop [data-olseat="1"]');
+    const pop = () => document.querySelector('.topbar .gamepop');
+    const side = document.querySelector('.side')!;
+    expect(side.textContent).not.toContain('Online game');
+    expect(side.querySelector('#quit, #endgame, select')).toBeNull();
+    expect(document.getElementById('menu')).toBeNull();
+    // All is well: nothing is said of the connection.
+    expect(document.querySelector('.onlinenote')).toBeNull();
+    // Closed until it is asked for; a click elsewhere, Esc and its own button close it.
+    expect(pop()).toBeNull();
+    click(document.getElementById('gamemenu'));
+    expect(seat()!.selectedOptions[0].textContent).toBe('Robin');
+    click(document.querySelector('.round'));
+    expect(pop()).toBeNull();
+    click(document.getElementById('gamemenu'));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(pop()).toBeNull();
+    click(document.getElementById('gamemenu'));
+    click(document.getElementById('gamemenu'));
+    expect(pop()).toBeNull();
+    // It stays open while the game goes on around it, and shows a seat given up.
+    click(document.getElementById('gamemenu'));
+    page.session.take(-1);
+    await vi.advanceTimersByTimeAsync(400);
+    expect(seat()!.selectedOptions[0].textContent).toBe('Open seat');
+    // A seat goes to the AI from here.
+    choose(seat(), 'ai');
+    await vi.advanceTimersByTimeAsync(400);
+    expect(page.session.info.seats[1].kind).toBe('ai');
+    // Deleting asks once more.
+    if (!pop()) click(document.getElementById('gamemenu'));
+    click(document.getElementById('endgame'));
+    expect(document.getElementById('endgame')!.textContent).toBe('Click again to confirm');
+    expect([...hub.docs.keys()].some((k) => k.startsWith('mwgames/'))).toBe(true);
+    click(document.getElementById('endgame'));
+    await vi.advanceTimersByTimeAsync(500);
+    expect([...hub.docs.keys()].some((k) => k.startsWith('mwgames/'))).toBe(false);
+    expect(document.querySelector('.topbar')).toBeNull();
+    expect(hub.errors).toEqual([]);
+  }, 60000);
+
+  it('says in the top bar that the connection is in trouble, once and only while it is', async () => {
+    const hub = new Hub();
+    const hostPage = hub.viewer({ id: 'u_owner', level: 'admin' });
+    const hostNet = (await connect(hostPage))!;
+    let host!: Session;
+    const hostHooks = { load() {}, changed() {}, apply(e: Entry) { if (e.type === 'undo') host.game!.undo(e); else if (e.type === 'rewind') host.game!.rewind(e.to); else host.game!.act(e); return 0; } };
+    host = Session.host(hostNet, hostHooks, { seats: [{ hero: 'Krang', kind: 'local', who: null, name: '' }, { hero: 'Wolfhawk', kind: 'remote', who: null, name: '' }], seed: 4, rounds: 2 }, 'Sam');
+    (globalThis as { claude?: unknown }).claude = hub.viewer({ id: 'u_friend', guest: true });
+    await import('../src/ui/main');
+    await vi.advanceTimersByTimeAsync(200);
+    click([...document.querySelectorAll('button')].find((b) => b.textContent === 'Join as Wolfhawk'));
+    await vi.advanceTimersByTimeAsync(200);
+    host.start();
+    await vi.advanceTimersByTimeAsync(300);
+    expect(document.querySelector('.onlinenote')).toBeNull();
+    // Someone else's game: nothing here to delete it or to change its seats.
+    expect(document.querySelector('#endgame, .topbar select[data-seat], .topbar select[data-olseat]')).toBeNull();
+    // Both of these may hold when the only page that can save the game goes: it is this player's turn, or it is not.
+    const mine = currentPlayerId(host.game!.state) === 1;
+    host.leave();
+    hub.close(hostPage);
+    await vi.advanceTimersByTimeAsync(6000);
+    const why = 'Waiting for a player who can save the game';
+    expect(document.querySelector('.topbar')!.textContent!.split(why)).toHaveLength(2);
+    expect(document.querySelector('.onlinenote')?.textContent ?? null).toBe(mine ? null : why);
+    // They are back: nothing more is said.
+    host = Session.join((await connect(hub.viewer({ id: 'u_owner', level: 'admin' })))!, hostHooks, host.info, 'Sam');
+    await vi.advanceTimersByTimeAsync(8000);
+    expect(document.querySelector('.onlinenote')).toBeNull();
+    expect(document.querySelector('.topbar')!.textContent).not.toContain(why);
     expect(hub.errors).toEqual([]);
   }, 60000);
 

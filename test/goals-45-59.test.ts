@@ -119,40 +119,6 @@ describe('UI goals G45 to G59', () => {
     expect(document.querySelector('.tray')!.textContent).toContain('Influence 2');
   });
 
-  it('G54: the Online game panel folds, keeps its state, sums itself up, and opens when something changes', async () => {
-    vi.useFakeTimers();
-    const hub = new Hub();
-    (globalThis as { claude?: unknown }).claude = hub.viewer({ id: 'u_owner', level: 'admin' });
-    await import('../src/ui/main');
-    await vi.advanceTimersByTimeAsync(50);
-    choose(document.querySelector('[data-row="1"] .ctl'), 'remote');
-    click(document.getElementById('start'));
-    await vi.advanceTimersByTimeAsync(100);
-    // A guest takes the open seat before the game starts.
-    const net = (await connect(hub.viewer({ id: 'u_friend', guest: true })))!;
-    let games: import('../src/net/protocol').GameInfo[] = [];
-    net.watchGames((g) => { games = g; });
-    await vi.advanceTimersByTimeAsync(100);
-    const hooks = { load() {}, changed() {}, apply(e: Entry) { void e; return 0; } };
-    const guest = Session.join(net, hooks, games[0], 'Robin');
-    guest.take(1);
-    await vi.advanceTimersByTimeAsync(300);
-    click(document.getElementById('go'));
-    await vi.advanceTimersByTimeAsync(300);
-    const panel = () => document.querySelector<HTMLElement>('[data-fold="online"]')!;
-    expect(panel().classList.contains('closed')).toBe(false);
-    click(panel().querySelector('.foldhead'));
-    expect(panel().classList.contains('closed')).toBe(true);
-    expect(JSON.parse(localStorage.getItem('mw-folded')!)).toContain('online');
-    expect(panel().querySelector('.sum')!.textContent).toMatch(/^Your game · 2 here/);
-    // The guest gives up the seat: the panel opens to show it.
-    guest.take(-1);
-    await vi.advanceTimersByTimeAsync(300);
-    expect(panel().classList.contains('closed')).toBe(false);
-    expect(panel().textContent).not.toContain('Robin');
-    vi.useRealTimers();
-  });
-
   it('G56: Preparation is picked from every card in the draw pile, laid out face up, with how many there are', async () => {
     const s = createGame({ seed: 7, players: [{ name: 'Sam', hero: 'Tovak', controller: 'human' }, { name: 'Bot', hero: 'Goldyx', controller: 'ai' }] });
     s.pendingTactic = { playerId: 0, kind: 'preparation' };
