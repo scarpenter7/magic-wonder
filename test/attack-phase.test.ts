@@ -123,7 +123,7 @@ describe('Attack that comes by itself says where it is from', () => {
     expect(carriedNotes(s)).toEqual(['Burning Shield gives you Fire Attack 4 in the Attack phase.']);
     s = to(s, 'attack');
     expect(s.combat!.points.melee.fire).toBe(4);
-    expect(carriedNotes(s)).toEqual(['Fire Attack 4 of this comes from Burning Shield.']);
+    expect(carriedNotes(s)).toEqual(['Fire Attack 4 comes from your Burning Shield block.']);
     // Spent with everything else gathered.
     s = applyAction(s, { type: 'attack', targets: [0] }).state;
     expect(s.combat ? carriedNotes(s) : []).toEqual([]);
@@ -141,7 +141,7 @@ describe('Attack that comes by itself says where it is from', () => {
     s = to(fight({ hand: ['march'], skills: ['wolfhawk-dueling'] }), 'block');
     s = applyAction(s, legalActions(s).find((a) => a.type === 'useSkill')!).state;
     expect(carriedNotes(s)).toEqual(['Dueling gives you Attack 1 in the Attack phase, for Prowlers.']);
-    expect(carriedNotes(to(s, 'attack'))).toEqual(['Attack 1 of this comes from Dueling.']);
+    expect(carriedNotes(to(s, 'attack'))).toEqual(['Attack 1 comes from Dueling.']);
   });
 
   it('a half closed for its phase says so', () => {

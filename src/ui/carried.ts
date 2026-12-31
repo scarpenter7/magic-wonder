@@ -22,7 +22,7 @@ export function carriedNotes(s: GameState): string[] {
   // Earned already.
   for (const x of c.carried ?? []) {
     const attack = `${ELEMENT[x.element]}Attack ${x.n}`;
-    out.push(later ? `${from(x.from)} gives you ${attack} in the Attack phase.` : `${attack} of this comes from ${from(x.from)}.`);
+    out.push(later ? `${from(x.from)} gives you ${attack} in the Attack phase.` : `${attack} comes from ${x.from === 'burning-shield' ? 'your Burning Shield block' : from(x.from)}.`);
   }
   if (later && c.duel !== null && !c.enemies[c.duel].defeated) out.push(`Dueling gives you Attack 1 in the Attack phase, for ${ENEMY[c.enemies[c.duel].enemyId].name}.`);
   return out;
