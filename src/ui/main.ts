@@ -4623,6 +4623,7 @@ function draw(): void {
   if (online) wireOnline();
   const gameButton = document.getElementById('gamemenu');
   if (gameButton) gameButton.onclick = () => { gameMenu = gameMenu === online!.info.id ? null : online!.info.id; hideTips(); render(null); };
+  placeGameMenu();
   if (undo) undo.onclick = () => {
     // A list only opened is not a move: it closes a step on this screen alone, and nothing goes into the record.
     if (openList) {
@@ -6161,6 +6162,13 @@ function onlineMenu(): string {
   // The creator has the say over the seats once their page keeps the game (a few seconds after they come back).
   const seats = s.role === 'host' ? s.info.seats.map((seat, i) => `<div class="bar seatrow"><span>${esc(game!.state.players[i].name)}</span><select data-seat="${i}" title="Who plays this hero"><option value="remote"${seat.kind === 'remote' ? ' selected' : ''}>${seat.kind === 'remote' && seat.who ? esc(seat.name) : 'Open seat'}</option><option value="ai"${seat.kind === 'ai' ? ' selected' : ''}>AI</option><option value="local"${seat.kind === 'local' ? ' selected' : ''}>This screen</option></select></div>`).join('') : '';
   return `${seats}<div class="bar"><button id="endgame" title="Delete the game for everyone. Only you can: you created it.">Delete it for everyone</button></div>`;
+}
+
+/** The Game menu opens under its button, wherever that stands in the bar, and is moved to the left where it would run out of the window. */
+function placeGameMenu(): void {
+  const pop = document.querySelector<HTMLElement>('.gamepop');
+  const over = pop ? pop.getBoundingClientRect().right - (document.documentElement.clientWidth - 12) : 0;
+  if (pop && over > 0) pop.style.left = `${-over / textScale()}px`;
 }
 
 /** The online game's buttons in the top bar. */
