@@ -36,11 +36,11 @@ describe('Into the Heat: the Units\' Attack and Block values carry the +X on the
       });
     }
     const peasants = lines(unitFace('peasants', { boost: { n: 2, why: '' } })).map((l) => l.textContent);
-    expect(peasants).toContain('Attack or Block 2 +2');
+    expect(peasants).toContain('Get Attack or Block 2 +2');
     expect(peasants.filter((l) => /Influence|Move/.test(l!)).every((l) => !l!.includes('+2'))).toBe(true);
     // The value the bonus follows is the first one: what mana adds comes after it.
-    const withMana = UNITS.find((u) => u.abilities.some((a) => /Attack or Block 5; pay/.test(a)))!;
-    expect(lines(unitFace(withMana.id, { boost: { n: 3, why: '' } })).map((l) => l.textContent).find((l) => /pay/.test(l!))).toMatch(/Attack or Block 5 \+3; pay blue or red mana for 7, both for 9/);
+    const withMana = UNITS.find((u) => u.abilities.some((a) => /Attack or Block 5\. Pay/.test(a)))!;
+    expect(lines(unitFace(withMana.id, { boost: { n: 3, why: '' } })).map((l) => l.textContent).find((l) => /Block 5/.test(l!))).toMatch(/Attack or Block 5 \+3\. Pay blue or red mana → get 7 instead; pay both → get 9/);
     // Less, under a rival's Wolf's Howl.
     const less = lines(unitFace('peasants', { boost: { n: -1, why: '' } }))[0].querySelector('.boost')!;
     expect(less.textContent).toBe('−1');
@@ -73,7 +73,7 @@ describe('Into the Heat: the Units\' Attack and Block values carry the +X on the
       const cards = [...document.querySelectorAll<HTMLElement>('.tabcards .unitslot .ucard')];
       expect(cards.length).toBe(2);
       const peasants = [...cards[0].querySelectorAll('.fx')].map((l) => l.textContent);
-      expect(peasants).toContain('Attack or Block 2 +3');
+      expect(peasants).toContain('Get Attack or Block 2 +3');
       expect(cards[0].querySelector('.boost')!.getAttribute('data-tip')).toBeTruthy();
       // Herbalists heal and give mana: nothing to add to.
       expect(cards[1].querySelector('.boost')).toBeNull();

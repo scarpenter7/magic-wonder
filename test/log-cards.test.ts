@@ -38,7 +38,7 @@ describe('the log names every card played, and shows it on pointing', () => {
   // (First, while no page of an earlier test listens for the pointer too.)
   it('shows the same card as the offers do on pointing at the name', async () => {
     const s = hero(['march', 'rage']);
-    await show(s, ['Sam: March (basic): Move 2', 'Sam: Peasants: Attack 2']);
+    await show(s, ['Sam: March (basic): Move 2', 'Sam: Peasants: get Attack 2']);
     const [unit, card] = [...document.querySelectorAll<HTMLElement>('.log .cardname')];
     expect([unit.textContent, card.textContent]).toEqual(['Peasants', 'March']);
     const point = (el: Element) => el.dispatchEvent(Object.assign(new MouseEvent('pointermove', { bubbles: true, clientX: 5, clientY: 5 }), { pointerType: 'mouse' }));

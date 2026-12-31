@@ -138,7 +138,7 @@ const RULES: Rule[] = [
   [/^spend (.+)'s (?!Units$)(.+)$/, (m) => [does(`turn ${m[1]}'s ${m[2]} from ready to spent`)]],
   [/^spend none of (.+)'s Units$/, (m) => [does(`leave ${m[1]}'s Units as they are`)]],
   [new RegExp(`^target all enemies: (${FOE_PART}(?:, ${FOE_PART})*)(; walls ignored)?$`, 'i'), (m) => [does(`${enemyWords('all enemies', foeParts(m[1]), true)}${m[2] ? ' and ignore the walls of the site' : ''}`)]],
-  [/^target one enemy: (.+)$/i, (m) => [does(enemyWords('one enemy', m[1].match(new RegExp(FOE_PART, 'g')) ?? [m[1]]))]],
+  [/^target (one (?:unfortified )?enemy): (.+)$/i, (m) => [does(enemyWords(m[1], m[2].match(new RegExp(FOE_PART, 'g')) ?? [m[2]]))]],
   [FOE, (m) => [does(enemyWords(m[1], foeParts(m[2])))]],
   [/^duel (.+): (Attack 1) against it in the Attack phase, Fame \+1 if it falls with no Unit's help$/, (m) => [does(`duel ${m[1]}: get ${m[2]} against it in the Attack phase, and Fame +1 if it falls with no Unit's help`)]],
   [new RegExp(`^(${COLOR}): gain a crystal of the colour named; (.+)$`), (m) => [item(1, m[1], 'crystal'), does(m[2].replace('a Spell or Action card of it', `a ${m[1]} Spell or Action card`))]],
@@ -399,13 +399,14 @@ const ELEMENT_OF: Record<string, string> = { 'cold fire': 'coldFire', fire: 'fir
 const ANY_CASE = COLOR.replace(/\b([a-z])/g, (c) => `[${c}${c.toUpperCase()}]`);
 const COLORED = new RegExp(`\\b(${ANY_CASE})\\b(?=((?:,? (?:and |or )?(?:an? )?|/)${COLOR}\\b)*(?:,? (?:mana|crystals?|tokens?|Source die|die|dice|one)\\b))`, 'g');
 
+/** Marks the mana, crystals and dice of a text: mana is round, a crystal is cut. */
+const withMana = (text: string): string => text.replace(COLORED, (all, color: string, _more, at: number, whole: string) => {
+  const noun = new RegExp(`^(?:(?:,? (?:and |or )?(?:an? )?|/)?(?:${ANY_CASE})\\b)*,? (mana|crystal|token|Source die|die|dice|one)`).exec(whole.slice(at))?.[1] ?? 'mana';
+  return `${mark(`${noun === 'crystal' ? 'crystal' : /die|dice/.test(noun) || (noun === 'one' && /\broll\b/.test(whole)) ? 'die' : 'token'}:${color.toLowerCase()}`)}${all}`;
+});
 /** Marks every thing of the game that a text names by the icon it has everywhere else. */
 export function withIcons(text: string): string {
-  return text
-    .replace(COLORED, (all, color: string, _more, at: number, whole: string) => {
-      const noun = new RegExp(`^(?:(?:,? (?:and |or )?(?:an? )?|/)?(?:${ANY_CASE})\\b)*,? (mana|crystal|token|Source die|die|dice|one)`).exec(whole.slice(at))?.[1] ?? 'mana';
-      return `${mark(`${noun === 'crystal' ? 'crystal' : /die|dice/.test(noun) || (noun === 'one' && /\broll\b/.test(whole)) ? 'die' : 'token'}:${color.toLowerCase()}`)}${all}`;
-    })
+  return withMana(text)
     .replace(/\b(?:(Siege|Ranged) )?(?:(Cold Fire|Fire|Ice) )?(Siege )?Attack (?=\d)/g, (all, kind: string | undefined, element: string | undefined, late: string | undefined) => `${kind === 'Siege' || late ? mark('siege') : kind ? mark('ranged') : mark(`attack:${ELEMENT_OF[(element ?? '').toLowerCase()] ?? 'physical'}`)}${all}`)
     .replace(/\b(?:(?:Cold Fire|Fire|Ice) )?Block (?=\d)/g, (all) => `${mark('block')}${all}`)
     .replace(/(?<![−-])\b(?:Move \d|\d (?:more |less )?Move\b)/g, (all) => `${mark('move')}${all}`)
@@ -425,6 +426,25 @@ export function markup(text: string, terms = false, size = 17): string {
 }
 /** Any text of the panel, with its icons. */
 export const iconText = (text: string, terms = false, size = 17): string => markup(withIcons(text), terms, size);
+/** A text with the icons of its mana and crystals alone: where a picture already stands for the rest. */
+export const manaText = (text: string): string => markup(withMana(text));
+/** Words that a small card leaves to its icons and to the card shown large (`.full` in style-shared.css). */
+const [FULL, END] = ['\u27EA', '\u27EB'];
+const aside = (words: string): string => `${FULL}${words}${END}`;
+/**
+ * A line of what a Unit can do: only the mana and crystals have their icons, so that a cost and a gain look apart. On a
+ * small card there is room for little more than the figures: "Pay ● → Fire Block 4", "Get a ◆ white crystal". The other
+ * words stay in the page, unseen.
+ */
+export function unitLine(text: string, terms = false, size = 12): string {
+  const told = withMana(text)
+    .replace(/(Pay [\ue000-\uf8ff])(\w+ mana)(?= →)/, (_, pay: string, words: string) => `${pay}${aside(words)}`)
+    .replace(/→ get (?=[A-Z])/, `→ ${aside('get ')}`)
+    .replace(/^Get (?=[A-Z])/, aside('Get '))
+    // (Where both are got, the icons say which colour.)
+    .replace(/(?<=a [\ue000-\uf8ff])\w+ (?=mana token and a |crystal$)/g, (color, _at: number, all: string) => (/token and a .*crystal$/.test(all) ? aside(color) : color));
+  return markup(told, terms, size).replaceAll(FULL, '<span class="full">').replaceAll(END, '</span>');
+}
 /** The icon a text has, where it is the only one, larger and by itself, and the text without it. Otherwise the icons stay where they are. */
 export function leadIcon(text: string, size: number): { icon: string; html: string } {
   const marked = withIcons(text);

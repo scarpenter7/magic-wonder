@@ -1,5 +1,4 @@
 import { TACTICS, UNIT, owesCard, passingThrough, withdrawal, type Action, type GameState, type Player } from '../engine';
-import { unitAbilityNote } from './choices';
 import { endTurnWords } from './text';
 
 /** A tactic's button says what the tactic says. */
@@ -127,7 +126,7 @@ export function actionHelp(a: Action | { type: 'undo' }, s: GameState, p: Player
       // G116: the Unit's whole ability text, each with what it costs, then the general rule.
       const u = p.units[a.unit];
       const def = u ? UNIT[u.id] : undefined;
-      const all = def ? def.abilities.map((text, i) => { const note = unitAbilityNote(s, u.id, i); return note && !/pay|Wounded/i.test(text) ? `${text} (${note})` : text; }) : [];
+      const all = def ? def.abilities : [];
       return { title: def ? def.name : 'Use a Unit', lines: [...all.map((x) => `• ${x}`), 'Using one ability spends the Unit until the next Round. Wounded Units cannot act.'] };
     }
     case 'useSkill':

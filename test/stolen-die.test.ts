@@ -163,7 +163,7 @@ describe('the die taken with Mana Steal', () => {
     await open(game({ hand: ['crystallize', 'march'] }));
     half(0, 'strong');
     // (Crystallize asks more than this: the panel asks both.)
-    click('.cardpanel .opt', 'Stolen die');
+    click('.cardpanel .opt', 'Pay the stolen die');
     expect(panel()).not.toBeNull();
     expect(says(mine())).toBe('blue In use');
     expect(says(beside(0))).toBe('blue In use');
