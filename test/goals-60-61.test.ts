@@ -49,7 +49,8 @@ describe('G60, G61: the halves of a card in hand', () => {
     expect(document.querySelector('.paypop')).toBeNull();
     expect(document.querySelector('.sidemenu')).not.toBeNull();
     const uses = [...document.querySelectorAll('.sidemenu button')];
-    expect(uses.map((b) => b.textContent!.replace(/\u2060/g, '').trim())).toEqual(['Get Move 1', 'Get Influence 1']);
+    expect(uses.map((b) => b.textContent!.replace(/\u2060/g, '').trim())).toEqual(['Move 1', 'Influence 1']);
+    expect(document.querySelector('.sidemenu .ask')!.textContent).toBe('Sideways → get');
     expect(uses.every((b) => b.querySelectorAll('.ic').length === 1)).toBe(true);
     // Escape too.
     click(card('march').querySelector('.zone.strong'));
