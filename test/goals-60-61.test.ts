@@ -40,10 +40,17 @@ describe('G60, G61: the halves of a card in hand', () => {
     const menu = document.querySelector('.paypop')!;
     expect(card('march').classList.contains('menu')).toBe(true);
     expect([...menu.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Gold die (as green, by day)', 'Green crystal (you have 1)']);
+    // And what it brings, after an arrow, with its icon (Sam, 2026-12-31).
+    const brings = menu.querySelector('.paygets')!;
+    expect(brings.textContent!.replace(/\u2060/g, '').trim()).toBe('→ get Move 4');
+    expect(brings.querySelectorAll('.ic').length).toBe(1);
     // One prompt at a time: the Sideways tab puts it away.
     click(card('rage').querySelector('.sidetab'));
     expect(document.querySelector('.paypop')).toBeNull();
     expect(document.querySelector('.sidemenu')).not.toBeNull();
+    const uses = [...document.querySelectorAll('.sidemenu button')];
+    expect(uses.map((b) => b.textContent!.replace(/\u2060/g, '').trim())).toEqual(['Get Move 1', 'Get Influence 1']);
+    expect(uses.every((b) => b.querySelectorAll('.ic').length === 1)).toBe(true);
     // Escape too.
     click(card('march').querySelector('.zone.strong'));
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));

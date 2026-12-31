@@ -3919,7 +3919,10 @@ function draw(): void {
       }).join('');
       // G61, Sam 2026-12-08: a pop-up just above the card, wider than the card and outside the hand so nothing clips it.
       const named = mode === 'strong' && CARDS[id].type === 'spell' ? SPELLS.find((x) => x.id === id)?.nightName ?? CARDS[id].name : CARDS[id].name;
-      payPop = `<div class="paypop" data-paypop="${i}" role="menu"><span class="ask">Pay for ${esc(named)}${CARDS[id].type === 'spell' ? '' : `'s ${mode} effect`} with</span>${buttons}</div>`;
+      // What the payment brings, in the words of the panels (Sam, 2026-12-31). A half that plays only in part says so on the card.
+      const gets = headline(effect);
+      const brings = part ? '' : `<span class="paygets">${iconText(gets.includes('→') ? gets : `→ ${gets.charAt(0).toLowerCase()}${gets.slice(1)}`, true, 15)}</span>`;
+      payPop = `<div class="paypop" data-paypop="${i}" role="menu"><span class="ask">Pay for ${esc(named)}${CARDS[id].type === 'spell' ? '' : `'s ${mode} effect`} with</span>${brings}${buttons}</div>`;
     }
     return `<div class="zone ${mode}${asks && payMenu === i && payMode === mode ? ' paying' : ''}${acts.length ? '' : ' none'}${s.combat && acts.some((a) => helpsPhase(a, s)) ? ' helps' : ''}" data-zone="${n}"${asks ? ` data-asks="${i}"` : ''} ${tip(halfTip(id, mode, acts.length > 0, why === NO_MORE_MOVE ? why : undefined, part))}></div>${halfNote(mode, why || (part ? `<span>${esc(part.brief)}</span>${lock}` : lock), why ? 'bad' : part ? 'part' : 'fixed')}${menu}`;
   };
@@ -3931,7 +3934,7 @@ function draw(): void {
     const item = (a: Action) => `data-act="${legal.indexOf(a)}"`;
     const sideHelps = !!s.combat && acts.some((a) => helpsPhase(a, s)) ? ' helps' : '';
     if (acts.length === 1) return `<button class="sidetab${sideHelps}" ${item(acts[0])} data-kw="sideways">Sideways: ${esc(what(acts[0]))}${fixedOf(acts[0]) ? LOCK : ''}</button>`;
-    const menu = sideMenu === i ? `<div class="sidemenu" data-sidemenu><span class="ask" data-kw="sideways">Sideways for</span>${acts.map((a) => `<button ${item(a)} data-terms>${kw(what(a))}${fixedOf(a) ? LOCK : ''}</button>`).join('')}</div>` : '';
+    const menu = sideMenu === i ? `<div class="sidemenu" data-sidemenu><span class="ask" data-kw="sideways">Sideways for</span>${acts.map((a) => `<button ${item(a)} data-terms>${iconText(sayAll([what(a)]).replace(/^./, (c) => c.toUpperCase()), true, 14)}${fixedOf(a) ? LOCK : ''}</button>`).join('')}</div>` : '';
     return `<button class="sidetab${sideHelps}${sideMenu === i ? ' open' : ''}" data-side="${i}" data-kw="sideways" aria-expanded="${sideMenu === i}">Sideways ${sideMenu === i ? '▴' : '▾'}</button>${menu}`;
   };
   let glowing = 0;
