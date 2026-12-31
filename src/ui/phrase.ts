@@ -396,14 +396,15 @@ const picture = (ch: string, size: number): string => {
   return svg && `<span class="ic" data-ic="${name}" aria-hidden="true">${svg}</span>`;
 };
 const ELEMENT_OF: Record<string, string> = { 'cold fire': 'coldFire', fire: 'fire', ice: 'ice' };
-const COLORED = new RegExp(`\\b(${COLOR})\\b(?=((?:,? (?:and |or )?(?:an? )?|/)${COLOR}\\b)*(?:,? (?:mana|crystals?|tokens?|Source die|die|dice|one)\\b))`, 'g');
+const ANY_CASE = COLOR.replace(/\b([a-z])/g, (c) => `[${c}${c.toUpperCase()}]`);
+const COLORED = new RegExp(`\\b(${ANY_CASE})\\b(?=((?:,? (?:and |or )?(?:an? )?|/)${COLOR}\\b)*(?:,? (?:mana|crystals?|tokens?|Source die|die|dice|one)\\b))`, 'g');
 
 /** Marks every thing of the game that a text names by the icon it has everywhere else. */
 export function withIcons(text: string): string {
   return text
     .replace(COLORED, (all, color: string, _more, at: number, whole: string) => {
-      const noun = new RegExp(`^(?:(?:,? (?:and |or )?(?:an? )?|/)?${COLOR}\\b)*,? (mana|crystal|token|Source die|die|dice|one)`).exec(whole.slice(at))?.[1] ?? 'mana';
-      return `${mark(`${noun === 'crystal' ? 'crystal' : /die|dice/.test(noun) || (noun === 'one' && /\broll\b/.test(whole)) ? 'die' : 'token'}:${color}`)}${all}`;
+      const noun = new RegExp(`^(?:(?:,? (?:and |or )?(?:an? )?|/)?(?:${ANY_CASE})\\b)*,? (mana|crystal|token|Source die|die|dice|one)`).exec(whole.slice(at))?.[1] ?? 'mana';
+      return `${mark(`${noun === 'crystal' ? 'crystal' : /die|dice/.test(noun) || (noun === 'one' && /\broll\b/.test(whole)) ? 'die' : 'token'}:${color.toLowerCase()}`)}${all}`;
     })
     .replace(/\b(?:(Siege|Ranged) )?(?:(Cold Fire|Fire|Ice) )?(Siege )?Attack (?=\d)/g, (all, kind: string | undefined, element: string | undefined, late: string | undefined) => `${kind === 'Siege' || late ? mark('siege') : kind ? mark('ranged') : mark(`attack:${ELEMENT_OF[(element ?? '').toLowerCase()] ?? 'physical'}`)}${all}`)
     .replace(/\b(?:(?:Cold Fire|Fire|Ice) )?Block (?=\d)/g, (all) => `${mark('block')}${all}`)
