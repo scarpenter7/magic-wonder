@@ -39,8 +39,8 @@ import { rectOf, stillMap } from './stills';
 import { reachable, type Reach } from './reach';
 import { tileWords, wayMark, wayWords, waysFor, type WayWords, type Ways } from './ways';
 import { FAMILIES, LOCK, decisionPath, distinct, heldDice, openingPath, setView, treeView, type Family, type HeldDice, type Leaf } from './choices';
-import { panelHtml, panelView, type PanelView } from './panel';
-import { headline, skillLine } from './phrase';
+import { panelHtml, panelView, rowWords, type PanelView } from './panel';
+import { headline, iconText, skillLine } from './phrase';
 import { healUses, influenceUses, leftover, leftoverHtml, manaUses, moveUses } from './leftover';
 import { Turns, pastTurns, rewindHtml, rewound, turnPlace, type PastTurn } from './rewind';
 import { followWholeLog, linesAsTurns, moreEarly, noEarly, olderLines, openWholeLog, readEarly, type Early, type LogBlock, type LogLook } from './wholelog';
@@ -4163,8 +4163,7 @@ function draw(): void {
     const aims = st?.options.filter((o) => o.enemy !== undefined) ?? [];
     if (aims.length && new Set(aims.map((o) => o.enemy)).size === aims.length) for (const o of aims) {
       const called = ENEMY[s.combat.enemies[o.enemy!].enemyId].name;
-      const what = o.label.startsWith(called) && o.label.includes(': ') ? o.label.slice(o.label.indexOf(': ') + 2) : o.label;
-      rowPicks.set(o.enemy!, `<button class="cerowbtn rowgo target${o.on ? ' on' : ''}" data-pick="${toPick(panel.scope, o.path)}" aria-pressed="${o.on}" data-rowtarget="${o.enemy}">${o.on ? '<b aria-hidden="true">✓</b>' : buttonIcon('choose')}<span class="rbt">${esc(panel.title)}: ${esc(called)}<small>${kw(esc(what))}</small></span>${o.only?.fixed ? LOCK : ''}</button>`);
+      rowPicks.set(o.enemy!, `<button class="cerowbtn rowgo target${o.on ? ' on' : ''}" data-pick="${toPick(panel.scope, o.path)}" aria-pressed="${o.on}" data-rowtarget="${o.enemy}">${o.on ? '<b aria-hidden="true">✓</b>' : buttonIcon('choose')}<span class="rbt">${esc(panel.title)}: ${esc(called)}<small>${iconText(rowWords(o.label, called), true, 15)}</small></span>${o.only?.fixed ? LOCK : ''}</button>`);
     }
   }
   const fightTop = s.combat ? {

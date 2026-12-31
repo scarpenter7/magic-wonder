@@ -151,6 +151,9 @@ function toEnemyNote(shared: string): string {
   return cap(words ? `${pay ? `${pay} → ` : ''}${words}` : /^Attack \d/.test(shared) ? `get ${shared}` : shared);
 }
 
+/** What an answer does to the enemy whose own row in the fight stands for it: "Stop it from attacking". */
+export const rowWords = (label: string, called: string): string => (label.startsWith(called) && label.includes(': ') ? toEnemyNote(label.slice(label.indexOf(': ') + 2)) : cap(say([label])));
+
 /** An answer as its button says it, given the question above it: a thing where that asks for one, and otherwise all it does. */
 function answerWords(k: string, o: PanelOption, ask: string): string {
   let m: RegExpExecArray | null;

@@ -1595,9 +1595,9 @@ body.still .choices.cardpanel, body.still .mapbanner { animation: none; }
 .cardpanel .popts small.gets { color: #ffe3a0; font-size: 14.5px; }
 .cardpanel .popts .closedopt { font-size: 16px; } .cardpanel .popts .closedopt small { color: #f0a48a; }
 /* What is given up, an arrow, what it brings; each with its own icon in the line (phrase.ts). */
-.cardpanel .ic { white-space: nowrap; } .cardpanel .ic svg, .cardpanel .ic .tok { display: inline-block; vertical-align: -.22em; margin-right: 3px; }
-.cardpanel .ic .tok { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1px #0008, inset 0 2px 3px #ffffff59; vertical-align: -.14em; }
-.cardpanel .to { display: inline-block; padding: 0 3px; font: 800 1.25em/1 system-ui, sans-serif; color: #7fd06a; vertical-align: -.06em; }
+.ic { white-space: nowrap; } .ic::after { content: '\2060'; } /* (never parted from its word) */ .ic svg, .ic .tok { display: inline-block; vertical-align: -.22em; margin-right: 3px; }
+.ic .tok { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1px #0008, inset 0 2px 3px #ffffff59; vertical-align: -.14em; }
+.cardpanel .to, .rowgo .to { display: inline-block; padding: 0 3px; font: 800 1.25em/1 system-ui, sans-serif; color: #7fd06a; vertical-align: -.06em; }
 .cardpanel .phead2 small .to, .cardpanel .psum .to { padding: 0 5px; }
 .cardpanel .popts .cardopt { flex-direction: column; align-items: center; gap: 5px; width: 130px; padding: 5px; text-align: center; }
 .cardpanel .cardopt .face { zoom: .84; pointer-events: auto; }

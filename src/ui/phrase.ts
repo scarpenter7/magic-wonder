@@ -362,7 +362,7 @@ const MARKS = /[\ue000-\uf8ff]/g;
 const picture = (ch: string, size: number): string => {
   const [name, of] = ICONS[ch.charCodeAt(0) - 0xe000].split(':');
   const svg = name === 'crystal' ? crystalSvg(of, size) : name === 'token' ? `<i class="tok" style="background:${manaColor(of)}"></i>` : name === 'die' ? dieSvg(of, false, size) : name === 'attack' ? attackIcon(of, size) : iconSvg(name, size);
-  return svg && `<span class="ic" aria-hidden="true">${svg}\u2060</span>`;
+  return svg && `<span class="ic" aria-hidden="true">${svg}</span>`;
 };
 const ELEMENT_OF: Record<string, string> = { 'cold fire': 'coldFire', fire: 'fire', ice: 'ice' };
 const COLORED = new RegExp(`\\b(${COLOR})\\b(?=((?:,? (?:and |or )?(?:an? )?|/)${COLOR}\\b)*(?:,? (?:mana|crystals?|tokens?|Source die|die|dice|one)\\b))`, 'g');
