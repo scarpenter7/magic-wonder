@@ -1225,7 +1225,7 @@ body.screens .setup.victory button { font-family: inherit; }
 .bico { display: inline-flex; align-items: center; justify-content: center; width: 1.2em; height: 1.2em; margin-right: .38em; vertical-align: -.24em; flex: none; line-height: 0; }
 .bico svg { width: 100%; height: 100%; } .bico svg.deckmark { width: auto; height: 100%; border-radius: 2px; }
 button:disabled .bico { opacity: .55; }
-button.back .bico, button.closex .bico { margin-right: 0; }
+button.closex .bico { margin-right: 0; }
 .tk b .bico { vertical-align: -.2em; }
 
 /* A city's bonus to its defenders: a section of its own, one line for each bonus with its icon (Sam, 2026-12-06). */
@@ -1396,7 +1396,7 @@ body:not(.still) .cbar.go { animation: cbgo 1.5s ease-in-out infinite; }
 .sitebox > .choices { position: static; left: auto; right: auto; bottom: auto; margin: 4px 0 6px; }
 
 /* Why Undo cannot be used now, beside the button (a step that revealed something stays; see undoWords). */
-.undowhy { display: block; flex-basis: 100%; margin: 4px 0 2px; font-size: 12px; line-height: 1.35; color: var(--warn, #e0b070); }
+.undowhy { display: block; flex-basis: 100%; margin: 4px 0 2px; font-size: 12px; line-height: 1.35; color: var(--warn, #e0b070); } .undowhy.listopen { color: inherit; }
 /* The summary that closes a fight (Sam, 2026-12-26): a row for each monster, what beating it brought and the Wounds it
    dealt, then the place's own row; the sum and the button stay in view under rows that scroll. */
 .fightpop .rewardpanel { width: min(820px, 100%); overflow: hidden; }

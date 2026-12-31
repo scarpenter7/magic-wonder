@@ -17,7 +17,7 @@ function explore(leaves: Leaf[], picks: string[] = [], seen = new Set<string>())
   const acts = [...view.html.matchAll(/data-act="(\d+)"/g)].map((m) => Number(m[1]));
   const steps = [...view.html.matchAll(/class="branch" data-pick="(\d+)"/g)].map((m) => view.targets[Number(m[1])]);
   const crumbs = [...view.html.matchAll(/<span class="crumbs">(.*?)<\/span>(?=<span class="ask"|<button|$)/gs)].flatMap((m) => [...m[1].matchAll(/<span>(.*?)<\/span>/g)].map((x) => plain(x[1]).toLowerCase()));
-  const buttons = [...view.html.matchAll(/<button(?! class="back")[^>]*>(.*?)<\/button>/gs)].map((m) => plain(m[1]).replace(/ ▸$/, ''));
+  const buttons = [...view.html.matchAll(/<button[^>]*>(.*?)<\/button>/gs)].map((m) => plain(m[1]).replace(/ ▸$/, ''));
   const at = `[${picks.join(' > ')}] ${crumbs.join(' > ')} :: ${buttons.join(' | ')}`;
   const odd: string[] = [];
   if (new Set(buttons).size !== buttons.length) odd.push(`same button twice at ${at}`);
@@ -88,11 +88,12 @@ describe('choosing among many actions', () => {
     // No button there plays the card: what the discard is for is a decision of its own.
     expect(basic.acts).toEqual([]);
     const last = treeView(leaves, ['Basic', 'discard Stamina'], '');
-    expect(buttons(last.html)).toEqual(['', 'Move 3', 'Influence 3']);
+    expect(buttons(last.html)).toEqual(['Move 3', 'Influence 3']);
     const chosen = all[Number(last.html.match(/data-act="(\d+)"[^>]*>(?:<[^>]+>)*Move(?:<\/span>)? 3/)![1])];
     expect(actionText(chosen, s)).toBe('Basic: discard Stamina, Move 3');
-    // The back button undoes one decision; a decision that no longer exists is forgotten.
-    expect(last.targets[Number(last.html.match(/class="back" data-pick="(\d+)"/)![1])]).toEqual(['Basic']);
+    // One step back undoes one decision; a decision that no longer exists is forgotten.
+    expect(last.back).toEqual(['Basic']);
+    expect(basic.back).toBeNull();
     expect(buttons(treeView(leaves, ['Basic', 'discard Rage'], '').html)).toEqual(buttons(basic.html));
     // Two decisions stay two steps however few the answers: with one other card but Stamina gone, still a step each.
     const few = structuredClone(s);
@@ -101,7 +102,7 @@ describe('choosing among many actions', () => {
     const fewLeaves = leavesOf(fewAll.filter((a) => a.type === 'playCard' && a.handIndex === 0 && a.mode === 'basic'), fewAll, few);
     expect(fewLeaves.length).toBe(4);
     expect(buttons(treeView(fewLeaves, [], '').html)).toEqual(['Swiftness ▸', 'Threaten ▸']);
-    expect(buttons(treeView(fewLeaves, ['Basic', 'discard Threaten'], '').html)).toEqual(['', 'Move 3', 'Influence 3']);
+    expect(buttons(treeView(fewLeaves, ['Basic', 'discard Threaten'], '').html)).toEqual(['Move 3', 'Influence 3']);
     // Every action is still there, and nothing on the way reads oddly.
     for (const list of [leaves, fewLeaves]) {
       const walked = explore(list);
@@ -118,9 +119,10 @@ describe('choosing among many actions', () => {
     const rest = leavesOf(all.filter((a) => a.type === 'rest'), all, s);
     expect(rest.map((l) => l.path)).toContainEqual(['Rest', 'discard Stamina']);
     expect(buttons(treeView(rest, ['Rest'], '').html)).toEqual(['Determination', 'Improvisation', 'Crystallize', 'Stamina', 'Promise']);
-    // The Back button comes first: a mark alone since G123.
-    expect(treeView(rest, ['Rest'], '', 0, true).html).toMatch(/^\s*<span class="crumbs"><button class="back"[^>]*aria-label="Back one step"/);
-    expect(buttons(treeView(rest, ['Rest'], '', 0, true).html)[0]).toBe('');
+    // Undo folds it up again, and there is no arrow for it (Sam, 2026-12-30).
+    expect(treeView(rest, ['Rest'], '', 0, true).back).toEqual([]);
+    expect(treeView(rest, ['Rest'], '', 0, true).html).toMatch(/^\s*<span class="crumbs"><span>Rest<\/span><\/span>/);
+    expect(buttons(treeView(rest, ['Rest'], '', 0, true).html)[0]).toBe('Determination');
   });
 
   it('names a Source die by the colour it shows, so that a gold die and the die of the colour are two choices', () => {
@@ -136,7 +138,7 @@ describe('choosing among many actions', () => {
     expect(new Set(strong.map((l) => l.path.join(' > '))).size).toBe(8);
     expect(strong.map((l) => l.path)).toContainEqual(['Strong', 'pay blue Source die', 'green crystal']);
     expect(strong.map((l) => l.path)).toContainEqual(['Strong', 'pay gold Source die as blue', 'green crystal']);
-    const buttons = (html: string) => [...html.matchAll(/<button(?! class="back")[^>]*>(.*?)<\/button>/g)].map((m) => plain(m[1]).replace(/ ▸$/, ''));
+    const buttons = (html: string) => [...html.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map((m) => plain(m[1]).replace(/ ▸$/, ''));
     expect(buttons(treeView(strong, [], '').html)).toEqual(['Blue Source die', 'Gold Source die as blue']);
     expect(buttons(treeView(strong, ['Strong', 'pay blue Source die'], '').html)).toEqual(['Red crystal', 'Blue crystal', 'Green crystal', 'White crystal']);
     expect(explore(strong).odd).toEqual([]);
@@ -157,7 +159,7 @@ describe('choosing among many actions', () => {
     s.players[pid].crystals.red = 1;
     s.source.forEach((d) => { d.takenBy = pid; });
     const all = legalActions(s);
-    const buttons = (html: string) => [...html.matchAll(/<button(?! class="back")[^>]*>(.*?)<\/button>/g)].map((m) => plain(m[1]).replace(/ ▸$/, ''));
+    const buttons = (html: string) => [...html.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map((m) => plain(m[1]).replace(/ ▸$/, ''));
     // Strong: any three tokens, gold and black among them. Fifty-six mixes; each pick offers all six colours, whatever was picked before.
     const strong = leavesOf(all.filter((a) => a.type === 'playCard' && a.handIndex === 0 && a.mode === 'strong'), all, s);
     expect(strong.length).toBe(56);

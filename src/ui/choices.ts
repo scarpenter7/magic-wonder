@@ -6,7 +6,7 @@ import { CARDS, ENEMY, SKILL, UNIT, applyAction, currentPlayerId, unitAbilitiesO
 import { skillEffectOf } from '../engine/state';
 import { MODE, actionText, afterOp, cap, esc, opText, payText } from './text';
 import { kw } from './glossary';
-import { actionIcon, buttonIcon } from './acticons';
+import { actionIcon } from './acticons';
 import { closedWords, optionLists, type OptionList } from './options';
 
 export interface Leaf { a: Action; index: number; text: string; path: string[]; /** Taking it cannot be undone. */ fixed?: boolean; /** The lists on its way that hold an option closed now (options.ts). */ lists?: OptionList[] }
@@ -332,6 +332,8 @@ export interface TreeView {
   trail: string[];
   /** One of the actions they can still lead to. */
   on: Action;
+  /** Where one step back leads, which Undo takes (Sam, 2026-12-30: no arrow for it); null where no step was taken. */
+  back: string[] | null;
 }
 
 /**
@@ -356,7 +358,7 @@ export function openingPath(acts: Action[], s: GameState): string[] | null {
 /**
  * The buttons for a set of actions, given the decisions taken so far. `first` is the number the first branch
  * button gets, so that several trees can share one screen. `foldable`: going back from the first step leads
- * somewhere (the list folds up again), so the back button is offered even there.
+ * somewhere (the list folds up again), so there is a step back even there.
  */
 export function treeView(given: Leaf[], picks: string[], heading: string, first = 0, foldable = false): TreeView {
   const all = anyOrder(given);
@@ -427,16 +429,16 @@ export function treeView(given: Leaf[], picks: string[], heading: string, first 
   const closed = (listAt(leaves[0], depth) ?? (beside && leaves.every((l) => JSON.stringify(l.lists) === JSON.stringify(leaves[0].lists)) ? beside : undefined))?.closed ?? [];
   buttons += closed.map((x) => `<button class="closedopt" disabled>${actionIcon(x.text)}<span>${esc(closedWords(x))}<small>${esc(x.why)}</small></span></button>`).join('');
   let crumbs = '';
+  let back: string[] | null = null;
   if (trail.length) {
     // Going back undoes the last decision the player took themself: the last step at which there was more than
-    // one answer. Where every step so far had only one, there is nothing to go back to and no button for it.
+    // one answer. Where every step so far had only one, there is nothing to go back to.
     let last = -1;
     taken.forEach((_, i) => { if (new Set(all.filter((l) => taken.slice(0, i).every((label, k) => l.path[k] === label)).map((l) => l.path[i])).size > 1) last = i; });
-    const back = last >= 0 ? taken.slice(0, last) : foldable && taken.length ? [] : null;
-    if (back) targets.push(back);
-    crumbs = `<span class="crumbs">${back ? `<button class="back" data-pick="${first + targets.length - 1}" title="Back one step" aria-label="Back one step">${buttonIcon('back')}</button>` : ''}${trail.map((label) => `<span>${esc(label)}</span>`).join('<i>›</i>')}</span>`;
+    back = last >= 0 ? taken.slice(0, last) : foldable && taken.length ? [] : null;
+    crumbs = `<span class="crumbs">${trail.map((label) => `<span>${esc(label)}</span>`).join('<i>›</i>')}</span>`;
   }
-  return { html: `${heading}${crumbs}${ask ? `<span class="ask">${ask}</span>` : ''}${buttons}`, targets, depth, acts, trail, on: leaves[0].a };
+  return { html: `${heading}${crumbs}${ask ? `<span class="ask">${ask}</span>` : ''}${buttons}`, targets, depth, acts, trail, on: leaves[0].a, back };
 }
 
 // ---------------------------------------------------------------- choosing several things at once

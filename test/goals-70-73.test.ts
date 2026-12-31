@@ -41,7 +41,7 @@ describe('G73: every action button explains itself', () => {
       hover(document.getElementById('undo'));
       expect(tipText()).toMatch(/Takes back your latest step it can/);
       // After a card is played, End turn explains itself too.
-      click(document.querySelector('.turnbox .actions.rest .back'));
+      click(document.getElementById('undo'));
       click(document.querySelector('.hand .card .sidetab'));
       const line = document.querySelector('.hand .sidemenu button');
       if (line) click(line);

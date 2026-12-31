@@ -185,7 +185,8 @@ describe('the cards in hand', () => {
     expect(turn().querySelector('.actions.rest .ask')!.textContent).toBe('Discard');
     expect([...turn().querySelectorAll('.actions.rest button[data-act]')].map((b) => b.textContent!.trim())).toEqual(['March', 'Improvisation', 'Rage', 'Stamina', 'Promise']);
     // Back out of it, and it is one button again.
-    click(turn().querySelector('.actions.rest .back'));
+    expect(turn().querySelector('.back')).toBeNull();
+    click(document.getElementById('undo'));
     expect(rest()).toBeDefined();
     expect(turn().querySelector('.actions.rest [data-act]')).toBeNull();
     click(rest());

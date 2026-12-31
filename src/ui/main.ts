@@ -220,6 +220,12 @@ let rewardUnit: number | null = null;
 let rewardHidden: string | null = null;
 /** What each step button on screen leads to. */
 let pickTargets: { scope: string; path: string[] }[] = [];
+/**
+ * The list of choices that stands open in the turn panel or the fight's strip as drawn (today only Rest is one), as what
+ * the picks become one step back. Undo goes there first: nothing in the list has been done yet, so the game and its
+ * record know nothing of it.
+ */
+let openList: { picks: { scope: string; path: string[] } | null } | null = null;
 /** The panels beside the map that the player has folded away, remembered from one visit to the next. */
 const folded = new Set<string>((() => { try { const kept = JSON.parse(localStorage.getItem('mw-folded') ?? '[]'); return Array.isArray(kept) ? kept.filter((x) => typeof x === 'string') : []; } catch { return []; } })());
 /** A panel that folds away at a click on its heading. Folded, the heading can carry a line of what is inside. */
@@ -3466,8 +3472,13 @@ function undoWords(g: Game): { what: string | null; why: string | null } {
   return { what: null, why: (plan.why === 'needs' ? `Cannot take back ${x}: ${y} needs it.` : `Cannot take back ${x}: without it, ${y} would turn up something different.`) + too };
 }
 
-/** The Undo button, with the reason beside it when it cannot be used. */
+/**
+ * The Undo button, with the reason beside it when it cannot be used. While a list stands open it goes back from the
+ * list first, whatever was done before (Sam, 2026-12-30: with Rest open after Mana Search it was grey, and the turn
+ * seemed stuck there). Drawn after the lists, which say whether one is open.
+ */
 function undoButton(g: Game): string {
+  if (openList) return `<button id="undo">${buttonIcon('undo')}Undo</button><small class="undowhy listopen">Nothing is done until you pick. Undo goes back.</small>`;
   const { what, why } = undoWords(g);
   return `<button id="undo" ${what ? '' : 'disabled'}>${buttonIcon('undo')}Undo</button>${why ? `<small class="undowhy">${esc(why)}</small>` : ''}`;
 }
@@ -3973,10 +3984,12 @@ function draw(): void {
   // A long list of choices is offered a decision at a time; a list of combinations as things to tick.
   const leaf = (a: Action): Leaf => ({ a, index: legal.indexOf(a), text: describeFor(a, s), path: decisionPath(a, s), fixed: fixedOf(a), lists: optionLists(a, s) });
   pickTargets = [];
+  openList = null;
   held = null;
   const tree = (acts: Action[], scope: string, heading = '', foldable = false): string => {
     const view = treeView(distinct(acts.map(leaf), s), picks?.scope === scope ? picks.path : [], heading, pickTargets.length, foldable);
     view.targets.forEach((path) => pickTargets.push({ scope, path }));
+    if (view.back) openList = { picks: view.back.length ? { scope, path: view.back } : null };
     const dice = heldDice(view.on, view.trail, s);
     if (dice.dice.length || dice.extra || dice.stolen) held = { ...dice, name: heading.replace(/<[^>]*>/g, '') };
     return view.html;
@@ -4241,7 +4254,7 @@ function draw(): void {
   if (undoBtn) {
     const help = actionHelp({ type: 'undo' }, s, p)!;
     const { what } = undoWords(game);
-    helpOn(undoBtn, what ? { ...help, lines: [`Takes back: ${what}.`, ...help.lines] } : help);
+    helpOn(undoBtn, openList ? { ...help, lines: ['Goes back from the open list. Nothing in it has been done yet.', ...help.lines] } : what ? { ...help, lines: [`Takes back: ${what}.`, ...help.lines] } : help);
   }
   // G33: defending an enemy, or accepting its attack, may settle the last one, which ends the block phase.
   app().querySelectorAll<HTMLElement>('[data-defend]').forEach((el) => (el.onclick = () => { act(legal[Number(el.dataset.act)], settleFight); }));
@@ -4594,6 +4607,11 @@ function draw(): void {
   const undo = document.getElementById('undo');
   if (online) wireOnline();
   if (undo) undo.onclick = () => {
+    // A list only opened is not a move: it closes a step on this screen alone, and nothing goes into the record.
+    if (openList) {
+      picks = openList.picks;
+      return render();
+    }
     const before = game!.state;
     const actor = currentPlayerId(before);
     const snap = capture();
@@ -4934,7 +4952,7 @@ function lessonAim(step: TutorialStep, s: GameState): { at: Element[]; todo?: st
   const leads = (el: HTMLElement): boolean => {
     const to = pickTargets[Number(el.dataset.pick)];
     const last = el.classList.contains('opt') ? 1 : 0;
-    return !el.classList.contains('back') && !el.classList.contains('on') && !!to?.path.length && offered.some((a) => mine(a) && decisionPath(a, s).length + last > to.path.length && to.path.every((label, k) => decisionPath(a, s)[k] === label));
+    return !el.classList.contains('on') && !!to?.path.length && offered.some((a) => mine(a) && decisionPath(a, s).length + last > to.path.length && to.path.every((label, k) => decisionPath(a, s)[k] === label));
   };
   // A Level brings a free choice: all of it is lit.
   const level = all('.lvlup');
