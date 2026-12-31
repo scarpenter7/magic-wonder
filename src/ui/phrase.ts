@@ -298,6 +298,8 @@ export function say(labels: string[]): string {
 /** One of several, the verb they share said once: "get Move 3 or Influence 3". */
 export function either(words: string[]): string {
   const got = words.filter((w) => w.startsWith('get ')).map((w) => w.slice(4));
+  const cast = words.map((w) => /^cast (.+) from the offer$/.exec(w)?.[1]);
+  if (words.length > 1 && cast.every(Boolean)) return `cast ${cast.join(' or ')} from the offer`;
   const list = (xs: string[]): string => (xs.length > 2 ? `${xs.slice(0, -1).join(', ')} or ${xs[xs.length - 1]}` : xs.join(' or '));
   const rest = words.filter((w) => !w.startsWith('get '));
   // (Things to get may hold an "or" or a comma of their own.)
@@ -401,7 +403,7 @@ export function withIcons(text: string): string {
   return text
     .replace(COLORED, (all, color: string, _more, at: number, whole: string) => {
       const noun = new RegExp(`^(?:(?:,? (?:and |or )?(?:an? )?|/)?${COLOR}\\b)*,? (mana|crystal|token|Source die|die|dice|one)`).exec(whole.slice(at))?.[1] ?? 'mana';
-      return `${mark(`${noun === 'crystal' ? 'crystal' : /die|dice/.test(noun) ? 'die' : 'token'}:${color}`)}${all}`;
+      return `${mark(`${noun === 'crystal' ? 'crystal' : /die|dice/.test(noun) || (noun === 'one' && /\broll\b/.test(whole)) ? 'die' : 'token'}:${color}`)}${all}`;
     })
     .replace(/\b(?:(Siege|Ranged) )?(?:(Cold Fire|Fire|Ice) )?(Siege )?Attack (?=\d)/g, (all, kind: string | undefined, element: string | undefined, late: string | undefined) => `${kind === 'Siege' || late ? mark('siege') : kind ? mark('ranged') : mark(`attack:${ELEMENT_OF[(element ?? '').toLowerCase()] ?? 'physical'}`)}${all}`)
     .replace(/\b(?:(?:Cold Fire|Fire|Ice) )?Block (?=\d)/g, (all) => `${mark('block')}${all}`)
