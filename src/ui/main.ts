@@ -3934,7 +3934,7 @@ function draw(): void {
     const item = (a: Action) => `data-act="${legal.indexOf(a)}"`;
     const sideHelps = !!s.combat && acts.some((a) => helpsPhase(a, s)) ? ' helps' : '';
     if (acts.length === 1) return `<button class="sidetab${sideHelps}" ${item(acts[0])} data-kw="sideways">Sideways: ${esc(what(acts[0]))}${fixedOf(acts[0]) ? LOCK : ''}</button>`;
-    const menu = sideMenu === i ? `<div class="sidemenu" data-sidemenu><span class="ask" data-kw="sideways">Sideways for</span>${acts.map((a) => `<button ${item(a)} data-terms>${iconText(sayAll([what(a)]).replace(/^./, (c) => c.toUpperCase()), true, 14)}${fixedOf(a) ? LOCK : ''}</button>`).join('')}</div>` : '';
+    const menu = sideMenu === i ? `<div class="sidemenu" data-sidemenu><span class="ask" data-kw="sideways">Sideways <b class="to">→</b> get</span>${acts.map((a) => `<button ${item(a)} data-terms>${iconText(what(a), true, 14)}${fixedOf(a) ? LOCK : ''}</button>`).join('')}</div>` : '';
     return `<button class="sidetab${sideHelps}${sideMenu === i ? ' open' : ''}" data-side="${i}" data-kw="sideways" aria-expanded="${sideMenu === i}">Sideways ${sideMenu === i ? '▴' : '▾'}</button>${menu}`;
   };
   let glowing = 0;
