@@ -28,6 +28,65 @@ describe('online play on screen', () => {
     return { page, hooks };
   }
 
+  // Sam, 2026-12-30: "remove the online panel on the side, I don't see a reason for it".
+  // (First of all here: on Game Juggler the pages of tests before it would hear the clicks on Delete too.)
+  it('has no online panel beside the map: the top bar holds Leave, and for the creator who plays each hero and Delete', async () => {
+    const hub = new Hub();
+    (globalThis as { claude?: unknown }).claude = hub.viewer({ id: 'u_owner', level: 'admin' });
+    await import('../src/ui/main');
+    await vi.advanceTimersByTimeAsync(50);
+    choose(document.querySelector('[data-row="1"] .ctl'), 'remote');
+    click(document.getElementById('start'));
+    await vi.advanceTimersByTimeAsync(100);
+    const { page, hooks } = await elsewhere(hub, 'u_friend');
+    await vi.advanceTimersByTimeAsync(100);
+    page.session = Session.join(page.net, hooks, page.games[0], 'Robin');
+    page.session.take(1);
+    await vi.advanceTimersByTimeAsync(300);
+    click(document.getElementById('go'));
+    await vi.advanceTimersByTimeAsync(300);
+
+    const seat = () => document.querySelector<HTMLSelectElement>('.gamepop [data-seat="1"], .gamepop [data-olseat="1"]');
+    const pop = () => document.querySelector('.topbar .gamepop');
+    const side = document.querySelector('.side')!;
+    expect(side.textContent).not.toContain('Online game');
+    expect(side.querySelector('#quit, #endgame, select')).toBeNull();
+    expect(document.getElementById('menu')).toBeNull();
+    // All is well: nothing is said of the connection.
+    expect(document.querySelector('.onlinenote')).toBeNull();
+    // Closed until it is asked for; a click elsewhere, Esc and its own button close it.
+    expect(pop()).toBeNull();
+    click(document.getElementById('gamemenu'));
+    expect(seat()!.selectedOptions[0].textContent).toBe('Robin');
+    click(document.querySelector('.round'));
+    expect(pop()).toBeNull();
+    click(document.getElementById('gamemenu'));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(pop()).toBeNull();
+    click(document.getElementById('gamemenu'));
+    click(document.getElementById('gamemenu'));
+    expect(pop()).toBeNull();
+    // It stays open while the game goes on around it, and shows a seat given up.
+    click(document.getElementById('gamemenu'));
+    page.session.take(-1);
+    await vi.advanceTimersByTimeAsync(400);
+    expect(seat()!.selectedOptions[0].textContent).toBe('Open seat');
+    // A seat goes to the AI from here.
+    choose(seat(), 'ai');
+    await vi.advanceTimersByTimeAsync(400);
+    expect(page.session.info.seats[1].kind).toBe('ai');
+    // Deleting asks once more.
+    if (!pop()) click(document.getElementById('gamemenu'));
+    click(document.getElementById('endgame'));
+    expect(document.getElementById('endgame')!.textContent).toBe('Click again to confirm');
+    expect([...hub.docs.keys()].some((k) => k.startsWith('mwgames/'))).toBe(true);
+    click(document.getElementById('endgame'));
+    await vi.advanceTimersByTimeAsync(500);
+    expect([...hub.docs.keys()].some((k) => k.startsWith('mwgames/'))).toBe(false);
+    expect(document.querySelector('.topbar')).toBeNull();
+    expect(hub.errors).toEqual([]);
+  }, 60000);
+
   it('hosts a game from the setup screen, seats a guest, and plays their moves as they arrive', async () => {
     const hub = new Hub();
     (globalThis as { claude?: unknown }).claude = hub.viewer({ id: 'u_owner', level: 'admin' });
@@ -231,64 +290,6 @@ describe('online play on screen', () => {
     expect([...said.Krang]).toEqual([`Waiting for ${called}`]);
     // Nobody plays an AI hero, so there is no name to add.
     expect([...said.Tovak]).toEqual(['Waiting for Tovak']);
-    expect(hub.errors).toEqual([]);
-  }, 60000);
-
-  // Sam, 2026-12-30: "remove the online panel on the side, I don't see a reason for it".
-  it('has no online panel beside the map: the top bar holds Leave, and for the creator who plays each hero and Delete', async () => {
-    const hub = new Hub();
-    (globalThis as { claude?: unknown }).claude = hub.viewer({ id: 'u_owner', level: 'admin' });
-    await import('../src/ui/main');
-    await vi.advanceTimersByTimeAsync(50);
-    choose(document.querySelector('[data-row="1"] .ctl'), 'remote');
-    click(document.getElementById('start'));
-    await vi.advanceTimersByTimeAsync(100);
-    const { page, hooks } = await elsewhere(hub, 'u_friend');
-    await vi.advanceTimersByTimeAsync(100);
-    page.session = Session.join(page.net, hooks, page.games[0], 'Robin');
-    page.session.take(1);
-    await vi.advanceTimersByTimeAsync(300);
-    click(document.getElementById('go'));
-    await vi.advanceTimersByTimeAsync(300);
-
-    const seat = () => document.querySelector<HTMLSelectElement>('.gamepop [data-seat="1"], .gamepop [data-olseat="1"]');
-    const pop = () => document.querySelector('.topbar .gamepop');
-    const side = document.querySelector('.side')!;
-    expect(side.textContent).not.toContain('Online game');
-    expect(side.querySelector('#quit, #endgame, select')).toBeNull();
-    expect(document.getElementById('menu')).toBeNull();
-    // All is well: nothing is said of the connection.
-    expect(document.querySelector('.onlinenote')).toBeNull();
-    // Closed until it is asked for; a click elsewhere, Esc and its own button close it.
-    expect(pop()).toBeNull();
-    click(document.getElementById('gamemenu'));
-    expect(seat()!.selectedOptions[0].textContent).toBe('Robin');
-    click(document.querySelector('.round'));
-    expect(pop()).toBeNull();
-    click(document.getElementById('gamemenu'));
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    expect(pop()).toBeNull();
-    click(document.getElementById('gamemenu'));
-    click(document.getElementById('gamemenu'));
-    expect(pop()).toBeNull();
-    // It stays open while the game goes on around it, and shows a seat given up.
-    click(document.getElementById('gamemenu'));
-    page.session.take(-1);
-    await vi.advanceTimersByTimeAsync(400);
-    expect(seat()!.selectedOptions[0].textContent).toBe('Open seat');
-    // A seat goes to the AI from here.
-    choose(seat(), 'ai');
-    await vi.advanceTimersByTimeAsync(400);
-    expect(page.session.info.seats[1].kind).toBe('ai');
-    // Deleting asks once more.
-    if (!pop()) click(document.getElementById('gamemenu'));
-    click(document.getElementById('endgame'));
-    expect(document.getElementById('endgame')!.textContent).toBe('Click again to confirm');
-    expect([...hub.docs.keys()].some((k) => k.startsWith('mwgames/'))).toBe(true);
-    click(document.getElementById('endgame'));
-    await vi.advanceTimersByTimeAsync(500);
-    expect([...hub.docs.keys()].some((k) => k.startsWith('mwgames/'))).toBe(false);
-    expect(document.querySelector('.topbar')).toBeNull();
     expect(hub.errors).toEqual([]);
   }, 60000);
 
