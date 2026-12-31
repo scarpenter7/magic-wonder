@@ -129,6 +129,15 @@ describe('Attack that comes by itself says where it is from', () => {
     expect(s.combat ? carriedNotes(s) : []).toEqual([]);
   });
 
+  it('Burning Shield can be played from the hand in the Attack phase, with no block before it', () => {
+    const s = play(to(fight({ hand: ['burning-shield'], enemies: ['ironclads'] }), 'attack'), 'burning-shield');
+    expect(s.combat!.points.melee.fire).toBe(4);
+    expect(carriedNotes(s)).toEqual([]);
+    // Not in the Ranged & Siege phase, and in the Block phase it is the Block as ever.
+    expect(plays(fight({ hand: ['burning-shield'] }), 'burning-shield')).toEqual([]);
+    expect(new Set(plays(to(fight({ hand: ['burning-shield'] }), 'block'), 'burning-shield').map((a) => JSON.stringify(gains(a.ops)))).size).toBe(1);
+  });
+
   it('nothing is said, or given, when no enemy was blocked with it', () => {
     const s = to(play(to(fight({ hand: ['burning-shield'], enemies: ['ironclads'] }), 'block'), 'burning-shield'), 'attack');
     expect(s.combat!.points.melee.fire).toBe(0);
@@ -146,7 +155,7 @@ describe('Attack that comes by itself says where it is from', () => {
 
   it('a half closed for its phase says so', () => {
     const s = to(fight({ hand: ['burning-shield', 'fireball'] }), 'attack');
-    expect(phaseWhy(cardOf(s, 'burning-shield').basic, s, me(s))).toBe('Only in the Block phase');
+    expect(phaseWhy(cardOf(s, 'determination').strong, s, me(s))).toBe('Only in the Block phase');
     const b = to(fight({ hand: ['fireball'] }), 'block');
     expect(phaseWhy(cardOf(b, 'fireball').basic, b, me(b))).toBe('Only in the Ranged & Siege or Attack phase');
     expect(phaseWhy(cardOf(s, 'fireball').basic, s, me(s))).toBe('');

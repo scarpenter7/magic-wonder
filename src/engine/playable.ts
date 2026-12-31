@@ -82,7 +82,8 @@ export const SPELL_CARDS: CardDef[] = [
   S('Flame Wall', 'red',
     choice(atk(5, { element: 'fire' }), blk(7, 'fire')),
     choice({ kind: 'perEnemy', effect: atk(5, { element: 'fire' }), bonus: 2 }, { kind: 'perEnemy', effect: blk(7, 'fire'), bonus: 2 })),
-  S('Burning Shield', 'red', all(blk(4, 'fire'), { kind: 'blockFlag', fireAttack: 4 }), all(blk(4, 'fire'), { kind: 'blockFlag', destroy: true, resisted: 'fire' })),
+  // (Its attack can also be had straight from the hand, without a block: Sam, 2026-12-31.)
+  S('Burning Shield', 'red', choice(all(blk(4, 'fire'), { kind: 'blockFlag', fireAttack: 4 }), atk(4, { element: 'fire' })), all(blk(4, 'fire'), { kind: 'blockFlag', destroy: true, resisted: 'fire' })),
   S('Demolish', 'red',
     { kind: 'enemies', armor: -1, ignoreSiteFort: true, resisted: 'fire' },
     all({ kind: 'enemy', destroy: true, resisted: 'fire' }, { kind: 'enemies', armor: -1, resisted: 'fire' })),

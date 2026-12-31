@@ -115,7 +115,7 @@ const Sp = (name: string, nightName: string, color: BasicColor, basic: string, s
 export const SPELLS: SpellDef[] = [
   Sp('Fireball', 'Firestorm', 'red', 'Ranged Fire Attack 5.', 'Take a Wound. Siege Fire Attack 8.'),
   Sp('Flame Wall', 'Flame Wave', 'red', 'Fire Attack 5 or Fire Block 7.', 'The same, +2 for each enemy faced.'),
-  Sp('Burning Shield', 'Exploding Shield', 'red', 'Fire Block 4; if the block succeeds, also Fire Attack 4 in the Attack phase.', 'Fire Block 4; if the block succeeds, the blocked enemy is destroyed.'),
+  Sp('Burning Shield', 'Exploding Shield', 'red', 'Fire Block 4, and if the block succeeds also Fire Attack 4 in the Attack phase; or Fire Attack 4.', 'Fire Block 4; if the block succeeds, the blocked enemy is destroyed.'),
   Sp('Demolish', 'Disintegrate', 'red', 'Ignore site fortifications this turn. Enemies get Armor -1 (minimum 1).', 'Attack phase only: destroy one enemy. The others get Armor -1 (minimum 1).'),
   Sp('Snowstorm', 'Blizzard', 'blue', 'Ranged Ice Attack 5.', 'Take a Wound. Siege Ice Attack 8.'),
   Sp('Mana Bolt', 'Mana Thunderbolt', 'blue', 'Pay a mana: blue Ice Attack 8, red Cold Fire Attack 7, white Ranged Ice Attack 6, green Siege Ice Attack 5.', 'The same at 11, 10, 9 and 8.'),
