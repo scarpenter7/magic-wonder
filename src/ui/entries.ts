@@ -10,6 +10,7 @@ import { heroPortrait } from './figures';
 import { extraOf, growthArt, pictureSvg, skillPicture, tacticPicture, wholeOf, wholeSvg } from './painted';
 import { CITY_INFO, GLOSSARY, SITE_INFO, TERRAIN_INFO, kw } from './glossary';
 import { cityGuards, cityTrade } from './cityinfo';
+import { unitLine } from './phrase';
 import { cap, effectText, esc } from './text';
 import { rewardWords } from './ruins';
 
@@ -278,18 +279,20 @@ function terrainEntries(): Entry[] {
 function unitEntries(): Entry[] {
   return UNITS.map((u): Entry => {
     const text = u.abilities.join(' ');
+    // (Mana that is only paid is not something the Unit gives.)
+    const gives = u.abilities.map((a) => a.replace(/^[^→.]*→ /, '')).join(' ');
     return {
       key: `units:${u.id}`, cat: 'units', id: u.id, name: u.name,
       sub: `${u.elite ? 'Elite' : 'Regular'} · Level ${ROMAN[u.level]} · costs ${u.cost} · Armor ${u.armor}`,
       tags: [...u.resistances.map((r) => `Resists ${r}`), ...u.recruitAt.map((s) => SITE_NAME(s))].slice(0, 4),
-      facets: { kind: [u.elite ? 'elite' : 'regular'], level: [String(u.level)], site: [...u.recruitAt], use: usesOf(text), resist: u.resistances.length ? [...u.resistances] : ['none'] },
+      facets: { kind: [u.elite ? 'elite' : 'regular'], level: [String(u.level)], site: [...u.recruitAt], use: usesOf(gives), resist: u.resistances.length ? [...u.resistances] : ['none'] },
       nums: { cost: u.cost, level: u.level, armor: u.armor },
       text: [u.name, text, u.elite ? 'elite' : 'regular', ...u.recruitAt.map(SITE_NAME), ...u.resistances.map((r) => `resists ${r}`)].join(' '),
       status: UNIT_ABILITIES[u.id] ? 'in' : 'out',
       thumb: () => wide(unitArt(u.id)),
       detail: () => `<div class="enc-hero">${unitFace(u.id, { cls: 'big', terms: true })}</div>
         ${statBox([['Cost', String(u.cost)], ['Level', ROMAN[u.level]], ['Armor', String(u.armor)], ['In the deck', String(u.copies)]])}
-        ${section('Abilities', `<ol class="enc-list-plain">${u.abilities.map((a) => `<li>${kw(a)}</li>`).join('')}</ol>${para('Each Round a ready Unit can use one ability, then it is spent until the next Round.')}`)}
+        ${section('Abilities', `<ol class="enc-list-plain">${u.abilities.map((a) => `<li>${unitLine(a, true, 16)}</li>`).join('')}</ol>${para('Each Round a ready Unit can use one ability, then it is spent until the next Round.')}`)}
         ${u.resistances.length ? section('Resistances', defn(`Resists ${u.resistances.join(' and ')}`, 'Given damage from an attack of that element, it first soaks up its Armor\'s worth without harm, and only then soaks up its Armor\'s worth more and is Wounded.')) : ''}
         ${section('Recruited at', `<p class="enc-links">${u.recruitAt.map((s) => link(`sites:${s}`, `${placeIcon(s, 18)}${esc(SITE_NAME(s))}`)).join('')}</p>${para(GLOSSARY.recruit.text)}`)}`,
     };

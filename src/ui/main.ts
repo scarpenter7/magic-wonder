@@ -3406,12 +3406,23 @@ function combatAside(s: GameState): string {
   return `<div class="box combataside"><h2>${iconSvg('swords', 18)} Combat is on</h2><p class="dim">${combatHidden === fightId(s) ? 'The combat screen is hidden: Combat: show, over the map, brings it back.' : 'The fight is played on the combat screen over the map, and with your hand.'}${tutorial ? ' The lesson goes on there.' : ''}</p></div>`;
 }
 
+/**
+ * What a Unit did, as its panel told it: what was paid, an arrow, what it brought (Sam, 2026-12-31: a bare "white
+ * crystal" reads like the cost of the Illusionists' other ability). For the log, Units are marked as `logText` marks them.
+ */
+function unitDeed(a: Extract<Action, { type: 'useUnit' }>, s: GameState, marked = false): string {
+  const units = s.players[currentPlayerId(s)!].units;
+  const name = (i: number): string => { const def = UNIT[units[i].id]; return marked ? `{unit ${def.id}|${def.name}}` : def.name; };
+  let words = sayAll(decisionPath(a, s).slice(1));
+  for (const o of a.ops) if (o.op === 'readyUnit' || o.op === 'healUnit') words = words.replace(UNIT[units[o.unit].id].name, name(o.unit));
+  return `${name(a.unit)}: ${words}`;
+}
 function describeFor(a: Action, s: GameState): string {
-  try { return actionText(a, s); } catch { return a.type; }
+  try { return a.type === 'useUnit' ? unitDeed(a, s) : actionText(a, s); } catch { return a.type; }
 }
 /** The same for the log, which names the card played and marks spaces and Units (`logText`). */
 function sayFor(a: Action, s: GameState): string {
-  try { return logText(a, s); } catch { return a.type; }
+  try { return a.type === 'useUnit' ? unitDeed(a, s, true) : logText(a, s); } catch { return a.type; }
 }
 
 /** The log's line for an action about to be taken; a sideways card worth more than 1 says what raised it, as a replay does. */

@@ -32,27 +32,32 @@ const U = (
   id: name.toLowerCase().replace(/[^a-z]+/g, '-'), name, elite, level, cost, armor, resistances, recruitAt, copies, abilities,
 });
 
+/**
+ * `abilities` says what is paid and what comes of it, each with its verb (Sam, 2026-12-31: "White crystal" on the
+ * Illusionists "resembles the cost of their other ability"): what is given up, an arrow, what it brings; no arrow where
+ * nothing is. The costs are those of `UNIT_ABILITIES` (playable.ts); a test holds the two together.
+ */
 export const UNITS: UnitDef[] = [
-  U('Peasants', false, 1, 4, 3, 3, ['village'], ['Attack or Block 2', 'Influence 2', 'Move 2']),
-  U('Herbalists', false, 1, 3, 2, 2, ['village', 'monastery'], ['Heal 2', 'Ready a level I or II Unit', 'Gain a green mana token']),
-  U('Foresters', false, 1, 5, 4, 2, ['village'], ['Move 2; forests, hills and swamps cost 1 less this turn (minimum 0)', 'Block 3']),
-  U('Utem Crossbowmen', false, 2, 6, 4, 2, ['village', 'keep'], ['Attack or Block 3', 'Ranged Attack 2']),
-  U('Utem Guardsmen', false, 2, 5, 5, 2, ['village', 'keep'], ['Attack 2', 'Block 4; an enemy blocked this way loses Swift']),
-  U('Utem Swordsmen', false, 2, 6, 4, 2, ['keep'], ['Attack or Block 3', 'Attack or Block 6; this Unit becomes Wounded']),
-  U('Guardian Golems', false, 2, 7, 3, 2, ['keep', 'mageTower'], ['Attack or Block 2', 'Fire Block 4', 'Ice Block 4'], ['physical']),
-  U('Illusionists', false, 2, 7, 2, 2, ['monastery', 'mageTower'], ['Influence 4', 'Stop one unfortified enemy attacking this combat', 'Gain a white crystal'], ['physical']),
-  U('Red Cape Monks', false, 2, 7, 4, 1, ['monastery'], ['Attack or Block 3', 'Fire Attack or Fire Block 4']),
-  U('Northern Monks', false, 2, 7, 4, 1, ['monastery'], ['Attack or Block 3', 'Ice Attack or Ice Block 4']),
-  U('Savage Monks', false, 2, 7, 4, 1, ['monastery'], ['Attack or Block 3', 'Siege Attack 4']),
-  U('Fire Golems', true, 3, 8, 4, 2, ['mageTower', 'keep'], ['Attack or Block 3', 'Ranged Fire Attack 4'], ['physical', 'fire']),
-  U('Ice Golems', true, 3, 8, 4, 2, ['mageTower', 'keep'], ['Attack or Block 3', 'Ice Attack 6'], ['physical', 'ice']),
-  U('Fire Mages', true, 3, 9, 4, 2, ['mageTower', 'monastery'], ['Ranged Fire Attack 3', 'Fire Attack or Fire Block 6', 'Gain a red mana token and a red crystal'], ['fire']),
-  U('Ice Mages', true, 3, 9, 4, 2, ['mageTower', 'monastery'], ['Ice Attack or Ice Block 4', 'Siege Ice Attack 4', 'Gain a blue mana token and a blue crystal'], ['ice']),
-  U('Amotep Gunners', true, 3, 8, 6, 2, ['keep', 'city'], ['Attack or Block 5', 'Ranged Fire Attack 6']),
-  U('Amotep Freezers', true, 3, 8, 6, 2, ['keep', 'city'], ['Attack or Block 5', 'Stop one enemy attacking this combat and give it Armor -3 (minimum 1)']),
-  U('Catapults', true, 3, 9, 4, 3, ['keep', 'city'], ['Siege Attack 3', 'Siege Fire Attack 5', 'Siege Ice Attack 5']),
-  U('Altem Mages', true, 4, 12, 5, 2, ['city'], ['Gain 2 mana tokens of any colours', 'Cold Fire Attack or Block 5; pay blue or red mana for 7, both for 9', 'Pay black mana: all your attacks this combat become Cold Fire, or all become Siege as well'], ['fire', 'ice']),
-  U('Altem Guardians', true, 4, 11, 7, 3, ['city'], ['Attack 5', 'Block 8; an enemy blocked this way loses Swift', 'Pay green mana: all your Units gain every resistance this turn']),
+  U('Peasants', false, 1, 4, 3, 3, ['village'], ['Get Attack or Block 2', 'Get Influence 2', 'Get Move 2']),
+  U('Herbalists', false, 1, 3, 2, 2, ['village', 'monastery'], ['Pay green mana → heal 2', 'Ready a level I or II Unit', 'Get a green mana token']),
+  U('Foresters', false, 1, 5, 4, 2, ['village'], ['Get Move 2, and pay 1 less Move for forests, hills and swamps this turn (minimum 0)', 'Get Block 3']),
+  U('Utem Crossbowmen', false, 2, 6, 4, 2, ['village', 'keep'], ['Get Attack or Block 3', 'Get Ranged Attack 2']),
+  U('Utem Guardsmen', false, 2, 5, 5, 2, ['village', 'keep'], ['Get Attack 2', 'Get Block 4; an enemy blocked this way loses Swift']),
+  U('Utem Swordsmen', false, 2, 6, 4, 2, ['keep'], ['Get Attack or Block 3', 'This Unit takes a Wound → get Attack or Block 6']),
+  U('Guardian Golems', false, 2, 7, 3, 2, ['keep', 'mageTower'], ['Get Attack or Block 2', 'Pay red mana → get Fire Block 4', 'Pay blue mana → get Ice Block 4'], ['physical']),
+  U('Illusionists', false, 2, 7, 2, 2, ['monastery', 'mageTower'], ['Get Influence 4', 'Pay white mana → stop one unfortified enemy from attacking this combat', 'Get a white crystal'], ['physical']),
+  U('Red Cape Monks', false, 2, 7, 4, 1, ['monastery'], ['Get Attack or Block 3', 'Pay red mana → get Fire Attack or Fire Block 4']),
+  U('Northern Monks', false, 2, 7, 4, 1, ['monastery'], ['Get Attack or Block 3', 'Pay blue mana → get Ice Attack or Ice Block 4']),
+  U('Savage Monks', false, 2, 7, 4, 1, ['monastery'], ['Get Attack or Block 3', 'Pay green mana → get Siege Attack 4']),
+  U('Fire Golems', true, 3, 8, 4, 2, ['mageTower', 'keep'], ['Get Attack or Block 3', 'Pay red mana → get Ranged Fire Attack 4'], ['physical', 'fire']),
+  U('Ice Golems', true, 3, 8, 4, 2, ['mageTower', 'keep'], ['Get Attack or Block 3', 'Pay blue mana → get Ice Attack 6'], ['physical', 'ice']),
+  U('Fire Mages', true, 3, 9, 4, 2, ['mageTower', 'monastery'], ['Get Ranged Fire Attack 3', 'Pay red mana → get Fire Attack or Fire Block 6', 'Get a red mana token and a red crystal'], ['fire']),
+  U('Ice Mages', true, 3, 9, 4, 2, ['mageTower', 'monastery'], ['Get Ice Attack or Ice Block 4', 'Pay blue mana → get Siege Ice Attack 4', 'Get a blue mana token and a blue crystal'], ['ice']),
+  U('Amotep Gunners', true, 3, 8, 6, 2, ['keep', 'city'], ['Get Attack or Block 5', 'Pay red mana → get Ranged Fire Attack 6']),
+  U('Amotep Freezers', true, 3, 8, 6, 2, ['keep', 'city'], ['Get Attack or Block 5', 'Pay blue mana → stop one enemy from attacking this combat and give it Armor -3 (minimum 1)']),
+  U('Catapults', true, 3, 9, 4, 3, ['keep', 'city'], ['Get Siege Attack 3', 'Pay red mana → get Siege Fire Attack 5', 'Pay blue mana → get Siege Ice Attack 5']),
+  U('Altem Mages', true, 4, 12, 5, 2, ['city'], ['Get 2 mana tokens of any colours', 'Get Cold Fire Attack or Block 5. Pay blue or red mana → get 7 instead; pay both → get 9', 'Pay black mana → all your attacks this combat become Cold Fire, or all become Siege as well'], ['fire', 'ice']),
+  U('Altem Guardians', true, 4, 11, 7, 3, ['city'], ['Get Attack 5', 'Get Block 8; an enemy blocked this way loses Swift', 'Pay green mana → all your Units get every resistance this turn']),
 ];
 
 export interface ActionCardDef {
