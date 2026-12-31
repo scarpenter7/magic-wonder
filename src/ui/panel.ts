@@ -6,20 +6,24 @@
  *
  * Here the decisions are worked out and written; main.ts says where the panel stands and what its buttons do.
  */
-import { CARDS, ENEMY, SKILL, currentPlayerId, terrainCost, tollsOf, type Action, type BasicColor, type GameState, type Terrain } from '../engine';
+import { CARDS, ENEMY, SKILL, UNIT, currentPlayerId, terrainCost, tollsOf, type Action, type BasicColor, type GameState, type Player, type Terrain } from '../engine';
 import { LOCK, PAY_NOTHING, anyOrder, isPay, question, spends, type Leaf } from './choices';
 import { FLIPS_BACK, against, enemyAfter, hints } from './hints';
-import { closedWords, type Closed } from './options';
+import { type Closed } from './options';
 import { actionIcon } from './acticons';
 import { cap, esc, opText } from './text';
+import { costs as gives, either, iconText, leadIcon, manaWords, markup, say, toEnemy, toOneEnemy } from './phrase';
 import { kw } from './glossary';
 import { explained, manaRules, paymentsOf, tollNote, woundCount, woundWarning, type WoundWarning } from './woundwarn';
 
 export interface PanelOption {
   label: string;
-  /** The words on its button, and what follows from it by itself. */
+  /** What it is called, and what follows from it by itself, in the short words of its label. */
   text: string;
   then: string;
+  /** The same as they are shown, with verbs, and an arrow from what is given up to what it brings (phrase.ts). */
+  words: string;
+  gets: string;
   /** What it uses up, beside what it brings: "you have 2", "lost when your turn ends". */
   cost: string;
   /** It brings all that the others bring, and more. */
@@ -51,6 +55,8 @@ export interface PanelView {
   tips: string[];
   /** What comes with it whatever is chosen, and is no choice itself: "take a Wound", "pay green crystal". */
   sure: string[];
+  /** All that `trail` comes to, in words: what is given up, an arrow, what it brings. */
+  sum: string;
   /** The Wounds that the action all the answers add up to costs, or may. */
   wounds: WoundWarning | null;
   /** Rivals' Skills and Spells that make some of the mana on offer cost a Wound, until `wounds` says so. */
@@ -115,10 +121,11 @@ function asked(shared: string, labels: string[], options: PanelOption[], a: Acti
   if (every(/^discard /)) return { ask: 'Which card do you discard?', note: 'It goes to your discard pile. Pick it here, or click it in your hand' };
   if (every(/^throw away /)) return { ask: 'Which card do you throw away?', note: 'It leaves the game for good. Pick it here, or click it in your hand' };
   if (every(/^with /)) return { ask: 'Which card do you play with it?', note: 'Pick it here, or click it in your hand' };
-  if (every(/^set the /)) return { ask: 'Which die do you set?', note: '' };
-  if (every(/^to \w+, for /)) return { ask: 'Set it to which colour?', note: '' };
+  if (every(/^set the /)) return { ask: 'Which die do you turn?', note: '' };
+  if (every(/^\w+: (?:gain a crystal of the colour named|Wounds for its crystals|nobody holds)/)) return { ask: 'Which colour do you name?', note: /^Gain a crystal of the colour named/.test(shared) ? shared.replace('Gain a crystal of the colour named', 'You get a crystal of it') : '' };
+  if (every(/^to \w+, for /)) return { ask: 'Turn it to which colour?', note: '' };
   if (every(/^claim the /)) return { ask: 'Which die do you keep until the Round ends?', note: '' };
-  if (every(/^take .* (?:to hand|to the discard pile)$/)) return { ask: 'Which card do you take?', note: '' };
+  if (every(/^take .* (?:to hand|to the discard pile)$/)) return { ask: 'Which card do you take?', note: every(/ to hand$/) ? 'It goes into your hand' : every(/ to the discard pile$/) ? 'It goes into your discard pile' : '' };
   if (options.length > 1 && options.every((o) => o.ground)) return { ask: 'Which terrain costs less this turn?', note: 'Point at one to see it on the map' };
   if (/^\d\w\w mana token$/.test(shared)) return { ask: `${shared}: which colour?`, note: '' };
   if (every(/mana token/)) return { ask: 'Which mana do you want?', note: '' };
@@ -126,13 +133,63 @@ function asked(shared: string, labels: string[], options: PanelOption[], a: Acti
   if (options.length > 1 && shared && options.every((o) => o.enemy !== undefined && o.enemy === options[0].enemy)) return { ask: `What should it do to ${shared}?`, note: '' };
   // (Two things to do to an enemy are two questions in one: "Prowlers: attack -1", "Prowlers: Armor -1".)
   if (options.length > 1 && options.every((o) => o.enemy !== undefined) && new Set(options.map((o) => o.enemy)).size < options.length && !shared) return { ask: 'What should it do, and to which enemy?', note: '' };
-  if (options.length > 1 && options.every((o) => o.enemy !== undefined || o.label === NO_MORE)) return { ask: 'Which enemy?', note: shared };
+  if (options.length > 1 && options.every((o) => o.enemy !== undefined || o.label === NO_MORE)) return { ask: 'Which enemy?', note: shared && toEnemyNote(shared) };
   if (every(/^ready |carries it$|^heal (?!\d)/i)) return { ask: 'Which Unit?', note: '' };
   if (every(/^(?:spend|spend none) .*'s /)) return { ask: 'Which of their Units is spent?', note: '' };
+  if (every(/^cast .+ from the offer$/)) return { ask: 'Which Spell do you cast?', note: '' };
   if (every(/ from the offer$/)) return { ask: 'Which Unit from the offer?', note: '' };
   if (every(/^put (?:on top of|under) the deck$/)) return { ask: 'Where do the cards go?', note: '' };
   if (options.length > 1 && options.every((o) => o.card)) return { ask: 'Which card?', note: '' };
-  return { ask: 'What should it do?', note: shared };
+  // (What the answers share is said in full in each of them.)
+  return { ask: 'What should it do?', note: '' };
+}
+
+/** What is done to the enemy still to be picked: "Pay blue mana → stop it from attacking and lower its Armor by 3". */
+function toEnemyNote(shared: string): string {
+  const [, what, pay] = /^(.*?)(?: \((pay [\w ]+)\))?$/.exec(shared)!;
+  const words = toEnemy(what);
+  return cap(words ? `${pay ? `${pay} → ` : ''}${words}` : /^Attack \d/.test(shared) ? `get ${shared}` : shared);
+}
+
+/** An answer as its button says it, given the question above it: a thing where that asks for one, and otherwise all it does. */
+function answerWords(k: string, o: PanelOption, ask: string): string {
+  let m: RegExpExecArray | null;
+  if (k === NO_MORE || k === PAY_NOTHING || o.ground) return o.text;
+  if (isPay(k)) return o.text.startsWith('Yes, ') ? `Yes, ${say([k])}` : cap(manaWords(k.slice(4), false));
+  if ((m = /^(\w+) (token|crystal|Source die|stolen die) becomes (\w+) mana$/.exec(k))) return `${cap(manaWords(`${m[1]} ${m[2]}`, false))} → ${m[3]} mana`;
+  if ((m = /^to (\w+), for (2 \w+ mana tokens)$/.exec(k))) return `${cap(m[1])}: get ${m[2]}`;
+  if ((m = /^(?:set|claim) the (\w+) (?:Source )?die/.exec(k))) return `${cap(m[1])} Source die`;
+  if ((m = /^put (on top of|under) the deck$/.exec(k))) return `${cap(m[1])} your deck`;
+  if ((m = /^(\w+): (?:Wounds for|nobody holds)/.exec(k))) return `${cap(m[1])}: ${say([k])}`;
+  if (/^What should it do to /.test(ask)) return cap(toEnemy(o.text) ?? say([k]));
+  if (ask === 'Which enemy?' && o.text.includes(': ')) return cap(say([k]));
+  if (/^Which (?:enemy|card|colour)/.test(ask) || / which colour\?$/.test(ask) || ask === 'How many Wounds do you throw away?') return o.text;
+  if (/^Which (?:crystal|mana) do you want/.test(ask) && /^\w+ (?:crystal|mana token)$/i.test(o.text)) return o.text;
+  if ((m = /^spend (.+)$/.exec(k))) return /^spend none of /.test(k) ? cap(say([k])) : m[1];
+  if ((m = /^(.+) carries it$/.exec(k))) return `Give it to ${m[1]}`;
+  if ((m = /^cast (.+) from the offer$/.exec(k)) && /^Which Spell/.test(ask)) return m[1];
+  if (ask === 'Which Unit from the offer?') return o.text.replace(/ from the offer$/, '');
+  return cap(say([k]));
+}
+
+/** What is asked next, where the answers there differ from one answer here to another: "get Move 3 or Influence 3". */
+function comesNext(next: string[], label: string): string {
+  const colors = next.map((x) => /^(?:\d\w\w mana token: )?(\w+)(?: mana token)?$/.exec(x)?.[1] ?? '');
+  if (next.every((x) => /mana token/.test(x)) && colors.every(Boolean)) return `get ${colors.join(' or ')} mana`;
+  if (next.every((x) => /^set the /.test(x))) return 'then turn a Source die to a colour you pick';
+  if (next.every((x) => CARD_BY_NAME.has(x.replace(/^a second /, '')))) return `then ${next.length > 2 ? `${next.slice(0, -1).join(', ')} or ${next[next.length - 1]}` : next.join(' or ')}`;
+  // (Which of the others' Units: asked next in any case, and long to tell.)
+  if (next.every((x) => /^spend /.test(x))) return '';
+  const one = toOneEnemy(next);
+  if (one && toOneEnemy([label])) return 'then the same to another enemy, if you like';
+  return one ?? either(next.map((x) => say([x])));
+}
+
+/** Ruthless Coercion spends a part of its Influence at once on making Units ready: how much, said with what is left. */
+function spoken(labels: string[], a: Action, p: Player): string[] {
+  if (a.type !== 'playCard' || !a.ops.some((o) => o.op === 'influence')) return labels;
+  const spent = a.ops.reduce((n, o) => n + (o.op === 'readyUnit' ? 2 * UNIT[p.units[o.unit].id].level : 0), 0);
+  return spent ? labels.map((x) => (/^Influence \d+$/.test(x) ? `${x} after ${spent} for Units` : x)) : labels;
 }
 
 /** The decisions of these actions, given the answers taken so far (`picks`, from the first; see `decisionPath`). */
@@ -150,10 +207,10 @@ export function panelView(given: Leaf[], picks: string[], s: GameState): PanelVi
   let live = true;
   let asks = true;
   /** What is settled once an answer is taken: all that every way on from it brings, and what is asked next where that is short. */
-  const known = (group: Leaf[], d: number): string => {
+  const known = (group: Leaf[], d: number): string[] => {
     const shared = group[0].path.slice(d).filter((x) => !isPay(x) && !/^\d\w\w mana token/.test(x) && group.every((l) => l.path.slice(d).includes(x)));
-    if (group.length === 1) return group[0].path.slice(d).filter((x) => x !== NO_MORE).map(plain).join(', ');
-    return shared.map(plain).join(', ');
+    if (group.length === 1) return group[0].path.slice(d).filter((x) => x !== NO_MORE).map(plain);
+    return shared.map(plain);
   };
   const plain = (x: string): string => { const m = /^(.*) is turned face down$/.exec(x); const id = m && Object.keys(FLIPS_BACK).find((k) => SKILL[k].name === m[1]); if (id) return FLIPS_BACK[id]; const side = /^the next card played sideways gives (\d), or (\d) if it is (\w+)$/.exec(x); return side ? `gives ${side[1]}, or ${side[2]} with a ${side[3]} card` : x; };
   /** What an answer uses up, or what else is worth knowing of it. */
@@ -185,6 +242,8 @@ export function panelView(given: Leaf[], picks: string[], s: GameState): PanelVi
     const labels = [...by.keys()];
     const named = labels.filter((x) => x !== NO_MORE);
     const q = question(named);
+    const brings = new Map<string, string[]>();
+    const nextOf = new Map<string, string[]>();
     const options = [...by].map(([k, group]): PanelOption => {
       // Answers given further on are kept where they are still possible.
       const path = [...trail.slice(0, d), k];
@@ -193,7 +252,8 @@ export function panelView(given: Leaf[], picks: string[], s: GameState): PanelVi
       const ground = group[0].a.type === 'playCard' ? group[0].a.ops.find((o) => o.op === 'terrain') : undefined;
       const one = ground?.op === 'terrain' && ground.reduce?.terrains.length === 1 && /^pay \d less for/.test(k) ? ground.reduce : undefined;
       let text = k === NO_MORE ? NO_MORE : q.ask && named.length > 1 ? q.short(k) : isPay(k) ? cap(k.slice(4)) : cap(k);
-      let then = known(group, d + 1);
+      brings.set(k, known(group, d + 1));
+      let then = brings.get(k)!.join(', ');
       if (one) {
         const before = terrainCost(s, p, one.terrains[0]);
         const after = terrainCost(s, { ...p, terrain: { ...p.terrain, reduce: [...p.terrain.reduce, one] } }, one.terrains[0]);
@@ -202,13 +262,13 @@ export function panelView(given: Leaf[], picks: string[], s: GameState): PanelVi
       }
       const enemy = s.combat ? enemyIn(group) : undefined;
       const cost = [enemy !== undefined && only ? enemyAfter(only.a, enemy, s) : '', costs(k, group[0].a, then)].filter(Boolean).join('. ');
-      return { label: k, text, then, cost, fixed: group.every((l) => l.fixed), ...(toll(group) ? { wound: toll(group) } : {}), path, on: chosen === k, only, card: a0(group[0]) ? cardIn(k) : undefined, ...(enemy !== undefined ? { enemy } : {}), ...(one ? { ground: one.terrains[0] } : {}) };
+      return { label: k, text, then, words: '', gets: '', cost, fixed: group.every((l) => l.fixed), ...(toll(group) ? { wound: toll(group) } : {}), path, on: chosen === k, only, card: a0(group[0]) ? cardIn(k) : undefined, ...(enemy !== undefined ? { enemy } : {}), ...(one ? { ground: one.terrains[0] } : {}) };
     });
     if (named.includes(PAY_NOTHING)) for (const o of options) o.text = o.label === PAY_NOTHING ? 'No, nothing more' : `Yes, ${o.label.slice(4)}`;
     // Where what is asked next differs from one answer to the other, it is told now ("Attack 3 or Ice Attack 4").
     if (options.length > 1) {
       const nexts = [...by.values()].map((g) => [...new Set(g.map((l) => l.path[d + 1]).filter((x) => x && !isPay(x)))]);
-      if (new Set(nexts.map((x) => [...x].sort().join())).size > 1) options.forEach((o, i) => { if (!o.then && nexts[i].length > 1 && nexts[i].length < 5) o.then = question(nexts[i]).ask || nexts[i].every((x) => /mana token$/.test(x)) ? `${nexts[i].map((x) => x.replace(/ mana token$/, '')).join(' or ')} mana` : nexts[i].join(' or '); });
+      if (new Set(nexts.map((x) => [...x].sort().join())).size > 1) options.forEach((o, i) => { if (!o.then && nexts[i].length > 1 && nexts[i].length < 5) nextOf.set(o.label, nexts[i]), o.then = question(nexts[i]).ask || nexts[i].every((x) => /mana token$/.test(x)) ? `${nexts[i].map((x) => x.replace(/ mana token$/, '')).join(' or ')} mana` : nexts[i].join(' or '); });
     }
     // Where they bring different things, one that brings the least says that it is all.
     if (now[0].a.type === 'useSkill' && options.every((o) => isPay(o.label))) {
@@ -222,11 +282,26 @@ export function panelView(given: Leaf[], picks: string[], s: GameState): PanelVi
     if (named.length > 1 && !q.ask) { const cut = named[0].indexOf('; '); if (cut > 0 && named.every((x) => x.endsWith(named[0].slice(cut)))) { tail = named[0].slice(cut + 2); for (const o of options) if (o.label !== NO_MORE) o.text = cap(o.label.slice(0, o.label.length - tail.length - 2)); } }
     // What every answer brings alike is said once.
     const same = options.length > 1 && options[0].then && options.every((o) => o.then === options[0].then) ? options[0].then : '';
+    const sameWords = same && say(spoken(brings.get(options[0].label)!, by.get(options[0].label)![0].a, p));
     if (same) for (const o of options) o.then = '';
     const { ask, note } = asked(q.ask && named.length > 1 ? q.ask : '', named, options, now[0].a);
     // (One answer beside others that are only closed for now: what is asked is what it should do.)
-    if (named.length === 1 && closed.length && /^Which (?:crystal|mana|Unit)/.test(ask)) return { ask: 'What should it do?', note: same, options, closed, answered: chosen !== null };
-    return { ask, note: [note, tail && cap(tail), same && `Whichever you pick: ${same}`].filter(Boolean).join('. '), options, closed, answered: chosen !== null };
+    const what = named.length === 1 && closed.length && /^Which (?:crystal|mana|Unit)/.test(ask);
+    for (const o of options) {
+      const next = nextOf.get(o.label);
+      const a = by.get(o.label)![0].a;
+      const then = spoken(brings.get(o.label)!, a, p);
+      const only = o.then.endsWith(' only') ? ' only' : '';
+      const q = what ? 'What should it do?' : ask;
+      // What an answer comes to is said in one, where that is what is asked: "Take a Wound → get Attack 9".
+      const whole = /^(?:What should it do|Which Unit)\?$/.test(q) && !next && !!o.then && !only;
+      o.words = whole ? cap(say([...spoken([o.label], a, p), ...then])) : answerWords(spoken([o.label], a, p)[0], o, q);
+      const gets = !o.then || whole ? '' : o.ground ? o.then : next ? comesNext(next, o.label) : then.every((x) => CARD_BY_NAME.has(x)) ? `and ${then.join(' and ')}` : say(then) + only;
+      // An answer that gives something up points to what that brings.
+      o.gets = gets && gives([o.label]) && !gives(then) && !/^then |→/.test(gets) ? `→ ${gets}` : gets;
+    }
+    if (what) return { ask: 'What should it do?', note: sameWords && cap(sameWords), options, closed, answered: chosen !== null };
+    return { ask, note: [note, tail && cap(tail), same && `Whichever you pick: ${sameWords}`].filter(Boolean).join('. '), options, closed, answered: chosen !== null };
   };
   /** A Wound among them has no picture to choose by, and a cast Spell is no card of the hand; every other card has one. */
   const a0 = (l: Leaf): boolean => 'ops' in l.a || l.a.type === 'yield' || l.a.type === 'mindSteal';
@@ -273,7 +348,8 @@ export function panelView(given: Leaf[], picks: string[], s: GameState): PanelVi
   const [any] = all;
   sure.unshift(...any.path.slice(1).filter((x) => isPay(x) && x !== PAY_NOTHING && !asked1.has(x) && all.every((l) => l.path.includes(x))));
   const done = asks ? leaves[0] : null;
-  return { steps, done, wounds: done && woundWarning(s, [done.a], NAME(done.a, s)), rules: done && toll([done]) ? [] : rules.map((r) => `${r.name}: ${r.short.charAt(0).toLowerCase()}${r.short.slice(1)}`), trail, on: leaves[0].a, tips: hints(given.map((l) => l.a), s), sure, locked: given.every((l) => l.fixed) };
+  const said = done && !['yield', 'mindSteal', 'chooseCrystal'].includes(done.a.type) ? trail.slice(1) : trail;
+  return { steps, done, sum: done ? cap(say(spoken(said, done.a, p))) : '', wounds: done && woundWarning(s, [done.a], NAME(done.a, s)), rules: done && toll([done]) ? [] : rules.map((r) => `${r.name}: ${r.short.charAt(0).toLowerCase()}${r.short.slice(1)}`), trail, on: leaves[0].a, tips: hints(given.map((l) => l.a), s), sure, locked: given.every((l) => l.fixed) };
 }
 
 /** What main.ts draws with: the pictures it knows how to make, and how a path becomes a button's number. */
@@ -303,20 +379,27 @@ export function panelHtml(v: PanelView, o: PanelParts): string {
     return `<div class="panelbar" data-panelbar role="status"><b>${esc(o.title)}</b><span>is waiting for you</span><button class="primary" data-panelshow>Show ▴</button>${cancel}</div>`;
   }
   // (Its words are plain: the help of a term would open over the button that does it, just as the pointer stands on it.)
+  /** The words of an answer after the icon of what it does; where it does several things each has its own before it. */
+  const answer = (words: string, label: string, picture = ''): string => {
+    const lead = leadIcon(words, 22);
+    // (An answer of one word, "Red", has the icon of what it stands for.)
+    const icon = picture || lead.icon || (/class="ic"/.test(lead.html) ? '' : leadIcon(say([label]), 22).icon || actionIcon(label, v.on));
+    return `${icon}<span>${picture ? markup(words) : lead.html}`;
+  };
   const opt = (x: PanelOption, ahead: boolean): string => {
     const lock = x.fixed && !v.locked ? LOCK : '';
-    const then = `${x.then ? `<small class="gets">${esc(cap(x.then))}</small>` : ''}${x.wound ? `<small class="costswound">${esc(x.wound)}</small>` : ''}${[[x.cost, lock && 'Cannot be undone'].filter(Boolean).join('. ')].filter(Boolean).map((w) => `<small>${esc(w)}</small>`).join('')}`;
-    const attrs = ahead ? 'disabled' : `data-pick="${o.pick(x.path)}" aria-pressed="${x.on}"`;
+    const then = `${x.then ? `<small class="gets">${iconText(x.gets.startsWith('→') ? x.gets : cap(x.gets), false, 16)}</small>` : ''}${x.wound ? `<small class="costswound">${esc(x.wound)}</small>` : ''}${[[x.cost, lock && 'Cannot be undone'].filter(Boolean).join('. ')].filter(Boolean).map((w) => `<small>${esc(w)}</small>`).join('')}`;
+    const attrs = `data-answer="${esc(x.text)}" ` + (ahead ? 'disabled' : `data-pick="${o.pick(x.path)}" aria-pressed="${x.on}"`);
     if (x.card && !ahead) return `<button class="opt cardopt${x.on ? ' on' : ''}" ${attrs} aria-label="${esc(x.text)}" data-optcard="${esc(x.card)}" data-terms>${o.card(x.card)}${lock}${then}</button>`;
     const picture = x.enemy !== undefined ? `<span class="optpic">${o.enemy(x.enemy)}</span>` : '';
-    return `<button class="opt${x.on ? ' on' : ''}${ahead ? ' ahead' : ''}${x.best ? ' best' : ''}" ${attrs}${x.enemy !== undefined ? ` data-optenemy="${x.enemy}"` : ''}${x.ground ? ` data-optground="${x.ground}"` : ''} data-terms>${picture || (isPay(x.label) && o.mana(x.label)) || actionIcon(x.text, v.on)}<span>${esc(x.text)}${lock}${then}</span></button>`;
+    return `<button class="opt${x.on ? ' on' : ''}${ahead ? ' ahead' : ''}${x.best ? ' best' : ''}" ${attrs}${x.enemy !== undefined ? ` data-optenemy="${x.enemy}"` : ''}${x.ground ? ` data-optground="${x.ground}"` : ''} data-terms>${answer(x.words, x.label, picture || (isPay(x.label) ? o.mana(x.label) : ''))}${lock}${then}</span></button>`;
   };
-  const steps = v.steps.map((st, i) => `<section class="pstep${st.answered ? ' answered' : st.ahead ? ' later' : ' now'}${st.options.some((x) => x.card) ? ' cards' : ''}"><h3>${v.steps.length > 1 ? `<i>${i + 1}</i>` : ''}<span class="ask">${esc(st.ask)}</span>${st.note ? `<small>${kw(st.note)}</small>` : ''}</h3><div class="popts">${st.options.map((x) => opt(x, !!st.ahead)).join('')}${st.closed.map((x) => `<button class="closedopt" disabled>${actionIcon(x.text)}<span>${esc(closedWords(x))}<small>${esc(x.why)}</small></span></button>`).join('')}</div></section>`).join('');
+  const steps = v.steps.map((st, i) => `<section class="pstep${st.answered ? ' answered' : st.ahead ? ' later' : ' now'}${st.options.some((x) => x.card) ? ' cards' : ''}"><h3>${v.steps.length > 1 ? `<i>${i + 1}</i>` : ''}<span class="ask">${esc(st.ask)}</span>${st.note ? `<small>${iconText(st.note, true, 16)}</small>` : ''}</h3><div class="popts">${st.options.map((x) => opt(x, !!st.ahead)).join('')}${st.closed.map((x) => `<button class="closedopt" data-answer="${esc(cap(x.text))}" disabled>${answer(cap(say([x.text])), x.text)}<small>${esc(x.why)}</small></span></button>`).join('')}</div></section>`).join('');
   const open = v.steps.find((st) => !st.answered);
-  const tips = [...v.tips, ...(v.sure.length ? [`With any choice: ${v.sure.join(', ')}`] : []), ...(v.locked ? ['It cannot be undone once played'] : [])].map((x) => `<li>${kw(x)}</li>`).join('');
-  const sum = v.done ? cap(v.trail.slice(v.done.a.type === 'yield' || v.done.a.type === 'mindSteal' || v.done.a.type === 'chooseCrystal' ? 0 : 1).filter((x) => x !== NO_MORE).join(', ')) : open?.ask ?? '';
+  const tips = [...v.tips, ...(v.sure.length ? [`With any choice: ${say(v.sure)}`] : []), ...(v.locked ? ['It cannot be undone once played'] : [])].map((x) => `<li>${iconText(x, true)}</li>`).join('');
+  const sum = v.done ? v.sum : open?.ask ?? '';
   return `<div class="choices cardpanel at-${o.place}" data-panel="${esc(o.key)}" role="dialog" aria-label="${esc(o.title)}">
-    <div class="phead2"><div><b>${esc(o.title)}</b>${o.sub ? `<small>${kw(o.sub)}</small>` : ''}</div><button data-panelhide title="Put the panel away to see what is behind it. What you have chosen is kept.">Hide ▾</button></div>
+    <div class="phead2"><div><b>${esc(o.title)}</b>${o.sub ? `<small>${iconText(o.sub, true, 16)}</small>` : ''}</div><button data-panelhide title="Put the panel away to see what is behind it. What you have chosen is kept.">Hide ▾</button></div>
     ${v.rules.length ? `<ul class="ptips tolls" data-tolls>${v.rules.map((x) => `<li>${explained(x)}</li>`).join('')}</ul>` : ''}${tips ? `<ul class="ptips">${tips}</ul>` : ''}<div class="psteps n${v.steps.length}">${steps}</div>${v.wounds ? `<div class="pwound" data-pwound role="alert">${o.wound}<div><b>${v.wounds.n ? `This gives you ${woundCount(v.wounds.n)}` : 'This may give you a Wound'}</b>${[...v.wounds.why, ...v.wounds.then].map((x) => `<p>${explained(x)}</p>`).join('')}</div></div>` : ''}
-    <div class="pfoot"><span class="psum" role="status">${v.done ? kw(sum) : esc(sum)}${v.done?.fixed ? `<small>${LOCK} Cannot be undone</small>` : ''}</span>${cancel}${v.done ? `<button class="primary go" data-act="${v.done.index}" data-panelgo>${esc(o.go)}${v.done.fixed ? LOCK : ''}</button>` : `<button class="primary go" disabled>${esc(o.go)}</button>`}</div></div>`;
+    <div class="pfoot"><span class="psum" role="status">${v.done ? iconText(sum, true) : esc(sum)}${v.done?.fixed ? `<small>${LOCK} Cannot be undone</small>` : ''}</span>${cancel}${v.done ? `<button class="primary go" data-act="${v.done.index}" data-panelgo>${esc(o.go)}${v.done.fixed ? LOCK : ''}</button>` : `<button class="primary go" disabled>${esc(o.go)}</button>`}</div></div>`;
 }

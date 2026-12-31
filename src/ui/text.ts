@@ -205,8 +205,8 @@ export function opText(o: Op, s: GameState, p: Player): string {
     case 'justice': return 'physical attacks count double in the Attack phase; enemies lose Physical Resistance';
     case 'enemies': return `target all enemies: ${[o.armor && `Armor ${o.armor}${o.fortifiedArmor ? ` (${o.fortifiedArmor} if fortified)` : ''}`, o.loseFort && 'lose fortification', o.loseRes && 'lose resistances'].filter(Boolean).join(', ')}${UNLESS(o.armor || o.loseFort || o.loseRes ? o.resisted : undefined)}${o.ignoreSiteFort ? '; walls ignored' : ''}`.replace('all enemies: ;', 'all enemies:');
     case 'unitsResistAll': return 'Units gain all resistances';
-    case 'recruitBonus': return 'bonus for each Unit recruited';
-    case 'courtesy': return 'Fame if you deal with locals';
+    case 'recruitBonus': return `${o.fame ? `Fame +${o.fame} and ` : ''}Reputation +${o.reputation} for each Unit recruited this turn`;
+    case 'courtesy': return `Fame +1${o.reputation ? ' and Reputation +1' : ''} if you spend Influence at a site this turn`;
     case 'goldAnytime': return 'gold mana works at night';
     case 'moveBonus': return o.persistent ? '+1 Move from every other Move card' : '+1 Move from the next Move card';
     case 'harvest': return o.charges > 1 ? 'after each step, may discard a card for a crystal' : 'after one step, may discard a card for a crystal';

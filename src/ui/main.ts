@@ -40,6 +40,7 @@ import { reachable, type Reach } from './reach';
 import { tileWords, wayMark, wayWords, waysFor, type WayWords, type Ways } from './ways';
 import { FAMILIES, LOCK, decisionPath, distinct, heldDice, openingPath, setView, treeView, type Family, type HeldDice, type Leaf } from './choices';
 import { panelHtml, panelView, type PanelView } from './panel';
+import { headline, skillLine } from './phrase';
 import { healUses, influenceUses, leftover, leftoverHtml, manaUses, moveUses } from './leftover';
 import { Turns, pastTurns, rewindHtml, rewound, turnPlace, type PastTurn } from './rewind';
 import { followWholeLog, linesAsTurns, moreEarly, noEarly, olderLines, openWholeLog, readEarly, type Early, type LogBlock, type LogLook } from './wholelog';
@@ -2628,8 +2629,8 @@ function decisions(s: GameState, p: Player, acts: Action[], scope: string, leave
   const sub = again ? `Time ${times - again.left + 1} of ${times}. You see what each brings before you choose the next.`
     : a.type === 'chooseCrystal' ? (p.crystalRolls?.rolls.includes('gold') && !p.crystalChoices.length ? 'The die came up gold: the colour is yours to choose.' : 'More than one colour was lost, and you may keep one of them.')
     : a.type === 'yield' ? `${s.players[s.mindRead!.by].name} named ${s.mindRead!.color}: one card of that colour goes to your discard pile.`
-    : a.type === 'playCard' && (a.mode === 'basic' || a.mode === 'strong') ? `${cap(effectText(CARDS[p.hand[a.handIndex]][a.mode], true))}${((part) => (part ? `. ${part.gives ? `${part.gives}. ` : ''}${part.why}.` : ''))(leaves.some((x) => x.lists?.length) ? null : partOnly(CARDS[p.hand[a.handIndex]][a.mode], s, p, acts.filter((x) => x.type === 'playCard')))}`
-    : a.type === 'useSkill' ? SKILL[a.skill].effect : '';
+    : a.type === 'playCard' && (a.mode === 'basic' || a.mode === 'strong') ? `${headline(CARDS[p.hand[a.handIndex]][a.mode])}${((part) => (part ? `. ${part.gives ? `${part.gives}. ` : ''}${part.why}.` : ''))(leaves.some((x) => x.lists?.length) ? null : partOnly(CARDS[p.hand[a.handIndex]][a.mode], s, p, acts.filter((x) => x.type === 'playCard')))}`
+    : a.type === 'useSkill' ? skillLine(SKILL[a.skill].effect) : '';
   const go = again || a.type === 'mindSteal' ? 'Do this' : a.type === 'chooseCrystal' ? 'Take it' : a.type === 'yield' ? 'Give it up' : `${a.type === 'playCard' ? 'Play' : 'Use'} ${title}`;
   // The map or the enemies stay in sight where they are part of the decision. (In a lesson whose coach has had to take
   // the side column, the panel leaves it that.)
