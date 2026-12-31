@@ -41,7 +41,7 @@ export interface Variant {
 }
 
 /** Steps a play may have besides attacking and blocking and still be counted by arithmetic alone. */
-const PLAIN = new Set<Op['op']>(['pay', 'attack', 'block', 'featureBlock', 'blockFlag', 'wound', 'reputation', 'fame', 'discard', 'throwAway', 'playExtra', 'shifted']);
+const PLAIN = new Set<Op['op']>(['pay', 'attack', 'block', 'featureBlock', 'blockFlag', 'wound', 'reputation', 'fame', 'discard', 'throwAway', 'playExtra', 'shifted', 'diplomacy']);
 
 const ZERO = (): Pool => ({ physical: 0, fire: 0, ice: 0, coldFire: 0 });
 

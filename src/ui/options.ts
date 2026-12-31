@@ -103,7 +103,7 @@ function whyNot(e: Effect, s: GameState, p: Player): string {
     case 'enemy':
       if (!phase) return ONLY_IN_FIGHT;
       if (e.destroy && phase !== 'attack') return 'Only in the Attack phase';
-      if ((e.noAttack || e.attack) && phase === 'attack') return 'Not in the Attack phase';
+      if ((e.noAttack || e.attack) && phase === 'attack' && !(e.noAttack && (e.armor || e.loseResist))) return 'Not in the Attack phase';
       return 'No enemy it can be used on';
     case 'enemies': return phase ? '' : ONLY_IN_FIGHT;
     case 'attacksBecome': return !phase ? ONLY_IN_FIGHT : phase === 'ranged' || phase === 'attack' ? 'Already in effect' : 'Only in the Ranged & Siege or Attack phase';
@@ -114,6 +114,16 @@ function whyNot(e: Effect, s: GameState, p: Player): string {
 
 /** Whether the rules allow it now, and it does something. */
 const can = (e: Effect, s: GameState, p: Player): boolean => { try { return resolutions(s, p, e).some((ops) => ops.some((o) => o.op !== 'pay') && !tooLate(s, p, ops)); } catch { return true; } };
+
+/**
+ * Why a half of a card cannot be used in the phase of the fight going on ("Only in the Block phase"); '' where the
+ * phase is not what stands in the way.
+ */
+export function phaseWhy(e: Effect, s: GameState, p: Player): string {
+  if (!s.combat) return '';
+  const why = whyNot(e, s, p);
+  return /^(Only in|Not (in|during)) /.test(why) ? why : '';
+}
 
 const orList = (words: string[]): string => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} or ${words[words.length - 1]}`);
 

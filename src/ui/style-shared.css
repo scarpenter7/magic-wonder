@@ -898,6 +898,7 @@ body[data-theme="midjourney"] polygon.hex.sel { stroke: #fff2c4; stroke-width: 1
 .combatscreen .cstopleft .readyskills { margin: 0; }
 .combatscreen .cshints { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .combatscreen .cspoints { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.combatscreen .csnotes { display: flex; flex-direction: column; gap: 2px; font-size: .92em; opacity: .9; }
 .combatscreen .csrows { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 4px; }
 .cerow { display: grid; grid-template-columns: 150px minmax(190px, .8fr) minmax(300px, 1.7fr); gap: 16px; align-items: start;
   border: 1px solid #ffffff26; border-radius: 10px; padding: 12px 14px; background: #00000033; }

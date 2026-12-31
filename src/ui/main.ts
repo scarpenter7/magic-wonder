@@ -19,7 +19,8 @@ import { applySizes, fitVictory, grips, onResize } from './resize';
 import { actionIcon, buttonIcon, setIconState } from './acticons';
 import { cityGuards, cityTrade } from './cityinfo';
 import { payRank, preferTokens } from './payorder';
-import { NO_MORE_MOVE, noMoreMove, optionLists, partOnly } from './options';
+import { carriedNotes } from './carried';
+import { NO_MORE_MOVE, noMoreMove, optionLists, partOnly, phaseWhy } from './options';
 import { cardHelp, helpsPhase } from './phasehelp';
 import { TITLES, cellHelp, columnHelp, scoreLines, type ScoreKey } from './scorehelp';
 import { noRoom, noRoomHelp, noRoomNote } from './noroom';
@@ -3336,7 +3337,8 @@ function rowChoice(s: GameState, c: Combat, i: number, b: EnemyBar | null, legal
  * for a physical Attack only; Fire, Ice and Cold Fire show their own, beside the bow of a Ranged Attack, the catapult of
  * a Siege Attack or the shield of a Block. On the combat screen, a line above the first enemy.
  */
-function fightPoints(c: Combat): string {
+function fightPoints(s: GameState): string {
+  const c = s.combat!;
   const pool = (name: string, term: 'ranged' | 'siege' | 'attack' | 'block', rec: Record<string, number>) => {
     const parts = Object.entries(rec).filter(([, n]) => n).map(([el, n]) => {
       const kind = term === 'attack' ? (el === 'physical' ? attackIcon('physical', 14) : '') : iconSvg(term, 13);
@@ -3347,7 +3349,8 @@ function fightPoints(c: Combat): string {
     return parts.length ? `<span class="chip pool" data-kw="${term}"${watch(`pool-${term}`, Object.values(rec).reduce((a, b) => a + b, 0), 'pop')}>${parts.join('<i class="plus">+</i>')}</span>` : '';
   };
   const chips = `${pool('Ranged', 'ranged', c.points.ranged)}${pool('Siege', 'siege', c.points.siege)}${pool('Attack', 'attack', c.points.melee)}${pool('Block', 'block', c.points.block)}`;
-  return chips ? `<div class="cspoints"><span class="dim">Gathered</span>${chips}</div>` : '';
+  const notes = carriedNotes(s).map((x) => `<div class="csnote">${kw(x)}</div>`).join('');
+  return `${chips ? `<div class="cspoints"><span class="dim">Gathered</span>${chips}</div>` : ''}${notes ? `<div class="csnotes">${notes}</div>` : ''}`;
 }
 
 /** An enemy's whole picture: the set's painting where it has one, else the drawn figure, with no token round it. */
@@ -3924,7 +3927,7 @@ function draw(): void {
       const brings = part ? '' : `<span class="paygets">${iconText(`${gets.includes('→') ? 'and' : '→'} ${gets.charAt(0).toLowerCase()}${gets.slice(1)}`, true, 15)}</span>`;
       payPop = `<div class="paypop" data-paypop="${i}" role="menu"><span class="ask">Pay for ${esc(named)}${CARDS[id].type === 'spell' ? '' : `'s ${mode} effect`} with</span>${buttons}${brings}</div>`;
     }
-    return `<div class="zone ${mode}${asks && payMenu === i && payMode === mode ? ' paying' : ''}${acts.length ? '' : ' none'}${s.combat && acts.some((a) => helpsPhase(a, s)) ? ' helps' : ''}" data-zone="${n}"${asks ? ` data-asks="${i}"` : ''} ${tip(halfTip(id, mode, acts.length > 0, why === NO_MORE_MOVE ? why : undefined, part))}></div>${halfNote(mode, why || (part ? `<span>${esc(part.brief)}</span>${lock}` : lock), why ? 'bad' : part ? 'part' : 'fixed')}${menu}`;
+    return `<div class="zone ${mode}${asks && payMenu === i && payMode === mode ? ' paying' : ''}${acts.length ? '' : ' none'}${s.combat && acts.some((a) => helpsPhase(a, s)) ? ' helps' : ''}" data-zone="${n}"${asks ? ` data-asks="${i}"` : ''} ${tip(halfTip(id, mode, acts.length > 0, why === NO_MORE_MOVE ? why : (!acts.length && phaseWhy(effect, s, p)) || undefined, part))}></div>${halfNote(mode, why || (part ? `<span>${esc(part.brief)}</span>${lock}` : lock), why ? 'bad' : part ? 'part' : 'fixed')}${menu}`;
   };
   // Turning a card sideways: one click when there is a single use for it, a short menu on the card otherwise.
   const sideTab = (i: number): string => {
@@ -4170,7 +4173,7 @@ function draw(): void {
     }
   }
   const fightTop = s.combat ? {
-    left: `${fightPoints(s.combat)}${readyHtml}${combos.map((c) => setView(c.family, c.acts.map(leaf), ticks?.family === c.family ? ticks.chosen : [], s)).join('')}${plain.length ? `<div class="actions">${tree(plain, 'side')}</div>` : ''}${glowHint || tabHint ? `<div class="cshints">${glowHint}${tabHint}</div>` : ''}`,
+    left: `${fightPoints(s)}${readyHtml}${combos.map((c) => setView(c.family, c.acts.map(leaf), ticks?.family === c.family ? ticks.chosen : [], s)).join('')}${plain.length ? `<div class="actions">${tree(plain, 'side')}</div>` : ''}${glowHint || tabHint ? `<div class="cshints">${glowHint}${tabHint}</div>` : ''}`,
     right: human && !replay ? undoButton(game) : '',
   } : { left: '', right: '' };
   const turnbox = `<div class="box turnbox"><h2>${prompt}</h2>

@@ -1264,7 +1264,10 @@ function nextDamage(state: GameState, p: Player, c: Combat): void {
     c.moveLeft = 0;
   }
   // Dueling: Attack 1 against the enemy duelled, if it still stands.
-  if (c.duel !== null && !c.enemies[c.duel].defeated) c.points.melee.physical += 1;
+  if (c.duel !== null && !c.enemies[c.duel].defeated) {
+    c.points.melee.physical += 1;
+    (c.carried ??= []).push({ from: 'wolfhawk-dueling', n: 1, element: 'physical' });
+  }
 }
 
 function finishCombat(state: GameState, p: Player, c: Combat, rng: Rng): void {
@@ -2356,7 +2359,10 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
       // An attack's leftover points are wasted.
       c!.points.ranged = zeroPool();
       c!.points.siege = zeroPool();
-      if (c!.phase === 'attack') c!.points.melee = zeroPool();
+      if (c!.phase === 'attack') {
+        c!.points.melee = zeroPool();
+        delete c!.carried;
+      }
       break;
     case 'block': {
       const e = c!.enemies[action.target];
@@ -2372,6 +2378,7 @@ export function applyAction(prev: GameState, action: Action, trusted = false): A
         if (extra.destroy && !e.own) e.defeated = true;
       }
       c!.points.melee.fire += c!.blockFireAttack;
+      if (c!.blockFireAttack) (c!.carried ??= []).push({ from: 'burning-shield', n: c!.blockFireAttack, element: 'fire' });
       clearBlock(c!);
       break;
     }

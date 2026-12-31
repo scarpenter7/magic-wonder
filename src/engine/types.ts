@@ -793,6 +793,8 @@ export interface Combat {
   blockArmor: number;
   blockDestroys: boolean;
   blockFireAttack: number;
+  /** Attack that joined the hero's points by itself for the Attack phase, and the card or Skill it is from, for the screen to say. */
+  carried?: { from: string; n: number; element: Element }[];
   ignoreSiteFort: boolean;
   /** Dungeons, tombs and monastery burnings are fought alone. */
   noUnits: boolean;

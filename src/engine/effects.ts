@@ -289,8 +289,9 @@ function subsets<T>(items: T[]): T[][] {
 /**
  * Forms a play no longer takes, but that games already played hold in their record. While `past.all` is set the rules
  * list plays as they were until 2026-12-29: Sword of Justice discards its cards, a crystal still to be chosen waits for
- * the end of the fight, a flight can be begun with nowhere to land, and (until 2026-12-30) Move can be played after
- * dealing with the locals. `past.repeats` (the AI weighs plays with it, see src/ai/repeats.ts): Maximal Effect names
+ * the end of the fight, a flight can be begun with nowhere to land, (until 2026-12-30) Move can be played after
+ * dealing with the locals, and (until 2026-12-31) Diplomacy played in the Block phase gives its own Block alone.
+ * `past.repeats` (the AI weighs plays with it, see src/ai/repeats.ts): Maximal Effect names
  * everything it does at once.
  */
 export const past = { all: false, repeats: false };
@@ -344,6 +345,10 @@ function agilityOps(phase: 'attack' | 'ranged', ranged: boolean, n: number): Op[
   return [...(n >= 2 ? [{ op: 'attack', n: Math.floor(n / 2), kind: 'ranged', element: 'physical' } as Op] : []), ...(n % 2 ? [{ op: 'moveInCombat', n: 1 } as Op] : [])];
 }
 
+/** Influence gathered in a fight: of no use there but in the Block phase under Diplomacy, where it is Block, one for one. */
+const influenceInFight = (p: Player, phase: Combat['phase'], n: number): Op[][] =>
+  (p.diplomacy && phase === 'block' ? [[{ op: 'block', n, element: p.diplomacy }]] : []);
+
 export function resolutions(state: GameState, p: Player, effect: Effect): Op[][] {
   const c = state.combat;
   const phase = c?.phase ?? null;
@@ -358,7 +363,8 @@ export function resolutions(state: GameState, p: Player, effect: Effect): Op[][]
       // Once Wings of Night is in play, Move gathered in the fight pays for the further enemies it stops.
       if (c && c.wings > 0 && (phase === 'ranged' || phase === 'block')) return [[{ op: 'moveInCombat', n: effect.amount }]];
       return phase && !(phase === 'block' && cumbersomeHere(c!)) ? [] : [[{ op: 'move', n: effect.amount }]];
-    case 'influence': return phase ? [] : [[{ op: 'influence', n: effect.amount }]];
+    // (Under Diplomacy, Influence gathered in the Block phase is Block at once: Sam, 2026-12-31.)
+    case 'influence': return phase ? influenceInFight(p, phase, effect.amount) : [[{ op: 'influence', n: effect.amount }]];
     case 'draw': return [[{ op: 'draw', n: effect.amount }]];
     case 'reputation': return [[{ op: 'reputation', n: effect.amount }]];
     case 'extraDie': return [[{ op: 'extraDie' }]];
@@ -399,13 +405,15 @@ export function resolutions(state: GameState, p: Player, effect: Effect): Op[][]
     case 'rollCrystals': return [[{ op: 'rollCrystals', n: effect.rolls }]];
     case 'unitsResistAll': return [[{ op: 'unitsResistAll' }]];
     case 'goldAnytime': return [[{ op: 'goldAnytime' }]];
-    case 'moveBonus': return phase ? [] : [[{ op: 'moveBonus', persistent: effect.persistent }]];
-    case 'harvest': return phase ? [] : [[{ op: 'harvest', charges: effect.charges }]];
+    // What comes with a card's Move and is of use only on a walk (these, `terrain`, `terrainOnce`, `terrainChoice`) is left
+    // out in a fight, and does not keep the Move itself from being used there (Sam, 2026-12-31).
+    case 'moveBonus': return phase ? [[]] : [[{ op: 'moveBonus', persistent: effect.persistent }]];
+    case 'harvest': return phase ? [[]] : [[{ op: 'harvest', charges: effect.charges }]];
     case 'recruitDiscount': return [[{ op: 'recruitDiscount', amount: effect.amount, reputation: effect.reputation }]];
     case 'noRecruit': return [[{ op: 'noRecruit' }]];
-    case 'terrainOnce': return phase ? [] : [[{ op: 'terrainOnce', by: effect.by, min: effect.min }]];
+    case 'terrainOnce': return phase ? [[]] : [[{ op: 'terrainOnce', by: effect.by, min: effect.min }]];
     case 'terrainChoice':
-      return phase ? [] : (['plains', 'hills', 'forest', 'wasteland', 'desert', 'swamp'] as const).map((t) => [{ op: 'terrain', reduce: { terrains: [t], by: effect.by, min: effect.min } } as Op]);
+      return phase ? [[]] : (['plains', 'hills', 'forest', 'wasteland', 'desert', 'swamp'] as const).map((t) => [{ op: 'terrain', reduce: { terrains: [t], by: effect.by, min: effect.min } } as Op]);
     case 'landBlock': {
       if (phase !== 'block') return [];
       const terrain = state.hexes[key(p.q, p.r)].terrain;
@@ -413,7 +421,7 @@ export function resolutions(state: GameState, p: Player, effect: Effect): Op[][]
       return [[{ op: 'block', n, element: state.time === 'day' ? 'fire' : 'ice' }]];
     }
     case 'coercion': {
-      if (phase) return [];
+      if (phase && !influenceInFight(p, phase, 1).length) return [];
       // Ready any set of spent level I and II Units that 6 Influence covers, at 2 per level.
       const spent = p.units.map((u, i) => ({ i, level: UNIT[u.id].level, spent: u.spent })).filter((u) => u.spent && u.level <= 2);
       const out: Op[][] = [];
@@ -421,12 +429,13 @@ export function resolutions(state: GameState, p: Player, effect: Effect): Op[][]
         const chosen = spent.filter((_, k) => mask & (1 << k));
         const cost = chosen.reduce((n, u) => n + 2 * u.level, 0);
         if (cost > 6) continue;
-        out.push([{ op: 'influence', n: 6 - cost }, { op: 'reputation', n: -1 }, ...chosen.map((u) => ({ op: 'readyUnit', unit: u.i }) as Op)]);
+        const left: Op[] = !phase ? [{ op: 'influence', n: 6 - cost }] : cost < 6 ? influenceInFight(p, phase, 6 - cost)[0] : [];
+        out.push([...left, { op: 'reputation', n: -1 }, ...chosen.map((u) => ({ op: 'readyUnit', unit: u.i }) as Op)]);
       }
       return out;
     }
     case 'recruitBonus': return [[{ op: 'recruitBonus', fame: effect.fame, reputation: effect.reputation }]];
-    case 'terrain': return phase ? [] : [[{ op: 'terrain', ...(effect.set ? { set: effect.set } : {}), ...(effect.reduce ? { reduce: effect.reduce } : {}) }]];
+    case 'terrain': return phase ? [[]] : [[{ op: 'terrain', ...(effect.set ? { set: effect.set } : {}), ...(effect.reduce ? { reduce: effect.reduce } : {}) }]];
     case 'sideways': {
       const { kind: _k, perEmptyCommand, ...boost } = effect;
       // Wolf's Howl: 1 more for each Command token with no Unit under it.
@@ -440,9 +449,8 @@ export function resolutions(state: GameState, p: Player, effect: Effect): Op[][]
       return least ? resolutions(state, p, effect.effect) : [[]];
     }
     case 'influencePerWound': {
-      if (phase) return [];
       const wounds = p.hand.filter((x) => x === WOUND).length + p.units.reduce((n, u) => n + u.wounds, 0);
-      return [[{ op: 'influence', n: effect.base + effect.per * wounds }]];
+      return resolutions(state, p, { kind: 'influence', amount: effect.base + effect.per * wounds });
     }
     case 'influencePerCrystalColor': {
       const n = BASIC_COLORS.filter((color) => p.crystals[color] > 0).length;
@@ -450,7 +458,7 @@ export function resolutions(state: GameState, p: Player, effect: Effect): Op[][]
     }
     case 'moveByUnits': {
       const n = Math.min(effect.max, p.units.filter((u) => !u.spent && u.wounds === 0).length);
-      return phase || n === 0 ? [] : [[{ op: 'move', n }]];
+      return n === 0 ? [] : resolutions(state, p, { kind: 'move', amount: n });
     }
     case 'perEnemy': {
       const extra = effect.bonus * (c ? standing(c).length : 0);
@@ -478,7 +486,11 @@ export function resolutions(state: GameState, p: Player, effect: Effect): Op[][]
       // (From rules 8 special effects work in the damage phase too: rulebook, p. 8.)
       if (!c || (phase === 'damage' && state.rules < 8)) return [];
       if (effect.destroy && phase !== 'attack') return [];
-      if ((effect.noAttack || effect.attack) && phase === 'attack' && !effect.loseResist) return [];
+      // An effect that stops an attack and does more besides (Lethal Chill and Amotep Freezers take Armor, Chill a
+      // resistance) is worth using for the rest alone, once there is no attack left to stop (rulebook, p. 8: combat
+      // effects work in any phase; Sam, 2026-12-31).
+      const besides = !!effect.noAttack && !!effect.armor;
+      if ((effect.noAttack || effect.attack) && phase === 'attack' && !effect.loseResist && !besides) return [];
       const out: Op[][] = [];
       for (const target of standing(c)) {
         const e = c.enemies[target];
@@ -493,12 +505,13 @@ export function resolutions(state: GameState, p: Player, effect: Effect): Op[][]
           if (stops || strips) out.push([{ op: 'enemy', target, ...(stops ? { noAttack: true } : {}), ...(strips ? { loseResist: effect.loseResist } : {}) }]);
           continue;
         }
-        if ((effect.noAttack || effect.attack) && (!enemyAttack(e) || e.noAttack || e.blocked || e.dealt)) continue;
+        const attacks = phase !== 'attack' && !!enemyAttack(e) && !e.noAttack && !e.blocked && !e.dealt;
+        if ((effect.noAttack || effect.attack) && !attacks && !besides) continue;
         const armor = effect.armorPerResistance ? -enemyResists(e).length : fortified && effect.fortifiedArmor ? effect.fortifiedArmor : effect.armor;
         if (effect.armorPerResistance && !armor) continue;
         out.push([{
           op: 'enemy', target,
-          ...(effect.noAttack ? { noAttack: true } : {}), ...(effect.attack ? { attack: effect.attack } : {}), ...(armor ? { armor } : {}),
+          ...(effect.noAttack && attacks ? { noAttack: true } : {}), ...(effect.attack ? { attack: effect.attack } : {}), ...(armor ? { armor } : {}),
           ...(effect.loseFort ? { loseFort: true } : {}), ...(effect.loseRes ? { loseRes: true } : {}),
           ...(effect.destroy ? { destroy: true } : {}),
         }]);
@@ -997,15 +1010,18 @@ export function resolutions(state: GameState, p: Player, effect: Effect): Op[][]
       if (!phase) return [[{ op: 'move', n: effect.amount }, mark]];
       // Played in a fight, its own Move becomes the phase's Attack at once: Attack one for one, Ranged Attack (strong)
       // two for one.
-      return phase === 'attack' || (phase === 'ranged' && effect.ranged) ? [[...agilityOps(phase, effect.ranged || !!p.agility?.ranged, effect.amount), mark]] : [];
+      if (phase === 'attack' || (phase === 'ranged' && effect.ranged)) return [[...agilityOps(phase, effect.ranged || !!p.agility?.ranged, effect.amount), mark]];
+      // Otherwise it is Move like any other: for a Cumbersome enemy, or for Wings of Night.
+      return resolutions(state, p, { kind: 'move', amount: effect.amount }).map((ops) => [...ops, mark]);
     }
     case 'lakes':
       return phase ? [] : paymentSets(state, p, effect.color).map((pays) => [{ op: 'terrain', set: { lake: effect.cost } } as Op, ...pays.map((payment) => ({ op: 'pay', payment }) as Op)]);
     case 'diplomacy':
       if (!phase) return effect.elements.map((element) => [{ op: 'influence', n: effect.amount }, { op: 'diplomacy', element }]);
-      return phase === 'block' ? effect.elements.map((element) => [{ op: 'block', n: effect.amount, element }]) : [];
+      // (Played in the Block phase it holds for the Influence that follows as well: Sam, 2026-12-31.)
+      return phase === 'block' ? effect.elements.map((element) => [{ op: 'block', n: effect.amount, element }, ...(past.all ? [] : [{ op: 'diplomacy', element } as Op])]) : [];
     case 'manaStorm': return [[{ op: 'manaStorm' }]];
-    case 'learning': return phase || p.learning ? [] : [[{ op: 'learning', cost: effect.cost, to: effect.to }]];
+    case 'learning': return phase ? [[]] : p.learning ? [] : [[{ op: 'learning', cost: effect.cost, to: effect.to }]];
     case 'ambush': return [[{ op: 'ambush', attack: effect.attack, block: effect.block }]];
     case 'readyLevels': {
       if (phase) return [];
@@ -1041,10 +1057,9 @@ export function resolutions(state: GameState, p: Player, effect: Effect): Op[][]
     case 'flipSelf': return [[{ op: 'flip', skill: effect.skill }]];
     case 'ignoreReputation': return phase || p.ignoreReputation ? [] : [[{ op: 'flip', skill: effect.skill }, { op: 'ignoreReputation' }]];
     case 'beguile': {
-      if (phase) return [];
       const site = state.hexes[key(p.q, p.r)].site;
       const n = site === 'glade' ? 4 : site === 'keep' || site === 'mageTower' || site === 'city' ? 2 : 3;
-      return [[{ op: 'influence', n }]];
+      return resolutions(state, p, { kind: 'influence', amount: n });
     }
     case 'forked': {
       if (!c || (phase !== 'ranged' && phase !== 'attack')) return [];
