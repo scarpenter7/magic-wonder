@@ -292,10 +292,10 @@ describe('on screen', () => {
     await show(turn((p, g) => { p.hand = ['crystallize', 'march']; p.crystals = { red: 0, blue: 0, green: 0, white: 0 }; p.tokens = { red: 1, blue: 1, green: 0, white: 0 }; exploit(g); }));
     click(half('crystallize', 'basic'));
     const opt = (re: RegExp) => [...document.querySelectorAll('.cardpanel .opt')].find((x) => re.test(x.textContent!));
-    expect(opt(/^Red/)!.querySelector('.costswound')).toBeNull();
-    expect(opt(/^Blue/)!.querySelector('.costswound')!.textContent).toBe('Gives you a Wound');
+    expect(opt(/^Pay a red/)!.querySelector('.costswound')).toBeNull();
+    expect(opt(/^Pay a blue/)!.querySelector('.costswound')!.textContent).toBe('Gives you a Wound');
     expect(text('[data-tolls]')).toContain("Bo's Mana Exploit: any mana but red gives you a Wound");
-    click(opt(/^Blue/));
+    click(opt(/^Pay a blue/));
     expect(text('[data-pwound]')).toContain("Bo's Mana Exploit gives you a Wound for using blue mana");
     click(document.querySelector('[data-panelgo]'));
     expect(warning()).toBeNull();

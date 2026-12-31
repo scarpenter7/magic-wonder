@@ -12,7 +12,7 @@ import { FLIPS_BACK, against, enemyAfter, hints } from './hints';
 import { type Closed } from './options';
 import { actionIcon } from './acticons';
 import { cap, esc, opText } from './text';
-import { costs as gives, either, iconText, leadIcon, manaWords, markup, say, toEnemy, toOneEnemy } from './phrase';
+import { costs as gives, either, iconText, leadIcon, manaText, manaWords, markup, say, toEnemy, toOneEnemy } from './phrase';
 import { kw } from './glossary';
 import { explained, manaRules, paymentsOf, tollNote, woundCount, woundWarning, type WoundWarning } from './woundwarn';
 
@@ -166,7 +166,8 @@ export const rowWords = (label: string, called: string): string => (label.starts
 function answerWords(k: string, o: PanelOption, ask: string): string {
   let m: RegExpExecArray | null;
   if (k === NO_MORE || k === PAY_NOTHING || o.ground) return o.text;
-  if (isPay(k)) return o.text.startsWith('Yes, ') ? `Yes, ${say([k])}` : cap(manaWords(k.slice(4), false));
+  // (With its verb: under the Illusionists' "Get a white crystal" a bare "White crystal" to pay with reads like the same thing.)
+  if (isPay(k)) return o.text.startsWith('Yes, ') ? `Yes, ${say([k])}` : cap(say([k]));
   if ((m = /^(\w+) (token|crystal|Source die|stolen die) becomes (\w+) mana$/.exec(k))) return `${cap(manaWords(`${m[1]} ${m[2]}`, false))} → ${m[3]} mana`;
   if ((m = /^to (\w+), for (2 \w+ mana tokens)$/.exec(k))) return `${cap(m[1])}: get ${m[2]}`;
   if ((m = /^(?:set|claim) the (\w+) (?:Source )?die/.exec(k))) return `${cap(m[1])} Source die`;
@@ -395,7 +396,8 @@ export function panelHtml(v: PanelView, o: PanelParts): string {
     const lead = leadIcon(words, 22);
     // (An answer of one word, "Red", has the icon of what it stands for.)
     const icon = picture || lead.icon || (/class="ic"/.test(lead.html) ? '' : leadIcon(say([label]), 22).icon || actionIcon(label, v.on));
-    return `${icon}<span>${picture ? markup(words) : lead.html}`;
+    // (Beside an enemy's picture the mana to pay is shown as well.)
+    return `${icon}<span>${!picture ? lead.html : words.includes('→') ? manaText(words) : markup(words)}`;
   };
   const opt = (x: PanelOption, ahead: boolean): string => {
     const lock = x.fixed && !v.locked ? LOCK : '';

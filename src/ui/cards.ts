@@ -6,6 +6,7 @@ import { bandSvg, extraOf, pictureSvg, skillPicture, wholeOf, wholeSvg } from '.
 import { GLOSSARY, GROUP_INFO, kw } from './glossary';
 import { tip } from './tooltip';
 import { artSet } from './theme';
+import { unitLine } from './phrase';
 import { bannerText, cap, effectText, esc } from './text';
 
 /** The faces of cards and tokens: what a card looks like in the hand, in an offer and in a tooltip. */
@@ -69,7 +70,6 @@ const BOOST_HERE = '\u27E6+\u27E7';
 export function unitFace(id: string, o: FaceOptions & { unit?: PlayerUnit; owner?: { hero: string; color: string }; boost?: UnitBoost } = {}): string {
   const def = UNIT[id];
   const text = UNITS.find((u) => u.id === id)!.abilities;
-  const say = o.terms ? kw : esc;
   // What is added to its Attacks and Blocks now (Into the Heat; Sam, 2026-12-07) is written after their value:
   // "Attack 2 +2". The first value of the line carries it; a line with no Attack or Block is left as it is.
   const boost = o.boost?.n ? o.boost : null;
@@ -78,8 +78,8 @@ export function unitFace(id: string, o: FaceOptions & { unit?: PlayerUnit; owner
     const ability = UNIT_ABILITIES[id]?.length === text.length ? UNIT_ABILITIES[id][i] : undefined;
     const mana = ability?.mana ?? (ability?.black ? 'black' as const : undefined);
     const marked = boost ? line.replace(/((?:Attack|Block) \d+)/, `$1 ${BOOST_HERE}`) : line;
-    const html = say(marked);
-    return `<div class="fx${mana ? ` paid w-${mana}` : ''}${html.includes(BOOST_HERE) ? ' boosted' : ''}">${mana ? `<span class="pay">${crystalSvg(mana, 12)}</span>` : ''}${html.replace(BOOST_HERE, plus)}</div>`;
+    const html = unitLine(marked, o.terms, o.cls?.includes('big') ? 16 : 12);
+    return `<div class="fx${mana ? ` paid w-${mana}` : ''}${html.includes(BOOST_HERE) ? ' boosted' : ''}">${html.replace(BOOST_HERE, plus)}</div>`;
   }).join('');
   // Where it is recruited: the set's painted place icons (G71), else the drawn site marks.
   const sites = def.recruitAt.map((s) => extraOf(`icon-site-${s}`) ? pictureSvg(extraOf(`icon-site-${s}`)!, 18, 18, 'picon siteicon')
@@ -128,6 +128,7 @@ export function unitNotes(id: string, unit?: PlayerUnit): string {
     `Level ${ROMAN[def.level]} · costs ${def.cost} Influence · Armor ${def.armor}`,
     `Recruited at: ${def.recruitAt.map((s) => SITE_NAME[s]).join(', ')}`,
     ...(def.resistances.length ? [`Resists ${def.resistances.join(' and ')} attacks`] : []),
+    ...(/\bpay\b[^.;]* mana/i.test(def.abilities.join('. ')) ? ['Mana it asks for is paid with a Source die, a mana token or a crystal.'] : []),
     ...(unit ? [unit.spent ? 'Spent until the next Round.' : 'Ready: can use one ability this Round.', ...(unit.wounds ? ['Wounded: cannot act until healed.'] : [])] : []),
     ...(unit?.banner ? [`Carries the ${CARDS[unit.banner].name}: ${bannerText(unit.banner)}.${unit.bannerUsed ? ' Used this Round.' : ''}`] : []),
     ...(unit?.bonded ? ['Bound by Bonds of Loyalty: it cannot be disbanded, and follows the hero where Units normally cannot go.'] : []),

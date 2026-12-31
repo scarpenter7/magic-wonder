@@ -298,7 +298,7 @@ function effectWords(e: Effect, brief = false): string {
     case 'healUnit': return 'heal a Unit';
     // (Sam, 2026-12-06: the card says everything. Armor taken off never goes below 1, a fortified enemy may lose more,
     // an enemy can be destroyed outright only in the Attack phase, and In Need counts the Wounds on Units too.)
-    case 'enemy': return `target one enemy: ${[e.noAttack && 'no attack this combat', e.loseResist && `loses ${cap(e.loseResist)} Resistance`, e.attack && `attack ${e.attack > 0 ? '+' : ''}${e.attack}`, e.armor && lessArmor(e.armor, e.fortifiedArmor), e.armorPerResistance && 'Armor -1 per resistance (not below 1)', e.loseFort && 'no fortification', e.loseRes && 'no resistances', e.destroy && 'destroyed (Attack phase only)'].filter(Boolean).join(', ')}`;
+    case 'enemy': return `target one ${e.unfortifiedOnly ? 'unfortified ' : ''}enemy: ${[e.noAttack && 'no attack this combat', e.loseResist && `loses ${cap(e.loseResist)} Resistance`, e.attack && `attack ${e.attack > 0 ? '+' : ''}${e.attack}`, e.armor && lessArmor(e.armor, e.fortifiedArmor), e.armorPerResistance && 'Armor -1 per resistance (not below 1)', e.loseFort && 'no fortification', e.loseRes && 'no resistances', e.destroy && 'destroyed (Attack phase only)'].filter(Boolean).join(', ')}`;
     case 'enemies': return `target all enemies: ${[e.armor && lessArmor(e.armor, e.fortifiedArmor), e.loseFort && 'no fortification', e.loseRes && 'no resistances', e.ignoreSiteFort && 'ignore the walls of the site this turn'].filter(Boolean).join(', ')}`;
     case 'influencePerWound': return `Influence ${e.base}, +${e.per} per Wound in your hand or on your Units`;
     case 'perEnemy': return `${effectWords(e.effect, brief)}, +${e.bonus} per enemy`;
