@@ -40,7 +40,7 @@ import { reachable, type Reach } from './reach';
 import { tileWords, wayMark, wayWords, waysFor, type WayWords, type Ways } from './ways';
 import { FAMILIES, LOCK, decisionPath, distinct, heldDice, openingPath, setView, treeView, type Family, type HeldDice, type Leaf } from './choices';
 import { panelHtml, panelView, rowWords, type PanelView } from './panel';
-import { headline, iconText, skillLine } from './phrase';
+import { deed, headline, iconText, say as sayAll, skillLine } from './phrase';
 import { healUses, influenceUses, leftover, leftoverHtml, manaUses, moveUses } from './leftover';
 import { Turns, pastTurns, rewindHtml, rewound, turnPlace, type PastTurn } from './rewind';
 import { followWholeLog, linesAsTurns, moreEarly, noEarly, olderLines, openWholeLog, readEarly, type Early, type LogBlock, type LogLook } from './wholelog';
@@ -3072,11 +3072,11 @@ function siteOptions(s: GameState, p: Player, legal: Action[]): { place: string;
   }
   if (site === 'village') {
     const acts = legal.filter((a) => a.type === 'plunder');
-    options.push({ key: 'plunder', label: 'Plunder', cost: `${plunderDraw(p)}, Reputation \u22121`, acts, why: acts.length ? '' : p.plundered ? 'Already plundered this turn' : p.interacted ? 'Not after dealing with the locals' : done || 'Only at the start of your turn', term: 'reputation', about: 'Burn the village\'s goods: draw 2 cards now. Costs 1 Reputation. Only at the start of a turn, before anything else.' });
+    options.push({ key: 'plunder', label: 'Plunder', cost: `Lose 1 Reputation → ${plunderDraw(p)}`, acts, why: acts.length ? '' : p.plundered ? 'Already plundered this turn' : p.interacted ? 'Not after dealing with the locals' : done || 'Only at the start of your turn', term: 'reputation', about: 'Burn the village\'s goods: draw 2 cards now. Costs 1 Reputation. Only at the start of a turn, before anything else.' });
   }
   if (site === 'monastery' && !h.burned) {
     const acts = legal.filter((a) => a.type === 'burnMonastery');
-    options.push({ key: 'burn', label: 'Burn the monastery', cost: 'Reputation \u22123 and a fight', acts, why: acts.length ? '' : p.interacted ? 'Not after dealing with the locals' : done || 'Not possible right now', term: 'reputation', about: 'Fight a violet enemy here. Beaten, the monastery is burned and you gain an Artifact; nobody can recruit or buy here again. Costs 3 Reputation; your action for this turn.' });
+    options.push({ key: 'burn', label: 'Burn the monastery', cost: 'Lose 3 Reputation and fight → win an Artifact', acts, why: acts.length ? '' : p.interacted ? 'Not after dealing with the locals' : done || 'Not possible right now', term: 'reputation', about: 'Fight a violet enemy here. Beaten, the monastery is burned and you gain an Artifact; nobody can recruit or buy here again. Costs 3 Reputation; your action for this turn.' });
   }
   return options.length ? { place, options } : null;
 }
@@ -3084,7 +3084,7 @@ function siteOptions(s: GameState, p: Player, legal: Action[]): { place: string;
 /** What plundering would draw now (G99): two cards, or fewer when the draw pile holds fewer. */
 export function plunderDraw(p: Player): string {
   const n = Math.min(2, p.deck.length);
-  return n === 2 ? 'draw 2 cards' : n === 1 ? 'draw 1 card (only 1 left in your draw pile)' : 'draws nothing (your draw pile is empty)';
+  return n === 2 ? 'draw 2 cards' : n === 1 ? 'draw 1 card (only 1 left in your draw pile)' : 'draw nothing (your draw pile is empty)';
 }
 /** The mark of one of the locals' options (G123). */
 const siteOptIcon = (key: string): string => {
@@ -3117,7 +3117,7 @@ function siteBox(s: GameState, p: Player, legal: Action[], tree: (acts: Action[]
     const attrs = one ? `data-act="${legal.indexOf(o.acts[0])}"` : o.acts.length ? `data-siteopt="${o.key}"` : 'disabled';
     const lock = o.acts.length && o.acts.every(fixedOf) ? LOCK : '';
     const help = tip(`<b class="ttitle">${esc(o.label)}</b>${line(kw(o.about))}${o.why ? line(esc(o.why), 'bad') : ''}`);
-    return `<div class="siteopt${o.acts.length ? '' : ' off'}${siteOpen === o.key ? ' open' : ''}"><button ${attrs} ${help}>${siteOptIcon(o.key)}${esc(o.label)}${lock}${o.acts.length > 1 && !popup ? ' <span class="more">\u25b8</span>' : ''}</button><span class="sitecost">${esc(o.cost)}</span>${o.why ? `<span class="sitewhy">${esc(o.why)}</span>` : ''}</div>`
+    return `<div class="siteopt${o.acts.length ? '' : ' off'}${siteOpen === o.key ? ' open' : ''}"><button ${attrs} ${help}>${siteOptIcon(o.key)}${esc(o.label)}${lock}${o.acts.length > 1 && !popup ? ' <span class="more">\u25b8</span>' : ''}</button><span class="sitecost">${iconText(o.cost, false, 15)}</span>${o.why ? `<span class="sitewhy">${esc(o.why)}</span>` : ''}</div>`
       + (siteOpen === o.key && !popup && o.acts.length > 1 ? `<div class="choices">${tree(o.acts, `site-${o.key}`, `<b>${esc(o.label)}</b>`)}<button class="closex" data-siteclose title="Close">\u2715</button></div>` : '');
   }).join('');
   return `<div class="sitebox" data-key="sitebox"><h3>${placeIcon(h.site!, 20)}At ${esc(site.place)}<span class="siteinf">${inf === null ? 'They will not deal with you' : `Influence to spend: ${inf}`}</span></h3>${rows}</div>`;
@@ -4702,6 +4702,10 @@ function noWayBack(s: GameState, acts: Action[], row = false): string[] | null {
   } catch { return null; }
   return fixed ? brings : null;
 }
+/** What a click would do, said as the panel says it. */
+function clicked(a: Action, s: GameState, name: string): string {
+  return 'ops' in a ? `${name || cap(decisionPath(a, s)[0])}: ${sayAll(decisionPath(a, s).slice(1))}` : deed(describeFor(a, s));
+}
 /**
  * Warn before these actions, if one of them cannot be taken back and the player wants to be told, or if they cost the
  * hero a Wound; `go` is what the click was for. `told`: the Wound has been said where it was clicked.
@@ -4717,7 +4721,7 @@ function warnFirst(acts: Action[], go: () => void, row = false, told = false): b
   // A Wound it would cost is said too, whatever the player wants to be told of Undo (Sam, 2026-12-30).
   const hurt = woundWarning(s, acts, name);
   if (!brings && (!hurt || told)) return false;
-  warned = { at: s, what: `${name && acts[0].type === 'playCard' ? `${name}: ` : ''}${describeFor(acts.length > 1 && last.type === 'move' ? last : acts[0], s)}`, brings, go, wounds: hurt, safer: hurt ? safer(acts[0], game.legal(), s) : [], icon: iconSvg('wound', 34) };
+  warned = { at: s, what: clicked(acts.length > 1 && last.type === 'move' ? last : acts[0], s, name), brings, go, wounds: hurt, safer: hurt ? safer(acts[0], game.legal(), s) : [], icon: iconSvg('wound', 34) };
   listOpened = Date.now();
   hideTips();
   render(null);

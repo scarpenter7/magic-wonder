@@ -1597,8 +1597,8 @@ body.still .choices.cardpanel, body.still .mapbanner { animation: none; }
 /* What is given up, an arrow, what it brings; each with its own icon in the line (phrase.ts). */
 .ic { white-space: nowrap; } .ic::after { content: '\2060'; } /* (never parted from its word) */ .ic svg, .ic .tok { display: inline-block; vertical-align: -.22em; margin-right: 3px; }
 .ic .tok { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1px #0008, inset 0 2px 3px #ffffff59; vertical-align: -.14em; }
-.cardpanel .to, .rowgo .to { display: inline-block; padding: 0 3px; font: 800 1.25em/1 system-ui, sans-serif; color: #7fd06a; vertical-align: -.06em; }
-.cardpanel .phead2 small .to, .cardpanel .psum .to { padding: 0 5px; }
+.cardpanel .to, .rowgo .to, .side .to { display: inline-block; padding: 0; font: 800 1.25em/1 system-ui, sans-serif; color: #7fd06a; vertical-align: -.06em; }
+.cardpanel .phead2 small .to, .cardpanel .psum .to { padding: 0 2px; }
 .cardpanel .popts .cardopt { flex-direction: column; align-items: center; gap: 5px; width: 130px; padding: 5px; text-align: center; }
 .cardpanel .cardopt .face { zoom: .84; pointer-events: auto; } .cardopt .optcap { display: contents; }
 /* Where the panel is too low for the cards and what each brings, that stands beside a smaller card, all of it in sight. */
@@ -1648,7 +1648,7 @@ small .lock { margin: -3px 2px -3px 0; } small .lock svg { width: 16px; height: 
 /* The warning before anything that cannot be undone (lockwarn.ts). It lies over everything, what was clicked included. */
 .lockpop { position: fixed; inset: 0; z-index: 46; display: flex; align-items: center; justify-content: center; padding: 20px; background: #0a060380; }
 .lockpop > .choices.cardpanel { position: relative; inset: auto; width: min(560px, 100%); max-height: 100%; border-color: #ffe11a; }
-.lockwarn .phead2 b { display: flex; align-items: center; gap: 10px; } .lockwarn .phead2 .lock { margin: 0; } .lockwarn .phead2 .lock svg { width: 30px; height: 30px; }
+.lockwarn .phead2 > div > b { display: flex; align-items: center; gap: 10px; } .lockwarn .phead2 .lock { margin: 0; } .lockwarn .phead2 .lock svg { width: 30px; height: 30px; }
 .lockwarn .phead2 small { font-size: 16px; color: #e6d9b8; } .lockwarn .ptips { list-style: disc; } .lockwarn .lwnote { flex: none; margin: 0 16px 12px; font-size: 15px; line-height: 1.35; color: #cdbf9f; }
 .lockwarn .lwoff { flex: 1 1 100%; display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 9px; font-size: 16px; cursor: pointer; } .lockwarn .lwoff input { width: 19px; height: 19px; margin: 0; accent-color: #ffe11a; } .lockwarn .lwoff small { grid-column: 2; font-size: 13.5px; color: #cdbf9f; }
 .lockwarn .pfoot button.go { flex: 1 1 180px; text-align: center; }
@@ -1716,7 +1716,7 @@ body[data-css="storybook"] .wl-panel { background: var(--grain, none), linear-gr
 .tilerules { margin: 3px 0 0; padding-left: 17px; } .tilerules li { margin-top: 4px; }
 
 /* No Wound comes as a surprise (Sam, 2026-12-30; woundwarn.ts): what would cost one, and why one was taken, in red. */
-.lockpop > .choices.cardpanel.woundwarn { border-color: #ff5a4a; } .woundwarn .phead2 b { color: #ffd9d2; }
+.lockpop > .choices.cardpanel.woundwarn { border-color: #ff5a4a; } .woundwarn .phead2 > div > b { color: #ffd9d2; }
 .woundwarn .ptips.why { background: #c2271b38; border-left-color: #ff5a4a; color: #ffe1dc; font-weight: 600; } .woundwarn .ptips { list-style: disc; }
 .woundwarn .safer { color: #cfe9b8; }
 .cardpanel .ptips.tolls { background: #c2271b38; border-left-color: #ff5a4a; color: #ffe1dc; }

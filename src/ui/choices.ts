@@ -4,6 +4,7 @@
 
 import { CARDS, ENEMY, SKILL, UNIT, applyAction, currentPlayerId, unitAbilitiesOf, type Action, type Effect, type GameState, type Op, type Player } from '../engine';
 import { skillEffectOf } from '../engine/state';
+import { deedText } from './phrase';
 import { MODE, actionText, afterOp, cap, esc, opText, payText } from './text';
 import { kw } from './glossary';
 import { actionIcon } from './acticons';
@@ -254,7 +255,7 @@ export function distinct(leaves: Leaf[], s: GameState): Leaf[] {
 }
 
 const WORDS = ['pay', 'discard', 'throw away', 'with', 'disbanding', 'set the', 'to', 'claim the'];
-const ASK: Record<string, string> = { pay: 'Pay with', discard: 'Discard', 'throw away': 'Throw away', with: 'With', disbanding: 'Disband', 'set the': 'Set', to: 'Set it to', 'claim the': 'Keep a Source die until the Round ends' };
+const ASK: Record<string, string> = { pay: 'What do you pay with?', discard: 'Which card do you discard?', 'throw away': 'Which card do you throw away?', with: 'With which card?', disbanding: 'Which Unit do you disband?', 'set the': 'Set', to: 'Set it to', 'claim the': 'Keep a Source die until the Round ends' };
 
 /**
  * What a set of answers has in common, to be asked once above them: "discard Stamina" and "discard Promise" become
@@ -378,7 +379,7 @@ export function treeView(given: Leaf[], picks: string[], heading: string, first 
   const longest = Math.max(...leaves.map((l) => l.path.length));
   // Every button carries the mark of what it does before its words (G123).
   // A button that defeats an enemy glows (Sam, 2026-12-07): it is offered only when the Attack gathered is enough.
-  const button = (l: Leaf, text: string) => `<button data-act="${l.index}" data-terms${l.a.type === 'endTurn' || l.a.type === 'finishTurn' ? ' class="primary"' : l.a.type === 'attack' ? ' class="defeat"' : text.includes(SELF_WOUND) ? ' class="selfwound"' : ''}>${actionIcon(text, l.a)}${kw(text)}${l.fixed ? LOCK : ''}</button>`;
+  const button = (l: Leaf, text: string) => `<button data-act="${l.index}" data-terms${l.a.type === 'endTurn' || l.a.type === 'finishTurn' ? ' class="primary"' : l.a.type === 'attack' ? ' class="defeat"' : text.includes(SELF_WOUND) ? ' class="selfwound"' : ''}>${actionIcon(text, l.a)}${deedText(text)}${l.fixed ? LOCK : ''}</button>`;
   // An answer that leaves nothing more to decide, with what it brings: "Green token → green crystal" under a
   // question, "take a Wound, Attack 9" where the answer is the first part of one effect.
   // A payment that follows with no choice in it is put in brackets: "Blue crystal (pay blue Source die)".
@@ -419,7 +420,7 @@ export function treeView(given: Leaf[], picks: string[], heading: string, first 
         buttons += leafButton(group[0], depth === 0 ? group[0].text : settled(short(label), group[0], depth, !!ask));
       } else {
         targets.push([...trail, label]);
-        buttons += `<button class="branch${group.every((l) => l.a.type === 'attack') ? ' defeat' : ''}${label.includes(SELF_WOUND) ? ' selfwound' : ''}" data-pick="${first + targets.length - 1}" data-terms${group.length > 1 ? ` title="${group.length} ways"` : ''}>${actionIcon(short(label), group[0].a)}${kw(short(label))}${group.every((l) => l.fixed) ? LOCK : ''} <span class="more">▸</span></button>`;
+        buttons += `<button class="branch${group.every((l) => l.a.type === 'attack') ? ' defeat' : ''}${label.includes(SELF_WOUND) ? ' selfwound' : ''}" data-pick="${first + targets.length - 1}" data-terms${group.length > 1 ? ` title="${group.length} ways"` : ''}>${actionIcon(short(label), group[0].a)}${deedText(short(label))}${group.every((l) => l.fixed) ? LOCK : ''} <span class="more">▸</span></button>`;
       }
     }
   }
@@ -480,5 +481,5 @@ export function setView(family: Family, leaves: Leaf[], chosen: (string | number
   const none = !picked.length ? { rethink: 'Tick the cards to swap', meditate: 'Tick the cards to swap', manaSearch: 'Tick the dice to re-roll', attack: 'Tick at least one enemy', challenge: 'Tick at least one enemy' }[family]
     : { rethink: 'That many cannot be swapped', meditate: 'That many cannot be swapped', manaSearch: searchRefusal(picked.length), attack: 'Not enough Attack for these together', challenge: 'These cannot be fought together' }[family];
   return `<div class="pickset" data-family="${family}"><span class="ask">${title}</span>${items.map((item) => `<button class="tick${picked.includes(item) ? ' on' : ''}" data-tick="${esc(String(item))}">${picked.includes(item) ? '☑' : '☐'} ${esc(name(item))}</button>`).join('')}
-    ${match ? `<button class="primary${match.a.type === 'attack' ? ' defeat' : ''}" data-act="${match.index}" data-terms>${actionIcon(match.text, match.a)}${kw(match.text)}${match.fixed ? LOCK : ''}</button>` : `<button disabled>${actionIcon(none, leaves[0]?.a)}${none}</button>`}</div>`;
+    ${match ? `<button class="primary${match.a.type === 'attack' ? ' defeat' : ''}" data-act="${match.index}" data-terms>${actionIcon(match.text, match.a)}${deedText(match.text)}${match.fixed ? LOCK : ''}</button>` : `<button disabled>${actionIcon(none, leaves[0]?.a)}${none}</button>`}</div>`;
 }

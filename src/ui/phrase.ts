@@ -353,6 +353,33 @@ export const skillLine = (text: string): string => text
   .replace('Discard a Wound for a red or black mana token, or a non-Wound card for a white or green one', 'Discard a Wound → get a red or black mana token. Or discard another card → get a white or green mana token')
   .replace('Keep one enemy token defeated this turn, or discard a kept token for Attack', 'Keep one enemy token defeated this turn. Or discard a kept token → get Attack');
 
+/** What a button beside the panels does (`actionText`), with an arrow where it says that something is given up for something else. */
+const DEEDS: [RegExp, string][] = [
+  [/^Rest \(discard (.+) and all Wounds in hand\)$/, 'Rest: discard $1 and all Wounds in hand'],
+  [/^Slow recovery \(discard one Wound\)$/, 'Slow recovery: discard one Wound'],
+  [/^(Agility|Diplomacy): spend (\d+ (?:Move|Influence)) as (.+)$/, '$1: spend $2 → get $3'],
+  [/^Wings of Night: (.+) does not attack \((\d+) Move\)$/, 'Wings of Night: spend $2 Move → stop $1 from attacking'],
+  [/^Slow (.+): its attack drops by (\d+) for the Move spent$/, 'Slow $1: spend your Move → lower its attack by $2'],
+  [/^Savage Harvesting: discard (.+) for (a \w+ crystal)$/, 'Savage Harvesting: discard $1 → get $2'],
+  [/^Recruit (.+?) \((\d+)\)( under Bonds of Loyalty)?, disbanding (.+)$/, 'Pay $2 Influence and disband $4 → recruit $1$3'],
+  [/^Recruit (.+?) \((\d+)\)(.*)$/, 'Pay $2 Influence → recruit $1$3'],
+  [/^Buy (.+) \(7 Influence\)$/, 'Pay 7 Influence → get $1'],
+  [/^Buy (an Artifact) \(12\)$/, 'Pay 12 Influence → get $1'],
+  [/^(?:Buy|Learn) (.+?)( at the monastery)? \(6\)$/, 'Pay 6 Influence → get $1$2'],
+  [/^Learning: take (.+) \((\d+) Influence\)$/, 'Learning: pay $2 Influence → get $1'],
+  [/^Plunder the village \((draw .+), Reputation -1\)$/, 'Plunder the village: lose 1 Reputation → $1 cards'],
+  [/^Burn the monastery \(Reputation -3\)$/, 'Burn the monastery: lose 3 Reputation and fight for an Artifact'],
+  [/^Enter the ruins: pay (.+) at the altar for (\d+) Fame(?:: (.+))?$/, 'Enter the ruins: pay $1 at the altar → get $2 Fame|$3'],
+  [/^Take (a \w+ crystal)$/, 'Get $1'],
+];
+export function deed(text: string): string {
+  const rule = DEEDS.find(([re]) => re.test(text));
+  // (An altar's mana is told by what it is taken from.)
+  return rule ? text.replace(...rule).replace(/pay [^→]+? at the altar (→ [^|]+)\|(.+)$/, (_, brings: string, mana: string) => `pay ${mana.split(' + ').map((x) => (/^\d/.test(x) ? x : manaWords(x))).join(', ').replace(/, (?=[^,]*$)/, ' and ')} at the altar ${brings}`).replace(/\|$/, '') : text;
+}
+/** That as part of a page: with the icons of what it gives up and brings, where it does both. */
+export const deedText = (text: string, terms = true): string => { const words = deed(text); return words.includes('→') ? iconText(words, terms, 15) : terms ? kw(words) : esc(words); };
+
 // ---------------------------------------------------------------- the icons
 
 /** Each icon is one character of its own in the text until the text becomes a page, so that nothing else can match it. */

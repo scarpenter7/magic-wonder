@@ -9,6 +9,7 @@
 import { CARDS, ENEMY, currentPlayerId, nextTileKind, type Action, type GameState, type Hex, type Op } from '../engine';
 import { LOCK } from './choices';
 import { SITE_INFO, kw } from './glossary';
+import { iconText } from './phrase';
 import { cap, esc } from './text';
 import { dieRisk, explained, woundCount, type WoundWarning } from './woundwarn';
 
@@ -159,7 +160,7 @@ export function lockWarnHtml(w: LockWarning): string {
   if (w.wounds) return woundWarnHtml(w, w.wounds);
   const brings = [...new Set(w.brings ?? [])];
   return `<div class="choices cardpanel lockwarn" data-lockwarn role="alertdialog" aria-modal="true" aria-label="This cannot be undone">
-    <div class="phead2"><div><b>${PLAIN_LOCK} This cannot be undone</b><small>${esc(w.what)}</small></div></div>
+    <div class="phead2"><div><b>${PLAIN_LOCK} This cannot be undone</b><small>${iconText(w.what, true, 16)}</small></div></div>
     <ul class="ptips">${(brings.length ? brings : ['Something new comes to light']).map((x) => `<li>${kw(esc(cap(x)))}</li>`).join('')}</ul>
     <p class="lwnote">Undo will not take it back afterwards, nor the moves it needs.</p>
     <div class="pfoot"><label class="lwoff"><input type="checkbox" data-lockoff${lockWarnings() ? '' : ' checked'}> Don't warn me again<small>Turn it back on with Warnings, at the top of the screen</small></label><button class="primary go" data-lockback title="Nothing has been done (Esc)">Go back</button><button class="go" data-lockgo>Do it anyway</button></div></div>`;
@@ -174,7 +175,7 @@ function woundWarnHtml(w: LockWarning, hurt: WoundWarning): string {
   const list = (words: string[]): string => words.map((x) => `<li>${explained(cap(x))}</li>`).join('');
   const brings = w.brings && [...new Set(w.brings)].filter((x) => !hurt.why.includes(x));
   return `<div class="choices cardpanel lockwarn woundwarn" data-woundwarn${w.brings ? ' data-lockwarn' : ''} role="alertdialog" aria-modal="true" aria-label="${title}">
-    <div class="phead2"><div><b>${w.icon ?? ''} ${title}</b><small>${esc(w.what)}</small></div></div>
+    <div class="phead2"><div><b>${w.icon ?? ''} ${title}</b><small>${iconText(w.what, true, 16)}</small></div></div>
     <ul class="ptips why">${list(hurt.why)}</ul>
     ${hurt.then.length ? `<ul class="ptips">${list(hurt.then)}</ul>` : ''}
     ${w.safer?.length ? `<p class="lwnote safer"><b>Without ${hurt.n > 1 ? 'all of them' : 'the Wound'}:</b> go back and pay with ${esc(w.safer.join(', or '))} instead.</p>` : ''}
