@@ -345,7 +345,7 @@ export function headline(e: Effect): string {
       default: return plain(e);
     }
   };
-  return cap(words());
+  return cap(words().replace(/a red, blue, green or white mana token(?:,)? or (?:get )?a gold mana token(?:,)? or (?:get )?a black mana token/, 'a mana token of any colour, gold and black too'));
 }
 /** What a Skill does, as its tile says it, with an arrow where it says that something is given up for something else. */
 export const skillLine = (text: string): string => text

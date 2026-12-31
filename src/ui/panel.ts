@@ -93,6 +93,14 @@ function enemyIn(leaves: Leaf[]): number | undefined {
   return hit.size === 1 ? [...hit][0] : undefined;
 }
 
+/** The enemy an answer names, whatever is asked after it. */
+function enemyNamed(label: string, s: GameState): number | undefined {
+  const names = s.combat?.enemies.map((e) => ENEMY[e.enemyId].name) ?? [];
+  const at = names.findIndex((name, i) => label.includes(names.filter((x) => x === name).length > 1 ? `${name} (${order(names.slice(0, i + 1).filter((x) => x === name).length)})` : name));
+  return at < 0 ? undefined : at;
+}
+const order = (n: number): string => ['1st', '2nd', '3rd'][n - 1] ?? `${n}th`;
+
 /** Two enemies of one name are told apart by their order in the fight: "Wolf Riders (2nd): attack -1". */
 function numbered(l: Leaf, s: GameState): Leaf {
   const foes = s.combat?.enemies.map((e) => ENEMY[e.enemyId].name) ?? [];
@@ -103,7 +111,7 @@ function numbered(l: Leaf, s: GameState): Leaf {
     if (at < 0) return label;
     const [i] = aims.splice(at, 1);
     const nth = foes.slice(0, i + 1).filter((x) => x === foes[i]).length;
-    return foes.filter((x) => x === foes[i]).length > 1 ? label.replace(foes[i], `${foes[i]} (${['1st', '2nd', '3rd'][nth - 1] ?? `${nth}th`})`) : label;
+    return foes.filter((x) => x === foes[i]).length > 1 ? label.replace(foes[i], `${foes[i]} (${order(nth)})`) : label;
   });
   return { ...l, path };
 }
@@ -133,7 +141,7 @@ function asked(shared: string, labels: string[], options: PanelOption[], a: Acti
   if (options.length > 1 && shared && options.every((o) => o.enemy !== undefined && o.enemy === options[0].enemy)) return { ask: `What should it do to ${shared}?`, note: '' };
   // (Two things to do to an enemy are two questions in one: "Prowlers: attack -1", "Prowlers: Armor -1".)
   if (options.length > 1 && options.every((o) => o.enemy !== undefined) && new Set(options.map((o) => o.enemy)).size < options.length && !shared) return { ask: 'What should it do, and to which enemy?', note: '' };
-  if (options.length > 1 && options.every((o) => o.enemy !== undefined || o.label === NO_MORE)) return { ask: 'Which enemy?', note: shared && toEnemyNote(shared) };
+  if (options.length > 1 && options.every((o) => o.enemy !== undefined || o.label === NO_MORE)) return { ask: options.some((o) => o.label === NO_MORE) ? 'Which enemy, if any?' : 'Which enemy?', note: shared && toEnemyNote(shared) };
   if (every(/^ready |carries it$|^heal (?!\d)/i)) return { ask: 'Which Unit?', note: '' };
   if (every(/^(?:spend|spend none) .*'s /)) return { ask: 'Which of their Units is spent?', note: '' };
   if (every(/^cast .+ from the offer$/)) return { ask: 'Which Spell do you cast?', note: '' };
@@ -165,7 +173,7 @@ function answerWords(k: string, o: PanelOption, ask: string): string {
   if ((m = /^put (on top of|under) the deck$/.exec(k))) return `${cap(m[1])} your deck`;
   if ((m = /^(\w+): (?:Wounds for|nobody holds)/.exec(k))) return `${cap(m[1])}: ${say([k])}`;
   if (/^What should it do to /.test(ask)) return cap(toEnemy(o.text) ?? say([k]));
-  if (ask === 'Which enemy?' && o.text.includes(': ')) return cap(say([k]));
+  if (/^Which enemy/.test(ask) && o.text.includes(': ')) return cap(say([k]));
   if (/^Which (?:enemy|card|colour)/.test(ask) || / which colour\?$/.test(ask) || ask === 'How many Wounds do you throw away?') return o.text;
   if (/^Which (?:crystal|mana) do you want/.test(ask) && /^\w+ (?:crystal|mana token)$/i.test(o.text)) return o.text;
   if ((m = /^spend (.+)$/.exec(k))) return /^spend none of /.test(k) ? cap(say([k])) : m[1];
@@ -263,7 +271,7 @@ export function panelView(given: Leaf[], picks: string[], s: GameState): PanelVi
         text = cap(one.terrains[0]);
         then = before === null || after === null ? '' : after < before ? `${before} Move now, ${after} this turn` : `Stays at ${before} Move`;
       }
-      const enemy = s.combat ? enemyIn(group) : undefined;
+      const enemy = !s.combat || k === NO_MORE ? undefined : (/\bon \S/.test(k) ? undefined : enemyNamed(k, s)) ?? enemyIn(group);
       const cost = [enemy !== undefined && only ? enemyAfter(only.a, enemy, s) : '', costs(k, group[0].a, then)].filter(Boolean).join('. ');
       return { label: k, text, then, words: '', gets: '', cost, fixed: group.every((l) => l.fixed), ...(toll(group) ? { wound: toll(group) } : {}), path, on: chosen === k, only, card: a0(group[0]) ? cardIn(k) : undefined, ...(enemy !== undefined ? { enemy } : {}), ...(one ? { ground: one.terrains[0] } : {}) };
     });
@@ -393,7 +401,7 @@ export function panelHtml(v: PanelView, o: PanelParts): string {
     const lock = x.fixed && !v.locked ? LOCK : '';
     const then = `${x.then ? `<small class="gets">${iconText(x.gets.startsWith('→') ? x.gets : cap(x.gets), false, 16)}</small>` : ''}${x.wound ? `<small class="costswound">${esc(x.wound)}</small>` : ''}${[[x.cost, lock && 'Cannot be undone'].filter(Boolean).join('. ')].filter(Boolean).map((w) => `<small>${esc(w)}</small>`).join('')}`;
     const attrs = `data-answer="${esc(x.text)}" ` + (ahead ? 'disabled' : `data-pick="${o.pick(x.path)}" aria-pressed="${x.on}"`);
-    if (x.card && !ahead) return `<button class="opt cardopt${x.on ? ' on' : ''}" ${attrs} aria-label="${esc(x.text)}" data-optcard="${esc(x.card)}" data-terms>${o.card(x.card)}${lock}${then}</button>`;
+    if (x.card && !ahead) return `<button class="opt cardopt${x.on ? ' on' : ''}" ${attrs} aria-label="${esc(x.text)}" data-optcard="${esc(x.card)}" data-terms>${o.card(x.card)}${lock || then ? `<span class="optcap" data-name="${esc(x.text)}">${lock}${then}</span>` : ''}</button>`;
     const picture = x.enemy !== undefined ? `<span class="optpic">${o.enemy(x.enemy)}</span>` : '';
     return `<button class="opt${x.on ? ' on' : ''}${ahead ? ' ahead' : ''}${x.best ? ' best' : ''}" ${attrs}${x.enemy !== undefined ? ` data-optenemy="${x.enemy}"` : ''}${x.ground ? ` data-optground="${x.ground}"` : ''} data-terms>${answer(x.words, x.label, picture || (isPay(x.label) ? o.mana(x.label) : ''))}${lock}${then}</span></button>`;
   };

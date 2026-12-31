@@ -4407,6 +4407,8 @@ function draw(): void {
   app().querySelectorAll<HTMLElement>('.hand [data-side]').forEach((el) => (el.onclick = (e) => { e.stopPropagation(); const i = Number(el.dataset.side); sideMenu = sideMenu === i ? null : i; payMenu = null; selectedCard = null; picks = null; render(); }));
   // A card's words that would run past their box are set a little tighter, so none is cut short (G58).
   app().querySelectorAll<HTMLElement>('.hand .card .fx').forEach((fx) => { if (fx.scrollHeight > fx.clientHeight + 1) fx.classList.add('snug'); });
+  // What each card of a panel brings is never below its edge: where the map is low, it stands beside the card.
+  app().querySelectorAll<HTMLElement>('.cardpanel.at-map .psteps').forEach((el) => { if (el.querySelector('.optcap') && el.scrollHeight > el.clientHeight + 1) el.classList.add('tight'); });
   // The halves meet at the line drawn across the card between its two effects (G50): measured from the card itself,
   // through every box the line sits in (the effects' parchment box, since G2), in the card's own pixels, so the hand's
   // size, the text size and the lift on pointing change nothing.
