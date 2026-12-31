@@ -96,7 +96,9 @@ Where the game is hosted as a Claude artifact, people who can open the page can 
 setup screen a player sets one or more heroes to **Online player** and starts; the game then appears under
 **Play online** for everyone else, who take the open seats (or watch). Seats nobody takes go to the AI.
 The player who started the game (its creator) can hand any seat to the AI, to their own screen, or reopen
-it, and they alone can delete the game. The page has room for 6 unfinished online games at a time.
+it, and they alone can delete the game: both are under **Game** in the top bar. **Leave** stands beside it for
+everyone. There is no panel for the online game beside the map (Sam, 2026-12-30); trouble with the connection shows
+as a short line in the top bar, only while it lasts. The page has room for 6 unfinished online games at a time.
 
 How it works:
 
