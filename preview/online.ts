@@ -30,7 +30,7 @@ const button = (w: string) => [...document.querySelectorAll('button')].find((b) 
     play();
   } else {
     const page = hub.viewer({ id: 'u_robin', level: 'admin' });
-    other.s = Session.host((await connect(page))!, hooksOf(other), { seats: [{ hero: 'Krang', kind: 'local', who: null, name: '' }, { hero: 'Wolfhawk', kind: 'remote', who: null, name: '' }], seed: 4, rounds: 3 }, 'Robin');
+    other.s = Session.host((await connect(page))!, hooksOf(other), { seats: [{ hero: 'Krang', kind: 'local', who: null, name: '' }, { hero: 'Wolfhawk', kind: 'remote', who: null, name: '' }], seed: 4, rounds: 4 }, 'Robin');
     (globalThis as any).claude = hub.viewer({ id: 'u_sam', guest: true });
     await import('../src/ui/main');
     (await until(() => button('Join as Wolfhawk'))).click();
