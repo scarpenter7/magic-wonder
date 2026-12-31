@@ -641,6 +641,7 @@ body .face .sidemenu .kw, body.cardtex .face .sidemenu .kw, .sidemenu .kw { colo
 .tray .paypop { position: absolute; z-index: 40; display: flex; flex-direction: column; align-items: stretch; gap: 4px; width: max-content; min-width: 220px; max-width: min(380px, calc(100% - 12px)); padding: 8px; background: #1b1410; border: 1.5px solid var(--accent, #e9c25a); border-radius: 9px; box-shadow: 0 10px 26px #000c; }
 .tray .paypop::after { content: ''; position: absolute; left: var(--arrow, 50%); bottom: -7px; width: 12px; height: 12px; margin-left: -6px; background: #1b1410; border-right: 1.5px solid var(--accent, #e9c25a); border-bottom: 1.5px solid var(--accent, #e9c25a); transform: rotate(45deg); }
 .tray .paypop .ask { font: 700 10.5px system-ui; letter-spacing: .04em; text-transform: uppercase; color: var(--accent, #e9c25a); margin: 0 2px 2px; line-height: 1.25; }
+.tray .paypop .paygets { font: 600 13px system-ui; line-height: 1.35; color: #fff8ea; margin: 0 2px 3px; }
 .tray .paypop button { display: flex; align-items: center; gap: 7px; padding: 6px 10px; font: 600 13px system-ui; line-height: 1.25; text-align: left; white-space: normal; color: #fff8ea; background: #3a2f1c; border: 1px solid #fff3; border-radius: 6px; cursor: pointer; text-shadow: none; }
 .tray .paypop button:hover { background: #4b3c22; border-color: var(--accent, #e9c25a); }
 .tray .paypop button svg, .tray .paypop button .tok { flex: none; }
@@ -1597,7 +1598,7 @@ body.still .choices.cardpanel, body.still .mapbanner { animation: none; }
 /* What is given up, an arrow, what it brings; each with its own icon in the line (phrase.ts). */
 .ic { white-space: nowrap; } .ic[data-ic="ranged"] svg { filter: brightness(1.9) saturate(1.15); } /* (the bow is thin and dark) */ .ic::after { content: '\2060'; } /* (never parted from its word) */ .ic svg, .ic .tok { display: inline-block; vertical-align: -.22em; margin-right: 3px; }
 .ic .tok { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1px #0008, inset 0 2px 3px #ffffff59; vertical-align: -.14em; }
-.cardpanel .to, .rowgo .to, .side .to { display: inline-block; padding: 0; font: 800 1.25em/1 system-ui, sans-serif; color: #7fd06a; vertical-align: -.06em; }
+.cardpanel .to, .paypop .to, .rowgo .to, .side .to { display: inline-block; padding: 0; font: 800 1.25em/1 system-ui, sans-serif; color: #7fd06a; vertical-align: -.06em; }
 .cardpanel .phead2 small .to, .cardpanel .psum .to { padding: 0 2px; }
 .cardpanel .popts .cardopt { flex-direction: column; align-items: center; gap: 5px; width: 130px; padding: 5px; text-align: center; }
 .cardpanel .cardopt .face { zoom: .84; pointer-events: auto; } .cardopt .optcap { display: contents; }
