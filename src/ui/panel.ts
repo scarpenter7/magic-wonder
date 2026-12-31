@@ -12,7 +12,7 @@ import { FLIPS_BACK, against, enemyAfter, hints } from './hints';
 import { type Closed } from './options';
 import { actionIcon } from './acticons';
 import { cap, esc, opText } from './text';
-import { costs as gives, either, iconText, leadIcon, manaWords, markup, say, toEnemy, toOneEnemy } from './phrase';
+import { costs as gives, either, iconText, leadIcon, manaText, manaWords, markup, say, toEnemy, toOneEnemy } from './phrase';
 import { kw } from './glossary';
 import { explained, manaRules, paymentsOf, tollNote, woundCount, woundWarning, type WoundWarning } from './woundwarn';
 
@@ -396,7 +396,8 @@ export function panelHtml(v: PanelView, o: PanelParts): string {
     const lead = leadIcon(words, 22);
     // (An answer of one word, "Red", has the icon of what it stands for.)
     const icon = picture || lead.icon || (/class="ic"/.test(lead.html) ? '' : leadIcon(say([label]), 22).icon || actionIcon(label, v.on));
-    return `${icon}<span>${picture ? markup(words) : lead.html}`;
+    // (Beside an enemy's picture the mana to pay is shown as well.)
+    return `${icon}<span>${!picture ? lead.html : words.includes('→') ? manaText(words) : markup(words)}`;
   };
   const opt = (x: PanelOption, ahead: boolean): string => {
     const lock = x.fixed && !v.locked ? LOCK : '';

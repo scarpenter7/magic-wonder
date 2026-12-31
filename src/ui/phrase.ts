@@ -426,6 +426,8 @@ export function markup(text: string, terms = false, size = 17): string {
 }
 /** Any text of the panel, with its icons. */
 export const iconText = (text: string, terms = false, size = 17): string => markup(withIcons(text), terms, size);
+/** A text with the icons of its mana and crystals alone: where a picture already stands for the rest. */
+export const manaText = (text: string): string => markup(withMana(text));
 /** Words that a small card leaves to its icons and to the card shown large (`.full` in style-shared.css). */
 const [FULL, END] = ['\u27EA', '\u27EB'];
 const aside = (words: string): string => `${FULL}${words}${END}`;
