@@ -426,8 +426,23 @@ export function markup(text: string, terms = false, size = 17): string {
 }
 /** Any text of the panel, with its icons. */
 export const iconText = (text: string, terms = false, size = 17): string => markup(withIcons(text), terms, size);
-/** A line of a Unit's card, small as it is: only the mana and crystals have their icons, so that a cost and a gain look apart. */
-export const unitLine = (text: string, terms = false, size = 12): string => markup(withMana(text), terms, size);
+/** Words that a small card leaves to its icons and to the card shown large (`.full` in style-shared.css). */
+const [FULL, END] = ['\u27EA', '\u27EB'];
+const aside = (words: string): string => `${FULL}${words}${END}`;
+/**
+ * A line of what a Unit can do: only the mana and crystals have their icons, so that a cost and a gain look apart. On a
+ * small card there is room for little more than the figures: "Pay ● → Fire Block 4", "Get a ◆ white crystal". The other
+ * words stay in the page, unseen.
+ */
+export function unitLine(text: string, terms = false, size = 12): string {
+  const told = withMana(text)
+    .replace(/(Pay [\ue000-\uf8ff])(\w+ mana)(?= →)/, (_, pay: string, words: string) => `${pay}${aside(words)}`)
+    .replace(/→ get (?=[A-Z])/, `→ ${aside('get ')}`)
+    .replace(/^Get (?=[A-Z])/, aside('Get '))
+    // (Where both are got, the icons say which colour.)
+    .replace(/(?<=a [\ue000-\uf8ff])\w+ (?=mana token and a |crystal$)/g, (color, _at: number, all: string) => (/token and a .*crystal$/.test(all) ? aside(color) : color));
+  return markup(told, terms, size).replaceAll(FULL, '<span class="full">').replaceAll(END, '</span>');
+}
 /** The icon a text has, where it is the only one, larger and by itself, and the text without it. Otherwise the icons stay where they are. */
 export function leadIcon(text: string, size: number): { icon: string; html: string } {
   const marked = withIcons(text);

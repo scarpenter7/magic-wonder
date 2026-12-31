@@ -1603,6 +1603,9 @@ body.still .choices.cardpanel, body.still .mapbanner { animation: none; }
 /* The same on a Unit's card, in the ink of its parchment, and in the Encyclopedia's list of what it can do. */
 .enc-list-plain .to { font: 800 1.15em/1 system-ui, sans-serif; color: #7fd06a; }
 .face .fx .to { font: 800 1.1em/1 system-ui, sans-serif; color: #1f5c14; }
+/* On a small card some words are left to the icons; they are there for the whole text, the large card and a screen reader. */
+.face:not(.big):not(.fullface) .fx .full { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.face.ucard.tight .cfx { gap: 1px; } .face.ucard.tight .fx { font-size: .9em; line-height: 1.1; padding-bottom: 1px; }
 .face:not(.big) .fx .ic svg, .face:not(.big) .fx .ic .tok { margin-right: 2px; } .face:not(.big) .fx .ic .tok { width: 10px; height: 10px; }
 .cardpanel .popts .cardopt { flex-direction: column; align-items: center; gap: 5px; width: 130px; padding: 5px; text-align: center; }
 .cardpanel .cardopt .face { zoom: .84; pointer-events: auto; } .cardopt .optcap { display: contents; }

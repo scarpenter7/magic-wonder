@@ -166,7 +166,8 @@ export const rowWords = (label: string, called: string): string => (label.starts
 function answerWords(k: string, o: PanelOption, ask: string): string {
   let m: RegExpExecArray | null;
   if (k === NO_MORE || k === PAY_NOTHING || o.ground) return o.text;
-  if (isPay(k)) return o.text.startsWith('Yes, ') ? `Yes, ${say([k])}` : cap(manaWords(k.slice(4), false));
+  // (With its verb: under the Illusionists' "Get a white crystal" a bare "White crystal" to pay with reads like the same thing.)
+  if (isPay(k)) return o.text.startsWith('Yes, ') ? `Yes, ${say([k])}` : cap(say([k]));
   if ((m = /^(\w+) (token|crystal|Source die|stolen die) becomes (\w+) mana$/.exec(k))) return `${cap(manaWords(`${m[1]} ${m[2]}`, false))} → ${m[3]} mana`;
   if ((m = /^to (\w+), for (2 \w+ mana tokens)$/.exec(k))) return `${cap(m[1])}: get ${m[2]}`;
   if ((m = /^(?:set|claim) the (\w+) (?:Source )?die/.exec(k))) return `${cap(m[1])} Source die`;

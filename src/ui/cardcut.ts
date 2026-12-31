@@ -11,12 +11,15 @@ export function cutCards(root: ParentNode): void {
     const face = box.closest<HTMLElement>('.face')!;
     const fx = [...box.querySelectorAll<HTMLElement>(':scope > .fx')];
     fx.forEach((el) => { el.classList.remove('cut', 'pin'); el.style.removeProperty('-webkit-line-clamp'); });
-    face.classList.remove('textcut');
+    face.classList.remove('textcut', 'tight');
     // A card in a tip or shown large that has grown to hold its text (G89) is measured as it now stands.
     if (!fx.length || !box.clientHeight) return;
     washes(box, fx);
-    const need = Math.max(0, ...[...box.children].map((c) => (c as HTMLElement).offsetTop + (c as HTMLElement).offsetHeight));
+    const reach = (): number => Math.max(0, ...[...box.children].map((c) => (c as HTMLElement).offsetTop + (c as HTMLElement).offsetHeight));
+    let need = reach();
     if (need <= box.clientHeight + 2) return;
+    // A Unit's three abilities are set closer before any of them is cut.
+    if (face.classList.contains('ucard') && !face.classList.contains('big')) { face.classList.add('tight'); need = reach(); if (need <= box.clientHeight + 2) return; }
     // Lines each effect needs, and lines there is room for once the dividers and emblems have theirs.
     const lh = (el: HTMLElement) => parseFloat(getComputedStyle(el).lineHeight) || 1.25 * (parseFloat(getComputedStyle(el).fontSize) || 12);
     const lines = fx.map((el) => Math.max(1, Math.round(el.offsetHeight / lh(el))));
@@ -98,7 +101,7 @@ function fullText(face: HTMLElement, inside: boolean): HTMLElement | null {
     // A bare copy of the card's own element keeps its kind, colour and texture; the stylesheet strips its frame.
     holder = face.cloneNode(false) as HTMLElement;
     for (const name of [...holder.getAttributeNames()]) if (name !== 'class') holder.removeAttribute(name);
-    holder.classList.remove('showfull', 'textcut', 'sel', 'menu', 'latest', 'dead');
+    holder.classList.remove('showfull', 'textcut', 'tight', 'sel', 'menu', 'latest', 'dead');
     holder.classList.add('fullface');
     const card = face.getBoundingClientRect();
     const at = box.getBoundingClientRect();
