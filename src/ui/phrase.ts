@@ -345,10 +345,12 @@ export function headline(e: Effect): string {
       default: return plain(e);
     }
   };
-  return cap(words().replace(/a red, blue, green or white mana token(?:,)? or (?:get )?a gold mana token(?:,)? or (?:get )?a black mana token/, 'a mana token of any colour, gold and black too'));
+  return cap(words().replace(/a red, blue, green or white mana token(?:,)? or (?:get )?a gold mana token(?:,)? or (?:get )?a black mana token/, 'a mana token of any colour, gold and black too')
+    .replace(/, pick a terrain: −(\d) Move \(min (\d)\)/, ' and pay $1 Move less for a terrain you pick (not below $2)'));
 }
 /** What a Skill does, as its tile says it, with an arrow where it says that something is given up for something else. */
 export const skillLine = (text: string): string => text
+  .replace(/\bGain\b/g, 'Get').replace(/\bgain\b/g, 'get')
   .replace('Pay one mana of any colour to throw away a Wound', 'Pay one mana of any colour → throw away a Wound')
   .replace('Discard a Wound for a red or black mana token, or a non-Wound card for a white or green one', 'Discard a Wound → get a red or black mana token. Or discard another card → get a white or green mana token')
   .replace('Keep one enemy token defeated this turn, or discard a kept token for Attack', 'Keep one enemy token defeated this turn. Or discard a kept token → get Attack');
