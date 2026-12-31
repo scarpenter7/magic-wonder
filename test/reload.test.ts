@@ -189,9 +189,10 @@ describe('carrying a game across a reload', () => {
     await import('../src/ui/main');
     expect(text()).toContain('Going back into your online game');
     await vi.advanceTimersByTimeAsync(3000);
-    expect(document.querySelector('.onlinegame')).not.toBeNull();
-    expect(document.querySelector('.onlinegame')!.textContent).toContain('Only you can delete it');
-    expect(document.querySelector('.onlinegame .chip')!.textContent).toBe('Online');
+    expect(document.querySelector('.topbar #quit')).not.toBeNull();
+    // The game is theirs still, and the connection is as it should be: there is nothing to say about it.
+    expect(document.querySelector('.topbar #gamemenu')).not.toBeNull();
+    expect(document.querySelector('.onlinenote')).toBeNull();
     expect(document.querySelector('.turn')!.textContent).toBe(turn);
     // Leaving on purpose is not undone by the next reload.
     click(document.getElementById('quit'));
@@ -222,8 +223,8 @@ describe('carrying a game across a reload', () => {
     (globalThis as { claude?: unknown }).claude = page;
     await import('../src/ui/main');
     await vi.advanceTimersByTimeAsync(1500);
-    expect(document.querySelector('.onlinegame')).not.toBeNull();
-    expect(document.querySelector('.onlinegame')!.textContent).toContain('Online');
+    expect(document.querySelector('.topbar #quit')).not.toBeNull();
+    expect(document.querySelector('.onlinenote')).toBeNull();
     expect(host.info.seats[1].who).toBe('u_friend');
   }, 60000);
 });
