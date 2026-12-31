@@ -72,6 +72,9 @@ if (existsSync('firebase.config.json')) {
   writeFileSync(`dist/site/${name}`, code);
   const head = '<meta name="theme-color" content="#14110d">\n<link rel="manifest" href="manifest.webmanifest">\n<link rel="icon" href="icon-192.png">\n<link rel="apple-touch-icon" href="icon-192.png">';
   writeFileSync('dist/site/index.html', page(head, `<script src="${name}"></script>`));
+  const pv = await build({ entryPoints: ['preview/online.ts'], bundle: true, format: 'iife', target: 'es2022', minify: true, write: false });
+  writeFileSync('dist/site/preview-online.js', pv.outputFiles[0].text);
+  writeFileSync('dist/site/preview-online.html', page('', '<script src="preview-online.js"></script>'));
   console.log(`dist/site/index.html + ${name} ${(code.length / 1024).toFixed(0)} KiB (project ${config.projectId})`);
 } else {
   console.log('dist/site not built: there is no firebase.config.json (see firebase.config.example.json)');
