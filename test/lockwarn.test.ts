@@ -106,7 +106,7 @@ describe('a click that cannot be undone', () => {
   });
 
   it('the plain end of the turn is not asked about', async () => {
-    await show(turn());
+    await show(turn((p) => { p.diceUsed = 1; }));
     click(act(/Finish actions/));
     expect(warning()).toBeNull();
     click(act(/End turn/));
@@ -207,7 +207,7 @@ describe('one question for one click', () => {
   });
 
   it('a new Level with nothing left over is asked about by itself', async () => {
-    await show(turn((p) => { p.fame = 3; p.level = 1; }));
+    await show(turn((p) => { p.fame = 3; p.level = 1; p.diceUsed = 1; }));
     click(act(/Level up|Finish actions/));
     expect(brings()).toEqual(['2 Skills are drawn for you to choose from']);
   });

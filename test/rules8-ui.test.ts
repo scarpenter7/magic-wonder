@@ -169,7 +169,7 @@ describe('rules 8 on the screen', () => {
     await show(turn((g, p) => {
       here(g, {});
       here(g, { terrain: 'lake' }, '1,0');
-      Object.assign(p, { q: 1, r: 0, trail: ['0,0'], cardsUsed: 1, actionsTaken: 1 });
+      Object.assign(p, { q: 1, r: 0, trail: ['0,0'], cardsUsed: 1, actionsTaken: 1, diceUsed: 1 });
     }));
     expect(text($('[data-withdraw]'))).toBe('Nobody can stop here: back to safe ground, 1 Wound');
     $('[data-withdraw]')!.closest<HTMLElement>('[data-act]')!.click();

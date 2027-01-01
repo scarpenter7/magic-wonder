@@ -12,7 +12,7 @@ async function reward(units: string[], level: number): Promise<number> {
   const s = structuredClone(g.state);
   const pid = currentPlayerId(s)!;
   // The level follows from Fame: 8 Fame is level 3, with its second command token.
-  Object.assign(s.players[pid], { level, fame: level >= 3 ? 8 : 0, cardsUsed: 1, rewards: ['unit'], units: units.map(unit) });
+  Object.assign(s.players[pid], { level, fame: level >= 3 ? 8 : 0, cardsUsed: 1, diceUsed: 1, rewards: ['unit'], units: units.map(unit) });
   localStorage.setItem('mw-save', JSON.stringify({ v: 1, state: s, log: [], ai: { playouts: 120, maxMs: 800 } }));
   await import('../src/ui/main');
   click(document.getElementById('ready'));
@@ -83,7 +83,7 @@ describe('a Unit as a reward with Bonds of Loyalty', () => {
     while (g.state.phase === 'tactics') g.act(g.legal().find((a) => a.type === 'chooseTactic' && a.tactic !== 2 && a.tactic !== 3) ?? g.legal()[0]);
     const s = structuredClone(g.state);
     const pid = currentPlayerId(s)!;
-    Object.assign(s.players[pid], { cardsUsed: 1, rewards: ['unit'], units: [], skills: [{ id: 'norowas-bonds-of-loyalty', flipped: false, usedThisTurn: false }] });
+    Object.assign(s.players[pid], { cardsUsed: 1, diceUsed: 1, rewards: ['unit'], units: [], skills: [{ id: 'norowas-bonds-of-loyalty', flipped: false, usedThisTurn: false }] });
     localStorage.setItem('mw-save', JSON.stringify({ v: 1, state: s, log: [], ai: { playouts: 120, maxMs: 800 } }));
     await import('../src/ui/main');
     click(document.getElementById('ready'));

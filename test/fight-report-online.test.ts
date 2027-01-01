@@ -82,6 +82,9 @@ describe('a fight\'s summary in an online game', () => {
         seen.host++;
         continue;
       }
+      // Asked about what is left over, this player means it: otherwise the warning is opened and left again for ever.
+      const leave = document.querySelector('[data-leftover] [data-leaveanyway]');
+      if (leave) { click(leave); await vi.advanceTimersByTimeAsync(150); continue; }
       const all = [...document.querySelectorAll<HTMLElement>('[data-act], [data-move], [data-explore], [data-explore-go]:not([disabled]), [data-accept], [data-skip]')];
       const keen = all.filter((b) => /^(Defeat|Challenge)/.test(b.textContent ?? '') || b.dataset.fight);
       const cards = [...document.querySelectorAll<HTMLElement>('.hand .zone:not(.none), .hand [data-side], .paypop button, button.branch[data-pick]')];

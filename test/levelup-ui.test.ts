@@ -19,7 +19,7 @@ describe('choosing a level-up', () => {
     while (g.state.phase === 'tactics') g.act(g.legal().find((a) => a.type === 'chooseTactic' && a.tactic !== 2 && a.tactic !== 3) ?? g.legal()[0]);
     const s = structuredClone(g.state);
     const pid = currentPlayerId(s)!;
-    Object.assign(s.players[pid], { fame: 3, cardsUsed: 1 });
+    Object.assign(s.players[pid], { fame: 3, cardsUsed: 1, diceUsed: 1 });
     localStorage.setItem('mw-save', JSON.stringify({ v: 1, state: s, log: [], ai: { playouts: 120, maxMs: 800 } }));
     await import('../src/ui/main');
     click(document.getElementById('ready'));
