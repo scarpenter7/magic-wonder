@@ -3,6 +3,14 @@ import { build } from 'esbuild';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 
+// Each hero's own victory painting (scripts/art/victory.py), by hero: inside the one-file page, and a file beside the
+// site's, which src/ui/victory.ts fetches when a game is about to end.
+const painted = existsSync('site/victory') ? readdirSync('site/victory').filter((f) => /^[A-Z][a-z]+\.webp$/.test(f)) : [];
+const victory = (address) => ({ MW_VICTORY: JSON.stringify(Object.fromEntries(painted.map((f) => [f.slice(0, -5), address(f, readFileSync(`site/victory/${f}`))]))) });
+const inside = (f, bytes) => `data:image/webp;base64,${bytes.toString('base64')}`;
+// The mark after the address changes with the picture, so a browser never shows an older one it has kept.
+const beside = (f, bytes) => `victory/${f}?v=${createHash('sha256').update(bytes).digest('hex').slice(0, 8)}`;
+
 const result = await build({
   entryPoints: ['src/ui/main.ts'],
   bundle: true,
@@ -10,6 +18,7 @@ const result = await build({
   target: 'es2022',
   minify: true,
   write: false,
+  define: victory(inside),
 });
 const js = result.outputFiles[0].text.replace(/<\/script/g, '<\\/script');
 // Both stylesheets are included; the game switches on the one that belongs to the visuals in use.
@@ -62,7 +71,7 @@ if (existsSync('firebase.config.json')) {
     target: 'es2022',
     minify: true,
     write: false,
-    define: { MW_FIREBASE: JSON.stringify(config) },
+    define: { MW_FIREBASE: JSON.stringify(config), ...victory(beside) },
   });
   const code = site.outputFiles[0].text;
   const name = `app.${createHash('sha256').update(code).digest('hex').slice(0, 12)}.js`;

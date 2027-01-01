@@ -23,6 +23,7 @@ Put images in it named after what they show, and run:
     tile-countryside.png  tile-core.png  tile-sea.png   square, repeating: the fog over unexplored land, and the sea beyond the coast
     skill-tovak-motivation.png                       square: a hero's Skill, named by its id (hero, then the Skill's name)
     screen-title.png  screen-map-day.png ...         wide (16:9): the backdrops behind the first screen, the map, a fight and the end
+    screen-victory-Tovak.png                         wide (16:9): the end when that hero wins; made by victory.py instead, as files of their own
   Sites and props stand on the ground as cut-outs. Give them a see-through background, or paint them alone on plain
   white and the build lifts them off it (cutout.py; that needs numpy and scipy, and rembg if it is installed).
 PNG, JPG and WebP all work. docs/art-prompts.md lists every name. A picture a set lacks is reported, and the game
@@ -254,6 +255,8 @@ def make_set(folder):
     for kind, (how, dims) in EXTRA.items():
         for path in own(f'{kind}-*'):
             name = os.path.splitext(os.path.basename(path))[0]
+            # A hero's own victory painting is a file beside the page, not part of this one (victory.py).
+            if name.startswith('screen-victory-'): continue
             im = Image.open(path)
             if how == 'emblem':
                 im = im.convert('RGBA')

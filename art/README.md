@@ -48,6 +48,9 @@ beside the built-in ones. For example, make `art/midjourney/` and put images in 
     laid on (of the kind of tile that is next) and sea beyond the coast.
   - `screen-title.webp`, `screen-map-day`, `screen-map-night`, `screen-combat`, `screen-victory`: wide backdrops for the first
     screen, the table the map lies on, a fight and the end of the game.
+  - `screen-victory-Tovak.webp` and the other six heroes: wide, at least 2560 across. The end of the game when that hero
+    wins. After adding one run `python3 scripts/art/victory.py` (not `build_art.py`): it goes to `site/victory/`, and the
+    game fetches it only when a game is about to end. A hero without one gets `screen-victory`.
   - `skill-tovak-motivation.webp`: square, one per Skill, named by its id (the hero, then the Skill's name). Shown on the
     Skill's chip in the hero's panel, in its tip, among the Skills to pick at a level-up, and in the encyclopedia.
 - Whatever the folder lacks is drawn by the game as before (the build lists it), so a set can be built up a few pictures at a time.

@@ -462,6 +462,12 @@ body[data-theme="midjourney"] .endscene.lost .esfig svg { box-shadow: 0 0 0 3px 
 .endscene.won .esword { color: transparent; background: linear-gradient(100deg, #f6c453 0%, #fff2c0 18%, #f6c453 30%, #b8862a 100%) 0 0 / 220% 100%; -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 0 18px #ffcf5a99) drop-shadow(0 4px 6px #000c); }
 .endscene.lost .esword { color: #a8382c; text-shadow: 0 2px 0 #3a0e0a, 0 0 28px #00000099, 0 6px 14px #000; }
 .endscene .esline { position: relative; font: 600 clamp(15px, 1.8vw, 21px) var(--serif, Georgia, serif); color: #f2e6c8; text-shadow: 0 1px 4px #000; opacity: .92; }
+/* A hero with a painting of their own (victory.ts; Sam, 2027-01-01) is seen in it, whole and bright: no portrait over it,
+   a shade only behind the words, which stand at the foot, and the light around them faint. */
+body.screens.herowin .endscene.won { box-sizing: border-box; justify-content: flex-end; padding-bottom: 7vh; }
+body.screens.herowin .endscene.won .esback { background: linear-gradient(#0b070400 48%, #0b070499 74%, #0b0704e0), var(--victory-hero) center 10% / cover; }
+body.screens.herowin .endscene.won .esfig { display: none; }
+body.screens.herowin .endscene.won .esrays { top: 30%; background: repeating-conic-gradient(from 0deg, #ffd76a14 0deg 7deg, transparent 7deg 20deg); }
 .ash { width: var(--s, 4px); height: var(--s, 4px); border-radius: 50%; background: #b9b0a6; box-shadow: 0 0 4px #0008; }
 
 /* ---- G23: the text size setting (textsize.ts). Everything outside the map is zoomed by it, boxes, buttons, pictures
@@ -1203,6 +1209,15 @@ body.screens .setup.victory > .vsub { font-size: 17px; }
 body.screens .scoretable thead th { font-family: 'MW Cinzel', Georgia, serif; }
 body.screens .scoretable td { font-size: 17px; } body.screens .scoretable td.total { font-size: 19px; } body.screens .scoretable tbody th { font-size: 16px; }
 body.screens .setup.victory button { font-family: inherit; }
+/* The winner's own painting behind the scores (victory.ts): the same place in the window as in the scene before, and the
+   box as low as it can be, its title on one line and no portrait, so that it covers as little of the hero as possible. */
+body.screens.herowin:has(#app > .setup.victory:not(.defeat)) { background: linear-gradient(#0b070400 45%, #0b0704a0) fixed, var(--victory-hero) center 10% / cover fixed; }
+body.screens.herowin .setup.victory:not(.defeat) { padding: 10px 20px 11px; align-items: baseline; }
+body.screens.herowin .setup.victory:not(.defeat) > .vport { display: none; }
+body.screens.herowin .setup.victory:not(.defeat) > h1 { grid-column: 2; grid-row: 1; align-self: baseline; font-size: 32px; }
+body.screens.herowin .setup.victory:not(.defeat) > .vsub { grid-column: 3; grid-row: 1; align-self: baseline; margin: 0; }
+body.screens.herowin .setup.victory:not(.defeat) > .scoretable { margin-top: 5px; }
+body.screens.herowin .setup.victory:not(.defeat) > .vbtns { margin-top: 8px; }
 /* G125: the title menu sits in the middle of the window, both ways. The page is as tall as the window and lays the
    menu in its middle; a menu taller than the window starts at the top instead (safe), where it scrolls inside itself
    as before (G76). The page keeps a margin of its own on every side, so the menu never touches the window's edge and

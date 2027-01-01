@@ -60,11 +60,12 @@ Every component of the game, in five parts. Each changes what you see as soon as
 | Part 3 | Unexplored land and sea | 3 | 1:1 | `tile-NAME` |
 | Part 3 | Site scenes | 15 | 16:9 | `scene-NAME` |
 | Part 3 | Screens | 5 | 16:9 | `screen-NAME` |
+| Part 3 | Victory screens | 7 | 16:9 | `screen-NAME` |
 | Part 4 | Skills, ten for each of the seven heroes | 70 | 1:1 | `skill-HERO-NAME` |
 | Part 5 | Symbols | 20 | 1:1 | `icon-NAME` |
 | Part 5 | Piles of cards | 5 | 1:1 | `icon-NAME` |
 
-143 in part 1, 35 in part 2, 70 in part 3, 70 in part 4, 25 in part 5: 343 pictures in all.
+143 in part 1, 35 in part 2, 77 in part 3, 70 in part 4, 25 in part 5: 350 pictures in all.
 
 **Left as the game draws them, on purpose:** the numbers on tokens and cards and the effects that play when something
 happens. The card frames are painted materials (wood, bronze, gold, leather, steel, parchment) made locally, not prompts.
@@ -2035,6 +2036,66 @@ a dusty battlefield clearing under dramatic clouds with torn banners at the edge
 
 ```
 a triumphant hero raising a banner on city walls at sunrise as crowds cheer, wide establishing scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no fire, flames, embers, torches
+```
+
+### Victory screens
+
+Aspect ratio 16:9. Save as `screen-NAME.png` (JPG and WebP also work).
+
+The end of the game when that hero wins, in place of `screen-victory`. The score table covers the foot of the picture, so the hero stands high in the frame. Upscale before saving: at least 2560 wide. Run `python3 scripts/art/victory.py` after adding one.
+
+Batch prompts:
+
+```
+triumphant {crimson-cloaked blade dancer woman with flame-red hair under a deep red hood twin curved knives raised and crossed high above her head standing on the broken gate of a conquered city at night ribbons of fire spiralling around her red banners unfurling behind low angle hero centred with head and raised arms} in the upper half of the frame, dark uncluttered foreground, wide establishing scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no text, letters
+```
+
+```
+triumphant {stern clean-shaven knight with short dark hair in blue steel plate armour with gold trim greatsword thrust to the sky in one hand and a tower shield in the other standing on castle battlements at sunrise ranks of soldiers saluting below blue banners streaming low angle hero centred with head and raised sword, noble green-scaled dragonfolk mage with curling golden horns in green and gold robes golden wings spread wide raising a glowing staff standing on a heap of treasure and floating mana crystals in a vast golden throne hall shafts of sunlight green banners hanging low angle hero centred with head and wings, silver-haired elf lord with a thin golden crown in white and gold robes lifting a staff that bursts with brilliant white light on the marble steps of a shining white city at dawn elves knights and villagers kneeling and cheering on both sides white banners and drifting petals low angle hero centred with head and staff, weathered huntress with long dark braided hair in a grey wolf pelt hood spear raised high a hawk with wings spread taking off from her other arm standing on a mountain crag above a conquered fortress a pack of wolves howling around her golden sunset and a tattered gold banner low angle hero centred with head spear and hawk, hulking green-skinned orc shaman with tusks long black hair and bone charms roaring with a skull-topped staff raised overhead standing on the shattered wall of a ruined city purple lightning and storm clouds swirling above a horde of orcs cheering below ragged purple banners low angle hero centred with head and staff, broad druid with a long grey beard crowned with huge antlers in a moss-green cloak arms spread wide with a gnarled staff in one hand giant roots and trees bursting through the walls of a conquered city stags bears and birds gathering around him glowing orange autumn leaves swirling in the morning light low angle hero centred with head and antlers} in the upper half of the frame, dark uncluttered foreground, wide establishing scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no text, letters, fire, flames, embers, torches
+```
+
+Single prompts:
+
+`screen-victory-Arythea.png`
+
+```
+triumphant crimson-cloaked blade dancer woman with flame-red hair under a deep red hood, twin curved knives raised and crossed high above her head, standing on the broken gate of a conquered city at night, ribbons of fire spiralling around her, red banners unfurling behind, low angle, hero centred with head and raised arms in the upper half of the frame, dark uncluttered foreground, wide establishing scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no text, letters
+```
+
+`screen-victory-Tovak.png`
+
+```
+triumphant stern clean-shaven knight with short dark hair in blue steel plate armour with gold trim, greatsword thrust to the sky in one hand and a tower shield in the other, standing on castle battlements at sunrise, ranks of soldiers saluting below, blue banners streaming, low angle, hero centred with head and raised sword in the upper half of the frame, dark uncluttered foreground, wide establishing scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no text, letters, fire, flames, embers, torches
+```
+
+`screen-victory-Goldyx.png`
+
+```
+triumphant noble green-scaled dragonfolk mage with curling golden horns, in green and gold robes, golden wings spread wide, raising a glowing staff, standing on a heap of treasure and floating mana crystals in a vast golden throne hall, shafts of sunlight, green banners hanging, low angle, hero centred with head and wings in the upper half of the frame, dark uncluttered foreground, wide establishing scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no text, letters, fire, flames, embers, torches
+```
+
+`screen-victory-Norowas.png`
+
+```
+triumphant silver-haired elf lord with a thin golden crown in white and gold robes, lifting a staff that bursts with brilliant white light, on the marble steps of a shining white city at dawn, elves, knights and villagers kneeling and cheering on both sides, white banners and drifting petals, low angle, hero centred with head and staff in the upper half of the frame, dark uncluttered foreground, wide establishing scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no text, letters, fire, flames, embers, torches
+```
+
+`screen-victory-Wolfhawk.png`
+
+```
+triumphant weathered huntress with long dark braided hair in a grey wolf pelt hood, spear raised high, a hawk with wings spread taking off from her other arm, standing on a mountain crag above a conquered fortress, a pack of wolves howling around her, golden sunset and a tattered gold banner, low angle, hero centred with head, spear and hawk in the upper half of the frame, dark uncluttered foreground, wide establishing scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no text, letters, fire, flames, embers, torches
+```
+
+`screen-victory-Krang.png`
+
+```
+triumphant hulking green-skinned orc shaman with tusks, long black hair and bone charms, roaring with a skull-topped staff raised overhead, standing on the shattered wall of a ruined city, purple lightning and storm clouds swirling above, a horde of orcs cheering below, ragged purple banners, low angle, hero centred with head and staff in the upper half of the frame, dark uncluttered foreground, wide establishing scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no text, letters, fire, flames, embers, torches
+```
+
+`screen-victory-Braevalar.png`
+
+```
+triumphant broad druid with a long grey beard, crowned with huge antlers, in a moss-green cloak, arms spread wide with a gnarled staff in one hand, giant roots and trees bursting through the walls of a conquered city, stags, bears and birds gathering around him, glowing orange autumn leaves swirling in the morning light, low angle, hero centred with head and antlers in the upper half of the frame, dark uncluttered foreground, wide establishing scene, hand-painted fantasy storybook illustration, rich oil-paint texture, warm dramatic lighting, detailed, cohesive art style --ar 16:9 --no text, letters, fire, flames, embers, torches
 ```
 
 ## Part 4: Skills

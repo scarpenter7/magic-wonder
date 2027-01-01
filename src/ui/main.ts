@@ -29,6 +29,7 @@ import { askSpot, ringOf, tileOffer } from './tileask';
 import { barFill, enemyBar, settleBars, type EnemyBar } from './combatbars';
 import { fightEnded, fightLines, fightView } from './fightreport';
 import { APP_ICON } from './appicon';
+import { fetchVictory, showVictory } from './victory';
 import { sidewaysCard, sidewaysPlay, sidewaysWords } from './sideways';
 import { readyKey, readySkills, type ReadySkill } from './readyskills';
 import { applyTextScale, setTextScale, textMenu, textScale } from './textsize';
@@ -3781,6 +3782,8 @@ function draw(): void {
   const s = replay ? (replay.k === 0 ? replay.rec.start : replay.rec.steps[replay.k - 1].state) : game.state;
   setIconState(s);
   if (!replay && s.phase === 'gameOver') return renderGameOver(s);
+  // The game is nearly over: whoever wins has their own painting ready (victory.ts).
+  if (theme().set && (s.round >= s.totalRounds || s.finalTurns !== null || (s.endAnnouncedBy ?? null) !== null)) fetchVictory(s.players.map((x) => x.hero));
   // A new fight: the last one's summary is over and done with, and this one's will be asked for afresh.
   if (!replay && s.combat && fightRead) readFight('');
   const fight = replay ? replayFight() : !fightHold && fightDue() ? s.fought! : null;
@@ -5292,6 +5295,8 @@ function renderGameOver(s: GameState): void {
   const lost = mine.length > 0 && !mine.some((p) => p.id === winner.id);
   // The winner stands in the regular hero frame until the victory frame (G122) is painted.
   app().innerHTML = `<div class="setup wide victory${lost ? ' defeat' : ''}" data-victory><span class="standing vport">${heroPortrait(winner.hero, heroColor(winner.hero, winner.id), 104)}</span><h1>${esc(winner.name)} wins</h1><p class="vsub">${sub}</p><table class="scoretable"><thead><tr><th class="shero">Hero</th>${head}</tr></thead><tbody>${rows}</tbody></table><p class="vbtns"><button class="primary" id="again">New game</button> <button class="scorebtn" data-guide-open>${scoreMark()}What the score counts</button> ${rewindButton()}</p></div>${rewindPop(s)}`;
+  // Behind it all, the winning hero's own painting (Sam, 2027-01-01). The set's one victory picture stays for a tie.
+  showVictory(theme().set && !lost && (scores.length < 2 || ahead > 0) ? winner.hero : null, fitVictory);
   fitVictory();
   wireRewind();
   if (!online) forget(SAVE);

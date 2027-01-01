@@ -294,6 +294,16 @@ SLOTS = [
         'combat': 'a dusty battlefield clearing under dramatic clouds with torn banners at the edges and an empty centre',
         'victory': 'a triumphant hero raising a banner on city walls at sunrise as crowds cheer',
     }, 'Backdrops: the setup screen, the table under the map by day and by night, a fight, and the winner\'s screen.'),
+    # Sam, 2027-01-01: "a custom victory screen for every individual hero instead of one generic one for everyone".
+    ('Victory screens', 'screen', '16:9', 'triumphant {} in the upper half of the frame, dark uncluttered foreground, wide establishing scene', {
+        'victory-Arythea': 'crimson-cloaked blade dancer woman with flame-red hair under a deep red hood, twin curved knives raised and crossed high above her head, standing on the broken gate of a conquered city at night, ribbons of fire spiralling around her, red banners unfurling behind, low angle, hero centred with head and raised arms',
+        'victory-Tovak': 'stern clean-shaven knight with short dark hair in blue steel plate armour with gold trim, greatsword thrust to the sky in one hand and a tower shield in the other, standing on castle battlements at sunrise, ranks of soldiers saluting below, blue banners streaming, low angle, hero centred with head and raised sword',
+        'victory-Goldyx': 'noble green-scaled dragonfolk mage with curling golden horns, in green and gold robes, golden wings spread wide, raising a glowing staff, standing on a heap of treasure and floating mana crystals in a vast golden throne hall, shafts of sunlight, green banners hanging, low angle, hero centred with head and wings',
+        'victory-Norowas': 'silver-haired elf lord with a thin golden crown in white and gold robes, lifting a staff that bursts with brilliant white light, on the marble steps of a shining white city at dawn, elves, knights and villagers kneeling and cheering on both sides, white banners and drifting petals, low angle, hero centred with head and staff',
+        'victory-Wolfhawk': 'weathered huntress with long dark braided hair in a grey wolf pelt hood, spear raised high, a hawk with wings spread taking off from her other arm, standing on a mountain crag above a conquered fortress, a pack of wolves howling around her, golden sunset and a tattered gold banner, low angle, hero centred with head, spear and hawk',
+        'victory-Krang': 'hulking green-skinned orc shaman with tusks, long black hair and bone charms, roaring with a skull-topped staff raised overhead, standing on the shattered wall of a ruined city, purple lightning and storm clouds swirling above, a horde of orcs cheering below, ragged purple banners, low angle, hero centred with head and staff',
+        'victory-Braevalar': 'broad druid with a long grey beard, crowned with huge antlers, in a moss-green cloak, arms spread wide with a gnarled staff in one hand, giant roots and trees bursting through the walls of a conquered city, stags, bears and birds gathering around him, glowing orange autumn leaves swirling in the morning light, low angle, hero centred with head and antlers',
+    }, 'The end of the game when that hero wins, in place of `screen-victory`. The score table covers the foot of the picture, so the hero stands high in the frame. Upscale before saving: at least 2560 wide. Run `python3 scripts/art/victory.py` after adding one.', '--no text, letters'),
 ]
 
 # ------------------------------------------------------------------ part 5: optional (the board game's Skill tokens carry no picture)
@@ -471,7 +481,7 @@ STATUS = ['now', 'now', 'now', 'now', 'now']
 # Midjourney lights most fantasy scenes with flames unless told otherwise. Every prompt rules fire out,
 # except these, where fire is what the picture is of.
 NO_FIRE = ['fire', 'flames', 'embers', 'torches']
-FIRE = {('hero', 'Arythea'), ('shield', 'Arythea'),
+FIRE = {('hero', 'Arythea'), ('shield', 'Arythea'), ('screen', 'victory-Arythea'),
         ('enemy', 'fire-mages'), ('enemy', 'fire-golems'), ('enemy', 'fire-dragon'), ('enemy', 'gunners'), ('enemy', 'altem-mages'), ('enemy', 'high-dragon'),
         ('unit', 'red-cape-monks'), ('unit', 'fire-golems'), ('unit', 'fire-mages'), ('unit', 'amotep-gunners'),
         ('card', 'fire-bolt'), ('card', 'into-the-heat'), ('card', 'fireball'), ('card', 'flame-wall'), ('card', 'burning-shield'),
