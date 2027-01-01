@@ -2042,7 +2042,7 @@ a triumphant hero raising a banner on city walls at sunrise as crowds cheer, wid
 
 Aspect ratio 16:9. Save as `screen-NAME.png` (JPG and WebP also work).
 
-The end of the game when that hero wins, in place of `screen-victory`. The score table covers the foot of the picture, so the face stands high in the frame, and the hero shouts like the one in `screen-victory` (Sam, 2027-01-01). Upscale before saving: at least 2560 wide. Run `python3 scripts/art/victory.py` after adding one.
+The end of the game when that hero wins, in place of `screen-victory`. The score table covers the foot of the picture, so the face stands high in the frame, and the hero shouts like the one in `screen-victory` (Sam, 2027-01-01). Upscale before saving: at least 2560 wide. Run `python3 scripts/art/victory.py` after adding one. The picture of Braevalar in the game came from a prompt that Sam edited by hand (2027-01-01), not from the one below.
 
 Batch prompts:
 
