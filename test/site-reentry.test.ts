@@ -63,7 +63,10 @@ describe('whether a monster site can be entered again', () => {
         document.getElementById('ready')?.click();
         const space = document.querySelector<SVGElement>(`#map polygon.hex[data-hex="${s.players[0].q},${s.players[0].r}"]`)!;
         space.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 10, clientY: 10 }));
-        expect(times(document.querySelector('#tip .tipbox')!.textContent!, words)).toBe(1);
+        // (Each highlighted word has a box of its own beside the tip; those are left out.)
+        const help = document.getElementById('tip')!.cloneNode(true) as HTMLElement;
+        for (const box of help.querySelectorAll('.term')) box.remove();
+        expect(times(help.textContent!, words)).toBe(1);
         space.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
         expect(times(document.querySelector('.inspect')!.textContent!, words)).toBe(1);
       });
