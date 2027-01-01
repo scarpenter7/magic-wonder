@@ -6,6 +6,7 @@
 import { ENEMY, SKILL, currentPlayerId, enemyArmor, enemyAttack, enemyResists, applyAction, type Action, type Effect, type Element, type GameState, type Op, type Payment, type Player } from '../engine';
 import { cardOf, skillEffectOf } from '../engine/state';
 import { cap } from './text';
+import { disguises, reputationNow } from './reputation';
 
 const paysAs = (pay: Payment): string => ('as' in pay ? pay.as : 'color' in pay ? pay.color : 'black');
 const someOp = (acts: Action[], test: (o: Op) => boolean): boolean => acts.some((a) => 'ops' in a && a.ops.some(test));
@@ -40,6 +41,7 @@ export function hints(acts: Action[], s: GameState): string[] {
     if (a.skill === 'arythea-invocation') out.push('A Wound gives red or black mana. Any other card gives white or green');
     if (a.skill === 'krang-shamanic-ritual') out.push("It turns face down. Turning it up again takes a turn's action");
     if (a.skill === 'arythea-healing-ritual') out.push('One Wound goes to the nearest hero instead of leaving the game');
+    if (disguises(a)) out.push(reputationNow(p));
     if (SKILL[a.skill].frequency === 'round') out.push('Once a Round: after this it waits for the next Round');
   }
   if (e?.kind === 'payFor' && a.type === 'playCard') out.push('The colour of the mana decides what you get');
