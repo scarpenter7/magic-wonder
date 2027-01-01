@@ -14,6 +14,7 @@ import { actionIcon } from './acticons';
 import { cap, esc, opText } from './text';
 import { costs as gives, either, iconText, leadIcon, manaText, manaWords, markup, say, toEnemy, toOneEnemy } from './phrase';
 import { kw } from './glossary';
+import { disguiseNote, disguises } from './reputation';
 import { explained, manaRules, paymentsOf, tollNote, woundCount, woundWarning, type WoundWarning } from './woundwarn';
 
 export interface PanelOption {
@@ -238,6 +239,7 @@ export function panelView(given: Leaf[], picks: string[], s: GameState): PanelVi
     const had = /^pay (\w+) (crystal|token)$/.exec(k);
     if (had) return had[2] === 'crystal' ? `You have ${p.crystals[had[1] as BasicColor]}` : 'Lost anyway when your turn ends';
     if (!('ops' in a)) return '';
+    if (a.type === 'useSkill' && disguises(a)) return disguiseNote(a, s, p);
     const out: string[] = [];
     const words = `${k}, ${then}`.toLowerCase();
     for (const o of a.ops) {

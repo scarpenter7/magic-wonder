@@ -42,6 +42,7 @@ import { reachable, type Reach } from './reach';
 import { tileWords, wayMark, wayWords, waysFor, type WayWords, type Ways } from './ways';
 import { FAMILIES, LOCK, decisionPath, distinct, heldDice, openingPath, setView, treeView, type Family, type HeldDice, type Leaf } from './choices';
 import { panelHtml, panelView, rowWords, type PanelView } from './panel';
+import { dealsHere } from './reputation';
 import { deed, headline, iconText, say as sayAll, skillLine } from './phrase';
 import { sourceLeft } from './sourceleft';
 import { dieUses, healUses, influenceUses, leftover, leftoverHtml, manaUses, moveUses } from './leftover';
@@ -1228,15 +1229,6 @@ function reputationTip(p: Player): string {
   const m = reputationModifier(p.reputation);
   const worth = m === null ? 'At -7 locals refuse to deal with you.' : m === 0 ? 'Where you stand now it adds nothing.' : `Where you stand now it ${m > 0 ? 'adds' : 'takes'} ${Math.abs(m)} Influence ${m > 0 ? 'to' : 'from'} your first dealing each turn.`;
   return `<b class="ttitle">Reputation ${p.reputation > 0 ? '+' : ''}${p.reputation}</b>${line(kw(REPUTATION_WORDS))}${reputationTrack(p.reputation)}${line(kw(worth))}${p.ignoreReputation ? line(kw('Arcane Disguise: your Reputation is ignored this turn, neither adding nor taking away.')) : ''}${line(kw('Beating marauders raises it; assaults, plundering and burning lower it.'), 'dim')}`;
-}
-/** Where the hero stands, can they deal with locals there (recruit, heal, buy)? As the rules engine sees it (recruitSite). */
-function dealsHere(s: GameState, p: Player): boolean {
-  const h = s.hexes[`${p.q},${p.r}`];
-  if (!h?.site) return false;
-  if (h.site === 'village') return true;
-  if (h.site === 'monastery') return !h.burned;
-  if (h.site === 'keep') return h.owner === p.id;
-  return (h.site === 'mageTower' || h.site === 'city') && h.owner !== undefined;
 }
 /**
  * The Influence counter. At a place where the hero can deal with locals, before their first dealing this turn, it
