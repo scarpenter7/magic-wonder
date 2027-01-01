@@ -184,7 +184,7 @@ describe('G107-G111', () => {
     expect(document.querySelector('.srcbox .srcleft')!.getAttribute('data-srcleft')).toBe('1');
     expect(document.querySelector('.srcbox .srcleft')!.textContent).toBe('1 left');
     expect(document.querySelector('.dice [data-noleft]')).toBeNull();
-    const { sourceLeft } = await import('../src/ui/main');
+    const { sourceLeft } = await import('../src/ui/sourceleft');
     const g = new Game(createGame({ seed: 3, players: [{ name: 'Sam', hero: 'Goldyx', controller: 'human' }, { name: 'Bot', hero: 'Tovak', controller: 'ai' }], totalRounds: 4 }));
     const s = structuredClone(g.state), p = s.players[0];
     expect(sourceLeft(s, p)).toMatchObject({ left: 1, of: 1 });

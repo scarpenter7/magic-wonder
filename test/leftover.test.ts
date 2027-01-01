@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyAction, createGame, legalActions, type Action, type GameState, type Player } from '../src/engine';
-import { healUses, influenceUses, leftover, manaUses, moveUses, type Left } from '../src/ui/leftover';
+import { dieUses, healUses, influenceUses, leftover, manaUses, moveUses, type Left } from '../src/ui/leftover';
 
 // "When ending turn, if there are leftover movement or influence, display a warning panel and ask for confirmation."
 // (Sam, 2026-12-29). And of panels: "try to think about what would be useful for the user to know before making
@@ -9,13 +9,14 @@ import { healUses, influenceUses, leftover, manaUses, moveUses, type Left } from
 // leftover heal points that haven't been used. Add anything to that warning that includes things that haven't been spent
 // that will disappear at the end of your turn (like mana too)".
 
+/** Sam's turn, a card played and the turn's Source die used. */
 function turn(tweak: (p: Player, s: GameState) => void = () => undefined, time: 'day' | 'night' = 'day'): GameState {
   let s = createGame({ seed: 7, players: [{ name: 'Sam', hero: 'Tovak', controller: 'human' }, { name: 'Bo', hero: 'Goldyx', controller: 'human' }] });
   while (s.phase === 'tactics') s = applyAction(s, legalActions(s)[0]).state;
   s = structuredClone(s);
   s.time = time;
   s.turnIndex = s.turnOrder.indexOf(0);
-  Object.assign(s.players[0], { hand: ['march', 'stamina', 'rage'], deck: ['march', 'stamina', 'promise', 'march', 'stamina', 'rage'], discard: [], units: [], skills: [], cardsUsed: 1, actionsTaken: 1, movePoints: 0, influencePoints: 0 });
+  Object.assign(s.players[0], { hand: ['march', 'stamina', 'rage'], deck: ['march', 'stamina', 'promise', 'march', 'stamina', 'rage'], discard: [], units: [], skills: [], cardsUsed: 1, actionsTaken: 1, diceUsed: 1, movePoints: 0, influencePoints: 0 });
   Object.assign(s.players[1], { q: 0, r: -1 });
   tweak(s.players[0], s);
   return s;
@@ -37,7 +38,7 @@ const mine = () => saved().players[0];
 const end = () => [...document.querySelectorAll('.turnbox [data-act]')].find((b) => /Finish actions|End turn|End your last turn|Level up|Announce/.test(b.textContent!));
 const warning = () => document.querySelector<HTMLElement>('[data-leftover]');
 const title = () => warning()!.querySelector('.phead2 b')!.textContent;
-const uses = (what: 'move' | 'influence' | 'heal' | 'mana' | 'ready') => [...warning()!.querySelectorAll(`[data-left="${what}"] li`)].map((x) => x.textContent!);
+const uses = (what: 'move' | 'influence' | 'heal' | 'mana' | 'dice' | 'ready') => [...warning()!.querySelectorAll(`[data-left="${what}"] li`)].map((x) => x.textContent!);
 const anyway = () => warning()!.querySelector('[data-leaveanyway]');
 const keep = () => warning()!.querySelector('[data-keepplaying]');
 
@@ -262,7 +263,7 @@ describe('Healing, mana and what was made ready', () => {
   it('Healing and mana are asked about after a fight or a rest too, when Move and Influence are not', async () => {
     for (const how of ['actionDone', 'rested'] as const) {
       const s = turn((p) => { Object.assign(p, { movePoints: 2, influencePoints: 2, healPoints: 1, [how]: true }); p.tokens.white = 1; });
-      expect(asked(s)).toEqual({ move: 0, influence: 0, heal: 1, mana: { white: 1 }, ready: [] });
+      expect(asked(s)).toEqual({ move: 0, influence: 0, heal: 1, mana: { white: 1 }, dice: 0, ready: [] });
     }
     await show(turn((p) => { Object.assign(p, { healPoints: 1, actionDone: true }); p.hand.push('wound'); }));
     click(end());
@@ -335,13 +336,53 @@ describe('Healing, mana and what was made ready', () => {
     expect(Object.keys(ready(turn((p) => { p.shapeshift = true; })))).toEqual(['Shapeshift']);
   });
 
-  it('endless mana and further dice are named where something can use them, after a rest too', () => {
-    const more = (p: Player, s: GameState): void => { p.endless = ['green']; p.extraDice = 1; s.source.forEach((d) => { d.color = 'green'; }); };
-    expect(ready(turn((p, s) => { more(p, s); }))).toEqual({ 'Endless green mana': expect.any(String), 'Mana Draw': '1 more mana die from the Source can be used this turn' });
+  it('endless mana is named where something can use it, after a rest too', () => {
+    const more = (p: Player, s: GameState): void => { p.endless = ['green']; s.source.forEach((d) => { d.color = 'green'; }); };
+    expect(ready(turn((p, s) => { more(p, s); }))).toEqual({ 'Endless green mana': expect.any(String) });
     expect(asked(turn((p, s) => { more(p, s); p.hand = []; }))).toBeNull();
-    // The usual die of the turn is not something gathered.
-    expect(asked(turn((_p, s) => { s.source.forEach((d) => { d.color = 'green'; }); }))).toBeNull();
-    expect(Object.keys(ready(turn((p, s) => { more(p, s); p.rested = true; p.hand = ['tranquility', 'wound']; })))).toEqual(['Endless green mana', 'Mana Draw']);
+    expect(Object.keys(ready(turn((p, s) => { more(p, s); p.rested = true; p.hand = ['tranquility', 'wound']; })))).toEqual(['Endless green mana']);
+  });
+
+  // Sam, 2026-12-31: "The end game warning forgot to mention that I also have another source die available to use".
+  const source = (s: GameState, ...colors: string[]): void => { s.players[0].diceUsed = 0; s.source = colors.map((color) => ({ color, takenBy: null, noReroll: false })) as GameState['source']; };
+  const dieSaid = (s: GameState): string[] => dieUses(s, legalActions(s)).map((x) => `${x.colors.join('+')}: ${x.text}`);
+
+  it('names the Source die still to be used, as Sam met it: a black mana, the die left, blue and white lying free', async () => {
+    await show(turn((p, s) => { p.blackTokens = 1; p.hand = ['stamina', 'rage']; source(s, 'blue', 'green', 'blue', 'white', 'white'); s.source[1].takenBy = 1; }, 'night'));
+    click(end());
+    expect(title()).toBe('You still have 1 mana and 1 Source die');
+    expect(warning()!.querySelector('[data-left="dice"] .ask')!.textContent).toMatch(/^1 Source die you can still use/);
+    expect(uses('dice')).toEqual(['Blue: can power Stamina', 'White: nothing you have can use it now']);
+    expect(uses('mana')).toEqual(['Black: nothing you have can use it now']);
+    // The same number as the Source itself shows.
+    expect(document.querySelector('.srcbox')!.textContent).toContain('1 left');
+  });
+
+  it('a die alone brings the warning up only where something could use it now', () => {
+    expect(asked(turn((p, s) => { p.hand = ['stamina']; source(s, 'white', 'red'); }))).toBeNull();
+    expect(asked(turn((p, s) => { p.hand = ['rage']; source(s, 'red'); orc(p, s); }))).toBeNull();
+    expect(asked(turn((p, s) => { p.hand = ['stamina']; source(s, 'white', 'blue'); }))).toMatchObject({ move: 0, mana: {}, dice: 1, ready: [] });
+    // After a rest or a fight as well: a card that heals can still take it.
+    expect(asked(turn((p, s) => { p.hand = ['tranquility', 'wound']; p.actionDone = true; source(s, 'green'); }))).toMatchObject({ dice: 1 });
+    expect(asked(turn((p, s) => { p.hand = ['stamina']; p.actionDone = true; source(s, 'blue'); }))).toBeNull();
+  });
+
+  it('counts the dice as the Source does: used, more by Mana Draw, held back, or ruled out', () => {
+    const at = (more: (p: Player, s: GameState) => void) => asked(turn((p, s) => { p.hand = ['stamina']; p.movePoints = 1; source(s, 'blue', 'blue', 'blue', 'blue'); more(p, s); }))!;
+    expect(at(() => undefined).dice).toBe(1);
+    expect(at((p) => { p.diceUsed = 1; }).dice).toBe(0);
+    expect(at((p) => { p.extraDice = 1; })).toMatchObject({ dice: 2, ready: [] });
+    expect(at((_p, s) => { s.center.freeze = 1; }).dice).toBe(0);
+    expect(at((p, s) => { s.center.freeze = 1; p.extraDice = 1; }).dice).toBe(1);
+    expect(at((p) => { p.diceLocked = true; }).dice).toBe(0);
+    expect(at((_p, s) => { s.source.forEach((d) => { d.takenBy = 1; }); }).dice).toBe(0);
+  });
+
+  it('gold and black dice: gold by day only, black by night only, and both for any color under a Mana Storm', () => {
+    const with2 = (more: (p: Player) => void = () => undefined) => (p: Player, s: GameState): void => { p.hand = ['stamina', 'march']; source(s, 'gold', 'black'); more(p); };
+    expect(dieSaid(turn(with2()))).toEqual(['gold: can power Stamina or March', 'black: black mana is of no use by day']);
+    expect(dieSaid(turn(with2(), 'night'))).toEqual(['gold: gold mana is of no use at night', 'black: nothing you have can use it now']);
+    expect(dieSaid(turn(with2((p) => { p.stormDice = true; p.extraDice = 3; }), 'night'))).toEqual(['gold+black: can power Stamina or March']);
   });
 
   it('what pays off by the end of the turn itself is not asked about', () => {

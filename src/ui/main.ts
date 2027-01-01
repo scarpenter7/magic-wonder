@@ -42,7 +42,8 @@ import { tileWords, wayMark, wayWords, waysFor, type WayWords, type Ways } from 
 import { FAMILIES, LOCK, decisionPath, distinct, heldDice, openingPath, setView, treeView, type Family, type HeldDice, type Leaf } from './choices';
 import { panelHtml, panelView, rowWords, type PanelView } from './panel';
 import { deed, headline, iconText, say as sayAll, skillLine } from './phrase';
-import { healUses, influenceUses, leftover, leftoverHtml, manaUses, moveUses } from './leftover';
+import { sourceLeft } from './sourceleft';
+import { dieUses, healUses, influenceUses, leftover, leftoverHtml, manaUses, moveUses } from './leftover';
 import { Turns, pastTurns, rewindHtml, rewound, turnPlace, type PastTurn } from './rewind';
 import { followWholeLog, linesAsTurns, moreEarly, noEarly, olderLines, openWholeLog, readEarly, type Early, type LogBlock, type LogLook } from './wholelog';
 import { comes, lockButton, lockWarnHtml, lockWarnings, setLockWarnings, type LockWarning } from './lockwarn';
@@ -2465,16 +2466,6 @@ export function manaOff(s: GameState, p: Player | undefined, color: string, die 
 }
 /** A red cross over mana that cannot be used now, with the reason. */
 const crossed = (pic: string, why: string): string => (why ? `<span class="manaoff">${pic}</span>` : pic);
-/**
- * How many of the Source's dice the hero may still use this turn (Sam, 2026-12-06): one a turn, more with cards and
- * Skills that say so, none of the usual one under a rival's Source Freeze, none at all once Who Needs Magic? was
- * used at full value. `of` is how many the turn allows in all.
- */
-export function sourceLeft(s: GameState, p: Player): { left: number; of: number; used: number; frozen: boolean; locked: boolean } {
-  const frozen = s.center.freeze !== null && s.center.freeze !== p.id;
-  const of = (frozen ? 0 : 1) + p.extraDice;
-  return { left: p.diceLocked ? 0 : Math.max(0, of - p.diceUsed), of, used: p.diceUsed, frozen, locked: p.diceLocked };
-}
 /** Dice already chosen for a card, Skill or Unit whose other choices are still open on this screen, and its name. */
 let held: (HeldDice & { name: string }) | null = null;
 /** The hero as the Source sees them: with the dice chosen so far for what is still being played counted as used. */
@@ -4029,8 +4020,9 @@ function draw(): void {
   const leaveHtml = left ? leftoverHtml(left, {
     act: legal.indexOf(leave), words: leave.type === 'endTurn' ? endTurnWords(s) : 'Announce', ends: leave.type === 'endTurn', fixed: fixedOf(leave), brings: noWayBack(s, [leave]) ?? [],
     move: left.move ? moveUses(s, legal) : [], influence: left.influence ? influenceUses(s, legal, siteOptions(s, p, legal)) : [],
-    heal: left.heal ? healUses(s, legal) : [], mana: manaUses(s, legal, left.mana), icon: (what) => iconSvg(what, 22),
+    heal: left.heal ? healUses(s, legal) : [], mana: manaUses(s, legal, left.mana), dice: left.dice ? dieUses(s, legal) : [], icon: (what) => iconSvg(what, 22),
     gem: (color, n) => mana({ [color]: n }, 'token', 'left', 22, (c) => manaOff(s, p, c)),
+    die: (color) => crossed(dieSvg(color, false, 26), manaOff(s, p, color, true)),
   }) : '';
   // A flight about to begin: the map is shown as it will be with the card played, where it can land.
   aiming = aiming && legal.find((a) => JSON.stringify(a) === JSON.stringify(aiming)) || null;

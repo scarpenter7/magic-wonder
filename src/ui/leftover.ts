@@ -10,6 +10,10 @@
  * turn" has nothing left to lose. After a rest or the turn's action (a fight, an altar) Move and Influence are of no use
  * any more, but Healing and mana still are.
  *
+ * A die of the Source that could still be used is told of whenever the warning is up (Sam, 2026-12-31: it "forgot to
+ * mention that I also have another source die available to use"), as many as the Source itself counts. It brings the
+ * warning up by itself only where something could use it right now: every turn has one, and most end without it.
+ *
  * Move, Influence, Healing and mana count whenever there are any. What a card, Skill or Unit left ready (a flight, a
  * cheaper recruit) counts only while it could still do something: Leadership and Deadly Aim, which are only ever made
  * ready within a fight, never do after it. Left out is what is kept (crystals, a stolen die not used, Mana Claim's die),
@@ -23,11 +27,12 @@ import {
 import { LOCK } from './choices';
 import { SITE_INFO, kw } from './glossary';
 import { reachable } from './reach';
+import { sourceLeft } from './sourceleft';
 import { esc } from './text';
 
 /** Something a card, Skill or Unit made ready this turn and that has not been used. */
 export interface Ready { name: string; text: string }
-export interface Left { move: number; influence: number; heal: number; mana: Partial<Record<ManaColor, number>>; ready: Ready[] }
+export interface Left { move: number; influence: number; heal: number; mana: Partial<Record<ManaColor, number>>; dice: number; ready: Ready[] }
 /** One of the locals' options where the hero stands (main.ts, `siteOptions`). */
 interface Local { key: string; label: string; cost: string; acts: Action[]; why: string }
 type Here = { place: string; options: Local[] } | null;
@@ -53,16 +58,17 @@ export function leftover(a: Action, s: GameState, legal: Action[], influence: nu
     influence: !done && p.influencePoints > 0 ? Math.max(0, influence) : 0,
     heal: Math.max(0, p.healPoints),
     mana,
+    dice: freeDice(s).length ? sourceLeft(s, p).left : 0,
     ready: readyStill(s, p, legal, here),
   };
-  return left.move || left.influence || left.heal || Object.keys(mana).length || left.ready.length ? left : null;
+  return left.move || left.influence || left.heal || Object.keys(mana).length || left.ready.length || (left.dice && dieUses(s, legal).some((x) => x.now)) ? left : null;
 }
 
 const joined = (words: string[], last = 'and'): string => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} ${last} ${words.at(-1)}`);
 const manaCount = (l: Left): number => Object.values(l.mana).reduce((n, x) => n + x, 0);
 const amounts = (l: Left): string => joined([
   ...(l.move ? [`Move ${l.move}`] : []), ...(l.influence ? [`Influence ${l.influence}`] : []), ...(l.heal ? [`Healing ${l.heal}`] : []),
-  ...(manaCount(l) ? [`${manaCount(l)} mana`] : []), ...(l.ready.length ? [`${l.ready.length} unused effect${l.ready.length === 1 ? '' : 's'}`] : []),
+  ...(manaCount(l) ? [`${manaCount(l)} mana`] : []), ...(l.dice ? [`${l.dice} Source ${l.dice === 1 ? 'die' : 'dice'}`] : []), ...(l.ready.length ? [`${l.ready.length} unused effect${l.ready.length === 1 ? '' : 's'}`] : []),
 ]);
 
 /** What could still bring more of it: "a card or a Skill". */
@@ -93,9 +99,7 @@ function readyStill(s: GameState, p: Player, legal: Action[], siteHere: () => He
   const endless = p.endless.filter((color) => pays.some((x) => x.from === 'token' && x.color === color));
   const black = p.endless.length > 0 && pays.some((x) => x.from === 'blackToken') && !p.blackTokens;
   if (endless.length || black) say(`Endless ${joined([...endless, ...(black ? ['black'] : [])])} mana`, 'from the Ring you threw away, for this turn only');
-  const frozen = s.center.freeze !== null && s.center.freeze !== p.id;
-  const dice = Math.min(p.extraDice, (frozen ? 0 : 1) + p.extraDice - p.diceUsed, s.source.filter((d) => d.takenBy === null).length);
-  if (dice > 0 && pays.some((x) => x.from === 'die' || x.from === 'blackDie')) say(p.stormDice ? 'Mana Storm' : 'Mana Draw', `${dice} more mana ${dice === 1 ? 'die' : 'dice'} from the Source can be used this turn`);
+  // (Dice that Mana Draw or Mana Storm add are among those of the Source.)
   if (p.rested || p.actionDone) return out;
 
   const cards = p.hand.filter((id) => id !== WOUND);
@@ -163,18 +167,22 @@ export function healUses(s: GameState, legal: Action[]): string[] {
   return out;
 }
 
-/** What the mana left could still do, one line for each color, or for the colors of which the same is true. */
-export function manaUses(s: GameState, legal: Action[], mana: Left['mana']): { colors: ManaColor[]; text: string }[] {
+/** What mana of a color could do: `now`, something could use it at this moment. */
+export interface Uses { colors: ManaColor[]; text: string; now: boolean }
+
+/** What mana of these colors could still do, one line for each, or for those of which the same is true. `from`: what is paid with it. */
+function colorUses(s: GameState, legal: Action[], colors: ManaColor[], from: (x: Payment, color: ManaColor) => boolean, any = false): Uses[] {
   const p = s.players[currentPlayerId(s)!];
-  const lines = new Map<string, ManaColor[]>();
+  const lines = new Map<string, Uses>();
   const fight = fightAhead(s, p, legal);
   const night = isNight(s);
-  for (const color of COLORS.filter((c) => mana[c])) {
-    const off = color === 'gold' && night && !p.goldAnytime ? 'gold mana is of no use at night' : color === 'black' && !night && !p.blackAnytime ? 'black mana is of no use by day' : '';
-    const mine = (x: Payment): boolean => (color === 'gold' ? x.from === 'goldToken' : color === 'black' ? x.from === 'blackToken' : x.from === 'token' && x.color === color);
+  for (const color of colors) {
+    // (`any`: under a Mana Storm a gold or a black die stands for any basic color, by day and night.)
+    const wild = color === 'gold' || (any && color === 'black');
+    const off = any ? '' : color === 'gold' && night && !p.goldAnytime ? 'gold mana is of no use at night' : color === 'black' && !night && !p.blackAnytime ? 'black mana is of no use by day' : '';
     const powers = new Set<string>(), keeps = new Set<string>(), turns = new Set<string>();
     for (const a of legal) {
-      if (!payments(a, s, p).some(mine)) continue;
+      if (!payments(a, s, p).some((x) => from(x, color))) continue;
       const name = a.type === 'playCard' ? CARDS[p.hand[a.handIndex]].name : a.type === 'useUnit' ? UNIT[p.units[a.unit].id].name : a.type === 'useSkill' ? SKILL[a.skill].name : a.type === 'enterSite' ? 'the altar here' : 'a Spell bought here';
       const rest = opsOf(a).filter((o) => o.op !== 'pay');
       if (rest.some((o) => o.op === 'polarize')) turns.add(name);
@@ -184,7 +192,7 @@ export function manaUses(s: GameState, legal: Action[], mana: Left['mana']): { c
     // What only a fight would call for, while one can still start: a card's strong effect, or a Unit's.
     const inFight = new Set<string>();
     if (fight && !off) {
-      const fits = (c: string | null | undefined): boolean => !!c && c !== 'black' && (c === color || color === 'gold');
+      const fits = (c: string | null | undefined): boolean => !!c && c !== 'black' && (c === color || wild);
       for (const id of p.hand) { const type = CARDS[id].type ?? 'basic'; if (id !== WOUND && (type === 'basic' || type === 'advanced') && fits(CARDS[id].color)) inFight.add(CARDS[id].name); }
       for (const u of p.units) if (!u.spent && !u.wounds && unitAbilitiesOf(s, u.id).some((x) => fits(x.mana))) inFight.add(UNIT[u.id].name);
       for (const name of [...powers, ...keeps]) inFight.delete(name);
@@ -196,9 +204,23 @@ export function manaUses(s: GameState, legal: Action[], mana: Left['mana']): { c
       ...(inFight.size ? [`in a fight, can power ${some(inFight)}`] : []),
     ];
     const text = said.length ? said.join('; ') : off || 'nothing you have can use it now';
-    lines.set(text, [...(lines.get(text) ?? []), color]);
+    const line = lines.get(text) ?? { colors: [], text, now: powers.size + keeps.size + turns.size > 0 };
+    line.colors.push(color);
+    lines.set(text, line);
   }
-  return [...lines].map(([text, colors]) => ({ colors, text }));
+  return [...lines.values()];
+}
+/** What the mana tokens left could still do. */
+export const manaUses = (s: GameState, legal: Action[], mana: Left['mana']): Uses[] =>
+  colorUses(s, legal, COLORS.filter((c) => mana[c]), (x, color) => (color === 'gold' ? x.from === 'goldToken' : color === 'black' ? x.from === 'blackToken' : x.from === 'token' && x.color === color));
+
+/** The dice nobody has taken from the Source. */
+const freeDice = (s: GameState): ManaColor[] => s.source.filter((d) => d.takenBy === null).map((d) => d.color);
+/** What a die still to be used could do, by the colors that lie free in the Source. */
+export function dieUses(s: GameState, legal: Action[]): Uses[] {
+  const p = s.players[currentPlayerId(s)!];
+  const free = freeDice(s);
+  return colorUses(s, legal, COLORS.filter((c) => free.includes(c)), (x, color) => (x.from === 'die' || x.from === 'blackDie') && s.source[x.index].color === color, p.stormDice);
 }
 /** The first few names of a list that can be long. */
 const some = (names: Set<string>): string => { const all = [...names]; return all.length > 4 ? `${all.slice(0, 3).join(', ')} or ${all.length - 3} more` : joined(all, 'or'); };
@@ -267,17 +289,19 @@ export function influenceUses(s: GameState, legal: Action[], here: Here): string
   return out;
 }
 
-/** The warning. `act`: the number of the action it is about; `words`: what its button says; `gem`: so much mana of a color, drawn. */
-export function leftoverHtml(l: Left, o: { act: number; words: string; ends: boolean; fixed: boolean; brings: string[]; move: string[]; influence: string[]; heal: string[]; mana: { colors: ManaColor[]; text: string }[]; icon: (what: 'move' | 'influence' | 'heal') => string; gem: (color: ManaColor, n: number) => string }): string {
+/** The warning. `act`: the number of the action it is about; `words`: what its button says; `gem`: so much mana of a color, drawn, and `die`: a die that shows it. */
+export function leftoverHtml(l: Left, o: { act: number; words: string; ends: boolean; fixed: boolean; brings: string[]; move: string[]; influence: string[]; heal: string[]; mana: Uses[]; dice: Uses[]; icon: (what: 'move' | 'influence' | 'heal') => string; gem: (color: ManaColor, n: number) => string; die: (color: ManaColor) => string }): string {
   const section = (what: string, icon: string, title: string, lines: string[]): string => `<section class="pstep now" data-left="${what}"><h3>${icon}<span class="ask">${title}</span></h3><ul class="leftuses">${lines.map((x) => `<li>${x}</li>`).join('')}</ul></section>`;
   const part = (what: 'move' | 'influence' | 'heal', name: string, n: number, uses: string[]): string => (n ? section(what, o.icon(what), `${name} ${n}`, uses.map((x) => kw(x))) : '');
+  const byColor = (uses: Uses[]): string[] => uses.map((x) => `<b>${esc(cap(joined(x.colors)))}:</b> ${kw(x.text)}`);
   const n = manaCount(l);
   const gems = COLORS.flatMap((c) => (l.mana[c] ? [o.gem(c, l.mana[c]!)] : [])).join('');
-  const manaPart = n ? section('mana', '', `${n} mana <span class="leftgems">${gems}</span>`, o.mana.map((x) => `<b>${esc(cap(joined(x.colors)))}:</b> ${kw(x.text)}`)) : '';
+  const manaPart = n ? section('mana', '', `${n} mana <span class="leftgems">${gems}</span>`, byColor(o.mana)) : '';
+  const dicePart = l.dice ? section('dice', '', `${l.dice} Source ${l.dice === 1 ? 'die' : 'dice'} you can still use <span class="leftgems">${o.dice.flatMap((x) => x.colors).sort((a, b) => COLORS.indexOf(a) - COLORS.indexOf(b)).map(o.die).join('')}</span>`, byColor(o.dice)) : '';
   const readyPart = l.ready.length ? section('ready', '', `Unused effect${l.ready.length === 1 ? '' : 's'}`, l.ready.map((x) => `<b>${esc(x.name)}:</b> ${kw(x.text)}`)) : '';
   return `<div class="choices cardpanel leftover at-side" data-leftover role="alertdialog" aria-label="You still have ${esc(amounts(l))}">
     <div class="phead2"><div><b>You still have ${esc(amounts(l))}</b><small>${o.ends ? 'What you do not use is lost when you finish your actions.' : 'Announcing takes your whole turn, and what you have now is lost.'}${n ? ' Crystals are kept.' : ''}</small></div></div>
-    <div class="psteps">${part('move', 'Move', l.move, o.move)}${part('influence', 'Influence', l.influence, o.influence)}${part('heal', 'Healing', l.heal, o.heal)}${manaPart}${readyPart}</div>
+    <div class="psteps">${part('move', 'Move', l.move, o.move)}${part('influence', 'Influence', l.influence, o.influence)}${part('heal', 'Healing', l.heal, o.heal)}${manaPart}${dicePart}${readyPart}</div>
     <div class="pfoot"><span class="psum"><small>${o.fixed ? `${LOCK} Cannot be undone${o.brings.length ? `. ${o.brings.map(esc).join('. ')}` : ''}` : 'Undo can still take this back until you end your turn'}</small></span><button class="primary go" data-keepplaying title="Back to your turn: nothing has been done (Esc)">Keep playing</button><button class="go" data-act="${o.act}" data-leaveanyway>${esc(o.words)} anyway${o.fixed ? LOCK : ''}</button></div></div>`;
 }
 const cap = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
