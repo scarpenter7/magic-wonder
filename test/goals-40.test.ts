@@ -53,7 +53,7 @@ describe('G40: the ruins read the same on the map and clearly in the info', () =
         const { h } = withRuins(token, revealed);
         const box = document.createElement('div');
         box.innerHTML = ui.ruinBox(h, false);
-        expect(box.querySelector('.ruinsafe')!.textContent).toMatch(/^Moving here is safe\. .* is an action you choose once here: Enter the ruins\.$/);
+        expect(box.querySelector('.ruinsafe')!.textContent).toMatch(/^Moving here is safe\. .* is an action you choose while standing there: Enter the ruins\.$/);
         const panel = box.querySelector('.ruinbox')!;
         expect(panel.querySelector('.rbhead')!.textContent).toBe('Ruins rewards');
         expect(panel.textContent).not.toMatch(RAW);

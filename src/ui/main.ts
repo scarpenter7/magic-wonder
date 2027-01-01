@@ -1006,7 +1006,7 @@ const groupBack = (g: EnemyGroup): string => {
 export function ruinBox(h: Hex, fight: boolean): string {
   const token = h.ruin!.revealed ? RUIN[h.ruin!.token] : null;
   const what = !token ? 'Turning the token over (and fighting any guards, or using an altar)' : token.kind === 'altar' ? 'Using the altar' : 'Fighting the guards';
-  const safe = `${fight ? 'The ruins themselves start no fight.' : 'Moving here is safe.'} ${what} is an action you choose once here: Enter the ruins.`;
+  const safe = `${fight ? 'The ruins themselves start no fight.' : 'Moving here is safe.'} ${what} is an action you choose while standing there: Enter the ruins.`;
   let body: string;
   if (!token) {
     const back = extraOf('ruin-back') ? `<span class="tokback">${pictureSvg(extraOf('ruin-back')!, 64, 64)}</span>` : (placeIcon('ruins', 28) || '<span class="ipic ruin">?</span>');
@@ -1115,7 +1115,7 @@ function hexTip(s: GameState, h: Hex, told = false): string {
     if (h.site === 'city' && h.color) out += `${h.owner === undefined ? cityGuards(h.color) : ''}${line(kw(`${cityTrade(h.color)} Its level is ${s.cityLevel}.`))}`;
     if (h.burned) out += line('<i>Burned to the ground. Nothing more can be done here.</i>');
   } else out += line(kw(land.text));
-  if (h.ruin) out += `${line(kw(ruinText(h)))}${line(kw('Moving here starts no fight; entering the ruins is a choice made once here.'), 'dim')}`;
+  if (h.ruin) out += `${line(kw(ruinText(h)))}${line(kw('Moving here starts no fight; entering the ruins is a choice you make while standing there.'), 'dim')}`;
   if (h.owner !== undefined) out += line(`Held by <b>${esc(s.players[h.owner].name)}</b>.`);
   const shields = Object.entries(h.shields ?? {}).filter(([, n]) => n > 0);
   if (shields.length) out += line(`Shields: ${shields.map(([id, n]) => `${esc(s.players[Number(id)].name)} ${n}`).join(', ')}`);
