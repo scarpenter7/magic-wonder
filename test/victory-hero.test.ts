@@ -36,14 +36,17 @@ async function end(lead: number, controllers: ('human' | 'ai')[] = ['human', 'hu
   const pid = currentPlayerId(s)!;
   s.finalTurns = 1;
   s.players[pid].cardsUsed = 1;
-  s.players[0].fame = 20 + lead;
-  s.players[1].fame = 20;
+  // Too little Fame for a level, which would have to be settled first.
+  s.players[0].fame = Math.max(0, lead);
+  s.players[1].fame = Math.max(0, -lead);
   localStorage.setItem('mw-save', JSON.stringify({ v: 1, state: s, log: [], ai: { playouts: 120, maxMs: 800 } }));
   await import('../src/ui/main');
   click(document.getElementById('ready'));
   atEnd?.();
   for (let i = 0; i < 4 && !document.querySelector('.setup.victory'); i++) {
-    click([...document.querySelectorAll('button')].find((b) => /^(Finish actions|End (your last )?turn)/.test(b.textContent!.trim())));
+    const go = [...document.querySelectorAll('button')].find((b) => /^(Finish actions|End (your last )?turn)/.test(b.textContent!.trim()));
+    if (!go) throw new Error(`no End turn among: ${[...document.querySelectorAll('button')].map((b) => b.textContent!.trim().slice(0, 30)).join(' | ')}`);
+    click(go);
     await vi.advanceTimersByTimeAsync(3000);
   }
   expect(document.querySelector('.setup.victory')).not.toBeNull();
@@ -51,7 +54,7 @@ async function end(lead: number, controllers: ('human' | 'ai')[] = ['human', 'hu
 
 describe("Each hero's own victory picture", () => {
   it('is fetched for the heroes in play when the end is near, and stands behind the winner', async () => {
-    await end(5, undefined, () => {
+    await end(2, undefined, () => {
       expect(asked()).toEqual(['Goldyx.webp?v=1', 'Tovak.webp?v=1']);
       expect(marked()).toBe(false);
       arrive('Goldyx'); arrive('Tovak');
@@ -63,12 +66,12 @@ describe("Each hero's own victory picture", () => {
   });
 
   it('is the other hero\'s when they win', async () => {
-    await end(-5, undefined, () => { arrive('Goldyx'); arrive('Tovak'); });
+    await end(-2, undefined, () => { arrive('Goldyx'); arrive('Tovak'); });
     expect(behind()).toContain('/Tovak.webp');
   });
 
   it('takes its place when it arrives late; until then the usual picture is there', async () => {
-    await end(5);
+    await end(2);
     expect(marked()).toBe(false);
     expect(behind()).toBe('');
     arrive('Tovak');

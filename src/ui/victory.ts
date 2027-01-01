@@ -61,5 +61,5 @@ export function showVictory(hero: string | null, then?: () => void): void {
   document.body.style.removeProperty('--victory-hero');
   if (!hero) return;
   fetchVictory([hero]);
-  if (asked.get(hero)?.ready) put(hero);
+  if (asked.get(hero)?.ready && addressOf(hero)) put(hero);
 }
