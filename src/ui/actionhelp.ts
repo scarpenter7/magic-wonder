@@ -149,7 +149,7 @@ export function actionHelp(a: Action | { type: 'undo' }, s: GameState, p: Player
     case 'wings':
       return { title: 'Wings of Night', lines: ['Stop one more enemy from attacking, for 1 Move more than the last one.'] };
     case 'healWound':
-      return { title: 'Heal a Wound', lines: ['Spend 1 Healing to throw away a Wound from your hand.', 'Healing is one pool: each point heals a Wound in your hand, or goes toward a wounded Unit, which costs Healing equal to its level. Unspent Healing is lost when a fight starts and at the end of the turn.'] };
+      return { title: 'Heal a Wound', lines: ['Spend 1 Healing to throw away a Wound from your hand. Clicking the Wound itself does the same.', 'Healing is one pool: each point heals a Wound in your hand, or goes toward a wounded Unit, which costs Healing equal to its level. Unspent Healing is lost when a fight starts and at the end of the turn.'] };
     case 'healUnit':
       return { title: 'Heal a Unit', lines: ['Spend Healing on this Unit: healing one of its Wounds costs Healing equal to the Unit\'s level.'] };
     case 'harvest':

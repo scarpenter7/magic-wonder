@@ -902,6 +902,15 @@ function wholeTip(id: string, note: string): string {
   return `<b class="ttitle">${esc(def.name)}</b>${line(`<b>Basic:</b> ${kw(effectText(def.basic, false))}`)}${line(`<b>Strong:</b> ${kw(effectText(def.strong, false))}`)}${note ? `<div class="tipnote">${note}</div>` : ''}`;
 }
 
+/** A Wound in hand that Healing waiting to be spent can heal: what the click costs, brings, and closes for the Units. */
+function woundTip(p: Player, fixed: boolean): string {
+  const left = p.healPoints - 1;
+  const lost = p.units.filter((u) => u.wounds > 0 && UNIT[u.id].level <= p.healPoints && UNIT[u.id].level > left);
+  const brings = [p.healFame > 0 ? 'brings 1 Fame' : '', p.healDraw ? 'draws a card' : ''].filter(Boolean).join(' and ');
+  return `<b class="ttitle">Wound</b>${line(kw(`Click to heal it for 1 Healing: it leaves your hand${brings ? `, and ${brings}` : ''}. You have ${p.healPoints} Healing${left ? `, so ${left} would be left` : ''}.`))}${
+    [...new Set(lost.map((u) => u.id))].map((id) => line(kw(`That would be too little for ${UNIT[id].name}, which takes ${UNIT[id].level}.`))).join('')}${fixed ? line('Cannot be undone.', 'dim') : ''}`;
+}
+
 function enemyRow(id: string): string {
   const def = ENEMY[id];
   return `<div class="trow">${tokenPic(id)}<span><b>${esc(def.name)}</b><br>${def.attack ? `Attack ${ELEMENT[def.attack.element]}${def.attack.value}` : 'Summons'} · Armor ${def.armor} · Fame ${def.fame}</span></div>`;
@@ -3937,11 +3946,15 @@ function draw(): void {
     const menu = sideMenu === i ? `<div class="sidemenu" data-sidemenu><span class="ask" data-kw="sideways">Sideways <b class="to">→</b> get</span>${acts.map((a) => `<button ${item(a)} data-terms>${iconText(what(a), true, 14)}${fixedOf(a) ? LOCK : ''}</button>`).join('')}</div>` : '';
     return `<button class="sidetab${sideHelps}${sideMenu === i ? ' open' : ''}" data-side="${i}" data-kw="sideways" aria-expanded="${sideMenu === i}">Sideways ${sideMenu === i ? '▴' : '▾'}</button>${menu}`;
   };
+  // Healing that waits to be spent is spent on a Wound by clicking it (Sam, 2027-01-01), as on the button in the Turn box.
+  const healHand = human && !replay ? legal.find((a) => a.type === 'healWound') : undefined;
   let glowing = 0;
   const hand = shown ? shown.hand.map((id, i) => {
     const usable = human && cardActs(i).length > 0;
     const stuck = !human || usable || id === 'wound' ? 0 : (['basic', 'strong'] as const).filter((mode) => noMoreMove(CARDS[id][mode], s, p)).length;
     const note = !human || usable || id === 'wound' ? '' : stuck ? `${NO_MORE_MOVE}${stuck < 2 ? ', and the rest of this card is of no use right now' : ''}.` : 'Nothing to do with this card right now.';
+    const heals = id === 'wound' ? healHand : undefined;
+    const healArea = heals ? `<button class="woundheal" data-handheal data-act="${legal.indexOf(heals)}" ${tip(woundTip(p, fixedOf(heals)))}><span class="healtag">Heal · 1 Healing${fixedOf(heals) ? LOCK : ''}</span></button>` : '';
     const areas = usable && id !== 'wound' ? `${zone(i, id, 'basic')}${zone(i, id, 'strong')}${sideTab(i)}` : '';
     // G135: in a fight, a card one of whose halves can do something for the phase being played glows round its edge;
     // one that could only be turned sideways for it shows that on its Sideways tab. Wounds never glow.
@@ -3950,7 +3963,7 @@ function draw(): void {
     if (glows) glowing++;
     // G22: pointing at a card in hand lifts the card itself; there is no enlarged copy. Each half explains itself in
     // full (the card in hand says it briefly); a card that cannot be played explains both halves at once.
-    return cardFace(id, { extra: areas, cls: `card${areas ? ' halves' : ''}${selectedCard === i ? ' sel' : ''}${sideMenu === i || payMenu === i ? ' menu' : ''}${usable ? '' : ' dead'}${glows ? ' helps' : ''}`, attrs: `data-card="${i}" data-cardid="${id}" data-key="card-${i}"${glows ? ` data-helps="${help!.basic && help!.strong ? 'both' : help!.basic ? 'basic' : 'strong'}"` : ''}${areas ? '' : ` ${tip(wholeTip(id, note))}`}` });
+    return cardFace(id, { extra: areas || healArea, cls: `card${areas ? ' halves' : ''}${heals ? ' healable' : ''}${selectedCard === i ? ' sel' : ''}${sideMenu === i || payMenu === i ? ' menu' : ''}${usable || heals ? '' : ' dead'}${glows ? ' helps' : ''}`, attrs: `data-card="${i}" data-cardid="${id}" data-key="card-${i}"${glows ? ` data-helps="${help!.basic && help!.strong ? 'both' : help!.basic ? 'basic' : 'strong'}"` : ''}${areas || heals ? '' : ` ${tip(wholeTip(id, note))}`}` });
   }).join('') : '';
   // Half a card was clicked: only that half's choices are offered, not every way to play the card.
   const selected = human && selectedCard !== null && selectedCard < p.hand.length ? cardActs(selectedCard).filter((a) => !selectedPart || a.mode === selectedPart) : [];
@@ -4323,7 +4336,13 @@ function draw(): void {
   }));
   app().querySelectorAll<HTMLElement>('[data-take-cancel]').forEach((el) => (el.onclick = () => { sharing = null; render(); }));
   // Buttons that sit on a card act for themselves; the click is not also a click on the card.
-  app().querySelectorAll<HTMLElement>('.hand [data-act]').forEach((el) => (el.onclick = (e) => { e.stopPropagation(); act(legal[Number(el.dataset.act)]); }));
+  app().querySelectorAll<HTMLElement>('.hand [data-act]').forEach((el) => (el.onclick = (e) => {
+    e.stopPropagation();
+    // (The cards close up over a healed Wound: the second click of a double click would spend the next point, or play the
+    // card that slid under the pointer.)
+    if (el.matches('[data-handheal]')) handMoved = Date.now();
+    act(legal[Number(el.dataset.act)]);
+  }));
   app().querySelectorAll<HTMLElement>('.hand [data-sidemenu]').forEach((el) => (el.onclick = (e) => { if (!(e.target as HTMLElement).closest('button')) e.stopPropagation(); }));
   app().querySelectorAll<HTMLElement>('[data-levelskill]').forEach((el) => (el.onclick = () => { levelSkill = el.dataset.levelskill!; render(null); }));
   app().querySelectorAll<HTMLElement>('[data-levelback]').forEach((el) => (el.onclick = () => { levelSkill = null; render(null); }));
@@ -4822,7 +4841,7 @@ function tellWounds(before: GameState, a: Action, after: GameState): void {
   // (Healing that waits to be spent, as a Unit is wounded too, is easily taken for none.)
   if (by !== null && local(by) && 'ops' in a && a.ops.some((o) => o.op === 'heal')) {
     const p = after.players[by];
-    if (p.healPoints > before.players[by].healPoints && p.hand.includes('wound')) woundNotes.push({ pid: by, title: `Healing ${p.healPoints} is waiting for you`, lines: ['No Wound has been healed yet, because you also have a wounded Unit: choose which to heal, in your hand or on the Unit', 'What is left is lost when your turn ends'] });
+    if (p.healPoints > before.players[by].healPoints && p.hand.includes('wound')) woundNotes.push({ pid: by, title: `Healing ${p.healPoints} is waiting for you`, lines: ['No Wound has been healed yet, because you also have a wounded Unit, and the choice is yours: click a Wound in your hand to heal it, or Heal on the Unit, in the Units tab', 'What is left is lost when your turn ends'] });
   }
   for (const p of after.players) if (p.id !== by && local(p.id)) for (const r of newRules(before, after, p)) woundNotes.push({ pid: p.id, title: `${r.name} is in force`, lines: [r.about] });
 }

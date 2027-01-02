@@ -1113,6 +1113,13 @@ body.screens .combatscreen .cerow { background: #0f0a07b3; }
 .unitslot > .healtag { position: absolute; left: 4px; right: 4px; bottom: 8px; z-index: 5; text-align: center; line-height: 1.25; padding: 3px 10px; border-radius: 10px; font: 700 12px system-ui; color: #fff; background: #7d1f1f; border: 1px solid #e8b9a8; box-shadow: 0 2px 6px #000a; }
 .unitslot > button.healtag { cursor: pointer; background: #2f7d3a; border-color: #cfe9b8; }
 .unitslot > button.healtag:hover { background: #3a9947; }
+/* A Wound in hand that waiting Healing can heal: the whole card is the button, its label on the picture, clear of the words. */
+.hand .card.healable { box-shadow: 0 0 0 2px #7fc27a; }
+.hand .card > button.woundheal { position: absolute; inset: 0; z-index: 4; margin: 0; padding: 0; border: 0; border-radius: inherit; background: none; box-shadow: none; cursor: pointer; }
+.hand .card > button.woundheal:hover { background: #7fdc8a1f; box-shadow: inset 0 0 0 2px #cfe9b8; }
+.hand .card > button.woundheal:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.woundheal > .healtag { position: absolute; left: 6px; right: 6px; top: 8px; text-align: center; line-height: 1.25; padding: 3px 4px; border-radius: 10px; font: 700 12px system-ui; color: #fff; background: #2f7d3a; border: 1px solid #cfe9b8; box-shadow: 0 2px 6px #000a; }
+.woundheal:hover > .healtag { background: #3a9947; }
 
 /* G115: scrolling inside the combat screen stays inside it. */
 .mapwrap > .combatscreen, .mapwrap > .combatscreen * { overscroll-behavior: contain; }
@@ -1682,7 +1689,7 @@ small .lock { margin: -3px 2px -3px 0; } small .lock svg { width: 16px; height: 
 .panelbar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 41; display: flex; align-items: center; gap: 9px; max-width: calc(100% - 20px); padding: 8px 12px; background: #1b1410f6; color: #f4ead6; border: 2px solid var(--accent, #e9c25a); border-radius: 10px; box-shadow: 0 8px 26px #000c; cursor: default; font-size: 15px; zoom: var(--ts, 1); }
 .panelbar b { font: 700 17px var(--serif, Georgia, serif); }
 /* A card in hand that answers what the panel asks. */
-.tray .hand .card.pickable { cursor: pointer; filter: none; outline: 3px dashed var(--accent, #e9c25a); outline-offset: -1px; } .tray .hand .card.pickable .zone, .tray .hand .card.pickable .sidetab, .tray .hand .card.pickable .zinfo { visibility: hidden; }
+.tray .hand .card.pickable { cursor: pointer; filter: none; outline: 3px dashed var(--accent, #e9c25a); outline-offset: -1px; } .tray .hand .card.pickable .zone, .tray .hand .card.pickable .sidetab, .tray .hand .card.pickable .zinfo, .tray .hand .card.pickable .woundheal { visibility: hidden; }
 .tray .hand .card.picked { outline: 4px solid #ffd970; transform: translateY(-8px); }
 /* An ability of the map in use, said in large letters over it (Sam, 2026-12-29: "some visible banner above the maps
    clearly saying in big font"). Where it looks for a landing, only the spaces it reaches are bright. */
