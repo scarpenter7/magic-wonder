@@ -4841,7 +4841,11 @@ function tellWounds(before: GameState, a: Action, after: GameState): void {
   // (Healing that waits to be spent, as a Unit is wounded too, is easily taken for none.)
   if (by !== null && local(by) && 'ops' in a && a.ops.some((o) => o.op === 'heal')) {
     const p = after.players[by];
-    if (p.healPoints > before.players[by].healPoints && p.hand.includes('wound')) woundNotes.push({ pid: by, title: `Healing ${p.healPoints} is waiting for you`, lines: ['No Wound has been healed yet, because you also have a wounded Unit, and the choice is yours: click a Wound in your hand to heal it, or Heal on the Unit, in the Units tab', 'What is left is lost when your turn ends'] });
+    if (p.healPoints > before.players[by].healPoints && p.hand.includes('wound')) {
+      const least = p.units.filter((u) => u.wounds > 0).map((u) => UNIT[u.id]).sort((x, y) => x.level - y.level)[0];
+      const unit = !least ? '' : least.level <= p.healPoints ? ', or Heal on the Unit, in the Units tab' : `, or gather more Healing for ${least.name}, which takes ${least.level}`;
+      woundNotes.push({ pid: by, title: `Healing ${p.healPoints} is waiting for you`, lines: [`No Wound has been healed yet, because you also have a wounded Unit, and the choice is yours: click a Wound in your hand to heal it${unit}`, 'What is left is lost when your turn ends'] });
+    }
   }
   for (const p of after.players) if (p.id !== by && local(p.id)) for (const r of newRules(before, after, p)) woundNotes.push({ pid: p.id, title: `${r.name} is in force`, lines: [r.about] });
 }
