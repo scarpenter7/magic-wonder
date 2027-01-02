@@ -118,10 +118,15 @@ describe('clicking a Wound in hand', () => {
     expect(words(wounds()[0])).toContain('Does nothing.');
   });
 
-  it('is what the note about waiting Healing says to do', async () => {
+  it('is what the note about waiting Healing says to do, beside what the Unit takes', async () => {
+    const walk = () => click(document.querySelector('.hand .card[data-cardid="refreshing-walk"] .zone.basic'));
     await show(start({ hand: ['refreshing-walk', 'wound'] }));
-    click(document.querySelector('.hand .card[data-cardid="refreshing-walk"] .zone.basic'));
-    expect(document.querySelector('[data-woundnote]')!.textContent).toContain('click a Wound in your hand to heal it, or Heal on the Unit, in the Units tab');
+    walk();
+    expect(document.querySelector('[data-woundnote]')!.textContent).toContain('click a Wound in your hand to heal it, or gather more Healing for Utem Guardsmen, which takes 2');
     expect(onWounds()).toHaveLength(1);
+    vi.resetModules();
+    await show(start({ hand: ['refreshing-walk', 'wound'], units: [{ id: 'peasants', spent: false, wounds: 1, damaged: false }] }));
+    walk();
+    expect(document.querySelector('[data-woundnote]')!.textContent).toContain('click a Wound in your hand to heal it, or Heal on the Unit, in the Units tab');
   });
 });
